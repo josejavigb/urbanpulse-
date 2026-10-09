@@ -1,0 +1,31 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### IDEs ###
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.settings/
+.classpath
+.project
+
+### Entorno ###
+.env
+*.log
+
+### SO ###
+.DS_Store
+
+### Arquitectura (Structurizr local) ###
+.structurizr/
+
+### IA (ficheros personales) ###
+CLAUDE.local.md
+.claude/settings.local.json
+.claude/agent-memory-local/
+graphify-out/

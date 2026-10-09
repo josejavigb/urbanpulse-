@@ -1,0 +1,15 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: urbanpulse-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-urbanpulse}
+      POSTGRES_USER: ${DB_USER:-urbanpulse}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-urbanpulse}
+    ports:
+      - "5432:5432"
+    volumes:
+      - urbanpulse_pgdata:/var/lib/postgresql/data
+
+volumes:
+  urbanpulse_pgdata:

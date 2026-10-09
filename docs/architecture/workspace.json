@@ -1,0 +1,634 @@
+{
+  "configuration" : { },
+  "description" : "Plataforma de gestión inteligente de incidencias urbanas (Málaga).",
+  "documentation" : { },
+  "id" : 1,
+  "lastModifiedDate" : "2026-10-02T16:57:14Z",
+  "model" : {
+    "people" : [ {
+      "description" : "Registra incidencias con ubicación y evidencias, y consulta su estado.",
+      "id" : "1",
+      "name" : "Ciudadano",
+      "properties" : {
+        "structurizr.dsl.identifier" : "ciudadano"
+      },
+      "relationships" : [ {
+        "description" : "Reporta incidencias, adjunta evidencias y consulta su estado",
+        "destinationId" : "7",
+        "id" : "15",
+        "sourceId" : "1",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Reporta incidencias, adjunta evidencias y consulta su estado",
+        "destinationId" : "6",
+        "id" : "16",
+        "linkedRelationshipId" : "15",
+        "sourceId" : "1"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Valida, rechaza, clasifica, prioriza y asigna incidencias.",
+      "id" : "2",
+      "name" : "Operador municipal",
+      "properties" : {
+        "structurizr.dsl.identifier" : "operador"
+      },
+      "relationships" : [ {
+        "description" : "Valida, prioriza y asigna incidencias",
+        "destinationId" : "7",
+        "id" : "17",
+        "sourceId" : "2",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Valida, prioriza y asigna incidencias",
+        "destinationId" : "6",
+        "id" : "18",
+        "linkedRelationshipId" : "17",
+        "sourceId" : "2"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Acepta trabajos, actualiza el progreso y documenta la resolución.",
+      "id" : "3",
+      "name" : "Técnico",
+      "properties" : {
+        "structurizr.dsl.identifier" : "tecnico"
+      },
+      "relationships" : [ {
+        "description" : "Actualiza el progreso y documenta la resolución",
+        "destinationId" : "7",
+        "id" : "19",
+        "sourceId" : "3",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Actualiza el progreso y documenta la resolución",
+        "destinationId" : "6",
+        "id" : "20",
+        "linkedRelationshipId" : "19",
+        "sourceId" : "3"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Gestiona usuarios, roles, categorías, departamentos y fuentes.",
+      "id" : "4",
+      "name" : "Administrador",
+      "properties" : {
+        "structurizr.dsl.identifier" : "administrador"
+      },
+      "relationships" : [ {
+        "description" : "Gestiona usuarios, roles, categorías, departamentos y fuentes",
+        "destinationId" : "7",
+        "id" : "21",
+        "sourceId" : "4",
+        "tags" : "Relationship"
+      }, {
+        "description" : "Gestiona usuarios, roles, categorías, departamentos y fuentes",
+        "destinationId" : "6",
+        "id" : "22",
+        "linkedRelationshipId" : "21",
+        "sourceId" : "4"
+      } ],
+      "tags" : "Element,Person"
+    }, {
+      "description" : "Explora indicadores, patrones espaciales y resultados de modelos.",
+      "id" : "5",
+      "name" : "Analista",
+      "properties" : {
+        "structurizr.dsl.identifier" : "analista"
+      },
+      "relationships" : [ {
+        "description" : "Consulta indicadores y resultados de modelos",
+        "destinationId" : "7",
+        "id" : "23",
+        "sourceId" : "5",
+        "tags" : "Relationship,Futuro"
+      }, {
+        "description" : "Consulta indicadores y resultados de modelos",
+        "destinationId" : "6",
+        "id" : "24",
+        "linkedRelationshipId" : "23",
+        "sourceId" : "5"
+      } ],
+      "tags" : "Element,Person,Futuro"
+    } ],
+    "softwareSystems" : [ {
+      "containers" : [ {
+        "description" : "Interfaz mobile-first para todos los roles: reportar, validar, asignar y resolver incidencias.",
+        "documentation" : { },
+        "id" : "7",
+        "name" : "Aplicación móvil",
+        "properties" : {
+          "structurizr.dsl.identifier" : "urbanPulse.app"
+        },
+        "relationships" : [ {
+          "description" : "Envía peticiones de la aplicación",
+          "destinationId" : "8",
+          "id" : "25",
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS/JSON (REST)"
+        } ],
+        "tags" : "Element,Container,App",
+        "technology" : "React + TypeScript"
+      }, {
+        "description" : "Expone la API REST, aplica reglas de negocio, máquina de estados y permisos (JWT).",
+        "documentation" : { },
+        "id" : "8",
+        "name" : "Backend API",
+        "properties" : {
+          "structurizr.dsl.identifier" : "urbanPulse.api"
+        },
+        "relationships" : [ {
+          "description" : "Lee y escribe incidencias, usuarios e historial",
+          "destinationId" : "9",
+          "id" : "26",
+          "sourceId" : "8",
+          "tags" : "Relationship",
+          "technology" : "JDBC"
+        }, {
+          "description" : "Guarda y recupera fotos y vídeos",
+          "destinationId" : "10",
+          "id" : "27",
+          "sourceId" : "8",
+          "tags" : "Relationship",
+          "technology" : "E/S de ficheros"
+        }, {
+          "description" : "Importa límites territoriales y activos urbanos",
+          "destinationId" : "11",
+          "id" : "28",
+          "sourceId" : "8",
+          "tags" : "Relationship",
+          "technology" : "HTTPS (CSV/GeoJSON)"
+        }, {
+          "description" : "Obtiene contexto meteorológico",
+          "destinationId" : "12",
+          "id" : "30",
+          "sourceId" : "8",
+          "tags" : "Relationship,Futuro",
+          "technology" : "HTTPS/JSON"
+        }, {
+          "description" : "Normaliza la dirección de la incidencia",
+          "destinationId" : "13",
+          "id" : "32",
+          "sourceId" : "8",
+          "tags" : "Relationship,Futuro",
+          "technology" : "HTTPS/JSON"
+        }, {
+          "description" : "Solicita el envío de notificaciones de cambio de estado",
+          "destinationId" : "14",
+          "id" : "34",
+          "sourceId" : "8",
+          "tags" : "Relationship,Futuro",
+          "technology" : "SMTP"
+        } ],
+        "tags" : "Element,Container",
+        "technology" : "Spring Boot (Java 17)"
+      }, {
+        "description" : "Incidencias, usuarios, historial de estados, activos urbanos y contexto.",
+        "documentation" : { },
+        "id" : "9",
+        "name" : "Base de datos",
+        "properties" : {
+          "structurizr.dsl.identifier" : "urbanPulse.db"
+        },
+        "tags" : "Element,Container,Database",
+        "technology" : "PostgreSQL 16"
+      }, {
+        "description" : "Fotos y vídeos de las incidencias, fuera de la base relacional (RF05).",
+        "documentation" : { },
+        "id" : "10",
+        "name" : "Almacén de adjuntos",
+        "properties" : {
+          "structurizr.dsl.identifier" : "urbanPulse.adjuntos"
+        },
+        "tags" : "Element,Container,Storage",
+        "technology" : "Sistema de ficheros (volumen Docker)"
+      } ],
+      "description" : "Registra, valida, asigna y hace seguimiento de incidencias urbanas, enriquecidas con contexto territorial.",
+      "documentation" : { },
+      "id" : "6",
+      "name" : "UrbanPulse",
+      "properties" : {
+        "structurizr.dsl.identifier" : "urbanPulse"
+      },
+      "relationships" : [ {
+        "description" : "Importa límites territoriales y activos urbanos",
+        "destinationId" : "11",
+        "id" : "29",
+        "linkedRelationshipId" : "28",
+        "sourceId" : "6",
+        "technology" : "HTTPS (CSV/GeoJSON)"
+      }, {
+        "description" : "Obtiene contexto meteorológico",
+        "destinationId" : "12",
+        "id" : "31",
+        "linkedRelationshipId" : "30",
+        "sourceId" : "6",
+        "technology" : "HTTPS/JSON"
+      }, {
+        "description" : "Normaliza la dirección de la incidencia",
+        "destinationId" : "13",
+        "id" : "33",
+        "linkedRelationshipId" : "32",
+        "sourceId" : "6",
+        "technology" : "HTTPS/JSON"
+      }, {
+        "description" : "Solicita el envío de notificaciones de cambio de estado",
+        "destinationId" : "14",
+        "id" : "35",
+        "linkedRelationshipId" : "34",
+        "sourceId" : "6",
+        "technology" : "SMTP"
+      } ],
+      "tags" : "Element,Software System"
+    }, {
+      "description" : "Distritos, barrios y capas de activos urbanos (paradas EMT, contenedores, semáforos...).",
+      "documentation" : { },
+      "id" : "11",
+      "name" : "Datos Abiertos del Ayuntamiento de Málaga",
+      "properties" : {
+        "structurizr.dsl.identifier" : "datosAbiertos"
+      },
+      "tags" : "Element,Software System,Externo"
+    }, {
+      "description" : "Observaciones y avisos meteorológicos (p. ej. AEMET OpenData).",
+      "documentation" : { },
+      "id" : "12",
+      "name" : "Servicio meteorológico",
+      "properties" : {
+        "structurizr.dsl.identifier" : "meteo"
+      },
+      "tags" : "Element,Software System,Externo,Futuro"
+    }, {
+      "description" : "Convierte coordenadas en dirección normalizada (RF04).",
+      "documentation" : { },
+      "id" : "13",
+      "name" : "Servicio de geocodificación",
+      "properties" : {
+        "structurizr.dsl.identifier" : "geocodificador"
+      },
+      "tags" : "Element,Software System,Externo,Futuro"
+    }, {
+      "description" : "Entrega notificaciones a los usuarios (RF14).",
+      "documentation" : { },
+      "id" : "14",
+      "name" : "Servicio de correo",
+      "properties" : {
+        "structurizr.dsl.identifier" : "correo"
+      },
+      "relationships" : [ {
+        "description" : "Entrega avisos de cambio de estado",
+        "destinationId" : "1",
+        "id" : "36",
+        "sourceId" : "14",
+        "tags" : "Relationship,Futuro",
+        "technology" : "Email"
+      } ],
+      "tags" : "Element,Software System,Externo,Futuro"
+    } ]
+  },
+  "name" : "UrbanPulse",
+  "properties" : {
+    "structurizr.inspection.error" : "13",
+    "structurizr.dsl" : "LyoKICogVXJiYW5QdWxzZSAtIE1vZGVsbyBDNCAoU3RydWN0dXJpenIgRFNMKQogKgogKiBGdWVudGUgw7puaWNhIGRlIHZlcmRhZCBkZSBsYSBhcnF1aXRlY3R1cmEuIExvcyBkaWFncmFtYXMgc2UgR0VORVJBTiBhIHBhcnRpciBkZWwKICogbW9kZWxvOiBubyBzZSBkaWJ1amFuIGEgbWFuby4gQ2FkYSBjYW1iaW8gYXJxdWl0ZWN0w7NuaWNvIHJlbGV2YW50ZSBhY3R1YWxpemEgZXN0ZQogKiBmaWNoZXJvLCBlbCBBRFIgY29ycmVzcG9uZGllbnRlIHkgbGFzIHBydWViYXMgKHBhdXRhIGRlbCBlbnVuY2lhZG8pLgogKgogKiBDb252ZW5jacOzbiBkZSBhbGNhbmNlOgogKiAgIC0gU2luIHRhZyAiRnV0dXJvIiAgLT4gZW50cmEgZW4gbGEgdmVyc2nDs24gcHJlbGltaW5hciAodjAuMSwgYXBwIG3Ds3ZpbCkuCiAqICAgLSBUYWcgIkZ1dHVybyIgICAgICAtPiBwcmV2aXN0byBwb3IgZWwgZW51bmNpYWRvLCBhw7puIG5vIGltcGxlbWVudGFkby4KICogICAgIFNlIGRpYnVqYSBjb24gYm9yZGUgZGlzY29udGludW8geSBzZW1pdHJhbnNwYXJlbnRlLgogKi8Kd29ya3NwYWNlICJVcmJhblB1bHNlIiAiUGxhdGFmb3JtYSBkZSBnZXN0acOzbiBpbnRlbGlnZW50ZSBkZSBpbmNpZGVuY2lhcyB1cmJhbmFzIChNw6FsYWdhKS4iIHsKCiAgICAhaWRlbnRpZmllcnMgaGllcmFyY2hpY2FsCgogICAgLy8gRGVzY29tZW50YXIgY3VhbmRvIGV4aXN0YSBlbCBwcmltZXIgQURSIGVuIC4vYWRycyAoU3RydWN0dXJpenIgZmFsbGEgc2kgbGEgY2FycGV0YSBubyBleGlzdGUpLgogICAgLy8gIWFkcnMgYWRycwoKICAgIG1vZGVsIHsKCiAgICAgICAgIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KICAgICAgICAjIFBlcnNvbmFzIChhY3RvcmVzIGRlbCBlbnVuY2lhZG8sIHNlY2Npw7NuIDIpCiAgICAgICAgIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KICAgICAgICBjaXVkYWRhbm8gPSBwZXJzb24gIkNpdWRhZGFubyIgIlJlZ2lzdHJhIGluY2lkZW5jaWFzIGNvbiB1YmljYWNpw7NuIHkgZXZpZGVuY2lhcywgeSBjb25zdWx0YSBzdSBlc3RhZG8uIgogICAgICAgIG9wZXJhZG9yID0gcGVyc29uICJPcGVyYWRvciBtdW5pY2lwYWwiICJWYWxpZGEsIHJlY2hhemEsIGNsYXNpZmljYSwgcHJpb3JpemEgeSBhc2lnbmEgaW5jaWRlbmNpYXMuIgogICAgICAgIHRlY25pY28gPSBwZXJzb24gIlTDqWNuaWNvIiAiQWNlcHRhIHRyYWJham9zLCBhY3R1YWxpemEgZWwgcHJvZ3Jlc28geSBkb2N1bWVudGEgbGEgcmVzb2x1Y2nDs24uIgogICAgICAgIGFkbWluaXN0cmFkb3IgPSBwZXJzb24gIkFkbWluaXN0cmFkb3IiICJHZXN0aW9uYSB1c3Vhcmlvcywgcm9sZXMsIGNhdGVnb3LDrWFzLCBkZXBhcnRhbWVudG9zIHkgZnVlbnRlcy4iCiAgICAgICAgYW5hbGlzdGEgPSBwZXJzb24gIkFuYWxpc3RhIiAiRXhwbG9yYSBpbmRpY2Fkb3JlcywgcGF0cm9uZXMgZXNwYWNpYWxlcyB5IHJlc3VsdGFkb3MgZGUgbW9kZWxvcy4iICJGdXR1cm8iCgogICAgICAgICMgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCiAgICAgICAgIyBTaXN0ZW1hIGVuIGFsY2FuY2UKICAgICAgICAjIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQogICAgICAgIHVyYmFuUHVsc2UgPSBzb2Z0d2FyZVN5c3RlbSAiVXJiYW5QdWxzZSIgIlJlZ2lzdHJhLCB2YWxpZGEsIGFzaWduYSB5IGhhY2Ugc2VndWltaWVudG8gZGUgaW5jaWRlbmNpYXMgdXJiYW5hcywgZW5yaXF1ZWNpZGFzIGNvbiBjb250ZXh0byB0ZXJyaXRvcmlhbC4iIHsKCiAgICAgICAgICAgIGFwcCA9IGNvbnRhaW5lciAiQXBsaWNhY2nDs24gbcOzdmlsIiAiSW50ZXJmYXogbW9iaWxlLWZpcnN0IHBhcmEgdG9kb3MgbG9zIHJvbGVzOiByZXBvcnRhciwgdmFsaWRhciwgYXNpZ25hciB5IHJlc29sdmVyIGluY2lkZW5jaWFzLiIgIlJlYWN0ICsgVHlwZVNjcmlwdCIgIkFwcCIKCiAgICAgICAgICAgIGFwaSA9IGNvbnRhaW5lciAiQmFja2VuZCBBUEkiICJFeHBvbmUgbGEgQVBJIFJFU1QsIGFwbGljYSByZWdsYXMgZGUgbmVnb2NpbywgbcOhcXVpbmEgZGUgZXN0YWRvcyB5IHBlcm1pc29zIChKV1QpLiIgIlNwcmluZyBCb290IChKYXZhIDE3KSIKCiAgICAgICAgICAgIGRiID0gY29udGFpbmVyICJCYXNlIGRlIGRhdG9zIiAiSW5jaWRlbmNpYXMsIHVzdWFyaW9zLCBoaXN0b3JpYWwgZGUgZXN0YWRvcywgYWN0aXZvcyB1cmJhbm9zIHkgY29udGV4dG8uIiAiUG9zdGdyZVNRTCAxNiIgIkRhdGFiYXNlIgoKICAgICAgICAgICAgYWRqdW50b3MgPSBjb250YWluZXIgIkFsbWFjw6luIGRlIGFkanVudG9zIiAiRm90b3MgeSB2w61kZW9zIGRlIGxhcyBpbmNpZGVuY2lhcywgZnVlcmEgZGUgbGEgYmFzZSByZWxhY2lvbmFsIChSRjA1KS4iICJTaXN0ZW1hIGRlIGZpY2hlcm9zICh2b2x1bWVuIERvY2tlcikiICJTdG9yYWdlIgogICAgICAgIH0KCiAgICAgICAgIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KICAgICAgICAjIFNpc3RlbWFzIGV4dGVybm9zICh1bm8gcG9yIHNpc3RlbWEgcmVhbCwgbnVuY2EgdW5hIGNhamEgY29tb2TDrW4pCiAgICAgICAgIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KICAgICAgICBkYXRvc0FiaWVydG9zID0gc29mdHdhcmVTeXN0ZW0gIkRhdG9zIEFiaWVydG9zIGRlbCBBeXVudGFtaWVudG8gZGUgTcOhbGFnYSIgIkRpc3RyaXRvcywgYmFycmlvcyB5IGNhcGFzIGRlIGFjdGl2b3MgdXJiYW5vcyAocGFyYWRhcyBFTVQsIGNvbnRlbmVkb3Jlcywgc2Vtw6Fmb3Jvcy4uLikuIiAiRXh0ZXJubyIKCiAgICAgICAgbWV0ZW8gPSBzb2Z0d2FyZVN5c3RlbSAiU2VydmljaW8gbWV0ZW9yb2zDs2dpY28iICJPYnNlcnZhY2lvbmVzIHkgYXZpc29zIG1ldGVvcm9sw7NnaWNvcyAocC4gZWouIEFFTUVUIE9wZW5EYXRhKS4iICJFeHRlcm5vLEZ1dHVybyIKCiAgICAgICAgZ2VvY29kaWZpY2Fkb3IgPSBzb2Z0d2FyZVN5c3RlbSAiU2VydmljaW8gZGUgZ2VvY29kaWZpY2FjacOzbiIgIkNvbnZpZXJ0ZSBjb29yZGVuYWRhcyBlbiBkaXJlY2Npw7NuIG5vcm1hbGl6YWRhIChSRjA0KS4iICJFeHRlcm5vLEZ1dHVybyIKCiAgICAgICAgY29ycmVvID0gc29mdHdhcmVTeXN0ZW0gIlNlcnZpY2lvIGRlIGNvcnJlbyIgIkVudHJlZ2Egbm90aWZpY2FjaW9uZXMgYSBsb3MgdXN1YXJpb3MgKFJGMTQpLiIgIkV4dGVybm8sRnV0dXJvIgoKICAgICAgICAvLyBUT0RPOiB0csOhZmljby9tb3ZpbGlkYWQgeSBldmVudG9zLCBjdWFuZG8gZWwgZXF1aXBvIGVsaWphIGZ1ZW50ZXMgY29uY3JldGFzLgoKICAgICAgICAjIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQogICAgICAgICMgUmVsYWNpb25lcyAoc2UgZGVjbGFyYW4gYSBuaXZlbCBkZSBjb250ZW5lZG9yOyBsYXMgZGUgY29udGV4dG8gc2UgZGVkdWNlbikKICAgICAgICAjIEZvcm1hdG86IG9yaWdlbiAtPiBkZXN0aW5vICJpbnRlbmNpw7NuIiAidGVjbm9sb2fDrWEiICJ0YWdzIgogICAgICAgICMgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCiAgICAgICAgY2l1ZGFkYW5vIC0+IHVyYmFuUHVsc2UuYXBwICJSZXBvcnRhIGluY2lkZW5jaWFzLCBhZGp1bnRhIGV2aWRlbmNpYXMgeSBjb25zdWx0YSBzdSBlc3RhZG8iCiAgICAgICAgb3BlcmFkb3IgLT4gdXJiYW5QdWxzZS5hcHAgIlZhbGlkYSwgcHJpb3JpemEgeSBhc2lnbmEgaW5jaWRlbmNpYXMiCiAgICAgICAgdGVjbmljbyAtPiB1cmJhblB1bHNlLmFwcCAiQWN0dWFsaXphIGVsIHByb2dyZXNvIHkgZG9jdW1lbnRhIGxhIHJlc29sdWNpw7NuIgogICAgICAgIGFkbWluaXN0cmFkb3IgLT4gdXJiYW5QdWxzZS5hcHAgIkdlc3Rpb25hIHVzdWFyaW9zLCByb2xlcywgY2F0ZWdvcsOtYXMsIGRlcGFydGFtZW50b3MgeSBmdWVudGVzIgogICAgICAgIGFuYWxpc3RhIC0+IHVyYmFuUHVsc2UuYXBwICJDb25zdWx0YSBpbmRpY2Fkb3JlcyB5IHJlc3VsdGFkb3MgZGUgbW9kZWxvcyIgIiIgIkZ1dHVybyIKCiAgICAgICAgdXJiYW5QdWxzZS5hcHAgLT4gdXJiYW5QdWxzZS5hcGkgIkVudsOtYSBwZXRpY2lvbmVzIGRlIGxhIGFwbGljYWNpw7NuIiAiSFRUUFMvSlNPTiAoUkVTVCkiCiAgICAgICAgdXJiYW5QdWxzZS5hcGkgLT4gdXJiYW5QdWxzZS5kYiAiTGVlIHkgZXNjcmliZSBpbmNpZGVuY2lhcywgdXN1YXJpb3MgZSBoaXN0b3JpYWwiICJKREJDIgogICAgICAgIHVyYmFuUHVsc2UuYXBpIC0+IHVyYmFuUHVsc2UuYWRqdW50b3MgIkd1YXJkYSB5IHJlY3VwZXJhIGZvdG9zIHkgdsOtZGVvcyIgIkUvUyBkZSBmaWNoZXJvcyIKCiAgICAgICAgdXJiYW5QdWxzZS5hcGkgLT4gZGF0b3NBYmllcnRvcyAiSW1wb3J0YSBsw61taXRlcyB0ZXJyaXRvcmlhbGVzIHkgYWN0aXZvcyB1cmJhbm9zIiAiSFRUUFMgKENTVi9HZW9KU09OKSIKICAgICAgICB1cmJhblB1bHNlLmFwaSAtPiBtZXRlbyAiT2J0aWVuZSBjb250ZXh0byBtZXRlb3JvbMOzZ2ljbyIgIkhUVFBTL0pTT04iICJGdXR1cm8iCiAgICAgICAgdXJiYW5QdWxzZS5hcGkgLT4gZ2VvY29kaWZpY2Fkb3IgIk5vcm1hbGl6YSBsYSBkaXJlY2Npw7NuIGRlIGxhIGluY2lkZW5jaWEiICJIVFRQUy9KU09OIiAiRnV0dXJvIgogICAgICAgIHVyYmFuUHVsc2UuYXBpIC0+IGNvcnJlbyAiU29saWNpdGEgZWwgZW52w61vIGRlIG5vdGlmaWNhY2lvbmVzIGRlIGNhbWJpbyBkZSBlc3RhZG8iICJTTVRQIiAiRnV0dXJvIgogICAgICAgIGNvcnJlbyAtPiBjaXVkYWRhbm8gIkVudHJlZ2EgYXZpc29zIGRlIGNhbWJpbyBkZSBlc3RhZG8iICJFbWFpbCIgIkZ1dHVybyIKICAgIH0KCiAgICB2aWV3cyB7CgogICAgICAgICMgVmlzacOzbiBvYmpldGl2byAoaW5jbHV5ZSBsbyBwcmV2aXN0bywgbWFyY2FkbyBjb21vIEZ1dHVybykKICAgICAgICBzeXN0ZW1Db250ZXh0IHVyYmFuUHVsc2UgIkNvbnRleHRvIiAiQ29udGV4dG8gZGUgVXJiYW5QdWxzZTogYWN0b3JlcyB5IHNpc3RlbWFzIGV4dGVybm9zLiIgewogICAgICAgICAgICB0aXRsZSAiW0NvbnRleHRvXSBVcmJhblB1bHNlIC0gdmlzacOzbiBvYmpldGl2byIKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIKICAgICAgICB9CgogICAgICAgIGNvbnRhaW5lciB1cmJhblB1bHNlICJDb250ZW5lZG9yZXMiICJDb250ZW5lZG9yZXMgZGUgVXJiYW5QdWxzZS4iIHsKICAgICAgICAgICAgdGl0bGUgIltDb250ZW5lZG9yZXNdIFVyYmFuUHVsc2UgLSB2aXNpw7NuIG9iamV0aXZvIgogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgYXV0b0xheW91dCBscgogICAgICAgIH0KCiAgICAgICAgIyBBbGNhbmNlIGRlIGxhIHZlcnNpw7NuIHByZWxpbWluYXIgKHYwLjEpOiBtaXNtYXMgdmlzdGFzIHNpbiBsbyBtYXJjYWRvIGNvbW8gRnV0dXJvLgogICAgICAgICMgKE5vIHNlIHVzYW4gdmlzdGFzICJmaWx0ZXJlZCIgcG9ycXVlIG5vIGFkbWl0ZW4gYXV0b0xheW91dCBlbiBsYSB2aXN0YSBiYXNlLikKICAgICAgICBzeXN0ZW1Db250ZXh0IHVyYmFuUHVsc2UgIkNvbnRleHRvUHJlbGltaW5hciIgIkNvbnRleHRvIGRlIGxhIHZlcnNpw7NuIHByZWxpbWluYXIgKHYwLjEpLiIgewogICAgICAgICAgICB0aXRsZSAiW0NvbnRleHRvXSBVcmJhblB1bHNlIC0gdmVyc2nDs24gcHJlbGltaW5hciAodjAuMSkiCiAgICAgICAgICAgIGluY2x1ZGUgKgogICAgICAgICAgICBleGNsdWRlICJlbGVtZW50LnRhZz09RnV0dXJvIgogICAgICAgICAgICBleGNsdWRlICJyZWxhdGlvbnNoaXAudGFnPT1GdXR1cm8iCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIKICAgICAgICB9CgogICAgICAgIGNvbnRhaW5lciB1cmJhblB1bHNlICJDb250ZW5lZG9yZXNQcmVsaW1pbmFyIiAiQ29udGVuZWRvcmVzIGRlIGxhIHZlcnNpw7NuIHByZWxpbWluYXIgKHYwLjEpLiIgewogICAgICAgICAgICB0aXRsZSAiW0NvbnRlbmVkb3Jlc10gVXJiYW5QdWxzZSAtIHZlcnNpw7NuIHByZWxpbWluYXIgKHYwLjEpIgogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgZXhjbHVkZSAiZWxlbWVudC50YWc9PUZ1dHVybyIKICAgICAgICAgICAgZXhjbHVkZSAicmVsYXRpb25zaGlwLnRhZz09RnV0dXJvIgogICAgICAgICAgICBhdXRvTGF5b3V0IGxyCiAgICAgICAgfQoKICAgICAgICBzdHlsZXMgewogICAgICAgICAgICBlbGVtZW50ICJFbGVtZW50IiB7CiAgICAgICAgICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiUGVyc29uIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBQZXJzb24KICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzA4NDI3YgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlNvZnR3YXJlIFN5c3RlbSIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMTE2OGJkCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiQ29udGFpbmVyIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM0MzhkZDUKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJBcHAiIHsKICAgICAgICAgICAgICAgIHNoYXBlIE1vYmlsZURldmljZVBvcnRyYWl0CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRGF0YWJhc2UiIHsKICAgICAgICAgICAgICAgIHNoYXBlIEN5bGluZGVyCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiU3RvcmFnZSIgewogICAgICAgICAgICAgICAgc2hhcGUgRm9sZGVyCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRXh0ZXJubyIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjOTk5OTk5CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRnV0dXJvIiB7CiAgICAgICAgICAgICAgICBib3JkZXIgZGFzaGVkCiAgICAgICAgICAgICAgICBvcGFjaXR5IDUwCiAgICAgICAgICAgIH0KICAgICAgICAgICAgcmVsYXRpb25zaGlwICJGdXR1cm8iIHsKICAgICAgICAgICAgICAgIHN0eWxlIGRhc2hlZAogICAgICAgICAgICAgICAgb3BhY2l0eSA1MAogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQp9",
+    "structurizr.inspection.info" : "0",
+    "structurizr.inspection.ignore" : "0",
+    "structurizr.inspection.warning" : "0"
+  },
+  "views" : {
+    "configuration" : {
+      "styles" : {
+        "elements" : [ {
+          "shape" : "MobileDevicePortrait",
+          "tag" : "App"
+        }, {
+          "background" : "#438dd5",
+          "tag" : "Container"
+        }, {
+          "shape" : "Cylinder",
+          "tag" : "Database"
+        }, {
+          "color" : "#ffffff",
+          "tag" : "Element"
+        }, {
+          "background" : "#999999",
+          "tag" : "Externo"
+        }, {
+          "border" : "Dashed",
+          "opacity" : 50,
+          "tag" : "Futuro"
+        }, {
+          "background" : "#08427b",
+          "shape" : "Person",
+          "tag" : "Person"
+        }, {
+          "background" : "#1168bd",
+          "tag" : "Software System"
+        }, {
+          "shape" : "Folder",
+          "tag" : "Storage"
+        } ],
+        "relationships" : [ {
+          "opacity" : 50,
+          "style" : "Dashed",
+          "tag" : "Futuro"
+        } ]
+      },
+      "terminology" : { }
+    },
+    "containerViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "description" : "Contenedores de UrbanPulse.",
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "5",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "12",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "13",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "14",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "Contenedores",
+      "name" : "Container View: UrbanPulse",
+      "order" : 2,
+      "relationships" : [ {
+        "id" : "15"
+      }, {
+        "id" : "17"
+      }, {
+        "id" : "19"
+      }, {
+        "id" : "21"
+      }, {
+        "id" : "23"
+      }, {
+        "id" : "25"
+      }, {
+        "id" : "26"
+      }, {
+        "id" : "27"
+      }, {
+        "id" : "28"
+      }, {
+        "id" : "30"
+      }, {
+        "id" : "32"
+      }, {
+        "id" : "34"
+      }, {
+        "id" : "36"
+      } ],
+      "softwareSystemId" : "6",
+      "title" : "[Contenedores] UrbanPulse - visión objetivo"
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "description" : "Contenedores de la versión preliminar (v0.1).",
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "8",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalSoftwareSystemBoundariesVisible" : false,
+      "key" : "ContenedoresPreliminar",
+      "name" : "Container View: UrbanPulse",
+      "order" : 4,
+      "relationships" : [ {
+        "id" : "15"
+      }, {
+        "id" : "17"
+      }, {
+        "id" : "19"
+      }, {
+        "id" : "21"
+      }, {
+        "id" : "25"
+      }, {
+        "id" : "26"
+      }, {
+        "id" : "27"
+      }, {
+        "id" : "28"
+      } ],
+      "softwareSystemId" : "6",
+      "title" : "[Contenedores] UrbanPulse - versión preliminar (v0.1)"
+    } ],
+    "systemContextViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "description" : "Contexto de UrbanPulse: actores y sistemas externos.",
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "5",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "12",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "13",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "14",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "Contexto",
+      "name" : "System Context View: UrbanPulse",
+      "order" : 1,
+      "relationships" : [ {
+        "id" : "16"
+      }, {
+        "id" : "18"
+      }, {
+        "id" : "20"
+      }, {
+        "id" : "22"
+      }, {
+        "id" : "24"
+      }, {
+        "id" : "29"
+      }, {
+        "id" : "31"
+      }, {
+        "id" : "33"
+      }, {
+        "id" : "35"
+      }, {
+        "id" : "36"
+      } ],
+      "softwareSystemId" : "6",
+      "title" : "[Contexto] UrbanPulse - visión objetivo"
+    }, {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "description" : "Contexto de la versión preliminar (v0.1).",
+      "elements" : [ {
+        "id" : "1",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "2",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "3",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "4",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "6",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "enterpriseBoundaryVisible" : true,
+      "key" : "ContextoPreliminar",
+      "name" : "System Context View: UrbanPulse",
+      "order" : 3,
+      "relationships" : [ {
+        "id" : "16"
+      }, {
+        "id" : "18"
+      }, {
+        "id" : "20"
+      }, {
+        "id" : "22"
+      }, {
+        "id" : "29"
+      } ],
+      "softwareSystemId" : "6",
+      "title" : "[Contexto] UrbanPulse - versión preliminar (v0.1)"
+    } ]
+  }
+}

@@ -1,0 +1,53 @@
+---
+name: testing
+description: "Cómo escribir y ejecutar los tests de UrbanPulse (unitarios, web, integración con Testcontainers, arquitectura, contrato OpenAPI, regresión y frontend). Úsala al añadir o modificar tests, al arreglar un bug o cuando un test falla."
+---
+
+# Testing en UrbanPulse
+
+El porqué y los niveles están en ADR-0011. Aquí, el cómo.
+
+## Qué test escribir
+
+| Si cambias… | Test mínimo |
+|---|---|
+| Lógica de dominio (transición, cálculo, validación) | Unitario: JUnit 5 + AssertJ, **sin Spring** |
+| Un endpoint | `@WebMvcTest`: éxito, 422/400, 401, 403 y 404/409 si aplica |
+| Persistencia, consultas o eventos del bloque | `@SpringBootTest` + Testcontainers (`postgres:16`); `@ApplicationModuleTest` si se acepta ADR-0003 |
+| Un bug | Test que lo reproduce, **antes** del arreglo, con `@Tag("regression")` |
+| El contrato de la API | Regenerar `docs/api/openapi.json` con `OpenApiContractTest` |
+| Una pantalla del frontend | Vitest + Testing Library, con la API simulada con MSW |
+
+## Reglas
+
+- **Nombre:** `metodo_condicion_resultado` (`create_withoutTitle_returns422`). Estructura given / when / then.
+- **Un comportamiento por test**, con datos mínimos creados en el propio test o en una factoría del módulo de test.
+- **Sin `Thread.sleep`.** Para lo asíncrono, usa `Scenario` de Spring Modulith o Awaitility.
+- **Mocks solo en las fronteras** (APIs externas, reloj). No mockees lo que estás probando, ni el repositorio en un test de integración.
+- **Reloj inyectable** (`java.time.Clock`) en toda lógica que dependa del tiempo: ventana de duplicados, caducidad de observaciones.
+- **Prohibido** `@Disabled`, borrar aserciones o relajarlas para que pase. Si el test está mal, explícalo y pregunta.
+- **Evidencia:** pega el resumen real de la ejecución (`Tests run: N, Failures: 0, Errors: 0`).
+
+## Comandos
+
+```bash
+mvn -B verify                                      # todo: unitarios, integración, contrato (y arquitectura si ADR-0003)
+mvn -Dtest=IncidentStatusTest test                 # una clase
+mvn -Dtest='IncidentStatusTest#canTransitionTo*' test  # un método
+mvn -Dgroups=regression test                       # solo regresión (@Tag)
+mvn -Dtest=OpenApiContractTest -DupdateSnapshot=true test   # regenerar el contrato (cambio intencionado)
+cd frontend && npm test                            # frontend (cuando exista)
+```
+
+Los tests de integración necesitan Docker en marcha (Testcontainers).
+
+## Si un test está en rojo
+
+1. Lee el error completo, no solo la primera línea.
+2. Ejecuta solo ese test.
+3. Decide si falla el código o el test, y corrige la **causa raíz**.
+4. Ejecuta el módulo y después la suite completa.
+
+Si el fallo no tiene relación con tu cambio, **para** y avisa: no lo "arregles" de paso.
+
+Ejemplos de cada tipo de test: [reference.md](reference.md)

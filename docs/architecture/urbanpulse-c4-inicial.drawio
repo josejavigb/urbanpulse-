@@ -1,0 +1,93 @@
+<mxfile host="app.diagrams.net" pages="2">
+  <diagram id="c4-contexto" name="C4 - Nivel 1 Contexto">
+    <mxGraphModel dx="1084" dy="555" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="750" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="actor1" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" value="[Persona]&#xa;Ciudadano" vertex="1">
+          <mxGeometry height="70" width="160" x="40" y="20" as="geometry" />
+        </mxCell>
+        <mxCell id="actor2" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" value="[Persona]&#xa;Operador municipal" vertex="1">
+          <mxGeometry height="70" width="160" x="40" y="130" as="geometry" />
+        </mxCell>
+        <mxCell id="actor3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" value="[Persona]&#xa;Técnico" vertex="1">
+          <mxGeometry height="70" width="160" x="40" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="actor4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" value="[Persona]&#xa;Administrador" vertex="1">
+          <mxGeometry height="70" width="160" x="40" y="350" as="geometry" />
+        </mxCell>
+        <mxCell id="actor5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" value="[Persona]&#xa;Analista" vertex="1">
+          <mxGeometry height="70" width="160" x="40" y="460" as="geometry" />
+        </mxCell>
+        <mxCell id="sys1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1061b0;strokeColor=#0b4a85;fontColor=#ffffff;align=center;verticalAlign=middle;" value="[Sistema software]&#xa;UrbanPulse&#xa;&#xa;Gestiona incidencias urbanas: registro, validación, asignación, seguimiento y análisis." vertex="1">
+          <mxGeometry height="140" width="280" x="420" y="220" as="geometry" />
+        </mxCell>
+        <mxCell id="ext1" parent="1" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;align=center;verticalAlign=middle;" value="[Sistema software externo]&#xa;Fuentes de datos urbanos&#xa;&#xa;Tráfico, clima, eventos, activos urbanos (municipio / terceros)" vertex="1">
+          <mxGeometry height="110" width="200" x="840" y="240" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="actor1" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" target="sys1" value="Reporta incidencias, aporta evidencias, consulta estado">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="actor2" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" target="sys1" value="Valida, prioriza, asigna">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="actor3" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" target="sys1" value="Actualiza progreso y documenta la resolución">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="actor4" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" target="sys1" value="Gestiona usuarios, roles, categorías y departamentos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="actor5" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" target="sys1" value="Consulta indicadores y resultados de modelos">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="sys1" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" target="ext1" value="Obtiene datos de contexto urbano">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+  <diagram id="c4-contenedores" name="C4 - Nivel 2 Contenedores">
+    <mxGraphModel dx="1000" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1100" pageHeight="750" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="b_actor1" value="[Persona]&#xa;Ciudadano" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="b_actor2" value="[Persona]&#xa;Operador / Técnico" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="120" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="b_actor3" value="[Persona]&#xa;Administrador / Analista" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="40" y="220" width="150" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="box_sys" value="UrbanPulse" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#999999;dashed=1;verticalAlign=top;fontStyle=1;fontColor=#666666;" vertex="1" parent="1">
+          <mxGeometry x="320" y="20" width="480" height="420" as="geometry" />
+        </mxCell>
+        <mxCell id="cont_api" value="[Contenedor: Spring Boot]&#xa;Backend API&#xa;&#xa;Expone la API REST, aplica las reglas de negocio, valida permisos y JWT." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1061b0;strokeColor=#0b4a85;fontColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="360" y="80" width="260" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="cont_db" value="[Contenedor: PostgreSQL]&#xa;Base de datos&#xa;&#xa;Almacena incidencias, usuarios, activos urbanos, contexto, historial." style="rounded=0;whiteSpace=wrap;html=1;fillColor=#1061b0;strokeColor=#0b4a85;fontColor=#ffffff;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="360" y="280" width="260" height="130" as="geometry" />
+        </mxCell>
+        <mxCell id="b_ext1" value="[Sistema software externo]&#xa;Fuentes de datos urbanos&#xa;&#xa;Tráfico, clima, eventos, activos" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#f5f5f5;strokeColor=#666666;dashed=1;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="880" y="130" width="180" height="110" as="geometry" />
+        </mxCell>
+        <mxCell id="be1" value="HTTPS / REST (JSON)" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" edge="1" parent="1" source="b_actor1" target="cont_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="be2" value="HTTPS / REST (JSON)" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" edge="1" parent="1" source="b_actor2" target="cont_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="be3" value="HTTPS / REST (JSON)" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" edge="1" parent="1" source="b_actor3" target="cont_api">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="be4" value="JDBC / SQL" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" edge="1" parent="1" source="cont_api" target="cont_db">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="be5" value="HTTP - consulta datos de contexto" style="html=1;edgeStyle=orthogonalEdgeStyle;rounded=0;fontSize=11;" edge="1" parent="1" source="cont_api" target="b_ext1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

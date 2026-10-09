@@ -1,0 +1,33 @@
+# Architecture Decision Records (ADR)
+
+Por qué UrbanPulse está construido como está. El *qué* está en el modelo C4 (`../workspace.dsl`); el *por qué*, aquí.
+
+Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pestaña **Decisions**. Solo se importan los que empiezan por 4 dígitos, así que este README y `template.md` no aparecen.
+
+## Índice
+
+| ADR | Decisión | Estado | Afecta a |
+|---|---|---|---|
+| [0001](0001-arquitectura-base-y-stack-tecnologico.md) | Monolito Spring Boot + PostgreSQL; código por capas; JWT manual; `ddl-auto: update` | accepted | Todos |
+| [0002](0002-documentar-arquitectura-como-codigo.md) | C4 en Structurizr + ADR en Markdown (MADR) en esta carpeta | proposed | Todos |
+| [0003](0003-monolito-modular-por-dominio.md) | Monolito modular por dominio, verificado con Spring Modulith. **Sustituiría la organización por capas de 0001** | proposed | Backend (P1–P5) |
+| [0004](0004-eventos-de-dominio-en-proceso.md) | Eventos de dominio en proceso entre módulos | proposed | P2, P3, P4, P5 |
+| [0005](0005-postgresql-con-migraciones-flyway.md) | Migraciones Flyway. **Sustituiría `ddl-auto: update` de 0001** | proposed | Todos los módulos |
+| [0006](0006-calculo-geoespacial-en-la-aplicacion.md) | Haversine y punto-en-polígono en Java (sin PostGIS en v1) | proposed | P4, P5 |
+| [0007](0007-autenticacion-jwt-con-spring-security.md) | JWT con Spring Security. **Sustituiría el JWT manual de 0001** | proposed | P1 (y permisos en todos) |
+| [0008](0008-convenciones-api-rest-y-contrato-openapi.md) | Convenciones REST + snapshot OpenAPI | proposed | Backend y frontend |
+| [0009](0009-frontend-spa-react-typescript-movil.md) | SPA mobile-first React + TS (PWA) | proposed | Frontend |
+| [0010](0010-almacenamiento-de-adjuntos-tras-un-puerto.md) | Adjuntos en disco detrás de un puerto (S3 después) | proposed | P2 |
+| [0011](0011-estrategia-de-pruebas-y-ci.md) | Pirámide de pruebas + CI obligatoria | proposed | Todos |
+
+**Pendiente de decidir en equipo:** 0003, 0005 y 0007 contradicen partes de 0001, que está aceptado. Mientras no se acepten, manda 0001 (así lo indica `AGENTS.md` a las IAs). El resto de propuestas no chocan con 0001.
+
+## Proceso
+
+1. **¿Merece ADR?** Sí, si cambiarlo después es costoso, afecta a varios módulos o a un atributo de calidad (rendimiento, seguridad, disponibilidad…). No, para nombres de clases o detalles internos de un módulo.
+2. Copia `template.md` a `NNNN-titulo-corto.md`, con el siguiente número libre, y déjalo en `status: proposed`.
+3. Si cambia la estructura (contenedores, componentes o sistemas externos), actualiza `../workspace.dsl` en el mismo PR.
+4. Pasa a `accepted` cuando el PR lo aprueben al menos 2 personas.
+5. **No reescribas un ADR aceptado.** Crea uno nuevo que lo sustituya y cambia el antiguo a `status: superseded by NNNN`.
+
+Con IA: la skill `adr` (en `.agents/skills/adr/`) guía este proceso.
