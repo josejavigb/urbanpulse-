@@ -3,6 +3,7 @@ status: accepted
 date: 2026-10-02
 ---
 
+>Nota
 <!-- Movido desde docs/adrs/001-arquitectura-base.md para que Structurizr lo importe (ADR-0002).
      Contenido original sin cambios; solo se añade la cabecera YAML. -->
 
