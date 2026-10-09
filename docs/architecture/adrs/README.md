@@ -9,7 +9,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | ADR | Decisión | Estado | Afecta a |
 |---|---|---|---|
 | [0001](0001-arquitectura-base-y-stack-tecnologico.md) | Monolito Spring Boot + PostgreSQL; código por capas; JWT manual; `ddl-auto: update` | accepted | Todos |
-| [0002](0002-documentar-arquitectura-como-codigo.md) | C4 en Structurizr + ADR en Markdown (MADR) en esta carpeta | proposed | Todos |
+| [0002](0002-documentar-arquitectura-como-codigo.md) | C4 en Structurizr + ADR en Markdown (MADR) en esta carpeta | accepted | Todos |
 | [0003](0003-monolito-modular-por-dominio.md) | Monolito modular por dominio, verificado con Spring Modulith. **Sustituiría la organización por capas de 0001** | proposed | Backend (P1–P5) |
 | [0004](0004-eventos-de-dominio-en-proceso.md) | Eventos de dominio en proceso entre módulos | proposed | P2, P3, P4, P5 |
 | [0005](0005-postgresql-con-migraciones-flyway.md) | Migraciones Flyway. **Sustituiría `ddl-auto: update` de 0001** | proposed | Todos los módulos |
