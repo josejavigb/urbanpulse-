@@ -1,42 +1,70 @@
 ---
-status: proposed
-date: 2026-10-03
+status: accepted
+date: 2026-10-09
 ---
 
-# Construir el frontend como SPA web mobile-first con React + TypeScript (PWA)
+# ADR-0009: Cliente móvil con React Native
 
 ## Contexto
 
-- La primera entrega (en unas 3 semanas) es una aplicación principalmente móvil.
-- El equipo conoce React + TypeScript de clase, y el ejemplo de contenedores de los apuntes usa "Web Frontend · React / TypeScript".
-- El ciudadano necesita geolocalización (RF04) y fotos (RF05). El enunciado pide una interfaz sencilla.
+UrbanPulse está orientado principalmente al uso desde dispositivos móviles.
+
+El ciudadano debe poder:
+- registrar incidencias desde el lugar donde ocurren;
+- obtener o seleccionar su ubicación;
+- adjuntar fotografías u otras evidencias;
+- consultar el estado de sus incidencias;
+- visualizar incidencias en un mapa.
+
+La aplicación cliente debe consumir la API REST expuesta por el backend Spring Boot.
 
 ## Opciones consideradas
 
-1. SPA web responsive e instalable (PWA) con Vite + React + TypeScript.
-2. App nativa multiplataforma con React Native / Expo.
-3. Vistas renderizadas en servidor (Thymeleaf).
+1. SPA web responsive con React + TypeScript.
+2. Aplicación PWA.
+3. Aplicación móvil multiplataforma con React Native.
+4. Aplicación nativa independiente para Android e iOS.
 
 ## Decisión
 
-Opción 1, en la carpeta `frontend/`:
+Se adopta React Native como tecnología para el cliente móvil.
 
-- Vite + React + TypeScript, diseño mobile-first y React Router.
-- Geolocalización con `navigator.geolocation`. Cámara con `<input type="file" accept="image/*" capture="environment">`.
-- PWA básica (manifest + service worker) para poder instalarla en el móvil.
-- Organización por funcionalidad, espejo de los módulos del backend: `src/features/incidents`, `src/features/lifecycle`… El código común va en `src/shared`.
-- Cliente HTTP con los tipos generados del contrato (ADR-0008).
-- Tests con Vitest + Testing Library, simulando la API con MSW.
-- En docker-compose se sirve como estáticos detrás de nginx. En desarrollo se usa el servidor de Vite.
+Se utilizará TypeScript para el desarrollo del frontend.
+
+La aplicación consumirá la API REST del backend UrbanPulse mediante HTTPS.
+
+Para la representación de mapas se utilizará una biblioteca compatible con React Native, inicialmente react-native-maps.
+
+La ubicación del usuario se obtendrá utilizando las capacidades de geolocalización del dispositivo.
+
+La aplicación también podrá acceder a la cámara o galería para adjuntar evidencias a una incidencia.
+
+La lógica de negocio geoespacial, como cálculos de proximidad, asociación con activos urbanos o análisis territorial, permanecerá en el backend.
 
 ## Consecuencias
 
-- (+) Una sola base de código, con lo que el equipo ya sabe.
-- (+) Despliegue trivial (estáticos; en AWS, S3 + CloudFront).
-- (−) Acceso nativo limitado: por ejemplo, las notificaciones push en iOS.
-- (−) **El navegador solo permite geolocalización y cámara en HTTPS o en `localhost`.** Para probar desde un móvil real contra el portátil hace falta HTTPS (certificado de desarrollo de Vite o un túnel). Hay que tenerlo en cuenta antes de la demo.
+### Positivas
+
+- Una única base de código para Android e iOS.
+- Acceso sencillo a geolocalización, cámara y galería.
+- Mejor adaptación al uso móvil de UrbanPulse.
+- Permite una experiencia similar a una aplicación nativa.
+- Integración sencilla con la API REST del backend.
+
+### Negativas
+
+- Requiere herramientas específicas del ecosistema móvil.
+- Algunas funcionalidades pueden depender de librerías nativas.
+- Las pruebas en dispositivos y emuladores añaden complejidad.
+- El despliegue es más complejo que el de una aplicación web tradicional.
 
 ## Verificación
 
-- Tests de componentes de las pantallas de reporte y listado, con la API simulada.
-- Antes de la demo, prueba manual en un móvil real a través de HTTPS.
+La decisión se considerará correctamente aplicada cuando:
+
+- la aplicación pueda ejecutarse en un dispositivo o emulador;
+- pueda comunicarse con la API REST de UrbanPulse;
+- pueda obtener la ubicación del dispositivo;
+- pueda mostrar un mapa;
+- pueda seleccionar una posición para una incidencia;
+- pueda acceder a cámara o galería para adjuntar evidencias.
