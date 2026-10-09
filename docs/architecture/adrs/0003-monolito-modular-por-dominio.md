@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-03
 ---
 
@@ -51,7 +51,7 @@ Reglas:
 - (+) Cada bloque trabaja en su paquete y apenas hay colisiones. Las responsabilidades quedan claras.
 - (+) Las fronteras quedan listas por si, ya en AWS, se mide la necesidad de extraer un servicio.
 - (−) Hay que reorganizar la base actual. Hoy es poco código: `Incident`, `IncidentStatus`, su repositorio, `IncidentService`, `IncidentController` y 2 DTO pasan a `incidents/`. Cuanto más se espere, más cuesta.
-- Si se acepta, ADR-0001 pasa a `status: accepted (organización del código sustituida por 0003)`.
+- Este ADR sustituye la decisión de organización por capas de `ADR-0001`. El resto de decisiones de `ADR-0001` permanece vigente salvo que otro ADR indique lo contrario..
 - (−) Exige disciplina: el atajo de inyectar el repositorio de otro módulo está prohibido, y el test lo detecta.
 - (−) Añade la dependencia `spring-modulith-starter-core` y `spring-modulith-starter-test` en test.
 
