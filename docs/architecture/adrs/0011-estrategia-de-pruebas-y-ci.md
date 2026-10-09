@@ -1,51 +1,122 @@
 ---
-status: proposed
-date: 2026-10-03
+status: accepted
+date: 2026-10-09
 ---
 
-# Adoptar una pirámide de pruebas automatizadas con CI como puerta de integración
+# ADR-0011: Estrategia de pruebas e integración continua
 
 ## Contexto
 
-- El enunciado pide que cada cambio relevante actualice el C4, un ADR y **las pruebas**.
-- Trabajamos con asistentes de IA que tienden a dar por terminada una tarea cuando "parece" funcionar. Necesitan una comprobación ejecutable que diga sí o no.
-- Somos 5 personas integrando en unas 3 semanas, y hoy el repositorio no tiene `src/test` ni Maven Wrapper.
+UrbanPulse será desarrollado por varios miembros del equipo en paralelo.
+
+El sistema incluye:
+- un backend basado en Spring Boot;
+- una base de datos PostgreSQL;
+- un cliente móvil desarrollado con React Native;
+- integración con servicios y fuentes externas.
+
+El trabajo colaborativo y la incorporación progresiva de nuevas funcionalidades hacen necesario disponer de una estrategia mínima de pruebas e integración continua que permita detectar errores antes de integrar cambios en las ramas principales.
+
+La estrategia debe ser suficientemente sencilla para una primera versión del proyecto y poder ampliarse posteriormente si aparecen nuevas necesidades.
 
 ## Opciones consideradas
 
-1. Pruebas manuales con Postman o Swagger UI.
-2. Pruebas automatizadas, ejecutadas a criterio de cada persona.
-3. Pirámide de pruebas automatizadas y CI obligatoria para integrar en `main`.
+### 1. Realizar únicamente pruebas manuales
+
+Ventajas:
+- menor esfuerzo inicial;
+- no requiere configuración adicional.
+
+Inconvenientes:
+- mayor riesgo de introducir regresiones;
+- difícil repetibilidad;
+- peor adaptación al trabajo de varios desarrolladores;
+- mayor probabilidad de detectar errores tarde.
+
+### 2. Automatizar todas las capas desde el inicio
+
+Incluiría pruebas unitarias, integración, E2E, cobertura obligatoria, análisis estático y pruebas completas de frontend y backend.
+
+Ventajas:
+- alta capacidad de detección de errores;
+- mayor confianza en los cambios.
+
+Inconvenientes:
+- elevada complejidad inicial;
+- mayor tiempo de configuración y mantenimiento;
+- puede desviar esfuerzo del desarrollo funcional durante las primeras iteraciones.
+
+### 3. Estrategia incremental de pruebas automatizadas
+
+Comenzar con pruebas unitarias y de integración básicas en backend y frontend, ejecutadas automáticamente mediante integración continua.
+
+Las pruebas más complejas se incorporarán cuando el sistema lo requiera.
 
 ## Decisión
 
-Opción 3.
+Se adopta una estrategia incremental de pruebas automatizadas.
 
-| Nivel | Qué cubre | Herramienta | Cuándo es obligatorio |
-|---|---|---|---|
-| Unitarias | Lógica de dominio pura: transiciones de estado, `shared.geo`, cursor, validaciones | JUnit 5, AssertJ, Mockito | Siempre que haya lógica |
-| Web (slice) | Códigos HTTP, `Location`, ProblemDetail, validación, 401/403 | `@WebMvcTest` + MockMvc | Cada endpoint |
-| Integración de módulo | El módulo con base de datos real y sus eventos | `@ApplicationModuleTest` + Testcontainers `postgres:16` | Cada módulo |
-| Arquitectura | Fronteras entre módulos (ADR-0003) | Spring Modulith `verify()` | Un test global |
-| Contrato | Snapshot del OpenAPI (ADR-0008) | `@SpringBootTest` | Un test global |
-| Regresión | Todo bug arreglado tiene un test que lo reproducía, escrito **antes** del arreglo | Cualquiera de los anteriores + `@Tag("regression")` | Cada bug |
-| Frontend | Pantallas y flujos con la API simulada | Vitest + Testing Library + MSW | Cada pantalla |
-| E2E de humo (opcional en v1) | Crear incidencia y validarla, de punta a punta | Playwright | Antes de la demo |
+Cada módulo deberá incluir pruebas acordes a su responsabilidad y complejidad.
 
-- **La suite completa es la batería de regresión** y se ejecuta en cada PR.
-- El test de arquitectura y `@ApplicationModuleTest` dependen de ADR-0003 (Spring Modulith). Sin él, los tests de integración usan `@SpringBootTest` + Testcontainers, y las reglas por capas pueden comprobarse con ArchUnit.
-- Las transiciones de estado se prueban con tablas (`@ParameterizedTest`) que cubren tanto las permitidas como las prohibidas.
-- CI con GitHub Actions (`.github/workflows/ci.yml`) en cada PR y en cada push a `main`:
-  - Backend: `mvn -B verify`, que incluye unitarias, integración, arquitectura y contrato.
-  - Frontend: `npm ci`, `npm run lint`, `npm test`, `npm run build`.
-- Solo se integra en `main` con el CI en verde y al menos 1 revisión humana.
-- DevSecOps mínimo: Dependabot semanal para dependencias de Maven, npm y Actions. Los secretos nunca se suben al repositorio (`.env` está en `.gitignore`).
-- JaCoCo genera un informe de cobertura informativo, sin umbral obligatorio en la v1.
+La integración continua se realizará mediante GitHub Actions.
 
-## Consecuencias
+## Backend
 
-- (+) Cualquier regresión se detecta en el PR que la introduce, no al juntar las partes.
-- (+) Las IAs tienen una comprobación objetiva (`mvn verify`, `npm test`) para cerrar su propio ciclo.
-- (−) Testcontainers necesita Docker, tanto en local como en CI (los runners de GitHub lo tienen).
-- (−) El CI tarda unos minutos por PR.
-- (−) Hay que añadir el Maven Wrapper (`mvn wrapper:wrapper`) para que todos usen la misma versión de Maven.
+Para el backend Spring Boot se utilizarán inicialmente:
+
+- JUnit para pruebas unitarias;
+- Mockito para simular dependencias cuando sea necesario;
+- AssertJ para facilitar las aserciones;
+- MockMvc para probar controladores y endpoints REST.
+
+Cuando una funcionalidad dependa de PostgreSQL o de comportamiento específico de la base de datos, se podrán utilizar pruebas de integración con Testcontainers.
+
+No será obligatorio utilizar Testcontainers en todas las pruebas desde la primera versión.
+
+## Cliente móvil
+
+Para el cliente desarrollado con React Native se utilizarán inicialmente:
+
+- Jest para pruebas unitarias;
+- React Native Testing Library para pruebas de componentes;
+- mocks para servicios externos, geolocalización, cámara u otras APIs del dispositivo cuando sea necesario.
+
+Se priorizarán las pruebas de lógica y de componentes críticos.
+
+## Pruebas E2E
+
+Las pruebas end-to-end móviles no serán obligatorias en la primera versión.
+
+Podrán incorporarse posteriormente si existen flujos suficientemente estables y críticos que justifiquen su coste de mantenimiento.
+
+Ejemplos de flujos candidatos:
+
+- inicio de sesión;
+- registro de una incidencia;
+- consulta del estado de una incidencia;
+- validación y cambio de estado por parte del personal municipal.
+
+La herramienta E2E concreta se decidirá mediante una nueva decisión arquitectónica si resulta necesario.
+
+## Pruebas de integración
+
+Se realizarán pruebas de integración especialmente en funcionalidades que involucren:
+
+- persistencia en PostgreSQL;
+- cambios del ciclo de vida de las incidencias;
+- autenticación y autorización;
+- integración con fuentes externas;
+- almacenamiento de adjuntos.
+
+Las integraciones con servicios externos deberán poder sustituirse por mocks o dobles de prueba para evitar que la indisponibilidad de una fuente externa bloquee la ejecución de la suite.
+
+## Integración continua
+
+GitHub Actions ejecutará automáticamente las comprobaciones principales en cada push o pull request.
+
+### Backend
+
+Inicialmente se ejecutará:
+
+```bash
+mvn test
