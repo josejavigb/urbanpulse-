@@ -88,7 +88,7 @@ Reglas, con la estructura actual o con la futura:
 
 - **API REST:** ADR-0008. Rutas `/api/v1`, acciones `POST /incidents/{id}:validate`, paginación por cursor, errores ProblemDetail, fechas `Instant` en UTC y la unidad en el nombre del campo.
 - **Base de datos:** hoy, `ddl-auto: update` (ADR-0001). Define bien las entidades (nombres, nulos, longitudes) y no cambies la estrategia de esquema por tu cuenta.
-- **Idioma:** código en inglés (clases, campos, JSON); comentarios, docs, specs y ADR en español.
+- **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
 - **Seguridad:** usa el mecanismo vigente (ADR-0001). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
@@ -102,7 +102,7 @@ Reglas, con la estructura actual o con la futura:
 
 ## Git
 
-- Ramas cortas: `feat/<modulo>-<slug>`, `fix/<modulo>-<slug>`. Mensajes con Conventional Commits: `feat(incidents): crear incidencia`.
+- Ramas cortas: `feat/<modulo>-<slug>`, `fix/<modulo>-<slug>`. Mensajes con Conventional Commits: `feat(incidents): create incident`.
 - PR pequeño, con la spec enlazada. Para integrar hace falta el CI en verde y 1 revisión. Nunca hagas push directo a `main`.
 - No hagas commit ni push si la persona no lo pide.
 
