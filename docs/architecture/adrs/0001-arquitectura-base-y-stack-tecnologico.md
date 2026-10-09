@@ -3,7 +3,10 @@ status: accepted
 date: 2026-10-02
 ---
 
->Nota
+>Nota: algunas decisiones de este ADR han sido sustituidas:
+> - organización del código -> ADR-0003
+> - gestión del esquema de base de datos -> ADR-0005
+> - autenticación/autorización -> ADR-0007
 <!-- Movido desde docs/adrs/001-arquitectura-base.md para que Structurizr lo importe (ADR-0002).
      Contenido original sin cambios; solo se añade la cabecera YAML. -->
 
