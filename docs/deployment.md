@@ -9,8 +9,8 @@ Hoy UrbanPulse **solo se ejecuta en local**: la base de datos PostgreSQL 16 en D
 ## Requisitos
 
 - Java 17
-- Maven (o el wrapper, cuando exista)
-- Docker con Docker Compose
+- Docker con Docker Compose (también lo necesitan los tests, que usan Testcontainers)
+- Maven no hace falta instalarlo: el repositorio incluye el wrapper (`./mvnw` en Linux/macOS, `mvnw.cmd` en Windows)
 
 ## Arranque en local
 
@@ -24,7 +24,7 @@ Hoy UrbanPulse **solo se ejecuta en local**: la base de datos PostgreSQL 16 en D
 3. Arranca el backend:
 
    ```bash
-   mvn spring-boot:run
+   ./mvnw spring-boot:run
    ```
 
 4. Swagger UI: http://localhost:8080/swagger-ui.html
@@ -49,6 +49,20 @@ Si cambias `DB_NAME`, actualiza también `DB_URL` para que coincidan.
 
 ## Tests e integración continua
 
-- Local: `mvn -B verify`
-- CI: `.github/workflows/ci.yml` ejecuta `mvn -B verify` en cada push y PR a `main`.
-- Los tests de integración con Testcontainers (ADR-0011) necesitan Docker disponible.
+- Local: `./mvnw -B verify`. Los tests de integración levantan su propio PostgreSQL 16 con Testcontainers (ADR-0005, ADR-0011), así que necesitan Docker arrancado, pero no `docker compose up`.
+- CI: `.github/workflows/ci.yml` (detalles en ADR-0011).
+  - Cuándo se ejecuta: en cada PR contra `develop` o `main` y en cada push a esas ramas.
+  - Qué hace: ejecuta `./mvnw -B verify` y comprueba que `.claude/` está sincronizado con `.agents/`.
+  - Dónde ver los resultados: el informe de tests aparece en la pestaña *Checks* del PR.
+  - Si el CI falla: los informes de tests se descargan desde la ejecución, en la pestaña *Actions*, como artefacto `test-reports`.
+- Entrega: cada push a `main` deja el `.jar` como artefacto `urbanpulse-backend-<commit>` durante 30 días. No hay despliegue automático.
+
+### Check obligatorio en las ramas protegidas
+
+Para que un PR en rojo no se pueda integrar, el check `build` debe ser obligatorio en `develop` y en `main`. Lo configura una persona con permisos de administración del repositorio:
+
+1. Abre *Settings → Branches* (o *Settings → Rules → Rulesets*) y edita la regla de la rama.
+2. Activa *Require a pull request before merging* con 1 aprobación.
+3. Activa *Require status checks to pass* y añade `build`.
+
+GitHub solo ofrece checks que ya se han ejecutado alguna vez en el repositorio. Si el workflow cambia el id del job, hay que actualizar la regla.
