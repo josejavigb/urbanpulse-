@@ -1,0 +1,98 @@
+---
+estado: borrador        # borrador | aprobada | implementada
+modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
+rf: [RF09, RF12]
+autor:
+fecha: 2026-10-13
+---
+
+# 001 · Cambios de estado de una incidencia
+
+## Objetivo
+
+Gestionar las transiciones del ciclo de vida de una `Incident` (validar, rechazar, solicitar información, avanzar hasta el cierre) dejando cada cambio auditado: quién lo hizo, cuándo y por qué (RF09, RF12).
+
+## Alcance
+
+- Incluye:
+  - Todas las transiciones manuales de `IncidentStatus` definidas abajo.
+  - El registro `StatusChange`: entidad propia de `lifecycle`, append-only (nunca se modifica ni se borra una fila).
+  - La acción "solicitar información" de RF09.
+- Fuera de alcance (specs separadas, después):
+  - `Assignment` (RF11) — bloqueada hasta que exista `User` (P1).
+  - `Notification` (RF14).
+  - Cierre automático por plazo — ver "Preguntas abiertas".
+
+## Decisiones de diseño
+
+1. **`REOPENED` sin salida en el diagrama del enunciado:** se añade `REOPENED → ASSIGNED` (se reasigna directamente, sin pasar otra vez por validación).
+2. **"Solicitar información" (RF09) no tiene estado propio:** no se toca `IncidentStatus` (es de P2). Se registra como una fila de `StatusChange` con `fromStatus == toStatus == REPORTED` y el motivo de la solicitud. El contenido de la respuesta del ciudadano se gestiona vía comentarios/adjuntos (RF13, de P2), no aquí.
+3. **Rechazo tras `VALIDATED`:** `docs/rf.md` (fuente oficial) permite rechazar tras `REPORTED` o `VALIDATED` (p. ej. duplicado detectado en validación). Se añade `VALIDATED → REJECTED`, corrigiendo el diagrama simplificado del enunciado.
+4. **Cierre por plazo:** fuera de la v1. En esta spec `CLOSED` solo se alcanza manualmente. Automatizarlo implica una tarea programada (`@Scheduled`), que queda como pregunta abierta para decidir en otra spec si el equipo lo pide.
+
+## Transiciones permitidas
+
+| Desde | Hacia | Rol | Motivo obligatorio |
+|---|---|---|---|
+| REPORTED | VALIDATED | OPERATOR | No |
+| REPORTED | REJECTED | OPERATOR | Sí |
+| REPORTED | REPORTED | OPERATOR | Sí ("solicita información") |
+| VALIDATED | REJECTED | OPERATOR | Sí |
+| VALIDATED | ASSIGNED | sistema (vía `Assignment`, no manual) | No |
+| ASSIGNED | IN_PROGRESS | TECHNICIAN | No |
+| IN_PROGRESS | RESOLVED | TECHNICIAN | No |
+| RESOLVED | CLOSED | OPERATOR | No |
+| RESOLVED | REOPENED | CITIZEN u OPERATOR | Sí |
+| REOPENED | ASSIGNED | sistema (vía `Assignment`) | No |
+
+Cualquier transición no listada arriba devuelve **409** con `code: INVALID_STATUS_TRANSITION`.
+
+## Criterios de aceptación
+
+1. Dado una incidencia en `REPORTED`, cuando un `OPERATOR` la valida, entonces pasa a `VALIDATED` y se crea un `StatusChange` con `actorId`, `fromStatus=REPORTED`, `toStatus=VALIDATED`, `reason=null`.
+2. Dado una incidencia en `REPORTED`, cuando un `OPERATOR` la rechaza sin motivo, entonces responde **422** `VALIDATION_ERROR` (el motivo es obligatorio) y no se crea `StatusChange`.
+3. Dado una incidencia en `VALIDATED`, cuando un `OPERATOR` la rechaza con motivo, entonces pasa a `REJECTED` y queda registrado el `StatusChange`.
+4. Dado una incidencia en `RESOLVED`, cuando se intenta pasar directamente a `IN_PROGRESS`, entonces responde **409** `INVALID_STATUS_TRANSITION` y el estado no cambia.
+5. Dado una incidencia en `REPORTED`, cuando un `OPERATOR` solicita información con motivo, entonces se crea un `StatusChange` con `fromStatus=toStatus=REPORTED` y el estado de la incidencia no cambia.
+6. Dado el historial de una incidencia, cuando se consulta, entonces se devuelve ordenado cronológicamente y ninguna fila puede editarse ni borrarse (sin endpoint de `PUT`/`DELETE` sobre `StatusChange`).
+
+## Contrato (ADR-0008)
+
+| Método | Ruta | Rol | Petición | Respuesta | Errores |
+|---|---|---|---|---|---|
+| POST | `/api/v1/incidents/{id}:validate` | OPERATOR | — | 200 `IncidentResponse` | 404, 409 `INVALID_STATUS_TRANSITION` |
+| POST | `/api/v1/incidents/{id}:reject` | OPERATOR | `StatusChangeRequest` (`reason` obligatorio) | 200 `IncidentResponse` | 404, 409, 422 `VALIDATION_ERROR` |
+| POST | `/api/v1/incidents/{id}:request-info` | OPERATOR | `StatusChangeRequest` (`reason` obligatorio) | 200 `IncidentResponse` | 404, 409, 422 |
+| POST | `/api/v1/incidents/{id}:start` | TECHNICIAN | — | 200 `IncidentResponse` | 404, 409 |
+| POST | `/api/v1/incidents/{id}:resolve` | TECHNICIAN | — | 200 `IncidentResponse` | 404, 409 |
+| POST | `/api/v1/incidents/{id}:close` | OPERATOR | — | 200 `IncidentResponse` | 404, 409 |
+| POST | `/api/v1/incidents/{id}:reopen` | CITIZEN, OPERATOR | `StatusChangeRequest` (`reason` obligatorio) | 200 `IncidentResponse` | 404, 409, 422 |
+| GET | `/api/v1/incidents/{id}/status-changes` | OPERATOR, TECHNICIAN, CITIZEN (solo el suyo) | — | 200 `List<StatusChangeResponse>` (cursor) | 404 |
+
+```java
+record StatusChangeRequest(String reason) {}
+record StatusChangeResponse(Long id, Long incidentId, Long actorId, String fromStatus, String toStatus, String reason, Instant createdAt) {}
+```
+
+## Eventos (ADR-0004)
+
+- Publica: `IncidentStatusChangedEvent(incidentId, fromStatus, toStatus, actorId, occurredAt)` tras cada transición real (no se publica en el caso `fromStatus == toStatus` de "solicitar información").
+- Consume: ninguno en esta spec.
+
+## Datos (ADR-0005)
+
+Tabla nueva `status_changes`: `id`, `incident_id` (FK lógica, sin `@ManyToOne` a `Incident` — referencia por id según la regla de propiedad entre bloques), `actor_id` (sin FK a `User`, aún no existe), `from_status`, `to_status`, `reason` (nullable), `created_at`. Sin `updated_at`: la tabla es append-only.
+
+Con `ddl-auto: update` (ADR-0001 vigente) no hace falta migración Flyway todavía.
+
+## Impacto en otros módulos
+
+- **P2 (incidents):** ninguno. No se modifica `Incident` ni `IncidentStatus`.
+- **P1 (identity):** ninguno todavía. `actor_id` es un `Long` suelto hasta que exista `User`; cuando exista, se añadirá la relación en una spec posterior (no se bloquea esta).
+- **P4 (search):** ninguno directo; podrá filtrar incidencias por estado usando el campo ya existente en `Incident`.
+
+## Preguntas abiertas
+
+- ¿Se automatiza el cierre por plazo en la v1, o se deja fuera como aquí se propone? Si se automatiza, hace falta decidir el plazo y quién lo dispara (`@Scheduled`, sin tecnología nueva, pero sí una pieza nueva de infraestructura).
+- ¿Quién puede ver el historial completo de `StatusChange` de una incidencia — solo quien la reportó, o cualquier ciudadano? RF18 (auditoría) no lo precisa.
+- `ASSIGNED → IN_PROGRESS` y `IN_PROGRESS → RESOLVED`: ¿solo el `TECHNICIAN` asignado, o cualquier `TECHNICIAN`? Depende de cómo quede `Assignment` (RF11), todavía sin spec.
