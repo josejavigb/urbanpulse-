@@ -37,15 +37,15 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 
 ### `backend-module`: convenciones Java/Spring
 
-- **Para qué:** se activa sola al tocar `src/main/java`. Recuerda la estructura vigente (capas, ADR-0001), la propiedad por bloque, los DTO `record`, ProblemDetail, los eventos y el control de rol.
+- **Para qué:** se activa sola al tocar `src/main/java`. Recuerda la estructura por módulos (ADR-0003), la propiedad por bloque, los DTO `record`, ProblemDetail, los eventos y el control de rol.
 - **Cómo:** suele bastar con que se active sola. Para una revisión explícita: `/backend-module revisa IncidentService contra nuestras convenciones`.
-- **Ojo:** lo marcado **[si 0003/0005/0007]** no se aplica hasta que el equipo acepte esos ADR.
+- **Ojo:** lo marcado **[si 0007]** o **[si 0004]** no se aplica mientras esos ADR sigan en propuesta. Flyway, Spring Modulith y Testcontainers llegan con el PR de build de P1 (`AGENTS.md`, "Estado de implantación").
 
-### `frontend-feature`: React + TS móvil
+### `frontend-feature`: React Native + TS
 
-- **Para qué:** pantallas en `frontend/`: estructura por funcionalidad, tipos generados del OpenAPI, GPS, cámara y tests con MSW.
+- **Para qué:** pantallas en `frontend/`: tipos generados del OpenAPI, GPS, cámara o galería y tests con Jest + React Native Testing Library. Los mapas quedan fuera de la v1.
 - **Cómo:** `/frontend-feature pantalla "Reportar incidencia": GPS con accuracyMeters, foto opcional, envío al endpoint de P2`.
-- **Ojo:** crear `frontend/` desde cero es una spec propia (le toca a P1), no algo de pasada.
+- **Ojo:** crear `frontend/` desde cero es una spec propia, no algo de pasada. Quién la hace: **[PENDIENTE]**, el equipo aún no lo ha asignado.
 
 ### `testing`: qué test escribir y cómo
 
@@ -56,7 +56,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
   /testing Bug: al paginar se repite una incidencia. Escribe primero el test de regresión y enséñame que falla.
   ```
 
-- Tiene ejemplos de los tipos de test (tabla de transiciones, geo, web con 401/403/422, integración con Testcontainers, instantánea OpenAPI y MSW) en `reference.md`.
+- Tiene ejemplos de los tipos de test (tabla de transiciones, geo, web con 401/403/422, integración con Testcontainers, instantánea OpenAPI y pantalla con Jest + React Native Testing Library) en `reference.md`.
 
 ### `adr`: decisiones de arquitectura
 

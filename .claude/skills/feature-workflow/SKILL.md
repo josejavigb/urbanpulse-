@@ -19,7 +19,7 @@ Crea `docs/specs/<modulo>/<NNN>-<slug>/spec.md` a partir de [templates/spec.md](
 
 - Los criterios de aceptación se escriben como **Dado / Cuando / Entonces**. Cada uno se convertirá en al menos un test.
 - La spec incluye el contrato (endpoints, DTO y errores según ADR-0008), los eventos, los cambios de datos y el impacto en otros módulos.
-- Lo que no sepas va a "Preguntas abiertas". No lo inventes.
+- Marca cada supuesto como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Lo que no sepas va a "Preguntas abiertas": no lo inventes. Una spec con algún `[PENDIENTE]` no pasa a plan.
 
 **PARA.** Presenta la spec y espera aprobación. Si hay preguntas abiertas, hazlas: 3–5, concretas.
 
@@ -30,7 +30,7 @@ Crea `plan.md` junto a la spec, a partir de [templates/plan.md](templates/plan.m
 - Pasos de 15–60 minutos. Cada paso deja el proyecto compilando y con los tests en verde.
 - En cada paso: ficheros, test que lo demuestra y comando de verificación.
 - Orden habitual en el backend:
-  1. Entidad y esquema (migración Flyway si se acepta ADR-0005).
+  1. Entidad y esquema (migración Flyway, ADR-0005; hasta el PR de build de P1, ver "Estado de implantación" en `AGENTS.md`).
   2. Dominio + tests unitarios.
   3. Servicio y eventos + test de integración del módulo.
   4. Controlador + test web.
@@ -38,7 +38,7 @@ Crea `plan.md` junto a la spec, a partir de [templates/plan.md](templates/plan.m
 - Orden habitual en el frontend:
   1. Tipos y cliente.
   2. Componente + test.
-  3. Pantalla y ruta.
+  3. Pantalla y navegación.
   4. Prueba manual en el móvil.
 
 **PARA.** Espera la aprobación del plan.
@@ -52,7 +52,7 @@ Crea `plan.md` junto a la spec, a partir de [templates/plan.md](templates/plan.m
 ## 4. Test: verificar antes de avanzar
 
 - Escribe los tests del paso (skill `testing`), ejecútalos y avanza solo con todo en verde. Marca el paso como hecho en `plan.md`.
-- Al terminar todos los pasos, ejecuta `mvn -B verify` (y `npm test` y `npm run build` si hay frontend).
+- Al terminar todos los pasos, ejecuta `mvn -B verify` (y `npm test` si hay frontend).
 
 ### Revisión final
 

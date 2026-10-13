@@ -5,7 +5,9 @@ description: "Cómo escribir y ejecutar los tests de UrbanPulse (unitarios, web,
 
 # Testing en UrbanPulse
 
-El porqué y los niveles están en ADR-0011. Aquí, el cómo.
+La estrategia está en ADR-0011; el esquema y Testcontainers, en ADR-0005; el contrato, en ADR-0008; las fronteras de módulo, en ADR-0003. Aquí, el cómo.
+
+Testcontainers y Spring Modulith llegan con el PR de build de P1 (`AGENTS.md`, "Estado de implantación"). Hasta entonces, no escribas `ModularityTests`.
 
 ## Qué test escribir
 
@@ -13,10 +15,10 @@ El porqué y los niveles están en ADR-0011. Aquí, el cómo.
 |---|---|
 | Lógica de dominio (transición, cálculo, validación) | Unitario: JUnit 5 + AssertJ, **sin Spring** |
 | Un endpoint | `@WebMvcTest`: éxito, 422/400, 401, 403 y 404/409 si aplica |
-| Persistencia, consultas o eventos del bloque | `@SpringBootTest` + Testcontainers (`postgres:16`); `@ApplicationModuleTest` si se acepta ADR-0003 |
+| Persistencia, consultas o eventos del bloque | `@SpringBootTest` + Testcontainers (`postgres:16`, sin H2; ADR-0005); `@ApplicationModuleTest` (ADR-0003) |
 | Un bug | Test que lo reproduce, **antes** del arreglo, con `@Tag("regression")` |
 | El contrato de la API | Regenerar `docs/api/openapi.json` con `OpenApiContractTest` |
-| Una pantalla del frontend | Vitest + Testing Library, con la API simulada con MSW |
+| Una pantalla del frontend | Jest + React Native Testing Library, con la API, la geolocalización y la cámara simuladas (MSW: `[PENDIENTE]`) |
 
 ## Reglas
 
@@ -31,7 +33,7 @@ El porqué y los niveles están en ADR-0011. Aquí, el cómo.
 ## Comandos
 
 ```bash
-mvn -B verify                                      # todo: unitarios, integración, contrato (y arquitectura si ADR-0003)
+mvn -B verify                                      # todo: unitarios, integración, contrato y arquitectura
 mvn -Dtest=IncidentStatusTest test                 # una clase
 mvn -Dtest='IncidentStatusTest#canTransitionTo*' test  # un método
 mvn -Dgroups=regression test                       # solo regresión (@Tag)

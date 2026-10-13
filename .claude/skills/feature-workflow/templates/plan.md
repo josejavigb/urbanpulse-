@@ -27,6 +27,11 @@ Spec: [spec.md](spec.md)
 - [ ] `docs/api/openapi.json` regenerado, si cambió el contrato
 - [ ] `workspace.dsl` y ADR actualizados, si cambió la estructura
 
+## ¿Qué haría fallar esto?
+
+- Riesgo 1: … → se detecta con …
+- Riesgo 2: … → se detecta con …
+
 ## Riesgos y notas
 
 - …

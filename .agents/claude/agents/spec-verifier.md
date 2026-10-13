@@ -11,12 +11,14 @@ Entrada: la ruta de una spec (`docs/specs/<modulo>/<NNN-slug>/spec.md`).
 Pasos:
 
 1. Lee `spec.md` y `plan.md` de esa carpeta, y las reglas de `AGENTS.md`.
-2. Mira el cambio: `git diff --stat main...HEAD` y después el diff de los ficheros relevantes. Si no hay rama, usa `git diff HEAD`.
+2. Mira el cambio: `git diff --stat develop...HEAD` y después el diff de los ficheros relevantes. Si no hay rama, usa `git diff HEAD`.
 3. Para cada criterio de aceptación, localiza el test que lo cubre. Si un criterio no tiene test, es un hallazgo.
 4. Comprueba que:
    - Ningún bloque usa el `Repository` o las entidades de otro (`AGENTS.md`, "Bloques y propiedad").
+   - El código nuevo está en el paquete de su módulo y no usa clases internas de otro (ADR-0003).
    - Los endpoints nuevos siguen el ADR-0008 (rutas, códigos, ProblemDetail) y comprueban el rol.
-   - No se ha aplicado ninguna ADR que esté en revisión y contradiga a ADR-0001 (`AGENTS.md`, "Decisiones").
+   - No se aplica ningún ADR `proposed`, salvo los que `AGENTS.md` marca como convención (0004, 0006, 0010). En particular, sin Spring Security (0007).
+   - Los cambios de esquema siguen el ADR-0005 según el "Estado de implantación" de `AGENTS.md`.
    - `docs/api/openapi.json` está actualizado si cambió el contrato.
    - No hay cambios fuera del alcance de la spec.
 5. Ejecuta `mvn -B verify` (y `npm test` si hay frontend) e incluye el resumen real de la salida.
@@ -24,5 +26,5 @@ Pasos:
 Devuelve:
 
 - Una tabla criterio → test → ✅ / ❌.
-- Los hallazgos que afectan a la **corrección o a los requisitos**, con fichero y línea. No informes de preferencias de estilo ni propongas abstracciones nuevas.
-- El veredicto: **LISTO** o **NO LISTO**, con la lista mínima de lo que falta.
+- Los hallazgos que afectan a la **corrección o a los requisitos**, con fichero, línea y severidad: **CRÍTICO** (incumple un criterio o una regla de `AGENTS.md`), **IMPORTANTE** (riesgo de regresión o de retrabajo) o **MENOR** (limpieza). No informes de preferencias de estilo ni propongas abstracciones nuevas.
+- El veredicto: **LISTO** (sin hallazgos CRÍTICOS ni criterios ❌) o **NO LISTO**, con la lista mínima de lo que falta.
