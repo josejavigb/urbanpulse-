@@ -103,6 +103,7 @@ Reglas, con la estructura actual o con la futura:
 ## Git
 
 - Ramas cortas: `feat/<modulo>-<slug>`, `fix/<modulo>-<slug>`. Mensajes con Conventional Commits: `feat(incidents): create incident`.
+- **Modelo de ramas:** la rama de la funcionalidad sale de `develop` y se integra con un PR **contra `develop`**. `develop` es la rama de integración; `main` recibe el contenido de `develop` cuando corresponde (una entrega o un hito estable), también mediante PR.
 - PR pequeño, con la spec enlazada. Para integrar hace falta el CI en verde y 1 revisión. Nunca hagas push directo a `main`.
 - No hagas commit ni push si la persona no lo pide.
 

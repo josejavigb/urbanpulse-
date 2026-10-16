@@ -47,6 +47,13 @@ Docker Compose lee automáticamente un `.env` en la raíz; para el backend, expo
 
 Si cambias `DB_NAME`, actualiza también `DB_URL` para que coincidan.
 
+## Modelo de ramas
+
+- Cada funcionalidad o arreglo se hace en una rama corta (`feat/<modulo>-<slug>`, `fix/<modulo>-<slug>`) que sale de `develop`.
+- Esa rama se integra con un PR **contra `develop`**, no contra `main`. Para integrarlo hace falta el CI en verde y 1 revisión.
+- `develop` es la rama de integración: acumula el trabajo ya revisado del equipo.
+- `main` recibe el contenido de `develop` cuando corresponde (una entrega o un hito estable), también mediante PR. Nunca se hace push directo a `main`.
+
 ## Tests e integración continua
 
 - Local: `./mvnw -B verify`. Los tests de integración levantan su propio PostgreSQL 16 con Testcontainers (ADR-0005, ADR-0011), así que necesitan Docker arrancado, pero no `docker compose up`.
