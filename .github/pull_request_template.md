@@ -6,6 +6,10 @@
 
 <!-- Enlace a docs/specs/<modulo>/<NNN-slug>/spec.md (no hace falta en cambios triviales). -->
 
+## Issue relacionado
+
+<!-- Closes #N (si aplica; no hace falta en cambios triviales). -->
+
 ## Checklist
 
 - [ ] Sigue la spec y el plan aprobados
