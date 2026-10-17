@@ -52,7 +52,7 @@ Crea `plan.md` junto a la spec, a partir de [templates/plan.md](templates/plan.m
 ## 4. Test: verificar antes de avanzar
 
 - Escribe los tests del paso (skill `testing`), ejecútalos y avanza solo con todo en verde. Marca el paso como hecho en `plan.md`.
-- Al terminar todos los pasos, ejecuta `mvn -B verify` (y `npm test` si hay frontend).
+- Al terminar todos los pasos, ejecuta `./mvnw -B verify` (y `npm test` si hay frontend).
 
 ### Revisión final
 

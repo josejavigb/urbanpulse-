@@ -69,7 +69,7 @@ Marca el paso como hecho en plan.md. No empieces el siguiente.
 **4. Revisión final**
 
 ```
-Todos los pasos están hechos. Ejecuta mvn -B verify y haz la revisión final de feature-workflow.
+Todos los pasos están hechos. Ejecuta ./mvnw -B verify y haz la revisión final de feature-workflow.
 ```
 
 En Claude: "Lanza el subagente spec-verifier con docs/specs/incidents/<001-...>/spec.md y después /code-review".

@@ -21,7 +21,7 @@ Pasos:
    - Los cambios de esquema siguen el ADR-0005 según el "Estado de implantación" de `AGENTS.md`.
    - `docs/api/openapi.json` está actualizado si cambió el contrato.
    - No hay cambios fuera del alcance de la spec.
-5. Ejecuta `mvn -B verify` (y `npm test` si hay frontend) e incluye el resumen real de la salida.
+5. Ejecuta `./mvnw -B verify` (y `npm test` si hay frontend) e incluye el resumen real de la salida.
 
 Devuelve:
 

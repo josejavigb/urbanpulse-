@@ -7,7 +7,7 @@ description: "Convenciones para escribir código backend en UrbanPulse (Spring B
 
 Antes de empezar, mira "Decisiones" y "Estado de implantación" en `AGENTS.md`. **Vigentes:** ADR-0001 (seguridad), 0003 (módulos), 0005 (Flyway) y 0008 (API). **En propuesta:** 0004 (eventos) se sigue como convención, y 0007 (Spring Security) **no se aplica**. Esta skill marca con **[si 0007]** y **[si 0004]** lo que solo aplica si esas ADR se aceptan.
 
-Flyway, Spring Modulith y Testcontainers llegan con el PR de build de P1. Hasta entonces, la estructura de módulos ya manda, pero no escribas migraciones ni `ModularityTests`, ni uses `@ApplicationModuleListener`.
+Flyway y Spring Modulith llegan con el PR de build de P1 (Testcontainers ya está disponible). Hasta entonces, la estructura de módulos ya manda, pero no escribas migraciones ni `ModularityTests`, ni uses `@ApplicationModuleListener`.
 
 ## Estructura de paquetes (ADR-0003)
 

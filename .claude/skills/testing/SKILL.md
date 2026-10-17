@@ -7,7 +7,7 @@ description: "Cómo escribir y ejecutar los tests de UrbanPulse (unitarios, web,
 
 La estrategia está en ADR-0011; el esquema y Testcontainers, en ADR-0005; el contrato, en ADR-0008; las fronteras de módulo, en ADR-0003. Aquí, el cómo.
 
-Testcontainers y Spring Modulith llegan con el PR de build de P1 (`AGENTS.md`, "Estado de implantación"). Hasta entonces, no escribas `ModularityTests`.
+Spring Modulith llega con el PR de build de P1 (`AGENTS.md`, "Estado de implantación"). Testcontainers ya está disponible (`TestcontainersConfiguration`). Hasta entonces, no escribas `ModularityTests`.
 
 ## Qué test escribir
 
@@ -33,11 +33,11 @@ Testcontainers y Spring Modulith llegan con el PR de build de P1 (`AGENTS.md`, "
 ## Comandos
 
 ```bash
-mvn -B verify                                      # todo: unitarios, integración, contrato y arquitectura
-mvn -Dtest=IncidentStatusTest test                 # una clase
-mvn -Dtest='IncidentStatusTest#canTransitionTo*' test  # un método
-mvn -Dgroups=regression test                       # solo regresión (@Tag)
-mvn -Dtest=OpenApiContractTest -DupdateSnapshot=true test   # regenerar el contrato (cambio intencionado)
+./mvnw -B verify                                      # todo: unitarios, integración, contrato y arquitectura
+./mvnw -Dtest=IncidentStatusTest test                 # una clase
+./mvnw -Dtest='IncidentStatusTest#canTransitionTo*' test  # un método
+./mvnw -Dgroups=regression test                       # solo regresión (@Tag)
+./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test   # regenerar el contrato (cambio intencionado)
 cd frontend && npm test                            # frontend (cuando exista)
 ```
 

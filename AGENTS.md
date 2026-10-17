@@ -25,9 +25,9 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 ## Comandos
 
 - Base de datos local: `docker compose up -d`
-- Todos los tests del backend: `mvn -B verify` (con `./mvnw` o `mvnw.cmd` cuando exista el wrapper)
-- Un solo test: `mvn -Dtest=NombreDelTest test`
-- Arrancar el backend: `mvn spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
+- Todos los tests del backend: `./mvnw -B verify` (en Windows, `mvnw.cmd -B verify`)
+- Un solo test: `./mvnw -Dtest=NombreDelTest test`
+- Arrancar el backend: `./mvnw spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
 - Frontend (cuando exista): `cd frontend && npm ci && npm test`. Lint y build: [PENDIENTE], ningún ADR define los scripts de React Native.
 
 ## Forma de trabajar: spec → plan → build → test
@@ -65,7 +65,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 
 0003 y 0005 ya mandan, pero el `pom.xml` y el código aún no los reflejan:
 
-- Flyway, Spring Modulith y Testcontainers aún no están en el `pom.xml`; los añade P1 en su PR de build.
+- Flyway y Spring Modulith aún no están en el `pom.xml`; los añade P1 en su PR de build.
 - Hasta que ese PR se fusione: **no cambies `ddl-auto` a `validate`, no escribas migraciones ni `ModularityTests`, y no uses `@ApplicationModuleListener`.** Las reglas de 0003 y 0005 se aplican ya a la *estructura* del código nuevo; el resto se activa con ese PR.
 - La migración de `Incident*` al módulo `incidents/` es la **primera tarea de P2** y bloquea cualquier código nuevo de P2. Ningún otro bloque reorganiza código ajeno.
 
@@ -104,7 +104,7 @@ Reglas de módulos (ADR-0003):
 ## Tests (ADR-0011)
 
 - Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers (`postgres:16`, sin H2; ADR-0005).
-- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003). Contrato de la API → `OpenApiContractTest` (ADR-0008). Ambos y Testcontainers llegan con el PR de build de P1 (ver "Estado de implantación").
+- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003). Contrato de la API → `OpenApiContractTest` (ADR-0008). Ambos llegan con el PR de build de P1 (ver "Estado de implantación"). Testcontainers ya está disponible (`TestcontainersConfiguration`).
 - Frontend: Jest + React Native Testing Library, con mocks de la API, la geolocalización y la cámara. Los E2E no son obligatorios.
 - **Nunca** borres, desactives (`@Disabled`) ni debilites un test para que pase. Si crees que el test está mal, explícalo y pregunta.
 - No digas "funciona" sin haber ejecutado los tests. Muestra la salida como evidencia.

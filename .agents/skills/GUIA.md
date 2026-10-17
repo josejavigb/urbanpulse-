@@ -39,7 +39,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 
 - **Para qué:** se activa sola al tocar `src/main/java`. Recuerda la estructura por módulos (ADR-0003), la propiedad por bloque, los DTO `record`, ProblemDetail, los eventos y el control de rol.
 - **Cómo:** suele bastar con que se active sola. Para una revisión explícita: `/backend-module revisa IncidentService contra nuestras convenciones`.
-- **Ojo:** lo marcado **[si 0007]** o **[si 0004]** no se aplica mientras esos ADR sigan en propuesta. Flyway, Spring Modulith y Testcontainers llegan con el PR de build de P1 (`AGENTS.md`, "Estado de implantación").
+- **Ojo:** lo marcado **[si 0007]** o **[si 0004]** no se aplica mientras esos ADR sigan en propuesta. Flyway y Spring Modulith llegan con el PR de build de P1 (`AGENTS.md`, "Estado de implantación"); Testcontainers ya está disponible.
 
 ### `frontend-feature`: React Native + TS
 
@@ -65,7 +65,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 
 ### Subagente `spec-verifier` (solo Claude)
 
-- **Para qué:** revisión independiente al terminar el build. Lee la spec y el diff, busca un test por cada criterio, comprueba la propiedad entre bloques y ejecuta `mvn -B verify`. No modifica nada.
+- **Para qué:** revisión independiente al terminar el build. Lee la spec y el diff, busca un test por cada criterio, comprueba la propiedad entre bloques y ejecuta `./mvnw -B verify`. No modifica nada.
 - **Cómo:** `Usa el subagente spec-verifier con docs/specs/incidents/001-registrar-incidencia/spec.md`, o `@"spec-verifier (agent)"`.
 
 ---
@@ -116,7 +116,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 ### LSP: `typescript-lsp` (y `jdtls-lsp`, opcional)
 
 - **Qué hace:** después de cada edición, Claude ve los errores de compilación y de tipos (`Found N new diagnostic issues`) y navega por símbolos. No se invoca: funciona solo.
-- **`jdtls-lsp` en Windows** exige instalar el binario de Eclipse JDT.LS a mano. Si te da guerra, sáltatelo: `mvn -B verify` y tu IDE ya cubren los errores de Java.
+- **`jdtls-lsp` en Windows** exige instalar el binario de Eclipse JDT.LS a mano. Si te da guerra, sáltatelo: `./mvnw -B verify` y tu IDE ya cubren los errores de Java.
 
 ### `frontend-design` (opcional, quien haga pantallas)
 
