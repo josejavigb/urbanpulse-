@@ -1,41 +1,36 @@
 ---
 name: frontend-feature
-description: "Convenciones del frontend móvil de UrbanPulse (React + TypeScript + Vite, PWA): estructura por funcionalidad, cliente de API con tipos generados, geolocalización, cámara y tests con Vitest + MSW. Úsala al crear o modificar código en frontend/."
+description: "Convenciones del cliente móvil de UrbanPulse (React Native + TypeScript): cliente de API con tipos generados, geolocalización, cámara o galería y tests con Jest + React Native Testing Library. Úsala al crear o modificar código en frontend/."
 ---
 
-# Frontend: pantallas y funcionalidades
+# Cliente móvil: pantallas y funcionalidades
 
-Decisión: ADR-0009, que está en estado *proposed*. Si `frontend/` aún no existe, crearlo es una spec en sí misma: no lo improvises dentro de otra tarea.
+Decisión: ADR-0009 (`accepted`): React Native + TypeScript. Tests: ADR-0011. Contrato de la API: ADR-0008. Lo que ningún ADR define va marcado **[PENDIENTE]**: no lo improvises; pregunta o abre una spec.
+
+**Fuera de la v1: mapas (RF08).** ADR-0009 contempla `react-native-maps`, pero el equipo los aplazó: no añadas mapas ni su dependencia.
+
+Si `frontend/` aún no existe, crearlo es una spec en sí misma: no lo improvises dentro de otra tarea.
 
 ## Estructura
 
-```
-frontend/src/
-├── features/<modulo>/          ← espejo de los módulos backend: incidents, lifecycle, search…
-│   ├── <Pantalla>Page.tsx
-│   ├── components/
-│   ├── api.ts                  ← llamadas de esta funcionalidad, usando el cliente compartido
-│   └── *.test.tsx
-├── shared/
-│   ├── api/client.ts           ← fetch + token JWT + parseo de ProblemDetail
-│   ├── api/schema.d.ts         ← GENERADO desde docs/api/openapi.json (no editar a mano)
-│   └── ui/                     ← componentes reutilizables
-└── app/                        ← rutas, layout, proveedores
-```
+**[PENDIENTE]** Estructura de carpetas, navegación, Expo o React Native CLI, y gestión de estado. ADR-0009 solo fija React Native + TypeScript.
 
 ## Reglas
 
-1. **Tipos de la API generados** con `npx openapi-typescript ../docs/api/openapi.json -o src/shared/api/schema.d.ts`. No declares a mano tipos que ya están en el contrato.
-2. **Errores:** el cliente convierte un ProblemDetail en un error tipado. La interfaz decide qué mostrar según `code`, **nunca** según el texto de `message`.
-3. **Mobile-first:** diseña para 360 px de ancho y escala hacia arriba. Botones de al menos 44×44 px. Formularios cortos.
-4. **Geolocalización:** `navigator.geolocation.getCurrentPosition`. Envía `accuracyMeters` (RF04) y contempla el permiso denegado (corrección manual de la posición).
-5. **Fotos:** `<input type="file" accept="image/*" capture="environment">`. Valida tipo y tamaño en el cliente; el servidor vuelve a validar.
-6. **HTTPS:** geolocalización y cámara solo funcionan en HTTPS o en `localhost`. Para probar en un móvil real, sirve el dev server con HTTPS.
-7. **Consistencia eventual** (ADR-0004): tras crear una incidencia, su contexto y sus duplicados pueden tardar. Muestra un estado "calculando…", no un error.
-8. **Accesibilidad:** cada input con su `<label>`. En los tests, busca por rol o etiqueta, no por clase CSS.
-9. **Estado:** el estado local con React. No metas una librería de estado global sin un ADR.
+1. **Tipos de la API generados** con `openapi-typescript` a partir de `docs/api/openapi.json` (ADR-0008). No declares a mano tipos que ya están en el contrato. Ruta de salida de los tipos: **[PENDIENTE]**.
+2. **Errores:** el cliente convierte un ProblemDetail en un error tipado. La interfaz decide qué mostrar según `code`, **nunca** según el texto de `message` (ADR-0008).
+3. **HTTPS:** la aplicación consume la API REST por HTTPS (ADR-0009).
+4. **Geolocalización:** la del dispositivo (ADR-0009). Envía `accuracyMeters` (RF04) y contempla el permiso denegado. Cómo corrige la persona la posición sin mapa ni geocodificador: **[PENDIENTE]**.
+5. **Adjuntos:** cámara o galería (ADR-0009). Valida tipo y tamaño en el cliente (RF05); el servidor vuelve a validar. Los tipos permitidos están en ADR-0010 (en propuesta).
+6. **Lógica geoespacial en el backend** (ADR-0009): el cliente no calcula proximidad ni asocia activos.
+7. **Consistencia eventual** (ADR-0004, en propuesta): tras crear una incidencia, su contexto y sus duplicados pueden tardar. Muestra un estado "calculando…", no un error.
+8. **Estado:** local con React. No metas una librería de estado global sin un ADR.
+9. **Accesibilidad:** criterios para React Native **[PENDIENTE]**.
 
-## Tests
+## Tests (ADR-0011)
 
-- Cada pantalla tiene un test con Vitest + Testing Library, con la API simulada con MSW (ejemplo en la skill `testing`).
-- Antes de cerrar: `npm run lint && npm test && npm run build`.
+- Jest + React Native Testing Library. Prioriza la lógica y los componentes críticos.
+- Mocks para la API, la geolocalización, la cámara y otras APIs del dispositivo.
+- Simular la API con MSW: **[PENDIENTE]**. ADR-0008 lo cita como mock del frontend; su encaje con React Native y Jest no está decidido.
+- Los E2E no son obligatorios; su herramienta se decidiría con un ADR nuevo.
+- Antes de cerrar: `npm test`. Lint y build: **[PENDIENTE]**.

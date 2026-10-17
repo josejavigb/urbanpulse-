@@ -50,7 +50,9 @@ class GeoDistanceTest {
 
 > **Cálculo para revisar:** sobre un meridiano, Δλ = 0, así que Haversine se reduce a `d = R · Δφ`. Con `R = 6 371 008,8 m` y `Δφ = 1° = π/180 rad`, sale `d ≈ 111 194,9 m`. Por eso la tolerancia de 1 m.
 
-## Web: códigos HTTP, ProblemDetail y seguridad
+## Web: códigos HTTP, ProblemDetail y seguridad [si ADR-0007]
+
+> **[si ADR-0007]** Este ejemplo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está en propuesta. **[PENDIENTE]** (P1): cómo se prueba el 401/403 con el JWT manual de ADR-0001. Mientras tanto, copia solo la forma: códigos, ProblemDetail y `code`.
 
 ```java
 @WebMvcTest(IncidentLifecycleController.class)
@@ -89,7 +91,7 @@ La configuración de seguridad tiene que estar presente en el slice, con `@Impor
 
 ## Integración: base de datos real y eventos
 
-Con la estructura vigente (ADR-0001), usa `@SpringBootTest` + el mismo contenedor. `@ApplicationModuleTest` y `Scenario` requieren Spring Modulith (ADR-0003).
+Se usa `@ApplicationModuleTest` y `Scenario` de Spring Modulith (ADR-0003). Hasta que P1 lo implante (`AGENTS.md`, "Estado de implantación"), usa `@SpringBootTest` + el mismo contenedor.
 
 ```java
 @ApplicationModuleTest            // arranca solo el módulo incidents (y sus dependencias)
@@ -112,7 +114,9 @@ class IncidentsModuleIntegrationTest {   // sufijo *Test: lo ejecuta Surefire si
 
 En Testcontainers 2.x, `PostgreSQLContainer` está en `org.testcontainers.postgresql` y ya no es genérica, por eso aquí se usa sin `<?>`. Si todos los tests de integración comparten contenedor, extráelo a una clase base o a un `@TestConfiguration`, para no repetirlo en cada test.
 
-## Arquitectura: fronteras de módulos [si ADR-0003]
+## Arquitectura: fronteras de módulos (ADR-0003)
+
+Llega con el PR de build de P1; hasta entonces, no lo escribas.
 
 ```java
 class ModularityTests {
@@ -159,20 +163,22 @@ class OpenApiContractTest {
 void list_withSameCreatedAt_doesNotRepeatItemsAcrossPages() { ... }   // bug: el cursor repetía elementos
 ```
 
-## Frontend: pantalla con la API simulada (MSW)
+## Frontend: pantalla con la API simulada (Jest + React Native Testing Library)
+
+Esqueleto de la **forma**. La ruta del fichero, la librería de geolocalización y de cámara, y la versión de RNTL son **[PENDIENTE]** (ADR-0009 y ADR-0011 no los fijan). MSW tampoco está decidido: aquí la API se simula con `jest.mock`.
 
 ```tsx
-// src/features/incidents/ReportIncidentPage.test.tsx
-const server = setupServer(
-  http.post('/api/v1/incidents', () => HttpResponse.json({ id: 1, status: 'REPORTED' }, { status: 201 })),
-);
-beforeAll(() => server.listen());
-afterAll(() => server.close());
+// <pantalla>.test.tsx
+import { render, screen, fireEvent } from '@testing-library/react-native';
+
+jest.mock('./api', () => ({
+  createIncident: jest.fn().mockResolvedValue({ id: 1, status: 'REPORTED' }),
+}));
 
 it('muestra confirmación tras enviar el reporte', async () => {
-  render(<ReportIncidentPage />);
-  await userEvent.type(screen.getByLabelText(/título/i), 'Farola rota');
-  await userEvent.click(screen.getByRole('button', { name: /enviar/i }));
-  expect(await screen.findByText(/incidencia registrada/i)).toBeInTheDocument();
+  render(<ReportIncidentScreen />);
+  fireEvent.changeText(screen.getByLabelText('Título'), 'Farola rota');
+  fireEvent.press(screen.getByText('Enviar'));
+  expect(await screen.findByText('Incidencia registrada')).toBeTruthy();
 });
 ```

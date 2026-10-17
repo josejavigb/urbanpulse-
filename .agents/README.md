@@ -15,12 +15,12 @@ CLAUDE.md / GEMINI.md    ← importan AGENTS.md y añaden 3-5 líneas propias de
 │   ├── GUIA.md          ← cómo usar cada skill (del proyecto y externas)
 │   ├── feature-workflow/  spec → plan → build → test, con plantillas
 │   ├── backend-module/    convenciones Spring Boot por módulo + ejemplos
-│   ├── frontend-feature/  convenciones React + TS móvil
+│   ├── frontend-feature/  convenciones React Native + TS
 │   ├── testing/           qué test escribir, comandos y ejemplos
 │   └── adr/               cómo escribir o sustituir un ADR
 ├── claude/              ← lo que solo usa Claude Code (fuente)
 │   ├── agents/spec-verifier.md   subagente revisor
-│   └── settings.json             permisos compartidos (tests sin preguntar; commit y push con confirmación; .env bloqueado)
+│   └── settings.json             permisos compartidos (tests sin preguntar; commit y push con confirmación; `.env` bloqueado solo en Claude Code)
 └── scripts/sync-claude.{ps1,sh}   ← genera .claude/ a partir de skills/ y claude/
 .claude/                 ← GENERADO por el script, no se edita a mano
 ```
@@ -69,7 +69,7 @@ Marca el paso como hecho en plan.md. No empieces el siguiente.
 **4. Revisión final**
 
 ```
-Todos los pasos están hechos. Ejecuta mvn -B verify y haz la revisión final de feature-workflow.
+Todos los pasos están hechos. Ejecuta ./mvnw -B verify y haz la revisión final de feature-workflow.
 ```
 
 En Claude: "Lanza el subagente spec-verifier con docs/specs/incidents/<001-...>/spec.md y después /code-review".
@@ -92,7 +92,7 @@ Escribe primero un test con @Tag("regression") que lo reproduzca y enséñame qu
 - **Una tarea por sesión.** Entre tareas distintas, `/clear` (Claude) o una sesión nueva. Si has corregido lo mismo dos veces, empieza de cero con un prompt mejor.
 - **Pide evidencia, no promesas:** la salida de los tests, el diff, el comando que se ejecutó.
 - **Tú apruebas spec y plan.** La IA propone; el equipo decide. Un ADR pasa a `accepted` solo con la revisión de 2 personas.
-- **No pegues secretos** (`.env`, tokens) en el chat de ninguna IA.
+- **No pegues secretos** (`.env`, tokens) en el chat de ninguna IA. El bloqueo técnico de `.env` es solo de Claude Code (`settings.json`): Codex y Gemini no lo tienen.
 - **Revisa lo que se integra:** el CI comprueba los tests y el contrato, pero no si la funcionalidad es la que se pidió. Eso lo revisa una persona en el PR.
 
 ## Mantener esta carpeta
