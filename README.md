@@ -1,5 +1,7 @@
 # UrbanPulse - backend
 
+[![CI](https://github.com/josejavigb/urbanpulse-/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/josejavigb/urbanpulse-/actions/workflows/ci.yml)
+
 Base del proyecto: monolito simple con Spring Boot + PostgreSQL (asi lo pide el enunciado). Solo se anaden componentes nuevos cuando haya un problema real que lo justifique.
 
 ## Decisiones de esta base
@@ -21,6 +23,12 @@ Base del proyecto: monolito simple con Spring Boot + PostgreSQL (asi lo pide el 
    ./mvnw spring-boot:run
    ```
 3. Swagger UI: http://localhost:8080/swagger-ui.html
+4. Tests (necesitan Docker arrancado; levantan su propio PostgreSQL con Testcontainers):
+   ```
+   ./mvnw verify
+   ```
+
+En Windows, usa `mvnw.cmd` en lugar de `./mvnw`.
 
 ## Estructura
 

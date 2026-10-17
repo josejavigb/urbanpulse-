@@ -120,3 +120,31 @@ Inicialmente se ejecutará:
 
 ```bash
 mvn test
+```
+
+En la práctica, el workflow `.github/workflows/ci.yml` ejecuta `./mvnw -B verify`, que incluye `mvn test` y además empaqueta el `.jar`. Los tests de integración con Testcontainers funcionan sin configuración adicional, porque los runners de GitHub traen Docker.
+
+### Cuándo se ejecuta
+
+- En cada pull request contra `develop` o `main`.
+- En cada push a `develop` o `main`.
+- A mano, desde la pestaña Actions (`workflow_dispatch`).
+
+### Qué comprueba
+
+- Que el backend compila y que todos los tests pasan.
+- Que `.claude/` está sincronizado con `.agents/` (ver `.agents/README.md`).
+
+Además, publica el informe de tests en el PR y guarda los informes como artefacto, también cuando algo falla.
+
+### Integración en las ramas
+
+El check `build` es obligatorio para integrar en `develop` y en `main`, junto con una revisión aprobada. Se configura en la protección de ramas de GitHub.
+
+### Entrega continua
+
+Cada push a `main` guarda el `.jar` como artefacto descargable durante 30 días. No hay despliegue automático: se añadirá con un ADR propio cuando se decida el entorno (por ejemplo, AWS).
+
+### Cliente móvil
+
+Cuando exista `frontend/`, se añadirá al workflow un job que ejecute sus tests con Jest.
