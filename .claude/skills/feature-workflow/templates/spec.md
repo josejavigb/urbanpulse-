@@ -42,11 +42,17 @@ record IncidentResponse(Long id, String title, String status, Instant createdAt)
 
 ## Datos (ADR-0005)
 
-Tablas o columnas nuevas o modificadas. Saldrán en una migración Flyway nueva.
+Tablas o columnas nuevas o modificadas. Saldrán en una migración Flyway nueva (`V<yyyyMMddHHmm>__<modulo>_<desc>.sql`).
 
 ## Impacto en otros módulos
 
 Ninguno, o bien: qué necesita cada módulo afectado y quién lo revisa.
+
+## Supuestos
+
+Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con algún `[PENDIENTE]` no pasa a plan.
+
+- `[INFERIDO]` …
 
 ## Preguntas abiertas
 

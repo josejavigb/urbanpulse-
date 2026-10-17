@@ -33,17 +33,17 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         # ------------------------------------------------------------------
         urbanPulse = softwareSystem "UrbanPulse" "Registra, valida, asigna y hace seguimiento de incidencias urbanas, enriquecidas con contexto territorial." {
 
-            app = container "Aplicación móvil" "Interfaz mobile-first para todos los roles: reportar, validar, asignar y resolver incidencias." "React + TypeScript" "App"
+            app = container "Aplicación móvil" "Interfaz mobile-first para todos los roles: reportar, validar, asignar y resolver incidencias." "React Native + TypeScript" "App"
 
             api = container "Backend API" "Expone la API REST, aplica reglas de negocio, máquina de estados y permisos (JWT)." "Spring Boot (Java 17)" {
-                // Un componente por bloque funcional (P1–P5). Con ADR-0001 (vigente) son agrupaciones lógicas
-                // de controller/service/repository; si se acepta ADR-0003 serán paquetes-módulo verificados.
+                // Un componente por bloque funcional (P1–P5): cada uno es un paquete-módulo de dominio
+                // (ADR-0003), cuyas fronteras verifica Spring Modulith.
                 // El paquete transversal "shared" (errores, X-Request-ID, geo) no se dibuja: lo usan todos.
-                identityModule = component "identity" "Usuarios, roles y autenticación; categorías, departamentos y auditoría (P1)." "Spring (controller + service + repository)"
-                incidentsModule = component "incidents" "Crea y consulta incidencias, localización y adjuntos; publica IncidentCreated (P2)." "Spring (controller + service + repository)"
-                lifecycleModule = component "lifecycle" "Valida, rechaza, prioriza y asigna; historial de estados y notificaciones (P3)." "Spring (controller + service + repository)"
-                searchModule = component "search" "Filtros, mapa, estadísticas, duplicados y análisis zonal (P4)." "Spring (controller + service + repository)"
-                urbanContextModule = component "urbancontext" "Barrio/distrito, activo urbano probable y contexto externo con degradación controlada (P5)." "Spring (controller + service + repository)"
+                identityModule = component "identity" "Usuarios, roles y autenticación; categorías, departamentos y auditoría (P1)." "Spring (módulo de dominio)"
+                incidentsModule = component "incidents" "Crea y consulta incidencias, localización y adjuntos; publica IncidentCreated (P2)." "Spring (módulo de dominio)"
+                lifecycleModule = component "lifecycle" "Valida, rechaza, prioriza y asigna; historial de estados y notificaciones (P3)." "Spring (módulo de dominio)"
+                searchModule = component "search" "Filtros, estadísticas, duplicados y análisis zonal (P4)." "Spring (módulo de dominio)"
+                urbanContextModule = component "urbancontext" "Barrio/distrito, activo urbano probable y contexto externo con degradación controlada (P5)." "Spring (módulo de dominio)"
             }
 
             db = container "Base de datos" "Incidencias, usuarios, historial de estados, activos urbanos y contexto." "PostgreSQL 16" "Database"

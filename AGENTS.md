@@ -7,28 +7,28 @@ Este fichero es la **fuente única**: `CLAUDE.md` y `GEMINI.md` solo lo importan
 
 Plataforma de gestión de incidencias urbanas de Málaga: proyecto de la asignatura en la UMA, desarrollado por 5 personas. Ahora construimos la **primera versión, preliminar y móvil**.
 
-Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React + TypeScript en `frontend/` (pendiente de crear) · Docker Compose. AWS llegará más adelante.
+Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React Native + TypeScript en `frontend/` (pendiente de crear) · Docker Compose. AWS llegará más adelante.
 
-**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** mapas (RF08), servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl` llevan el tag `Futuro`.
+**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** mapas (RF08), servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología, geocodificador y correo llevan el tag `Futuro`; los mapas y los modelos no se dibujan.
 
 Principio del enunciado: **la solución más sencilla que cumpla los atributos de calidad medidos.** No añadas tecnologías (colas, cachés, servicios nuevos, librerías grandes) sin un ADR aprobado.
 
 ## Mapa del repositorio
 
-- `src/main/java/com/urbanpulse/backend/`: backend, hoy organizado por capas (`controller/`, `service/`, `repository/`, `dto/`, `model/`), según ADR-0001. El equipo decidirá si pasa a `backend/` cuando exista `frontend/`.
-- `frontend/`: SPA móvil (ADR-0009), todavía sin crear.
+- `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El código de `Incident` sigue en capas (`controller/`, `service/`, `repository/`, `dto/`, `model/`) hasta su migración: ver "Estado de implantación". El equipo decidirá si pasa a `backend/` cuando exista `frontend/`.
+- `frontend/`: cliente móvil React Native + TypeScript (ADR-0009), todavía sin crear. Sin mapas en la v1: el ADR los contempla, pero el equipo los aplazó.
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
-- `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008).
+- `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). Aún no existe: la crea el primer `OpenApiContractTest`.
 - `.agents/`: contexto bajo demanda y skills para IA. Las humanas y los humanos empiezan por `.agents/README.md`.
 
 ## Comandos
 
 - Base de datos local: `docker compose up -d`
-- Todos los tests del backend: `mvn -B verify` (con `./mvnw` o `mvnw.cmd` cuando exista el wrapper)
-- Un solo test: `mvn -Dtest=NombreDelTest test`
-- Arrancar el backend: `mvn spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
-- Frontend (cuando exista): `cd frontend && npm ci && npm test && npm run build`
+- Todos los tests del backend: `./mvnw -B verify` (en Windows, `mvnw.cmd -B verify`)
+- Un solo test: `./mvnw -Dtest=NombreDelTest test`
+- Arrancar el backend: `./mvnw spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
+- Frontend (cuando exista): `cd frontend && npm ci && npm test`. Lint y build: [PENDIENTE], ningún ADR define los scripts de React Native.
 
 ## Forma de trabajar: spec → plan → build → test
 
@@ -46,25 +46,32 @@ Excepciones:
 
 Procedimiento completo y plantillas: `.agents/skills/feature-workflow/`.
 
-## Decisiones: vigentes y en revisión
+## Decisiones: vigentes y en propuesta
 
-Índice completo en `docs/architecture/adrs/README.md`.
+Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adrs/README.md`.
 
-- **Vigente: ADR-0001.** Monolito Spring Boot + PostgreSQL, código **por capas**, JWT manual con JJWT, `ddl-auto: update`.
-- **En revisión, contradicen a 0001: ADR-0003** (módulos por dominio), **ADR-0005** (Flyway) y **ADR-0007** (Spring Security).
-  - **No las apliques por tu cuenta:** no reorganices paquetes, no añadas Flyway ni Spring Security.
-  - Solo se implementan cuando el equipo las acepte y tu tarea sea precisamente esa.
-- **En revisión, compatibles con 0001.** Se siguen ya como convenciones:
-  - 0004: eventos.
-  - 0006: geo.
-  - 0008: API.
-  - 0009: frontend.
-  - 0010: adjuntos.
-  - 0011: tests.
+- **Vigentes (`accepted`):**
+  - 0001: monolito Spring Boot + PostgreSQL local con Docker. Seguridad mínima: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security. Su organización por capas queda sustituida por 0003, y su `ddl-auto: update` por 0005.
+  - 0003: módulos por dominio, verificados con Spring Modulith.
+  - 0005: esquema con Flyway y `ddl-auto: validate`.
+  - 0008: convenciones de la API y contrato OpenAPI.
+  - 0009: cliente móvil React Native + TypeScript.
+  - 0011: pruebas incrementales e integración continua con GitHub Actions.
+- **En propuesta (`proposed`):**
+  - 0004 (eventos), 0006 (geo) y 0010 (adjuntos) no contradicen lo vigente: **se siguen ya como convenciones**.
+  - **0007 (Spring Security): no la apliques.** No añadas Spring Security. Solo se implementa cuando el equipo la acepte y tu tarea sea precisamente esa.
+
+### Estado de implantación
+
+0003 y 0005 ya mandan, pero el `pom.xml` y el código aún no los reflejan:
+
+- Flyway y Spring Modulith aún no están en el `pom.xml`; los añade P1 en su PR de build.
+- Hasta que ese PR se fusione: **no cambies `ddl-auto` a `validate`, no escribas migraciones ni `ModularityTests`, y no uses `@ApplicationModuleListener`.** Las reglas de 0003 y 0005 se aplican ya a la *estructura* del código nuevo; el resto se activa con ese PR.
+- La migración de `Incident*` al módulo `incidents/` es la **primera tarea de P2** y bloquea cualquier código nuevo de P2. Ningún otro bloque reorganiza código ajeno.
 
 ## Bloques y propiedad
 
-| Bloque | Entidades | RF | Paquete objetivo (si se acepta ADR-0003) |
+| Bloque | Entidades | RF | Módulo (ADR-0003) |
 |---|---|---|---|
 | P1 | User, Category, Department, AuditLog + errores y seguridad | RF01, RF02, RF18, RF19 | `identity`, `shared` |
 | P2 | Incident, Attachment | RF03–RF06, RF13 | `incidents` |
@@ -72,9 +79,10 @@ Procedimiento completo y plantillas: `.agents/skills/feature-workflow/`.
 | P4 | DuplicateCandidate | RF07, RF08, RF15–RF17 | `search` |
 | P5 | UrbanAsset, UrbanContext, ExternalObservation + utilidades geo | RF21–RF24, RF26 | `urbancontext`, `shared.geo` |
 
-Reglas, con la estructura actual o con la futura:
+Reglas de módulos (ADR-0003):
 
-- Cada bloque es **dueño de sus entidades**. Otro bloque las usa solo a través del `Service` del dueño: **nunca** con su `Repository` ni modificando su entidad. Se referencia por id.
+- La **API pública** de un módulo es su paquete raíz (servicio de fachada, eventos y DTO que intercambia con otros módulos). Los subpaquetes son internos.
+- Cada bloque es **dueño de sus entidades**. Otro bloque las usa solo a través del `Service` del dueño: **nunca** con su `Repository` ni modificando su entidad. Se referencia por id, sin `@ManyToOne` entre módulos.
 - Sin ciclos entre bloques. Dependencias permitidas:
   - P2 → P1
   - P3 → P2, P1
@@ -86,25 +94,30 @@ Reglas, con la estructura actual o con la futura:
 
 ## Convenciones
 
-- **API REST:** ADR-0008. Rutas `/api/v1`, acciones `POST /incidents/{id}:validate`, paginación por cursor, errores ProblemDetail, fechas `Instant` en UTC y la unidad en el nombre del campo.
-- **Base de datos:** hoy, `ddl-auto: update` (ADR-0001). Define bien las entidades (nombres, nulos, longitudes) y no cambies la estrategia de esquema por tu cuenta.
+- **API REST:** ADR-0008. Rutas `/api/v1`, acciones `POST /incidents/{id}:validate`, paginación por cursor, creación con `201` + `Location`, errores ProblemDetail, fechas `Instant` en UTC y la unidad en el nombre del campo.
+- **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Hasta que P1 lo implante, ver "Estado de implantación". Define bien las entidades (nombres, nulos, longitudes).
 - **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
-- **Seguridad:** usa el mecanismo vigente (ADR-0001). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
+- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
 
 ## Tests (ADR-0011)
 
-- Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers.
+- Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers (`postgres:16`, sin H2; ADR-0005).
+- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003). Contrato de la API → `OpenApiContractTest` (ADR-0008). Ambos llegan con el PR de build de P1 (ver "Estado de implantación"). Testcontainers ya está disponible (`TestcontainersConfiguration`).
+- Frontend: Jest + React Native Testing Library, con mocks de la API, la geolocalización y la cámara. Los E2E no son obligatorios.
 - **Nunca** borres, desactives (`@Disabled`) ni debilites un test para que pase. Si crees que el test está mal, explícalo y pregunta.
 - No digas "funciona" sin haber ejecutado los tests. Muestra la salida como evidencia.
 - Guía práctica: `.agents/skills/testing/`.
 
 ## Git
 
-- Ramas cortas: `feat/<modulo>-<slug>`, `fix/<modulo>-<slug>`. Mensajes con Conventional Commits: `feat(incidents): create incident`.
-- **Modelo de ramas:** la rama de la funcionalidad sale de `develop` y se integra con un PR **contra `develop`**. `develop` es la rama de integración; `main` recibe el contenido de `develop` cuando corresponde (una entrega o un hito estable), también mediante PR.
-- PR pequeño, con la spec enlazada. Para integrar hace falta el CI en verde y 1 revisión. Nunca hagas push directo a `main`.
+- Ramas cortas: `<tipo>/<descripcion-en-kebab-case>`, en inglés. Tipos: `feature/`, `fix/`, `docs/`, `refactor/`, `test/` y `hotfix/`. Ejemplo: `feature/create-incident`.
+- `feature/`, `fix/`, `docs/`, `refactor/` y `test/` salen de `develop` y van por PR contra `develop`. `develop → main` también va por PR.
+- `hotfix/` sale de `main`, va por PR a `main` y después se lleva a `develop` con otro PR (`main → develop`).
+- Cero pushes directos a `develop` y a `main`. Para integrar hace falta el CI en verde y 1 revisión.
+- Mensajes con Conventional Commits, en inglés: `feat(incidents): create incident`. El tipo del commit (`feat`, `fix`, `docs`, `refactor`, `test`…) no tiene que coincidir con el prefijo de la rama.
+- PR pequeño, con la spec enlazada.
 - No hagas commit ni push si la persona no lo pide.
 
 ## Cuándo parar y preguntar
