@@ -120,6 +120,14 @@ Reglas de módulos (ADR-0003):
 - PR pequeño, con la spec enlazada.
 - No hagas commit ni push si la persona no lo pide.
 
+## Issues y Project
+
+- **Cuándo:** toda PR necesita un Issue previo, salvo que sea un cambio trivial (una línea, una errata, un renombrado local — la misma excepción que ya se aplica a spec y plan). Un cambio trivial sigue llevando PR, pero no Issue.
+- **Cómo:** antes de abrir la rama, crea el Issue en GitHub con título con el mismo prefijo que el commit (`feat:`, `fix:`, `docs:`...), label `block: <módulo>` (identity, incidents, lifecycle, search, urbancontext, frontend) o `documentation` si no es de un módulo concreto, prioridad (`priority: low/medium/high`), asignado a quien lo va a hacer, y añadido al Project **UrbanPulse**.
+- **Milestone:** solo si el Issue implementa algo dentro del alcance de esa versión (un RF de la v1, por ejemplo). Cambios de proceso, documentación interna o tareas que no sean funcionalidad del producto no llevan milestone.
+- **Enlace con la PR:** la PR referencia el Issue con `Closes #N` en la descripción, para que se cierre solo al fusionarla.
+- **Tablero:** mueve el Issue por las columnas del Project (Backlog → Ready → In Progress → In Review) según avanza el trabajo; al mergear la PR se mueve solo a `Done`.
+
 ## Cuándo parar y preguntar
 
 - La spec es ambigua o contradice un ADR.
