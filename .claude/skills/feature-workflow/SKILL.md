@@ -10,7 +10,7 @@ Objetivo: cambios pequeños, modulares y verificados. No es burocracia: una spec
 ## 0. Antes de empezar
 
 - Identifica el **bloque** (tabla en `AGENTS.md`) y los **RF**. Si la tarea abarca varios bloques, divídela en una spec por bloque.
-- **Crea el Issue** en GitHub: label `block: <módulo>`, prioridad, asignado, añadido al Project y al milestone en curso. Cambio trivial: no hace falta.
+- **Crea el Issue** en GitHub según "Issues y Project" de `AGENTS.md`. Cambio trivial: no hace falta.
 - Lee solo lo necesario: los `Service` de los bloques implicados, los ADR que apliquen y las specs anteriores en `docs/specs/<modulo>/`.
 - **Busca si ya existe** algo reutilizable en el proyecto. No dupliques.
 
