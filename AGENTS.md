@@ -9,14 +9,14 @@ Plataforma de gestión de incidencias urbanas de Málaga: proyecto de la asignat
 
 Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React Native + TypeScript en `frontend/` (pendiente de crear) · Docker Compose. AWS llegará más adelante.
 
-**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** mapas (RF08), servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología, geocodificador y correo llevan el tag `Futuro`; los mapas y los modelos no se dibujan.
+**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología, geocodificador y correo llevan el tag `Futuro`; los modelos no se dibujan.
 
 Principio del enunciado: **la solución más sencilla que cumpla los atributos de calidad medidos.** No añadas tecnologías (colas, cachés, servicios nuevos, librerías grandes) sin un ADR aprobado.
 
 ## Mapa del repositorio
 
 - `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El código de `Incident` sigue en capas (`controller/`, `service/`, `repository/`, `dto/`, `model/`) hasta su migración: ver "Estado de implantación". El equipo decidirá si pasa a `backend/` cuando exista `frontend/`.
-- `frontend/`: cliente móvil React Native + TypeScript (ADR-0009), todavía sin crear. Sin mapas en la v1: el ADR los contempla, pero el equipo los aplazó.
+- `frontend/`: cliente móvil React Native + TypeScript (ADR-0009), todavía sin crear.
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
 - `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). Aún no existe: la crea el primer `OpenApiContractTest`.
