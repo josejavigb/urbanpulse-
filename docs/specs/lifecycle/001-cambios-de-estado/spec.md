@@ -26,7 +26,7 @@ Gestionar las transiciones del ciclo de vida de una `Incident` (validar, rechaza
 ## Decisiones de diseño
 
 1. **`REOPENED` sin salida en el diagrama del enunciado:** se añade `REOPENED → ASSIGNED` (se reasigna directamente, sin pasar otra vez por validación).
-2. **"Solicitar información" (RF09) no tiene estado propio:** no se toca `IncidentStatus` (es de P2). Se registra como una fila de `StatusChange` con `fromStatus == toStatus == REPORTED` y el motivo de la solicitud. El contenido de la respuesta del ciudadano se gestiona vía comentarios/adjuntos (RF13, de P2), no aquí.
+2. **"Solicitar información" (RF09) no añade estado nuevo:** `IncidentStatus` no gana ningún valor nuevo para esto (es de P2). Se registra como una fila de `StatusChange` con `fromStatus == toStatus == REPORTED` y el motivo de la solicitud. Aclaración tras incidents/002: "no se toca" se refería a no añadir valores al enum, no a que quedara intacto del todo — `canTransitionTo()` es lógica de validación de P2, no un estado nuevo. El contenido de la respuesta del ciudadano se gestiona vía comentarios/adjuntos (RF13, de P2), no aquí.
 3. **Rechazo tras `VALIDATED`:** `docs/rf.md` (fuente oficial) permite rechazar tras `REPORTED` o `VALIDATED` (p. ej. duplicado detectado en validación). Se añade `VALIDATED → REJECTED`, corrigiendo el diagrama simplificado del enunciado.
 4. **Cierre por plazo:** fuera de la v1. En esta spec `CLOSED` solo se alcanza manualmente. Automatizarlo implica una tarea programada (`@Scheduled`), que queda como pregunta abierta para decidir en otra spec si el equipo lo pide.
 
