@@ -87,7 +87,7 @@ Con `ddl-auto: update` (transitorio: ADR-0005 ya es vigente, pero Flyway aún no
 
 ## Impacto en otros módulos
 
-- **P2 (incidents):** ninguno. No se modifica `Incident` ni `IncidentStatus`.
+- **P2 (incidents):** `lifecycle` cambia el estado con `IncidentService.changeStatus(incidentId, target)`, que comprueba la transición (`IncidentStatus.canTransitionTo`) y devuelve `IncidentStatusTransition(fromStatus, incident)`. Lanza `IncidentNotFoundException` o `InvalidStatusTransitionException` (`INVALID_STATUS_TRANSITION`, 409 cuando exista el manejador de P1). `lifecycle` no modifica `Incident` ni usa su repositorio, y "solicitar información" no llama a `changeStatus` (spec `incidents/002`).
 - **P1 (identity):** ninguno todavía. `actor_id` es un `Long` suelto hasta que exista `User`; cuando exista, se añadirá la relación en una spec posterior (no se bloquea esta).
 - **P4 (search):** ninguno directo; podrá filtrar incidencias por estado usando el campo ya existente en `Incident`.
 

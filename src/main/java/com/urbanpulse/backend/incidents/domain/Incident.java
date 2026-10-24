@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.incidents.domain;
 
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -76,5 +77,19 @@ public class Incident {
         incident.createdAt = reportedAt.truncatedTo(ChronoUnit.MICROS);
         incident.updatedAt = incident.createdAt;
         return incident;
+    }
+
+    /**
+     * Cambia el estado si la tabla de transiciones lo permite y actualiza updatedAt
+     * (truncado a microsegundos, como en report). Si no lo permite, lanza la excepcion
+     * sin modificar nada.
+     */
+    public void changeStatus(IncidentStatus target, Instant changedAt) {
+        if (!status.canTransitionTo(target)) {
+            throw new InvalidStatusTransitionException(status, target);
+        }
+        Instant truncatedChangedAt = changedAt.truncatedTo(ChronoUnit.MICROS);
+        status = target;
+        updatedAt = truncatedChangedAt;
     }
 }
