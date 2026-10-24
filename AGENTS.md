@@ -15,7 +15,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 
 ## Mapa del repositorio
 
-- `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El código de `Incident` sigue en capas (`controller/`, `service/`, `repository/`, `dto/`, `model/`) hasta su migración: ver "Estado de implantación". El equipo decidirá si pasa a `backend/` cuando exista `frontend/`.
+- `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El equipo decidirá si pasa a `backend/` cuando exista `frontend/`.
 - `frontend/`: cliente móvil React Native + TypeScript (ADR-0009), todavía sin crear.
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
@@ -67,7 +67,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 
 - Flyway y Spring Modulith aún no están en el `pom.xml`; los añade P1 en su PR de build.
 - Hasta que ese PR se fusione: **no cambies `ddl-auto` a `validate`, no escribas migraciones ni `ModularityTests`, y no uses `@ApplicationModuleListener`.** Las reglas de 0003 y 0005 se aplican ya a la *estructura* del código nuevo; el resto se activa con ese PR.
-- La migración de `Incident*` al módulo `incidents/` es la **primera tarea de P2** y bloquea cualquier código nuevo de P2. Ningún otro bloque reorganiza código ajeno.
+- Ningún bloque reorganiza código ajeno.
 
 ## Bloques y propiedad
 

@@ -1,6 +1,6 @@
 package com.urbanpulse.backend.incidents;
 
-import java.time.LocalDateTime;
+import java.time.Instant;
 
 public record IncidentResponse(
 
@@ -13,8 +13,8 @@ public record IncidentResponse(
         String normalizedAddress,
         IncidentStatus status,
         String priority,
-        LocalDateTime createdAt,
-        LocalDateTime updatedAt
+        Instant createdAt,
+        Instant updatedAt
 
 ) {
 }

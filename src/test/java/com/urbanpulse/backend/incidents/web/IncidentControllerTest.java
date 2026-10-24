@@ -1,0 +1,139 @@
+package com.urbanpulse.backend.incidents.web;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.endsWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentResponse;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import java.time.Instant;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+@WebMvcTest(IncidentController.class)
+class IncidentControllerTest {
+
+    private static final Instant NOW = Instant.parse("2026-10-24T09:30:00Z");
+
+    private static final String VALID_BODY = """
+            {"title": "Farola rota", "description": "No funciona", "category": "lighting",
+             "latitude": 36.72, "longitude": -4.42}""";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private IncidentService incidentService;
+
+    @Test
+    void create_withValidRequest_returns201WithLocation() throws Exception {
+        // given
+        when(incidentService.create(any())).thenReturn(response());
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", endsWith("/api/v1/incidents/42")))
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.status").value("REPORTED"))
+                .andExpect(jsonPath("$.createdAt").value("2026-10-24T09:30:00Z"));
+    }
+
+    @Test
+    void findById_withExistingId_returns200() throws Exception {
+        // given
+        when(incidentService.findById(42L)).thenReturn(response());
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42));
+    }
+
+    @Test
+    void findById_withUnknownId_returns404() throws Exception {
+        // given
+        when(incidentService.findById(99L)).thenThrow(new IncidentNotFoundException(99L));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/99"))
+                .andExpect(status().isNotFound())
+                .andExpect(result -> assertThat(result.getResolvedException())
+                        .isInstanceOf(IncidentNotFoundException.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            """
+            {"title": "Farola rota", "latitude": 91, "longitude": -4.42}""",
+            """
+            {"title": "Farola rota", "latitude": 36.72, "longitude": -181}""",
+            """
+            {"title": "Farola rota", "longitude": -4.42}"""
+    })
+    void create_withInvalidCoordinates_returns400WithoutCallingService(String body) throws Exception {
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(incidentService);
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidTextFields")
+    void create_withInvalidTexts_returns400WithoutCallingService(String textFields) throws Exception {
+        // given
+        String body = "{" + textFields + ", \"latitude\": 36.72, \"longitude\": -4.42}";
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(incidentService);
+    }
+
+    private static Stream<String> invalidTextFields() {
+        return Stream.of(
+                "\"title\": \"  \"",
+                "\"title\": \"" + "a".repeat(201) + "\"",
+                "\"title\": \"Farola\", \"description\": \"" + "a".repeat(5001) + "\"",
+                "\"title\": \"Farola\", \"category\": \"" + "a".repeat(101) + "\"");
+    }
+
+    @Test
+    void create_onLegacyPath_returns404() throws Exception {
+        // when / then
+        mvc.perform(post("/api/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isNotFound());
+    }
+
+    private static IncidentResponse response() {
+        return new IncidentResponse(42L, "Farola rota", "No funciona", "lighting",
+                36.72, -4.42, null, IncidentStatus.REPORTED, null, NOW, NOW);
+    }
+}
