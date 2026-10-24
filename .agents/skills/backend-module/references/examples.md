@@ -35,17 +35,17 @@ Comprueba con un test web que `POST /api/v1/incidents/7:validate` llega a este m
 public enum IncidentStatus {
     REPORTED, VALIDATED, REJECTED, ASSIGNED, IN_PROGRESS, RESOLVED, REOPENED, CLOSED;
 
-    private static final Map<IncidentStatus, Set<IncidentStatus>> ALLOWED = Map.of(
-        REPORTED,    Set.of(VALIDATED, REJECTED),
-        VALIDATED,   Set.of(ASSIGNED),
-        ASSIGNED,    Set.of(IN_PROGRESS),
-        IN_PROGRESS, Set.of(RESOLVED),
-        RESOLVED,    Set.of(CLOSED, REOPENED),
-        REOPENED,    Set.of(ASSIGNED)   // ← pendiente de confirmar en la spec de P3 (ver .agents/context/domain.md)
-    );
-
+    // Tabla de lifecycle/001 (spec incidents/002). Switch exhaustivo: un estado nuevo obliga a decidir sus salidas.
     public boolean canTransitionTo(IncidentStatus target) {
-        return ALLOWED.getOrDefault(this, Set.of()).contains(target);
+        return switch (this) {
+            case REPORTED -> target == VALIDATED || target == REJECTED;
+            case VALIDATED -> target == REJECTED || target == ASSIGNED;
+            case ASSIGNED -> target == IN_PROGRESS;
+            case IN_PROGRESS -> target == RESOLVED;
+            case RESOLVED -> target == CLOSED || target == REOPENED;
+            case REOPENED -> target == ASSIGNED;
+            case REJECTED, CLOSED -> false;
+        };
     }
 }
 ```

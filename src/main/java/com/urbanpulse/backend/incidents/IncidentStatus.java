@@ -11,5 +11,22 @@ public enum IncidentStatus {
     IN_PROGRESS,
     RESOLVED,
     REOPENED,
-    CLOSED
+    CLOSED;
+
+    /**
+     * Indica si se puede pasar de este estado a {@code target}, segun la tabla de lifecycle/001
+     * (spec incidents/002). Pasar al mismo estado no esta permitido: "solicitar informacion"
+     * no cambia el estado y no pasa por aqui.
+     */
+    public boolean canTransitionTo(IncidentStatus target) {
+        return switch (this) {
+            case REPORTED -> target == VALIDATED || target == REJECTED;
+            case VALIDATED -> target == REJECTED || target == ASSIGNED;
+            case ASSIGNED -> target == IN_PROGRESS;
+            case IN_PROGRESS -> target == RESOLVED;
+            case RESOLVED -> target == CLOSED || target == REOPENED;
+            case REOPENED -> target == ASSIGNED;
+            case REJECTED, CLOSED -> false;
+        };
+    }
 }

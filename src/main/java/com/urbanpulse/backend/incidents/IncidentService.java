@@ -41,6 +41,23 @@ public class IncidentService {
                 .orElseThrow(() -> new IncidentNotFoundException(id));
     }
 
+    /**
+     * Cambia el estado si la transición está permitida.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     * @throws InvalidStatusTransitionException si la transición no está permitida
+     */
+    @Transactional
+    public IncidentStatusTransition changeStatus(Long incidentId, IncidentStatus target) {
+
+        Incident incident = incidentRepository.findById(incidentId)
+                .orElseThrow(() -> new IncidentNotFoundException(incidentId));
+        IncidentStatus fromStatus = incident.getStatus();
+
+        incident.changeStatus(target, Instant.now());
+
+        return new IncidentStatusTransition(fromStatus, toResponse(incident));
+    }
+
     private IncidentResponse toResponse(Incident incident) {
 
         return new IncidentResponse(

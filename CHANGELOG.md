@@ -18,6 +18,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Added
 
 - `GET /api/v1/incidents/{id}`: consulta de una incidencia; responde `404` con `code` `INCIDENT_NOT_FOUND` si no existe.
+- `IncidentService.changeStatus` para `lifecycle`: cambia el estado de una incidencia según la tabla de transiciones (`IncidentStatus.canTransitionTo`) y lanza `InvalidStatusTransitionException` (`INVALID_STATUS_TRANSITION`) si no está permitida.
 
 ### Changed
 
