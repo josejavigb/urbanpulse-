@@ -76,7 +76,7 @@ record StatusChangeResponse(Long id, Long incidentId, Long actorId, String fromS
 
 ## Eventos (ADR-0004)
 
-- Publica: `IncidentStatusChangedEvent(incidentId, fromStatus, toStatus, actorId, occurredAt)` tras cada transición real (no se publica en el caso `fromStatus == toStatus` de "solicitar información").
+- Publica: `IncidentStatusChanged(incidentId, fromStatus, toStatus, actorId, occurredAt)` tras cada transición real (no se publica en el caso `fromStatus == toStatus` de "solicitar información").
 - Consume: ninguno en esta spec.
 
 ## Datos (ADR-0005)
