@@ -14,3 +14,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - **Security** para vulnerabilidades.
 
 ## [Unreleased]
+
+### Changed
+
+- Plantillas de Issue unificadas (bug, funcionalidad y nueva tarea técnica) con títulos en Conventional Commits; reglas de Issue, `Closes`/`Refs` y CHANGELOG aclaradas en `AGENTS.md` y en la plantilla de PR.
+- Alcance de la v1 actualizado: los mapas (RF08) dejan de estar excluidos, de acuerdo con el ADR-0009.
