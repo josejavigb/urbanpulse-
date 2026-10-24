@@ -85,6 +85,12 @@
 			<artifactId>spring-boot-starter-test</artifactId>
 			<scope>test</scope>
 		</dependency>
+		<!-- @WebMvcTest y @AutoConfigureMockMvc (en Boot 4 viven en spring-boot-webmvc-test) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-webmvc-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<!-- PostgreSQL real en los tests de integracion (ADR-0005, ADR-0011) -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>

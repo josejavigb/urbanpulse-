@@ -1,0 +1,80 @@
+package com.urbanpulse.backend.incidents.domain;
+
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+/**
+ * Entidad central del dominio (seccion 4 del documento del proyecto).
+ * Campos minimos para arrancar: localizacion, categoria, estado y auditoria de fechas.
+ * Es de P2: otros bloques no la modifican y solo la usan a traves de IncidentService (AGENTS.md).
+ */
+@Entity
+@Table(name = "incidents")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Incident {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 200)
+    private String title;
+
+    @Column(length = 5000)
+    private String description;
+
+    @Column(length = 100)
+    private String category;
+
+    @Column(nullable = false)
+    private Double latitude;
+
+    @Column(nullable = false)
+    private Double longitude;
+
+    private String normalizedAddress;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private IncidentStatus status;
+
+    private String priority;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    private Instant updatedAt;
+
+    /**
+     * Unica forma de crear una incidencia: nace en estado REPORTED.
+     * Las fechas se truncan a microsegundos porque PostgreSQL no guarda mas precision;
+     * asi la respuesta del alta y una lectura posterior devuelven el mismo instante.
+     */
+    public static Incident report(String title, String description, String category,
+                                  Double latitude, Double longitude, Instant reportedAt) {
+        Incident incident = new Incident();
+        incident.title = title;
+        incident.description = description;
+        incident.category = category;
+        incident.latitude = latitude;
+        incident.longitude = longitude;
+        incident.status = IncidentStatus.REPORTED;
+        incident.createdAt = reportedAt.truncatedTo(ChronoUnit.MICROS);
+        incident.updatedAt = incident.createdAt;
+        return incident;
+    }
+}

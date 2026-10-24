@@ -20,7 +20,7 @@ com.urbanpulse.backend.<modulo>/        identity | incidents | lifecycle | searc
 
 `shared` (errores ProblemDetail, `X-Request-ID`) lo mantiene P1, salvo `shared.geo`, que lo mantiene P5 (ADR-0006).
 
-El código de `Incident` sigue hoy en capas (`controller/`, `service/`, `repository/`, `dto/`, `model/`). Su migración a `incidents/` es la primera tarea de P2 y bloquea el código nuevo de P2. Ningún otro bloque reorganiza código ajeno.
+`incidents/` ya sigue esta estructura: úsalo como referencia. Ningún bloque reorganiza código ajeno.
 
 ## Reglas
 

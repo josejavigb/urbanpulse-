@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.model;
+package com.urbanpulse.backend.incidents;
 
 /**
  * Ciclo de vida de una incidencia (ver seccion 4 del documento del proyecto).

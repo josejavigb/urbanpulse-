@@ -99,7 +99,7 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 // incidents/IncidentCreated.java (API pública)
 public record IncidentCreated(Long incidentId, double latitude, double longitude, Instant createdAt) {}
 
-// incidents/domain/IncidentApplicationService.java
+// incidents/IncidentService.java (fachada: API pública del módulo, ADR-0003)
 @Transactional
 public IncidentResponse create(CreateIncidentCommand command) {
     Incident saved = repository.save(Incident.report(command, clock));

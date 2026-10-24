@@ -6,7 +6,7 @@ Base del proyecto: monolito simple con Spring Boot + PostgreSQL (asi lo pide el 
 
 ## Decisiones de esta base
 
-- Estructura por capas (`controller/`, `service/`, `repository/`, `dto/`, `model/`), como se ha visto en clase.
+- Estructura por modulos de dominio (ADR-0003): cada bloque tiene su paquete (`incidents`, ...), con la API publica en la raiz y `web/` y `domain/` internos.
 - Persistencia con Postgres via Docker, para que todos arranquemos la base de datos igual.
 - Seguridad minima por ahora: solo `spring-security-crypto` (hash de contrasenas) + JWT hecho a mano, sin el framework completo de Spring Security. Se puede migrar mas adelante sin rehacer el JWT si hace falta mas control de permisos.
 - Packaging `jar` (no `war`, no hay vistas server-side).
@@ -34,17 +34,16 @@ En Windows, usa `mvnw.cmd` en lugar de `./mvnw`.
 
 ```
 src/main/java/com/urbanpulse/backend/
-  controller/   -> endpoints REST
-  service/      -> logica de negocio
-  repository/   -> acceso a datos (Spring Data JPA)
-  dto/          -> objetos de entrada/salida (nunca exponer las entidades directamente)
-  model/        -> entidades JPA (Incident ya incluida como base)
-  config/       -> configuracion (OpenAPI, etc.)
-  security/     -> JWT y utilidades de autenticacion
-  exception/    -> manejo global de errores
+  incidents/        -> modulo de incidencias (P2)
+    IncidentService, IncidentResponse, IncidentStatus, IncidentNotFoundException  -> API publica del modulo
+    web/            -> controlador REST y DTO de entrada (interno)
+    domain/         -> entidad JPA y repositorio (interno)
+  config/           -> configuracion (pendiente, P1)
+  security/         -> JWT y utilidades de autenticacion (pendiente, P1)
+  exception/        -> manejo global de errores (pendiente, P1)
 ```
 
-Cada bloque anade sus entidades, repositorios, servicios y controllers dentro de estas mismas carpetas, siguiendo el reparto acordado.
+Cada bloque crea su propio modulo (`identity`, `lifecycle`, `search`, `urbancontext`) con la misma forma. Otro modulo solo usa la API publica (paquete raiz), nunca `web/` ni `domain/`. Detalle en `AGENTS.md` y en el ADR-0003.
 
 ## Arquitectura
 

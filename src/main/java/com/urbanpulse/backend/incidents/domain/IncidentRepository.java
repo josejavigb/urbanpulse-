@@ -1,6 +1,5 @@
-package com.urbanpulse.backend.repository;
+package com.urbanpulse.backend.incidents.domain;
 
-import com.urbanpulse.backend.model.Incident;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface IncidentRepository extends JpaRepository<Incident, Long> {
