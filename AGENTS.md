@@ -9,14 +9,14 @@ Plataforma de gestión de incidencias urbanas de Málaga: proyecto de la asignat
 
 Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React Native + TypeScript en `frontend/` (pendiente de crear) · Docker Compose. AWS llegará más adelante.
 
-**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** mapas (RF08), servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología, geocodificador y correo llevan el tag `Futuro`; los mapas y los modelos no se dibujan.
+**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología, geocodificador y correo llevan el tag `Futuro`; los modelos no se dibujan.
 
 Principio del enunciado: **la solución más sencilla que cumpla los atributos de calidad medidos.** No añadas tecnologías (colas, cachés, servicios nuevos, librerías grandes) sin un ADR aprobado.
 
 ## Mapa del repositorio
 
 - `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El código de `Incident` sigue en capas (`controller/`, `service/`, `repository/`, `dto/`, `model/`) hasta su migración: ver "Estado de implantación". El equipo decidirá si pasa a `backend/` cuando exista `frontend/`.
-- `frontend/`: cliente móvil React Native + TypeScript (ADR-0009), todavía sin crear. Sin mapas en la v1: el ADR los contempla, pero el equipo los aplazó.
+- `frontend/`: cliente móvil React Native + TypeScript (ADR-0009), todavía sin crear.
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
 - `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). Aún no existe: la crea el primer `OpenApiContractTest`.
@@ -113,19 +113,20 @@ Reglas de módulos (ADR-0003):
 ## Git
 
 - Ramas cortas: `<tipo>/<descripcion-en-kebab-case>`, en inglés. Tipos: `feature/`, `fix/`, `docs/`, `refactor/`, `test/` y `hotfix/`. Ejemplo: `feature/create-incident`.
-- `feature/`, `fix/`, `docs/`, `refactor/` y `test/` salen de `develop` y van por PR contra `develop`. `develop → main` también va por PR.
+- `feature/`, `fix/`, `docs/`, `refactor/` y `test/` salen de `develop` y van por PR contra `develop`. `develop → main` también va por PR. `develop` acumula el trabajo ya revisado; `main` recibe `develop` en cada entrega o hito estable.
 - `hotfix/` sale de `main`, va por PR a `main` y después se lleva a `develop` con otro PR (`main → develop`).
 - Cero pushes directos a `develop` y a `main`. Para integrar hace falta el CI en verde y 1 revisión.
 - Mensajes con Conventional Commits, en inglés: `feat(incidents): create incident`. El tipo del commit (`feat`, `fix`, `docs`, `refactor`, `test`…) no tiene que coincidir con el prefijo de la rama.
-- PR pequeño, con la spec enlazada.
+- PR pequeño, con la spec enlazada si la hay y con el Issue (`Closes`/`Refs`).
+- Cada PR no trivial añade una entrada en `[Unreleased]` de `CHANGELOG.md` (funcionalidad, arreglo, contrato o proceso del equipo).
 - No hagas commit ni push si la persona no lo pide.
 
 ## Issues y Project
 
 - **Cuándo:** toda PR necesita un Issue previo, salvo que sea un cambio trivial (una línea, una errata, un renombrado local — la misma excepción que ya se aplica a spec y plan). Un cambio trivial sigue llevando PR, pero no Issue.
-- **Cómo:** antes de abrir la rama, crea el Issue en GitHub con título con el mismo prefijo que el commit (`feat:`, `fix:`, `docs:`...), label `block: <módulo>` (identity, incidents, lifecycle, search, urbancontext, frontend) o `documentation` si no es de un módulo concreto, prioridad (`priority: low/medium/high`), asignado a quien lo va a hacer, y añadido al Project **UrbanPulse**.
+- **Cómo:** antes de abrir la rama, crea el Issue en GitHub con la plantilla que toque (**bug** si algo no funciona, **funcionalidad** si es un RF o algo visible para el usuario, **tarea técnica** para refactorizaciones, migraciones, configuración, tests o docs), título `tipo(modulo): descripción` en minúsculas y sin corchetes, como el commit (p. ej. `feat(incidents): create incident`), label `block: <módulo>` (identity, incidents, lifecycle, search, urbancontext, frontend) o `documentation` si no es de un módulo concreto, label de tipo (`bug`, `enhancement`, `refactor`, `dependencies`…), prioridad (`priority: low/medium/high`), asignado a quien lo va a hacer, y añadido al Project **UrbanPulse**.
 - **Milestone:** solo si el Issue implementa algo dentro del alcance de esa versión (un RF de la v1, por ejemplo). Cambios de proceso, documentación interna o tareas que no sean funcionalidad del producto no llevan milestone.
-- **Enlace con la PR:** la PR referencia el Issue con `Closes #N` en la descripción, para que se cierre solo al fusionarla.
+- **Enlace con la PR:** la PR que termina el Issue lo referencia con `Closes #N` en la descripción, para que se cierre solo al fusionarla; las PR anteriores del mismo Issue (p. ej. la de la spec) usan `Refs #N`.
 - **Tablero:** mueve el Issue por las columnas del Project (Backlog → Ready → In Progress → In Review) según avanza el trabajo; al mergear la PR se mueve solo a `Done`.
 
 ## Cuándo parar y preguntar

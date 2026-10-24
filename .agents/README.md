@@ -25,7 +25,7 @@ CLAUDE.md / GEMINI.md    ← importan AGENTS.md y añaden 3-5 líneas propias de
 .claude/                 ← GENERADO por el script, no se edita a mano
 ```
 
-**¿Por qué `.agents` con punto?** Es la ruta estándar en la que Codex y Gemini CLI descubren skills solos. Claude Code solo mira `.claude/`, de ahí el script de sincronización: todo se edita en `.agents/` y `.claude/` es una copia generada. Conviene que el CI compruebe que coinciden.
+**¿Por qué `.agents` con punto?** Es la ruta estándar en la que Codex y Gemini CLI descubren skills solos. Claude Code solo mira `.claude/`, de ahí el script de sincronización: todo se edita en `.agents/` y `.claude/` es una copia generada. El CI comprueba que coinciden (ver [docs/deployment.md](../docs/deployment.md) y ADR-0011).
 
 ## Preparar tu herramienta (una vez)
 

@@ -43,7 +43,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 
 ### `frontend-feature`: React Native + TS
 
-- **Para qué:** pantallas en `frontend/`: tipos generados del OpenAPI, GPS, cámara o galería y tests con Jest + React Native Testing Library. Los mapas quedan fuera de la v1.
+- **Para qué:** pantallas en `frontend/`: tipos generados del OpenAPI, GPS, cámara o galería y tests con Jest + React Native Testing Library.
 - **Cómo:** `/frontend-feature pantalla "Reportar incidencia": GPS con accuracyMeters, foto opcional, envío al endpoint de P2`.
 - **Ojo:** crear `frontend/` desde cero es una spec propia, no algo de pasada. Quién la hace: **[PENDIENTE]**, el equipo aún no lo ha asignado.
 
