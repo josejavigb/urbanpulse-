@@ -1,9 +1,8 @@
-package com.urbanpulse.backend.service;
+package com.urbanpulse.backend.incidents;
 
-import com.urbanpulse.backend.dto.IncidentCreateRequest;
-import com.urbanpulse.backend.dto.IncidentResponse;
-import com.urbanpulse.backend.model.Incident;
-import com.urbanpulse.backend.repository.IncidentRepository;
+import com.urbanpulse.backend.incidents.domain.Incident;
+import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import com.urbanpulse.backend.incidents.web.IncidentCreateRequest;
 import org.springframework.stereotype.Service;
 
 @Service

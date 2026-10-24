@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.dto;
+package com.urbanpulse.backend.incidents.web;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

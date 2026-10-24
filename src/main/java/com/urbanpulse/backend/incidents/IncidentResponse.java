@@ -1,6 +1,4 @@
-package com.urbanpulse.backend.dto;
-
-import com.urbanpulse.backend.model.IncidentStatus;
+package com.urbanpulse.backend.incidents;
 
 import java.time.LocalDateTime;
 

@@ -1,8 +1,7 @@
-package com.urbanpulse.backend.controller;
+package com.urbanpulse.backend.incidents.web;
 
-import com.urbanpulse.backend.dto.IncidentCreateRequest;
-import com.urbanpulse.backend.dto.IncidentResponse;
-import com.urbanpulse.backend.service.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentResponse;
+import com.urbanpulse.backend.incidents.IncidentService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

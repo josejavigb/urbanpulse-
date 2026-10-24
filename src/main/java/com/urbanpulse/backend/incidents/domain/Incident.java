@@ -1,5 +1,6 @@
-package com.urbanpulse.backend.model;
+package com.urbanpulse.backend.incidents.domain;
 
+import com.urbanpulse.backend.incidents.IncidentStatus;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
