@@ -91,7 +91,7 @@ La configuración de seguridad tiene que estar presente en el slice, con `@Impor
 
 ## Integración: base de datos real y eventos
 
-Se usa `@ApplicationModuleTest` y `Scenario` de Spring Modulith (ADR-0003). Hasta que P1 lo implante (`AGENTS.md`, "Estado de implantación"), usa `@SpringBootTest` + el mismo contenedor.
+Se usa `@ApplicationModuleTest` y `Scenario` de Spring Modulith (ADR-0003), con el mismo contenedor.
 
 ```java
 @ApplicationModuleTest            // arranca solo el módulo incidents (y sus dependencias)
@@ -116,7 +116,7 @@ En Testcontainers 2.x, `PostgreSQLContainer` está en `org.testcontainers.postgr
 
 ## Arquitectura: fronteras de módulos (ADR-0003)
 
-Llega con el PR de build de P1; hasta entonces, no lo escribas.
+Ya existe en `src/test/java/com/urbanpulse/backend/ModularityTests.java` y se ejecuta en el CI: no hace falta escribir otro. Es así:
 
 ```java
 class ModularityTests {

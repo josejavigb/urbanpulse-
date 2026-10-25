@@ -18,7 +18,7 @@ Pasos:
    - El código nuevo está en el paquete de su módulo y no usa clases internas de otro (ADR-0003).
    - Los endpoints nuevos siguen el ADR-0008 (rutas, códigos, ProblemDetail) y comprueban el rol.
    - No se aplica ningún ADR `proposed`, salvo los que `AGENTS.md` marca como convención (0004, 0006, 0010). En particular, sin Spring Security (0007).
-   - Los cambios de esquema siguen el ADR-0005 según el "Estado de implantación" de `AGENTS.md`.
+   - Los cambios de esquema llegan en una migración Flyway nueva del módulo (ADR-0005), sin editar ninguna ya integrada.
    - `docs/api/openapi.json` está actualizado si cambió el contrato.
    - No hay cambios fuera del alcance de la spec.
 5. Ejecuta `./mvnw -B verify` (y `npm test` si hay frontend) e incluye el resumen real de la salida.

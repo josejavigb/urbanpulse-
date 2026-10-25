@@ -110,7 +110,7 @@ public IncidentResponse create(CreateIncidentCommand command) {
 // urbancontext/domain/IncidentEnrichmentListener.java
 @Component
 class IncidentEnrichmentListener {
-    @ApplicationModuleListener   // cuando P1 implante Modulith; antes: @TransactionalEventListener(phase = AFTER_COMMIT) + @Async
+    @ApplicationModuleListener   // después del commit, en su propia transacción (ADR-0004)
     void on(IncidentCreated event) {
         enrichment.enrich(event.incidentId(), event.latitude(), event.longitude());
         // Si la fuente externa falla: guardar ExternalObservation con calidad degradada y NO relanzar (RF26).

@@ -71,7 +71,7 @@ Se hacen uno a uno y en orden. Cada paso deja el proyecto compilando y con los t
   - `bash .agents/scripts/sync-claude.sh && git status --porcelain .claude` no muestra cambios sin añadir, que es la misma comprobación que hace el CI.
   - `git grep -n "PR de build de P1"` no devuelve resultados.
 - Verificar: los dos comandos anteriores.
-- [ ] Hecho
+- [x] Hecho (comprobación de `.claude/` en verde y sin menciones al PR de build de P1. Las dos que quedan en `incidents` se refieren al manejador de errores, #40)
 
 ### 5. Revisión final y PR
 
