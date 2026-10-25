@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # habilitadora: no cierra ningún RF, activa ADR-0003 y ADR-0005 para todos los bloques
 autor: Ignacio
