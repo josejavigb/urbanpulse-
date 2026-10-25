@@ -184,6 +184,60 @@ class DatabaseMigrationTest {
         assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
     }
 
+    @Test
+    void comments_afterMigrations_haveIncidentForeignKey() {
+        // when
+        String foreignKey = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'comments_incident_id_fkey'",
+                String.class);
+
+        // then
+        assertThat(foreignKey).contains("FOREIGN KEY (incident_id) REFERENCES incidents(id)");
+    }
+
+    @Test
+    void comments_afterMigrations_haveAllColumnsNotNull() {
+        // validate no comprueba la nulabilidad, así que se mira aquí
+        // when
+        List<String> notNull = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'comments' AND is_nullable = 'NO'""",
+                String.class);
+
+        // then
+        assertThat(notNull).containsExactlyInAnyOrder("id", "incident_id", "author_id", "body", "created_at");
+    }
+
+    @Test
+    void commentsBodyCheck_withOnlySpaces_rejectsRow() {
+        // given: una incidencia existente y un comentario válido salvo el cuerpo, que son solo espacios
+        Long incidentId = jdbc.queryForObject("""
+                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, accuracy_meters,
+                                       status, created_at)
+                VALUES (1, 'Farola apagada', 36.7196, -4.4214, 'GPS', 5.0, 'REPORTED', now())
+                RETURNING id""", Long.class);
+        String insert = """
+                INSERT INTO comments (incident_id, author_id, body, created_at)
+                VALUES (?, 1, '   ', now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, incidentId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("comments_body_check");
+    }
+
+    @Test
+    void commentsIncidentCreatedIndex_afterMigrations_coversListingOrder() {
+        // el listado de comentarios (spec incidents/006) filtra por incident_id y pagina por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'comments_incident_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
     private FluentConfiguration flywayFor(String schema) {
         return Flyway.configure().dataSource(dataSource).schemas(schema).locations("classpath:db/migration");
     }
