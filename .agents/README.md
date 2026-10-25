@@ -15,7 +15,7 @@ CLAUDE.md / GEMINI.md    ← importan AGENTS.md y añaden 3-5 líneas propias de
 │   ├── GUIA.md          ← cómo usar cada skill (del proyecto y externas)
 │   ├── feature-workflow/  spec → plan → build → test, con plantillas
 │   ├── backend-module/    convenciones Spring Boot por módulo + ejemplos
-│   ├── frontend-feature/  convenciones React Native + TS
+│   ├── frontend-feature/  convenciones del cliente web React + TS (ADR-0012)
 │   ├── testing/           qué test escribir, comandos y ejemplos
 │   └── adr/               cómo escribir o sustituir un ADR
 ├── claude/              ← lo que solo usa Claude Code (fuente)

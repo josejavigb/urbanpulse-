@@ -112,6 +112,18 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    void reporterCreatedIndex_afterMigrations_coversListingOrder() {
+        // el listado de mis incidencias (spec incidents/004) filtra por reporter_id y pagina por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'incidents_reporter_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(reporter_id, created_at DESC, id DESC)");
+    }
+
     private FluentConfiguration flywayFor(String schema) {
         return Flyway.configure().dataSource(dataSource).schemas(schema).locations("classpath:db/migration");
     }

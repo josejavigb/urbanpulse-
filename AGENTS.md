@@ -7,7 +7,7 @@ Este fichero es la **fuente única**: `CLAUDE.md` y `GEMINI.md` solo lo importan
 
 Plataforma de gestión de incidencias urbanas de Málaga: proyecto de la asignatura en la UMA, desarrollado por 5 personas. Ahora construimos la **primera versión, preliminar y móvil**.
 
-Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React Native + TypeScript en `frontend/` (pendiente de crear) · Docker Compose. AWS llegará más adelante.
+Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React + TypeScript + Vite en `frontend/`, con mapas Leaflet (ADR-0012) · Docker Compose. AWS llegará más adelante.
 
 **Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología, geocodificador y correo llevan el tag `Futuro`; los modelos no se dibujan.
 
@@ -15,8 +15,8 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 
 ## Mapa del repositorio
 
-- `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El equipo decidirá si pasa a `backend/` cuando exista `frontend/`.
-- `frontend/`: cliente móvil React Native + TypeScript (ADR-0009), todavía sin crear.
+- `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El equipo decidirá si pasa a `backend/` ahora que existe `frontend/`.
+- `frontend/`: cliente web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-0012).
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
 - `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). Aún no existe: la crea el primer `OpenApiContractTest`.
@@ -28,7 +28,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 - Todos los tests del backend: `./mvnw -B verify` (en Windows, `mvnw.cmd -B verify`)
 - Un solo test: `./mvnw -Dtest=NombreDelTest test`
 - Arrancar el backend: `./mvnw spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
-- Frontend (cuando exista): `cd frontend && npm ci && npm test`. Lint y build: [PENDIENTE], ningún ADR define los scripts de React Native.
+- Frontend: `cd frontend && npm ci && npm run lint && npm run build` (lo que ejecuta el CI). `npm test` llegará con Vitest (ADR-0012), todavía sin configurar.
 
 ## Forma de trabajar: spec → plan → build → test
 
@@ -55,10 +55,10 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0003: módulos por dominio, verificados con Spring Modulith.
   - 0005: esquema con Flyway y `ddl-auto: validate`.
   - 0008: convenciones de la API y contrato OpenAPI.
-  - 0009: cliente móvil React Native + TypeScript.
   - 0011: pruebas incrementales e integración continua con GitHub Actions.
 - **En propuesta (`proposed`):**
   - 0004 (eventos), 0006 (geo) y 0010 (adjuntos) no contradicen lo vigente: **se siguen ya como convenciones**.
+  - 0012 (frontend web React + TypeScript con Leaflet): sustituye a 0009 y a la parte de cliente de 0011; **se sigue ya como convención**.
   - **0007 (Spring Security): no la apliques.** No añadas Spring Security. Solo se implementa cuando el equipo la acepte y tu tarea sea precisamente esa.
 
 ### Estado de implantación
@@ -108,7 +108,7 @@ Reglas de módulos (ADR-0003):
 
 - Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers (`postgres:16`, sin H2; ADR-0005).
 - Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003), que ya se ejecuta en el CI. Contrato de la API → `OpenApiContractTest` (ADR-0008), pendiente en #39. Testcontainers ya está disponible (`TestcontainersConfiguration`).
-- Frontend: Jest + React Native Testing Library, con mocks de la API, la geolocalización y la cámara. Los E2E no son obligatorios.
+- Frontend: Vitest + Testing Library, con la API simulada con MSW y la geolocalización simulada (ADR-0012). Los E2E no son obligatorios.
 - **Nunca** borres, desactives (`@Disabled`) ni debilites un test para que pase. Si crees que el test está mal, explícalo y pregunta.
 - No digas "funciona" sin haber ejecutado los tests. Muestra la salida como evidencia.
 - Guía práctica: `.agents/skills/testing/`.
