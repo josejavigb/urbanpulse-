@@ -7,7 +7,7 @@ description: "Convenciones para escribir código backend en UrbanPulse (Spring B
 
 Antes de empezar, mira "Decisiones" y "Estado de implantación" en `AGENTS.md`. **Vigentes:** ADR-0001 (seguridad), 0003 (módulos), 0005 (Flyway) y 0008 (API). **En propuesta:** 0004 (eventos) se sigue como convención, y 0007 (Spring Security) **no se aplica**. Esta skill marca con **[si 0007]** y **[si 0004]** lo que solo aplica si esas ADR se aceptan.
 
-Flyway y Spring Modulith llegan con el PR de build de P1 (Testcontainers ya está disponible). Hasta entonces, la estructura de módulos ya manda, pero no escribas migraciones ni `ModularityTests`, ni uses `@ApplicationModuleListener`.
+Flyway, Spring Modulith y Testcontainers ya están implantados (`AGENTS.md`, "Estado de implantación"): cada cambio de esquema va en una migración y `ModularityTests` verifica las fronteras entre módulos en el CI.
 
 ## Estructura de paquetes (ADR-0003)
 
@@ -24,7 +24,7 @@ com.urbanpulse.backend.<modulo>/        identity | incidents | lifecycle | searc
 
 ## Reglas
 
-1. **Propiedad:** otro bloque solo llama a tu `Service`. Nadie inyecta el `Repository` de otro bloque. No hay `@ManyToOne` hacia entidades de otro bloque: se guarda el id. Spring Modulith lo verifica en `ModularityTests` cuando esté implantado.
+1. **Propiedad:** otro bloque solo llama a tu `Service`. Nadie inyecta el `Repository` de otro bloque. No hay `@ManyToOne` hacia entidades de otro bloque: se guarda el id. Spring Modulith lo verifica en `ModularityTests`.
 2. **Controlador fino:** valida (`@Valid`), llama al service y devuelve un DTO. Sin lógica de negocio.
 3. **La lógica va en el dominio**, testeable sin Spring siempre que se pueda. Por ejemplo, las transiciones de estado son un método del enum, no un `if` en el controlador.
 4. `@Transactional` va en el service, nunca en el controlador.
@@ -32,8 +32,8 @@ com.urbanpulse.backend.<modulo>/        identity | incidents | lifecycle | searc
 6. **Tipos:** instantes con `Instant` (UTC); distancias en metros con sufijo (`distanceMeters`). Nunca `double` para cantidades que necesiten precisión exacta.
 7. **Geo:** una sola implementación compartida (ADR-0006).
 8. **Permisos:** cada endpoint protegido comprueba el rol con el mecanismo de ADR-0001 (JWT manual con `jjwt`). **[si 0007]** `@PreAuthorize("hasRole('…')")`.
-9. **Eventos (ADR-0004, en propuesta; se sigue como convención):** se publican con `ApplicationEventPublisher` dentro de la transacción. Se consumen con `@ApplicationModuleListener` cuando P1 implante Spring Modulith; hasta entonces, con `@TransactionalEventListener(phase = AFTER_COMMIT)` + `@Async`. El registro JDBC de publicaciones es **[si 0004]**. Los listeners deben ser idempotentes.
-10. **Esquema (ADR-0005):** migración nueva `V<yyyyMMddHHmm>__<modulo>_<desc>.sql`, sin editar nunca una migración ya integrada. Hasta el PR de build de P1, `ddl-auto` sigue en `update`: declara bien las columnas (`nullable`, `length`) en la entidad y no escribas migraciones.
+9. **Eventos (ADR-0004, en propuesta; se sigue como convención):** se publican con `ApplicationEventPublisher` dentro de la transacción. Se consumen con `@ApplicationModuleListener` (después del commit y en su propia transacción). Para que el listener sea asíncrono hace falta `@EnableAsync`, que aún no está activado: lo decide la primera spec que publique un evento. El registro JDBC de publicaciones es **[si 0004]**. Los listeners deben ser idempotentes.
+10. **Esquema (ADR-0005):** migración nueva `V<yyyyMMddHHmm>__<modulo>_<desc>.sql`, sin editar nunca una migración ya integrada. Con `ddl-auto: validate`, la entidad y la migración deben coincidir: declara bien las columnas (`nullable`, `length`) y comprueba que la aplicación arranca. Para no equivocarte, genera el DDL de Hibernate y revísalo antes de copiarlo a la migración.
 11. **Inyección por constructor**, con campos `final`. Sin `@Autowired` en campos.
 12. **Logs** con SLF4J y contexto (`incidentId`). Nunca contraseñas, tokens ni datos personales innecesarios.
 

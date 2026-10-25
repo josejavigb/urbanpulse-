@@ -31,7 +31,7 @@ Crea `plan.md` junto a la spec, a partir de [templates/plan.md](templates/plan.m
 - Pasos de 15–60 minutos. Cada paso deja el proyecto compilando y con los tests en verde.
 - En cada paso: ficheros, test que lo demuestra y comando de verificación.
 - Orden habitual en el backend:
-  1. Entidad y esquema (migración Flyway, ADR-0005; hasta el PR de build de P1, ver "Estado de implantación" en `AGENTS.md`).
+  1. Entidad y esquema (migración Flyway, ADR-0005).
   2. Dominio + tests unitarios.
   3. Servicio y eventos + test de integración del módulo.
   4. Controlador + test web.

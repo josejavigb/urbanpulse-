@@ -63,10 +63,13 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 
 ### Estado de implantación
 
-0003 y 0005 ya mandan, pero el `pom.xml` y el código aún no los reflejan:
+0003 y 0005 están implantados (spec `identity/001`):
 
-- Flyway y Spring Modulith aún no están en el `pom.xml`; los añade P1 en su PR de build.
-- Hasta que ese PR se fusione: **no cambies `ddl-auto` a `validate`, no escribas migraciones ni `ModularityTests`, y no uses `@ApplicationModuleListener`.** Las reglas de 0003 y 0005 se aplican ya a la *estructura* del código nuevo; el resto se activa con ese PR.
+- **Esquema con Flyway:** cada tabla o columna nueva llega en una migración nueva de tu módulo, en `src/main/resources/db/migration/` (convención en "Convenciones → Base de datos"). Con `ddl-auto: validate`, si una entidad no coincide con las migraciones, la aplicación no arranca.
+- **Base de datos local anterior a Flyway:** recréala una vez con `docker compose down -v` y `docker compose up -d`.
+- **Fronteras entre módulos:** `ModularityTests` (Spring Modulith) falla en el CI si un módulo usa clases internas de otro o si hay ciclos.
+- **Eventos entre módulos:** `@ApplicationModuleListener` ya está disponible. `@EnableAsync` y el registro JDBC de publicaciones (ADR-0004) todavía no: los decide la primera spec que publique un evento.
+- **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
 - Ningún bloque reorganiza código ajeno.
 
 ## Bloques y propiedad
@@ -95,7 +98,7 @@ Reglas de módulos (ADR-0003):
 ## Convenciones
 
 - **API REST:** ADR-0008. Rutas `/api/v1`, acciones `POST /incidents/{id}:validate`, paginación por cursor, creación con `201` + `Location`, errores ProblemDetail, fechas `Instant` en UTC y la unidad en el nombre del campo.
-- **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Hasta que P1 lo implante, ver "Estado de implantación". Define bien las entidades (nombres, nulos, longitudes).
+- **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Define bien las entidades (nombres, nulos, longitudes).
 - **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
 - **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
@@ -104,7 +107,7 @@ Reglas de módulos (ADR-0003):
 ## Tests (ADR-0011)
 
 - Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers (`postgres:16`, sin H2; ADR-0005).
-- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003). Contrato de la API → `OpenApiContractTest` (ADR-0008). Ambos llegan con el PR de build de P1 (ver "Estado de implantación"). Testcontainers ya está disponible (`TestcontainersConfiguration`).
+- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003), que ya se ejecuta en el CI. Contrato de la API → `OpenApiContractTest` (ADR-0008), pendiente en #39. Testcontainers ya está disponible (`TestcontainersConfiguration`).
 - Frontend: Jest + React Native Testing Library, con mocks de la API, la geolocalización y la cámara. Los E2E no son obligatorios.
 - **Nunca** borres, desactives (`@Disabled`) ni debilites un test para que pase. Si crees que el test está mal, explícalo y pregunta.
 - No digas "funciona" sin haber ejecutado los tests. Muestra la salida como evidencia.

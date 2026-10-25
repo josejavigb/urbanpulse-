@@ -31,6 +31,17 @@ Hoy UrbanPulse **solo se ejecuta en local**: la base de datos PostgreSQL 16 en D
 
 Para parar la base de datos: `docker compose down` (añade `-v` para borrar también los datos).
 
+### Esquema de la base de datos (Flyway)
+
+El backend crea y actualiza el esquema al arrancar, con las migraciones de `src/main/resources/db/migration/` (ADR-0005). Hibernate solo comprueba que las entidades coinciden (`ddl-auto: validate`).
+
+Si tu base de datos local la creó una versión anterior del backend (con `ddl-auto: update`), Flyway no arrancará sobre ella. Recréala una vez:
+
+```bash
+docker compose down -v
+docker compose up -d
+```
+
 ## Configuración (Twelve-Factor)
 
 La configuración se lee de variables de entorno; `application.yml` define valores por defecto **solo para desarrollo**.

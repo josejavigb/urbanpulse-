@@ -83,7 +83,7 @@ record StatusChangeResponse(Long id, Long incidentId, Long actorId, String fromS
 
 Tabla nueva `status_changes`: `id`, `incident_id` (FK lógica, sin `@ManyToOne` a `Incident` — referencia por id según la regla de propiedad entre bloques), `actor_id` (sin FK a `User`, aún no existe), `from_status`, `to_status`, `reason` (nullable), `created_at`. Sin `updated_at`: la tabla es append-only.
 
-Con `ddl-auto: update` (transitorio: ADR-0005 ya es vigente, pero Flyway aún no está en el `pom.xml` — lo añade P1 en su PR de build) no hace falta migración todavía.
+La tabla se crea con una migración Flyway nueva, `V<yyyyMMddHHmm>__lifecycle_create_status_changes.sql` (ADR-0005, implantado en la spec `identity/001`): con `ddl-auto: validate`, sin ella la aplicación no arranca.
 
 ## Impacto en otros módulos
 
