@@ -186,7 +186,7 @@ class IncidentApiIntegrationTest {
         assertThat(column("reporter_id")).containsEntry("data_type", "bigint")
                 .containsEntry("is_nullable", "NO");
         assertThat(column("location_source")).containsEntry("data_type", "character varying")
-                .containsEntry("character_maximum_length", 10)
+                .containsEntry("character_maximum_length", 255)
                 .containsEntry("is_nullable", "NO");
         assertThat(column("accuracy_meters")).containsEntry("data_type", "double precision")
                 .containsEntry("is_nullable", "YES");

@@ -1,17 +1,23 @@
 package com.urbanpulse.backend;
 
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.LocationSource;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import javax.sql.DataSource;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * El esquema lo crea Flyway al arrancar (ADR-0005, spec identity/001, criterio 1).
@@ -22,6 +28,9 @@ class DatabaseMigrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    DataSource dataSource;
 
     @Test
     void migrate_onEmptyDatabase_appliesAllMigrationsIncludingIncidents() {
@@ -48,5 +57,62 @@ class DatabaseMigrationTest {
         // then
         assertThat(definition).contains(
                 Arrays.stream(IncidentStatus.values()).map(status -> "'" + status.name() + "'").toList());
+    }
+
+    @Test
+    void locationSourceCheckConstraint_afterMigrations_allowsEveryLocationSource() {
+        // igual que con status: validate no mira las CHECK, así que se comprueba aquí
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'incidents_location_source_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                Arrays.stream(LocationSource.values()).map(source -> "'" + source.name() + "'").toList());
+    }
+
+    @Test
+    void accuracyMetersCheckConstraint_withNegativeValue_rejectsRow() {
+        // given: una fila válida salvo la precisión
+        String insert = """
+                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, accuracy_meters,
+                                       status, created_at)
+                VALUES (1, 'Farola apagada', 36.7196, -4.4214, 'GPS', ?, 'REPORTED', now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, -1.0))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("incidents_accuracy_meters_check");
+    }
+
+    @Test
+    void migrate_withExistingRows_backfillsReporterAndLocationSource() {
+        // given: una base de datos en el esquema anterior a la 003, con una incidencia ya guardada.
+        // Va en un esquema aparte para no tocar el que usan el resto de tests.
+        String schema = "legacy_rows";
+        Flyway beforeReporter = flywayFor(schema).target("202610250357").load();
+        try {
+            beforeReporter.migrate();
+            jdbc.update("""
+                    INSERT INTO legacy_rows.incidents (title, latitude, longitude, status, created_at)
+                    VALUES ('Incidencia antigua', 36.7196, -4.4214, 'REPORTED', now())""");
+
+            // when
+            flywayFor(schema).load().migrate();
+
+            // then
+            Map<String, Object> row = jdbc.queryForMap(
+                    "SELECT reporter_id, location_source, accuracy_meters FROM legacy_rows.incidents");
+            assertThat(row).containsEntry("reporter_id", 1L)
+                    .containsEntry("location_source", "MANUAL")
+                    .containsEntry("accuracy_meters", null);
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
+        }
+    }
+
+    private FluentConfiguration flywayFor(String schema) {
+        return Flyway.configure().dataSource(dataSource).schemas(schema).locations("classpath:db/migration");
     }
 }

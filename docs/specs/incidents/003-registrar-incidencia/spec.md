@@ -121,19 +121,22 @@ Location: http://localhost:8080/api/v1/incidents/42
 
 - Publica: `incidents.IncidentCreated(Long incidentId, double latitude, double longitude, Instant createdAt)`, un `record` en el paquete raíz, con `ApplicationEventPublisher` dentro de la transacción de `create`.
 - Consume: ninguno.
-- Los consumidores (P5 para el contexto urbano, P4 para duplicados) escucharán con `@TransactionalEventListener(phase = AFTER_COMMIT)` + `@Async` hasta que llegue Spring Modulith. Así el 201 nunca depende de ellos (RF26).
+- Los consumidores (P5 para el contexto urbano, P4 para duplicados) escucharán con `@ApplicationModuleListener` (Spring Modulith, ADR-0004): después del commit y en su propia transacción.
+- Esta spec no activa `@EnableAsync` ni el registro JDBC de publicaciones, porque `IncidentCreated` aún no tiene consumidores: lo decide la primera spec que consuma un evento (deuda D-07). Mientras no haya consumidores, el 201 no depende de nadie; cuando los haya, esa spec debe activar `@EnableAsync` para que no lo retrasen (RF26).
 
 ## Datos (ADR-0005)
 
-Tabla `incidents`:
+Migración nueva `V202610251137__incidents_add_reporter_and_location.sql` (la tabla se creó en `V202610250357__incidents_create_incidents.sql`, que no se toca). Tabla `incidents`:
 
 | Columna | Cambio |
 |---|---|
 | `reporter_id` | nueva, `bigint`, no nula (sin FK: `users` aún no existe y entre módulos se guarda el id, ADR-0003) |
-| `location_source` | nueva, `varchar(10)`, no nula (`GPS`, `MAP`, `MANUAL`) |
-| `accuracy_meters` | nueva, `double precision`, nula |
+| `location_source` | nueva, `varchar(255)`, no nula, con `CHECK` (`GPS`, `MAP`, `MANUAL`) |
+| `accuracy_meters` | nueva, `double precision`, nula, con `CHECK` (`>= 0`) |
 
-Con `ddl-auto: update`, las columnas no nulas nuevas fallan si hay filas antiguas: **hay que recrear la base de datos local** (`docker compose down -v`). Los tests no se ven afectados.
+La migración añade las columnas como nulas, rellena las incidencias ya guardadas (`reporter_id = 1`, el mismo id que `DevCurrentUserService`, y `location_source = 'MANUAL'`: deuda D-09) y después las hace no nulas. Por eso **no hace falta recrear la base de datos** si ya usa Flyway; la anterior a Flyway se recreó una vez con el PR #48 (`docker compose down -v`).
+
+Con `ddl-auto: validate`, Hibernate no comprueba las `CHECK`: lo hace `DatabaseMigrationTest`, que también prueba el relleno de las filas anteriores.
 
 ## Impacto en otros módulos
 
@@ -159,12 +162,13 @@ Se registra en `docs/specs/incidents/deuda-tecnica.md` (registro de P2).
 | ID | Decisión | Revisar cuando |
 |---|---|---|
 | D-01 | Errores de validación con 400 y `@ResponseStatus` provisionales (se mantiene) | P1 fusione su manejador ProblemDetail |
-| D-03 | `ddl-auto: update`: las columnas nuevas obligan a recrear la BD local (se mantiene) | P1 añada Flyway |
+| D-03 | Esquema sin Flyway: cerrada por el PR #48 (migraciones de `incidents`) | — |
 | D-04 | Categoría como texto libre (`category`), no como id del catálogo | P1 publique el catálogo (#22): pasar a `categoryId` validado con `CategoryService` |
 | D-05 | `normalizedAddress` vacía: RF04 pide dirección y no hay geocodificador | Se decida cómo cubrir la dirección (geocodificador, texto del ciudadano o capas de Málaga) |
 | D-06 | `CurrentUserService` provisional con id fijo (`DevCurrentUserService`) | P1 implemente el usuario autenticado con JWT: sustituirla y borrar la provisional |
-| D-07 | `IncidentCreated` sin registro de publicaciones (Spring Modulith) | P1 añada Spring Modulith |
+| D-07 | `IncidentCreated` sin consumidores, sin `@EnableAsync` y sin registro JDBC de publicaciones | La primera spec que consuma un evento |
 | D-08 | `DevCurrentUserService` activo en todos los perfiles | Junto con D-06, o antes de desplegar fuera de local |
+| D-09 | Incidencias anteriores a la 003 rellenadas con `reporter_id = 1` y `location_source = 'MANUAL'` | Antes de tener datos reales |
 
 ## Preguntas abiertas
 

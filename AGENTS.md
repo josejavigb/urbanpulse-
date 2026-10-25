@@ -68,7 +68,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 - **Esquema con Flyway:** cada tabla o columna nueva llega en una migración nueva de tu módulo, en `src/main/resources/db/migration/` (convención en "Convenciones → Base de datos"). Con `ddl-auto: validate`, si una entidad no coincide con las migraciones, la aplicación no arranca.
 - **Base de datos local anterior a Flyway:** recréala una vez con `docker compose down -v` y `docker compose up -d`.
 - **Fronteras entre módulos:** `ModularityTests` (Spring Modulith) falla en el CI si un módulo usa clases internas de otro o si hay ciclos.
-- **Eventos entre módulos:** `@ApplicationModuleListener` ya está disponible. `@EnableAsync` y el registro JDBC de publicaciones (ADR-0004) todavía no: los decide la primera spec que publique un evento.
+- **Eventos entre módulos:** `@ApplicationModuleListener` ya está disponible. `@EnableAsync` y el registro JDBC de publicaciones (ADR-0004) todavía no: los decide la primera spec que consuma un evento.
 - **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
 - Ningún bloque reorganiza código ajeno.
 

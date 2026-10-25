@@ -101,7 +101,7 @@ class IncidentsModuleIntegrationTest {   // sufijo *Test: lo ejecuta Surefire si
     @Container @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16");
 
-    @Autowired IncidentsService incidents;
+    @Autowired IncidentService incidents;
 
     @Test
     void create_publishesIncidentCreated(Scenario scenario) {

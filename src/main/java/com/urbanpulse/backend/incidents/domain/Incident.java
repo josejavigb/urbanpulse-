@@ -53,7 +53,7 @@ public class Incident {
     private Double longitude;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 10)
+    @Column(nullable = false)
     private LocationSource locationSource;
 
     private Double accuracyMeters;
