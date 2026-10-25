@@ -38,12 +38,11 @@ src/main/java/com/urbanpulse/backend/
     IncidentService, IncidentResponse, IncidentStatus, IncidentNotFoundException  -> API publica del modulo
     web/            -> controlador REST y DTO de entrada (interno)
     domain/         -> entidad JPA y repositorio (interno)
-  config/           -> configuracion (pendiente, P1)
-  security/         -> JWT y utilidades de autenticacion (pendiente, P1)
-  exception/        -> manejo global de errores (pendiente, P1)
+src/main/resources/db/migration/
+  V<yyyyMMddHHmm>__<modulo>_<descripcion>.sql  -> migraciones Flyway del esquema (ADR-0005)
 ```
 
-Cada bloque crea su propio modulo (`identity`, `lifecycle`, `search`, `urbancontext`) con la misma forma. Otro modulo solo usa la API publica (paquete raiz), nunca `web/` ni `domain/`. Detalle en `AGENTS.md` y en el ADR-0003.
+Cada bloque crea su propio modulo (`identity`, `lifecycle`, `search`, `urbancontext`) con la misma forma; P1 anade tambien `shared` (errores, `X-Request-ID`). Otro modulo solo usa la API publica (paquete raiz), nunca `web/` ni `domain/`. Detalle en `AGENTS.md` y en el ADR-0003.
 
 ## Arquitectura
 

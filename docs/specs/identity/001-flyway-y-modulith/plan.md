@@ -50,7 +50,7 @@ Se hacen uno a uno y en orden. Cada paso deja el proyecto compilando y con los t
   - `README.md`: quitar esas tres carpetas de "Estructura" y decir que P1 usará `identity/` y `shared/`.
 - Test que lo demuestra: `ModularityTests` sigue en verde y `git ls-files src/main/java/com/urbanpulse/backend` no muestra esas carpetas.
 - Verificar: `./mvnw -Dtest=ModularityTests test`.
-- [ ] Hecho
+- [x] Hecho (`ModularityTests` en verde. El README también lista `db/migration/`)
 
 ### 4. Documentación
 
