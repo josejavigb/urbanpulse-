@@ -3,6 +3,7 @@ package com.urbanpulse.backend.incidents;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.util.Set;
@@ -50,6 +51,19 @@ class IncidentStatusTest {
         // then
         assertThat(total).isEqualTo(64);
         assertThat(allowed).isEqualTo(9);
+    }
+
+    @ParameterizedTest
+    @EnumSource(IncidentStatus.class)
+    void isFinal_onlyForRejectedAndClosed(IncidentStatus status) {
+        // given
+        boolean expected = status == IncidentStatus.REJECTED || status == IncidentStatus.CLOSED;
+
+        // when
+        boolean isFinal = status.isFinal();
+
+        // then
+        assertThat(isFinal).isEqualTo(expected);
     }
 
     private static Stream<Arguments> allPairs() {

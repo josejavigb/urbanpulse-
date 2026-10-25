@@ -21,7 +21,7 @@ Decisión: ADR-0012 (`proposed`, se sigue como convención): web React + TypeScr
 4. **Mobile-first:** la interfaz se diseña para 360 px de ancho y se adapta al ordenador (ADR-0012).
 5. **Mapa:** `react-leaflet` con teselas de OpenStreetMap y su atribución, centrado en Málaga. Sirve para mostrar incidencias (RF08) y para elegir la posición de una nueva.
 6. **Localización:** la persona marca la posición en el mapa o escribe las coordenadas; `navigator.geolocation` es solo un punto de partida. Envía `locationSource` (`GPS`, `MAP` o `MANUAL`) y `accuracyMeters` **solo con GPS** (regla del backend, spec incidents/003). Contempla el permiso denegado; el GPS exige HTTPS fuera de `localhost`.
-7. **Adjuntos:** `<input type="file" accept="image/*,video/mp4">` (en el móvil abre la cámara o la galería). Valida tipo y tamaño en el cliente (RF05); el servidor vuelve a validar. Los tipos permitidos están en ADR-0010 (en propuesta).
+7. **Adjuntos:** `<input type="file" accept="image/jpeg,image/png,video/mp4">` (en el móvil abre la cámara o la galería). Un fichero por petición (`POST /api/v1/incidents/{id}/attachments`, campo `file`), máximo 20 MB por fichero. Valida tipo y tamaño en el cliente (RF05); el servidor vuelve a validar, por el contenido real. Los tipos permitidos están en ADR-0010 (en propuesta) y el contrato en la spec `incidents/005`.
 8. **Lógica geoespacial en el backend** (ADR-0006): el cliente solo pinta y envía coordenadas; no calcula proximidad ni asocia activos.
 9. **Consistencia eventual** (ADR-0004, en propuesta): tras crear una incidencia, su contexto y sus duplicados pueden tardar. Muestra un estado "calculando…", no un error.
 10. **Estado:** local con React. No metas una librería de estado global sin un ADR.
