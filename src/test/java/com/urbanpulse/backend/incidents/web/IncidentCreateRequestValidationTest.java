@@ -2,6 +2,7 @@ package com.urbanpulse.backend.incidents.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.urbanpulse.backend.incidents.LocationSource;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
@@ -11,6 +12,7 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -101,9 +103,43 @@ class IncidentCreateRequestValidationTest {
         assertThat(validator.validate(request("t", null, "a".repeat(100), 0.0, 0.0))).isEmpty();
     }
 
+    @Test
+    void validate_gpsWithoutAccuracy_singleViolationOnAccuracyConsistency() {
+        assertSingleViolationOn(request(LocationSource.GPS, null), "accuracyConsistentWithLocationSource");
+    }
+
+    @Test
+    void validate_gpsWithNegativeAccuracy_violation() {
+        assertThat(validator.validate(request(LocationSource.GPS, -1.0))).isNotEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = LocationSource.class, names = {"MAP", "MANUAL"})
+    void validate_mapOrManualWithAccuracy_singleViolationOnAccuracyConsistency(LocationSource source) {
+        assertSingleViolationOn(request(source, 12.5), "accuracyConsistentWithLocationSource");
+    }
+
+    @Test
+    void validate_withoutLocationSource_violationOnLocationSource() {
+        assertSingleViolationOn(request(null, null), "locationSource");
+    }
+
+    @Test
+    void validate_consistentAccuracy_noViolations() {
+        assertThat(validator.validate(request(LocationSource.GPS, 12.5))).isEmpty();
+        assertThat(validator.validate(request(LocationSource.GPS, 0.0))).isEmpty();
+        assertThat(validator.validate(request(LocationSource.MAP, null))).isEmpty();
+        assertThat(validator.validate(request(LocationSource.MANUAL, null))).isEmpty();
+    }
+
     private static IncidentCreateRequest request(
             String title, String description, String category, Double latitude, Double longitude) {
-        return new IncidentCreateRequest(title, description, category, latitude, longitude);
+        return new IncidentCreateRequest(
+                title, description, category, latitude, longitude, LocationSource.MAP, null);
+    }
+
+    private static IncidentCreateRequest request(LocationSource locationSource, Double accuracyMeters) {
+        return new IncidentCreateRequest("t", null, null, 0.0, 0.0, locationSource, accuracyMeters);
     }
 
     private static void assertSingleViolationOn(IncidentCreateRequest request, String property) {

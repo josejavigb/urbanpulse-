@@ -2,6 +2,8 @@ package com.urbanpulse.backend.incidents.domain;
 
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -32,6 +34,9 @@ public class Incident {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(nullable = false)
+    private Long reporterId;
+
     @Column(nullable = false, length = 200)
     private String title;
 
@@ -46,6 +51,12 @@ public class Incident {
 
     @Column(nullable = false)
     private Double longitude;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 10)
+    private LocationSource locationSource;
+
+    private Double accuracyMeters;
 
     private String normalizedAddress;
 
@@ -62,17 +73,24 @@ public class Incident {
 
     /**
      * Unica forma de crear una incidencia: nace en estado REPORTED.
+     * La precision debe ser coherente con el origen de la ubicacion (LocationSource.accepts).
      * Las fechas se truncan a microsegundos porque PostgreSQL no guarda mas precision;
      * asi la respuesta del alta y una lectura posterior devuelven el mismo instante.
      */
-    public static Incident report(String title, String description, String category,
-                                  Double latitude, Double longitude, Instant reportedAt) {
+    public static Incident report(ReportIncidentCommand command, Long reporterId, Instant reportedAt) {
+        if (command.locationSource() == null || !command.locationSource().accepts(command.accuracyMeters())) {
+            throw new IllegalArgumentException(
+                    "Precision no valida para " + command.locationSource() + ": " + command.accuracyMeters());
+        }
         Incident incident = new Incident();
-        incident.title = title;
-        incident.description = description;
-        incident.category = category;
-        incident.latitude = latitude;
-        incident.longitude = longitude;
+        incident.reporterId = reporterId;
+        incident.title = command.title();
+        incident.description = command.description();
+        incident.category = command.category();
+        incident.latitude = command.latitude();
+        incident.longitude = command.longitude();
+        incident.locationSource = command.locationSource();
+        incident.accuracyMeters = command.accuracyMeters();
         incident.status = IncidentStatus.REPORTED;
         incident.createdAt = reportedAt.truncatedTo(ChronoUnit.MICROS);
         incident.updatedAt = incident.createdAt;

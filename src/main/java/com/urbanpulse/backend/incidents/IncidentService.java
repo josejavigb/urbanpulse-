@@ -1,8 +1,9 @@
 package com.urbanpulse.backend.incidents;
 
+import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
-import com.urbanpulse.backend.incidents.web.IncidentCreateRequest;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -12,23 +13,25 @@ import java.time.Instant;
 public class IncidentService {
 
     private final IncidentRepository incidentRepository;
+    private final CurrentUserService currentUserService;
+    private final ApplicationEventPublisher eventPublisher;
 
-    public IncidentService(IncidentRepository incidentRepository) {
+    public IncidentService(IncidentRepository incidentRepository, CurrentUserService currentUserService,
+                           ApplicationEventPublisher eventPublisher) {
         this.incidentRepository = incidentRepository;
+        this.currentUserService = currentUserService;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
-    public IncidentResponse create(IncidentCreateRequest request) {
+    public IncidentResponse create(ReportIncidentCommand command) {
 
-        Incident incident = Incident.report(
-                request.title(),
-                request.description(),
-                request.category(),
-                request.latitude(),
-                request.longitude(),
-                Instant.now());
+        Incident incident = Incident.report(command, currentUserService.currentUserId(), Instant.now());
 
         Incident savedIncident = incidentRepository.save(incident);
+        eventPublisher.publishEvent(new IncidentCreated(
+                savedIncident.getId(), savedIncident.getLatitude(), savedIncident.getLongitude(),
+                savedIncident.getCreatedAt()));
 
         return toResponse(savedIncident);
     }
@@ -62,11 +65,14 @@ public class IncidentService {
 
         return new IncidentResponse(
                 incident.getId(),
+                incident.getReporterId(),
                 incident.getTitle(),
                 incident.getDescription(),
                 incident.getCategory(),
                 incident.getLatitude(),
                 incident.getLongitude(),
+                incident.getLocationSource(),
+                incident.getAccuracyMeters(),
                 incident.getNormalizedAddress(),
                 incident.getStatus(),
                 incident.getPriority(),

@@ -2,6 +2,8 @@ package com.urbanpulse.backend.incidents.domain;
 
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -26,8 +28,7 @@ class IncidentTest {
         Instant reportedAt = Instant.parse("2026-10-24T09:30:00Z");
 
         // when
-        Incident incident = Incident.report(
-                "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214, reportedAt);
+        Incident incident = Incident.report(command(LocationSource.MAP, null), 7L, reportedAt);
 
         // then
         assertThat(incident.getId()).isNull();
@@ -44,13 +45,59 @@ class IncidentTest {
     }
 
     @Test
+    void report_withGpsAndAccuracy_storesReporterAndLocation() {
+        // given
+        ReportIncidentCommand command = command(LocationSource.GPS, 12.5);
+
+        // when
+        Incident incident = Incident.report(command, 7L, T0);
+
+        // then
+        assertThat(incident.getReporterId()).isEqualTo(7L);
+        assertThat(incident.getLocationSource()).isEqualTo(LocationSource.GPS);
+        assertThat(incident.getAccuracyMeters()).isEqualTo(12.5);
+        assertThat(incident.getTitle()).isEqualTo("Farola apagada");
+        assertThat(incident.getLatitude()).isEqualTo(36.7196);
+        assertThat(incident.getLongitude()).isEqualTo(-4.4214);
+        assertThat(incident.getStatus()).isEqualTo(IncidentStatus.REPORTED);
+    }
+
+    @Test
+    void report_withMapAndNoAccuracy_storesNullAccuracy() {
+        // when
+        Incident incident = Incident.report(command(LocationSource.MAP, null), 7L, T0);
+
+        // then
+        assertThat(incident.getLocationSource()).isEqualTo(LocationSource.MAP);
+        assertThat(incident.getAccuracyMeters()).isNull();
+    }
+
+    @ParameterizedTest
+    @MethodSource("inconsistentSourceAndAccuracy")
+    void report_withInconsistentAccuracy_throwsIllegalArgument(LocationSource source, Double accuracyMeters) {
+        // given
+        ReportIncidentCommand command = command(source, accuracyMeters);
+
+        // when / then
+        assertThatThrownBy(() -> Incident.report(command, 7L, T0))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Stream<Arguments> inconsistentSourceAndAccuracy() {
+        return Stream.of(
+                Arguments.of(LocationSource.GPS, null),
+                Arguments.of(LocationSource.MAP, 12.5),
+                Arguments.of(LocationSource.GPS, -1.0),
+                Arguments.of(null, null));
+    }
+
+    @Test
     void report_withNanosecondInstant_truncatesTimestampsToMicroseconds() {
         // given
         Instant reportedAt = Instant.parse("2026-10-24T09:30:00.123456789Z");
 
         // when
-        Incident incident = Incident.report(
-                "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214, reportedAt);
+        Incident incident = Incident.report(command(LocationSource.MAP, null), 7L, reportedAt);
 
         // then
         Instant expected = Instant.parse("2026-10-24T09:30:00.123456Z");
@@ -141,8 +188,13 @@ class IncidentTest {
                         .map(target -> Arguments.of(finalState, target)));
     }
 
+    private static ReportIncidentCommand command(LocationSource source, Double accuracyMeters) {
+        return new ReportIncidentCommand(
+                "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214, source, accuracyMeters);
+    }
+
     private static Incident incidentIn(IncidentStatus... path) {
-        Incident incident = Incident.report("Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214, T0);
+        Incident incident = Incident.report(command(LocationSource.MAP, null), 7L, T0);
         for (IncidentStatus next : path) {
             incident.changeStatus(next, T0);
         }

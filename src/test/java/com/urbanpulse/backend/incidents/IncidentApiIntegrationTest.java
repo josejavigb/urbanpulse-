@@ -2,9 +2,11 @@ package com.urbanpulse.backend.incidents;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -17,6 +19,7 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -34,7 +37,8 @@ class IncidentApiIntegrationTest {
 
     private static final String VALID_BODY = """
             {"title": "Farola apagada", "description": "Calle Larios",
-             "latitude": 36.7196, "longitude": -4.4214}""";
+             "latitude": 36.7196, "longitude": -4.4214,
+             "locationSource": "GPS", "accuracyMeters": 12.5}""";
 
     @Autowired
     private MockMvc mvc;
@@ -54,6 +58,9 @@ class IncidentApiIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("REPORTED"))
                 .andExpect(jsonPath("$.createdAt").value(endsWith("Z")))
+                .andExpect(jsonPath("$.reporterId").value(1))
+                .andExpect(jsonPath("$.locationSource").value("GPS"))
+                .andExpect(jsonPath("$.accuracyMeters").value(12.5))
                 .andReturn();
         String location = created.getResponse().getHeader("Location");
         String postBody = created.getResponse().getContentAsString();
@@ -66,6 +73,69 @@ class IncidentApiIntegrationTest {
         mvc.perform(get(URI.create(location)))
                 .andExpect(status().isOk())
                 .andExpect(content().json(postBody, JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void create_withGpsAndAccuracy_returnsReporterAndLocation() throws Exception {
+        // given / when
+        MvcResult created = mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.title").value("Farola apagada"))
+                .andExpect(jsonPath("$.description").value("Calle Larios"))
+                .andExpect(jsonPath("$.latitude").value(36.7196))
+                .andExpect(jsonPath("$.longitude").value(-4.4214))
+                .andExpect(jsonPath("$.reporterId").value(1))
+                .andExpect(jsonPath("$.locationSource").value("GPS"))
+                .andExpect(jsonPath("$.accuracyMeters").value(12.5))
+                .andExpect(jsonPath("$.status").value("REPORTED"))
+                .andReturn();
+
+        // then
+        Number id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+        assertThat(created.getResponse().getHeader("Location")).endsWith("/" + id);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"MAP", "MANUAL"})
+    void create_withMapOrManualWithoutAccuracy_returnsNullAccuracy(String source) throws Exception {
+        // given
+        String body = """
+                {"title": "Farola apagada", "latitude": 36.7196, "longitude": -4.4214,
+                 "locationSource": "%s"}""".formatted(source);
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.locationSource").value(source))
+                .andExpect(jsonPath("$.accuracyMeters").value(nullValue()));
+    }
+
+    @Test
+    void create_withAndWithoutCategory_returnsIt() throws Exception {
+        // given
+        String withCategory = """
+                {"title": "Farola apagada", "category": "alumbrado",
+                 "latitude": 36.7196, "longitude": -4.4214, "locationSource": "MAP"}""";
+        String withoutCategory = """
+                {"title": "Farola apagada", "latitude": 36.7196, "longitude": -4.4214,
+                 "locationSource": "MAP"}""";
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(withCategory))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value("alumbrado"));
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(withoutCategory))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.category").value(nullValue()));
     }
 
     @ParameterizedTest
@@ -85,8 +155,18 @@ class IncidentApiIntegrationTest {
 
     private static Stream<String> invalidBodies() {
         return Stream.of(
-                "{\"title\": \"Farola\", \"latitude\": 91, \"longitude\": -4.42}",
-                "{\"title\": \"" + "a".repeat(201) + "\", \"latitude\": 36.72, \"longitude\": -4.42}");
+                "{\"title\": \"Farola\", \"latitude\": 91, \"longitude\": -4.42, \"locationSource\": \"MAP\"}",
+                "{\"title\": \"" + "a".repeat(201) + "\", \"latitude\": 36.72, \"longitude\": -4.42, \"locationSource\": \"MAP\"}",
+                locationBody("\"locationSource\": \"GPS\""),
+                locationBody("\"locationSource\": \"GPS\", \"accuracyMeters\": -1"),
+                locationBody("\"locationSource\": \"MAP\", \"accuracyMeters\": 12.5"),
+                locationBody("\"locationSource\": \"MANUAL\", \"accuracyMeters\": 12.5"),
+                locationBody("\"accuracyMeters\": 12.5"),
+                locationBody("\"locationSource\": \"SATELLITE\""));
+    }
+
+    private static String locationBody(String locationFields) {
+        return "{\"title\": \"Farola\", \"latitude\": 36.72, \"longitude\": -4.42, " + locationFields + "}";
     }
 
     @Test
@@ -103,6 +183,13 @@ class IncidentApiIntegrationTest {
                 .containsEntry("character_maximum_length", 100);
         assertThat(column("created_at")).containsEntry("data_type", "timestamp with time zone");
         assertThat(column("updated_at")).containsEntry("data_type", "timestamp with time zone");
+        assertThat(column("reporter_id")).containsEntry("data_type", "bigint")
+                .containsEntry("is_nullable", "NO");
+        assertThat(column("location_source")).containsEntry("data_type", "character varying")
+                .containsEntry("character_maximum_length", 10)
+                .containsEntry("is_nullable", "NO");
+        assertThat(column("accuracy_meters")).containsEntry("data_type", "double precision")
+                .containsEntry("is_nullable", "YES");
     }
 
     private Map<String, Object> column(String name) {
