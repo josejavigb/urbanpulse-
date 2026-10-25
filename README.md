@@ -10,7 +10,7 @@ Base del proyecto: monolito simple con Spring Boot + PostgreSQL (asi lo pide el 
 - Persistencia con Postgres via Docker, para que todos arranquemos la base de datos igual.
 - Seguridad minima por ahora: solo `spring-security-crypto` (hash de contrasenas) + JWT hecho a mano, sin el framework completo de Spring Security. Se puede migrar mas adelante sin rehacer el JWT si hace falta mas control de permisos.
 - Packaging `jar` (no `war`, no hay vistas server-side).
-- `ddl-auto: update` mientras estamos en desarrollo. Si da problemas con varias personas tocando entidades a la vez, pasar a una herramienta de migraciones (ej. Flyway).
+- Esquema con migraciones Flyway en `src/main/resources/db/migration/` (ADR-0005); Hibernate solo valida que las entidades coinciden (`ddl-auto: validate`).
 
 ## Arrancar en local
 
