@@ -70,6 +70,11 @@
 			<groupId>org.springframework.modulith</groupId>
 			<artifactId>spring-modulith-starter-core</artifactId>
 		</dependency>
+		<!-- @ApplicationModuleListener (no viene en spring-modulith-starter-core) -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-events-api</artifactId>
+		</dependency>
 
 		<!-- Validacion de DTOs -->
 		<dependency>

@@ -31,7 +31,7 @@ Se hacen uno a uno y en orden. Cada paso deja el proyecto compilando y con los t
 ### 2. Spring Modulith y `ModularityTests`
 
 - Ficheros:
-  - `pom.xml`: en `dependencyManagement`, importar `org.springframework.modulith:spring-modulith-bom:2.0.9` (con una propiedad `spring-modulith.version`). En `dependencies`, `spring-modulith-starter-core` y `spring-modulith-starter-test` (`test`).
+  - `pom.xml`: en `dependencyManagement`, importar `org.springframework.modulith:spring-modulith-bom:2.0.9` (con una propiedad `spring-modulith.version`). En `dependencies`, `spring-modulith-starter-core`, `spring-modulith-events-api` y `spring-modulith-starter-test` (`test`).
   - `src/test/java/com/urbanpulse/backend/ModularityTests.java` (nuevo).
 - Comprobaciones al añadirlo:
   - `./mvnw -B -q test-compile` compila con Spring Boot 4.0.5 (supuesto 3).
@@ -41,7 +41,7 @@ Se hacen uno a uno y en orden. Cada paso deja el proyecto compilando y con los t
   - `ModularityTests.modules_currentStructure_includeIncidents` (criterio 4): el módulo `incidents` aparece en `ApplicationModules`.
   - Comprobación temporal, que no se sube (criterio 5): una clase en otro paquete (por ejemplo, `com.urbanpulse.backend.lifecycle`) que usa `incidents.domain.IncidentRepository`. `verify()` debe fallar. Se pega la salida en el PR y se borra.
 - Verificar: `./mvnw -Dtest=ModularityTests test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho (134 tests, 0 fallos. Supuesto 5 corregido: `@ApplicationModuleListener` está en `spring-modulith-events-api`, que se añade aparte (opción A, aprobada). Criterio 5: `Module 'lifecycle' depends on non-exposed type com.urbanpulse.backend.incidents.domain.IncidentRepository within module 'incidents'!`)
 
 ### 3. Borrar las carpetas de la estructura por capas
 

@@ -22,7 +22,7 @@ Esta spec los activa para que cada tabla nueva nazca ya con su migración (P3 es
   - Flyway: `spring-boot-starter-flyway` y `flyway-database-postgresql`.
   - Una migración inicial que crea la tabla `incidents` tal como la define hoy la entidad `Incident`.
   - `spring.jpa.hibernate.ddl-auto: validate`.
-  - Spring Modulith: el BOM `spring-modulith-bom`, `spring-modulith-starter-core` y `spring-modulith-starter-test`.
+  - Spring Modulith: el BOM `spring-modulith-bom`, `spring-modulith-starter-core`, `spring-modulith-events-api` (trae `@ApplicationModuleListener`, ver supuesto 5) y `spring-modulith-starter-test`.
   - `ModularityTests`, que ejecuta `ApplicationModules.of(BackendApplication.class).verify()` en el CI.
   - Borrar las carpetas vacías `config/`, `exception/` y `security/`, restos de la estructura por capas. El código de P1 irá en `identity/` y `shared/` (ADR-0003).
   - Documentación:
@@ -58,6 +58,7 @@ Sin cambios: no se añade ni modifica ningún endpoint.
 - Publica: ninguno.
 - Consume: ninguno.
 - Queda disponible `@ApplicationModuleListener` para los bloques que lo necesiten (ver supuesto 5).
+- Fuera de alcance: activar `@EnableAsync`. Sin ella, un `@ApplicationModuleListener` se ejecuta después del commit, pero en el mismo hilo de la petición. Lo decide la primera spec que publique un evento (por ejemplo, `IncidentCreated` de P2 o `IncidentStatusChanged` de P3).
 
 ## Datos (ADR-0005)
 
@@ -92,7 +93,7 @@ A partir de esta spec, cada cambio de esquema es una migración nueva. Una migra
 - `[CONFIRMADO]` Spring Boot no gestiona Spring Modulith: se importa `spring-modulith-bom` **2.0.9**, la última versión de la línea 2.0.x en Maven Central, la que ADR-0003 indica para Spring Boot 4.
 - `[INFERIDO]` Spring Modulith 2.0.9 funciona con Spring Boot 4.0.5. Se comprueba en el primer paso del plan que lo añade.
 - `[INFERIDO]` La migración reproduce el DDL que genera Hibernate para `Incident` en PostgreSQL, incluida la restricción `CHECK` de los valores de `status` si Hibernate la genera. Se obtiene generándolo y no escribiéndolo a mano, para que `validate` y el test de columnas de P2 coincidan.
-- `[INFERIDO]` `spring-modulith-starter-core` incluye la API de eventos, con `@ApplicationModuleListener`. Se comprueba al añadirlo.
+- `[CONFIRMADO]` `spring-modulith-starter-core` **no** incluye `@ApplicationModuleListener`: está en `spring-modulith-events-api`, que se añade aparte (mismo BOM, sin versión). Corregido durante el paso 2 del plan: el supuesto inicial era que venía en el starter.
 - `[CONFIRMADO]` No se usa `baseline-on-migrate`: daría por buena una tabla local creada por `ddl-auto` que podría no coincidir con la migración. Las bases de datos locales se recrean.
 - `[CONFIRMADO]` Las carpetas `config/`, `exception/` y `security/` se borran: solo contienen `.gitkeep` y su sitio, según ADR-0003, son `identity/` y `shared/`. Lo ha decidido P1.
 
