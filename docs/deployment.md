@@ -56,17 +56,19 @@ Las ramas, los PR y los commits se describen en la sección "Git" de [AGENTS.md]
 - Local: `./mvnw -B verify`. Los tests de integración levantan su propio PostgreSQL 16 con Testcontainers (ADR-0005, ADR-0011), así que necesitan Docker arrancado, pero no `docker compose up`.
 - CI: `.github/workflows/ci.yml` (detalles en ADR-0011).
   - Cuándo se ejecuta: en cada PR contra `develop` o `main` y en cada push a esas ramas.
-  - Qué hace: ejecuta `./mvnw -B verify` y comprueba que `.claude/` está sincronizado con `.agents/`.
+  - Qué hace, en dos jobs en paralelo:
+    - `build`: ejecuta `./mvnw -B verify` y comprueba que `.claude/` está sincronizado con `.agents/`.
+    - `frontend`: ejecuta `npm ci`, `npm run lint` y `npm run build` en `frontend/`, con Node 22. Para comprobarlo en local antes de subir: `cd frontend && npm ci && npm run lint && npm run build`.
   - Dónde ver los resultados: el informe de tests aparece en la pestaña *Checks* del PR.
   - Si el CI falla: los informes de tests se descargan desde la ejecución, en la pestaña *Actions*, como artefacto `test-reports`.
 - Entrega: cada push a `main` deja el `.jar` como artefacto `urbanpulse-backend-<commit>` durante 30 días. No hay despliegue automático.
 
 ### Check obligatorio en las ramas protegidas
 
-Para que un PR en rojo no se pueda integrar, el check `build` debe ser obligatorio en `develop` y en `main`. Lo configura una persona con permisos de administración del repositorio:
+Para que un PR en rojo no se pueda integrar, los checks `build` y `frontend` deben ser obligatorios en `develop` y en `main`. Lo configura una persona con permisos de administración del repositorio:
 
 1. Abre *Settings → Branches* (o *Settings → Rules → Rulesets*) y edita la regla de la rama.
 2. Activa *Require a pull request before merging* con 1 aprobación.
-3. Activa *Require status checks to pass* y añade `build`.
+3. Activa *Require status checks to pass* y añade `build` y `frontend`.
 
 GitHub solo ofrece checks que ya se han ejecutado alguna vez en el repositorio. Si el workflow cambia el id del job, hay que actualizar la regla.

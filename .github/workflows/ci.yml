@@ -1,4 +1,5 @@
-# Integración continua (ADR-0011): compila y ejecuta los tests en cada PR y en cada push a develop y main.
+# Integración continua (ADR-0011): en cada PR y en cada push a develop y main, compila y ejecuta los tests
+# del backend (job build) y comprueba que el frontend pasa el lint y compila (job frontend).
 # Entrega continua mínima: cada push a main deja el .jar como artefacto descargable en la pestaña Actions.
 name: CI
 
@@ -77,3 +78,29 @@ jobs:
           path: target/*.jar
           if-no-files-found: error
           retention-days: 30
+
+  # Frontend (frontend/): lint y compilación, en paralelo con build. Cuando haya tests, se añade aquí `npm test`.
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+
+      - name: Configurar Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Compilar
+        run: npm run build
