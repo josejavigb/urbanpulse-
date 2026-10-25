@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # habilitadora: no cierra ningún RF, activa ADR-0003 y ADR-0005 para todos los bloques
 autor: Ignacio
@@ -80,10 +80,12 @@ Migración nueva `src/main/resources/db/migration/V<yyyyMMddHHmm>__incidents_cre
 
 A partir de esta spec, cada cambio de esquema es una migración nueva. Una migración ya fusionada en `develop` no se edita nunca.
 
+`spring.flyway.out-of-order: true` (añadido tras la revisión del código): las migraciones se nombran por fecha en ramas paralelas, así que una rama puede traer una versión anterior a la última ya aplicada en una base de datos local. Sin esta opción, Flyway no arrancaría sobre esa base de datos.
+
 ## Impacto en otros módulos
 
 - **P2 (incidents):** la migración inicial crea su tabla. Lo declaro aquí para que fernando la revise en el PR. Los cambios futuros de `incidents` (por ejemplo, las columnas de #33) los añade P2 con sus propias migraciones.
-- **P3 (lifecycle):** `StatusChange` (#27) tendrá que llegar con su migración (`V<yyyyMMddHHmm>__lifecycle_create_status_changes.sql`) si se fusiona después de esta spec. Hay que avisar a josejavigb.
+- **P3 (lifecycle):** `StatusChange` (issue #27) tendrá que llegar con su migración (`V<yyyyMMddHHmm>__lifecycle_create_status_changes.sql`). Se corrige la frase de "Datos" de `lifecycle/001`, que decía que no hacía falta migración; declarado para que lo revise josejavigb.
 - **Todos:** las bases de datos locales actuales las creó `ddl-auto` y Flyway no arrancará sobre ellas. Hay que recrearlas una vez con `docker compose down -v` y `docker compose up -d`. A los tests no les afecta: Testcontainers crea una base de datos nueva en cada ejecución.
 - **Todos:** `ModularityTests` hará fallar el CI si un módulo usa clases internas de otro o si hay ciclos entre módulos.
 

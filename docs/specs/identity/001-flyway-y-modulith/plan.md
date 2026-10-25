@@ -79,21 +79,32 @@ Se hacen uno a uno y en orden. Cada paso deja el proyecto compilando y con los t
 - Subagente `spec-verifier` con la ruta de la spec y, después, `/code-review` sobre el diff (`CLAUDE.md`).
 - Spec en `estado: implementada`.
 - Texto del PR: lo preparo y tú lo abres desde la web contra `develop`, con `Closes #38`. Incluye las salidas de las comprobaciones temporales de los criterios 3 y 5, y el aviso a P2 (revisar la migración de `incidents`) y a P3 (`StatusChange` necesitará migración).
-- [ ] Hecho
+- [x] Hecho (`spec-verifier`: LISTO, sin hallazgos críticos. `/code-review`: ver "Cambios tras la revisión")
+
+## Cambios tras la revisión
+
+Aprobados por la persona tras el `spec-verifier` y `/code-review`:
+
+- `README.md`: la nota de `ddl-auto: update` pasa a describir Flyway.
+- `spring.flyway.out-of-order: true`. Comprobado con una base de datos que se conserva entre arranques: sin la opción, una migración de fecha anterior a la última aplicada hace fallar el arranque (`Detected resolved migration not applied to database`); con ella, se aplica.
+- `DatabaseMigrationTest`: ya no exige una única migración (habría fallado con la segunda de cualquier bloque). Test nuevo `statusCheckConstraint_afterMigrations_allowsEveryIncidentStatus`: compara `IncidentStatus` con la restricción `CHECK`, que `validate` no comprueba. Comprobado que falla al añadir un valor temporal al enum.
+- `lifecycle/001` (P3): la frase de "Datos" ahora pide la migración de `status_changes`.
+- Skills: aviso de `@EnableAsync` en el ejemplo de listener, y frase y ejemplo de `ModularityTests` de `testing/reference.md` iguales al código real.
+- Se mantiene `spring-modulith-starter-core`, porque lo piden ADR-0003 y la spec.
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
-  - Criterio 1 → `DatabaseMigrationTest.migrate_onEmptyDatabase_appliesInitialMigration`
+- [x] `./mvnw -B verify` en verde: `Tests run: 135, Failures: 0, Errors: 0, Skipped: 0` · `BUILD SUCCESS` (131 de develop + 2 de `DatabaseMigrationTest` + 2 de `ModularityTests`)
+- [x] Cada criterio de aceptación tiene su test:
+  - Criterio 1 → `DatabaseMigrationTest.migrate_onEmptyDatabase_appliesAllMigrationsIncludingIncidents`
   - Criterio 2 → `BackendApplicationTest`, `IncidentApiIntegrationTest.schema_afterStartup_matchesSpecColumns` y el resto de tests de `incidents`, sin cambios
   - Criterio 3 → comprobación temporal del paso 1, con la salida en el PR
   - Criterio 4 → `ModularityTests.modules_currentStructure_respectBoundaries` y `modules_currentStructure_includeIncidents`
   - Criterio 5 → comprobación temporal del paso 2, con la salida en el PR
   - Criterio 6 → `./mvnw -B verify`
   - Criterio 7 → comprobación de `.claude/` del CI
-- [ ] `docs/api/openapi.json` regenerado, si cambió el contrato: no aplica, no cambia ningún endpoint.
-- [ ] `workspace.dsl` y ADR actualizados, si cambió la estructura: no aplica, se implantan ADR-0003 y ADR-0005 tal como están.
+- [x] `docs/api/openapi.json` regenerado, si cambió el contrato: no aplica, no cambia ningún endpoint.
+- [x] `workspace.dsl` y ADR actualizados, si cambió la estructura: no aplica, se implantan ADR-0003 y ADR-0005 tal como están.
 
 ## ¿Qué haría fallar esto?
 

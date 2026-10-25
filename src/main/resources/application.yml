@@ -5,6 +5,10 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/urbanpulse}
     username: ${DB_USER:urbanpulse}
     password: ${DB_PASSWORD:urbanpulse}
+  flyway:
+    # Las migraciones se nombran por fecha (V<yyyyMMddHHmm>) en ramas paralelas: una rama puede traer una
+    # version anterior a la ultima ya aplicada en una base de datos local. Sin esto, Flyway no arrancaria.
+    out-of-order: true
   jpa:
     hibernate:
       ddl-auto: validate # el esquema lo crea Flyway (ADR-0005); Hibernate solo comprueba que coincide

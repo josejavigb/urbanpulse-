@@ -110,7 +110,9 @@ public IncidentResponse create(CreateIncidentCommand command) {
 // urbancontext/domain/IncidentEnrichmentListener.java
 @Component
 class IncidentEnrichmentListener {
-    @ApplicationModuleListener   // después del commit, en su propia transacción (ADR-0004)
+    @ApplicationModuleListener   // después del commit, en su propia transacción (ADR-0004).
+                                 // Ojo: sin @EnableAsync (aún no activado) se ejecuta en el hilo de la petición,
+                                 // así que una fuente lenta retrasa la respuesta. Lo decide la primera spec con eventos.
     void on(IncidentCreated event) {
         enrichment.enrich(event.incidentId(), event.latitude(), event.longitude());
         // Si la fuente externa falla: guardar ExternalObservation con calidad degradada y NO relanzar (RF26).

@@ -1,11 +1,13 @@
 package com.urbanpulse.backend;
 
+import com.urbanpulse.backend.incidents.IncidentStatus;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -22,16 +24,29 @@ class DatabaseMigrationTest {
     JdbcTemplate jdbc;
 
     @Test
-    void migrate_onEmptyDatabase_appliesInitialMigration() {
+    void migrate_onEmptyDatabase_appliesAllMigrationsIncludingIncidents() {
         // when
         List<Map<String, Object>> applied = jdbc.queryForList(
-                "SELECT script, success FROM flyway_schema_history WHERE version IS NOT NULL ORDER BY installed_rank");
+                "SELECT script, success FROM flyway_schema_history WHERE version IS NOT NULL");
+
+        // then: no se fija el número, para que cada bloque pueda añadir sus migraciones
+        assertThat(applied).isNotEmpty()
+                .allSatisfy(row -> assertThat(row).containsEntry("success", true));
+        assertThat(applied).extracting(row -> (String) row.get("script"))
+                .anySatisfy(script -> assertThat(script).endsWith("__incidents_create_incidents.sql"));
+    }
+
+    @Test
+    void statusCheckConstraint_afterMigrations_allowsEveryIncidentStatus() {
+        // ddl-auto: validate no comprueba las restricciones CHECK: si IncidentStatus gana un valor sin
+        // migración, la aplicación arranca y falla al guardar ese estado. Este test lo adelanta al CI.
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'incidents_status_check'",
+                String.class);
 
         // then
-        assertThat(applied).hasSize(1);
-        assertThat(applied.get(0))
-                .containsEntry("success", true)
-                .hasEntrySatisfying("script", script ->
-                        assertThat((String) script).endsWith("__incidents_create_incidents.sql"));
+        assertThat(definition).contains(
+                Arrays.stream(IncidentStatus.values()).map(status -> "'" + status.name() + "'").toList());
     }
 }
