@@ -34,7 +34,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Alcance de la v1 actualizado: los mapas (RF08) dejan de estar excluidos, de acuerdo con el ADR-0012.
 - Incidencias: el código pasa al módulo `incidents` (ADR-0003) y la API a `/api/v1/incidents`, con `201` + `Location` al crear, fechas `Instant` en UTC y validación de coordenadas y tamaños de texto (ADR-0008). Cambian columnas de `incidents`: recrea la base de datos local con `docker compose down -v`.
 - `POST /api/v1/incidents` exige `locationSource` y `IncidentResponse` añade `reporterId`, `locationSource` y `accuracyMeters`. La migración `incidents_add_reporter_and_location` añade las columnas y rellena las incidencias ya guardadas (`reporter_id = 1`, `location_source = 'MANUAL'`): no hace falta recrear la base de datos si ya usa Flyway.
-- Documentación del frontend alineada con ADR-0012 (`AGENTS.md`, skills `frontend-feature` y `testing`, `workspace.dsl` e índice de ADR); ADR-0009 pasa a `superseded by 0012`.
+- Documentación del frontend alineada con ADR-0012 (`AGENTS.md`, skills `frontend-feature` y `testing`, `workspace.dsl` e índice de ADR); ADR-0009 pasa a `superseded by 0012`. El índice de ADR actualiza el estado de 0003, 0005 y 0007, y `workspace.json` se regenera con Structurizr.
 
 ### Fixed
 
