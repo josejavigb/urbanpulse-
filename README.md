@@ -10,7 +10,7 @@ Base del proyecto: monolito simple con Spring Boot + PostgreSQL (asi lo pide el 
 - Persistencia con Postgres via Docker, para que todos arranquemos la base de datos igual.
 - Seguridad minima por ahora: solo `spring-security-crypto` (hash de contrasenas) + JWT hecho a mano, sin el framework completo de Spring Security. Se puede migrar mas adelante sin rehacer el JWT si hace falta mas control de permisos.
 - Packaging `jar` (no `war`, no hay vistas server-side).
-- `ddl-auto: update` mientras estamos en desarrollo. Si da problemas con varias personas tocando entidades a la vez, pasar a una herramienta de migraciones (ej. Flyway).
+- Esquema con migraciones Flyway en `src/main/resources/db/migration/` (ADR-0005); Hibernate solo valida que las entidades coinciden (`ddl-auto: validate`).
 
 ## Arrancar en local
 
@@ -38,12 +38,11 @@ src/main/java/com/urbanpulse/backend/
     IncidentService, IncidentResponse, IncidentStatus, IncidentNotFoundException  -> API publica del modulo
     web/            -> controlador REST y DTO de entrada (interno)
     domain/         -> entidad JPA y repositorio (interno)
-  config/           -> configuracion (pendiente, P1)
-  security/         -> JWT y utilidades de autenticacion (pendiente, P1)
-  exception/        -> manejo global de errores (pendiente, P1)
+src/main/resources/db/migration/
+  V<yyyyMMddHHmm>__<modulo>_<descripcion>.sql  -> migraciones Flyway del esquema (ADR-0005)
 ```
 
-Cada bloque crea su propio modulo (`identity`, `lifecycle`, `search`, `urbancontext`) con la misma forma. Otro modulo solo usa la API publica (paquete raiz), nunca `web/` ni `domain/`. Detalle en `AGENTS.md` y en el ADR-0003.
+Cada bloque crea su propio modulo (`identity`, `lifecycle`, `search`, `urbancontext`) con la misma forma; P1 anade tambien `shared` (errores, `X-Request-ID`). Otro modulo solo usa la API publica (paquete raiz), nunca `web/` ni `domain/`. Detalle en `AGENTS.md` y en el ADR-0003.
 
 ## Arquitectura
 

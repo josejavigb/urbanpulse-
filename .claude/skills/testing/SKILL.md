@@ -7,7 +7,7 @@ description: "Cómo escribir y ejecutar los tests de UrbanPulse (unitarios, web,
 
 La estrategia está en ADR-0011; el esquema y Testcontainers, en ADR-0005; el contrato, en ADR-0008; las fronteras de módulo, en ADR-0003. Aquí, el cómo.
 
-Spring Modulith llega con el PR de build de P1 (`AGENTS.md`, "Estado de implantación"). Testcontainers ya está disponible (`TestcontainersConfiguration`). Hasta entonces, no escribas `ModularityTests`.
+Ya están disponibles: `ModularityTests` (fronteras entre módulos, en el CI), `@ApplicationModuleTest` y `Scenario` de Spring Modulith (eventos), y `TestcontainersConfiguration` (PostgreSQL real).
 
 ## Qué test escribir
 
