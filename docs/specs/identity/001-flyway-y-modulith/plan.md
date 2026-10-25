@@ -11,7 +11,7 @@ Se hacen uno a uno y en orden. Cada paso deja el proyecto compilando y con los t
 - Ejecutar `./mvnw -B verify` antes de tocar nada, para saber de qué estado partimos (en `develop` hay 131 tests en verde).
 - Spec en `estado: aprobada`.
 - Verificar: `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho (línea base: 131 tests, 0 fallos)
 
 ### 1. Flyway, migración inicial y `ddl-auto: validate`
 
@@ -26,7 +26,7 @@ Se hacen uno a uno y en orden. Cada paso deja el proyecto compilando y con los t
   - `BackendApplicationTest` y `IncidentApiIntegrationTest.schema_afterStartup_matchesSpecColumns`, sin tocarlos (criterio 2). `validate` comprueba que existen las columnas y sus tipos, y el test de P2 comprueba además las longitudes y los nulos.
   - Comprobación temporal, que no se sube (criterio 3): añadir un campo a `Incident` y ver que la aplicación no arranca por la validación del esquema. Se pega la salida en el PR y se revierte.
 - Verificar: `./mvnw -Dtest=DatabaseMigrationTest test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho (132 tests, 0 fallos. Migración `V202610250357__incidents_create_incidents.sql`, con el `CHECK` de `status` que genera Hibernate. Criterio 3: `Schema validation: missing column [temporary_check_column] in table [incidents]`)
 
 ### 2. Spring Modulith y `ModularityTests`
 
