@@ -13,10 +13,12 @@ permissions:
   contents: read
   checks: write # informe de tests en la pestaña Checks del PR
 
-# Un push nuevo a la misma rama o PR cancela la ejecución anterior, que ya no sirve.
+# En un PR, un push nuevo cancela la ejecución anterior, que ya no sirve.
+# En develop y main cada push tiene su propio grupo (run_id): todos los commits integrados
+# reciben su resultado y el .jar de main no se pierde.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   # El id "build" es el nombre del check obligatorio en la protección de ramas: no lo cambies sin actualizarla.
