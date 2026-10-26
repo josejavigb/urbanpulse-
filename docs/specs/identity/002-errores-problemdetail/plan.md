@@ -49,7 +49,7 @@ Ficheros nuevos de `shared` (P1):
   - que ninguna clase lleva `@ResponseStatus`.
   - Además, los tests de P2 siguen en verde sin tocarlos, porque los estados no cambian.
 - Verificar: `./mvnw -Dtest=ApiExceptionHandlerTest test`, `git grep -n "@ResponseStatus" -- src/main` sin resultados y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Validación en 422 y peticiones mal formadas en 400
 

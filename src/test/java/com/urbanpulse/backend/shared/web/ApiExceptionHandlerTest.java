@@ -1,13 +1,26 @@
 package com.urbanpulse.backend.shared.web;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanpulse.backend.incidents.AttachmentNotFoundException;
+import com.urbanpulse.backend.incidents.AttachmentTypeNotAllowedException;
+import com.urbanpulse.backend.incidents.IncidentNotAcceptingAttachmentsException;
+import com.urbanpulse.backend.incidents.IncidentNotAcceptingCommentsException;
+import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.shared.DomainException;
+import com.urbanpulse.backend.shared.PageCursor;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -18,6 +31,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
@@ -27,6 +41,9 @@ class ApiExceptionHandlerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    @Autowired
+    private ErrorTestController controller;
 
     @Test
     void domainException_returnsProblemDetailWithItsStatusAndCode() throws Exception {
@@ -71,6 +88,36 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
     }
 
+    static Stream<Arguments> existingDomainExceptions() {
+        return Stream.of(
+                Arguments.of(new IncidentNotFoundException(7L), 404, "INCIDENT_NOT_FOUND"),
+                Arguments.of(new AttachmentNotFoundException(7L), 404, "ATTACHMENT_NOT_FOUND"),
+                Arguments.of(new InvalidStatusTransitionException(IncidentStatus.REPORTED, IncidentStatus.CLOSED),
+                        409, "INVALID_STATUS_TRANSITION"),
+                Arguments.of(new IncidentNotAcceptingAttachmentsException(7L, IncidentStatus.CLOSED),
+                        409, "INCIDENT_NOT_ACCEPTING_ATTACHMENTS"),
+                Arguments.of(new IncidentNotAcceptingCommentsException(7L, IncidentStatus.CLOSED),
+                        409, "INCIDENT_NOT_ACCEPTING_COMMENTS"),
+                Arguments.of(new AttachmentTypeNotAllowedException("text/plain"), 422, "ATTACHMENT_TYPE_NOT_ALLOWED"),
+                Arguments.of(new PageCursor.InvalidPageTokenException("abc"), 400, "INVALID_PAGE_TOKEN"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("existingDomainExceptions")
+    void existingDomainException_keepsItsStatusAndCode(DomainException exception, int status, String code)
+            throws Exception {
+        // given
+        assertThat(exception.getClass().isAnnotationPresent(ResponseStatus.class)).isFalse();
+        controller.toThrow = exception;
+
+        // when / then
+        mvc.perform(get("/test/errors/thrown"))
+                .andExpect(status().is(status))
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.detail").value(exception.getMessage()));
+    }
+
     /**
      * Controlador solo de test que lanza cada tipo de error. Al estar anidado en un test, el escaneo de
      * componentes de la aplicación lo ignora; aquí se registra con @Import.
@@ -78,6 +125,13 @@ class ApiExceptionHandlerTest {
     @RestController
     @RequestMapping("/test/errors")
     static class ErrorTestController {
+
+        RuntimeException toThrow;
+
+        @GetMapping("/thrown")
+        void thrown() {
+            throw toThrow;
+        }
 
         @GetMapping("/domain")
         void domain() {

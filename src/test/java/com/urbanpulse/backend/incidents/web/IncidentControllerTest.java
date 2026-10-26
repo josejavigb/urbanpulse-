@@ -83,6 +83,7 @@ class IncidentControllerTest {
         // when / then
         mvc.perform(get("/api/v1/incidents/99"))
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"))
                 .andExpect(result -> assertThat(result.getResolvedException())
                         .isInstanceOf(IncidentNotFoundException.class));
     }
