@@ -19,7 +19,7 @@ Ficheros nuevos de `shared` (P1):
 - Ejecutar `./mvnw -B verify` para saber de qué estado partimos.
 - Spec en `estado: aprobada`.
 - Verificar: `./mvnw -B verify` y `git grep -n "@ResponseStatus" -- src/main`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. `DomainException` y el manejador de los errores de dominio y de Spring
 
@@ -36,7 +36,7 @@ Ficheros nuevos de `shared` (P1):
   - Criterio 7: una ruta que no existe da 404 `NOT_FOUND`, un método no admitido da 405 `METHOD_NOT_ALLOWED`, un `Content-Type` no admitido da 415 `UNSUPPORTED_MEDIA_TYPE`, y `MaxUploadSizeExceededException` da 413 `PAYLOAD_TOO_LARGE`.
   - Supuesto 7: `IncidentControllerTest`, de P2, ya ve el manejador sin cambiar su configuración. Se comprueba con su test de 404, que ahora también trae `code`.
 - Verificar: `./mvnw -Dtest=ApiExceptionHandlerTest test` y después `./mvnw -B verify`. Las excepciones de P2 aún tienen su `@ResponseStatus` y la validación sigue en 400, así que sus tests no cambian.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Migrar las 7 excepciones a `DomainException`
 

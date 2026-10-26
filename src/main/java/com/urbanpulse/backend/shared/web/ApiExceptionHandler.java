@@ -1,0 +1,65 @@
+package com.urbanpulse.backend.shared.web;
+
+import com.urbanpulse.backend.shared.DomainException;
+import java.net.URI;
+import java.util.Map;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.ServletWebRequest;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+/**
+ * Traduce cualquier error de la API a ProblemDetail con code (ADR-0008, spec identity/002).
+ */
+@RestControllerAdvice
+class ApiExceptionHandler extends ResponseEntityExceptionHandler {
+
+    // Códigos de la spec para los errores de Spring MVC. Tabla explícita porque en Spring 7 el 413 y el 422
+    // se llaman CONTENT_TOO_LARGE y UNPROCESSABLE_CONTENT; el resto usa el nombre de su estado HTTP.
+    private static final Map<Integer, String> SPRING_CODES = Map.of(
+            400, "MALFORMED_REQUEST",
+            404, "NOT_FOUND",
+            405, "METHOD_NOT_ALLOWED",
+            413, "PAYLOAD_TOO_LARGE",
+            415, "UNSUPPORTED_MEDIA_TYPE",
+            422, "VALIDATION_ERROR",
+            500, "INTERNAL_ERROR");
+
+    @ExceptionHandler(DomainException.class)
+    ResponseEntity<Object> handleDomainException(DomainException ex, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
+        problem.setProperty("code", ex.code());
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
+    }
+
+    // Todos los errores pasan por aquí, los de Spring MVC y los de dominio
+    @Override
+    protected ResponseEntity<Object> handleExceptionInternal(
+            Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, statusCode, request);
+        if (response != null && response.getBody() instanceof ProblemDetail problem) {
+            complete(problem, request);
+        }
+        return response;
+    }
+
+    private static void complete(ProblemDetail problem, WebRequest request) {
+        if (problem.getProperties() == null || !problem.getProperties().containsKey("code")) {
+            problem.setProperty("code", springCode(problem.getStatus()));
+        }
+        if (problem.getInstance() == null && request instanceof ServletWebRequest servletRequest) {
+            problem.setInstance(URI.create(servletRequest.getRequest().getRequestURI()));
+        }
+    }
+
+    private static String springCode(int status) {
+        HttpStatus httpStatus = HttpStatus.resolve(status);
+        return SPRING_CODES.getOrDefault(status, httpStatus != null ? httpStatus.name() : String.valueOf(status));
+    }
+}
