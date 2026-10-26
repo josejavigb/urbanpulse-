@@ -33,7 +33,7 @@ public enum IncidentStatus {
     }
 
     /**
-     * Estado final: no tiene transiciones de salida (REJECTED y CLOSED). En la spec incidents/005 ya no admite adjuntos.
+     * Estado final: no tiene transiciones de salida (REJECTED y CLOSED). Ya no admite adjuntos ni comentarios (specs incidents/005 y 006).
      */
     public boolean isFinal() {
         return Arrays.stream(values()).noneMatch(this::canTransitionTo);
