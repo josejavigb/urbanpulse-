@@ -3,6 +3,7 @@ package com.urbanpulse.backend.incidents.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -15,8 +16,12 @@ import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.IncidentSummary;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.PageCursor;
 import java.time.Instant;
+import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -62,7 +67,7 @@ class IncidentControllerTest {
     @Test
     void findById_withExistingId_returns200() throws Exception {
         // given
-        when(incidentService.findById(42L)).thenReturn(response());
+        when(incidentService.findForCurrentUser(42L)).thenReturn(response());
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42"))
@@ -73,13 +78,62 @@ class IncidentControllerTest {
     @Test
     void findById_withUnknownId_returns404() throws Exception {
         // given
-        when(incidentService.findById(99L)).thenThrow(new IncidentNotFoundException(99L));
+        when(incidentService.findForCurrentUser(99L)).thenThrow(new IncidentNotFoundException(99L));
 
         // when / then
         mvc.perform(get("/api/v1/incidents/99"))
                 .andExpect(status().isNotFound())
                 .andExpect(result -> assertThat(result.getResolvedException())
                         .isInstanceOf(IncidentNotFoundException.class));
+    }
+
+    @Test
+    void findMine_withDefaults_returns200WithPage() throws Exception {
+        // given
+        IncidentSummary summary = new IncidentSummary(
+                42L, "Farola apagada", IncidentStatus.VALIDATED, "alumbrado", NOW, NOW);
+        when(incidentService.findMine(20, null)).thenReturn(new CursorPage<>(List.of(summary), "tok"));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents").param("reporter", "me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(42))
+                .andExpect(jsonPath("$.items[0].status").value("VALIDATED"))
+                .andExpect(jsonPath("$.nextPageToken").value("tok"));
+
+        verify(incidentService).findMine(20, null);
+    }
+
+    @Test
+    void findMine_withPageSizeAndToken_passesThem() throws Exception {
+        // given
+        when(incidentService.findMine(5, "abc")).thenReturn(new CursorPage<>(List.of(), null));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents?reporter=me&pageSize=5&pageToken=abc"))
+                .andExpect(status().isOk());
+
+        verify(incidentService).findMine(5, "abc");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"reporter=me&pageSize=0", "reporter=me&pageSize=101", "reporter=other", ""})
+    void findMine_withInvalidParams_returns400WithoutCallingService(String query) throws Exception {
+        // when / then
+        mvc.perform(get("/api/v1/incidents?" + query))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(incidentService);
+    }
+
+    @Test
+    void findMine_withInvalidToken_returns400() throws Exception {
+        // given
+        when(incidentService.findMine(20, "bad")).thenThrow(new PageCursor.InvalidPageTokenException("bad"));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents?reporter=me&pageToken=bad"))
+                .andExpect(status().isBadRequest());
     }
 
     @ParameterizedTest

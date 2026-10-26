@@ -18,6 +18,9 @@ target/
 .env
 *.log
 
+### Adjuntos en local (spec incidents/005) ###
+/data/
+
 ### SO ###
 .DS_Store
 

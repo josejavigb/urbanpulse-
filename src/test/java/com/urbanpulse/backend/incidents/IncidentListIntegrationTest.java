@@ -1,0 +1,254 @@
+package com.urbanpulse.backend.incidents;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.jayway.jsonpath.JsonPath;
+import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.incidents.domain.Incident;
+import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Limit;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class IncidentListIntegrationTest {
+
+    private static final AtomicLong NEXT_USER = new AtomicLong(1000);
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private IncidentService service;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private IncidentRepository repository;
+
+    @MockitoBean
+    private CurrentUserService currentUserService;
+
+    @Test
+    void findMine_with25Incidents_returnsNewest20AndThenRemaining5() throws Exception {
+        // given
+        long user = nextUser();
+        List<Long> createdIds = new ArrayList<>();
+        for (int i = 0; i < 25; i++) {
+            createdIds.add(createFor(user, "Incidencia " + i));
+        }
+        List<Long> newestFirst = new ArrayList<>(createdIds);
+        Collections.reverse(newestFirst);
+
+        // when
+        String firstPage = listAs(user, null, null);
+        String pageToken = JsonPath.read(firstPage, "$.nextPageToken");
+        String secondPage = listAs(user, null, pageToken);
+
+        // then
+        assertThat(idsOf(firstPage)).containsExactlyElementsOf(newestFirst.subList(0, 20));
+        assertThat(pageToken).isNotNull();
+        assertThat(idsOf(secondPage)).containsExactlyElementsOf(newestFirst.subList(20, 25));
+        assertThat(JsonPath.<Object>read(secondPage, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void listingQueries_withMoreRowsThanLimit_returnOnlyLimit() {
+        // CursorPage.of recorta a pageSize, asi que por HTTP no se ve si la consulta aplica el Limit:
+        // se prueba aqui, en el repositorio, con mas filas que el limite
+        // given: 5 incidencias del usuario y un cursor posterior a todas
+        long user = nextUser();
+        for (int i = 0; i < 5; i++) {
+            createFor(user, "Incidencia " + i);
+        }
+
+        // when
+        List<Incident> firstPage = repository.findByReporterIdOrderByCreatedAtDescIdDesc(user, Limit.of(2));
+        List<Incident> afterCursor = repository.findByReporterIdAfter(
+                user, Instant.now().plusSeconds(3600), Long.MAX_VALUE, Limit.of(2));
+
+        // then
+        assertThat(firstPage).hasSize(2);
+        assertThat(afterCursor).hasSize(2);
+    }
+
+    @Test
+    void findMine_withSmallPageSize_walksFullFollowingPagesWithoutGapsOrRepeats() throws Exception {
+        // recorre paginas siguientes completas (consulta con cursor) sin huecos ni repeticiones
+        // given
+        long user = nextUser();
+        List<Long> createdIds = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            createdIds.add(createFor(user, "Incidencia " + i));
+        }
+        List<Long> newestFirst = new ArrayList<>(createdIds);
+        Collections.reverse(newestFirst);
+
+        // when
+        String page1 = listAs(user, 2, null);
+        String page2 = listAs(user, 2, JsonPath.read(page1, "$.nextPageToken"));
+        String page3 = listAs(user, 2, JsonPath.read(page2, "$.nextPageToken"));
+
+        // then
+        assertThat(idsOf(page1)).containsExactlyElementsOf(newestFirst.subList(0, 2));
+        assertThat(idsOf(page2)).containsExactlyElementsOf(newestFirst.subList(2, 4));
+        assertThat(JsonPath.<Object>read(page2, "$.nextPageToken")).isNotNull();
+        assertThat(idsOf(page3)).containsExactlyElementsOf(newestFirst.subList(4, 5));
+        assertThat(JsonPath.<Object>read(page3, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void findMine_withSameCreatedAt_pagesBothByIdDesc() throws Exception {
+        // given
+        long user = nextUser();
+        Timestamp sameInstant = Timestamp.from(Instant.parse("2026-01-01T10:00:00Z"));
+        insertIncident(user, "Primera", sameInstant);
+        insertIncident(user, "Segunda", sameInstant);
+        List<Long> idsAscending = jdbc.queryForList(
+                "SELECT id FROM incidents WHERE reporter_id = ? ORDER BY id", Long.class, user);
+
+        // when
+        String firstPage = listAs(user, 1, null);
+        String pageToken = JsonPath.read(firstPage, "$.nextPageToken");
+        String secondPage = listAs(user, 1, pageToken);
+
+        // then
+        assertThat(idsOf(firstPage)).containsExactly(idsAscending.get(1));
+        assertThat(idsOf(secondPage)).containsExactly(idsAscending.get(0));
+        assertThat(JsonPath.<Object>read(secondPage, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void findMine_neverIncludesOtherUsersIncidents() throws Exception {
+        // given
+        long user = nextUser();
+        long other = nextUser();
+        List<Long> userIds = List.of(createFor(user, "Mia 1"), createFor(user, "Mia 2"));
+        List<Long> otherIds = List.of(createFor(other, "Ajena 1"), createFor(other, "Ajena 2"),
+                createFor(other, "Ajena 3"));
+
+        // when
+        List<Long> seenByUser = idsOf(listAs(user, null, null));
+        List<Long> seenByOther = idsOf(listAs(other, null, null));
+
+        // then
+        assertThat(seenByUser).containsExactlyInAnyOrderElementsOf(userIds);
+        assertThat(seenByOther).containsExactlyInAnyOrderElementsOf(otherIds);
+    }
+
+    @Test
+    void findMine_withNoIncidents_returnsEmptyPage() throws Exception {
+        // given
+        long user = nextUser();
+
+        // when
+        String page = listAs(user, null, null);
+
+        // then
+        assertThat(idsOf(page)).isEmpty();
+        assertThat(JsonPath.<Object>read(page, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void findById_ownOtherAndMissing_return200AndSameNotFound() throws Exception {
+        // given
+        long user = nextUser();
+        long other = nextUser();
+        long id = createFor(user, "Mia");
+
+        // when / then
+        when(currentUserService.currentUserId()).thenReturn(user);
+        String own = mvc.perform(get("/api/v1/incidents/{id}", id))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<Number>read(own, "$.id").longValue()).isEqualTo(id);
+
+        // ajena e inexistente: misma excepcion, mismo code y mismo mensaje (con el id pedido), asi que el
+        // cuerpo no distingue los dos casos (spec 004, supuesto 3)
+        when(currentUserService.currentUserId()).thenReturn(other);
+        MvcResult others = mvc.perform(get("/api/v1/incidents/{id}", id))
+                .andExpect(status().isNotFound())
+                .andReturn();
+        MvcResult missing = mvc.perform(get("/api/v1/incidents/{id}", Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andReturn();
+        assertNotFound(others, id);
+        assertNotFound(missing, Long.MAX_VALUE);
+    }
+
+    @Test
+    void findMine_withUndecodableToken_returns400() throws Exception {
+        // given
+        when(currentUserService.currentUserId()).thenReturn(nextUser());
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents")
+                        .param("reporter", "me")
+                        .param("pageToken", "%%%"))
+                .andExpect(status().isBadRequest());
+    }
+
+    private static void assertNotFound(MvcResult result, long requestedId) {
+        assertThat(result.getResolvedException()).isInstanceOf(IncidentNotFoundException.class);
+        IncidentNotFoundException exception = (IncidentNotFoundException) result.getResolvedException();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+        assertThat(exception.getMessage()).isEqualTo("No existe la incidencia " + requestedId);
+    }
+
+    private static long nextUser() {
+        return NEXT_USER.getAndIncrement();
+    }
+
+    private long createFor(long userId, String title) {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        return service.create(new ReportIncidentCommand(
+                title, null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+    }
+
+    private void insertIncident(long userId, String title, Timestamp createdAt) {
+        jdbc.update("""
+                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, status,
+                                       created_at, updated_at)
+                VALUES (?, ?, 36.72, -4.42, 'MAP', 'REPORTED', ?, ?)""",
+                userId, title, createdAt, createdAt);
+    }
+
+    private String listAs(long userId, Integer pageSize, String pageToken) throws Exception {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        var request = get("/api/v1/incidents").param("reporter", "me");
+        if (pageSize != null) {
+            request.param("pageSize", String.valueOf(pageSize));
+        }
+        if (pageToken != null) {
+            request.param("pageToken", pageToken);
+        }
+        return mvc.perform(request)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private static List<Long> idsOf(String pageJson) {
+        List<Number> ids = JsonPath.read(pageJson, "$.items[*].id");
+        return ids.stream().map(Number::longValue).toList();
+    }
+}

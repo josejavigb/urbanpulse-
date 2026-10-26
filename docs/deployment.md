@@ -53,6 +53,7 @@ La configuración se lee de variables de entorno; `application.yml` define valor
 | `DB_PASSWORD` | `urbanpulse` | Contraseña de PostgreSQL (backend y contenedor) |
 | `DB_NAME` | `urbanpulse` | Nombre de la base de datos del contenedor |
 | `SERVER_PORT` | `8080` | Puerto HTTP del backend |
+| `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos (se crea al arrancar). Sin volumen hasta que se dockerice el backend (deuda D-13) |
 
 Docker Compose lee automáticamente un `.env` en la raíz; para el backend, exporta las variables en tu shell o configúralas en el IDE.
 

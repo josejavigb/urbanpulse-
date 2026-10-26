@@ -41,11 +41,11 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 - **Cómo:** suele bastar con que se active sola. Para una revisión explícita: `/backend-module revisa IncidentService contra nuestras convenciones`.
 - **Ojo:** lo marcado **[si 0007]** o **[si 0004]** no se aplica mientras esos ADR sigan en propuesta. Flyway, Spring Modulith y Testcontainers ya están disponibles (`AGENTS.md`, "Estado de implantación").
 
-### `frontend-feature`: React Native + TS
+### `frontend-feature`: cliente web React + TS
 
-- **Para qué:** pantallas en `frontend/`: tipos generados del OpenAPI, GPS, cámara o galería y tests con Jest + React Native Testing Library.
+- **Para qué:** pantallas en `frontend/` (web mobile-first): tipos generados del OpenAPI, mapa Leaflet, geolocalización del navegador, adjuntos y tests con Vitest + Testing Library + MSW.
 - **Cómo:** `/frontend-feature pantalla "Reportar incidencia": GPS con accuracyMeters, foto opcional, envío al endpoint de P2`.
-- **Ojo:** crear `frontend/` desde cero es una spec propia, no algo de pasada. Quién la hace: **[PENDIENTE]**, el equipo aún no lo ha asignado.
+- **Ojo:** `frontend/` ya existe (React 19 + Vite); Vitest, MSW y `react-leaflet` se instalan con la primera spec del frontend que los necesite.
 
 ### `testing`: qué test escribir y cómo
 
@@ -56,7 +56,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
   /testing Bug: al paginar se repite una incidencia. Escribe primero el test de regresión y enséñame que falla.
   ```
 
-- Tiene ejemplos de los tipos de test (tabla de transiciones, geo, web con 401/403/422, integración con Testcontainers, instantánea OpenAPI y pantalla con Jest + React Native Testing Library) en `reference.md`.
+- Tiene ejemplos de los tipos de test (tabla de transiciones, geo, web con 401/403/422, integración con Testcontainers, instantánea OpenAPI y pantalla con Vitest + Testing Library y MSW) en `reference.md`.
 
 ### `adr`: decisiones de arquitectura
 
