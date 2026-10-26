@@ -35,7 +35,7 @@ También migra a la excepción base las excepciones que ya existen. Así el fron
   - **Código de P2 (incidents), declarado para que lo revise fernando:**
     - Las 6 excepciones de `incidents` pasan a extender `DomainException`, sin `@ResponseStatus`.
     - `IncidentNotFoundException`, `InvalidStatusTransitionException`, `AttachmentNotFoundException`, `AttachmentTypeNotAllowedException`, `IncidentNotAcceptingAttachmentsException` e `IncidentNotAcceptingCommentsException` mantienen su código y su estado HTTP.
-    - En los tests de P2 que esperan 400 (12 aserciones en 5 ficheros):
+    - En los tests de P2 que esperan 400 (14 aserciones en 6 ficheros: 12 con `isBadRequest()` y 2 de `CommentIntegrationTest` que comparan el estado con `400`):
       - Las de validación pasan a **422** y comprueban `code = VALIDATION_ERROR`.
       - Las de petición mal formada siguen en **400** y comprueban `code = MALFORMED_REQUEST`.
       - Ninguna se debilita: todas ganan la comprobación del `code`.

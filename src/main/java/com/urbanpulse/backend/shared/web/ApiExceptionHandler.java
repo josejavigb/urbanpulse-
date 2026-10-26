@@ -2,16 +2,22 @@ package com.urbanpulse.backend.shared.web;
 
 import com.urbanpulse.backend.shared.DomainException;
 import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.FieldError;
+import org.springframework.validation.method.ParameterErrors;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /**
@@ -38,6 +44,42 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
     }
 
+    // Cuerpo que incumple Bean Validation: 422 en vez del 400 de Spring
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<FieldViolation> errors = ex.getBindingResult().getFieldErrors().stream()
+                .map(FieldViolation::of)
+                .toList();
+        return validationError(ex, errors, headers, request);
+    }
+
+    // Parámetros de la URL (o cuerpo, si el método también valida parámetros) que incumplen su restricción
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        List<FieldViolation> errors = new ArrayList<>();
+        ex.getParameterValidationResults().forEach(result -> {
+            if (result instanceof ParameterErrors parameterErrors) {
+                parameterErrors.getFieldErrors().forEach(error -> errors.add(FieldViolation.of(error)));
+            } else {
+                String parameter = result.getMethodParameter().getParameterName();
+                result.getResolvableErrors().forEach(
+                        error -> errors.add(new FieldViolation(parameter, error.getDefaultMessage())));
+            }
+        });
+        return validationError(ex, errors, headers, request);
+    }
+
+    private ResponseEntity<Object> validationError(
+            Exception ex, List<FieldViolation> errors, HttpHeaders headers, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.UNPROCESSABLE_CONTENT, "La petición tiene datos no válidos");
+        problem.setProperty("code", "VALIDATION_ERROR");
+        problem.setProperty("errors", errors);
+        return handleExceptionInternal(ex, problem, headers, HttpStatus.UNPROCESSABLE_CONTENT, request);
+    }
+
     // Todos los errores pasan por aquí, los de Spring MVC y los de dominio
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
@@ -61,5 +103,15 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     private static String springCode(int status) {
         HttpStatus httpStatus = HttpStatus.resolve(status);
         return SPRING_CODES.getOrDefault(status, httpStatus != null ? httpStatus.name() : String.valueOf(status));
+    }
+
+    /**
+     * Un elemento de errors[]: el campo o parámetro incumplido y el mensaje de su restricción.
+     */
+    record FieldViolation(String field, String message) {
+
+        static FieldViolation of(FieldError error) {
+            return new FieldViolation(error.getField(), error.getDefaultMessage());
+        }
     }
 }

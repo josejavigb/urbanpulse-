@@ -80,7 +80,7 @@ class CommentIntegrationTest {
     }
 
     @Test
-    void add_withInvalidBody_returns400AndSavesNothing() throws Exception {
+    void add_withInvalidBody_returns422AndSavesNothing() throws Exception {
         // given
         long user = nextUser();
         long incidentId = createIncidentFor(user);
@@ -95,7 +95,9 @@ class CommentIntegrationTest {
 
         // then
         for (MvcResult result : results) {
-            assertThat(result.getResponse().getStatus()).isEqualTo(400);
+            assertThat(result.getResponse().getStatus()).isEqualTo(422);
+            assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                    .isEqualTo("VALIDATION_ERROR");
         }
         assertThat(countRows()).isEqualTo(rowsBefore);
     }
@@ -242,6 +244,8 @@ class CommentIntegrationTest {
 
         // then
         assertThat(result.getResponse().getStatus()).isEqualTo(400);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("INVALID_PAGE_TOKEN");
     }
 
     @Test

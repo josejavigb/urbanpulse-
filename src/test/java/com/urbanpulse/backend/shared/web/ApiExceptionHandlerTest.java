@@ -16,11 +16,17 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.shared.DomainException;
 import com.urbanpulse.backend.shared.PageCursor;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
@@ -28,9 +34,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
@@ -88,6 +96,52 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value("PAYLOAD_TOO_LARGE"));
     }
 
+    @Test
+    void invalidBody_returns422WithOneErrorPerField() throws Exception {
+        // when / then
+        mvc.perform(post("/test/errors/body")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\": \" \"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.detail").value("La petición tiene datos no válidos"))
+                .andExpect(jsonPath("$.errors.length()").value(2))
+                .andExpect(jsonPath("$.errors[?(@.field == 'title')].message").isNotEmpty())
+                .andExpect(jsonPath("$.errors[?(@.field == 'size')].message").isNotEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"size=0", "size=101"})
+    void paramOutOfRange_returns422WithParameterName(String query) throws Exception {
+        // when / then
+        mvc.perform(get("/test/errors/params?" + query))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("size"))
+                .andExpect(jsonPath("$.errors[0].message").isNotEmpty());
+    }
+
+    @Test
+    void brokenJson_returns400MalformedRequest() throws Exception {
+        // when / then
+        mvc.perform(post("/test/errors/body").contentType(MediaType.APPLICATION_JSON).content("{\"title\": "))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"))
+                .andExpect(jsonPath("$.errors").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/test/errors/params?size=abc", "/test/errors/params", "/test/errors/path/abc"})
+    void wrongTypeOrMissingParam_returns400MalformedRequest(String uri) throws Exception {
+        // when / then
+        mvc.perform(get(uri))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+    }
+
     static Stream<Arguments> existingDomainExceptions() {
         return Stream.of(
                 Arguments.of(new IncidentNotFoundException(7L), 404, "INCIDENT_NOT_FOUND"),
@@ -142,10 +196,25 @@ class ApiExceptionHandlerTest {
         void json(@RequestBody String body) {
         }
 
+        @PostMapping("/body")
+        void body(@Valid @RequestBody TestBody body) {
+        }
+
+        @GetMapping("/params")
+        void params(@RequestParam @Min(1) @Max(100) int size) {
+        }
+
+        @GetMapping("/path/{id}")
+        void path(@PathVariable Long id) {
+        }
+
         @GetMapping("/upload")
         void upload() {
             throw new MaxUploadSizeExceededException(1024);
         }
+    }
+
+    record TestBody(@NotBlank String title, @NotNull Integer size) {
     }
 
     static class TestConflictException extends DomainException {

@@ -56,7 +56,7 @@ Ficheros nuevos de `shared` (P1):
 - Ficheros:
   - `shared/web/ApiExceptionHandler.java`: sobrescribe `handleMethodArgumentNotValid` (cuerpo) y `handleHandlerMethodValidationException` (parámetros de la URL). Los dos responden 422 `VALIDATION_ERROR` con `errors[]` (`field`, `message`).
   - En la tabla de códigos, `MALFORMED_REQUEST` (400) para `HttpMessageNotReadableException`, `TypeMismatchException`, `MissingServletRequestParameterException` y `MissingServletRequestPartException`.
-  - Tests de P2 (declarado para fernando): se revisan una a una las 12 aserciones `isBadRequest()` de `IncidentControllerTest`, `IncidentApiIntegrationTest`, `IncidentListIntegrationTest`, `AttachmentControllerTest` y `CommentControllerTest`:
+  - Tests de P2 (declarado para fernando): se revisan una a una las 14 aserciones de 400 de `IncidentControllerTest`, `IncidentApiIntegrationTest`, `IncidentListIntegrationTest`, `AttachmentControllerTest`, `CommentControllerTest` y `CommentIntegrationTest` (12 con `isBadRequest()` y 2 que comparan el estado con `400`; estas 2 no salieron en el recuento del paso 0 y se vieron al ejecutar la suite):
     - Las de validación (por ejemplo, `title` vacío, coordenadas fuera de rango, `pageSize=0` o `reporter=otro`) pasan a `isUnprocessableEntity()` y comprueban `code = VALIDATION_ERROR`.
     - Las de petición mal formada (JSON roto, `locationSource` desconocido, `pageSize=abc`, `reporter` ausente o `file` ausente) siguen en `isBadRequest()` y comprueban `code = MALFORMED_REQUEST`.
     - Las de `pageToken` siguen en 400 y comprueban `INVALID_PAGE_TOKEN`.
@@ -69,7 +69,7 @@ Ficheros nuevos de `shared` (P1):
     - Criterio 5: un `pageToken` corrupto da 400 `INVALID_PAGE_TOKEN`.
   - Los tests de P2 actualizados.
 - Verificar: `./mvnw -Dtest='ApiExceptionHandlerTest,IncidentControllerTest,AttachmentControllerTest,CommentControllerTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Excepciones no previstas: 500 sin detalles
 

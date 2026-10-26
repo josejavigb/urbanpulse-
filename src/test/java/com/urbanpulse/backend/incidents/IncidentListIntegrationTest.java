@@ -3,6 +3,7 @@ package com.urbanpulse.backend.incidents;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
@@ -205,7 +206,8 @@ class IncidentListIntegrationTest {
         mvc.perform(get("/api/v1/incidents")
                         .param("reporter", "me")
                         .param("pageToken", "%%%"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PAGE_TOKEN"));
     }
 
     private static void assertNotFound(MvcResult result, long requestedId) {
