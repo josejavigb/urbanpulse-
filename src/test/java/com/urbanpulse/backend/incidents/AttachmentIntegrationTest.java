@@ -291,14 +291,19 @@ class AttachmentIntegrationTest {
         return Stream.of(
                 Arguments.of("image/jpeg", jpeg()),
                 Arguments.of("image/png", png()),
-                Arguments.of("video/mp4", mp4()));
+                Arguments.of("video/mp4", mp4("isom")),
+                Arguments.of("video/mp4", mp4("mp42")));
     }
 
     private static Stream<Arguments> rejectedFiles() {
         return Stream.of(
                 Arguments.of("application/pdf", "%PDF-1.7 contenido".getBytes(StandardCharsets.US_ASCII)),
                 Arguments.of("image/jpeg", "esto no es una imagen".getBytes(StandardCharsets.UTF_8)),
-                Arguments.of("image/jpeg", new byte[0]));
+                Arguments.of("image/jpeg", new byte[0]),
+                // ISO-BMFF que no es video MP4, declarado como video/mp4 (marca principal fuera de la lista)
+                Arguments.of("video/mp4", mp4("heic")),
+                Arguments.of("video/mp4", mp4("qt  ")),
+                Arguments.of("video/mp4", mp4("M4A ")));
     }
 
     private static byte[] jpeg() {
@@ -309,8 +314,10 @@ class AttachmentIntegrationTest {
         return withHeader(new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A});
     }
 
-    private static byte[] mp4() {
-        return withHeader(new byte[] {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm'});
+    private static byte[] mp4(String majorBrand) {
+        byte[] header = {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 0, 0, 0, 0};
+        System.arraycopy(majorBrand.getBytes(StandardCharsets.US_ASCII), 0, header, 8, 4);
+        return withHeader(header);
     }
 
     private static byte[] withHeader(byte[] header) {

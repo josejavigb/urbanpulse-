@@ -66,7 +66,7 @@ Con estas reglas, en la v1 `uploaderId` siempre coincide con el `reporterId` de 
    |---|---|---|---|
    | JPEG | `image/jpeg` | `FF D8 FF` en las posiciones 0–2 | `jpg` |
    | PNG | `image/png` | `89 50 4E 47 0D 0A 1A 0A` en las posiciones 0–7 | `png` |
-   | MP4 | `video/mp4` | `66 74 79 70` (`ftyp` en ASCII) en las posiciones 4–7 | `mp4` |
+   | MP4 | `video/mp4` | `66 74 79 70` (`ftyp` en ASCII) en las posiciones 4–7 **y** marca principal (posiciones 8–11) en la lista cerrada `isom`, `iso2`, `mp41`, `mp42`, `avc1`, `iso4`, `iso5`, `iso6` | `mp4` |
 
 3. **Coherencia:** el `Content-Type` que envía el cliente debe coincidir con el tipo detectado. Si no coincide, o no se detecta ninguno de los tres → 422 `ATTACHMENT_TYPE_NOT_ALLOWED`. Se guarda el tipo detectado.
 4. **Nombre en disco:** siempre un UUID generado (`storageKey`). El nombre que envía el cliente no se usa ni se guarda. El almacenamiento resuelve la ruta, la normaliza y comprueba que queda dentro de `urbanpulse.storage.path`; si no, la rechaza (path traversal).
@@ -194,7 +194,7 @@ Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con a
 5. `[INFERIDO]` Al devolver un `Resource`, Spring MVC atiende peticiones con `Range`, que el navegador usa para avanzar en un vídeo. Se verifica al implementar; si no es así, se anota como deuda y no se implementa a mano.
 6. `[INFERIDO]` Un fichero que supera `max-file-size` da 413 (`MaxUploadSizeExceededException`). Además, Tomcat puede cortar la conexión con subidas muy grandes antes de responder (`server.tomcat.max-swallow-size`). Se verifica con una petición real (curl), no solo con MockMvc.
 7. `[INFERIDO]` Los móviles pueden grabar en formatos que ADR-0010 no admite: HEIC en fotos y MOV en vídeos del iPhone. Con `accept="image/jpeg,image/png,video/mp4"`, el navegador suele convertir las fotos a JPEG; los vídeos MOV se rechazarán con 422 (deuda D-16).
-8. `[INFERIDO]` La firma `ftyp` también aparece en MOV y otros formatos de la familia ISO. Con la regla de coherencia, un MOV enviado como `video/quicktime` se rechaza; uno enviado como `video/mp4` pasaría. Se acepta en la v1 (deuda D-16).
+8. `[CONFIRMADO]` La firma `ftyp` la llevan todos los ficheros ISO-BMFF (HEIC, MOV, audio M4A…), así que no basta por sí sola: se lee también la marca principal (12 bytes en total) y solo se acepta si está en la lista cerrada de la tabla. HEIC (`heic`), MOV (`qt  `) y M4A (`M4A `) enviados como `video/mp4` se rechazan con 422. Quedan fuera `dash` (segmentos de streaming) y `M4V ` (iTunes, `video/x-m4v`). Un MP4 solo de audio con una marca admitida sigue pasando, porque la cabecera no distingue audio de vídeo (deuda D-16).
 
 ## Deuda técnica que introduce esta spec
 
