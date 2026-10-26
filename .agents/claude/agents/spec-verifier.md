@@ -21,7 +21,7 @@ Pasos:
    - Los cambios de esquema llegan en una migración Flyway nueva del módulo (ADR-0005), sin editar ninguna ya integrada.
    - `docs/api/openapi.json` está actualizado si cambió el contrato.
    - No hay cambios fuera del alcance de la spec.
-5. Ejecuta `./mvnw -B verify` (y `npm test` si hay frontend) e incluye el resumen real de la salida.
+5. Ejecuta `./mvnw -B verify` y, si se tocó el frontend, `cd frontend && npm run lint && npm run build` (y `npm test` cuando Vitest esté configurado), e incluye el resumen real de la salida.
 
 Devuelve:
 
