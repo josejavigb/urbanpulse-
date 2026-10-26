@@ -69,6 +69,12 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 - **Base de datos local anterior a Flyway:** recréala una vez con `docker compose down -v` y `docker compose up -d`.
 - **Fronteras entre módulos:** `ModularityTests` (Spring Modulith) falla en el CI si un módulo usa clases internas de otro o si hay ciclos.
 - **Eventos entre módulos:** `@ApplicationModuleListener` ya está disponible. `@EnableAsync` y el registro JDBC de publicaciones (ADR-0004) todavía no: los decide la primera spec que consuma un evento.
+- **Errores ProblemDetail (ADR-0008, spec `identity/002`):** implantados. Cada excepción de dominio extiende `shared.DomainException` (estado HTTP, `code` y mensaje), sin `@ResponseStatus`. El manejador de `shared` responde siempre ProblemDetail con `code` y `requestId`:
+  - validación (cuerpo o parámetros): 422 `VALIDATION_ERROR` con `errors[]`;
+  - petición que no se puede interpretar: 400 `MALFORMED_REQUEST`;
+  - error no previsto: 500 `INTERNAL_ERROR`, sin detalles en el cuerpo.
+
+  Cada respuesta lleva la cabecera `X-Request-ID`, y cada línea de log, su identificador.
 - **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
 - Ningún bloque reorganiza código ajeno.
 

@@ -114,7 +114,7 @@ Ficheros nuevos de `shared` (P1):
   - La comprobación de `.claude/` del CI.
   - `git grep -n "Provisional: el" -- src/main` sin resultados.
 - Verificar: `bash .agents/scripts/sync-claude.sh && git status --porcelain .claude` y el `git grep` anterior.
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Revisión final y PR
 

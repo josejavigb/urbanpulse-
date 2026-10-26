@@ -89,6 +89,8 @@ class IncidentLifecycleControllerTest {
 
 La configuración de seguridad tiene que estar presente en el slice, con `@Import(SecurityConfig.class)` si no la carga sola.
 
+El manejador de errores de `shared` y el filtro de `X-Request-ID` sí los carga `@WebMvcTest` sin configurar nada (spec `identity/002`): cualquier test web ya ve el ProblemDetail definitivo, con `code` y `requestId`.
+
 ## Integración: base de datos real y eventos
 
 Se usa `@ApplicationModuleTest` y `Scenario` de Spring Modulith (ADR-0003), con un PostgreSQL de Testcontainers. Para no levantar un contenedor por clase, reutiliza el de `TestcontainersConfiguration` con `@Import(TestcontainersConfiguration.class)` en lugar de declarar uno propio como en este ejemplo.
