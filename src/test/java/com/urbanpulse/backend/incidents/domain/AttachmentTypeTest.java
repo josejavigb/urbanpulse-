@@ -5,6 +5,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
@@ -27,13 +28,27 @@ class AttachmentTypeTest {
                         AttachmentType.MP4));
     }
 
+    private static byte[] isoBmff(String majorBrand) {
+        byte[] header = new byte[12];
+        byte[] prefix = {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p'};
+        System.arraycopy(prefix, 0, header, 0, prefix.length);
+        System.arraycopy(majorBrand.getBytes(StandardCharsets.US_ASCII), 0, header, 8, 4);
+        return header;
+    }
+
     static Stream<byte[]> unknownContents() {
         return Stream.of(
                 "%PDF-1.7".getBytes(StandardCharsets.US_ASCII),
                 "hola mundo".getBytes(StandardCharsets.US_ASCII),
                 new byte[] {(byte) 0xFF, (byte) 0xD8},
                 new byte[0],
-                new byte[] {'f', 't', 'y', 'p', 0x00, 0x00, 0x00, 0x18});
+                new byte[] {'f', 't', 'y', 'p', 0x00, 0x00, 0x00, 0x18},
+                isoBmff("heic"),
+                isoBmff("qt  "),
+                isoBmff("M4A "),
+                // "ftyp" pero sin los 4 bytes de la marca principal
+                new byte[] {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p'},
+                new byte[] {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o'});
     }
 
     @ParameterizedTest
@@ -55,6 +70,30 @@ class AttachmentTypeTest {
 
         // when
         Optional<AttachmentType> result = AttachmentType.detect(header);
+
+        // then
+        assertThat(result).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"isom", "iso2", "mp41", "mp42", "avc1", "iso4", "iso5", "iso6"})
+    void detect_withEachAcceptedMp4MajorBrand_returnsMp4(String majorBrand) {
+        // given: ftyp con una marca principal de la lista cerrada de video MP4
+
+        // when
+        Optional<AttachmentType> result = AttachmentType.detect(isoBmff(majorBrand));
+
+        // then
+        assertThat(result).contains(AttachmentType.MP4);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"heic", "heix", "mif1", "qt  ", "M4A ", "M4B ", "M4V ", "dash"})
+    void detect_withIsoBmffOfAnotherFormat_returnsEmpty(String majorBrand) {
+        // given: HEIC, MOV, audio M4A/M4B, M4V (excluida) y segmentos DASH: tambien llevan ftyp
+
+        // when
+        Optional<AttachmentType> result = AttachmentType.detect(isoBmff(majorBrand));
 
         // then
         assertThat(result).isEmpty();

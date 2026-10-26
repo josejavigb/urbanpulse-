@@ -25,9 +25,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - CI: nuevo job `frontend`, que comprueba en cada PR y en cada push a `develop` y `main` que el frontend pasa el lint y compila.
 - `GET /api/v1/incidents?reporter=me`: listado de las incidencias del usuario actual, de la más reciente a la más antigua, paginado por cursor (`pageSize` de 1 a 100, 20 por defecto; `pageToken`/`nextPageToken` opacos), con el índice `(reporter_id, created_at desc, id desc)` (RF06).
 - Paginación por cursor reutilizable en el módulo `shared` (`CursorPage` y el códec `PageCursor`), para cualquier módulo que pagine por `(createdAt, id)`.
-- ADR-0012 (en propuesta): el frontend es una aplicación web React + TypeScript + Vite, mobile-first, con mapas Leaflet. Sustituye a ADR-0009.
-- Adjuntos de una incidencia (RF05): `POST /api/v1/incidents/{id}/attachments` sube un fichero por petición (JPEG, PNG o MP4 según su contenido real, máximo 20 MB; 409 si la incidencia está rechazada o cerrada, 413 si es demasiado grande), `GET /api/v1/incidents/{id}/attachments` los lista paginados por cursor y `GET /api/v1/attachments/{attachmentId}/content` los descarga solo para el dueño de la incidencia (admite `Range`). Los ficheros se guardan fuera de la base de datos, en `URBANPULSE_STORAGE_PATH` (por defecto `./data/attachments`; ADR-0010).
-- Comentarios de una incidencia (RF13), para que el ciudadano responda cuando se le solicita información: `POST /api/v1/incidents/{id}/comments` añade un comentario de texto (`body` obligatorio, no vacío ni solo espacios, de hasta 2000 caracteres; 409 si la incidencia está rechazada o cerrada) y `GET /api/v1/incidents/{id}/comments` los lista paginados por cursor, del más reciente al más antiguo. Solo el dueño de la incidencia puede comentar y listar; los comentarios no se editan ni se borran. Migración nueva de la tabla `comments`.
+- ADR-0012 (aceptado): el frontend es una aplicación web React + TypeScript + Vite, mobile-first, con mapas Leaflet. Sustituye a ADR-0009.
 
 ### Changed
 

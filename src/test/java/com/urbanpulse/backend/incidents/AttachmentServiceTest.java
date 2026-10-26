@@ -353,10 +353,19 @@ class AttachmentServiceTest {
 
     private static Stream<Arguments> rejectedFiles() {
         return Stream.of(
+                Arguments.of(isoBmff("heic"), "video/mp4"),
+                Arguments.of(isoBmff("qt  "), "video/mp4"),
+                Arguments.of(isoBmff("M4A "), "video/mp4"),
                 Arguments.of("%PDF-1.7 contenido".getBytes(StandardCharsets.US_ASCII), "application/pdf"),
                 Arguments.of("hola".getBytes(StandardCharsets.US_ASCII), "image/jpeg"),
                 Arguments.of(jpegBytes(), "image/png"),
                 Arguments.of(new byte[0], "image/jpeg"));
+    }
+
+    private static byte[] isoBmff(String majorBrand) {
+        byte[] header = {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 0, 0, 0, 0, 1, 2, 3};
+        System.arraycopy(majorBrand.getBytes(StandardCharsets.US_ASCII), 0, header, 8, 4);
+        return header;
     }
 
     private static byte[] jpegBytes() {

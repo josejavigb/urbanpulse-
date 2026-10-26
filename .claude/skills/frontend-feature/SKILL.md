@@ -5,7 +5,7 @@ description: "Convenciones del cliente web de UrbanPulse (React + TypeScript + V
 
 # Cliente web: pantallas y funcionalidades
 
-Decisión: ADR-0012 (`proposed`, se sigue como convención): web React + TypeScript + Vite. Tests: ADR-0012 y ADR-0011. Contrato de la API: ADR-0008. Lo que ningún ADR define va marcado **[PENDIENTE]**: no lo improvises; pregunta o abre una spec.
+Decisión: ADR-0012 (`accepted`): web React + TypeScript + Vite. Tests: ADR-0012 y ADR-0011. Contrato de la API: ADR-0008. Lo que ningún ADR define va marcado **[PENDIENTE]**: no lo improvises; pregunta o abre una spec.
 
 `frontend/` ya existe (React 19 + TypeScript + Vite). Vitest, MSW y `react-leaflet` aún no están instalados: los añade la primera spec que los necesite.
 
