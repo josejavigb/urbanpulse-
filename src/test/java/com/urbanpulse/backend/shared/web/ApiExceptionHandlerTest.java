@@ -19,12 +19,20 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.shared.DomainException;
 import com.urbanpulse.backend.shared.PageCursor;
+import jakarta.validation.Constraint;
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+import jakarta.validation.Payload;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import com.jayway.jsonpath.JsonPath;
+import java.lang.annotation.ElementType;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
+import java.lang.annotation.Target;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -201,6 +209,44 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    void exceptionWithLegacyResponseStatus_keepsItsStatus() throws Exception {
+        // when / then: una excepción que aún no extiende DomainException no se convierte en 500
+        mvc.perform(get("/test/errors/legacy"))
+                .andExpect(status().isConflict())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(jsonPath("$.detail").value("Ya decidido"));
+    }
+
+    @Test
+    void invalidReturnValue_returns500NotValidationError() throws Exception {
+        // when / then: si lo que devuelve el servidor no cumple su restricción, la culpa no es del cliente
+        mvc.perform(get("/test/errors/return-value"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+    }
+
+    @Test
+    void classLevelConstraint_returns422WithErrorWithoutField() throws Exception {
+        // when / then
+        mvc.perform(post("/test/errors/range")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"from\": 5, \"to\": 1}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").doesNotExist())
+                .andExpect(jsonPath("$.errors[0].message").value("from debe ser menor o igual que to"));
+    }
+
+    @Test
+    void renamedParam_reportsTheNameTheClientSent() throws Exception {
+        // when / then
+        mvc.perform(get("/test/errors/renamed?page_size=0"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.errors[0].field").value("page_size"));
+    }
+
+    @Test
     void responseStatusException_keepsItsStatus() throws Exception {
         // when / then: el manejador genérico no se come los errores que Spring ya sabe tratar
         mvc.perform(get("/test/errors/response-status"))
@@ -284,6 +330,24 @@ class ApiExceptionHandlerTest {
             throw new HttpMessageNotWritableException("no-se-puede-escribir");
         }
 
+        @GetMapping("/legacy")
+        void legacy() {
+            throw new LegacyConflictException();
+        }
+
+        @GetMapping("/return-value")
+        @NotNull String returnValue() {
+            return null;
+        }
+
+        @PostMapping("/range")
+        void range(@Valid @RequestBody TestRange range) {
+        }
+
+        @GetMapping("/renamed")
+        void renamed(@RequestParam("page_size") @Min(1) int pageSize) {
+        }
+
         @GetMapping("/response-status")
         void responseStatus() {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
@@ -296,6 +360,38 @@ class ApiExceptionHandlerTest {
     }
 
     record TestBody(@NotBlank String title, @NotNull Integer size) {
+    }
+
+    @ResponseStatus(HttpStatus.CONFLICT)
+    static class LegacyConflictException extends RuntimeException {
+
+        LegacyConflictException() {
+            super("Ya decidido");
+        }
+    }
+
+    @ValidRange
+    record TestRange(int from, int to) {
+    }
+
+    // Restricción a nivel de clase: su error no pertenece a ningún campo
+    @Target(ElementType.TYPE)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Constraint(validatedBy = ValidRangeValidator.class)
+    @interface ValidRange {
+        String message() default "from debe ser menor o igual que to";
+
+        Class<?>[] groups() default {};
+
+        Class<? extends Payload>[] payload() default {};
+    }
+
+    static class ValidRangeValidator implements ConstraintValidator<ValidRange, TestRange> {
+
+        @Override
+        public boolean isValid(TestRange range, ConstraintValidatorContext context) {
+            return range.from() <= range.to();
+        }
     }
 
     static class TestConflictException extends DomainException {
