@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,6 +24,7 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import com.jayway.jsonpath.JsonPath;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -38,6 +40,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -162,6 +165,29 @@ class ApiExceptionHandlerTest {
 
         // then: la traza sí queda en el log
         assertThat(output).contains("Error no previsto", "java.lang.IllegalStateException: dato-secreto");
+    }
+
+    @Test
+    void errorResponse_requestIdInBodyMatchesHeader() throws Exception {
+        // when
+        MvcResult result = mvc.perform(get("/test/errors/domain"))
+                .andExpect(status().isConflict())
+                .andReturn();
+
+        // then
+        String header = result.getResponse().getHeader("X-Request-ID");
+        assertThat(header).isNotBlank();
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.requestId")).isEqualTo(header);
+    }
+
+    @Test
+    void unexpectedException_logLineCarriesRequestId(CapturedOutput output) throws Exception {
+        // when / then
+        mvc.perform(get("/test/errors/unexpected").header("X-Request-ID", "req-500-test"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(header().string("X-Request-ID", "req-500-test"))
+                .andExpect(jsonPath("$.requestId").value("req-500-test"));
+        assertThat(output).contains("[req-500-test]");
     }
 
     @Test

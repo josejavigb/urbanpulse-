@@ -29,6 +29,10 @@ server:
     # responder 413. Con 100 MB, una subida de hasta ~120 MB recibe el 413; por encima, se corta (sin leer sin limite).
     max-swallow-size: 100MB
 
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]" # cada linea de log lleva el X-Request-ID de su peticion (spec identity/002)
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

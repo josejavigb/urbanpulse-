@@ -97,7 +97,7 @@ Ficheros nuevos de `shared` (P1):
     - durante la cadena el MDC tiene el valor, y al terminar está vacío, incluso si la cadena lanza una excepción.
   - En `ApiExceptionHandlerTest`: en una respuesta de error, el `requestId` del cuerpo es igual a la cabecera `X-Request-ID`. El log del 500 del paso 4 lleva ese mismo `requestId`.
 - Verificar: `./mvnw -Dtest='RequestIdFilterTest,ApiExceptionHandlerTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Documentación
 
