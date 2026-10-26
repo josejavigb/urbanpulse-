@@ -56,9 +56,9 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0005: esquema con Flyway y `ddl-auto: validate`.
   - 0008: convenciones de la API y contrato OpenAPI.
   - 0011: pruebas incrementales e integración continua con GitHub Actions.
+  - 0012: frontend web React + TypeScript + Vite con mapas Leaflet. Sustituye a 0009 y a la parte de cliente de 0011.
 - **En propuesta (`proposed`):**
   - 0004 (eventos), 0006 (geo) y 0010 (adjuntos) no contradicen lo vigente: **se siguen ya como convenciones**.
-  - 0012 (frontend web React + TypeScript con Leaflet): sustituye a 0009 y a la parte de cliente de 0011; **se sigue ya como convención**.
   - **0007 (Spring Security): no la apliques.** No añadas Spring Security. Solo se implementa cuando el equipo la acepte y tu tarea sea precisamente esa.
 
 ### Estado de implantación
