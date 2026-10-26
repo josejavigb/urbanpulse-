@@ -124,12 +124,12 @@ Ficheros nuevos de `shared` (P1):
 - Texto del PR: lo preparo y tú lo abres desde la web contra `develop`, con `Closes #40`. Avisos:
   - a fernando, que revise las excepciones, sus tests y la D-01;
   - a P3 y al frontend, sobre el formato de error.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 402, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-26)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterio 1 → `ApiExceptionHandlerTest` (excepción de dominio de prueba)
   - Criterio 2 → `ApiExceptionHandlerTest` (cuerpo no válido) y los tests de validación del cuerpo de P2
   - Criterio 3 → `ApiExceptionHandlerTest` (parámetros) y `IncidentControllerTest.findMine_withInvalidParams_…`
@@ -141,8 +141,8 @@ Ficheros nuevos de `shared` (P1):
   - Criterio 9 → `ApiExceptionHandlerTest` (las 7 excepciones, parametrizado)
   - Criterio 10 → `ModularityTests`
   - Criterio 11 → `./mvnw -B verify`
-- [ ] `docs/api/openapi.json` regenerado, si cambió el contrato: no aplica, la instantánea aún no existe (#39).
-- [ ] `workspace.dsl` y ADR actualizados, si cambió la estructura: no aplica, se implanta ADR-0008 tal como está.
+- [x] `docs/api/openapi.json` regenerado, si cambió el contrato: no aplica, la instantánea aún no existe (#39).
+- [x] `workspace.dsl` y ADR actualizados, si cambió la estructura: no aplica, se implanta ADR-0008 tal como está.
 
 ## ¿Qué haría fallar esto?
 
@@ -157,3 +157,13 @@ Ficheros nuevos de `shared` (P1):
 
 - El `detail` de una `DomainException` es su mensaje, que se escribe en el servidor. `InvalidPageTokenException` incluye en él el token recibido, así que el `detail` repite lo que mandó el cliente. Es inofensivo, porque sale escapado en JSON y no es un dato sensible, pero no se debe copiar esa costumbre con datos personales.
 - 401 y 403 no entran aquí: llegarán con los issues #41 y #42 como `DomainException` (o como errores del filtro de JWT), con el mismo formato.
+- Cambios del build respecto al plan, tras `spec-verifier` y `/code-review`:
+  - `ErrorTestController` va anidado en `ApiExceptionHandlerTest`, registrado con `@Import`, para que el escaneo de componentes de los `@SpringBootTest` no lo cargue.
+  - Todos los 400 de Spring MVC se traducen a `MALFORMED_REQUEST` por su estado, en lugar de con una lista de excepciones.
+  - Una excepción que todavía lleve `@ResponseStatus` conserva su estado, con el nombre del estado como `code`. Sin esto, el manejador genérico la convertiría en 500. Ocurre con las 2 excepciones de la rama `feature/search-duplicate-candidates` de P4. La regla sigue siendo extender `DomainException`.
+  - Un fallo al validar el valor de retorno de un controlador da 500, no 422, porque no es culpa del cliente.
+  - Una restricción a nivel de clase da un elemento de `errors[]` con `field` a `null`.
+  - En `errors[].field` va el nombre que envía el cliente (`@RequestParam("page_size")`).
+  - Todo 500 deja su traza en el log, también los que genera Spring.
+  - `AttachmentUploadLimitIntegrationTest` (P2) comprueba también el `code` `PAYLOAD_TOO_LARGE` del 413 con el servidor real.
+- Los errores que se lancen desde un filtro de servlet no pasan por el manejador: llegan a `/error` con el cuerpo de Spring Boot. Hoy no hay ninguno. Las specs que añadan filtros, como la autenticación de los issues #41 y #42, deben tenerlo en cuenta.

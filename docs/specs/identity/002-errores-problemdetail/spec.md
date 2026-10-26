@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # transversal: no cierra ningún RF, da el formato de error de ADR-0008 a todos los endpoints
 autor: Ignacio
