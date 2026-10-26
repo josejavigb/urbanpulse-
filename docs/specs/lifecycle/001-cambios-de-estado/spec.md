@@ -19,16 +19,19 @@ Gestionar las transiciones del ciclo de vida de una `Incident` (validar, rechaza
     - El registro `StatusChange`: entidad propia de `lifecycle`, append-only (nunca se modifica ni se borra una fila).
     - La acción "solicitar información" de RF09.
 - Fuera de alcance (specs separadas, después):
-    - `Assignment` (RF11) — bloqueada hasta que exista `User` (P1).
+    - `Assignment` (RF11) — bloqueada hasta que exista `Department` (P1, #43).
     - `Notification` (RF14).
-    - Cierre automático por plazo — ver "Preguntas abiertas".
+    - Cierre automático por plazo — fuera de la v1 (ver "Decisiones de diseño", punto 4).
 
 ## Decisiones de diseño
 
 1. **`REOPENED` sin salida en el diagrama del enunciado:** se añade `REOPENED → ASSIGNED` (se reasigna directamente, sin pasar otra vez por validación).
 2. **"Solicitar información" (RF09) no añade estado nuevo:** `IncidentStatus` no gana ningún valor nuevo para esto (es de P2). Se registra como una fila de `StatusChange` con `fromStatus == toStatus == REPORTED` y el motivo de la solicitud. Aclaración tras incidents/002: "no se toca" se refería a no añadir valores al enum, no a que quedara intacto del todo — `canTransitionTo()` es lógica de validación de P2, no un estado nuevo. El contenido de la respuesta del ciudadano se gestiona vía comentarios/adjuntos (RF13, de P2), no aquí.
 3. **Rechazo tras `VALIDATED`:** `docs/rf.md` (fuente oficial) permite rechazar tras `REPORTED` o `VALIDATED` (p. ej. duplicado detectado en validación). Se añade `VALIDATED → REJECTED`, corrigiendo el diagrama simplificado del enunciado.
-4. **Cierre por plazo:** fuera de la v1. En esta spec `CLOSED` solo se alcanza manualmente. Automatizarlo implica una tarea programada (`@Scheduled`), que queda como pregunta abierta para decidir en otra spec si el equipo lo pide.
+4. **Cierre por plazo:** fuera de la v1. En esta spec `CLOSED` solo se alcanza manualmente. Automatizarlo implicaría una tarea programada (`@Scheduled`), sin tecnología nueva pero sí una pieza de infraestructura que nadie ha pedido — se añadiría en una spec aparte solo si el equipo lo pide explícitamente.
+5. **Visibilidad del historial y transiciones de `TECHNICIAN` (cierre de las preguntas abiertas iniciales):**
+   - El historial completo de `StatusChange` lo ve quien reportó la incidencia (ya reflejado en el contrato: `GET .../status-changes` → `CITIZEN (solo el suyo)`), más `OPERATOR` y `TECHNICIAN` sin restricción.
+   - `ASSIGNED → IN_PROGRESS` e `IN_PROGRESS → RESOLVED`: cualquier `TECHNICIAN`, no solo uno "asignado" — en v1, `Assignment` (RF11, spec 002) asigna a un **departamento**, no a un técnico individual, así que no existe el concepto de "técnico asignado a esta incidencia" para restringir sobre él.
 
 ## Transiciones permitidas
 
@@ -90,9 +93,3 @@ La tabla se crea con una migración Flyway nueva, `V<yyyyMMddHHmm>__lifecycle_cr
 - **P2 (incidents):** `lifecycle` cambia el estado con `IncidentService.changeStatus(incidentId, target)`, que comprueba la transición (`IncidentStatus.canTransitionTo`) y devuelve `IncidentStatusTransition(fromStatus, incident)`. Lanza `IncidentNotFoundException` o `InvalidStatusTransitionException` (`INVALID_STATUS_TRANSITION`, 409 cuando exista el manejador de P1). `lifecycle` no modifica `Incident` ni usa su repositorio, y "solicitar información" no llama a `changeStatus` (spec `incidents/002`).
 - **P1 (identity):** ninguno todavía. `actor_id` es un `Long` suelto hasta que exista `User`; cuando exista, se añadirá la relación en una spec posterior (no se bloquea esta).
 - **P4 (search):** ninguno directo; podrá filtrar incidencias por estado usando el campo ya existente en `Incident`.
-
-## Preguntas abiertas
-
-- ¿Se automatiza el cierre por plazo en la v1, o se deja fuera como aquí se propone? Si se automatiza, hace falta decidir el plazo y quién lo dispara (`@Scheduled`, sin tecnología nueva, pero sí una pieza nueva de infraestructura).
-- ¿Quién puede ver el historial completo de `StatusChange` de una incidencia — solo quien la reportó, o cualquier ciudadano? RF18 (auditoría) no lo precisa.
-- `ASSIGNED → IN_PROGRESS` y `IN_PROGRESS → RESOLVED`: ¿solo el `TECHNICIAN` asignado, o cualquier `TECHNICIAN`? Depende de cómo quede `Assignment` (RF11), todavía sin spec.
