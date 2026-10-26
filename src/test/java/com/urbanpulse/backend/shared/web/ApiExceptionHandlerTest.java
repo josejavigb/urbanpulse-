@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.shared.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -23,11 +25,14 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
@@ -42,9 +47,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.server.ResponseStatusException;
 
 @WebMvcTest(ApiExceptionHandlerTest.ErrorTestController.class)
 @Import(ApiExceptionHandlerTest.ErrorTestController.class)
+@ExtendWith(OutputCaptureExtension.class)
 class ApiExceptionHandlerTest {
 
     @Autowired
@@ -142,6 +149,29 @@ class ApiExceptionHandlerTest {
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
     }
 
+    @Test
+    void unexpectedException_returns500WithoutInternalDetails(CapturedOutput output) throws Exception {
+        // when / then
+        mvc.perform(get("/test/errors/unexpected"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(jsonPath("$.detail").value("Error interno del servidor"))
+                .andExpect(content().string(not(containsString("dato-secreto"))))
+                .andExpect(content().string(not(containsString("IllegalStateException"))));
+
+        // then: la traza sí queda en el log
+        assertThat(output).contains("Error no previsto", "java.lang.IllegalStateException: dato-secreto");
+    }
+
+    @Test
+    void responseStatusException_keepsItsStatus() throws Exception {
+        // when / then: el manejador genérico no se come los errores que Spring ya sabe tratar
+        mvc.perform(get("/test/errors/response-status"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CONFLICT"));
+    }
+
     static Stream<Arguments> existingDomainExceptions() {
         return Stream.of(
                 Arguments.of(new IncidentNotFoundException(7L), 404, "INCIDENT_NOT_FOUND"),
@@ -206,6 +236,16 @@ class ApiExceptionHandlerTest {
 
         @GetMapping("/path/{id}")
         void path(@PathVariable Long id) {
+        }
+
+        @GetMapping("/unexpected")
+        void unexpected() {
+            throw new IllegalStateException("dato-secreto");
+        }
+
+        @GetMapping("/response-status")
+        void responseStatus() {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
 
         @GetMapping("/upload")

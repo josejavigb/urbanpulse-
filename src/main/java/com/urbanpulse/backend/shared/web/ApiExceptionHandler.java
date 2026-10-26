@@ -5,6 +5,8 @@ import java.net.URI;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -26,6 +28,8 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 @RestControllerAdvice
 class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
+    private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
+
     // Códigos de la spec para los errores de Spring MVC. Tabla explícita porque en Spring 7 el 413 y el 422
     // se llaman CONTENT_TOO_LARGE y UNPROCESSABLE_CONTENT; el resto usa el nombre de su estado HTTP.
     private static final Map<Integer, String> SPRING_CODES = Map.of(
@@ -42,6 +46,17 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
         problem.setProperty("code", ex.code());
         return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
+    }
+
+    // Cualquier excepción no prevista: 500 sin mensaje, clase ni traza en el cuerpo; la traza va al log.
+    // Los errores que Spring ya sabe tratar (por ejemplo, ResponseStatusException) tienen un manejador más
+    // específico en ResponseEntityExceptionHandler, así que no llegan aquí.
+    @ExceptionHandler(Exception.class)
+    ResponseEntity<Object> handleUnexpectedException(Exception ex, WebRequest request) {
+        log.error("Error no previsto en {}", request.getDescription(false), ex);
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor");
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
 
     // Cuerpo que incumple Bean Validation: 422 en vez del 400 de Spring

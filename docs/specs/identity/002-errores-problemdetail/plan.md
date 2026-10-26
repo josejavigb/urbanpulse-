@@ -78,7 +78,7 @@ Ficheros nuevos de `shared` (P1):
   - Criterio 6: `ErrorTestController` lanza una `IllegalStateException` con un mensaje "secreto". La respuesta es 500 `INTERNAL_ERROR` y el cuerpo no contiene ni el mensaje ni el nombre de la clase. Con `OutputCaptureExtension` se comprueba que el log sí tiene la traza.
   - Además, una `ResponseStatusException(HttpStatus.CONFLICT)` sigue dando 409. Así se comprueba que el manejador genérico no se come los errores que Spring ya sabe tratar.
 - Verificar: `./mvnw -Dtest=ApiExceptionHandlerTest test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Filtro de `X-Request-ID`, MDC y `requestId` en el cuerpo
 
