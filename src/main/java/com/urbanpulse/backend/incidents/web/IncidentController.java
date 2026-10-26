@@ -2,6 +2,7 @@ package com.urbanpulse.backend.incidents.web;
 
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import jakarta.validation.Valid;
 import java.net.URI;
 import org.springframework.http.ResponseEntity;
@@ -27,7 +28,7 @@ public class IncidentController {
     public ResponseEntity<IncidentResponse> create(
             @Valid @RequestBody IncidentCreateRequest request) {
 
-        IncidentResponse response = incidentService.create(request);
+        IncidentResponse response = incidentService.create(toCommand(request));
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
                 .path("/{id}")
                 .buildAndExpand(response.id())
@@ -39,5 +40,16 @@ public class IncidentController {
     @GetMapping("/{id}")
     public IncidentResponse findById(@PathVariable Long id) {
         return incidentService.findById(id);
+    }
+
+    private ReportIncidentCommand toCommand(IncidentCreateRequest request) {
+        return new ReportIncidentCommand(
+                request.title(),
+                request.description(),
+                request.category(),
+                request.latitude(),
+                request.longitude(),
+                request.locationSource(),
+                request.accuracyMeters());
     }
 }

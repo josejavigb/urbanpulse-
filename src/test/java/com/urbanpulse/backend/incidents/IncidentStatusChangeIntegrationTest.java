@@ -1,7 +1,6 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
-import com.urbanpulse.backend.incidents.web.IncidentCreateRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,7 +24,8 @@ class IncidentStatusChangeIntegrationTest {
     void changeStatus_fromReportedToValidated_persistsNewStatus() {
         // given
         IncidentResponse created = service.create(
-                new IncidentCreateRequest("Farola apagada", "Calle Larios", null, 36.7196, -4.4214));
+                new ReportIncidentCommand(
+                        "Farola apagada", "Calle Larios", null, 36.7196, -4.4214, LocationSource.MAP, null));
 
         // when
         IncidentStatusTransition result = service.changeStatus(created.id(), IncidentStatus.VALIDATED);
@@ -44,7 +44,8 @@ class IncidentStatusChangeIntegrationTest {
     void changeStatus_withInvalidTransition_persistsNothing() {
         // given
         IncidentResponse created = service.create(
-                new IncidentCreateRequest("Farola apagada", "Calle Larios", null, 36.7196, -4.4214));
+                new ReportIncidentCommand(
+                        "Farola apagada", "Calle Larios", null, 36.7196, -4.4214, LocationSource.MAP, null));
 
         // when / then
         assertThatThrownBy(() -> service.changeStatus(created.id(), IncidentStatus.CLOSED))

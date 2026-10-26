@@ -15,6 +15,7 @@ import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.LocationSource;
 import java.time.Instant;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -34,7 +35,7 @@ class IncidentControllerTest {
 
     private static final String VALID_BODY = """
             {"title": "Farola rota", "description": "No funciona", "category": "lighting",
-             "latitude": 36.72, "longitude": -4.42}""";
+             "latitude": 36.72, "longitude": -4.42, "locationSource": "MAP"}""";
 
     @Autowired
     private MockMvc mvc;
@@ -84,11 +85,11 @@ class IncidentControllerTest {
     @ParameterizedTest
     @ValueSource(strings = {
             """
-            {"title": "Farola rota", "latitude": 91, "longitude": -4.42}""",
+            {"title": "Farola rota", "latitude": 91, "longitude": -4.42, "locationSource": "MAP"}""",
             """
-            {"title": "Farola rota", "latitude": 36.72, "longitude": -181}""",
+            {"title": "Farola rota", "latitude": 36.72, "longitude": -181, "locationSource": "MAP"}""",
             """
-            {"title": "Farola rota", "longitude": -4.42}"""
+            {"title": "Farola rota", "longitude": -4.42, "locationSource": "MAP"}"""
     })
     void create_withInvalidCoordinates_returns400WithoutCallingService(String body) throws Exception {
         // when / then
@@ -104,7 +105,7 @@ class IncidentControllerTest {
     @MethodSource("invalidTextFields")
     void create_withInvalidTexts_returns400WithoutCallingService(String textFields) throws Exception {
         // given
-        String body = "{" + textFields + ", \"latitude\": 36.72, \"longitude\": -4.42}";
+        String body = "{" + textFields + ", \"latitude\": 36.72, \"longitude\": -4.42, \"locationSource\": \"MAP\"}";
 
         // when / then
         mvc.perform(post("/api/v1/incidents")
@@ -123,6 +124,47 @@ class IncidentControllerTest {
                 "\"title\": \"Farola\", \"category\": \"" + "a".repeat(101) + "\"");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {
+            """
+            {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42, "locationSource": "GPS"}""",
+            """
+            {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42, "locationSource": "GPS",
+             "accuracyMeters": -1}""",
+            """
+            {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42, "locationSource": "MAP",
+             "accuracyMeters": 12.5}""",
+            """
+            {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42, "locationSource": "MANUAL",
+             "accuracyMeters": 12.5}"""
+    })
+    void create_withInconsistentAccuracy_returns400WithoutCallingService(String body) throws Exception {
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(incidentService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            """
+            {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42}""",
+            """
+            {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42, "locationSource": "SATELLITE"}"""
+    })
+    void create_withMissingOrUnknownLocationSource_returns400WithoutCallingService(String body) throws Exception {
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(incidentService);
+    }
+
     @Test
     void create_onLegacyPath_returns404() throws Exception {
         // when / then
@@ -133,7 +175,7 @@ class IncidentControllerTest {
     }
 
     private static IncidentResponse response() {
-        return new IncidentResponse(42L, "Farola rota", "No funciona", "lighting",
-                36.72, -4.42, null, IncidentStatus.REPORTED, null, NOW, NOW);
+        return new IncidentResponse(42L, 1L, "Farola rota", "No funciona", "lighting",
+                36.72, -4.42, LocationSource.MAP, null, null, IncidentStatus.REPORTED, null, NOW, NOW);
     }
 }
