@@ -57,7 +57,8 @@ class AttachmentControllerTest {
     void upload_withoutFile_returns400() throws Exception {
         // when / then
         mvc.perform(multipart("/api/v1/incidents/42/attachments"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
 
         verifyNoInteractions(attachmentService);
     }
@@ -77,10 +78,12 @@ class AttachmentControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"pageSize=0", "pageSize=101"})
-    void list_withInvalidParams_returns400WithoutCallingService(String query) throws Exception {
+    void list_withInvalidParams_returns422WithoutCallingService(String query) throws Exception {
         // when / then
         mvc.perform(get("/api/v1/incidents/42/attachments?" + query))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("pageSize"));
 
         verifyNoInteractions(attachmentService);
     }

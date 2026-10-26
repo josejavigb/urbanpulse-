@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,6 +84,7 @@ class IncidentControllerTest {
         // when / then
         mvc.perform(get("/api/v1/incidents/99"))
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"))
                 .andExpect(result -> assertThat(result.getResolvedException())
                         .isInstanceOf(IncidentNotFoundException.class));
     }
@@ -117,11 +119,25 @@ class IncidentControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"reporter=me&pageSize=0", "reporter=me&pageSize=101", "reporter=other", ""})
-    void findMine_withInvalidParams_returns400WithoutCallingService(String query) throws Exception {
+    @CsvSource({"reporter=me&pageSize=0, pageSize", "reporter=me&pageSize=101, pageSize", "reporter=other, reporter"})
+    void findMine_withInvalidParams_returns422WithoutCallingService(String query, String field) throws Exception {
         // when / then
         mvc.perform(get("/api/v1/incidents?" + query))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value(field));
+
+        verifyNoInteractions(incidentService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "reporter=me&pageSize=abc"})
+    void findMine_withMissingReporterOrWrongType_returns400WithoutCallingService(String query) throws Exception {
+        // when / then
+        mvc.perform(get("/api/v1/incidents?" + query))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
 
         verifyNoInteractions(incidentService);
     }
@@ -133,7 +149,8 @@ class IncidentControllerTest {
 
         // when / then
         mvc.perform(get("/api/v1/incidents?reporter=me&pageToken=bad"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PAGE_TOKEN"));
     }
 
     @ParameterizedTest
@@ -145,19 +162,20 @@ class IncidentControllerTest {
             """
             {"title": "Farola rota", "longitude": -4.42, "locationSource": "MAP"}"""
     })
-    void create_withInvalidCoordinates_returns400WithoutCallingService(String body) throws Exception {
+    void create_withInvalidCoordinates_returns422WithoutCallingService(String body) throws Exception {
         // when / then
         mvc.perform(post("/api/v1/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         verifyNoInteractions(incidentService);
     }
 
     @ParameterizedTest
     @MethodSource("invalidTextFields")
-    void create_withInvalidTexts_returns400WithoutCallingService(String textFields) throws Exception {
+    void create_withInvalidTexts_returns422WithoutCallingService(String textFields) throws Exception {
         // given
         String body = "{" + textFields + ", \"latitude\": 36.72, \"longitude\": -4.42, \"locationSource\": \"MAP\"}";
 
@@ -165,7 +183,8 @@ class IncidentControllerTest {
         mvc.perform(post("/api/v1/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         verifyNoInteractions(incidentService);
     }
@@ -192,29 +211,41 @@ class IncidentControllerTest {
             {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42, "locationSource": "MANUAL",
              "accuracyMeters": 12.5}"""
     })
-    void create_withInconsistentAccuracy_returns400WithoutCallingService(String body) throws Exception {
+    void create_withInconsistentAccuracy_returns422WithoutCallingService(String body) throws Exception {
         // when / then
         mvc.perform(post("/api/v1/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
         verifyNoInteractions(incidentService);
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {
-            """
-            {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42}""",
-            """
-            {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42, "locationSource": "SATELLITE"}"""
-    })
-    void create_withMissingOrUnknownLocationSource_returns400WithoutCallingService(String body) throws Exception {
+    @Test
+    void create_withMissingLocationSource_returns422WithoutCallingService() throws Exception {
         // when / then
         mvc.perform(post("/api/v1/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(body))
-                .andExpect(status().isBadRequest());
+                        .content("""
+                                {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42}"""))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("locationSource"));
+
+        verifyNoInteractions(incidentService);
+    }
+
+    @Test
+    void create_withUnknownLocationSource_returns400WithoutCallingService() throws Exception {
+        // when / then: un valor que no existe en el enum no se puede ni interpretar
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"title": "Farola rota", "latitude": 36.72, "longitude": -4.42,
+                                 "locationSource": "SATELLITE"}"""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
 
         verifyNoInteractions(incidentService);
     }

@@ -23,6 +23,7 @@ Ya están disponibles: `ModularityTests` (fronteras entre módulos, en el CI), `
 ## Reglas
 
 - **Nombre:** `metodo_condicion_resultado` (`create_withoutTitle_returns422`). Estructura given / when / then.
+- **Errores:** comprueba el estado y el `code` del ProblemDetail (`jsonPath("$.code")`), no el texto. La validación es 422 `VALIDATION_ERROR`; 400 queda para `MALFORMED_REQUEST` (JSON roto, tipo incorrecto o parámetro obligatorio ausente) y para códigos de dominio como `INVALID_PAGE_TOKEN`.
 - **Un comportamiento por test**, con datos mínimos creados en el propio test o en una factoría del módulo de test.
 - **Sin `Thread.sleep`.** Para lo asíncrono, usa `Scenario` de Spring Modulith o Awaitility.
 - **Mocks solo en las fronteras** (APIs externas, reloj). No mockees lo que estás probando, ni el repositorio en un test de integración.
