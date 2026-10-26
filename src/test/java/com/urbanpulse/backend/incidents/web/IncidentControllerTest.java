@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -118,13 +119,14 @@ class IncidentControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"reporter=me&pageSize=0", "reporter=me&pageSize=101", "reporter=other"})
-    void findMine_withInvalidParams_returns422WithoutCallingService(String query) throws Exception {
+    @CsvSource({"reporter=me&pageSize=0, pageSize", "reporter=me&pageSize=101, pageSize", "reporter=other, reporter"})
+    void findMine_withInvalidParams_returns422WithoutCallingService(String query, String field) throws Exception {
         // when / then
         mvc.perform(get("/api/v1/incidents?" + query))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.errors.length()").value(1));
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value(field));
 
         verifyNoInteractions(incidentService);
     }

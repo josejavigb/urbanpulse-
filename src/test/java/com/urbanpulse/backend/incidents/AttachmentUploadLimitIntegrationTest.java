@@ -5,10 +5,8 @@ import static org.mockito.Mockito.when;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
-import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
@@ -63,15 +61,15 @@ class AttachmentUploadLimitIntegrationTest {
         byte[] body = oversizedMultipartBody();
 
         // when: si Tomcat corta la conexion, la escritura o la lectura lanzan IOException y el test falla
-        String statusLine = postWholeBodyThenReadStatus("/api/v1/incidents/" + incidentId + "/attachments", body);
+        String response = postWholeBodyThenReadResponse("/api/v1/incidents/" + incidentId + "/attachments", body);
 
         // then
-        assertThat(statusLine).startsWith("HTTP/1.1 413");
+        assertThat(response).startsWith("HTTP/1.1 413").contains("\"code\":\"PAYLOAD_TOO_LARGE\"");
         assertThat(countRows()).isEqualTo(rowsBefore);
         assertThat(filesInStorage()).isEqualTo(filesBefore);
     }
 
-    private String postWholeBodyThenReadStatus(String path, byte[] body) throws IOException {
+    private String postWholeBodyThenReadResponse(String path, byte[] body) throws IOException {
         try (Socket socket = new Socket("localhost", port)) {
             OutputStream out = socket.getOutputStream();
             String headers = "POST " + path + " HTTP/1.1\r\n"
@@ -82,8 +80,8 @@ class AttachmentUploadLimitIntegrationTest {
             out.write(headers.getBytes(StandardCharsets.US_ASCII));
             out.write(body);
             out.flush();
-            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
-            return in.readLine();
+            // Connection: close, así que el servidor cierra al terminar y se puede leer la respuesta entera
+            return new String(socket.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         }
     }
 

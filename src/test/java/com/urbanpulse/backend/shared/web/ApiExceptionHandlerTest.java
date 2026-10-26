@@ -39,6 +39,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -191,6 +192,15 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    void springServerError_returns500AndLogsTrace(CapturedOutput output) throws Exception {
+        // when / then: un 5xx que trata Spring (no pasa por el manejador genérico) también queda en el log
+        mvc.perform(get("/test/errors/not-writable"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+        assertThat(output).contains("Error no previsto", "HttpMessageNotWritableException: no-se-puede-escribir");
+    }
+
+    @Test
     void responseStatusException_keepsItsStatus() throws Exception {
         // when / then: el manejador genérico no se come los errores que Spring ya sabe tratar
         mvc.perform(get("/test/errors/response-status"))
@@ -267,6 +277,11 @@ class ApiExceptionHandlerTest {
         @GetMapping("/unexpected")
         void unexpected() {
             throw new IllegalStateException("dato-secreto");
+        }
+
+        @GetMapping("/not-writable")
+        void notWritable() {
+            throw new HttpMessageNotWritableException("no-se-puede-escribir");
         }
 
         @GetMapping("/response-status")

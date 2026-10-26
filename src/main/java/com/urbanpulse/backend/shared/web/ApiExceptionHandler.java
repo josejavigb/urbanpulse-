@@ -49,12 +49,11 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
     }
 
-    // Cualquier excepción no prevista: 500 sin mensaje, clase ni traza en el cuerpo; la traza va al log.
-    // Los errores que Spring ya sabe tratar (por ejemplo, ResponseStatusException) tienen un manejador más
-    // específico en ResponseEntityExceptionHandler, así que no llegan aquí.
+    // Cualquier excepción no prevista: 500 sin mensaje, clase ni traza en el cuerpo (la traza va al log en
+    // handleExceptionInternal). Los errores que Spring ya sabe tratar (por ejemplo, ResponseStatusException)
+    // tienen un manejador más específico en ResponseEntityExceptionHandler, así que no llegan aquí.
     @ExceptionHandler(Exception.class)
     ResponseEntity<Object> handleUnexpectedException(Exception ex, WebRequest request) {
-        log.error("Error no previsto en {}", request.getDescription(false), ex);
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor");
         return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
@@ -100,6 +99,10 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
             Exception ex, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
+        // Todo 5xx deja su traza en el log, también los que genera Spring (por ejemplo, un cuerpo que no se puede escribir)
+        if (statusCode.is5xxServerError()) {
+            log.error("Error no previsto en {}", request.getDescription(false), ex);
+        }
         ResponseEntity<Object> response = super.handleExceptionInternal(ex, body, headers, statusCode, request);
         if (response != null && response.getBody() instanceof ProblemDetail problem) {
             complete(problem, request);
