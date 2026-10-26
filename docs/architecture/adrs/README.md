@@ -16,9 +16,10 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0006](0006-calculo-geoespacial-en-la-aplicacion.md) | Haversine y punto-en-polígono en Java (sin PostGIS en v1) | proposed | P4, P5 |
 | [0007](0007-autenticacion-jwt-con-spring-security.md) | JWT con Spring Security. **Sustituiría el JWT manual de 0001** | proposed | P1 (y permisos en todos) |
 | [0008](0008-convenciones-api-rest-y-contrato-openapi.md) | Convenciones REST + snapshot OpenAPI | accepted | Backend y frontend |
-| [0009](0009-frontend-spa-react-typescript-movil.md) | SPA mobile-first React + TS (PWA) | accepted | Frontend |
+| [0009](0009-frontend-spa-react-typescript-movil.md) | Cliente móvil React Native | superseded by 0012 | Frontend |
 | [0010](0010-almacenamiento-de-adjuntos-tras-un-puerto.md) | Adjuntos en disco detrás de un puerto (S3 después) | proposed | P2 |
 | [0011](0011-estrategia-de-pruebas-y-ci.md) | Pirámide de pruebas + CI obligatoria | accepted | Todos |
+| [0012](0012-frontend-web-react-typescript-con-leaflet.md) | Cliente web React + TS mobile-first con mapas Leaflet. **Sustituye a 0009 y a la parte de cliente de 0011** | accepted | Frontend |
 
 **Pendiente de decidir en equipo:** 0003, 0005 y 0007 contradicen partes de 0001, que está aceptado. Mientras no se acepten, manda 0001 (así lo indica `AGENTS.md` a las IAs). El resto de propuestas no chocan con 0001.
 

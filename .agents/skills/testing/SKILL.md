@@ -18,7 +18,7 @@ Ya están disponibles: `ModularityTests` (fronteras entre módulos, en el CI), `
 | Persistencia, consultas o eventos del bloque | `@SpringBootTest` + Testcontainers (`postgres:16`, sin H2; ADR-0005); `@ApplicationModuleTest` (ADR-0003) |
 | Un bug | Test que lo reproduce, **antes** del arreglo, con `@Tag("regression")` |
 | El contrato de la API | Regenerar `docs/api/openapi.json` con `OpenApiContractTest` |
-| Una pantalla del frontend | Jest + React Native Testing Library, con la API, la geolocalización y la cámara simuladas (MSW: `[PENDIENTE]`) |
+| Una pantalla del frontend | Vitest + Testing Library, con la API simulada con MSW y la geolocalización simulada (ADR-0012) |
 
 ## Reglas
 
@@ -38,7 +38,7 @@ Ya están disponibles: `ModularityTests` (fronteras entre módulos, en el CI), `
 ./mvnw -Dtest='IncidentStatusTest#canTransitionTo*' test  # un método
 ./mvnw -Dgroups=regression test                       # solo regresión (@Tag)
 ./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test   # regenerar el contrato (cambio intencionado)
-cd frontend && npm test                            # frontend (cuando exista)
+cd frontend && npm run lint && npm run build   # frontend (npm test cuando se configure Vitest)
 ```
 
 Los tests de integración necesitan Docker en marcha (Testcontainers).
