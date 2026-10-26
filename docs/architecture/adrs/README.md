@@ -19,7 +19,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0009](0009-frontend-spa-react-typescript-movil.md) | Cliente móvil React Native | superseded by 0012 | Frontend |
 | [0010](0010-almacenamiento-de-adjuntos-tras-un-puerto.md) | Adjuntos en disco detrás de un puerto (S3 después) | proposed | P2 |
 | [0011](0011-estrategia-de-pruebas-y-ci.md) | Pirámide de pruebas + CI obligatoria | accepted | Todos |
-| [0012](0012-frontend-web-react-typescript-con-leaflet.md) | Cliente web React + TS mobile-first con mapas Leaflet. **Sustituye a 0009 y a la parte de cliente de 0011** | proposed | Frontend |
+| [0012](0012-frontend-web-react-typescript-con-leaflet.md) | Cliente web React + TS mobile-first con mapas Leaflet. **Sustituye a 0009 y a la parte de cliente de 0011** | accepted | Frontend |
 
 **Pendiente de decidir en equipo:** 0003, 0005 y 0007 contradicen partes de 0001, que está aceptado. Mientras no se acepten, manda 0001 (así lo indica `AGENTS.md` a las IAs). El resto de propuestas no chocan con 0001.
 
