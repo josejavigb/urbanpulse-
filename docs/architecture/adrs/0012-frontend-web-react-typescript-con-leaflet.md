@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-10-25
+status: accepted
+date: 2026-10-26
 ---
 
 # ADR-0012: Cliente web React + TypeScript adaptado a móvil, con mapas Leaflet
