@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- P5: catálogos municipales WGS84 de áreas y activos, con importación transaccional y trazabilidad de fuentes (RF21–RF23).
+
 - P5: prefiltro geográfico conservador y pertenencia a polígonos territoriales con huecos (RF21, RF22).
 
 - Utilidades geográficas de P5: validación de coordenadas WGS84 y cálculo de distancias Haversine en metros (RF22, ADR-0006).
