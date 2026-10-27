@@ -57,7 +57,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
   - En `DatabaseMigrationTest`, `roleCheckConstraint_afterMigrations_allowsEveryRole`: la `CHECK` contiene todos los valores de `Role`, igual que ya se hace con `IncidentStatus`. Como `ddl-auto: validate` no comprueba las `CHECK`, se comprueba aquí.
   - La aplicación arranca con `validate`, así que la entidad coincide con la migración.
 - Verificar: `./mvnw -Dtest='UserRepositoryIntegrationTest,DatabaseMigrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Emitir y validar el token, y no arrancar sin `JWT_SECRET`
 
