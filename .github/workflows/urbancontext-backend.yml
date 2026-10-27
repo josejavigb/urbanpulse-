@@ -9,6 +9,7 @@ on:
       - 'src/main/resources/db/migration/*__urbancontext_*.sql'
       - 'src/main/resources/urbancontext-*.properties'
       - 'pom.xml'
+      - 'docs/specs/urbancontext/009-connected-context/openapi.json'
       - '.github/workflows/urbancontext-backend.yml'
   workflow_dispatch:
 permissions:
