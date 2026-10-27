@@ -28,7 +28,7 @@ com.urbanpulse.backend.<modulo>/        identity | incidents | lifecycle | searc
 2. **Controlador fino:** valida (`@Valid`), llama al service y devuelve un DTO. Sin lógica de negocio.
 3. **La lógica va en el dominio**, testeable sin Spring siempre que se pueda. Por ejemplo, las transiciones de estado son un método del enum, no un `if` en el controlador.
 4. `@Transactional` va en el service, nunca en el controlador.
-5. **Errores:** lanza excepciones de dominio con un código (`IncidentNotFoundException`, `InvalidStatusTransitionException`). El `@RestControllerAdvice` (de P1, en `shared`) las traduce a ProblemDetail. No construyas respuestas de error a mano.
+5. **Errores:** lanza excepciones de dominio que extienden `shared.DomainException` con su estado HTTP, un `code` en `MAYUSCULAS_SNAKE` y el mensaje (`IncidentNotFoundException`, `InvalidStatusTransitionException`). El manejador de P1 (`shared.web.ApiExceptionHandler`) las traduce a ProblemDetail. No uses `@ResponseStatus` ni construyas respuestas de error a mano. La validación (`@Valid` y restricciones en los parámetros) ya responde 422 `VALIDATION_ERROR` sin hacer nada más.
 6. **Tipos:** instantes con `Instant` (UTC); distancias en metros con sufijo (`distanceMeters`). Nunca `double` para cantidades que necesiten precisión exacta.
 7. **Geo:** una sola implementación compartida (ADR-0006).
 8. **Permisos:** cada endpoint protegido comprueba el rol con el mecanismo de ADR-0001 (JWT manual con `jjwt`). **[si 0007]** `@PreAuthorize("hasRole('…')")`.

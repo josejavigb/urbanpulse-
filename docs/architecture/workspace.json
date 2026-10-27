@@ -1,9 +1,95 @@
 {
   "configuration" : { },
   "description" : "Plataforma de gestión inteligente de incidencias urbanas (Málaga).",
-  "documentation" : { },
+  "documentation" : {
+    "decisions" : [ {
+      "content" : "\n>Nota: algunas decisiones de este ADR han sido sustituidas:\n> - organización del código -> ADR-0003\n> - gestión del esquema de base de datos -> ADR-0005\n> - autenticación/autorización -> ADR-0007\n<!-- Movido desde docs/adrs/001-arquitectura-base.md para que Structurizr lo importe (ADR-0002).\n     Contenido original sin cambios; solo se añade la cabecera YAML. -->\n\n# ADR-001: Arquitectura base y stack tecnológico de UrbanPulse\n\n**Estado**: Aceptada (2 de octubre de 2026)\n\n## Contexto\n\nUrbanPulse es la plataforma cloud de gestión de incidencias urbanas del proyecto de la asignatura Desarrollo Software en Plataforma en la Nube (UMA). El enunciado del proyecto fija explícitamente el punto de partida: *\"Partiremos de un monolito sencillo con tecnologías como Spring Boot y PostgreSQL...\"* — no es una elección libre del equipo, es un requisito del enunciado.\n\nSobre esa base fija hay que decidir cómo se organiza el código, cómo se persiste localmente durante el desarrollo, y qué nivel de seguridad se implementa en esta primera fase, de forma que los 5 bloques del reparto (identidad, incidencia core, ciclo de vida, búsqueda/estadísticas, contexto urbano) puedan trabajar en paralelo sin pisarse.\n\n## Opciones consideradas\n\n1. **Organización del código por capas** (`controller/`, `service/`, `repository/`, `dto/`, `model/`...) vs. **por dominio/feature** (una carpeta por entidad, con sus propias capas dentro).\n2. **Seguridad**: framework completo `spring-boot-starter-security` con JWT vs. una solución mínima manual (`spring-security-crypto` para hash de contraseñas + JWT hecho a mano con `jjwt`).\n3. **Base de datos local**: PostgreSQL compartido en la nube desde el inicio vs. PostgreSQL local por desarrollador vía Docker.\n4. **Gestión del esquema de BD**: migraciones versionadas (Flyway/Liquibase) desde el principio vs. `ddl-auto: update` de Hibernate mientras el modelo está en fase de diseño.\n\n## Decisión\n\n- **Monolito Spring Boot + PostgreSQL**, tal como fija el enunciado. Nada de microservicios salvo que un problema real lo justifique más adelante, y en ese caso se documentará en un nuevo ADR.\n- **Organización por capas**, no por dominio. Es la estructura que se ve en clase y la que el equipo reconoce mejor para repartir el trabajo sin ambigüedad sobre dónde va cada cosa.\n- **Seguridad mínima en esta fase**: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security. Es suficiente para los RF actuales de identidad y roles, y evita la curva de configuración del framework completo mientras el equipo aún está montando la base.\n- **PostgreSQL local vía `docker-compose.yml`**: cada desarrollador levanta su propia base de datos en local. No hay una instancia compartida en la nube en esta fase — simplifica el desarrollo individual y evita que un fallo de red bloquee a todo el equipo.\n- **`ddl-auto: update`** mientras el modelo de datos está en construcción activa por los 5 bloques a la vez.\n\n## Consecuencias\n\n### Ventajas\n- Arranque rápido: cualquiera clona el repo, levanta Docker y tiene la base de datos lista en minutos.\n- La organización por capas es la que el equipo ya entiende, reduce fricción al repartir el trabajo por bloques funcionales en vez de por capa.\n- La seguridad mínima cubre lo que piden los RF actuales sin sobre-ingeniería en una fase donde el foco es tener el dominio funcionando.\n\n### Desventajas / concesiones aceptadas\n- La seguridad manual con `jjwt` no escala bien si la gestión de permisos se complica (roles más finos, expiración/refresh de tokens, revocación). Migrar a `spring-boot-starter-security` es la vía prevista si eso ocurre — requerirá su propio ADR.\n- `ddl-auto: update` no es seguro para producción ni rastrea el histórico de cambios del esquema; si el proyecto avanza más allá de esta fase de desarrollo, habrá que migrar a Flyway o Liquibase.\n- Sin base de datos compartida, cada desarrollador puede tener datos de prueba distintos; para la demo conjunta habrá que acordar un dataset de ejemplo común.\n",
+      "date" : "2026-10-02T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "1",
+      "status" : "accepted",
+      "title" : "ADR-001: Arquitectura base y stack tecnológico de UrbanPulse"
+    }, {
+      "content" : "\n# Guardar los adjuntos en el sistema de ficheros detrás de un puerto de almacenamiento\n\n## Contexto\n\n- RF05: las incidencias llevan evidencias (fotos y vídeos), y el enunciado exige guardarlas fuera de la base de datos relacional.\n- Más adelante desplegaremos en AWS, donde lo natural es S3 y donde varias instancias de la API no comparten disco.\n- La entidad `Attachment` es de P2 (`incidents`).\n\n## Opciones consideradas\n\n1. Guardar el binario en PostgreSQL (`bytea`).\n2. Sistema de ficheros local (volumen Docker) detrás de una interfaz propia.\n3. S3 desde ya (o MinIO en local).\n\n## Decisión\n\nOpción 2.\n\n- En `incidents` se define la interfaz `AttachmentStorage` (`store`, `load`, `delete`). La v1 la implementa `LocalFileSystemAttachmentStorage`, con la ruta configurable en `urbanpulse.storage.path`, montada como volumen en docker-compose.\n- En la base de datos solo se guardan metadatos: `id`, `incidentId`, `storageKey`, `contentType`, `sizeBytes`, `sha256`, `createdAt`.\n- Validación al subir:\n  - Tipos permitidos (`image/jpeg`, `image/png`, `video/mp4`).\n  - Tamaño máximo configurable (`spring.servlet.multipart.max-file-size`).\n  - El nombre en disco se genera (UUID). **Nunca se usa el nombre que envía el usuario**, para evitar path traversal.\n- La descarga pasa por un endpoint que comprueba los permisos. No se exponen URLs directas al disco.\n\n## Consecuencias\n\n- (+) Pasar a S3 es escribir otra implementación de la interfaz y cambiar la configuración, sin tocar el dominio.\n- (+) La base de datos se mantiene ligera.\n- (−) El volumen de ficheros se respalda aparte de la base de datos.\n- (−) Con varias instancias, el disco local no sirve. Por eso existe el puerto.\n\n## Verificación\n\nTests de `incidents`:\n\n- Subida válida.\n- Tipo no permitido (422).\n- Tamaño excedido.\n- Un nombre de fichero malicioso (`../../etc/passwd`) no sale del directorio de almacenamiento.\n",
+      "date" : "2026-10-03T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "10",
+      "status" : "proposed",
+      "title" : "Guardar los adjuntos en el sistema de ficheros detrás de un puerto de almacenamiento"
+    }, {
+      "content" : "\n# ADR-0011: Estrategia de pruebas e integración continua\n\n## Contexto\n\nUrbanPulse será desarrollado por varios miembros del equipo en paralelo.\n\nEl sistema incluye:\n- un backend basado en Spring Boot;\n- una base de datos PostgreSQL;\n- un cliente móvil desarrollado con React Native;\n- integración con servicios y fuentes externas.\n\nEl trabajo colaborativo y la incorporación progresiva de nuevas funcionalidades hacen necesario disponer de una estrategia mínima de pruebas e integración continua que permita detectar errores antes de integrar cambios en las ramas principales.\n\nLa estrategia debe ser suficientemente sencilla para una primera versión del proyecto y poder ampliarse posteriormente si aparecen nuevas necesidades.\n\n## Opciones consideradas\n\n### 1. Realizar únicamente pruebas manuales\n\nVentajas:\n- menor esfuerzo inicial;\n- no requiere configuración adicional.\n\nInconvenientes:\n- mayor riesgo de introducir regresiones;\n- difícil repetibilidad;\n- peor adaptación al trabajo de varios desarrolladores;\n- mayor probabilidad de detectar errores tarde.\n\n### 2. Automatizar todas las capas desde el inicio\n\nIncluiría pruebas unitarias, integración, E2E, cobertura obligatoria, análisis estático y pruebas completas de frontend y backend.\n\nVentajas:\n- alta capacidad de detección de errores;\n- mayor confianza en los cambios.\n\nInconvenientes:\n- elevada complejidad inicial;\n- mayor tiempo de configuración y mantenimiento;\n- puede desviar esfuerzo del desarrollo funcional durante las primeras iteraciones.\n\n### 3. Estrategia incremental de pruebas automatizadas\n\nComenzar con pruebas unitarias y de integración básicas en backend y frontend, ejecutadas automáticamente mediante integración continua.\n\nLas pruebas más complejas se incorporarán cuando el sistema lo requiera.\n\n## Decisión\n\nSe adopta una estrategia incremental de pruebas automatizadas.\n\nCada módulo deberá incluir pruebas acordes a su responsabilidad y complejidad.\n\nLa integración continua se realizará mediante GitHub Actions.\n\n## Backend\n\nPara el backend Spring Boot se utilizarán inicialmente:\n\n- JUnit para pruebas unitarias;\n- Mockito para simular dependencias cuando sea necesario;\n- AssertJ para facilitar las aserciones;\n- MockMvc para probar controladores y endpoints REST.\n\nCuando una funcionalidad dependa de PostgreSQL o de comportamiento específico de la base de datos, se podrán utilizar pruebas de integración con Testcontainers.\n\nNo será obligatorio utilizar Testcontainers en todas las pruebas desde la primera versión.\n\n## Cliente móvil\n\nPara el cliente desarrollado con React Native se utilizarán inicialmente:\n\n- Jest para pruebas unitarias;\n- React Native Testing Library para pruebas de componentes;\n- mocks para servicios externos, geolocalización, cámara u otras APIs del dispositivo cuando sea necesario.\n\nSe priorizarán las pruebas de lógica y de componentes críticos.\n\n## Pruebas E2E\n\nLas pruebas end-to-end móviles no serán obligatorias en la primera versión.\n\nPodrán incorporarse posteriormente si existen flujos suficientemente estables y críticos que justifiquen su coste de mantenimiento.\n\nEjemplos de flujos candidatos:\n\n- inicio de sesión;\n- registro de una incidencia;\n- consulta del estado de una incidencia;\n- validación y cambio de estado por parte del personal municipal.\n\nLa herramienta E2E concreta se decidirá mediante una nueva decisión arquitectónica si resulta necesario.\n\n## Pruebas de integración\n\nSe realizarán pruebas de integración especialmente en funcionalidades que involucren:\n\n- persistencia en PostgreSQL;\n- cambios del ciclo de vida de las incidencias;\n- autenticación y autorización;\n- integración con fuentes externas;\n- almacenamiento de adjuntos.\n\nLas integraciones con servicios externos deberán poder sustituirse por mocks o dobles de prueba para evitar que la indisponibilidad de una fuente externa bloquee la ejecución de la suite.\n\n## Integración continua\n\nGitHub Actions ejecutará automáticamente las comprobaciones principales en cada push o pull request.\n\n### Backend\n\nInicialmente se ejecutará:\n\n```bash\nmvn test\n```\n\nEn la práctica, el workflow `.github/workflows/ci.yml` ejecuta `./mvnw -B verify`, que incluye `mvn test` y además empaqueta el `.jar`. Los tests de integración con Testcontainers funcionan sin configuración adicional, porque los runners de GitHub traen Docker.\n\n### Cuándo se ejecuta\n\n- En cada pull request contra `develop` o `main`.\n- En cada push a `develop` o `main`.\n- A mano, desde la pestaña Actions (`workflow_dispatch`).\n\n### Qué comprueba\n\n- Que el backend compila y que todos los tests pasan.\n- Que `.claude/` está sincronizado con `.agents/` (ver `.agents/README.md`).\n\nAdemás, publica el informe de tests en el PR y guarda los informes como artefacto, también cuando algo falla.\n\n### Integración en las ramas\n\nEl check `build` es obligatorio para integrar en `develop` y en `main`, junto con una revisión aprobada. Se configura en la protección de ramas de GitHub.\n\n### Entrega continua\n\nCada push a `main` guarda el `.jar` como artefacto descargable durante 30 días. No hay despliegue automático: se añadirá con un ADR propio cuando se decida el entorno (por ejemplo, AWS).\n\n### Cliente móvil\n\nCuando exista `frontend/`, se añadirá al workflow un job que ejecute sus tests con Jest.\n",
+      "date" : "2026-10-09T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "11",
+      "status" : "accepted",
+      "title" : "ADR-0011: Estrategia de pruebas e integración continua"
+    }, {
+      "content" : "\n# ADR-0012: Cliente web React + TypeScript adaptado a móvil, con mapas Leaflet\n\n## Contexto\n\n- ADR-0009 eligió React Native para el cliente móvil, con `react-native-maps`.\n- El profesor ha indicado que la primera versión se haga como **aplicación web** con mapas **Leaflet**, y que en el móvil basta con poder indicar las coordenadas de la incidencia (marcándolas en el mapa o escribiéndolas). No hace falta una aplicación nativa.\n- El repositorio ya tiene un cliente web en `frontend/` (React 19 + TypeScript + Vite, PR #16).\n- Con esto, **RF08 (mapa) vuelve al alcance de la v1**. RF08 es del módulo `search` (P4) según ADR-0003.\n- Requisitos del cliente que no cambian: registrar incidencias (RF03), indicar su localización (RF04), adjuntar evidencias (RF05) y consultar sus incidencias (RF06).\n- Principio del enunciado: la solución más sencilla que cumpla los atributos de calidad medidos.\n\n## Opciones consideradas\n\n1. Mantener React Native (ADR-0009).\n2. Aplicación web React + TypeScript adaptada a móvil, con Leaflet para los mapas.\n3. Aplicación web con otra biblioteca de mapas (MapLibre GL, Google Maps).\n\n## Decisión\n\nOpción 2. Sustituye a ADR-0009.\n\n- **Cliente:** aplicación web en `frontend/` con React + TypeScript y Vite. Diseño mobile-first: se usa desde el navegador del móvil y del ordenador.\n- **Mapas:** Leaflet, mediante `react-leaflet` (versión compatible con React 19). Teselas de OpenStreetMap con su atribución obligatoria. El mapa sirve para mostrar incidencias (RF08) y para elegir la posición de una nueva.\n- **Localización:** la persona indica la posición marcándola en el mapa o escribiendo las coordenadas. Si el navegador da la posición del GPS (`navigator.geolocation`), se ofrece como punto de partida y se envía su precisión (`accuracyMeters`). El backend registra de dónde viene la posición (`GPS`, `MAP` o `MANUAL`).\n- **Evidencias:** `<input type=\"file\" accept=\"image/*,video/mp4\">` (en el móvil abre la cámara o la galería).\n- **API:** tipos TypeScript generados desde `docs/api/openapi.json` con `openapi-typescript` (ADR-0008). Errores tratados según el `code` del ProblemDetail, nunca según el texto.\n- **Desarrollo local:** el servidor de Vite reenvía `/api` al backend (`server.proxy` en `vite.config.ts`), así que no hace falta CORS en desarrollo. La configuración de producción se decide con el despliegue.\n- **Pruebas del cliente:** Vitest + Testing Library, con la API simulada (MSW). Sustituye a la mención de Jest de ADR-0011 para el frontend. E2E opcional.\n- **Lógica geoespacial:** sigue en el backend (ADR-0006). El cliente solo pinta y envía coordenadas.\n\n## Consecuencias\n\n- (+) Una sola base de código para móvil y ordenador, sin emuladores ni tiendas de aplicaciones.\n- (+) Leaflet es ligero, gratuito y sin clave de API.\n- (+) Aprovecha el cliente que ya existe en `frontend/`.\n- (−) Menos integración con el dispositivo que una app nativa (cámara y GPS dependen del navegador; el GPS exige HTTPS fuera de `localhost`).\n- (−) Las teselas públicas de OpenStreetMap tienen una política de uso: valen para la v1 y las demos, no para tráfico real. Si se despliega con usuarios reales, se revisa (proveedor de teselas propio o del Ayuntamiento).\n- Hay que alinear los documentos que dependían de ADR-0009: `AGENTS.md`, las skills `frontend-feature` y `testing`, `workspace.dsl` y el índice de ADR.\n\n## Verificación\n\n- La aplicación arranca con `npm run dev` y se ve correctamente en una pantalla de móvil (360 px de ancho) y de ordenador.\n- Se puede elegir la posición de una incidencia en un mapa Leaflet centrado en Málaga, o escribir sus coordenadas.\n- Registra una incidencia contra la API (`POST /api/v1/incidents`) a través del proxy de Vite.\n- Hay al menos un test de componente con Vitest + Testing Library en el CI.\n",
+      "date" : "2026-10-26T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "12",
+      "status" : "accepted",
+      "title" : "ADR-0012: Cliente web React + TypeScript adaptado a móvil, con mapas Leaflet"
+    }, {
+      "content" : "\n# Documentar la arquitectura como código: C4 en Structurizr y ADR en Markdown\n\n## Contexto\n\n- El enunciado exige que cada cambio relevante actualice el modelo C4, un ADR y las pruebas.\n- Somos 5 personas y trabajamos con 3 asistentes de IA (Claude, ChatGPT/Codex, Gemini). Un diagrama dibujado a mano en draw.io se desincroniza enseguida del código y entre niveles: el nivel 1 y el nivel 2 del C4 inicial ya no coincidían en los actores.\n- Los apuntes de la asignatura proponen guardar `workspace.dsl` y los ADR en `docs/` dentro del repositorio.\n\n## Opciones consideradas\n\n1. Un fichero draw.io por diagrama y los ADR en un documento compartido (Drive/Word).\n2. Structurizr DSL (un modelo, varias vistas) y los ADR en Markdown dentro del repositorio.\n3. PlantUML C4 o Mermaid, con un fichero por diagrama.\n\n## Decisión\n\nOpción 2.\n\n- `docs/architecture/workspace.dsl` es la **única fuente** del modelo C4. Los diagramas se generan; no se dibujan.\n- Los ADR viven en `docs/architecture/adrs/`, en formato MADR: cabecera YAML con `status` y `date`, y título `# ...`. Structurizr los importa con `!adrs adrs madr` y los muestra en la pestaña *Decisions*.\n- Nombre de fichero: `NNNN-verbo-en-infinitivo-o-tema.md` (4 dígitos, minúsculas, guiones).\n- Estados: `proposed`, después `accepted` (tras revisión en un PR aprobado por al menos 2 personas), y por último `deprecated` o `superseded`.\n- **Un ADR aceptado no se reescribe.** Si la decisión cambia, se crea uno nuevo que lo sustituye, y en el antiguo solo se actualiza `status` (por ejemplo, `superseded by 0012`).\n- El draw.io inicial (`urbanpulse-c4-inicial.drawio`) queda como histórico y no se mantiene.\n- La carpeta `docs/adrs/` se integra aquí. ADR-0001 conserva su número y su contenido, y solo gana la cabecera YAML. Tiene que estar dentro de `docs/architecture/`, porque es la carpeta que se monta en el contenedor de Structurizr.\n\n## Consecuencias\n\n- (+) Los diagramas son coherentes entre niveles: las relaciones del contexto se deducen de las de contenedores.\n- (+) Los cambios de arquitectura se revisan en el PR como cualquier código, y las IAs pueden leer y modificar el modelo porque es texto.\n- (−) Hay que aprender la DSL, y para ver los diagramas hace falta Docker (`structurizr/structurizr local`) o el playground web.\n- (−) La colocación manual de cajas se guarda en `workspace.json`, que también hay que versionar.\n",
+      "date" : "2026-10-03T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "2",
+      "status" : "accepted",
+      "title" : "Documentar la arquitectura como código: C4 en Structurizr y ADR en Markdown"
+    }, {
+      "content" : "\n# Organizar el backend como un monolito modular por dominio\n\n## Contexto\n\n- El enunciado fija un monolito Spring Boot + PostgreSQL y pide la solución más sencilla que cumpla los atributos de calidad medidos. Solo se añaden componentes cuando haya un problema observable.\n- La propuesta de reparto (v12) divide el trabajo en 5 bloques (P1–P5) que se desarrollan en paralelo.\n- **ADR-0001 (aceptado) decidió organizar el código por capas** (`controller/`, `service/`, `repository/`, `dto/`, `model/`), porque es la estructura vista en clase. Este ADR propone **sustituir esa parte** de ADR-0001; el resto (monolito, PostgreSQL, Docker) se mantiene.\n- Motivo para revisarlo: con 5 bloques en paralelo, todos tocan las mismas carpetas, los conflictos son constantes y nada impide que un bloque use el repositorio de otro. Ya ha empezado a pasar: `IncidentController`, `IncidentService` y los DTO de P2 conviven en las mismas carpetas que usarán P1, P3, P4 y P5.\n- Los apuntes (nivel 3 del C4) muestran precisamente una API modular con componentes por dominio.\n\n## Opciones consideradas\n\n1. Monolito por capas técnicas (ADR-0001, estructura actual).\n2. Monolito modular: un paquete por módulo de dominio, con fronteras verificadas automáticamente.\n3. Microservicios, uno por bloque.\n\n## Decisión\n\nOpción 2. Un único desplegable Spring Boot con estos módulos bajo `com.urbanpulse.backend`:\n\n| Módulo | Bloque | Entidades principales | RF |\n|---|---|---|---|\n| `identity` | P1 | User, Category, Department, AuditLog | RF01, RF02, RF18, RF19 |\n| `incidents` | P2 | Incident, Attachment | RF03–RF06, RF13 |\n| `lifecycle` | P3 | StatusChange, Assignment, Notification | RF09–RF12, RF14 |\n| `search` | P4 | DuplicateCandidate | RF07, RF08, RF15–RF17 |\n| `urbancontext` | P5 | UrbanAsset, UrbanContext, ExternalObservation | RF21–RF24, RF26 |\n| `shared` | transversal | Errores (ProblemDetail), X-Request-ID, utilidades geo | — |\n\n`shared` lo mantiene P1, salvo `shared.geo`, que lo mantiene P5 (ver ADR-0006).\n\nReglas:\n\n1. **API pública = paquete raíz del módulo.** Contiene el servicio de fachada, los eventos y los DTO que intercambia con otros módulos. Los subpaquetes (`web`, `domain`, `persistence`…) son internos.\n2. Un módulo **nunca** usa entidades ni repositorios de otro. En JPA se guarda el id (`Long incidentId`), no se navega con `@ManyToOne` entre módulos.\n3. Sin dependencias cíclicas. Dependencias permitidas al empezar:\n   - `incidents` → `identity`\n   - `lifecycle` → `incidents`, `identity`\n   - `search` → `incidents`\n   - `urbancontext` → `incidents` (solo para escuchar sus eventos, ver ADR-0004)\n   - todos → `shared`\n4. Las reglas se verifican con **Spring Modulith** (línea 2.0.x, compatible con Spring Boot 4). Un test ejecuta `ApplicationModules.of(BackendApplication.class).verify()` y, si alguien rompe una frontera, el CI falla.\n\n## Consecuencias\n\n- (+) Cada bloque trabaja en su paquete y apenas hay colisiones. Las responsabilidades quedan claras.\n- (+) Las fronteras quedan listas por si, ya en AWS, se mide la necesidad de extraer un servicio.\n- (−) Hay que reorganizar la base actual. Hoy es poco código: `Incident`, `IncidentStatus`, su repositorio, `IncidentService`, `IncidentController` y 2 DTO pasan a `incidents/`. Cuanto más se espere, más cuesta.\n- Este ADR sustituye la decisión de organización por capas de `ADR-0001`. El resto de decisiones de `ADR-0001` permanece vigente salvo que otro ADR indique lo contrario..\n- (−) Exige disciplina: el atajo de inyectar el repositorio de otro módulo está prohibido, y el test lo detecta.\n- (−) Añade la dependencia `spring-modulith-starter-core` y `spring-modulith-starter-test` en test.\n\n## Verificación\n\n- Test de arquitectura con Spring Modulith `verify()` en `src/test/java/.../ModularityTests.java`.\n- Vista de componentes `Componentes` en `workspace.dsl`.\n",
+      "date" : "2026-10-03T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "3",
+      "status" : "accepted",
+      "title" : "Organizar el backend como un monolito modular por dominio"
+    }, {
+      "content" : "\n# Comunicar módulos mediante eventos de dominio en proceso\n\n## Contexto\n\n- **RF26 (degradación controlada):** crear una incidencia no puede fallar ni esperar porque una fuente externa (datos abiertos, clima…) esté caída o lenta.\n- **RF14:** las notificaciones se derivan de los cambios de estado. **RF16:** los duplicados se calculan tras la creación.\n- La propuesta v12 ya indica que P2 \"publica evento de creación\" y que P3 notifica \"vía evento de cambio de estado\".\n- El enunciado prohíbe introducir un broker (Kafka, RabbitMQ…) sin un problema medido que lo justifique.\n- Si `incidents` llamara directamente a `urbancontext` y `search`, dependería de sus consumidores y heredaría sus fallos.\n\n## Opciones consideradas\n\n1. Llamadas síncronas directas entre servicios de módulos.\n2. Eventos de aplicación en proceso (Spring `ApplicationEvent`) con el registro de publicaciones de Spring Modulith.\n3. Broker de mensajería externo (Kafka, RabbitMQ o, en AWS, SQS/SNS).\n\n## Decisión\n\nOpción 2.\n\n- Los eventos son `record` inmutables, nombrados en pasado y ubicados en el paquete raíz del módulo que los publica. Por ejemplo, `incidents.IncidentCreated(Long incidentId, double latitude, double longitude, Instant createdAt)` y `lifecycle.IncidentStatusChanged(...)`.\n- Los consumidores usan `@ApplicationModuleListener`: se ejecutan de forma asíncrona, **después del commit** y en su propia transacción.\n- Se activa el registro de publicaciones JDBC de Spring Modulith (`spring-modulith-starter-jdbc`). Si un listener falla, el evento queda pendiente y puede reintentarse.\n- **Si no se adopta Spring Modulith (ADR-0003)**, el equivalente con Spring puro es `@TransactionalEventListener(phase = AFTER_COMMIT)` + `@Async`, sin registro de reintentos. La decisión de usar eventos no depende de ADR-0003.\n\nFlujo de creación:\n\n1. `POST /api/v1/incidents`: `incidents` guarda la incidencia, publica `IncidentCreated`, hace commit y responde **201**.\n2. En segundo plano:\n   - `urbancontext` enriquece (barrio, activo, clima). Si la fuente falla, guarda la observación con calidad degradada y no lanza ningún error al usuario.\n   - `search` calcula los candidatos a duplicado.\n\n## Consecuencias\n\n- (+) `incidents` no conoce a sus consumidores. Un fallo externo nunca afecta al 201 (RF26 por diseño).\n- (+) Pasar a SQS/SNS en AWS solo cambiaría el transporte, no el modelo de eventos.\n- (−) La consistencia es eventual: justo después de crear, el contexto y los duplicados aún no están. La interfaz debe mostrar \"calculando…\" o refrescar.\n- (−) Un flujo asíncrono cuesta más de depurar: los logs llevan `requestId` e `incidentId`.\n- (−) Los tests de módulo usan `Scenario` de Spring Modulith para esperar y comprobar eventos.\n\n## Verificación\n\n- Test de integración de `incidents`: con la fuente externa simulada caída, `POST /incidents` responde 201 y se publica `IncidentCreated`.\n- Test de `urbancontext`: al recibir el evento con la fuente caída, se guarda una `ExternalObservation` con calidad degradada.\n",
+      "date" : "2026-10-03T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "4",
+      "status" : "proposed",
+      "title" : "Comunicar módulos mediante eventos de dominio en proceso"
+    }, {
+      "content" : "\n# Versionar el esquema de PostgreSQL con migraciones Flyway\n\n## Contexto\n\n- PostgreSQL viene dado por el enunciado. Usamos la versión 16 en `docker-compose.yml`.\n- **ADR-0001 (aceptado) decidió `ddl-auto: update`** mientras el modelo está en construcción, y anticipó migrar a Flyway o Liquibase más adelante. Este ADR propone **adelantar esa migración ahora** y sustituir esa parte de ADR-0001.\n- La propuesta v12 dice que la base de datos \"la vamos montando con Claude según lo que necesite cada bloque\". Eso significa 5 personas y varias IAs cambiando el esquema a la vez.\n- `ddl-auto: update` no borra ni renombra columnas, no deja historial, no es reproducible y produce esquemas distintos en cada máquina. Para los tests de integración necesitamos un esquema idéntico en local y en CI.\n\n## Opciones consideradas\n\n1. `ddl-auto: update` (actual).\n2. Flyway con migraciones SQL.\n3. Liquibase (changelogs XML/YAML/SQL).\n\n## Decisión\n\nOpción 2, por ser SQL plano y lo más simple.\n\n- Dependencias para Boot 4: `spring-boot-starter-flyway` y, en runtime, `org.flywaydb:flyway-database-postgresql`.\n- `spring.jpa.hibernate.ddl-auto: validate`. Hibernate comprueba el esquema, pero no lo modifica.\n- Las migraciones van en `src/main/resources/db/migration/`, con nombre `V<yyyyMMddHHmm>__<modulo>_<descripcion>.sql`. Ejemplo: `V202610051030__incidents_create_incidents.sql`. El timestamp evita colisiones de número entre 5 personas.\n- **Una migración ya aplicada en `main` no se edita nunca.** Para corregirla se crea otra.\n- Cada módulo solo crea o altera sus propias tablas. Nombres de tabla en plural y snake_case (`incidents`, `status_changes`).\n- Los datos de ejemplo para desarrollo van en `src/main/resources/db/seed/` y solo se cargan con el perfil `dev` (`spring.flyway.locations`).\n- Los tests de integración usan **Testcontainers con `postgres:16`**, la misma imagen que docker-compose. No se usa H2.\n\n## Consecuencias\n\n- (+) El esquema es reproducible, tiene historial y se revisa en el PR.\n- (+) Lo que pasa en CI pasa en local.\n- (−) Hay que escribir SQL; las IAs ayudan, pero cada migración se revisa.\n- (−) Si dos ramas crean la misma tabla, el conflicto aparece al integrar. Se resuelve coordinando en la spec del módulo.\n- Por qué ahora y no después: hoy hay 1 tabla. Cuando los 5 bloques hayan creado las suyas con `update`, pasar a Flyway exigirá reconstruir a mano el esquema real de cada máquina.\n- Si se acepta, ADR-0001 pasa a `status: accepted (gestión del esquema sustituida por 0005)`.\n\n## Verificación\n\n- Arrancar con `ddl-auto: validate` falla si el esquema no coincide con las entidades.\n- Los tests de integración aplican todas las migraciones desde cero en cada ejecución.\n",
+      "date" : "2026-10-03T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "5",
+      "status" : "accepted",
+      "title" : "Versionar el esquema de PostgreSQL con migraciones Flyway"
+    }, {
+      "content" : "\n# Hacer el cálculo geoespacial en la aplicación (sin PostGIS en la v1)\n\n## Contexto\n\nVarios requisitos necesitan cálculo geográfico:\n\n- RF04: localización.\n- RF16: duplicados por proximidad y tiempo.\n- RF17: análisis zonal.\n- RF21: barrio y distrito a partir de coordenadas.\n- RF22: activo urbano más probable por distancia, con un nivel de confianza.\n\nLa propuesta v12 indica \"distancia real (Haversine)\". RF16 (P4) y RF22 (P5) necesitan la misma función de distancia; si cada bloque la implementa por su cuenta, quedan duplicadas y pueden divergir.\n\n## Opciones consideradas\n\n1. PostGIS: `ST_DWithin`, `ST_Contains`, índices GiST.\n2. Cálculo en Java sobre `latitude`/`longitude` (`double`, WGS84 en grados): Haversine para distancias y punto-en-polígono para barrios.\n3. Un servicio externo de geocodificación o geometría.\n\n## Decisión\n\nOpción 2 en la v1. Habrá un único componente `shared.geo`, mantenido por P5, que usarán todos los módulos:\n\n- `distanceMeters(a, b)`: Haversine.\n- `boundingBox(center, radiusMeters)`: prefiltro barato en SQL (`latitude BETWEEN … AND longitude BETWEEN …`) antes de aplicar Haversine en memoria.\n- `contains(polygon, point)`: ray casting, o JTS si los polígonos lo complican. Lo decide P5 en su spec.\n\nLas distancias van **siempre en metros** y llevan la unidad en el nombre (`distanceMeters`, `radiusMeters`).\n\n> **Cálculos para revisar a mano** (φ = latitud, λ = longitud, en **radianes**):\n>\n> - Haversine: `a = sin²(Δφ/2) + cos φ₁ · cos φ₂ · sin²(Δλ/2)` y `d = 2R · atan2(√a, √(1−a))`, con `R = 6 371 008,8 m` (radio medio terrestre).\n> - Caja de prefiltro para un radio `d` alrededor de `(φ₀, λ₀)`: `Δφ = d / R` y `Δλ = d / (R · cos φ₀)`. Para pasar a grados se multiplica por `180/π`. Vale para radios pequeños y lejos de los polos; Málaga, a unos 36,7° N, cumple.\n> - Comprobación rápida: 1° de latitud equivale a `R · π/180 ≈ 111 195 m`.\n> - Error de la esfera frente al elipsoide: ≤ 0,5 %. A 50 m son menos de 25 cm, irrelevante para asociar activos.\n> - Error típico: olvidar convertir grados a radianes antes de `sin`/`cos`.\n\n## Consecuencias\n\n- (+) No hace falta extensión ni imagen especial de PostgreSQL.\n- (+) Es fácil de probar unitariamente con propiedades conocidas.\n- (−) Las consultas espaciales no tienen índice espacial. Con muchos datos, duplicados y análisis zonal serán lentos.\n- **Criterio de revisión medible:** si el p95 de la búsqueda de duplicados supera **500 ms** con un volumen realista (por ejemplo, 50 000 incidencias), se abre un ADR nuevo para migrar a PostGIS (`postgis/postgis:16-3.x`).\n\n## Verificación\n\nTests unitarios de `shared.geo`:\n\n- `d(a, a) = 0`.\n- Simetría: `d(a, b) = d(b, a)`.\n- 1° de latitud ≈ 111 195 m (tolerancia de 1 m).\n- Un punto dentro, uno fuera y uno en el borde de un polígono sencillo.\n",
+      "date" : "2026-10-03T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "6",
+      "status" : "proposed",
+      "title" : "Hacer el cálculo geoespacial en la aplicación (sin PostGIS en la v1)"
+    }, {
+      "content" : "\n# Autenticar con JWT sin estado usando Spring Security\n\n## Contexto\n\n- RF01/RF02: hay cuatro roles con permisos distintos (ciudadano, operador, técnico y administrador). El analista llegará más adelante.\n- Los apuntes recomiendan una API sin estado con `Authorization: Bearer <token>`.\n- **ADR-0001 (aceptado) decidió seguridad mínima:** `spring-security-crypto` y JWT manual con JJWT, sin el framework completo. Además, anticipó que migrar a Spring Security requeriría su propio ADR: es este.\n- La propuesta v12 asigna a P1 la \"infra de errores y seguridad (JWT)\", y cada bloque aplica sus permisos.\n- Escribir nuestro propio filtro de autenticación y autorización es una fuente conocida de vulnerabilidades: rutas sin proteger, validación incompleta del token, 401/403 mal devueltos.\n\n## Opciones consideradas\n\n1. JWT a mano: filtro propio + JJWT + comprobación de roles en cada controlador.\n2. Spring Security + `spring-boot-starter-oauth2-resource-server`, validando JWT firmados con HS256 por la propia API (`NimbusJwtEncoder`/`NimbusJwtDecoder`).\n3. Proveedor de identidad externo (Keycloak, o Amazon Cognito en AWS).\n\n## Decisión\n\nOpción 2.\n\n- `POST /api/v1/auth/login` devuelve un access token de vida corta (1 h) con los claims `sub` (id de usuario) y `roles`. Los refresh tokens quedan fuera de la v1.\n- Cada endpoint declara su autorización con `@PreAuthorize(\"hasRole('OPERATOR')\")`. Cada módulo declara las suyas.\n- Contraseñas con BCrypt (`PasswordEncoder` de Spring Security).\n- El secreto de firma se lee de la variable de entorno `JWT_SECRET`. **Nunca va en el repositorio**; en local se usa `.env`, que está en `.gitignore`.\n- 401 (sin token o token inválido) y 403 (sin permiso) se devuelven como ProblemDetail (ADR-0008).\n- Se eliminan las dependencias JJWT, que pasan a ser redundantes.\n\n## Consecuencias\n\n- (+) No escribimos criptografía ni filtros, así que hay menos superficie de error.\n- (+) Los permisos se prueban con MockMvc (`jwt()` / `@WithMockUser`).\n- (+) Para migrar a Cognito en AWS solo cambia el emisor (`issuer-uri`), porque el resource server ya está preparado.\n- (−) Spring Security tiene curva de aprendizaje.\n- (−) Si se acepta, sustituye la parte de seguridad de ADR-0001 (`status: accepted (seguridad sustituida por 0007)`) y hay que actualizar el README.\n- Por qué ahora: ADR-0001 acepta que la solución manual \"no escala si la gestión de permisos se complica\", y con 4 roles distintos y permisos por endpoint en los 5 bloques ya se complica desde la v1.\n\n## Verificación\n\nPor cada endpoint protegido, hay un test web sin token (401), con un rol incorrecto (403) y con el rol correcto (2xx).\n",
+      "date" : "2026-10-03T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "7",
+      "status" : "proposed",
+      "title" : "Autenticar con JWT sin estado usando Spring Security"
+    }, {
+      "content" : "\n# Fijar las convenciones de la API REST y generar el contrato OpenAPI desde el código\n\n## Contexto\n\n- Hay 5 bloques y un frontend trabajando en paralelo. La propuesta v12 pide que \"los nombres de campos, fechas y rutas sean iguales para todos\".\n- Los apuntes comparan dos enfoques. *Design-first* permite trabajar en paralelo y con mocks, pero el contrato y el código pueden divergir. *Code-first* evita duplicar, pero el contrato llega tarde.\n- La propuesta ya fija acciones de dominio con el estilo `POST /incidents/{id}:validate` y paginación por cursor (RF17).\n\n## Opciones consideradas\n\n1. Design-first puro: `openapi.yaml` escrito a mano y mantenido junto al código.\n2. Code-first puro: OpenAPI generado por springdoc, sin control de cambios.\n3. Code-first con el contrato acordado en la spec y una **instantánea versionada** del OpenAPI generado, verificada en CI.\n\n## Decisión\n\nOpción 3, con estas convenciones obligatorias:\n\n| Tema | Convención |\n|---|---|\n| Base y versión | `/api/v1/...` |\n| Recursos | Sustantivos en plural, kebab-case: `/api/v1/incidents`, `/api/v1/urban-assets` |\n| Acciones de dominio | `POST /api/v1/incidents/{id}:validate` (también `:reject`, `:assign`), con cuerpo (`reason`…). **Nunca** `PATCH { \"status\": ... }` |\n| JSON | camelCase. Mismo término para el mismo concepto en todos los módulos |\n| Fechas | Instantes `Instant` en ISO-8601 UTC (`2026-10-03T10:30:00Z`), campos `...At`. Fechas civiles con `LocalDate` |\n| Unidades | En el nombre del campo: `distanceMeters`, `radiusMeters`, `sizeBytes` |\n| Listados | Cursor: `?pageSize=20&pageToken=...` devuelve `{ \"items\": [...], \"nextPageToken\": \"...\" }`. Token opaco, `pageSize` máximo 100. Filtros como query params |\n| Creación | `201 Created` + cabecera `Location` |\n| Errores | RFC 9457 Problem Details (`ProblemDetail` de Spring) + `code` (`MAYUSCULAS_SNAKE`) + `requestId` + `errors[]` por campo. 400 petición mal formada, 422 validación, 401, 403, 404, 409 transición no permitida o conflicto. Nunca se exponen excepciones internas |\n| Trazabilidad | Cabecera `X-Request-ID`: un filtro de `shared` la genera o la propaga y la añade al MDC de los logs |\n| Exposición | Siempre DTO (`record`); nunca entidades JPA |\n\nContrato:\n\n- springdoc-openapi **3.x** (la 2.6 del `pom.xml` actual es para Spring Boot 3).\n- La spec de cada funcionalidad incluye la tabla de endpoints y los DTO **antes** de implementar.\n- Un test arranca la aplicación, descarga `/v3/api-docs` y lo compara con `docs/api/openapi.json`.\n  - Si difieren, el test falla.\n  - Un cambio intencionado se regenera y se sube al repositorio, y el diff del PR muestra el cambio de contrato.\n- El frontend genera sus tipos TypeScript a partir de ese fichero (`openapi-typescript`). Mientras el endpoint no existe, usa mocks (MSW).\n\n## Consecuencias\n\n- (+) El código es la única fuente de verdad: no hay un YAML duplicado que mantener.\n- (+) Un cambio de contrato no intencionado rompe el CI, lo que funciona como regresión de la API.\n- (+) Los tipos del frontend siempre están sincronizados con el backend.\n- (−) El contrato formal existe después de implementar, así que la spec tiene que fijar la tabla de endpoints antes.\n- (−) Las rutas con `:` en el segmento (`{id}:validate`) se deben comprobar con un test MockMvc, porque el enrutado de Spring es sensible a ese patrón.\n- (−) El endpoint que ya existe (`POST /api/incidents`) tiene que pasar a `/api/v1/incidents` y devolver `Location`.\n\n## Verificación\n\n- `OpenApiContractTest`: snapshot de `/v3/api-docs`.\n- Tests web que comprueban códigos HTTP, `Location` y el formato ProblemDetail.\n",
+      "date" : "2026-10-03T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "8",
+      "status" : "accepted",
+      "title" : "Fijar las convenciones de la API REST y generar el contrato OpenAPI desde el código"
+    }, {
+      "content" : "\n# ADR-0009: Cliente móvil con React Native\n\n## Contexto\n\nUrbanPulse está orientado principalmente al uso desde dispositivos móviles.\n\nEl ciudadano debe poder:\n- registrar incidencias desde el lugar donde ocurren;\n- obtener o seleccionar su ubicación;\n- adjuntar fotografías u otras evidencias;\n- consultar el estado de sus incidencias;\n- visualizar incidencias en un mapa.\n\nLa aplicación cliente debe consumir la API REST expuesta por el backend Spring Boot.\n\n## Opciones consideradas\n\n1. SPA web responsive con React + TypeScript.\n2. Aplicación PWA.\n3. Aplicación móvil multiplataforma con React Native.\n4. Aplicación nativa independiente para Android e iOS.\n\n## Decisión\n\nSe adopta React Native como tecnología para el cliente móvil.\n\nSe utilizará TypeScript para el desarrollo del frontend.\n\nLa aplicación consumirá la API REST del backend UrbanPulse mediante HTTPS.\n\nPara la representación de mapas se utilizará una biblioteca compatible con React Native, inicialmente react-native-maps.\n\nLa ubicación del usuario se obtendrá utilizando las capacidades de geolocalización del dispositivo.\n\nLa aplicación también podrá acceder a la cámara o galería para adjuntar evidencias a una incidencia.\n\nLa lógica de negocio geoespacial, como cálculos de proximidad, asociación con activos urbanos o análisis territorial, permanecerá en el backend.\n\n## Consecuencias\n\n### Positivas\n\n- Una única base de código para Android e iOS.\n- Acceso sencillo a geolocalización, cámara y galería.\n- Mejor adaptación al uso móvil de UrbanPulse.\n- Permite una experiencia similar a una aplicación nativa.\n- Integración sencilla con la API REST del backend.\n\n### Negativas\n\n- Requiere herramientas específicas del ecosistema móvil.\n- Algunas funcionalidades pueden depender de librerías nativas.\n- Las pruebas en dispositivos y emuladores añaden complejidad.\n- El despliegue es más complejo que el de una aplicación web tradicional.\n\n## Verificación\n\nLa decisión se considerará correctamente aplicada cuando:\n\n- la aplicación pueda ejecutarse en un dispositivo o emulador;\n- pueda comunicarse con la API REST de UrbanPulse;\n- pueda obtener la ubicación del dispositivo;\n- pueda mostrar un mapa;\n- pueda seleccionar una posición para una incidencia;\n- pueda acceder a cámara o galería para adjuntar evidencias.\n",
+      "date" : "2026-10-09T00:00:00Z",
+      "format" : "Markdown",
+      "id" : "9",
+      "status" : "superseded by 0012",
+      "title" : "ADR-0009: Cliente móvil con React Native"
+    } ]
+  },
   "id" : 1,
-  "lastModifiedDate" : "2026-10-02T16:57:14Z",
+  "lastModifiedDate" : "2026-10-26T08:36:55Z",
   "model" : {
     "people" : [ {
       "description" : "Registra incidencias con ubicación y evidencias, y consulta su estado.",
@@ -15,14 +101,14 @@
       "relationships" : [ {
         "description" : "Reporta incidencias, adjunta evidencias y consulta su estado",
         "destinationId" : "7",
-        "id" : "15",
+        "id" : "20",
         "sourceId" : "1",
         "tags" : "Relationship"
       }, {
         "description" : "Reporta incidencias, adjunta evidencias y consulta su estado",
         "destinationId" : "6",
-        "id" : "16",
-        "linkedRelationshipId" : "15",
+        "id" : "21",
+        "linkedRelationshipId" : "20",
         "sourceId" : "1"
       } ],
       "tags" : "Element,Person"
@@ -36,14 +122,14 @@
       "relationships" : [ {
         "description" : "Valida, prioriza y asigna incidencias",
         "destinationId" : "7",
-        "id" : "17",
+        "id" : "22",
         "sourceId" : "2",
         "tags" : "Relationship"
       }, {
         "description" : "Valida, prioriza y asigna incidencias",
         "destinationId" : "6",
-        "id" : "18",
-        "linkedRelationshipId" : "17",
+        "id" : "23",
+        "linkedRelationshipId" : "22",
         "sourceId" : "2"
       } ],
       "tags" : "Element,Person"
@@ -57,14 +143,14 @@
       "relationships" : [ {
         "description" : "Actualiza el progreso y documenta la resolución",
         "destinationId" : "7",
-        "id" : "19",
+        "id" : "24",
         "sourceId" : "3",
         "tags" : "Relationship"
       }, {
         "description" : "Actualiza el progreso y documenta la resolución",
         "destinationId" : "6",
-        "id" : "20",
-        "linkedRelationshipId" : "19",
+        "id" : "25",
+        "linkedRelationshipId" : "24",
         "sourceId" : "3"
       } ],
       "tags" : "Element,Person"
@@ -78,14 +164,14 @@
       "relationships" : [ {
         "description" : "Gestiona usuarios, roles, categorías, departamentos y fuentes",
         "destinationId" : "7",
-        "id" : "21",
+        "id" : "26",
         "sourceId" : "4",
         "tags" : "Relationship"
       }, {
         "description" : "Gestiona usuarios, roles, categorías, departamentos y fuentes",
         "destinationId" : "6",
-        "id" : "22",
-        "linkedRelationshipId" : "21",
+        "id" : "27",
+        "linkedRelationshipId" : "26",
         "sourceId" : "4"
       } ],
       "tags" : "Element,Person"
@@ -99,14 +185,14 @@
       "relationships" : [ {
         "description" : "Consulta indicadores y resultados de modelos",
         "destinationId" : "7",
-        "id" : "23",
+        "id" : "28",
         "sourceId" : "5",
         "tags" : "Relationship,Futuro"
       }, {
         "description" : "Consulta indicadores y resultados de modelos",
         "destinationId" : "6",
-        "id" : "24",
-        "linkedRelationshipId" : "23",
+        "id" : "29",
+        "linkedRelationshipId" : "28",
         "sourceId" : "5"
       } ],
       "tags" : "Element,Person,Futuro"
@@ -116,21 +202,217 @@
         "description" : "Interfaz mobile-first para todos los roles: reportar, validar, asignar y resolver incidencias.",
         "documentation" : { },
         "id" : "7",
-        "name" : "Aplicación móvil",
+        "name" : "Aplicación web",
         "properties" : {
           "structurizr.dsl.identifier" : "urbanPulse.app"
         },
         "relationships" : [ {
           "description" : "Envía peticiones de la aplicación",
           "destinationId" : "8",
-          "id" : "25",
+          "id" : "30",
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS/JSON (REST)"
+        }, {
+          "description" : "Inicia sesión y administra usuarios y catálogos",
+          "destinationId" : "9",
+          "id" : "42",
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS/JSON (REST)"
+        }, {
+          "description" : "Crea y consulta incidencias",
+          "destinationId" : "10",
+          "id" : "43",
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS/JSON (REST)"
+        }, {
+          "description" : "Valida, rechaza y asigna incidencias",
+          "destinationId" : "11",
+          "id" : "44",
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS/JSON (REST)"
+        }, {
+          "description" : "Busca, filtra y consulta estadísticas",
+          "destinationId" : "12",
+          "id" : "45",
+          "sourceId" : "7",
+          "tags" : "Relationship",
+          "technology" : "HTTPS/JSON (REST)"
+        }, {
+          "description" : "Consulta el contexto urbano de una incidencia",
+          "destinationId" : "13",
+          "id" : "46",
           "sourceId" : "7",
           "tags" : "Relationship",
           "technology" : "HTTPS/JSON (REST)"
         } ],
         "tags" : "Element,Container,App",
-        "technology" : "React + TypeScript"
+        "technology" : "React + TypeScript (Vite, Leaflet)"
       }, {
+        "components" : [ {
+          "description" : "Usuarios, roles y autenticación; categorías, departamentos y auditoría (P1).",
+          "documentation" : { },
+          "id" : "9",
+          "name" : "identity",
+          "properties" : {
+            "structurizr.dsl.identifier" : "urbanPulse.api.identityModule"
+          },
+          "relationships" : [ {
+            "description" : "Lee y escribe usuarios, catálogos y auditoría",
+            "destinationId" : "14",
+            "id" : "52",
+            "sourceId" : "9",
+            "tags" : "Relationship",
+            "technology" : "JDBC"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Spring (módulo de dominio)"
+        }, {
+          "description" : "Crea y consulta incidencias, localización y adjuntos; publica IncidentCreated (P2).",
+          "documentation" : { },
+          "id" : "10",
+          "name" : "incidents",
+          "properties" : {
+            "structurizr.dsl.identifier" : "urbanPulse.api.incidentsModule"
+          },
+          "relationships" : [ {
+            "description" : "Obtiene el usuario actual y las categorías",
+            "destinationId" : "9",
+            "id" : "47",
+            "sourceId" : "10",
+            "tags" : "Relationship",
+            "technology" : "Llamada Java"
+          }, {
+            "description" : "Lee y escribe incidencias y metadatos de adjuntos",
+            "destinationId" : "14",
+            "id" : "53",
+            "sourceId" : "10",
+            "tags" : "Relationship",
+            "technology" : "JDBC"
+          }, {
+            "description" : "Guarda y recupera fotos y vídeos",
+            "destinationId" : "15",
+            "id" : "57",
+            "sourceId" : "10",
+            "tags" : "Relationship",
+            "technology" : "E/S de ficheros"
+          }, {
+            "description" : "Normaliza la dirección de la incidencia",
+            "destinationId" : "18",
+            "id" : "60",
+            "sourceId" : "10",
+            "tags" : "Relationship,Futuro",
+            "technology" : "HTTPS/JSON"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Spring (módulo de dominio)"
+        }, {
+          "description" : "Valida, rechaza, prioriza y asigna; historial de estados y notificaciones (P3).",
+          "documentation" : { },
+          "id" : "11",
+          "name" : "lifecycle",
+          "properties" : {
+            "structurizr.dsl.identifier" : "urbanPulse.api.lifecycleModule"
+          },
+          "relationships" : [ {
+            "description" : "Consulta y cambia el estado de incidencias",
+            "destinationId" : "10",
+            "id" : "48",
+            "sourceId" : "11",
+            "tags" : "Relationship",
+            "technology" : "Llamada Java"
+          }, {
+            "description" : "Comprueba técnicos y departamentos",
+            "destinationId" : "9",
+            "id" : "49",
+            "sourceId" : "11",
+            "tags" : "Relationship",
+            "technology" : "Llamada Java"
+          }, {
+            "description" : "Lee y escribe cambios de estado, asignaciones y notificaciones",
+            "destinationId" : "14",
+            "id" : "54",
+            "sourceId" : "11",
+            "tags" : "Relationship",
+            "technology" : "JDBC"
+          }, {
+            "description" : "Solicita el envío de notificaciones",
+            "destinationId" : "19",
+            "id" : "61",
+            "sourceId" : "11",
+            "tags" : "Relationship,Futuro",
+            "technology" : "SMTP"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Spring (módulo de dominio)"
+        }, {
+          "description" : "Filtros, estadísticas, duplicados y análisis zonal (P4).",
+          "documentation" : { },
+          "id" : "12",
+          "name" : "search",
+          "properties" : {
+            "structurizr.dsl.identifier" : "urbanPulse.api.searchModule"
+          },
+          "relationships" : [ {
+            "description" : "Escucha IncidentCreated y lee incidencias",
+            "destinationId" : "10",
+            "id" : "50",
+            "sourceId" : "12",
+            "tags" : "Relationship",
+            "technology" : "Evento en proceso"
+          }, {
+            "description" : "Consulta incidencias y guarda candidatos a duplicado",
+            "destinationId" : "14",
+            "id" : "55",
+            "sourceId" : "12",
+            "tags" : "Relationship",
+            "technology" : "JDBC"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Spring (módulo de dominio)"
+        }, {
+          "description" : "Barrio/distrito, activo urbano probable y contexto externo con degradación controlada (P5).",
+          "documentation" : { },
+          "id" : "13",
+          "name" : "urbancontext",
+          "properties" : {
+            "structurizr.dsl.identifier" : "urbanPulse.api.urbanContextModule"
+          },
+          "relationships" : [ {
+            "description" : "Escucha IncidentCreated para enriquecerla",
+            "destinationId" : "10",
+            "id" : "51",
+            "sourceId" : "13",
+            "tags" : "Relationship",
+            "technology" : "Evento en proceso"
+          }, {
+            "description" : "Lee y escribe activos, contexto y observaciones",
+            "destinationId" : "14",
+            "id" : "56",
+            "sourceId" : "13",
+            "tags" : "Relationship",
+            "technology" : "JDBC"
+          }, {
+            "description" : "Importa límites territoriales y activos urbanos",
+            "destinationId" : "16",
+            "id" : "58",
+            "sourceId" : "13",
+            "tags" : "Relationship",
+            "technology" : "HTTPS (CSV/GeoJSON)"
+          }, {
+            "description" : "Obtiene contexto meteorológico",
+            "destinationId" : "17",
+            "id" : "59",
+            "sourceId" : "13",
+            "tags" : "Relationship,Futuro",
+            "technology" : "HTTPS/JSON"
+          } ],
+          "tags" : "Element,Component",
+          "technology" : "Spring (módulo de dominio)"
+        } ],
         "description" : "Expone la API REST, aplica reglas de negocio, máquina de estados y permisos (JWT).",
         "documentation" : { },
         "id" : "8",
@@ -140,43 +422,43 @@
         },
         "relationships" : [ {
           "description" : "Lee y escribe incidencias, usuarios e historial",
-          "destinationId" : "9",
-          "id" : "26",
+          "destinationId" : "14",
+          "id" : "31",
           "sourceId" : "8",
           "tags" : "Relationship",
           "technology" : "JDBC"
         }, {
           "description" : "Guarda y recupera fotos y vídeos",
-          "destinationId" : "10",
-          "id" : "27",
+          "destinationId" : "15",
+          "id" : "32",
           "sourceId" : "8",
           "tags" : "Relationship",
           "technology" : "E/S de ficheros"
         }, {
           "description" : "Importa límites territoriales y activos urbanos",
-          "destinationId" : "11",
-          "id" : "28",
+          "destinationId" : "16",
+          "id" : "33",
           "sourceId" : "8",
           "tags" : "Relationship",
           "technology" : "HTTPS (CSV/GeoJSON)"
         }, {
           "description" : "Obtiene contexto meteorológico",
-          "destinationId" : "12",
-          "id" : "30",
+          "destinationId" : "17",
+          "id" : "35",
           "sourceId" : "8",
           "tags" : "Relationship,Futuro",
           "technology" : "HTTPS/JSON"
         }, {
           "description" : "Normaliza la dirección de la incidencia",
-          "destinationId" : "13",
-          "id" : "32",
+          "destinationId" : "18",
+          "id" : "37",
           "sourceId" : "8",
           "tags" : "Relationship,Futuro",
           "technology" : "HTTPS/JSON"
         }, {
           "description" : "Solicita el envío de notificaciones de cambio de estado",
-          "destinationId" : "14",
-          "id" : "34",
+          "destinationId" : "19",
+          "id" : "39",
           "sourceId" : "8",
           "tags" : "Relationship,Futuro",
           "technology" : "SMTP"
@@ -186,7 +468,7 @@
       }, {
         "description" : "Incidencias, usuarios, historial de estados, activos urbanos y contexto.",
         "documentation" : { },
-        "id" : "9",
+        "id" : "14",
         "name" : "Base de datos",
         "properties" : {
           "structurizr.dsl.identifier" : "urbanPulse.db"
@@ -196,7 +478,7 @@
       }, {
         "description" : "Fotos y vídeos de las incidencias, fuera de la base relacional (RF05).",
         "documentation" : { },
-        "id" : "10",
+        "id" : "15",
         "name" : "Almacén de adjuntos",
         "properties" : {
           "structurizr.dsl.identifier" : "urbanPulse.adjuntos"
@@ -213,30 +495,30 @@
       },
       "relationships" : [ {
         "description" : "Importa límites territoriales y activos urbanos",
-        "destinationId" : "11",
-        "id" : "29",
-        "linkedRelationshipId" : "28",
+        "destinationId" : "16",
+        "id" : "34",
+        "linkedRelationshipId" : "33",
         "sourceId" : "6",
         "technology" : "HTTPS (CSV/GeoJSON)"
       }, {
         "description" : "Obtiene contexto meteorológico",
-        "destinationId" : "12",
-        "id" : "31",
-        "linkedRelationshipId" : "30",
+        "destinationId" : "17",
+        "id" : "36",
+        "linkedRelationshipId" : "35",
         "sourceId" : "6",
         "technology" : "HTTPS/JSON"
       }, {
         "description" : "Normaliza la dirección de la incidencia",
-        "destinationId" : "13",
-        "id" : "33",
-        "linkedRelationshipId" : "32",
+        "destinationId" : "18",
+        "id" : "38",
+        "linkedRelationshipId" : "37",
         "sourceId" : "6",
         "technology" : "HTTPS/JSON"
       }, {
         "description" : "Solicita el envío de notificaciones de cambio de estado",
-        "destinationId" : "14",
-        "id" : "35",
-        "linkedRelationshipId" : "34",
+        "destinationId" : "19",
+        "id" : "40",
+        "linkedRelationshipId" : "39",
         "sourceId" : "6",
         "technology" : "SMTP"
       } ],
@@ -244,7 +526,7 @@
     }, {
       "description" : "Distritos, barrios y capas de activos urbanos (paradas EMT, contenedores, semáforos...).",
       "documentation" : { },
-      "id" : "11",
+      "id" : "16",
       "name" : "Datos Abiertos del Ayuntamiento de Málaga",
       "properties" : {
         "structurizr.dsl.identifier" : "datosAbiertos"
@@ -253,7 +535,7 @@
     }, {
       "description" : "Observaciones y avisos meteorológicos (p. ej. AEMET OpenData).",
       "documentation" : { },
-      "id" : "12",
+      "id" : "17",
       "name" : "Servicio meteorológico",
       "properties" : {
         "structurizr.dsl.identifier" : "meteo"
@@ -262,7 +544,7 @@
     }, {
       "description" : "Convierte coordenadas en dirección normalizada (RF04).",
       "documentation" : { },
-      "id" : "13",
+      "id" : "18",
       "name" : "Servicio de geocodificación",
       "properties" : {
         "structurizr.dsl.identifier" : "geocodificador"
@@ -271,7 +553,7 @@
     }, {
       "description" : "Entrega notificaciones a los usuarios (RF14).",
       "documentation" : { },
-      "id" : "14",
+      "id" : "19",
       "name" : "Servicio de correo",
       "properties" : {
         "structurizr.dsl.identifier" : "correo"
@@ -279,8 +561,8 @@
       "relationships" : [ {
         "description" : "Entrega avisos de cambio de estado",
         "destinationId" : "1",
-        "id" : "36",
-        "sourceId" : "14",
+        "id" : "41",
+        "sourceId" : "19",
         "tags" : "Relationship,Futuro",
         "technology" : "Email"
       } ],
@@ -290,17 +572,126 @@
   "name" : "UrbanPulse",
   "properties" : {
     "structurizr.inspection.error" : "13",
-    "structurizr.dsl" : "LyoKICogVXJiYW5QdWxzZSAtIE1vZGVsbyBDNCAoU3RydWN0dXJpenIgRFNMKQogKgogKiBGdWVudGUgw7puaWNhIGRlIHZlcmRhZCBkZSBsYSBhcnF1aXRlY3R1cmEuIExvcyBkaWFncmFtYXMgc2UgR0VORVJBTiBhIHBhcnRpciBkZWwKICogbW9kZWxvOiBubyBzZSBkaWJ1amFuIGEgbWFuby4gQ2FkYSBjYW1iaW8gYXJxdWl0ZWN0w7NuaWNvIHJlbGV2YW50ZSBhY3R1YWxpemEgZXN0ZQogKiBmaWNoZXJvLCBlbCBBRFIgY29ycmVzcG9uZGllbnRlIHkgbGFzIHBydWViYXMgKHBhdXRhIGRlbCBlbnVuY2lhZG8pLgogKgogKiBDb252ZW5jacOzbiBkZSBhbGNhbmNlOgogKiAgIC0gU2luIHRhZyAiRnV0dXJvIiAgLT4gZW50cmEgZW4gbGEgdmVyc2nDs24gcHJlbGltaW5hciAodjAuMSwgYXBwIG3Ds3ZpbCkuCiAqICAgLSBUYWcgIkZ1dHVybyIgICAgICAtPiBwcmV2aXN0byBwb3IgZWwgZW51bmNpYWRvLCBhw7puIG5vIGltcGxlbWVudGFkby4KICogICAgIFNlIGRpYnVqYSBjb24gYm9yZGUgZGlzY29udGludW8geSBzZW1pdHJhbnNwYXJlbnRlLgogKi8Kd29ya3NwYWNlICJVcmJhblB1bHNlIiAiUGxhdGFmb3JtYSBkZSBnZXN0acOzbiBpbnRlbGlnZW50ZSBkZSBpbmNpZGVuY2lhcyB1cmJhbmFzIChNw6FsYWdhKS4iIHsKCiAgICAhaWRlbnRpZmllcnMgaGllcmFyY2hpY2FsCgogICAgLy8gRGVzY29tZW50YXIgY3VhbmRvIGV4aXN0YSBlbCBwcmltZXIgQURSIGVuIC4vYWRycyAoU3RydWN0dXJpenIgZmFsbGEgc2kgbGEgY2FycGV0YSBubyBleGlzdGUpLgogICAgLy8gIWFkcnMgYWRycwoKICAgIG1vZGVsIHsKCiAgICAgICAgIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KICAgICAgICAjIFBlcnNvbmFzIChhY3RvcmVzIGRlbCBlbnVuY2lhZG8sIHNlY2Npw7NuIDIpCiAgICAgICAgIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KICAgICAgICBjaXVkYWRhbm8gPSBwZXJzb24gIkNpdWRhZGFubyIgIlJlZ2lzdHJhIGluY2lkZW5jaWFzIGNvbiB1YmljYWNpw7NuIHkgZXZpZGVuY2lhcywgeSBjb25zdWx0YSBzdSBlc3RhZG8uIgogICAgICAgIG9wZXJhZG9yID0gcGVyc29uICJPcGVyYWRvciBtdW5pY2lwYWwiICJWYWxpZGEsIHJlY2hhemEsIGNsYXNpZmljYSwgcHJpb3JpemEgeSBhc2lnbmEgaW5jaWRlbmNpYXMuIgogICAgICAgIHRlY25pY28gPSBwZXJzb24gIlTDqWNuaWNvIiAiQWNlcHRhIHRyYWJham9zLCBhY3R1YWxpemEgZWwgcHJvZ3Jlc28geSBkb2N1bWVudGEgbGEgcmVzb2x1Y2nDs24uIgogICAgICAgIGFkbWluaXN0cmFkb3IgPSBwZXJzb24gIkFkbWluaXN0cmFkb3IiICJHZXN0aW9uYSB1c3Vhcmlvcywgcm9sZXMsIGNhdGVnb3LDrWFzLCBkZXBhcnRhbWVudG9zIHkgZnVlbnRlcy4iCiAgICAgICAgYW5hbGlzdGEgPSBwZXJzb24gIkFuYWxpc3RhIiAiRXhwbG9yYSBpbmRpY2Fkb3JlcywgcGF0cm9uZXMgZXNwYWNpYWxlcyB5IHJlc3VsdGFkb3MgZGUgbW9kZWxvcy4iICJGdXR1cm8iCgogICAgICAgICMgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCiAgICAgICAgIyBTaXN0ZW1hIGVuIGFsY2FuY2UKICAgICAgICAjIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQogICAgICAgIHVyYmFuUHVsc2UgPSBzb2Z0d2FyZVN5c3RlbSAiVXJiYW5QdWxzZSIgIlJlZ2lzdHJhLCB2YWxpZGEsIGFzaWduYSB5IGhhY2Ugc2VndWltaWVudG8gZGUgaW5jaWRlbmNpYXMgdXJiYW5hcywgZW5yaXF1ZWNpZGFzIGNvbiBjb250ZXh0byB0ZXJyaXRvcmlhbC4iIHsKCiAgICAgICAgICAgIGFwcCA9IGNvbnRhaW5lciAiQXBsaWNhY2nDs24gbcOzdmlsIiAiSW50ZXJmYXogbW9iaWxlLWZpcnN0IHBhcmEgdG9kb3MgbG9zIHJvbGVzOiByZXBvcnRhciwgdmFsaWRhciwgYXNpZ25hciB5IHJlc29sdmVyIGluY2lkZW5jaWFzLiIgIlJlYWN0ICsgVHlwZVNjcmlwdCIgIkFwcCIKCiAgICAgICAgICAgIGFwaSA9IGNvbnRhaW5lciAiQmFja2VuZCBBUEkiICJFeHBvbmUgbGEgQVBJIFJFU1QsIGFwbGljYSByZWdsYXMgZGUgbmVnb2NpbywgbcOhcXVpbmEgZGUgZXN0YWRvcyB5IHBlcm1pc29zIChKV1QpLiIgIlNwcmluZyBCb290IChKYXZhIDE3KSIKCiAgICAgICAgICAgIGRiID0gY29udGFpbmVyICJCYXNlIGRlIGRhdG9zIiAiSW5jaWRlbmNpYXMsIHVzdWFyaW9zLCBoaXN0b3JpYWwgZGUgZXN0YWRvcywgYWN0aXZvcyB1cmJhbm9zIHkgY29udGV4dG8uIiAiUG9zdGdyZVNRTCAxNiIgIkRhdGFiYXNlIgoKICAgICAgICAgICAgYWRqdW50b3MgPSBjb250YWluZXIgIkFsbWFjw6luIGRlIGFkanVudG9zIiAiRm90b3MgeSB2w61kZW9zIGRlIGxhcyBpbmNpZGVuY2lhcywgZnVlcmEgZGUgbGEgYmFzZSByZWxhY2lvbmFsIChSRjA1KS4iICJTaXN0ZW1hIGRlIGZpY2hlcm9zICh2b2x1bWVuIERvY2tlcikiICJTdG9yYWdlIgogICAgICAgIH0KCiAgICAgICAgIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KICAgICAgICAjIFNpc3RlbWFzIGV4dGVybm9zICh1bm8gcG9yIHNpc3RlbWEgcmVhbCwgbnVuY2EgdW5hIGNhamEgY29tb2TDrW4pCiAgICAgICAgIyAtLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0KICAgICAgICBkYXRvc0FiaWVydG9zID0gc29mdHdhcmVTeXN0ZW0gIkRhdG9zIEFiaWVydG9zIGRlbCBBeXVudGFtaWVudG8gZGUgTcOhbGFnYSIgIkRpc3RyaXRvcywgYmFycmlvcyB5IGNhcGFzIGRlIGFjdGl2b3MgdXJiYW5vcyAocGFyYWRhcyBFTVQsIGNvbnRlbmVkb3Jlcywgc2Vtw6Fmb3Jvcy4uLikuIiAiRXh0ZXJubyIKCiAgICAgICAgbWV0ZW8gPSBzb2Z0d2FyZVN5c3RlbSAiU2VydmljaW8gbWV0ZW9yb2zDs2dpY28iICJPYnNlcnZhY2lvbmVzIHkgYXZpc29zIG1ldGVvcm9sw7NnaWNvcyAocC4gZWouIEFFTUVUIE9wZW5EYXRhKS4iICJFeHRlcm5vLEZ1dHVybyIKCiAgICAgICAgZ2VvY29kaWZpY2Fkb3IgPSBzb2Z0d2FyZVN5c3RlbSAiU2VydmljaW8gZGUgZ2VvY29kaWZpY2FjacOzbiIgIkNvbnZpZXJ0ZSBjb29yZGVuYWRhcyBlbiBkaXJlY2Npw7NuIG5vcm1hbGl6YWRhIChSRjA0KS4iICJFeHRlcm5vLEZ1dHVybyIKCiAgICAgICAgY29ycmVvID0gc29mdHdhcmVTeXN0ZW0gIlNlcnZpY2lvIGRlIGNvcnJlbyIgIkVudHJlZ2Egbm90aWZpY2FjaW9uZXMgYSBsb3MgdXN1YXJpb3MgKFJGMTQpLiIgIkV4dGVybm8sRnV0dXJvIgoKICAgICAgICAvLyBUT0RPOiB0csOhZmljby9tb3ZpbGlkYWQgeSBldmVudG9zLCBjdWFuZG8gZWwgZXF1aXBvIGVsaWphIGZ1ZW50ZXMgY29uY3JldGFzLgoKICAgICAgICAjIC0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLQogICAgICAgICMgUmVsYWNpb25lcyAoc2UgZGVjbGFyYW4gYSBuaXZlbCBkZSBjb250ZW5lZG9yOyBsYXMgZGUgY29udGV4dG8gc2UgZGVkdWNlbikKICAgICAgICAjIEZvcm1hdG86IG9yaWdlbiAtPiBkZXN0aW5vICJpbnRlbmNpw7NuIiAidGVjbm9sb2fDrWEiICJ0YWdzIgogICAgICAgICMgLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tLS0tCiAgICAgICAgY2l1ZGFkYW5vIC0+IHVyYmFuUHVsc2UuYXBwICJSZXBvcnRhIGluY2lkZW5jaWFzLCBhZGp1bnRhIGV2aWRlbmNpYXMgeSBjb25zdWx0YSBzdSBlc3RhZG8iCiAgICAgICAgb3BlcmFkb3IgLT4gdXJiYW5QdWxzZS5hcHAgIlZhbGlkYSwgcHJpb3JpemEgeSBhc2lnbmEgaW5jaWRlbmNpYXMiCiAgICAgICAgdGVjbmljbyAtPiB1cmJhblB1bHNlLmFwcCAiQWN0dWFsaXphIGVsIHByb2dyZXNvIHkgZG9jdW1lbnRhIGxhIHJlc29sdWNpw7NuIgogICAgICAgIGFkbWluaXN0cmFkb3IgLT4gdXJiYW5QdWxzZS5hcHAgIkdlc3Rpb25hIHVzdWFyaW9zLCByb2xlcywgY2F0ZWdvcsOtYXMsIGRlcGFydGFtZW50b3MgeSBmdWVudGVzIgogICAgICAgIGFuYWxpc3RhIC0+IHVyYmFuUHVsc2UuYXBwICJDb25zdWx0YSBpbmRpY2Fkb3JlcyB5IHJlc3VsdGFkb3MgZGUgbW9kZWxvcyIgIiIgIkZ1dHVybyIKCiAgICAgICAgdXJiYW5QdWxzZS5hcHAgLT4gdXJiYW5QdWxzZS5hcGkgIkVudsOtYSBwZXRpY2lvbmVzIGRlIGxhIGFwbGljYWNpw7NuIiAiSFRUUFMvSlNPTiAoUkVTVCkiCiAgICAgICAgdXJiYW5QdWxzZS5hcGkgLT4gdXJiYW5QdWxzZS5kYiAiTGVlIHkgZXNjcmliZSBpbmNpZGVuY2lhcywgdXN1YXJpb3MgZSBoaXN0b3JpYWwiICJKREJDIgogICAgICAgIHVyYmFuUHVsc2UuYXBpIC0+IHVyYmFuUHVsc2UuYWRqdW50b3MgIkd1YXJkYSB5IHJlY3VwZXJhIGZvdG9zIHkgdsOtZGVvcyIgIkUvUyBkZSBmaWNoZXJvcyIKCiAgICAgICAgdXJiYW5QdWxzZS5hcGkgLT4gZGF0b3NBYmllcnRvcyAiSW1wb3J0YSBsw61taXRlcyB0ZXJyaXRvcmlhbGVzIHkgYWN0aXZvcyB1cmJhbm9zIiAiSFRUUFMgKENTVi9HZW9KU09OKSIKICAgICAgICB1cmJhblB1bHNlLmFwaSAtPiBtZXRlbyAiT2J0aWVuZSBjb250ZXh0byBtZXRlb3JvbMOzZ2ljbyIgIkhUVFBTL0pTT04iICJGdXR1cm8iCiAgICAgICAgdXJiYW5QdWxzZS5hcGkgLT4gZ2VvY29kaWZpY2Fkb3IgIk5vcm1hbGl6YSBsYSBkaXJlY2Npw7NuIGRlIGxhIGluY2lkZW5jaWEiICJIVFRQUy9KU09OIiAiRnV0dXJvIgogICAgICAgIHVyYmFuUHVsc2UuYXBpIC0+IGNvcnJlbyAiU29saWNpdGEgZWwgZW52w61vIGRlIG5vdGlmaWNhY2lvbmVzIGRlIGNhbWJpbyBkZSBlc3RhZG8iICJTTVRQIiAiRnV0dXJvIgogICAgICAgIGNvcnJlbyAtPiBjaXVkYWRhbm8gIkVudHJlZ2EgYXZpc29zIGRlIGNhbWJpbyBkZSBlc3RhZG8iICJFbWFpbCIgIkZ1dHVybyIKICAgIH0KCiAgICB2aWV3cyB7CgogICAgICAgICMgVmlzacOzbiBvYmpldGl2byAoaW5jbHV5ZSBsbyBwcmV2aXN0bywgbWFyY2FkbyBjb21vIEZ1dHVybykKICAgICAgICBzeXN0ZW1Db250ZXh0IHVyYmFuUHVsc2UgIkNvbnRleHRvIiAiQ29udGV4dG8gZGUgVXJiYW5QdWxzZTogYWN0b3JlcyB5IHNpc3RlbWFzIGV4dGVybm9zLiIgewogICAgICAgICAgICB0aXRsZSAiW0NvbnRleHRvXSBVcmJhblB1bHNlIC0gdmlzacOzbiBvYmpldGl2byIKICAgICAgICAgICAgaW5jbHVkZSAqCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIKICAgICAgICB9CgogICAgICAgIGNvbnRhaW5lciB1cmJhblB1bHNlICJDb250ZW5lZG9yZXMiICJDb250ZW5lZG9yZXMgZGUgVXJiYW5QdWxzZS4iIHsKICAgICAgICAgICAgdGl0bGUgIltDb250ZW5lZG9yZXNdIFVyYmFuUHVsc2UgLSB2aXNpw7NuIG9iamV0aXZvIgogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgYXV0b0xheW91dCBscgogICAgICAgIH0KCiAgICAgICAgIyBBbGNhbmNlIGRlIGxhIHZlcnNpw7NuIHByZWxpbWluYXIgKHYwLjEpOiBtaXNtYXMgdmlzdGFzIHNpbiBsbyBtYXJjYWRvIGNvbW8gRnV0dXJvLgogICAgICAgICMgKE5vIHNlIHVzYW4gdmlzdGFzICJmaWx0ZXJlZCIgcG9ycXVlIG5vIGFkbWl0ZW4gYXV0b0xheW91dCBlbiBsYSB2aXN0YSBiYXNlLikKICAgICAgICBzeXN0ZW1Db250ZXh0IHVyYmFuUHVsc2UgIkNvbnRleHRvUHJlbGltaW5hciIgIkNvbnRleHRvIGRlIGxhIHZlcnNpw7NuIHByZWxpbWluYXIgKHYwLjEpLiIgewogICAgICAgICAgICB0aXRsZSAiW0NvbnRleHRvXSBVcmJhblB1bHNlIC0gdmVyc2nDs24gcHJlbGltaW5hciAodjAuMSkiCiAgICAgICAgICAgIGluY2x1ZGUgKgogICAgICAgICAgICBleGNsdWRlICJlbGVtZW50LnRhZz09RnV0dXJvIgogICAgICAgICAgICBleGNsdWRlICJyZWxhdGlvbnNoaXAudGFnPT1GdXR1cm8iCiAgICAgICAgICAgIGF1dG9MYXlvdXQgbHIKICAgICAgICB9CgogICAgICAgIGNvbnRhaW5lciB1cmJhblB1bHNlICJDb250ZW5lZG9yZXNQcmVsaW1pbmFyIiAiQ29udGVuZWRvcmVzIGRlIGxhIHZlcnNpw7NuIHByZWxpbWluYXIgKHYwLjEpLiIgewogICAgICAgICAgICB0aXRsZSAiW0NvbnRlbmVkb3Jlc10gVXJiYW5QdWxzZSAtIHZlcnNpw7NuIHByZWxpbWluYXIgKHYwLjEpIgogICAgICAgICAgICBpbmNsdWRlICoKICAgICAgICAgICAgZXhjbHVkZSAiZWxlbWVudC50YWc9PUZ1dHVybyIKICAgICAgICAgICAgZXhjbHVkZSAicmVsYXRpb25zaGlwLnRhZz09RnV0dXJvIgogICAgICAgICAgICBhdXRvTGF5b3V0IGxyCiAgICAgICAgfQoKICAgICAgICBzdHlsZXMgewogICAgICAgICAgICBlbGVtZW50ICJFbGVtZW50IiB7CiAgICAgICAgICAgICAgICBjb2xvciAjZmZmZmZmCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiUGVyc29uIiB7CiAgICAgICAgICAgICAgICBzaGFwZSBQZXJzb24KICAgICAgICAgICAgICAgIGJhY2tncm91bmQgIzA4NDI3YgogICAgICAgICAgICB9CiAgICAgICAgICAgIGVsZW1lbnQgIlNvZnR3YXJlIFN5c3RlbSIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjMTE2OGJkCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiQ29udGFpbmVyIiB7CiAgICAgICAgICAgICAgICBiYWNrZ3JvdW5kICM0MzhkZDUKICAgICAgICAgICAgfQogICAgICAgICAgICBlbGVtZW50ICJBcHAiIHsKICAgICAgICAgICAgICAgIHNoYXBlIE1vYmlsZURldmljZVBvcnRyYWl0CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRGF0YWJhc2UiIHsKICAgICAgICAgICAgICAgIHNoYXBlIEN5bGluZGVyCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiU3RvcmFnZSIgewogICAgICAgICAgICAgICAgc2hhcGUgRm9sZGVyCiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRXh0ZXJubyIgewogICAgICAgICAgICAgICAgYmFja2dyb3VuZCAjOTk5OTk5CiAgICAgICAgICAgIH0KICAgICAgICAgICAgZWxlbWVudCAiRnV0dXJvIiB7CiAgICAgICAgICAgICAgICBib3JkZXIgZGFzaGVkCiAgICAgICAgICAgICAgICBvcGFjaXR5IDUwCiAgICAgICAgICAgIH0KICAgICAgICAgICAgcmVsYXRpb25zaGlwICJGdXR1cm8iIHsKICAgICAgICAgICAgICAgIHN0eWxlIGRhc2hlZAogICAgICAgICAgICAgICAgb3BhY2l0eSA1MAogICAgICAgICAgICB9CiAgICAgICAgfQogICAgfQp9",
     "structurizr.inspection.info" : "0",
     "structurizr.inspection.ignore" : "0",
     "structurizr.inspection.warning" : "0"
   },
   "views" : {
+    "componentViews" : [ {
+      "automaticLayout" : {
+        "edgeSeparation" : 50,
+        "nodeSeparation" : 50,
+        "rankDirection" : "LeftRight",
+        "rankSeparation" : 100,
+        "vertices" : true
+      },
+      "containerId" : "8",
+      "description" : "Bloques funcionales del backend (P1–P5).",
+      "elements" : [ {
+        "id" : "7",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "9",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "10",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "11",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "12",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "13",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "14",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "15",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "16",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "17",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "18",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "19",
+        "x" : 0,
+        "y" : 0
+      } ],
+      "externalContainerBoundariesVisible" : false,
+      "key" : "Componentes",
+      "name" : "Component View: UrbanPulse - Backend API",
+      "order" : 5,
+      "relationships" : [ {
+        "id" : "42"
+      }, {
+        "id" : "43"
+      }, {
+        "id" : "44"
+      }, {
+        "id" : "45"
+      }, {
+        "id" : "46"
+      }, {
+        "id" : "47"
+      }, {
+        "id" : "48"
+      }, {
+        "id" : "49"
+      }, {
+        "id" : "50"
+      }, {
+        "id" : "51"
+      }, {
+        "id" : "52"
+      }, {
+        "id" : "53"
+      }, {
+        "id" : "54"
+      }, {
+        "id" : "55"
+      }, {
+        "id" : "56"
+      }, {
+        "id" : "57"
+      }, {
+        "id" : "58"
+      }, {
+        "id" : "59"
+      }, {
+        "id" : "60"
+      }, {
+        "id" : "61"
+      } ],
+      "title" : "[Componentes] Backend API - bloques funcionales"
+    } ],
     "configuration" : {
       "styles" : {
         "elements" : [ {
-          "shape" : "MobileDevicePortrait",
+          "shape" : "WebBrowser",
           "tag" : "App"
+        }, {
+          "background" : "#85bbf0",
+          "color" : "#000000",
+          "tag" : "Component"
         }, {
           "background" : "#438dd5",
           "tag" : "Container"
@@ -374,27 +765,27 @@
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "9",
-        "x" : 0,
-        "y" : 0
-      }, {
-        "id" : "10",
-        "x" : 0,
-        "y" : 0
-      }, {
-        "id" : "11",
-        "x" : 0,
-        "y" : 0
-      }, {
-        "id" : "12",
-        "x" : 0,
-        "y" : 0
-      }, {
-        "id" : "13",
-        "x" : 0,
-        "y" : 0
-      }, {
         "id" : "14",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "15",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "16",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "17",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "18",
+        "x" : 0,
+        "y" : 0
+      }, {
+        "id" : "19",
         "x" : 0,
         "y" : 0
       } ],
@@ -403,31 +794,31 @@
       "name" : "Container View: UrbanPulse",
       "order" : 2,
       "relationships" : [ {
-        "id" : "15"
+        "id" : "20"
       }, {
-        "id" : "17"
+        "id" : "22"
       }, {
-        "id" : "19"
-      }, {
-        "id" : "21"
-      }, {
-        "id" : "23"
-      }, {
-        "id" : "25"
+        "id" : "24"
       }, {
         "id" : "26"
-      }, {
-        "id" : "27"
       }, {
         "id" : "28"
       }, {
         "id" : "30"
       }, {
+        "id" : "31"
+      }, {
         "id" : "32"
       }, {
-        "id" : "34"
+        "id" : "33"
       }, {
-        "id" : "36"
+        "id" : "35"
+      }, {
+        "id" : "37"
+      }, {
+        "id" : "39"
+      }, {
+        "id" : "41"
       } ],
       "softwareSystemId" : "6",
       "title" : "[Contenedores] UrbanPulse - visión objetivo"
@@ -465,15 +856,15 @@
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "9",
+        "id" : "14",
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "10",
+        "id" : "15",
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "11",
+        "id" : "16",
         "x" : 0,
         "y" : 0
       } ],
@@ -482,21 +873,21 @@
       "name" : "Container View: UrbanPulse",
       "order" : 4,
       "relationships" : [ {
-        "id" : "15"
+        "id" : "20"
       }, {
-        "id" : "17"
+        "id" : "22"
       }, {
-        "id" : "19"
-      }, {
-        "id" : "21"
-      }, {
-        "id" : "25"
+        "id" : "24"
       }, {
         "id" : "26"
       }, {
-        "id" : "27"
+        "id" : "30"
       }, {
-        "id" : "28"
+        "id" : "31"
+      }, {
+        "id" : "32"
+      }, {
+        "id" : "33"
       } ],
       "softwareSystemId" : "6",
       "title" : "[Contenedores] UrbanPulse - versión preliminar (v0.1)"
@@ -535,19 +926,19 @@
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "11",
+        "id" : "16",
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "12",
+        "id" : "17",
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "13",
+        "id" : "18",
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "14",
+        "id" : "19",
         "x" : 0,
         "y" : 0
       } ],
@@ -556,25 +947,25 @@
       "name" : "System Context View: UrbanPulse",
       "order" : 1,
       "relationships" : [ {
-        "id" : "16"
+        "id" : "21"
       }, {
-        "id" : "18"
+        "id" : "23"
       }, {
-        "id" : "20"
+        "id" : "25"
       }, {
-        "id" : "22"
-      }, {
-        "id" : "24"
+        "id" : "27"
       }, {
         "id" : "29"
       }, {
-        "id" : "31"
-      }, {
-        "id" : "33"
-      }, {
-        "id" : "35"
+        "id" : "34"
       }, {
         "id" : "36"
+      }, {
+        "id" : "38"
+      }, {
+        "id" : "40"
+      }, {
+        "id" : "41"
       } ],
       "softwareSystemId" : "6",
       "title" : "[Contexto] UrbanPulse - visión objetivo"
@@ -608,7 +999,7 @@
         "x" : 0,
         "y" : 0
       }, {
-        "id" : "11",
+        "id" : "16",
         "x" : 0,
         "y" : 0
       } ],
@@ -617,15 +1008,15 @@
       "name" : "System Context View: UrbanPulse",
       "order" : 3,
       "relationships" : [ {
-        "id" : "16"
+        "id" : "21"
       }, {
-        "id" : "18"
+        "id" : "23"
       }, {
-        "id" : "20"
+        "id" : "25"
       }, {
-        "id" : "22"
+        "id" : "27"
       }, {
-        "id" : "29"
+        "id" : "34"
       } ],
       "softwareSystemId" : "6",
       "title" : "[Contexto] UrbanPulse - versión preliminar (v0.1)"

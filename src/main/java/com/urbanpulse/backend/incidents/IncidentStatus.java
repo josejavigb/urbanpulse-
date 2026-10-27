@@ -1,5 +1,7 @@
 package com.urbanpulse.backend.incidents;
 
+import java.util.Arrays;
+
 /**
  * Ciclo de vida de una incidencia (ver seccion 4 del documento del proyecto).
  */
@@ -28,5 +30,12 @@ public enum IncidentStatus {
             case REOPENED -> target == ASSIGNED;
             case REJECTED, CLOSED -> false;
         };
+    }
+
+    /**
+     * Estado final: no tiene transiciones de salida (REJECTED y CLOSED). Ya no admite adjuntos ni comentarios (specs incidents/005 y 006).
+     */
+    public boolean isFinal() {
+        return Arrays.stream(values()).noneMatch(this::canTransitionTo);
     }
 }

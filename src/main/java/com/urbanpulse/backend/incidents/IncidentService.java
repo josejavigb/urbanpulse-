@@ -3,14 +3,22 @@ package com.urbanpulse.backend.incidents;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.PageCursor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 @Service
 public class IncidentService {
+
+    private static final Logger log = LoggerFactory.getLogger(IncidentService.class);
 
     private final IncidentRepository incidentRepository;
     private final CurrentUserService currentUserService;
@@ -45,6 +53,40 @@ public class IncidentService {
     }
 
     /**
+     * Detalle para el usuario actual: 404 si no existe o si es de otra persona, igual en los dos casos
+     * para no revelar que ids existen (spec 004). El acceso denegado queda en el log.
+     */
+    @Transactional(readOnly = true)
+    public IncidentResponse findForCurrentUser(Long id) {
+
+        Long userId = currentUserService.currentUserId();
+        Incident incident = incidentRepository.findById(id)
+                .orElseThrow(() -> new IncidentNotFoundException(id));
+        if (!incident.getReporterId().equals(userId)) {
+            log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
+            throw new IncidentNotFoundException(id);
+        }
+        return toResponse(incident);
+    }
+
+    /**
+     * Incidencias del usuario actual, de la mas reciente a la mas antigua, paginadas por cursor (spec 004).
+     * El controlador valida pageSize (1-100).
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<IncidentSummary> findMine(int pageSize, String pageToken) {
+
+        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        Long reporterId = currentUserService.currentUserId();
+        Limit limit = Limit.of(pageSize + 1);
+        List<Incident> fetched = cursor == null
+                ? incidentRepository.findByReporterIdOrderByCreatedAtDescIdDesc(reporterId, limit)
+                : incidentRepository.findByReporterIdAfter(reporterId, cursor.createdAt(), cursor.id(), limit);
+        return CursorPage.of(fetched, pageSize,
+                incident -> new PageCursor(incident.getCreatedAt(), incident.getId()), this::toSummary);
+    }
+
+    /**
      * Cambia el estado si la transición está permitida.
      * @throws IncidentNotFoundException si no existe la incidencia
      * @throws InvalidStatusTransitionException si la transición no está permitida
@@ -59,6 +101,18 @@ public class IncidentService {
         incident.changeStatus(target, Instant.now());
 
         return new IncidentStatusTransition(fromStatus, toResponse(incident));
+    }
+
+    private IncidentSummary toSummary(Incident incident) {
+
+        return new IncidentSummary(
+                incident.getId(),
+                incident.getTitle(),
+                incident.getStatus(),
+                incident.getCategory(),
+                incident.getCreatedAt(),
+                incident.getUpdatedAt()
+        );
     }
 
     private IncidentResponse toResponse(Incident incident) {

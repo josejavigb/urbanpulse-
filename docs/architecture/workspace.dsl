@@ -6,7 +6,7 @@
  * fichero, el ADR correspondiente y las pruebas (pauta del enunciado).
  *
  * Convención de alcance:
- *   - Sin tag "Futuro"  -> entra en la versión preliminar (v0.1, app móvil).
+ *   - Sin tag "Futuro"  -> entra en la versión preliminar (v0.1, web mobile-first).
  *   - Tag "Futuro"      -> previsto por el enunciado, aún no implementado.
  *     Se dibuja con borde discontinuo y semitransparente.
  */
@@ -33,7 +33,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         # ------------------------------------------------------------------
         urbanPulse = softwareSystem "UrbanPulse" "Registra, valida, asigna y hace seguimiento de incidencias urbanas, enriquecidas con contexto territorial." {
 
-            app = container "Aplicación móvil" "Interfaz mobile-first para todos los roles: reportar, validar, asignar y resolver incidencias." "React Native + TypeScript" "App"
+            app = container "Aplicación web" "Interfaz mobile-first para todos los roles: reportar, validar, asignar y resolver incidencias." "React + TypeScript (Vite, Leaflet)" "App"
 
             api = container "Backend API" "Expone la API REST, aplica reglas de negocio, máquina de estados y permisos (JWT)." "Spring Boot (Java 17)" {
                 // Un componente por bloque funcional (P1–P5): cada uno es un paquete-módulo de dominio
@@ -170,7 +170,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
                 color #000000
             }
             element "App" {
-                shape MobileDevicePortrait
+                shape WebBrowser
             }
             element "Database" {
                 shape Cylinder

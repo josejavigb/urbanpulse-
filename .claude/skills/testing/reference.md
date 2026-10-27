@@ -89,6 +89,8 @@ class IncidentLifecycleControllerTest {
 
 La configuración de seguridad tiene que estar presente en el slice, con `@Import(SecurityConfig.class)` si no la carga sola.
 
+El manejador de errores de `shared` y el filtro de `X-Request-ID` sí los carga `@WebMvcTest` sin configurar nada (spec `identity/002`): cualquier test web ya ve el ProblemDetail definitivo, con `code` y `requestId`.
+
 ## Integración: base de datos real y eventos
 
 Se usa `@ApplicationModuleTest` y `Scenario` de Spring Modulith (ADR-0003), con un PostgreSQL de Testcontainers. Para no levantar un contenedor por clase, reutiliza el de `TestcontainersConfiguration` con `@Import(TestcontainersConfiguration.class)` en lugar de declarar uno propio como en este ejemplo.
@@ -168,22 +170,29 @@ class OpenApiContractTest {
 void list_withSameCreatedAt_doesNotRepeatItemsAcrossPages() { ... }   // bug: el cursor repetía elementos
 ```
 
-## Frontend: pantalla con la API simulada (Jest + React Native Testing Library)
+## Frontend: pantalla con la API simulada (Vitest + Testing Library + MSW)
 
-Esqueleto de la **forma**. La ruta del fichero, la librería de geolocalización y de cámara, y la versión de RNTL son **[PENDIENTE]** (ADR-0009 y ADR-0011 no los fijan). MSW tampoco está decidido: aquí la API se simula con `jest.mock`.
+Esqueleto de la **forma**. La ruta del fichero y los nombres de los componentes son **[PENDIENTE]**. Vitest, Testing Library y MSW los fija ADR-0012, pero aún no están instalados.
 
 ```tsx
 // <pantalla>.test.tsx
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { it, expect, beforeAll, afterAll } from 'vitest';
 
-jest.mock('./api', () => ({
-  createIncident: jest.fn().mockResolvedValue({ id: 1, status: 'REPORTED' }),
-}));
+const server = setupServer(
+  http.post('/api/v1/incidents', () =>
+    HttpResponse.json({ id: 1, status: 'REPORTED' }, { status: 201 })),
+);
+beforeAll(() => server.listen());
+afterAll(() => server.close());
 
 it('muestra confirmación tras enviar el reporte', async () => {
-  render(<ReportIncidentScreen />);
-  fireEvent.changeText(screen.getByLabelText('Título'), 'Farola rota');
-  fireEvent.press(screen.getByText('Enviar'));
+  render(<ReportIncidentForm />);
+  await userEvent.type(screen.getByLabelText('Título'), 'Farola rota');
+  await userEvent.click(screen.getByText('Enviar'));
   expect(await screen.findByText('Incidencia registrada')).toBeTruthy();
 });
 ```

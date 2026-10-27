@@ -140,7 +140,7 @@ class IncidentApiIntegrationTest {
 
     @ParameterizedTest
     @MethodSource("invalidBodies")
-    void create_withInvalidRequest_persistsNothing(String body) throws Exception {
+    void create_withInvalidRequest_returns422AndPersistsNothing(String body) throws Exception {
         // given
         long before = repository.count();
 
@@ -148,7 +148,23 @@ class IncidentApiIntegrationTest {
         mvc.perform(post("/api/v1/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        assertThat(repository.count()).isEqualTo(before);
+    }
+
+    @Test
+    void create_withUnknownLocationSource_returns400AndPersistsNothing() throws Exception {
+        // given: un valor que no existe en el enum no se puede ni interpretar (spec identity/002)
+        long before = repository.count();
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(locationBody("\"locationSource\": \"SATELLITE\"")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
 
         assertThat(repository.count()).isEqualTo(before);
     }
@@ -161,8 +177,7 @@ class IncidentApiIntegrationTest {
                 locationBody("\"locationSource\": \"GPS\", \"accuracyMeters\": -1"),
                 locationBody("\"locationSource\": \"MAP\", \"accuracyMeters\": 12.5"),
                 locationBody("\"locationSource\": \"MANUAL\", \"accuracyMeters\": 12.5"),
-                locationBody("\"accuracyMeters\": 12.5"),
-                locationBody("\"locationSource\": \"SATELLITE\""));
+                locationBody("\"accuracyMeters\": 12.5"));
     }
 
     private static String locationBody(String locationFields) {

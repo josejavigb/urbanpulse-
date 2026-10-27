@@ -9,6 +9,11 @@ spring:
     # Las migraciones se nombran por fecha (V<yyyyMMddHHmm>) en ramas paralelas: una rama puede traer una
     # version anterior a la ultima ya aplicada en una base de datos local. Sin esto, Flyway no arrancaria.
     out-of-order: true
+  servlet:
+    multipart:
+      # Adjuntos (spec incidents/005): 20 MB por fichero; la peticion admite un poco mas por las cabeceras del multipart
+      max-file-size: 20MB
+      max-request-size: 21MB
   jpa:
     hibernate:
       ddl-auto: validate # el esquema lo crea Flyway (ADR-0005); Hibernate solo comprueba que coincide
@@ -19,7 +24,20 @@ spring:
 
 server:
   port: ${SERVER_PORT:8080}
+  tomcat:
+    # Tomcat solo descarta 2 MB de cuerpo sobrante por defecto: con subidas mayores cortaria la conexion antes de
+    # responder 413. Con 100 MB, una subida de hasta ~120 MB recibe el 413; por encima, se corta (sin leer sin limite).
+    max-swallow-size: 100MB
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]" # cada linea de log lleva el X-Request-ID de su peticion (spec identity/002)
 
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+urbanpulse:
+  storage:
+    # Directorio de los ficheros de los adjuntos (ADR-0010). Se crea al arrancar si no existe.
+    path: ${URBANPULSE_STORAGE_PATH:./data/attachments}

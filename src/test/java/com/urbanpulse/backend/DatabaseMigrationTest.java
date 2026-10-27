@@ -112,6 +112,132 @@ class DatabaseMigrationTest {
         }
     }
 
+    @Test
+    void reporterCreatedIndex_afterMigrations_coversListingOrder() {
+        // el listado de mis incidencias (spec incidents/004) filtra por reporter_id y pagina por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'incidents_reporter_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(reporter_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void attachmentsContentTypeCheck_afterMigrations_allowsEveryAttachmentContentType() {
+        // igual que con status: validate no mira las CHECK, así que se comprueba aquí
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'attachments_content_type_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                // literales de la spec 005: el enum AttachmentType es interno de incidents (ADR-0003)
+                List.of("'image/jpeg'", "'image/png'", "'video/mp4'"));
+    }
+
+    @Test
+    void attachmentsSizeBytesCheck_withZero_rejectsRow() {
+        // given: una incidencia existente y un adjunto válido salvo el tamaño
+        Long incidentId = jdbc.queryForObject("""
+                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, accuracy_meters,
+                                       status, created_at)
+                VALUES (1, 'Farola apagada', 36.7196, -4.4214, 'GPS', 5.0, 'REPORTED', now())
+                RETURNING id""", Long.class);
+        String insert = """
+                INSERT INTO attachments (incident_id, uploader_id, storage_key, content_type, size_bytes, sha256,
+                                         created_at)
+                VALUES (?, 1, '0f8fad5b-d9cb-469f-a165-70867728950e', 'image/jpeg', 0, repeat('a', 64), now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, incidentId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("attachments_size_bytes_check");
+    }
+
+    @Test
+    void attachments_afterMigrations_haveIncidentForeignKeyAndUniqueStorageKey() {
+        // when
+        String foreignKey = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'attachments_incident_id_fkey'",
+                String.class);
+        String uniqueKey = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'attachments_storage_key_key'",
+                String.class);
+
+        // then
+        assertThat(foreignKey).contains("FOREIGN KEY (incident_id) REFERENCES incidents(id)");
+        assertThat(uniqueKey).contains("UNIQUE (storage_key)");
+    }
+
+    @Test
+    void attachmentsIncidentCreatedIndex_afterMigrations_coversListingOrder() {
+        // el listado de adjuntos (spec incidents/005) filtra por incident_id y pagina por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'attachments_incident_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void comments_afterMigrations_haveIncidentForeignKey() {
+        // when
+        String foreignKey = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'comments_incident_id_fkey'",
+                String.class);
+
+        // then
+        assertThat(foreignKey).contains("FOREIGN KEY (incident_id) REFERENCES incidents(id)");
+    }
+
+    @Test
+    void comments_afterMigrations_haveAllColumnsNotNull() {
+        // validate no comprueba la nulabilidad, así que se mira aquí
+        // when
+        List<String> notNull = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'comments' AND is_nullable = 'NO'""",
+                String.class);
+
+        // then
+        assertThat(notNull).containsExactlyInAnyOrder("id", "incident_id", "author_id", "body", "created_at");
+    }
+
+    @Test
+    void commentsBodyCheck_withOnlySpaces_rejectsRow() {
+        // given: una incidencia existente y un comentario válido salvo el cuerpo, que son solo espacios
+        Long incidentId = jdbc.queryForObject("""
+                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, accuracy_meters,
+                                       status, created_at)
+                VALUES (1, 'Farola apagada', 36.7196, -4.4214, 'GPS', 5.0, 'REPORTED', now())
+                RETURNING id""", Long.class);
+        String insert = """
+                INSERT INTO comments (incident_id, author_id, body, created_at)
+                VALUES (?, 1, '   ', now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, incidentId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("comments_body_check");
+    }
+
+    @Test
+    void commentsIncidentCreatedIndex_afterMigrations_coversListingOrder() {
+        // el listado de comentarios (spec incidents/006) filtra por incident_id y pagina por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'comments_incident_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
     private FluentConfiguration flywayFor(String schema) {
         return Flyway.configure().dataSource(dataSource).schemas(schema).locations("classpath:db/migration");
     }

@@ -18,11 +18,12 @@ Ya están disponibles: `ModularityTests` (fronteras entre módulos, en el CI), `
 | Persistencia, consultas o eventos del bloque | `@SpringBootTest` + Testcontainers (`postgres:16`, sin H2; ADR-0005); `@ApplicationModuleTest` (ADR-0003) |
 | Un bug | Test que lo reproduce, **antes** del arreglo, con `@Tag("regression")` |
 | El contrato de la API | Regenerar `docs/api/openapi.json` con `OpenApiContractTest` |
-| Una pantalla del frontend | Jest + React Native Testing Library, con la API, la geolocalización y la cámara simuladas (MSW: `[PENDIENTE]`) |
+| Una pantalla del frontend | Vitest + Testing Library, con la API simulada con MSW y la geolocalización simulada (ADR-0012) |
 
 ## Reglas
 
 - **Nombre:** `metodo_condicion_resultado` (`create_withoutTitle_returns422`). Estructura given / when / then.
+- **Errores:** comprueba el estado y el `code` del ProblemDetail (`jsonPath("$.code")`), no el texto. La validación es 422 `VALIDATION_ERROR`; 400 queda para `MALFORMED_REQUEST` (JSON roto, tipo incorrecto o parámetro obligatorio ausente) y para códigos de dominio como `INVALID_PAGE_TOKEN`.
 - **Un comportamiento por test**, con datos mínimos creados en el propio test o en una factoría del módulo de test.
 - **Sin `Thread.sleep`.** Para lo asíncrono, usa `Scenario` de Spring Modulith o Awaitility.
 - **Mocks solo en las fronteras** (APIs externas, reloj). No mockees lo que estás probando, ni el repositorio en un test de integración.
@@ -38,7 +39,7 @@ Ya están disponibles: `ModularityTests` (fronteras entre módulos, en el CI), `
 ./mvnw -Dtest='IncidentStatusTest#canTransitionTo*' test  # un método
 ./mvnw -Dgroups=regression test                       # solo regresión (@Tag)
 ./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test   # regenerar el contrato (cambio intencionado)
-cd frontend && npm test                            # frontend (cuando exista)
+cd frontend && npm run lint && npm run build   # frontend (npm test cuando se configure Vitest)
 ```
 
 Los tests de integración necesitan Docker en marcha (Testcontainers).

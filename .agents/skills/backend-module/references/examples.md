@@ -52,46 +52,26 @@ public enum IncidentStatus {
 
 ## 3. Errores: excepción de dominio y ProblemDetail (lo mantiene P1 en `shared`)
 
+La excepción base y el manejador ya existen (spec `identity/002`). Cada módulo solo escribe sus excepciones:
+
 ```java
-// shared/error/DomainException.java
-public abstract class DomainException extends RuntimeException {
-    private final String code;
-    private final HttpStatus status;
-    protected DomainException(String code, HttpStatus status, String message) {
-        super(message);
-        this.code = code;
-        this.status = status;
-    }
-    public String code() { return code; }
-    public HttpStatus status() { return status; }
-}
+// incidents/IncidentNotFoundException.java (API pública del módulo)
+public class IncidentNotFoundException extends DomainException {   // com.urbanpulse.backend.shared.DomainException
 
-// shared/error/ApiExceptionHandler.java
-@RestControllerAdvice
-class ApiExceptionHandler extends ResponseEntityExceptionHandler {
-
-    @ExceptionHandler(DomainException.class)
-    ProblemDetail handleDomain(DomainException ex) {
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
-        pd.setProperty("code", ex.code());
-        pd.setProperty("requestId", MDC.get("requestId"));
-        return pd;
-    }
-
-    // Validación de @Valid → 422 (por defecto Spring devuelve 400)
-    @Override
-    protected ResponseEntity<Object> handleMethodArgumentNotValid(
-            MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatusCode.valueOf(422), "Invalid input data");
-        pd.setProperty("code", "VALIDATION_ERROR");
-        pd.setProperty("requestId", MDC.get("requestId"));
-        pd.setProperty("errors", ex.getBindingResult().getFieldErrors().stream()
-            .map(e -> Map.of("field", e.getField(), "message", String.valueOf(e.getDefaultMessage())))
-            .toList());
-        return ResponseEntity.status(422).body(pd);
+    public IncidentNotFoundException(Long id) {
+        super(HttpStatus.NOT_FOUND, "INCIDENT_NOT_FOUND", "No existe la incidencia " + id);
     }
 }
 ```
+
+`shared.web.ApiExceptionHandler` (interno de `shared`, no lo uses desde otros módulos) la convierte en:
+
+```json
+{ "type": "about:blank", "title": "Not Found", "status": 404, "detail": "No existe la incidencia 7",
+  "instance": "/api/v1/incidents/7", "code": "INCIDENT_NOT_FOUND", "requestId": "6f1c2b0e-..." }
+```
+
+El mismo manejador da 422 `VALIDATION_ERROR` con `errors[]` (`field`, `message`) para `@Valid` y las restricciones de los parámetros, 400 `MALFORMED_REQUEST` para lo que no se puede interpretar y 500 `INTERNAL_ERROR` sin detalles para cualquier excepción no prevista.
 
 ## 4. Publicar y consumir un evento (ADR-0004)
 
