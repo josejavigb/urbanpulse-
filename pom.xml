@@ -76,6 +76,12 @@
 			<artifactId>spring-modulith-events-api</artifactId>
 		</dependency>
 
+		<!-- Registro durable previsto en ADR-0004; esquema gestionado por Flyway. -->
+		<dependency>
+			<groupId>org.springframework.modulith</groupId>
+			<artifactId>spring-modulith-starter-jdbc</artifactId>
+		</dependency>
+
 		<!-- Validacion de DTOs -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
