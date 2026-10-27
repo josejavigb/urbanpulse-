@@ -3,7 +3,8 @@ on:
   pull_request:
     paths:
       - 'frontend/src/features/urbancontext/**'
-      - 'frontend/urban-context.html'
+      - 'frontend/urban-context*.html'
+      - 'docs/specs/urbancontext/009-connected-context/openapi.json'
       - 'frontend/*urban-context*'
       - 'frontend/package*.json'
       - '.github/workflows/urbancontext-ui.yml'
@@ -24,5 +25,10 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
+      - run: npm run generate:urban-context
+      - name: Comprobar tipos generados
+        run: git diff --exit-code -- src/features/urbancontext/generated/api.d.ts
       - run: npm run test:urban-context
+      - run: npm run lint
+      - run: npm run build
       - run: npm run build:urban-context
