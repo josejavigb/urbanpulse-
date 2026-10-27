@@ -55,7 +55,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
     - criterio 4: `departmentOf` de una categoría que existe da vacío, y `departmentExists(1L)`, `false`.
   - Criterio 6: `git grep -n ProvisionalCatalogService -- src` sin resultados, y `ModularityTests` pasa.
 - Verificar: `./mvnw -Dtest='DatabaseCatalogServiceIntegrationTest,ModularityTests' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. `GET /api/v1/categories`
 

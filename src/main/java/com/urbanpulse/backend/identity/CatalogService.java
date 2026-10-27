@@ -3,11 +3,16 @@ package com.urbanpulse.backend.identity;
 import java.util.Optional;
 
 /**
- * Catálogo de categorías y departamentos (API pública de identity, issues #22 y #43).
- * Hoy solo existen las firmas: la implementación es provisional y no conoce ningún departamento
- * (deuda D-I1 de identity). Los demás módulos programan contra esta interfaz y la simulan en sus tests.
+ * Catálogo de categorías y departamentos (API pública de identity, specs identity/004 e issue #43).
+ * Las categorías son reales (spec identity/004). Los departamentos todavía no existen: hasta el issue #43,
+ * departmentOf devuelve vacío y departmentExists, false (deuda D-I1). Los demás módulos la simulan en sus tests.
  */
 public interface CatalogService {
+
+    /**
+     * Si existe una categoría con ese id. Con null, false.
+     */
+    boolean categoryExists(Long categoryId);
 
     /**
      * Departamento responsable de una categoría, o vacío si la categoría no existe o no tiene departamento.
