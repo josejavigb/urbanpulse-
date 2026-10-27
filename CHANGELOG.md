@@ -51,4 +51,6 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- P5: publicaciones durables con Spring Modulith JDBC y recuperación del contexto pendiente tras reiniciar, sin duplicar observaciones (RF26, ADR-0004).
+
 - CI: un push a `develop` o `main` ya no cancela la ejecución del commit anterior, así que cada commit integrado tiene su resultado (y `main`, su `.jar`). En los PR se sigue cancelando la ejecución anterior.

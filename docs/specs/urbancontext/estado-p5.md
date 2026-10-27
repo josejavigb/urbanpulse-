@@ -9,11 +9,12 @@
 | 3 | #72 | #75 → feature/geo-territory | Catálogos municipales y fuentes trazables | 460 pruebas backend |
 | 4 | #74 | #77 → feature/urban-catalogs | Contexto asíncrono y candidatos con asociación Java | 468 pruebas backend |
 | 5 | #76 | #79 → feature/incident-urban-context | Vista contextual Leaflet aislada | 11 pruebas UI, lint, builds y Chromium |
+| 6 | #80 | Pendiente → feature/urban-context-view | Publicaciones JDBC y recuperación tras reinicio | 471 pruebas backend |
 
 Tras integrar una base, dirigir la siguiente PR a develop y exigir CI y revisión
 antes de integrar. No se han hecho merges ni cierres manuales de Issues. El CI
 general solo se activa contra develop/main: las pruebas locales de las ramas
-encadenadas no equivalen a una ejecución CI. La vista añade un workflow propio.
+encadenadas no equivalen a una ejecución CI. La vista y la recuperación añaden workflows propios de P5 para sus ramas encadenadas.
 
 ## Cobertura y pendientes
 
@@ -28,14 +29,16 @@ encadenadas no equivalen a una ejecución CI. La vista añade un workflow propio
   y contrato OpenAPI #39. No se implementa autenticación paralela ni se modifica P1.
 - RF26: alta 201 sin llamadas externas, consumo después del commit, calidad
   degradada/no disponible e idempotencia comprobadas con PostgreSQL real.
-  Registro durable/reintentos tras reinicio aún pendientes (D-UC1).
+  Registro JDBC y recuperación tras reinicio probados en spec 006 (D-UC1 cerrada).
+  Los fallos se reanudan al arrancar; no hay planificador de reintentos periódicos.
 
 No se implementan RF08 (P4), geocodificador, meteorología, modelos ni RF25.
 Detalles de deuda en [deuda-tecnica.md](deuda-tecnica.md).
 
 ## Archivos compartidos
 
-Solo entradas propias en CHANGELOG.md y dependencias/scripts/lockfile frontend
+Dependencia JDBC en pom.xml y configuración de publicaciones autorizadas expresamente
+para la recuperación de eventos. Además, entradas propias en CHANGELOG.md y dependencias/scripts/lockfile frontend
 necesarios para P5. CI de P5 en archivo nuevo. Sin cambios en App.tsx, navegación,
 entidades o repositorios de P1–P4, ni en migraciones ya existentes.
 
