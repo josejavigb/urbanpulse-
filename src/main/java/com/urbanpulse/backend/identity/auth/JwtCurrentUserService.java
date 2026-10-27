@@ -2,11 +2,15 @@ package com.urbanpulse.backend.identity.auth;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.InvalidTokenException;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
+
+import java.util.EnumSet;
+import java.util.Set;
 
 /**
  * Usuario actual a partir de la cabecera Authorization: Bearer de la petición (spec identity/003).
@@ -25,6 +29,22 @@ class JwtCurrentUserService implements CurrentUserService {
 
     @Override
     public Long currentUserId() {
+        return currentClaims().userId();
+    }
+
+    @Override
+    public Set<Role> currentUserRoles() {
+        Set<Role> roles = EnumSet.noneOf(Role.class);
+        try {
+            currentClaims().roles().forEach(role -> roles.add(Role.valueOf(role)));
+        } catch (IllegalArgumentException e) {
+            // Un rol que no conocemos (por ejemplo, de un token emitido antes de retirar ese rol) invalida el token
+            throw new InvalidTokenException();
+        }
+        return roles;
+    }
+
+    private JwtTokenService.TokenClaims currentClaims() {
         // Fuera de una petición (un listener de eventos, otro hilo) no hay usuario: nunca se devuelve uno por defecto
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attributes)) {
             throw new UnauthenticatedException();
@@ -37,6 +57,6 @@ class JwtCurrentUserService implements CurrentUserService {
         if (!header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
             throw new InvalidTokenException();
         }
-        return tokenService.parse(header.substring(BEARER.length()).strip()).userId();
+        return tokenService.parse(header.substring(BEARER.length()).strip());
     }
 }
