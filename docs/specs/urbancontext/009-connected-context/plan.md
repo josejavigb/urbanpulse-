@@ -6,7 +6,7 @@
 - [x] Generar y verificar OpenAPI acotado P5, tipos generados.
 - [x] Cliente/contenedor, entrada funcional Málaga y tests MSW.
 - [x] Backend completo, UI, lint, builds y navegador.
-- [ ] Documentación, changelog, push y PR de integración con dependencias explícitas.
+- [x] Documentación, changelog, push y PR de integración con dependencias explícitas.
 
 Comandos: ./mvnw -Dtest=UrbanContextControllerTest,UrbanContextHttpIntegrationTest,UrbanContextOpenApiTest,ModularityTests test;
 ./mvnw -B verify; cd frontend && npm run test:urban-context && npm run lint && npm run build && npm run build:urban-context.
@@ -23,5 +23,5 @@ Comandos: ./mvnw -Dtest=UrbanContextControllerTest,UrbanContextHttpIntegrationTe
 | Token en memoria | ConnectedUrbanContext.test.tsx y navegador sin almacenamiento/URL |
 | Verificación completa | ./mvnw -B verify; pruebas UI, lint y ambos builds |
 
-La fila de entrega/push se completa al publicar la PR, sin merges de PR. Los
+Entrega publicada en PR #90, borrador sobre feature/urban-context-dependencies, sin merges de PR. Los
 pendientes de fuentes/teselas reales quedan explícitos en spec y uso-local.md.

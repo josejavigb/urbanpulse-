@@ -12,9 +12,11 @@
 | 6 | #80 | #82 → feature/urban-context-view | Publicaciones JDBC y recuperación tras reinicio | 471 pruebas backend |
 | 7 | #81 | #83 → fix/urban-context-event-recovery | Validación GeoJSON y rollback de catálogos | 483 pruebas backend |
 | 8 | #84 | #85 → fix/municipal-catalog-validation | Conflicto 409 e idempotencia concurrente | 485 pruebas backend |
+| 9 | #78 | #90 → feature/urban-context-dependencies | HTTP protegido y mapa Leaflet conectado de Málaga | 570 pruebas backend, 23 UI y Chromium |
 
 Tras integrar una base, dirigir la siguiente PR a develop y exigir CI y revisión
-antes de integrar. No se han hecho merges ni cierres manuales de Issues. El CI
+antes de integrar. No se han fusionado PR ni cerrado manualmente Issues; la combinación local de
+dependencias de 009 está autorizada y no integra cambios en develop/main. El CI
 general solo se activa contra develop/main: las pruebas locales de las ramas
 encadenadas no equivalen a una ejecución CI. La vista y la recuperación añaden workflows propios de P5 para sus ramas encadenadas.
 
@@ -71,3 +73,7 @@ solo en P5, workflows propios, dependencias/scripts frontend, dependencia spring
 3.0.3 necesaria para Boot4/ADR-0008 y entrada propia del changelog. No se edita
 código ajeno. La dependencia web de seguridad hacia la API raíz identity queda
 documentada en la spec 009. Instrucciones y capturas: 009-connected-context/uso-local.md.
+
+PR #90 en borrador para revisión; base aislada de dependencias. Verificación final:
+570 pruebas backend, 0 fallos/errores/omitidas; BUILD SUCCESS. 23 pruebas UI, lint
+y ambos builds en verde. CI remoto se comprueba después de publicar.
