@@ -1,33 +1,20 @@
-# Spec 004: Módulo de Búsqueda y Detección de Incidencias Duplicadas (`search`)
+# Módulo de Búsqueda y Detección de Incidencias Duplicadas (`search`)
 
-## Contexto y Requisitos
-Este módulo proporciona capacidades de búsqueda, filtrado territorial y análisis de duplicados para las incidencias de UrbanPulse (Ayuntamiento de Málaga).
+## Contexto y Visión General
+El módulo `search` de UrbanPulse proporciona capacidades de consulta avanzada, filtrado territorial, estadísticas zonales y gestión de incidencias duplicadas.
 
-### Requisitos Funcionales Cubiertos:
-- **RF07 (Búsqueda y Filtros):** Filtrado por estado, categoría, fecha, prioridad, distrito y departamento.
-- **RF08 (Mapa / Filtro Territorial):** Búsqueda basada en criterios geográficos.
-- **RF15 (Estadísticas):** Indicadores agregados por categoría, distrito y estado.
-- **RF16 (Duplicados):** Sugerencia de incidencias candidatas a duplicadas por proximidad, tiempo y semántica.
-- **RF17 (Análisis zonal):** Consulta agregada por zona y periodo.
+### Requisitos Funcionales Asignados al Módulo:
+- **RF07 (Búsqueda y Filtros):** Búsqueda avanzada por estado, categoría, fecha, prioridad, distrito y departamento *(se abordará en un issue/spec independiente)*.
+- **RF08 (Filtro Territorial):** Búsqueda y filtrado basado en criterios geográficos *(se abordará en un issue/spec independiente)*.
+- **RF15 (Estadísticas):** Indicadores agregados por categoría, distrito y estado *(se abordará en un issue/spec independiente)*.
+- **RF16 (Gestión de Duplicados):** Gestión manual (confirmar/rechazar) y sugerencia de incidencias candidatas a duplicadas.
+- **RF17 (Análisis Zonal):** Consulta y análisis agregados por zona geográfica y período temporal *(se abordará en un issue/spec independiente)*.
 
 ---
 
-## Diseño del Módulo (`com.urbanpulse.backend.search`)
+## Especificaciones por Funcionalidad
+Las especificaciones detalladas, contratos API y planes de implementación de cada entrega se dividen en subcarpetas dedicadas:
 
-### Entidad Principal (`DuplicateCandidate.java`)
-- `id` (UUID): Identificador único del candidato a duplicado.
-- `originalIncidentId` (Long): ID de la incidencia principal/original.
-- `duplicateIncidentId` (Long): ID de la incidencia candidata a duplicada.
-- `similarityScore` (Double): Puntuación de similitud (0.0 a 1.0).
-- `status` (`CandidateStatus`): Estado de la propuesta (`PENDING`, `CONFIRMED`, `REJECTED`).
-- `createdAt` (Instant): Fecha/hora de detección.
-- `decisionReason` (String, opcional): Razón de confirmar o rechazar, con un máximo de 500 caracteres.
-
-### API Endpoints (`SearchController.java`)
-- `GET /api/v1/search/incidents`: Búsqueda avanzada y filtros (RF07, RF08).
-- `GET /api/v1/search/duplicates/{incidentId}`: Obtener candidatos a duplicados para una incidencia (RF16).
-- `POST /api/v1/search/duplicates/{id}:confirm`: Confirmar un candidato pendiente; cuerpo con `reason` opcional.
-- `POST /api/v1/search/duplicates/{id}:reject`: Rechazar un candidato pendiente; cuerpo con `reason` opcional.
-- `GET /api/v1/search/analytics/zone`: Obtener estadísticas agregadas por zona/periodo (RF15, RF17).
-
-Las respuestas de los endpoints de duplicados usan DTOs, no entidades JPA. Solo se permite decidir un candidato que siga en estado `PENDING`; una segunda decisión devuelve 409. Los endpoints conservan temporalmente el acceso actual sin control de rol.
+- **005 · Gestión de candidatos a duplicados:** [`005-gestion-candidatos-duplicados/spec.md`](005-gestion-candidatos-duplicados/spec.md) (Implementado en la PR actual #55 - RF16 base).
+- **006 · Generación automática de duplicados:** *(Pendiente de definición de reglas - Issue #56)*.
+- **RF07 / RF08 / RF15 / RF17:** *(Se crearán sus specs individuales a medida que se inicien sus respectivas tareas)*.
