@@ -123,7 +123,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
     - Criterio 2: con `"role": "ADMIN"` en el cuerpo, la fila queda con `CITIZEN`.
     - Criterio 3: `" Ana@Ejemplo.ES "` después de `ana@ejemplo.es` da 409, y sigue habiendo una sola fila.
 - Verificar: `./mvnw -Dtest='AuthControllerTest,AuthIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Inicio de sesión
 
