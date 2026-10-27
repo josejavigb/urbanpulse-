@@ -217,7 +217,7 @@ Va en un solo paso porque con las dos implementaciones de `CurrentUserService` l
     - `JWT_SECRET` obligatorio.
   - La spec pasa a `estado: implementada`.
 - Verificar: `bash .agents/scripts/sync-claude.sh && git status --porcelain .claude` sin cambios, y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Revisión y PR
 
