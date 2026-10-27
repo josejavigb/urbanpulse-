@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- P5: consulta y asociación HTTP protegidas para operadores, contrato y tipos generados, panel Leaflet conectado con vista inicial de Málaga y pruebas con JWT real (RF22, RF24); integración aislada sobre P1 #66, sin merges.
+
 - P5: panel contextual React con Leaflet, candidatos y calidad de fuentes, previsualización aislada y pruebas de interfaz; conexión protegida pendiente de P1 (RF24).
 
 - P5: contexto por evento asíncrono con fotografía de territorio, activos candidatos y calidad de fuentes; selección explícita de activo en la API Java (RF21–RF24, RF26).

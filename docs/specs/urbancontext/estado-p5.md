@@ -25,12 +25,13 @@ encadenadas no equivalen a una ejecución CI. La vista y la recuperación añade
 - RF22: candidatos con prefiltro y Haversine, orden, asociación explícita y versión
   optimista. Concurrencia probada con transacciones reales: una selección gana y
   la perdedora recibe 409 URBAN_CONTEXT_CONFLICT sin sobrescribir. API Java
-  probada; asociación HTTP pendiente de P1.
+  probada; consulta y asociación HTTP implementadas en la integración aislada 009 sobre #66, aún sin integrar en develop.
 - RF23: catálogos oficiales configurables, fechas de ingesta/caducidad y calidad.
   Descargas reales pendientes por decisión del usuario tras HTTP 403 del entorno.
-- RF24: panel y mapa Leaflet verificables en preview, sin conexión al backend.
-  Consulta/selección protegida, generación de tipos y conexión final se siguen en #78 y esperan P1 #66
-  y contrato OpenAPI #39. No se implementa autenticación paralela ni se modifica P1.
+- RF24: panel Leaflet conectado mediante HTTP, con mapa inicial de Málaga, roles
+  reales de #66, consulta y selección persistida; preview sintética separada.
+  Integración aislada 009 (#78), sin merges ni cambios propios en P1. Contrato
+  generado acotado P5 y tipos generados; #39 general sigue siendo de P1.
 - RF26: alta 201 sin llamadas externas, consumo después del commit, calidad
   degradada/no disponible e idempotencia comprobadas con PostgreSQL real.
   Registro JDBC y recuperación tras reinicio probados en spec 006 (D-UC1 cerrada).
@@ -49,13 +50,24 @@ entidades o repositorios de P1–P4, ni en migraciones ya existentes.
 ## Para terminar la integración
 
 1. Integrar las PR revisadas por orden, con CI verde; actualizar develop.
-2. Esperar P1 #66 como ha pedido el usuario y acordar el acceso de P5 a su fachada.
-3. Resolver la Issue #78 de endpoints: completar rol de operador, 401/403, consulta de
-   contexto y selección de candidato, contrato OpenAPI y cliente generado.
-4. Conectar el panel mediante un contenedor propio P5 y probar API con MSW.
+2. Integrar también P1 #66 cuando su responsable la revise; el usuario autoriza
+   desde la spec 009 combinarla como dependencia aislada, sin esperar su merge.
+3. Revisar la entrega 009 de #78: endpoints, rol OPERATOR, 401/403, contrato
+   acotado P5, tipos y contenedor; trasladar al contrato general cuando llegue #39.
+4. Incorporar el componente P5 desde la sesión/navegación del equipo cuando su
+   responsable lo integre; la entrada propia ya permite probar HTTP real.
 5. Verificar fuentes municipales y teselas con acceso de red; no cargar fixtures
    de tests/preview como datos reales.
 6. Añadir las Issues al Project UrbanPulse cuando se disponga de acceso de gestión.
 
 P5 queda preparado por entregas, pero no se considera completo de extremo a extremo
 hasta resolver esas dependencias. No ocultar los pendientes en una entrega final.
+
+## Integración aislada 009
+
+El usuario autoriza combinar #66 como dependencia sin fusionar PR. Base local
+5c4ff57: entregas P5 anteriores + fachada P1, sin conflictos. Cambios propios
+solo en P5, workflows propios, dependencias/scripts frontend, dependencia springdoc
+3.0.3 necesaria para Boot4/ADR-0008 y entrada propia del changelog. No se edita
+código ajeno. La dependencia web de seguridad hacia la API raíz identity queda
+documentada en la spec 009. Instrucciones y capturas: 009-connected-context/uso-local.md.
