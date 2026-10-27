@@ -56,7 +56,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
     - con `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)`, 403 `FORBIDDEN`.
   - Criterio 7: `ModularityTests`.
 - Verificar: `./mvnw -Dtest='RequireRoleIntegrationTest,RequireRoleMockedTest,ModularityTests' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Guía y documentación
 
