@@ -92,6 +92,8 @@ class AuthControllerTest {
                 Arguments.of(body("no-es-un-correo", "contrasena-segura", "Ana"), "email"),
                 Arguments.of(body("ana@ejemplo.es", "1234567", "Ana"), "password"),
                 Arguments.of(body("ana@ejemplo.es", "a".repeat(73), "Ana"), "password"),
+                // 40 caracteres pero 80 bytes: BCrypt la rechazaría con un 500
+                Arguments.of(body("ana@ejemplo.es", "ñ".repeat(40), "Ana"), "password"),
                 Arguments.of(body("ana@ejemplo.es", "contrasena-segura", " "), "fullName"),
                 Arguments.of(body("ana@ejemplo.es", "contrasena-segura", "a".repeat(101)), "fullName"));
     }
@@ -107,6 +109,18 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.errors[0].field").value(field));
 
         verifyNoInteractions(authService);
+    }
+
+    @Test
+    void register_withPasswordOf72BytesWithMultibyteChars_isAccepted() throws Exception {
+        // given: 36 "ñ" son justo 72 bytes
+        when(authService.register(any(), any(), any())).thenReturn(citizen(7L, "ana@ejemplo.es"));
+
+        // when / then
+        mvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body("ana@ejemplo.es", "ñ".repeat(36), "Ana")))
+                .andExpect(status().isCreated());
     }
 
     @Test

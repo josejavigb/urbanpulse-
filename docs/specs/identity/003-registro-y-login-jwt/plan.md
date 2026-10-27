@@ -223,12 +223,12 @@ Va en un solo paso porque con las dos implementaciones de `CurrentUserService` l
 
 - Lanzar el subagente `spec-verifier` con `docs/specs/identity/003-registro-y-login-jwt/spec.md`, y después `/code-review` sobre el diff.
 - Preparar el texto del PR con la plantilla del repositorio, `Closes #41` y una nota para fernando con los ficheros de P2 que tiene que revisar. Ignacio lo revisa y abre el PR desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 464, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-27)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterio 1 → `AuthControllerTest` (201 y `Location`) y `AuthIntegrationTest` (hash en la tabla)
   - Criterio 2 → `AuthIntegrationTest` (`role` ignorado)
   - Criterio 3 → `AuthControllerTest` (409) y `AuthIntegrationTest` (correo normalizado)
@@ -244,8 +244,8 @@ Va en un solo paso porque con las dos implementaciones de `CurrentUserService` l
   - Criterio 13 → `JwtSecretStartupTest`
   - Criterio 14 → `DevSeedIntegrationTest` y `AuthIntegrationTest` (sin perfil)
   - Criterio 15 → `ModularityTests`, `git grep` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json`: todavía no existe (issue #39). No aplica.
-- [ ] `workspace.dsl` y ADR: no cambian. El contenedor del backend y la decisión de seguridad (ADR-0001) son los mismos.
+- [x] `docs/api/openapi.json`: todavía no existe (issue #39). No aplica.
+- [x] `workspace.dsl` y ADR: no cambian. El contenedor del backend y la decisión de seguridad (ADR-0001) son los mismos.
 
 ## ¿Qué haría fallar esto?
 
@@ -262,3 +262,16 @@ Va en un solo paso porque con las dos implementaciones de `CurrentUserService` l
 - **Supuesto 3:** `jjwt-jackson` 0.12.6 trae Jackson 2 (`com.fasterxml`), y Spring Boot 4 usa Jackson 3 (`tools.jackson`). Los dos pueden convivir, porque tienen paquetes distintos, pero se comprueba en el paso 0. Si falla, la alternativa es `jjwt-gson` o `jjwt-orgjson`. Cambiar de librería es una dependencia nueva y se preguntaría antes.
 - **Sin `WWW-Authenticate`:** la spec lo deja fuera de alcance. Ningún cliente de la v1 lo necesita.
 - **Swagger:** para probar los endpoints protegidos desde Swagger UI hace falta declarar el esquema `bearerAuth` en springdoc. Si no sale gratis con la versión actual, queda para el issue #39 (OpenAPI), y mientras tanto se documenta `curl`.
+- Cambios del build respecto al plan:
+  - Sin `JwtProperties`: el secreto se lee con `@Value` en `JwtTokenService`, y la duración es la constante `JwtTokenService.EXPIRATION` (1 h).
+  - La normalización del correo vive en `User.normalizeEmail`, que usan `User.register`, `AuthService.login` y los dos DTO. Así cualquier forma de crear o buscar usuarios (también el alta de personal del issue #43) normaliza igual.
+  - `UnauthenticatedException` e `InvalidTokenException` están en el paquete raíz de `identity`, porque forman parte del contrato de `CurrentUserService`.
+  - `AuthService` no usa `@Transactional`, para que BCrypt (~100 ms) no ocupe una conexión de la base de datos. Solo traduce a 409 la violación de `users_email_key`.
+  - La contraseña se limita a 72 bytes UTF-8 con `@MaxBytes(72)`, no a 72 caracteres. Con caracteres multibyte, BCrypt lanzaría un error y el registro daría 500.
+  - El esquema `bearer` también se acepta en minúsculas (RFC 7235).
+- Comprobación manual del paso 6, con la aplicación real y un PostgreSQL desechable:
+  - con `dev` se aplican los usuarios de ejemplo;
+  - sin `dev` arranca, salvo cuando ya existe una migración posterior a la de los usuarios de ejemplo: entonces Flyway falla con `Detected applied migration not resolved locally`. Está documentado en `docs/deployment.md`, sin relajar la validación;
+  - sin `JWT_SECRET` no arranca;
+  - el inicio de sesión del operador de ejemplo y `/users/me` funcionan con `curl`.
+- Fuera de alcance, anotado para el issue #42: el token se valida al llamar a `currentUserId()`, así que una petición sin token con un cuerpo no válido recibe 422 antes que 401, y un usuario borrado conserva el acceso hasta que caduca su token.

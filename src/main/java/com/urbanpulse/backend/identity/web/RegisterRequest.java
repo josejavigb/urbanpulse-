@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.web;
 
+import com.urbanpulse.backend.identity.domain.User;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
@@ -10,10 +11,10 @@ import jakarta.validation.constraints.Size;
  */
 public record RegisterRequest(
         @NotBlank @Email @Size(max = 254) String email,
-        @NotBlank @Size(min = 8, max = 72) String password, // BCrypt ignora lo que pasa de 72 bytes
+        @NotBlank @Size(min = 8) @MaxBytes(72) String password, // BCrypt no admite más de 72 bytes
         @NotBlank @Size(max = 100) String fullName) {
 
     public RegisterRequest {
-        email = EmailNormalizer.normalize(email);
+        email = User.normalizeEmail(email);
     }
 }

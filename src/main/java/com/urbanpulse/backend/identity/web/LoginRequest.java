@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.web;
 
+import com.urbanpulse.backend.identity.domain.User;
 import jakarta.validation.constraints.NotBlank;
 
 /**
@@ -8,6 +9,6 @@ import jakarta.validation.constraints.NotBlank;
 public record LoginRequest(@NotBlank String email, @NotBlank String password) {
 
     public LoginRequest {
-        email = EmailNormalizer.normalize(email);
+        email = User.normalizeEmail(email);
     }
 }

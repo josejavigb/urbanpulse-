@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.identity.auth;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.InvalidTokenException;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
@@ -31,7 +33,8 @@ class JwtCurrentUserService implements CurrentUserService {
         if (header == null || header.isBlank()) {
             throw new UnauthenticatedException();
         }
-        if (!header.startsWith(BEARER)) {
+        // El esquema no distingue mayúsculas (RFC 7235): "bearer" también vale
+        if (!header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
             throw new InvalidTokenException();
         }
         return tokenService.parse(header.substring(BEARER.length()).strip()).userId();

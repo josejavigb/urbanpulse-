@@ -1,21 +1,25 @@
 package com.urbanpulse.backend.identity.auth;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 
 /**
  * Registro e inicio de sesión (spec identity/003, RF01).
+ * Sin @Transactional: BCrypt tarda ~100 ms y no debe ocupar una conexión de la base de datos mientras calcula;
+ * cada llamada al repositorio ya tiene su propia transacción.
  */
 @Service
 public class AuthService {
+
+    private static final String EMAIL_UNIQUE_CONSTRAINT = "users_email_key";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -34,25 +38,26 @@ public class AuthService {
     }
 
     /**
-     * Crea siempre una cuenta de ciudadano: el personal no se registra por aquí. El correo llega normalizado.
-     * El índice único decide si el correo ya existe, así que también cubre dos registros a la vez.
+     * Crea siempre una cuenta de ciudadano: el personal no se registra por aquí. El índice único decide si el
+     * correo ya existe, así que también cubre dos registros a la vez.
      */
-    @Transactional
     public User register(String email, String password, String fullName) {
         User user = User.register(email, passwordEncoder.encode(password), fullName, Role.CITIZEN, Instant.now());
         try {
             return userRepository.saveAndFlush(user);
         } catch (DataIntegrityViolationException e) {
-            throw new EmailAlreadyRegisteredException();
+            if (e.getMessage() != null && e.getMessage().contains(EMAIL_UNIQUE_CONSTRAINT)) {
+                throw new EmailAlreadyRegisteredException();
+            }
+            throw e;
         }
     }
 
     /**
-     * Devuelve el token de acceso. El correo llega normalizado.
+     * Devuelve el token de acceso.
      */
-    @Transactional(readOnly = true)
     public String login(String email, String password) {
-        User user = userRepository.findByEmail(email).orElse(null);
+        User user = userRepository.findByEmail(User.normalizeEmail(email)).orElse(null);
         String hash = user != null ? user.getPasswordHash() : unknownUserHash;
         boolean matches = passwordEncoder.matches(password, hash);
         if (user == null || !matches) {
@@ -64,7 +69,6 @@ public class AuthService {
     /**
      * El usuario del token. Si ya no existe, el token tampoco vale.
      */
-    @Transactional(readOnly = true)
     public User currentUser() {
         return userRepository.findById(currentUserService.currentUserId())
                 .orElseThrow(InvalidTokenException::new);

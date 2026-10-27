@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.auth;
 
+import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.domain.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;

@@ -3,6 +3,7 @@ package com.urbanpulse.backend.identity.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.User;
 import io.jsonwebtoken.Jwts;

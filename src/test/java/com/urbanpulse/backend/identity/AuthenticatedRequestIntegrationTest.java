@@ -93,14 +93,7 @@ class AuthenticatedRequestIntegrationTest {
     @Test
     void createIncident_withExpiredToken_returns401InvalidToken() throws Exception {
         // given: firmado con el secreto bueno, pero caducado hace un minuto
-        Instant issuedAt = Instant.now().minusSeconds(3660);
-        String expired = Jwts.builder()
-                .subject("1")
-                .claim("roles", List.of("CITIZEN"))
-                .issuedAt(Date.from(issuedAt))
-                .expiration(Date.from(issuedAt.plusSeconds(3600)))
-                .signWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
-                .compact();
+        String expired = signedToken(1L, Instant.now().minusSeconds(3660));
         int before = countIncidents();
 
         // when / then
@@ -111,6 +104,27 @@ class AuthenticatedRequestIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
         assertThat(countIncidents()).isEqualTo(before);
+    }
+
+    @Test
+    void me_withTokenOfUserThatNoLongerExists_returns401InvalidToken() throws Exception {
+        // given: firma válida, pero el usuario no existe
+        String token = signedToken(Long.MAX_VALUE, Instant.now());
+
+        // when / then
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + token))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+    }
+
+    private String signedToken(Long userId, Instant issuedAt) {
+        return Jwts.builder()
+                .subject(userId.toString())
+                .claim("roles", List.of("CITIZEN"))
+                .issuedAt(Date.from(issuedAt))
+                .expiration(Date.from(issuedAt.plusSeconds(3600)))
+                .signWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .compact();
     }
 
     private String registerAndLogin(String email) throws Exception {

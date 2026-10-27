@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF01]
 autor: Ignacio
@@ -59,7 +59,7 @@ Cada criterio se convertirá en al menos un test.
    - en la base de datos queda guardado el hash BCrypt de la contraseña, nunca la contraseña.
 2. Dado un cuerpo de registro que incluye `"role": "ADMIN"`, cuando se registra, entonces la cuenta se crea con el rol `CITIZEN`: el campo se ignora.
 3. Dado un correo ya registrado, aunque se escriba con otras mayúsculas o con espacios alrededor, cuando se registra de nuevo, entonces responde 409 `EMAIL_ALREADY_REGISTERED` y no se crea ningún usuario.
-4. Dado un correo con formato inválido, una contraseña de menos de 8 o de más de 72 caracteres, o un nombre vacío o de más de 100 caracteres, cuando se registra, entonces responde 422 `VALIDATION_ERROR` con un elemento en `errors[]` por cada campo inválido.
+4. Dado un correo con formato inválido, una contraseña de menos de 8 caracteres o de más de 72 bytes en UTF-8 (BCrypt no admite más; una "ñ" ocupa 2), o un nombre vacío o de más de 100 caracteres, cuando se registra, entonces responde 422 `VALIDATION_ERROR` con al menos un elemento en `errors[]` por cada campo inválido (un campo que incumple dos restricciones, como una contraseña vacía, da dos).
 
 ### Inicio de sesión
 
@@ -94,7 +94,7 @@ Cada criterio se convertirá en al menos un test.
 ```java
 record RegisterRequest(
         @NotBlank @Email @Size(max = 254) String email,
-        @NotBlank @Size(min = 8, max = 72) String password,
+        @NotBlank @Size(min = 8) @MaxBytes(72) String password, // bytes UTF-8, el límite de BCrypt
         @NotBlank @Size(max = 100) String fullName) {}
 
 record LoginRequest(@NotBlank String email, @NotBlank String password) {}

@@ -5,10 +5,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.identity.auth.AuthService;
-import com.urbanpulse.backend.identity.auth.InvalidTokenException;
-import com.urbanpulse.backend.identity.auth.UnauthenticatedException;
 import com.urbanpulse.backend.identity.domain.User;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;

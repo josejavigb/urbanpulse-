@@ -3,7 +3,9 @@ package com.urbanpulse.backend.identity.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.identity.domain.User;
 import java.time.Clock;
 import java.time.Instant;
@@ -37,6 +39,15 @@ class JwtCurrentUserServiceTest {
     }
 
     @Test
+    void withLowercaseBearerScheme_acceptsTheToken() {
+        // given
+        withAuthorization("bearer " + tokenService.issue(user(42L)));
+
+        // when / then
+        assertThat(service.currentUserId()).isEqualTo(42L);
+    }
+
+    @Test
     void withoutAuthorizationHeader_throwsUnauthenticated() {
         // given
         withAuthorization(null);
@@ -46,7 +57,7 @@ class JwtCurrentUserServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Basic YWxhZGRpbjpvcGVuc2VzYW1l", "Bearer", "Bearer ", "Bearer no-es-un-jwt", "bearer x"})
+    @ValueSource(strings = {"Basic YWxhZGRpbjpvcGVuc2VzYW1l", "Bearer", "Bearer ", "Bearer no-es-un-jwt", "Token abc"})
     void withHeaderThatIsNotAValidBearerToken_throwsInvalidToken(String header) {
         // given
         withAuthorization(header);

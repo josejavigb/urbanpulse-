@@ -15,6 +15,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Locale;
 
 /**
  * Usuario de la aplicación (spec identity/003, RF01). Es de P1: otros bloques lo referencian por id.
@@ -47,16 +48,24 @@ public class User {
     private Instant createdAt;
 
     /**
-     * Única forma de crear un usuario. El correo debe llegar ya normalizado. createdAt se trunca a microsegundos,
-     * la precisión de la columna.
+     * Única forma de crear un usuario. El correo se normaliza aquí, sea quien sea quien lo cree.
+     * createdAt se trunca a microsegundos, la precisión de la columna.
      */
     public static User register(String email, String passwordHash, String fullName, Role role, Instant createdAt) {
         User user = new User();
-        user.email = email;
+        user.email = normalizeEmail(email);
         user.passwordHash = passwordHash;
         user.fullName = fullName;
         user.role = role;
         user.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
         return user;
+    }
+
+    /**
+     * El correo se guarda y se busca sin espacios alrededor y en minúsculas (spec identity/003): el índice único
+     * de la columna no distingue variantes.
+     */
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.strip().toLowerCase(Locale.ROOT);
     }
 }
