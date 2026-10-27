@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.auth;
 
+import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserRepository;
@@ -19,13 +20,16 @@ public class AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtTokenService tokenService;
+    private final CurrentUserService currentUserService;
     // Se compara con él cuando el correo no existe, para que la respuesta tarde lo mismo que con un correo real
     private final String unknownUserHash;
 
-    AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenService tokenService) {
+    AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenService tokenService,
+                CurrentUserService currentUserService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.currentUserService = currentUserService;
         this.unknownUserHash = passwordEncoder.encode("contrasena-de-un-usuario-que-no-existe");
     }
 
@@ -55,5 +59,14 @@ public class AuthService {
             throw new InvalidCredentialsException();
         }
         return tokenService.issue(user);
+    }
+
+    /**
+     * El usuario del token. Si ya no existe, el token tampoco vale.
+     */
+    @Transactional(readOnly = true)
+    public User currentUser() {
+        return userRepository.findById(currentUserService.currentUserId())
+                .orElseThrow(InvalidTokenException::new);
     }
 }

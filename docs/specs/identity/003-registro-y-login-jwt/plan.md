@@ -174,7 +174,7 @@ Va en un solo paso porque con las dos implementaciones de `CurrentUserService` l
     - Criterio 11: con un token caducado (emitido por un `JwtTokenService` con el reloj atrasado) da 401 `INVALID_TOKEN`.
   - Criterio 15: `git grep -n "DevCurrentUserService\|current-user-id" -- src` solo encuentra el comentario de la migración, y `ModularityTests` pasa.
 - Verificar: `./mvnw -Dtest='JwtCurrentUserServiceTest,UserControllerTest,AuthenticatedRequestIntegrationTest,ModularityTests' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Usuarios de ejemplo con el perfil `dev`
 
