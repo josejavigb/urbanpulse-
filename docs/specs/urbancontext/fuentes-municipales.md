@@ -46,3 +46,35 @@ Sin primera importación válida, las fuentes se muestran como no disponibles.
 el Ayuntamiento el dato. La vigencia local es 48 h. Tras un fallo se conserva la
 última copia como degradada; no se presenta como actual. No hay borrado parcial
 si el fichero es inválido.
+
+## Validación local del contrato (spec 007)
+
+El parser comprueba FeatureCollection/Feature, coordenadas WGS84, Polygon y
+MultiPolygon con huecos, y tipos de propiedades. Un identificador es texto o
+entero; un nombre es texto. No convierte booleanos en etiquetas municipales.
+
+Pruebas cubren paradas repetidas idénticas, conflictos de identificador y rollback
+real de la transacción de sustitución ante error de persistencia. Esto verifica
+comportamiento local, no los nombres de campos del recurso municipal actual.
+
+## Comprobación real pendiente, cuando haya acceso autorizado
+
+1. Descargar los recursos fijados en UrbanSource desde el dominio municipal,
+   conservando URL y fecha local. Comprobar respuesta 200 y formato real, no una
+   página HTML de error. No usar una copia de terceros como si fuera el original.
+2. Confirmar CRS WGS84 y orden longitud/latitud; inspeccionar las propiedades
+   reales de barrios/distritos y configurar id-property/name-property. Los valores
+   FID/NOMBRE siguen siendo propuestas hasta efectuar esta comprobación.
+3. Usar una base de desarrollo desechable, activar la importación programada y
+   comprobar urban_source_states: imported_at y expires_at informadas, error_code
+   vacío. Verificar que hay áreas y activos y que una segunda importación no duplica.
+4. Comparar algunos puntos y límites contra el catálogo/visor oficial. Comprobar
+   al menos un MultiPolygon y un hueco si el recurso los contiene; no afirmar su
+   existencia en el fichero real basándose en fixtures sintéticas.
+5. Registrar resultado y campos confirmados en esta documentación. Hasta entonces
+   D-UC3 permanece abierta y la importación automática sigue desactivada por defecto.
+
+En un entorno con proxy gestionado, Java no toma necesariamente HTTP_PROXY como
+lo hace curl: configurar el proxy y el almacén de CA mediante las opciones de la
+JVM siguiendo la guía del entorno. Conservar TLS y no intentar eludir su política.
+Esta comprobación no requiere modificar módulos de otros integrantes.
