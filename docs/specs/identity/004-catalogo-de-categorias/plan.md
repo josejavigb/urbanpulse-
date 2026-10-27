@@ -68,7 +68,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
     - criterio 1: sin token, 200 con los 8 nombres de la spec en orden y un `id` en cada uno;
     - criterio 2: con `Authorization: Bearer token-caducado-o-roto`, también 200.
 - Verificar: `./mvnw -Dtest='CategoryControllerTest,CategoryApiIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Documentación
 
