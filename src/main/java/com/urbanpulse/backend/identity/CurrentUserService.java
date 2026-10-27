@@ -13,7 +13,7 @@ public interface CurrentUserService {
 
     /**
      * Roles del usuario actual, tal como los lleva el token (issue #22). Hoy cada usuario tiene uno solo.
-     * Comprobar el rol de cada endpoint (403) llegará con el issue #42.
+     * Para exigir un rol en una acción, usa requireAnyRole.
      */
     Set<Role> currentUserRoles();
 

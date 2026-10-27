@@ -157,4 +157,6 @@ public IncidentResponse reopen(Long incidentId, String reason) {
 }
 ```
 
-En los tests, `@MockitoBean CurrentUserService` deja pasar `requireAnyRole` sin configurar nada. Para probar el 403: `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)`.
+En los tests, `@MockitoBean CurrentUserService` deja pasar `requireAnyRole` sin configurar nada. Para probar el 403: `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)`. Si el servicio mira `currentUserRoles()`, como `reopen`, configúralo en el test: sin configurar devuelve un conjunto vacío y la comprobación de propiedad no se ejecutaría.
+
+Un método que otro módulo llama desde un listener de eventos (sin petición HTTP) **no** lleva `requireAnyRole`: daría siempre 401.

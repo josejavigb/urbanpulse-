@@ -86,21 +86,21 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
   - para todos: el mock no rompe nada.
 
   Ignacio lo revisa y lo abre desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 484, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-27)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterio 1 → `JwtCurrentUserServiceTest` y `RequireRoleIntegrationTest` (200)
   - Criterio 2 → `JwtCurrentUserServiceTest` y `RequireRoleIntegrationTest` (403 ProblemDetail)
   - Criterio 3 → `JwtCurrentUserServiceTest` y `RequireRoleIntegrationTest` (401)
   - Criterio 4 → `JwtCurrentUserServiceTest` y `RequireRoleIntegrationTest` (`ADMIN`)
-  - Criterio 5 → `JwtCurrentUserServiceTest` (sin roles)
+  - Criterio 5 → `JwtCurrentUserServiceTest` (sin roles) y `RequireRoleIntegrationTest` (500 `INTERNAL_ERROR`)
   - Criterio 6 → `RequireRoleMockedTest`
   - Criterio 7 → `ModularityTests` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json`: todavía no existe (issue #39). No aplica.
-- [ ] `workspace.dsl` y ADR: no cambian. Se aplica ADR-0001 tal como está, sin Spring Security.
+- [x] `docs/api/openapi.json`: todavía no existe (issue #39). No aplica.
+- [x] `workspace.dsl` y ADR: no cambian. Se aplica ADR-0001 tal como está, sin Spring Security.
 
 ## ¿Qué haría fallar esto?
 
@@ -112,3 +112,8 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 
 - Una petición con datos no válidos puede recibir un 422 antes que el 401 o el 403. Es lo que acepta la spec para la v1.
 - El PR #86 de José usa `TransitionForbiddenException` hasta que llegue esto. El cambio es una línea en su servicio, y lo hace él.
+- Cambios tras `spec-verifier` y `/code-review`:
+  - Guía: `requireAnyRole` solo en los métodos que llegan desde una petición HTTP, no en los que otro módulo llama desde un listener (darían siempre 401). En los tests, `verify(...).requireAnyRole(...)` para detectar que alguien se ha olvidado de llamarlo, y configurar `currentUserRoles()` si el servicio decide según él.
+  - La guía de ADR-0001 de la skill `testing` sale de la nota `[si ADR-0007]`, y la regla de seguridad de `AGENTS.md` ya dice que el rol se exige en el servicio.
+  - Tests nuevos: el 500 del criterio 5 de punta a punta, y `requireAnyRole` fuera de una petición.
+- Hallazgos que se dejan como están: el token se lee y verifica 2 o 3 veces por petición (una verificación HMAC de microsegundos) y `RequireRoleIntegrationTest` arranca su propio contexto con PostgreSQL (unos segundos más de CI).

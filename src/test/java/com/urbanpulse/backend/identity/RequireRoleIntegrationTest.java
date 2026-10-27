@@ -75,6 +75,14 @@ class RequireRoleIntegrationTest {
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
     }
 
+    @Test
+    void withoutRolesInTheCall_returns500() throws Exception {
+        // when / then: requireAnyRole() sin roles es un error de programación, no del usuario
+        mvc.perform(get("/test/roles/none").header("Authorization", bearer(Role.ADMIN)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));
+    }
+
     private String bearer(Role role) {
         User user = User.register("persona@ejemplo.es", "hash", "Persona", role, Instant.now());
         ReflectionTestUtils.setField(user, "id", 7L);
@@ -97,6 +105,11 @@ class RequireRoleIntegrationTest {
         @GetMapping(PATH)
         void operatorOnly() {
             currentUserService.requireAnyRole(Role.OPERATOR);
+        }
+
+        @GetMapping("/test/roles/none")
+        void withoutRoles() {
+            currentUserService.requireAnyRole();
         }
     }
 }

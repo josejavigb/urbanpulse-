@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -52,12 +53,9 @@ class JwtCurrentUserService implements CurrentUserService {
         }
         // currentUserRoles da antes el 401 si no hay token o no vale
         Set<Role> current = currentUserRoles();
-        for (Role role : roles) {
-            if (current.contains(role)) {
-                return;
-            }
+        if (Arrays.stream(roles).noneMatch(current::contains)) {
+            throw new ForbiddenException();
         }
-        throw new ForbiddenException();
     }
 
     private JwtTokenService.TokenClaims currentClaims() {

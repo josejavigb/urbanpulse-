@@ -137,6 +137,15 @@ class JwtCurrentUserServiceTest {
     }
 
     @Test
+    void requireAnyRole_outsideHttpRequest_throwsUnauthenticated() {
+        // given: como en un listener de eventos
+        RequestContextHolder.resetRequestAttributes();
+
+        // when / then
+        assertThatThrownBy(() -> service.requireAnyRole(Role.OPERATOR)).isInstanceOf(UnauthenticatedException.class);
+    }
+
+    @Test
     void requireAnyRole_withoutRoles_isAProgrammingError() {
         // given
         withAuthorization("Bearer " + tokenService.issue(user(42L, Role.ADMIN)));
