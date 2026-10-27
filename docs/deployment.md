@@ -21,15 +21,46 @@ Hoy UrbanPulse **solo se ejecuta en local**: la base de datos PostgreSQL 16 en D
    docker compose up -d
    ```
 
-3. Arranca el backend:
+3. Define `JWT_SECRET`, el secreto con el que se firman los tokens de acceso. **Sin él, el backend no arranca.** Genera uno una vez y guárdalo en tu IDE o en tu terminal, nunca en el repositorio:
 
    ```bash
-   ./mvnw spring-boot:run
+   export JWT_SECRET="$(openssl rand -base64 48)"
    ```
 
-4. Swagger UI: http://localhost:8080/swagger-ui.html
+   En Windows sirve el mismo comando desde Git Bash. En PowerShell 7: `$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))` (solo dura la sesión de esa terminal).
+
+4. Arranca el backend con el perfil `dev`, que crea los usuarios de ejemplo:
+
+   ```bash
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+   ```
+
+5. Swagger UI: http://localhost:8080/swagger-ui.html
 
 Para parar la base de datos: `docker compose down` (añade `-v` para borrar también los datos).
+
+### Usuarios de ejemplo e inicio de sesión (perfil `dev`)
+
+Con el perfil `dev` hay un usuario de cada rol (spec `identity/003`). Todos tienen la contraseña **`urbanpulse-dev`**, que solo existe en desarrollo:
+
+| Correo | Rol |
+|---|---|
+| `ciudadano@urbanpulse.dev` | `CITIZEN` |
+| `operador@urbanpulse.dev` | `OPERATOR` |
+| `tecnico@urbanpulse.dev` | `TECHNICIAN` |
+| `admin@urbanpulse.dev` | `ADMIN` |
+
+Los endpoints que usan el usuario actual (por ejemplo, todos los de incidencias) piden el token en la cabecera `Authorization`. Sin token responden `401`:
+
+```bash
+TOKEN=$(curl -s -X POST localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"ciudadano@urbanpulse.dev","password":"urbanpulse-dev"}' | jq -r .accessToken)
+curl localhost:8080/api/v1/users/me -H "Authorization: Bearer $TOKEN"
+```
+
+El token dura 1 hora. Cualquier persona puede crear una cuenta de ciudadano con `POST /api/v1/auth/register`. Las de personal, por ahora, son solo las de ejemplo.
+
+**Usa siempre el perfil `dev` con la misma base de datos.** Los usuarios de ejemplo son una migración de Flyway que solo existe con `dev`. Si arrancas sin `dev` sobre una base de datos que ya los tiene, Flyway puede negarse a arrancar con `Detected applied migration not resolved locally`. Para salir de ahí, vuelve a arrancar con `dev` o recrea la base de datos con `docker compose down -v`.
 
 ### Esquema de la base de datos (Flyway)
 
@@ -53,6 +84,7 @@ La configuración se lee de variables de entorno; `application.yml` define valor
 | `DB_PASSWORD` | `urbanpulse` | Contraseña de PostgreSQL (backend y contenedor) |
 | `DB_NAME` | `urbanpulse` | Nombre de la base de datos del contenedor |
 | `SERVER_PORT` | `8080` | Puerto HTTP del backend |
+| `JWT_SECRET` | **ninguno: obligatorio** | Secreto de firma de los tokens de acceso, de al menos 32 bytes. Sin él el backend no arranca. Los tests usan su propio valor de prueba, así que el CI no lo necesita |
 | `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos (se crea al arrancar). Sin volumen hasta que se dockerice el backend (deuda D-13) |
 
 Docker Compose lee automáticamente un `.env` en la raíz; para el backend, exporta las variables en tu shell o configúralas en el IDE.

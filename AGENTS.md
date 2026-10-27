@@ -75,6 +75,8 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - error no previsto: 500 `INTERNAL_ERROR`, sin detalles en el cuerpo.
 
   Cada respuesta lleva la cabecera `X-Request-ID`, y cada línea de log, su identificador.
+- **Autenticación (ADR-0001, spec `identity/003`):** implantada. `POST /api/v1/auth/register` (siempre ciudadano) y `POST /api/v1/auth/login` (JWT de 1 h). `CurrentUserService.currentUserId()` lee el token de la cabecera `Authorization: Bearer`; sin token, o con uno no válido, responde 401. En tus tests, simula `CurrentUserService` con `@MockitoBean`. Los roles (403) llegan con el issue #42.
+- **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
 - **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
 - Ningún bloque reorganiza código ajeno.
 

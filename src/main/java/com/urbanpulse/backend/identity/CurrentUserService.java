@@ -1,9 +1,9 @@
 package com.urbanpulse.backend.identity;
 
 /**
- * Usuario autenticado de la peticion actual (API publica de identity).
- * Provisional (deuda D-06 de P2): la implementacion real llega con el JWT de P1,
- * que confirmara o renombrara esta interfaz (issue #22).
+ * Usuario autenticado de la petición actual (API pública de identity, spec identity/003).
+ * Lo obtiene del token de la cabecera Authorization. Sin token, con un token no válido o fuera de una petición
+ * HTTP, lanza una excepción que el manejador de errores traduce a 401.
  */
 public interface CurrentUserService {
 

@@ -52,7 +52,12 @@ class GeoDistanceTest {
 
 ## Web: códigos HTTP, ProblemDetail y seguridad [si ADR-0007]
 
-> **[si ADR-0007]** Este ejemplo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está en propuesta. **[PENDIENTE]** (P1): cómo se prueba el 401/403 con el JWT manual de ADR-0001. Mientras tanto, copia solo la forma: códigos, ProblemDetail y `code`.
+> **[si ADR-0007]** Este ejemplo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está en propuesta. Con el JWT manual de ADR-0001 (spec `identity/003`):
+> - **Usuario actual:** simula `CurrentUserService` con `@MockitoBean` y `when(currentUserService.currentUserId()).thenReturn(...)`. Así lo hacen los tests de `incidents`.
+> - **401:** haz que el mock lance `new UnauthenticatedException()` y comprueba `status().isUnauthorized()` y `jsonPath("$.code").value("UNAUTHENTICATED")`. Un test de integración de punta a punta puede iniciar sesión con `POST /api/v1/auth/login` y enviar `Authorization: Bearer <token>`.
+> - **403:** **[PENDIENTE]** (P1) hasta el issue #42 (roles).
+>
+> Mientras tanto, copia solo la forma: códigos, ProblemDetail y `code`.
 
 ```java
 @WebMvcTest(IncidentLifecycleController.class)
