@@ -10,7 +10,7 @@
 | 4 | #74 | #77 → feature/urban-catalogs | Contexto asíncrono y candidatos con asociación Java | 468 pruebas backend |
 | 5 | #76 | #79 → feature/incident-urban-context | Vista contextual Leaflet aislada | 11 pruebas UI, lint, builds y Chromium |
 | 6 | #80 | #82 → feature/urban-context-view | Publicaciones JDBC y recuperación tras reinicio | 471 pruebas backend |
-| 7 | #81 | Pendiente → fix/urban-context-event-recovery | Validación GeoJSON y rollback de catálogos | 483 pruebas backend |
+| 7 | #81 | #83 → fix/urban-context-event-recovery | Validación GeoJSON y rollback de catálogos | 483 pruebas backend |
 
 Tras integrar una base, dirigir la siguiente PR a develop y exigir CI y revisión
 antes de integrar. No se han hecho merges ni cierres manuales de Issues. El CI

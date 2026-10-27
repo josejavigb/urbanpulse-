@@ -7,7 +7,7 @@
    rollback que conserva filas e ingesta.
 4. [x] 21 pruebas focalizadas y `./mvnw -B verify`: 483 pruebas, 0 fallos,
    0 errores; BUILD SUCCESS. Diff y documentación revisados.
-5. [ ] Commits pequeños y PR encadenada sin merge.
+5. [x] Commits pequeños y push; PR #83 encadenada sobre #82, sin merge.
 
 Comando focalizado: `./mvnw -Dtest=MunicipalGeoJsonValidationTest,GeoJsonCatalogParserTest,UrbanCatalogIntegrationTest,ModularityTests test`.
 Datos reales siguen pendientes: no se presentan estas pruebas como verificación

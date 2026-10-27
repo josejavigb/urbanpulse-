@@ -10,5 +10,5 @@
   Diff revisado y D-UC1 actualizada.
 - [x] Workflow nuevo P5 backend para verificar la suite completa en PR encadenadas,
   sin cambiar el CI existente.
-- [ ] Commits pequeños, push y PR encadenada sin merge; declarar infraestructura
+- [x] Commits pequeños y push; PR #82 encadenada sobre #79, sin merge. Declarada infraestructura
   compartida autorizada y necesidades de revisión del equipo.
