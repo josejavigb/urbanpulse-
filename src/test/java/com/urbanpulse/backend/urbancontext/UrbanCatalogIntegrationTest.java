@@ -8,6 +8,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.dao.DataIntegrityViolationException;
 import java.nio.charset.StandardCharsets;
 import java.io.IOException;
 import static org.assertj.core.api.Assertions.*;
@@ -17,7 +19,7 @@ import static org.mockito.Mockito.*;
 @Import(TestcontainersConfiguration.class)
 class UrbanCatalogIntegrationTest {
     @Autowired UrbanCatalogImporter importer;
-    @Autowired UrbanAssetRepository assets;
+    @MockitoSpyBean UrbanAssetRepository assets;
     @Autowired UrbanAreaRepository areas;
     @Autowired UrbanSourceStateRepository states;
     @MockitoBean UrbanSourceClient client;
@@ -45,6 +47,27 @@ class UrbanCatalogIntegrationTest {
         when(client.download(UrbanSource.DISTRICTS)).thenReturn("{\"type\":\"FeatureCollection\",\"features\":[]}".getBytes(StandardCharsets.UTF_8));
         assertThat(importer.refresh(UrbanSource.DISTRICTS)).isFalse();
         assertThat(areas.findBySourceOrderByExternalIdAsc("DISTRICTS")).hasSize(1);
+    }
+
+    @Test
+    void refresh_persistenceFailureAfterDelete_rollsBackPreviousCatalog() throws Exception {
+        when(client.download(UrbanSource.BUS_STOPS)).thenReturn(points());
+        assertThat(importer.refresh(UrbanSource.BUS_STOPS)).isTrue();
+        var previous = assets.findAll().stream().map(UrbanAsset::getId).toList();
+        var importedAt = states.findById("BUS_STOPS").orElseThrow().getImportedAt();
+        byte[] updated = new String(points(), StandardCharsets.UTF_8)
+                .replace("fixture-1", "replacement-fixture").getBytes(StandardCharsets.UTF_8);
+        when(client.download(UrbanSource.BUS_STOPS)).thenReturn(updated);
+        doThrow(new DataIntegrityViolationException("Fallo simulado al guardar la sustitución"))
+                .when(assets).saveAll(anyIterable());
+
+        assertThat(importer.refresh(UrbanSource.BUS_STOPS)).isFalse();
+
+        assertThat(assets.findAll()).extracting(UrbanAsset::getId).containsExactlyElementsOf(previous);
+        assertThat(assets.findAll()).extracting(UrbanAsset::getExternalId).containsExactly("fixture-1");
+        var state = states.findById("BUS_STOPS").orElseThrow();
+        assertThat(state.getImportedAt()).isEqualTo(importedAt);
+        assertThat(state.getErrorCode()).isEqualTo("SOURCE_UNAVAILABLE");
     }
 
     static byte[] points() {
