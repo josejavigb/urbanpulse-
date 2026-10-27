@@ -1,18 +1,16 @@
 package com.urbanpulse.backend.identity.catalog;
 
 import com.urbanpulse.backend.identity.CatalogService;
-import com.urbanpulse.backend.identity.domain.Category;
 import com.urbanpulse.backend.identity.domain.CategoryRepository;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
 import java.util.Optional;
 
 /**
  * Catálogo a partir de la base de datos (spec identity/004).
  */
 @Service
-public class DatabaseCatalogService implements CatalogService {
+class DatabaseCatalogService implements CatalogService {
 
     private final CategoryRepository categoryRepository;
 
@@ -35,12 +33,5 @@ public class DatabaseCatalogService implements CatalogService {
     @Override
     public boolean departmentExists(Long departmentId) {
         return false;
-    }
-
-    /**
-     * Todas las categorías, ordenadas por nombre. No está en la interfaz: solo la usa el endpoint de identity.
-     */
-    public List<Category> findCategories() {
-        return categoryRepository.findAllByOrderByNameAsc();
     }
 }

@@ -5,7 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.urbanpulse.backend.identity.catalog.DatabaseCatalogService;
+import com.urbanpulse.backend.identity.catalog.CategoryQueryService;
 import com.urbanpulse.backend.identity.domain.Category;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -23,12 +23,12 @@ class CategoryControllerTest {
     private MockMvc mvc;
 
     @MockitoBean
-    private DatabaseCatalogService catalog;
+    private CategoryQueryService categories;
 
     @Test
     void list_returnsIdAndNameInServiceOrder() throws Exception {
         // given
-        when(catalog.findCategories()).thenReturn(List.of(category(5L, "Agua y alcantarillado"),
+        when(categories.findAll()).thenReturn(List.of(category(5L, "Agua y alcantarillado"),
                 category(2L, "Alumbrado público")));
 
         // when / then

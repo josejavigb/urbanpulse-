@@ -87,20 +87,20 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
   - para José: `departmentOf` sigue vacío hasta el issue #43;
   - para el frontend: el endpoint es público.
   Ignacio lo revisa y lo abre desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 477, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-27)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterio 1 → `CategoryRepositoryIntegrationTest` (orden en la base de datos) y `CategoryApiIntegrationTest` (sin token)
-  - Criterio 2 → `CategoryApiIntegrationTest` (con un token roto)
+  - Criterio 2 → `CategoryApiIntegrationTest` (con un token mal formado y con uno caducado)
   - Criterio 3 → `DatabaseCatalogServiceIntegrationTest`
   - Criterio 4 → `DatabaseCatalogServiceIntegrationTest`
   - Criterio 5 → `CategoryRepositoryIntegrationTest`
   - Criterio 6 → `git grep`, `ModularityTests` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json`: todavía no existe (issue #39). No aplica.
-- [ ] `workspace.dsl` y ADR: no cambian. La excepción a la paginación de ADR-0008 queda anotada en la spec.
+- [x] `docs/api/openapi.json`: todavía no existe (issue #39). No aplica.
+- [x] `workspace.dsl` y ADR: no cambian. La excepción a la paginación de ADR-0008 queda anotada en la spec.
 
 ## ¿Qué haría fallar esto?
 
@@ -112,3 +112,10 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
 
 - La migración inserta datos reales en todos los entornos. Si el issue #43 cambia la lista, lo hará con el endpoint de administración o con una migración nueva, nunca editando esta.
 - Las bases de datos locales que ya tengan las migraciones anteriores solo reciben la nueva al arrancar (`out-of-order` está activado), sin recrearlas.
+- Cambios del build respecto al plan, tras `/code-review`:
+  - El listado no está en `DatabaseCatalogService`, sino en `CategoryQueryService`. Si el controlador dependiera de la implementación de la fachada, un `@SpringBootTest` de otro módulo que simule `CatalogService` (como pide `AGENTS.md`) no arrancaría. Lo comprueba `CatalogServiceMockedIntegrationTest`.
+  - `DatabaseCatalogService` deja de ser pública: solo se usa a través de la interfaz.
+- Hallazgos de `/code-review` que se dejan como están:
+  - La lista sin envoltorio `{items}`: es la excepción a ADR-0008 que decidió Ignacio en la spec.
+  - El orden depende de la ordenación de PostgreSQL: ya está en "¿Qué haría fallar esto?". Si algún día se despliega con otra ordenación, se fija con un `COLLATE` en la consulta.
+  - El nombre único no se repite con otras mayúsculas o acentos: lo decide el issue #43, como dice la spec.
