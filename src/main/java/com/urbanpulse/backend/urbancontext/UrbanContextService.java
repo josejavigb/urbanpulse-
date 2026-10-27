@@ -5,6 +5,7 @@ import com.urbanpulse.backend.shared.geo.*;
 import com.urbanpulse.backend.urbancontext.domain.*;
 import com.urbanpulse.backend.urbancontext.UrbanContextResponse.AssetSelection;
 import org.springframework.beans.factory.annotation.*;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -63,6 +64,12 @@ public class UrbanContextService {
                 && a.source() == selection.source())) { throw new InvalidUrbanAssetException(); }
         contexts.findById(incidentId).orElseThrow(UrbanContextNotFoundException::new)
                 .select(selection.externalId(), selection.source().name());
+        try {
+            // Detectar el conflicto dentro del servicio, antes del commit del proxy transaccional.
+            contexts.flush();
+        } catch (OptimisticLockingFailureException conflict) {
+            throw new UrbanContextConflictException();
+        }
         return findByIncidentId(incidentId);
     }
 }
