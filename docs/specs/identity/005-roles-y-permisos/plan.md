@@ -19,7 +19,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 - Comprobar que la rama tiene los commits de los PR #65 y #66, y ejecutar la suite.
 - Si alguno de los dos PR ha cambiado por la review antes de construir, traer esos cambios a esta rama.
 - Verificar: `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. `ForbiddenException` y `requireAnyRole`
 
@@ -37,7 +37,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
   - criterio 4: un `ADMIN` con `requireAnyRole(OPERATOR)` recibe `ForbiddenException`;
   - criterio 5: `requireAnyRole()` sin argumentos lanza `IllegalArgumentException`.
 - Verificar: `./mvnw -Dtest=JwtCurrentUserServiceTest test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. El 401 y el 403 de punta a punta, y los tests de otros módulos
 

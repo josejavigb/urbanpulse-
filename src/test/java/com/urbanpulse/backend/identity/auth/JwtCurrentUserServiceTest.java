@@ -1,8 +1,10 @@
 package com.urbanpulse.backend.identity.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
@@ -84,6 +86,63 @@ class JwtCurrentUserServiceTest {
 
         // when / then
         assertThatThrownBy(service::currentUserRoles).isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    void requireAnyRole_withOneOfTheRoles_passes() {
+        // given
+        withAuthorization("Bearer " + tokenService.issue(user(42L, Role.OPERATOR)));
+
+        // when / then
+        assertThatCode(() -> service.requireAnyRole(Role.OPERATOR)).doesNotThrowAnyException();
+        assertThatCode(() -> service.requireAnyRole(Role.TECHNICIAN, Role.OPERATOR)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void requireAnyRole_withoutTheRole_throwsForbiddenWithoutNamingIt() {
+        // given
+        withAuthorization("Bearer " + tokenService.issue(user(42L, Role.CITIZEN)));
+
+        // when / then
+        assertThatThrownBy(() -> service.requireAnyRole(Role.OPERATOR))
+                .isInstanceOf(ForbiddenException.class)
+                .hasMessageNotContaining("OPERATOR");
+    }
+
+    @Test
+    void requireAnyRole_asAdmin_doesNotInheritOtherRoles() {
+        // given
+        withAuthorization("Bearer " + tokenService.issue(user(42L, Role.ADMIN)));
+
+        // when / then
+        assertThatThrownBy(() -> service.requireAnyRole(Role.OPERATOR)).isInstanceOf(ForbiddenException.class);
+    }
+
+    @Test
+    void requireAnyRole_withoutToken_throwsUnauthenticatedBeforeForbidden() {
+        // given
+        withAuthorization(null);
+
+        // when / then
+        assertThatThrownBy(() -> service.requireAnyRole(Role.OPERATOR)).isInstanceOf(UnauthenticatedException.class);
+    }
+
+    @Test
+    void requireAnyRole_withMalformedToken_throwsInvalidToken() {
+        // given
+        withAuthorization("Bearer no-es-un-jwt");
+
+        // when / then
+        assertThatThrownBy(() -> service.requireAnyRole(Role.OPERATOR)).isInstanceOf(InvalidTokenException.class);
+    }
+
+    @Test
+    void requireAnyRole_withoutRoles_isAProgrammingError() {
+        // given
+        withAuthorization("Bearer " + tokenService.issue(user(42L, Role.ADMIN)));
+
+        // when / then
+        assertThatThrownBy(() -> service.requireAnyRole()).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
