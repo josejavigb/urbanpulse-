@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF03]              # da el catálogo de la "categoría opcional" de RF03; también lo usarán RF07 y RF15
 autor: Ignacio
