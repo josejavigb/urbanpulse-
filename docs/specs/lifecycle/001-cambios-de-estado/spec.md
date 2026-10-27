@@ -30,7 +30,7 @@ Gestionar las transiciones del ciclo de vida de una `Incident` (validar, rechaza
 3. **Rechazo tras `VALIDATED`:** `docs/rf.md` (fuente oficial) permite rechazar tras `REPORTED` o `VALIDATED` (p. ej. duplicado detectado en validación). Se añade `VALIDATED → REJECTED`, corrigiendo el diagrama simplificado del enunciado.
 4. **Cierre por plazo:** fuera de la v1. En esta spec `CLOSED` solo se alcanza manualmente. Automatizarlo implicaría una tarea programada (`@Scheduled`), sin tecnología nueva pero sí una pieza de infraestructura que nadie ha pedido — se añadiría en una spec aparte solo si el equipo lo pide explícitamente.
 5. **Visibilidad del historial y transiciones de `TECHNICIAN` (cierre de las preguntas abiertas iniciales):**
-   - El historial completo de `StatusChange` lo ve quien reportó la incidencia (ya reflejado en el contrato: `GET .../status-changes` → `CITIZEN (solo el suyo)`), más `OPERATOR` y `TECHNICIAN` sin restricción.
+   - El historial completo de `StatusChange` lo ve quien reportó la incidencia (`CITIZEN`, solo el suyo), más `OPERATOR`, `TECHNICIAN` y `ADMIN` sin restricción. `ADMIN` lo necesita para la auditoría, pero no hace ninguna transición: según el enunciado gestiona usuarios, roles y catálogos.
    - `ASSIGNED → IN_PROGRESS` e `IN_PROGRESS → RESOLVED`: cualquier `TECHNICIAN`, no solo uno "asignado" — en v1, `Assignment` (RF11, spec 002) asigna a un **departamento**, no a un técnico individual, así que no existe el concepto de "técnico asignado a esta incidencia" para restringir sobre él.
 6. **Validar no lleva motivo:** RF09 pide motivo para que el ciudadano sepa por qué se rechaza su reporte o qué información falta; validar es aceptarlo tal cual, así que el motivo no aporta nada.
 
@@ -58,20 +58,22 @@ Cualquier transición no listada arriba devuelve **409** con `code: INVALID_STAT
 3. Dado una incidencia en `VALIDATED`, cuando un `OPERATOR` la rechaza con motivo, entonces pasa a `REJECTED` y queda registrado el `StatusChange`.
 4. Dado una incidencia en `RESOLVED`, cuando se intenta pasar directamente a `IN_PROGRESS`, entonces responde **409** `INVALID_STATUS_TRANSITION` y el estado no cambia.
 5. Dado una incidencia en `REPORTED`, cuando un `OPERATOR` solicita información con motivo, entonces se crea un `StatusChange` con `fromStatus=toStatus=REPORTED` y el estado de la incidencia no cambia.
-6. Dado el historial de una incidencia, cuando se consulta, entonces se devuelve ordenado cronológicamente y ninguna fila puede editarse ni borrarse (sin endpoint de `PUT`/`DELETE` sobre `StatusChange`).
+6. Dado el historial de una incidencia, cuando se consulta, entonces se devuelve del cambio más reciente al más antiguo, como el resto de listados de la API, y ninguna fila puede editarse ni borrarse (sin endpoint de `PUT`/`DELETE` sobre `StatusChange`).
 
 ## Contrato (ADR-0008)
 
 | Método | Ruta | Rol | Petición | Respuesta | Errores |
 |---|---|---|---|---|---|
 | POST | `/api/v1/incidents/{id}:validate` | OPERATOR | — | 200 `IncidentResponse` | 404, 409 `INVALID_STATUS_TRANSITION` |
-| POST | `/api/v1/incidents/{id}:reject` | OPERATOR | `StatusChangeRequest` (`reason` obligatorio) | 200 `IncidentResponse` | 404, 409, 422 `VALIDATION_ERROR` |
-| POST | `/api/v1/incidents/{id}:request-info` | OPERATOR | `StatusChangeRequest` (`reason` obligatorio) | 200 `IncidentResponse` | 404, 409, 422 |
+| POST | `/api/v1/incidents/{id}:reject` | OPERATOR | `StatusChangeRequest` (`reason` obligatorio, hasta 2000 caracteres) | 200 `IncidentResponse` | 404, 409, 422 `VALIDATION_ERROR` |
+| POST | `/api/v1/incidents/{id}:request-info` | OPERATOR | `StatusChangeRequest` (`reason` obligatorio, hasta 2000 caracteres) | 200 `IncidentResponse` | 404, 409, 422 |
 | POST | `/api/v1/incidents/{id}:start` | TECHNICIAN | — | 200 `IncidentResponse` | 404, 409 |
 | POST | `/api/v1/incidents/{id}:resolve` | TECHNICIAN | — | 200 `IncidentResponse` | 404, 409 |
 | POST | `/api/v1/incidents/{id}:close` | OPERATOR | — | 200 `IncidentResponse` | 404, 409 |
-| POST | `/api/v1/incidents/{id}:reopen` | CITIZEN, OPERATOR | `StatusChangeRequest` (`reason` obligatorio) | 200 `IncidentResponse` | 404, 409, 422 |
-| GET | `/api/v1/incidents/{id}/status-changes` | OPERATOR, TECHNICIAN, CITIZEN (solo el suyo) | — | 200 `CursorPage<StatusChangeResponse>` | 404 |
+| POST | `/api/v1/incidents/{id}:reopen` | CITIZEN, OPERATOR | `StatusChangeRequest` (`reason` obligatorio, hasta 2000 caracteres) | 200 `IncidentResponse` | 404, 409, 422 |
+| GET | `/api/v1/incidents/{id}/status-changes` | OPERATOR, TECHNICIAN, ADMIN, CITIZEN (solo el suyo) | — | 200 `CursorPage<StatusChangeResponse>` | 404 |
+
+Todas las rutas responden 401 sin sesión y 403 `FORBIDDEN` si el rol no corresponde; el historial, además, 400 `INVALID_PAGE_TOKEN` y 422 si `pageSize` no está entre 1 y 100.
 
 ```java
 record StatusChangeRequest(String reason) {}
@@ -85,12 +87,12 @@ record StatusChangeResponse(Long id, Long incidentId, Long actorId, String fromS
 
 ## Datos (ADR-0005)
 
-Tabla nueva `status_changes`: `id`, `incident_id` (FK lógica, sin `@ManyToOne` a `Incident` — referencia por id según la regla de propiedad entre bloques), `actor_id` (sin FK a `User`, aún no existe), `from_status`, `to_status`, `reason` (nullable), `created_at`. Sin `updated_at`: la tabla es append-only.
+Tabla nueva `status_changes`: `id`, `incident_id` (FK lógica, sin `@ManyToOne` a `Incident` — referencia por id según la regla de propiedad entre bloques), `actor_id` (sin FK: entre módulos se referencia por id, ADR-0003), `from_status`, `to_status`, `reason` (nullable, hasta 2000 caracteres, el mismo límite que los comentarios de `incidents`), `created_at`. Sin `updated_at`: la tabla es append-only.
 
 La tabla se crea con una migración Flyway nueva, `V<yyyyMMddHHmm>__lifecycle_create_status_changes.sql` (ADR-0005, implantado en la spec `identity/001`): con `ddl-auto: validate`, sin ella la aplicación no arranca.
 
 ## Impacto en otros módulos
 
 - **P2 (incidents):** `lifecycle` cambia el estado con `IncidentService.changeStatus(incidentId, target)`, que comprueba la transición (`IncidentStatus.canTransitionTo`) y devuelve `IncidentStatusTransition(fromStatus, incident)`. Lanza `IncidentNotFoundException` o `InvalidStatusTransitionException` (`INVALID_STATUS_TRANSITION`, 409 en ProblemDetail con el manejador de shared, PR #57). `lifecycle` no modifica `Incident` ni usa su repositorio, y "solicitar información" no llama a `changeStatus` (spec `incidents/002`).
-- **P1 (identity):** ninguno todavía. `actor_id` es un `Long` suelto hasta que exista `User`; cuando exista, se añadirá la relación en una spec posterior (no se bloquea esta).
+- **P1 (identity):** `actor_id` sale de `CurrentUserService.currentUserId()` (login con JWT, PR #65) y los roles, de `currentUserRoles()` (PR #66). El 403 común para comprobar el rol llega con #42; hasta entonces, `lifecycle` lanza el suyo. Sin FK a `users`: entre módulos se referencia por id (ADR-0003).
 - **P4 (search):** ninguno directo; podrá filtrar incidencias por estado usando el campo ya existente en `Incident`.
