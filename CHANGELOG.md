@@ -31,6 +31,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Spec `lifecycle/001`: el historial de cambios de estado (`GET /api/v1/incidents/{id}/status-changes`) responde `CursorPage<StatusChangeResponse>` del más reciente al más antiguo y también lo consulta `ADMIN`; el motivo de rechazar, solicitar información y reabrir admite hasta 2000 caracteres. Todavía no hay código que lo use.
 - Esquema de la base de datos con Flyway (ADR-0005): migración inicial de `incidents` y `ddl-auto: validate`. Recrea la base de datos local una vez con `docker compose down -v`. Spring Modulith (ADR-0003): `ModularityTests` comprueba en el CI las fronteras entre módulos, y `@ApplicationModuleListener` ya está disponible. Se borran las carpetas vacías `config/`, `exception/` y `security/`.
 - Plantillas de Issue unificadas (bug, funcionalidad y nueva tarea técnica) con títulos en Conventional Commits; reglas de Issue, `Closes`/`Refs` y CHANGELOG aclaradas en `AGENTS.md` y en la plantilla de PR.
 - Alcance de la v1 actualizado: los mapas (RF08) dejan de estar excluidos, de acuerdo con el ADR-0012.
