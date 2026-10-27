@@ -21,7 +21,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
 - Comprobar que la rama tiene los commits de los PR #65 y #66, y ejecutar la suite.
 - Si alguno de los dos PR ha cambiado por la review antes de construir, traer esos cambios a esta rama.
 - Verificar: `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Tabla `categories`, lista inicial y entidad `Category`
 
@@ -37,7 +37,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
     - criterio 5: un `insert` con un nombre que ya existe da `DataIntegrityViolationException` con `categories_name_key`.
   - La aplicación arranca con `validate`, así que la entidad coincide con la migración.
 - Verificar: `./mvnw -Dtest=CategoryRepositoryIntegrationTest test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. `CatalogService.categoryExists` y la implementación real
 
