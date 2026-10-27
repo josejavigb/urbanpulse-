@@ -192,7 +192,7 @@ Va en un solo paso porque con las dos implementaciones de `CurrentUserService` l
   - Se documenta en `docs/deployment.md`: una base de datos que ha arrancado con `dev` se sigue usando con `dev`, o se recrea con `docker compose down -v`.
   - No se relaja la validación de Flyway sin preguntar.
 - Verificar: `./mvnw -Dtest=DevSeedIntegrationTest,AuthIntegrationTest test`, `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev` con `JWT_SECRET` exportado, y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Documentación
 

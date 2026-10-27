@@ -127,6 +127,13 @@ class AuthIntegrationTest {
                 .isEqualTo(JsonPath.<String>read(wrongPassword, "$.detail"));
     }
 
+    @Test
+    void withoutDevProfile_thereAreNoSeedUsers() {
+        // when / then: los usuarios de ejemplo solo existen con el perfil dev (criterio 14)
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email LIKE '%@urbanpulse.dev'",
+                Integer.class)).isZero();
+    }
+
     private ResultActions login(String email, String password) throws Exception {
         return mvc.perform(post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
