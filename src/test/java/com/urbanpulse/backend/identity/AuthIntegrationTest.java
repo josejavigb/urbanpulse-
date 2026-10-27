@@ -5,7 +5,10 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.auth.JwtTokenService;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -17,6 +20,7 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 /**
@@ -37,6 +41,9 @@ class AuthIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JwtTokenService tokenService;
 
     @Test
     void register_storesBcryptHashNeverThePassword() throws Exception {
@@ -81,6 +88,49 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_REGISTERED"));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users WHERE email = ?", Integer.class,
                 local + "@ejemplo.es")).isEqualTo(1);
+    }
+
+    @Test
+    void login_afterRegister_returnsTokenForThatUser() throws Exception {
+        // given
+        String local = UUID.randomUUID().toString();
+        register(local + "@ejemplo.es", PASSWORD, "{}").andExpect(status().isCreated());
+        Long id = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", Long.class, local + "@ejemplo.es");
+
+        // when: con otras mayúsculas, porque el correo se normaliza
+        MvcResult result = login(local.toUpperCase() + "@EJEMPLO.es", PASSWORD)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresInSeconds").value(3600))
+                .andReturn();
+
+        // then
+        String token = JsonPath.read(result.getResponse().getContentAsString(), "$.accessToken");
+        assertThat(tokenService.parse(token)).isEqualTo(new JwtTokenService.TokenClaims(id, List.of("CITIZEN")));
+    }
+
+    @Test
+    void login_withWrongPasswordOrUnknownEmail_returns401WithSameDetail() throws Exception {
+        // given
+        String email = uniqueEmail();
+        register(email, PASSWORD, "{}").andExpect(status().isCreated());
+
+        // when
+        String wrongPassword = login(email, "otra-contrasena").andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+        String unknownEmail = login(uniqueEmail(), PASSWORD).andExpect(status().isUnauthorized())
+                .andReturn().getResponse().getContentAsString();
+
+        // then
+        assertThat(JsonPath.<String>read(wrongPassword, "$.code")).isEqualTo("INVALID_CREDENTIALS");
+        assertThat(JsonPath.<String>read(unknownEmail, "$.detail"))
+                .isEqualTo(JsonPath.<String>read(wrongPassword, "$.detail"));
+    }
+
+    private ResultActions login(String email, String password) throws Exception {
+        return mvc.perform(post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"));
     }
 
     private ResultActions register(String email, String password, String extraJson) throws Exception {

@@ -143,7 +143,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
     - Criterio 5: tras registrarse, el inicio de sesión devuelve 200, `tokenType = "Bearer"` y `expiresInSeconds = 3600`. El token se lee con `JwtTokenService`: `sub` es el id de la fila y `roles` es `["CITIZEN"]`.
     - Criterio 6: una contraseña incorrecta y un correo inexistente dan 401 con el mismo `detail`.
 - Verificar: `./mvnw -Dtest='AuthControllerTest,AuthIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Usuario actual desde el token, y fuera el usuario provisional
 

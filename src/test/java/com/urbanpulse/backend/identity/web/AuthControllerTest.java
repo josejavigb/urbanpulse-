@@ -12,12 +12,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.auth.AuthService;
 import com.urbanpulse.backend.identity.auth.EmailAlreadyRegisteredException;
+import com.urbanpulse.backend.identity.auth.InvalidCredentialsException;
 import com.urbanpulse.backend.identity.domain.User;
 import java.time.Instant;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -123,6 +125,50 @@ class AuthControllerTest {
         mvc.perform(post("/api/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content("{\"email\":"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+    }
+
+    @Test
+    void login_withValidCredentials_returns200WithBearerToken() throws Exception {
+        // given
+        when(authService.login("ana@ejemplo.es", "contrasena-segura")).thenReturn("token-firmado");
+
+        // when / then
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\" Ana@Ejemplo.es\",\"password\":\"contrasena-segura\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").value("token-firmado"))
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresInSeconds").value(3600));
+    }
+
+    @Test
+    void login_withInvalidCredentials_returns401() throws Exception {
+        // given
+        when(authService.login(any(), any())).thenThrow(new InvalidCredentialsException());
+
+        // when / then
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"ana@ejemplo.es\",\"password\":\"mala\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"))
+                .andExpect(jsonPath("$.detail").value("Correo o contraseña incorrectos"));
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "{\"password\":\"contrasena-segura\"}|email",
+            "{\"email\":\"ana@ejemplo.es\"}|password",
+            "{\"email\":\" \",\"password\":\"x\"}|email"})
+    void login_withMissingField_returns422(String json, String field) throws Exception {
+        // when / then
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON).content(json))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value(field));
+
+        verifyNoInteractions(authService);
     }
 
     static String body(String email, String password, String fullName) {

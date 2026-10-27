@@ -18,10 +18,15 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtTokenService tokenService;
+    // Se compara con él cuando el correo no existe, para que la respuesta tarde lo mismo que con un correo real
+    private final String unknownUserHash;
 
-    AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+    AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtTokenService tokenService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.tokenService = tokenService;
+        this.unknownUserHash = passwordEncoder.encode("contrasena-de-un-usuario-que-no-existe");
     }
 
     /**
@@ -36,5 +41,19 @@ public class AuthService {
         } catch (DataIntegrityViolationException e) {
             throw new EmailAlreadyRegisteredException();
         }
+    }
+
+    /**
+     * Devuelve el token de acceso. El correo llega normalizado.
+     */
+    @Transactional(readOnly = true)
+    public String login(String email, String password) {
+        User user = userRepository.findByEmail(email).orElse(null);
+        String hash = user != null ? user.getPasswordHash() : unknownUserHash;
+        boolean matches = passwordEncoder.matches(password, hash);
+        if (user == null || !matches) {
+            throw new InvalidCredentialsException();
+        }
+        return tokenService.issue(user);
     }
 }

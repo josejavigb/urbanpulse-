@@ -28,4 +28,9 @@ class AuthController {
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath().path("/api/v1/users/me").build().toUri();
         return ResponseEntity.created(location).body(created);
     }
+
+    @PostMapping("/login")
+    TokenResponse login(@Valid @RequestBody LoginRequest request) {
+        return TokenResponse.bearer(authService.login(request.email(), request.password()));
+    }
 }
