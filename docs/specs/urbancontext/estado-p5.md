@@ -8,7 +8,7 @@
 | 2 | #71 | #73 → feature/geo-distance | Caja conservadora y polígonos con huecos | 453 pruebas backend |
 | 3 | #72 | #75 → feature/geo-territory | Catálogos municipales y fuentes trazables | 460 pruebas backend |
 | 4 | #74 | #77 → feature/urban-catalogs | Contexto asíncrono y candidatos con asociación Java | 468 pruebas backend |
-| 5 | #76 | Pendiente → feature/incident-urban-context | Vista contextual Leaflet aislada | 11 pruebas UI, lint, builds y Chromium |
+| 5 | #76 | #79 → feature/incident-urban-context | Vista contextual Leaflet aislada | 11 pruebas UI, lint, builds y Chromium |
 
 Tras integrar una base, dirigir la siguiente PR a develop y exigir CI y revisión
 antes de integrar. No se han hecho merges ni cierres manuales de Issues. El CI

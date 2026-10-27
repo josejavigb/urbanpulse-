@@ -10,8 +10,8 @@
 6. [x] Chromium a 1440 y 360 px: tres marcadores, atribución, selección local,
    sin errores JavaScript ni desbordamiento; fallback de teselas probado.
 7. [x] Diff revisado: sin cambios en versiones de dependencias existentes, sin
-   paquetes previos eliminados, sin cambios en App.tsx ni navegación. Preparada
-   para commits y PR encadenada sobre #77.
+   paquetes previos eliminados, sin cambios en App.tsx ni navegación. Commits y push realizados;
+   PR #79 encadenada sobre #77, sin merge.
 
 Comandos desde frontend:
 
