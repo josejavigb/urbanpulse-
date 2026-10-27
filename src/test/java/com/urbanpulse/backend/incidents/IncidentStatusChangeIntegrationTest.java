@@ -1,13 +1,17 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.when;
 
 /**
  * Cambio de estado contra un PostgreSQL real. Sin @Transactional en la clase:
@@ -16,6 +20,15 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class IncidentStatusChangeIntegrationTest {
+
+    // Sin token, el usuario actual se simula como en el resto de tests de P2 (spec identity/003)
+    @MockitoBean
+    private CurrentUserService currentUserService;
+
+    @BeforeEach
+    void simulateCurrentUser() {
+        when(currentUserService.currentUserId()).thenReturn(1L);
+    }
 
     @Autowired
     private IncidentService service;
