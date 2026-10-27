@@ -37,7 +37,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
 - Comprobar con un test rápido que `jjwt-jackson` 0.12.6 funciona junto al Jackson 3 de Spring Boot 4: emitir y leer un token. Si no funciona, se para y se pregunta (supuesto 3 de "Riesgos y notas").
 - Ejecutar `./mvnw -B verify` para saber de qué estado partimos.
 - Verificar: `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Tabla `users`, entidad `User` y `Role`
 

@@ -41,7 +41,7 @@ Con esto, cada incidencia, adjunto y comentario queda a nombre de quien la crea,
 
     No cambia nada del código de producción de P2.
 - Fuera de alcance:
-  - **Roles y permisos por endpoint (403):** issue #42. En el #41 el token ya lleva el rol, pero ningún endpoint lo comprueba. Los endpoints que no llaman a `currentUserId()`, como `GET /api/v1/incidents/{id}`, siguen sin pedir token hasta el #42.
+  - **Roles y permisos por endpoint (403):** issue #42. En el #41 el token ya lleva el rol, pero ningún endpoint lo comprueba. Un endpoint que no llame a `currentUserId()` sigue sin pedir token hasta el #42. Hoy todos los endpoints de `incidents` lo llaman.
   - `currentUserRoles()` en la fachada: issue #22.
   - Alta de personal desde la aplicación (un administrador que crea operadores y técnicos): issue #43.
   - Refresh tokens, cierre de sesión en el servidor, lista de tokens revocados, recuperación de contraseña, verificación del correo y bloqueo tras varios intentos fallidos.
@@ -132,7 +132,7 @@ Datos de ejemplo `src/main/resources/db/seed/V<yyyyMMddHHmm>__identity_seed_user
 
 - **incidents (P2, revisa fernando):**
   - Tiene que revisar los 3 tests de integración del alcance, que pasan a simular `CurrentUserService`.
-  - Desde este cambio, `POST /api/v1/incidents`, la subida de adjuntos y los comentarios piden token. El frontend tiene que enviar `Authorization: Bearer <token>`.
+  - Desde este cambio, todos los endpoints de `incidents` piden token, porque todos usan el usuario actual: crear, el detalle, "mis incidencias", los adjuntos y los comentarios. El frontend tiene que enviar `Authorization: Bearer <token>`.
 - **lifecycle, search y urbancontext:** ninguno. Si alguno llama a `currentUserId()` fuera de una petición, recibe el 401 del criterio 12.
 - **frontend:** puede usar los usuarios de ejemplo del perfil `dev` para probar.
 
