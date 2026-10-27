@@ -91,7 +91,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
       - un token sin firma (`alg: none`).
   - `identity/auth/JwtSecretStartupTest`: con `ApplicationContextRunner`, criterio 13. Se prueba sin secreto, con un secreto vacío y con uno de 31 bytes. En los tres casos el contexto no arranca, y el mensaje contiene `JWT_SECRET` pero no el valor.
 - Verificar: `./mvnw -Dtest='JwtTokenServiceTest,JwtSecretStartupTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Registro
 
