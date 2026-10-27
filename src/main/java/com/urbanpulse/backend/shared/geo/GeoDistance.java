@@ -3,7 +3,7 @@ package com.urbanpulse.backend.shared.geo;
 /** Distancias sobre la esfera terrestre mediante Haversine (ADR-0006). */
 public final class GeoDistance {
 
-    private static final double EARTH_RADIUS_METERS = 6_371_008.8;
+    static final double EARTH_RADIUS_METERS = 6_371_008.8;
 
     private GeoDistance() {
     }
