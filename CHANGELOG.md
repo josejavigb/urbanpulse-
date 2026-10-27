@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- P5: informe de cierre técnico con trazabilidad RF/Issues/PR/tests, dependencias verificadas y procedimiento de integración y aceptación conjunta, sin ampliar la v1.
+
 - `GET /api/v1/incidents/{id}`: consulta de una incidencia del usuario actual (RF06). Responde `404` si no existe o si es de otro usuario, igual en los dos casos, y deja en el log el acceso denegado; el `code` `INCIDENT_NOT_FOUND` llegará en el cuerpo con el manejador ProblemDetail de P1 (deuda D-01). `IncidentService.findById`, que usan otros módulos, no comprueba la propiedad.
 - `IncidentService.changeStatus` para `lifecycle`: cambia el estado de una incidencia según la tabla de transiciones (`IncidentStatus.canTransitionTo`) y lanza `InvalidStatusTransitionException` (`INVALID_STATUS_TRANSITION`) si no está permitida.
 - Registro de incidencias con quién la reporta (`reporterId`), origen de la posición (`locationSource`: `GPS`, `MAP` o `MANUAL`) y precisión (`accuracyMeters`, obligatoria solo con `GPS`) (RF03, RF04).
