@@ -77,7 +77,7 @@ Los tests van en `src/test/java/com/urbanpulse/backend/identity/`, con la misma 
   - `CHANGELOG.md`, en `[Unreleased]` → `Added`: el catálogo de categorías, el endpoint público y `categoryExists`.
   - La spec pasa a `estado: implementada`.
 - Verificar: `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Revisión y PR
 
