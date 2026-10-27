@@ -134,3 +134,27 @@ CREATE TABLE incidents (
 );
 CREATE INDEX idx_incidents_created_at_id ON incidents (created_at DESC, id DESC);
 ```
+
+## 7. Exigir un rol en el servicio (spec `identity/005`)
+
+```java
+// lifecycle/StatusChangeService.java (fachada del módulo)
+@Transactional
+public IncidentResponse validate(Long incidentId) {
+    currentUserService.requireAnyRole(Role.OPERATOR);   // 401 sin token, 403 FORBIDDEN sin el rol
+    Long actorId = currentUserService.currentUserId();
+    IncidentStatusTransition transition = incidentService.changeStatus(incidentId, IncidentStatus.VALIDATED);
+    ...
+}
+
+// Rol y propiedad: primero el rol, después si es suya
+public IncidentResponse reopen(Long incidentId, String reason) {
+    currentUserService.requireAnyRole(Role.CITIZEN, Role.OPERATOR);
+    if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
+        incidentService.findForCurrentUser(incidentId);   // 404 si no es suya
+    }
+    ...
+}
+```
+
+En los tests, `@MockitoBean CurrentUserService` deja pasar `requireAnyRole` sin configurar nada. Para probar el 403: `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)`.

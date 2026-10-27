@@ -55,7 +55,8 @@ class GeoDistanceTest {
 > **[si ADR-0007]** Este ejemplo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está en propuesta. Con el JWT manual de ADR-0001 (spec `identity/003`):
 > - **Usuario actual:** simula `CurrentUserService` con `@MockitoBean` y `when(currentUserService.currentUserId()).thenReturn(...)`. Así lo hacen los tests de `incidents`.
 > - **401:** haz que el mock lance `new UnauthenticatedException()` y comprueba `status().isUnauthorized()` y `jsonPath("$.code").value("UNAUTHENTICATED")`. Un test de integración de punta a punta puede iniciar sesión con `POST /api/v1/auth/login` y enviar `Authorization: Bearer <token>`.
-> - **403:** **[PENDIENTE]** (P1) hasta el issue #42 (roles).
+> - **403 (spec `identity/005`):** con el mock, `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)` y comprueba `status().isForbidden()` y `jsonPath("$.code").value("FORBIDDEN")`. Sin configurar, el mock deja pasar `requireAnyRole`, así que los tests que no prueban permisos no cambian. De punta a punta, envía el token de un usuario con un rol que no vale.
+> - **Cada acción protegida** tiene al menos tres tests: sin token (401), con un rol que no vale (403) y con el rol correcto (2xx).
 >
 > Mientras tanto, copia solo la forma: códigos, ProblemDetail y `code`.
 
