@@ -60,7 +60,9 @@ Estado del plan: aprobado e implementado en el chat el 2026-10-27.
   `feat(urbancontext): calculate Haversine distances`.
   Revisar el contenido exacto antes de cada commit. No hacer commit ni push
   hasta que la persona lo solicite, conforme a AGENTS.md.
-- [x] Hecho: revisión local y suite completa en verde. Commit, push y PR pendientes.
+- [x] Hecho: revisión local y suite completa en verde. Commits y push realizados;
+  PR [#70](https://github.com/josejavigb/urbanpulse-/pull/70) contra `develop`,
+  pendiente de revisión e integración.
 
 ## Verificación final
 
@@ -119,10 +121,8 @@ Estado del plan: aprobado e implementado en el chat el 2026-10-27.
   `lifecycle`, `search`, el resto de `shared`, `pom.xml` ni el frontend.
 - Si una prueba falla por un problema previo o falta infraestructura, se informa
   y se detiene el avance, sin alterar el código ajeno para resolverlo.
-- Antes de una PR no trivial, AGENTS.md exige una entrada en `[Unreleased]` de
-  `CHANGELOG.md`. Como es un archivo compartido y el usuario ha limitado los
-  cambios a P5, esta fase no lo modifica. Se presentará la entrada concreta para
-  autorización antes de preparar la PR.
+- La persona autorizó el 2026-10-27 añadir una única entrada propia de P5 en
+  `[Unreleased]` → `Added` de `CHANGELOG.md`. No se modifican entradas existentes.
 - La Issue tiene responsable, labels y milestone 2; añadirla al Project UrbanPulse
   sigue pendiente porque el conector disponible no ofrece esa operación.
 - El mapa RF08 de P4 no forma parte de esta Issue. Cuando corresponda una
