@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- P5: contexto por evento asíncrono con fotografía de territorio, activos candidatos y calidad de fuentes; selección explícita de activo en la API Java (RF21–RF24, RF26).
+
 - P5: catálogos municipales WGS84 de áreas y activos, con importación transaccional y trazabilidad de fuentes (RF21–RF23).
 
 - P5: prefiltro geográfico conservador y pertenencia a polígonos territoriales con huecos (RF21, RF22).
