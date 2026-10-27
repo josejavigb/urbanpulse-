@@ -11,6 +11,7 @@
 | 5 | #76 | #79 → feature/incident-urban-context | Vista contextual Leaflet aislada | 11 pruebas UI, lint, builds y Chromium |
 | 6 | #80 | #82 → feature/urban-context-view | Publicaciones JDBC y recuperación tras reinicio | 471 pruebas backend |
 | 7 | #81 | #83 → fix/urban-context-event-recovery | Validación GeoJSON y rollback de catálogos | 483 pruebas backend |
+| 8 | #84 | Pendiente → fix/municipal-catalog-validation | Conflicto 409 e idempotencia concurrente | 485 pruebas backend |
 
 Tras integrar una base, dirigir la siguiente PR a develop y exigir CI y revisión
 antes de integrar. No se han hecho merges ni cierres manuales de Issues. El CI
@@ -22,7 +23,9 @@ encadenadas no equivalen a una ejecución CI. La vista y la recuperación añade
 - RF21: cálculo territorial, importación y snapshot implementados con fixtures
   sintéticas en tests. Falta verificar mapeo/resultado con ficheros municipales reales.
 - RF22: candidatos con prefiltro y Haversine, orden, asociación explícita y versión
-  optimista. API Java probada; asociación HTTP pendiente de P1.
+  optimista. Concurrencia probada con transacciones reales: una selección gana y
+  la perdedora recibe 409 URBAN_CONTEXT_CONFLICT sin sobrescribir. API Java
+  probada; asociación HTTP pendiente de P1.
 - RF23: catálogos oficiales configurables, fechas de ingesta/caducidad y calidad.
   Descargas reales pendientes por decisión del usuario tras HTTP 403 del entorno.
 - RF24: panel y mapa Leaflet verificables en preview, sin conexión al backend.

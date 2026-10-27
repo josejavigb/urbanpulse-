@@ -51,6 +51,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- P5: los conflictos simultáneos al seleccionar un activo se traducen a 409 `URBAN_CONTEXT_CONFLICT`; pruebas de eventos duplicados concurrentes sin duplicar fotografías ni observaciones.
+
 - P5: validación estricta de elementos Feature e identificadores/nombres GeoJSON; pruebas de MultiPolygon, huecos, duplicados y conservación del catálogo ante fallos de guardado.
 
 - P5: publicaciones durables con Spring Modulith JDBC y recuperación del contexto pendiente tras reiniciar, sin duplicar observaciones (RF26, ADR-0004).
