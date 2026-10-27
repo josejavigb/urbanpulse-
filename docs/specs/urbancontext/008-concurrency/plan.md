@@ -6,6 +6,6 @@
 - [x] Ejecutar `./mvnw -Dtest=UrbanContextConcurrencyTest,UrbanContextIntegrationTest,ModularityTests test`
   y suite completa `./mvnw -B verify`: 485 pruebas, 0 fallos, 0 errores;
   BUILD SUCCESS. Diff revisado.
-- [ ] Actualizar docs y changelog, commits pequeños y PR encadenada sin merge.
+- [x] Docs y changelog actualizados, commits pequeños y push; PR #85 sobre #83, sin merge.
 
 Evidencia focalizada: 8 pruebas, 0 fallos, 0 errores; BUILD SUCCESS.

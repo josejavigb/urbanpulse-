@@ -11,7 +11,7 @@
 | 5 | #76 | #79 → feature/incident-urban-context | Vista contextual Leaflet aislada | 11 pruebas UI, lint, builds y Chromium |
 | 6 | #80 | #82 → feature/urban-context-view | Publicaciones JDBC y recuperación tras reinicio | 471 pruebas backend |
 | 7 | #81 | #83 → fix/urban-context-event-recovery | Validación GeoJSON y rollback de catálogos | 483 pruebas backend |
-| 8 | #84 | Pendiente → fix/municipal-catalog-validation | Conflicto 409 e idempotencia concurrente | 485 pruebas backend |
+| 8 | #84 | #85 → fix/municipal-catalog-validation | Conflicto 409 e idempotencia concurrente | 485 pruebas backend |
 
 Tras integrar una base, dirigir la siguiente PR a develop y exigir CI y revisión
 antes de integrar. No se han hecho merges ni cierres manuales de Issues. El CI
