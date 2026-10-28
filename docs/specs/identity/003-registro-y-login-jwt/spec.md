@@ -126,7 +126,7 @@ Migración nueva `V<yyyyMMddHHmm>__identity_create_users.sql`:
 | `role` | `varchar(20)` | no | `CHECK` con los valores de `Role`: `CITIZEN`, `OPERATOR`, `TECHNICIAN` y `ADMIN` |
 | `created_at` | `timestamptz` | no | |
 
-Datos de ejemplo `src/main/resources/db/seed/V<yyyyMMddHHmm>__identity_seed_users.sql`, solo con el perfil `dev`: 4 usuarios con la misma contraseña de desarrollo, guardada como hash BCrypt.
+Datos de ejemplo en `src/main/resources/db/seed/afterMigrate.sql`, un callback de Flyway que solo se ejecuta con el perfil `dev` (al principio fue una migración con versión; se cambió tras la revisión del PR #65 para poder cambiar de perfil sobre la misma base de datos): 4 usuarios con la misma contraseña de desarrollo, guardada como hash BCrypt.
 
 ## Impacto en otros módulos
 
