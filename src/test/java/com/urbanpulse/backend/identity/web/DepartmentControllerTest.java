@@ -2,10 +2,17 @@ package com.urbanpulse.backend.identity.web;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
+import com.urbanpulse.backend.identity.catalog.DepartmentInUseException;
+import com.urbanpulse.backend.identity.catalog.DepartmentNameTakenException;
 import com.urbanpulse.backend.identity.catalog.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.catalog.DepartmentQueryService;
 import com.urbanpulse.backend.identity.domain.Department;
@@ -14,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -26,6 +34,9 @@ class DepartmentControllerTest {
 
     @MockitoBean
     private DepartmentQueryService departments;
+
+    @MockitoBean
+    private CatalogAdminService admin;
 
     @Test
     void list_returnsDepartmentsInServiceOrder() throws Exception {
@@ -88,6 +99,129 @@ class DepartmentControllerTest {
         mvc.perform(get("/api/v1/departments/99"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("DEPARTMENT_NOT_FOUND"));
+    }
+
+    @Test
+    void create_returns201WithLocation() throws Exception {
+        // given
+        when(admin.createDepartment("Cementerios")).thenReturn(department(9L, "Cementerios", true));
+
+        // when / then
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Cementerios\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/v1/departments/9"))
+                .andExpect(jsonPath("$.id").value(9))
+                .andExpect(jsonPath("$.name").value("Cementerios"))
+                .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void create_withBlankOrTooLongName_returns422() throws Exception {
+        // when / then: criterio 16
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"  \"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("name"));
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"" + "a".repeat(101) + "\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void create_withRepeatedName_returns409() throws Exception {
+        // given
+        when(admin.createDepartment("movilidad")).thenThrow(new DepartmentNameTakenException());
+
+        // when / then
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"movilidad\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DEPARTMENT_NAME_TAKEN"));
+    }
+
+    @Test
+    void create_withoutTokenOrAdmin_returns401Or403() throws Exception {
+        // given
+        when(admin.createDepartment("Sin token")).thenThrow(new UnauthenticatedException());
+        when(admin.createDepartment("Sin rol")).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Sin token\"}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Sin rol\"}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void update_returns200() throws Exception {
+        // given
+        when(admin.updateDepartment(3L, "Aguas")).thenReturn(department(3L, "Aguas", true));
+
+        // when / then
+        mvc.perform(patch("/api/v1/departments/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Aguas\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Aguas"));
+    }
+
+    @Test
+    void update_withBlankName_returns422() throws Exception {
+        // when / then: si llega el nombre, no puede estar en blanco
+        mvc.perform(patch("/api/v1/departments/3").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"   \"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void update_withUnknownId_returns404() throws Exception {
+        // given
+        when(admin.updateDepartment(99L, null)).thenThrow(new DepartmentNotFoundException());
+
+        // when / then
+        mvc.perform(patch("/api/v1/departments/99").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DEPARTMENT_NOT_FOUND"));
+    }
+
+    @Test
+    void deactivate_returns200() throws Exception {
+        // given
+        when(admin.deactivateDepartment(3L)).thenReturn(department(3L, "Aguas y saneamiento", false));
+
+        // when / then
+        mvc.perform(post("/api/v1/departments/3:deactivate"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(false));
+    }
+
+    @Test
+    void deactivate_withActiveCategories_returns409() throws Exception {
+        // given
+        when(admin.deactivateDepartment(3L)).thenThrow(new DepartmentInUseException());
+
+        // when / then
+        mvc.perform(post("/api/v1/departments/3:deactivate"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DEPARTMENT_IN_USE"));
+    }
+
+    @Test
+    void activate_returns200() throws Exception {
+        // given
+        when(admin.activateDepartment(3L)).thenReturn(department(3L, "Aguas y saneamiento", true));
+
+        // when / then
+        mvc.perform(post("/api/v1/departments/3:activate"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.active").value(true));
     }
 
     // En el test, Department se construye con su constructor protegido

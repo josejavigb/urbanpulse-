@@ -11,4 +11,6 @@ public interface CategoryRepository extends JpaRepository<Category, Long> {
     List<Category> findAllByActiveTrueOrderByNameAsc();
 
     boolean existsByIdAndActiveTrue(Long id);
+
+    boolean existsByDepartmentIdAndActiveTrue(Long departmentId);
 }

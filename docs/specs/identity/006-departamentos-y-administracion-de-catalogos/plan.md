@@ -108,7 +108,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
     - criterio 12: no se puede dar de baja un departamento con categorías activas, y sí uno sin ellas;
     - criterio 15: 401 sin token, y 403 como `OPERATOR`.
 - Verificar: `./mvnw -Dtest='CatalogAdminServiceTest,DepartmentControllerTest,CatalogAdminIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Administración de categorías
 

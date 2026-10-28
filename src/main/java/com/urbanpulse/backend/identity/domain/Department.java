@@ -30,4 +30,26 @@ public class Department {
 
     @Column(nullable = false)
     private boolean active;
+
+    /**
+     * Crea un departamento activo. El nombre se guarda sin espacios alrededor.
+     */
+    public static Department create(String name) {
+        Department department = new Department();
+        department.name = name.strip();
+        department.active = true;
+        return department;
+    }
+
+    public void rename(String name) {
+        this.name = name.strip();
+    }
+
+    public void activate() {
+        this.active = true;
+    }
+
+    public void deactivate() {
+        this.active = false;
+    }
 }
