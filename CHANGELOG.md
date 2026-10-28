@@ -48,4 +48,5 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- Los usuarios de ejemplo del perfil `dev` pasan de una migración con versión al callback de Flyway `db/seed/afterMigrate.sql`: ya no quedan en el historial de migraciones, así que se puede arrancar con y sin `dev` sobre la misma base de datos. Si tu base de datos arrancó con `dev` antes de este cambio, recréala una vez con `docker compose down -v` y haz `./mvnw clean`.
 - CI: un push a `develop` o `main` ya no cancela la ejecución del commit anterior, así que cada commit integrado tiene su resultado (y `main`, su `.jar`). En los PR se sigue cancelando la ejecución anterior.

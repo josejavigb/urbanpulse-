@@ -6,13 +6,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -51,5 +59,23 @@ class DevSeedIntegrationTest {
                         .content("{\"email\":\"" + email + "\",\"password\":\"urbanpulse-dev\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty());
+    }
+
+    @Test
+    @Tag("regression")
+    void devProfile_leavesOnlySchemaMigrationsInFlywayHistory() throws Exception {
+        // Si los usuarios de ejemplo fueran una migración con versión, quedarían en el historial de Flyway, y al
+        // arrancar después sin dev, con alguna migración posterior, Flyway no arrancaría (revisión del PR #65)
+        Set<String> schemaScripts = Arrays.stream(
+                        new PathMatchingResourcePatternResolver().getResources("classpath:db/migration/*.sql"))
+                .map(Resource::getFilename)
+                .collect(Collectors.toSet());
+
+        // when
+        List<String> applied = jdbc.queryForList(
+                "SELECT script FROM flyway_schema_history WHERE version IS NOT NULL", String.class);
+
+        // then
+        assertThat(applied).isNotEmpty().allSatisfy(script -> assertThat(schemaScripts).contains(script));
     }
 }

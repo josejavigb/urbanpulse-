@@ -1,5 +1,7 @@
 -- Usuarios de ejemplo, UNO POR ROL, SOLO PARA DESARROLLO (spec identity/003, ADR-0005).
--- Solo se cargan con el perfil dev (application-dev.yml). Nunca en un entorno real.
+-- Es un callback de Flyway (afterMigrate), no una migracion con version: se ejecuta despues de cada migrate, solo
+-- con el perfil dev (application-dev.yml anade db/seed a las locations), y no queda en el historial de Flyway.
+-- Asi se puede arrancar con y sin dev sobre la misma base de datos. "on conflict do nothing" lo hace repetible.
 -- Contrasena de todos: urbanpulse-dev (documentada en docs/deployment.md). El hash es BCrypt.
 -- El ciudadano va primero: en una base de datos nueva recibe el id 1, al que se atribuyen las incidencias
 -- anteriores a la migracion incidents_add_reporter_and_location (deuda D-09).
