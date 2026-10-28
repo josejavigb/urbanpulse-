@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.web;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -7,10 +8,10 @@ import jakarta.validation.constraints.Min;
 import java.time.Instant;
 
 /**
- * Parámetros de GET /api/v1/audit-log (spec identity/008). Todos son opcionales; pageSize vale 20 por defecto.
+ * Parámetros de GET /api/v1/audit-logs (spec identity/008). Todos son opcionales; pageSize vale 20 por defecto.
  */
 record AuditLogQuery(String resourceType, Long resourceId, Long actorId, Instant from, Instant to,
-                     @Min(1) @Max(100) Integer pageSize, String pageToken) {
+                     @Schema(defaultValue = "20") @Min(1) @Max(100) Integer pageSize, String pageToken) {
 
     AuditLogQuery {
         if (pageSize == null) {
@@ -24,8 +25,9 @@ record AuditLogQuery(String resourceType, Long resourceId, Long actorId, Instant
         return resourceId == null || resourceType != null;
     }
 
-    @AssertTrue(message = "from tiene que ser anterior a to")
-    boolean isFromBeforeTo() {
-        return from == null || to == null || from.isBefore(to);
+    // Con from igual a to, el rango [from, to) está vacío: no es un error, simplemente no sale nada
+    @AssertTrue(message = "from no puede ser posterior a to")
+    boolean isFromNotAfterTo() {
+        return from == null || to == null || !from.isAfter(to);
     }
 }

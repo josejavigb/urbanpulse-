@@ -27,7 +27,7 @@ Esta spec añade:
   - El evento `shared.AuditableAction`, en la API pública de `shared`: quién, qué acción, sobre qué recurso, el detalle y cuándo.
   - La tabla `audit_logs` y el listener de `identity` que guarda cada evento. Es idempotente: si el mismo evento llega dos veces (por ejemplo, al reenviarlo tras reiniciar), se guarda una sola vez.
   - Las filas no se modifican ni se borran, ni desde el código ni desde SQL (un trigger lo impide).
-  - `GET /api/v1/audit-log`, solo `ADMIN`, paginado por cursor (ADR-0008) y con filtros por recurso, por actor y por fechas.
+  - `GET /api/v1/audit-logs`, solo `ADMIN`, paginado por cursor (ADR-0008) y con filtros por recurso, por actor y por fechas.
   - La administración de los catálogos (spec `identity/006`) publica `AuditableAction` en cada cambio real: crear, editar, dar de baja y reactivar categorías y departamentos.
   - La guía en la skill `backend-module`: cómo publicar `AuditableAction` desde otro módulo.
   - Las referencias a la deuda D-L3 y a `TransitionForbiddenException` de la spec y el plan `identity/005`, que ya no existen (aviso de José en el PR #96).
@@ -56,7 +56,7 @@ Cada criterio se convertirá en al menos un test.
 
 ### Consulta
 
-8. Dado un `ADMIN`, cuando hace `GET /api/v1/audit-log`, entonces recibe las entradas de la más reciente a la más antigua (por instante y, a igualdad, por id), paginadas por cursor: `pageSize` de 1 a 100 (20 por defecto) y `pageToken`/`nextPageToken`, como `GET /api/v1/incidents`.
+8. Dado un `ADMIN`, cuando hace `GET /api/v1/audit-logs`, entonces recibe las entradas de la más reciente a la más antigua (por instante y, a igualdad, por id), paginadas por cursor: `pageSize` de 1 a 100 (20 por defecto) y `pageToken`/`nextPageToken`, como `GET /api/v1/incidents`.
 9. Dados los filtros `resourceType`, `resourceId`, `actorId`, `from` y `to` (instantes; `from` incluido y `to` excluido), cuando se combinan, entonces solo salen las entradas que cumplen todos.
 10. Dado un `resourceId` sin `resourceType`, un `pageSize` fuera de rango o un `from` posterior a `to`, entonces responde 422 `VALIDATION_ERROR`. Con un `pageToken` que no se puede leer, 400 `INVALID_PAGE_TOKEN`.
 11. Dado un usuario sin token, responde 401. Con un rol que no es `ADMIN`, 403 `FORBIDDEN`.
@@ -69,7 +69,7 @@ Cada criterio se convertirá en al menos un test.
 
 | Método | Ruta | Rol | Petición | Respuesta | Errores |
 |---|---|---|---|---|---|
-| GET | `/api/v1/audit-log` | `ADMIN` | `resourceType`, `resourceId`, `actorId`, `from`, `to`, `pageSize`, `pageToken` (todos opcionales) | 200 `CursorPage<AuditLogEntryResponse>` | 401, 403, 422 `VALIDATION_ERROR`, 400 `INVALID_PAGE_TOKEN` |
+| GET | `/api/v1/audit-logs` | `ADMIN` | `resourceType`, `resourceId`, `actorId`, `from`, `to`, `pageSize`, `pageToken` (todos opcionales) | 200 `CursorPage<AuditLogEntryResponse>` | 401, 403, 422 `VALIDATION_ERROR`, 400 `INVALID_PAGE_TOKEN` |
 
 ```java
 record AuditLogEntryResponse(Long id, Instant occurredAt, Long actorId, String action,
@@ -133,7 +133,7 @@ Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con a
 
 - `[CONFIRMADO]` Los módulos registran sus acciones publicando un evento común en `shared`, no llamando a `identity` (decisión de Ignacio, 2026-10-28, a partir de la propuesta de José en el issue #44). `identity` no puede escuchar `IncidentCreated` ni `IncidentStatusChanged`: `incidents` y `lifecycle` ya dependen de `identity`, y se formaría un ciclo.
 - `[CONFIRMADO]` En la v1 se auditan la administración de los catálogos (en esta spec) y, desde `lifecycle`, los cambios de estado, de prioridad y la asignación. Las decisiones asistidas quedan fuera (decisión de Ignacio, 2026-10-28).
-- `[CONFIRMADO]` La consulta es `GET /api/v1/audit-log`, solo `ADMIN`, por cursor y con filtros por recurso, actor y fechas (decisión de Ignacio, 2026-10-28).
+- `[CONFIRMADO]` La consulta es `GET /api/v1/audit-logs`, solo `ADMIN`, por cursor y con filtros por recurso, actor y fechas (decisión de Ignacio, 2026-10-28). En plural, como pide ADR-0008 para los recursos: la spec aprobada decía `/audit-log`, y se corrigió tras la revisión de `spec-verifier` (decisión de Ignacio, 2026-10-29).
 - `[INFERIDO]` Si la auditoría falla, la acción no falla: el listener va después del commit. A cambio, sin el registro JDBC del PR #82 un evento se puede perder si la aplicación se para entre el commit y el listener. Mientras el #82 no esté en `develop`, se apunta como deuda D-I2 en `docs/specs/identity/deuda-tecnica.md`.
 - `[INFERIDO]` El instante de la entrada es el de la acción (`occurredAt` del evento), no el de su registro: así el orden refleja lo que pasó aunque el listener tarde.
 - `[INFERIDO]` El detalle es texto libre para leerlo una persona (hasta 2000 caracteres, como los motivos de `lifecycle`). No se guarda el estado completo del recurso: eso ya lo tiene cada módulo.

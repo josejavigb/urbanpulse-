@@ -79,7 +79,7 @@ class CatalogAdminServiceTest {
 
         // when / then
         assertThatThrownBy(() -> service.createDepartment("Cementerios")).isInstanceOf(ForbiddenException.class);
-        verifyNoInteractions(departmentRepository, categoryRepository);
+        verifyNoInteractions(departmentRepository, categoryRepository, events);
     }
 
     @Test
@@ -205,7 +205,7 @@ class CatalogAdminServiceTest {
 
         // when / then
         assertThatThrownBy(() -> service.createCategory("Fuentes", 4L)).isInstanceOf(ForbiddenException.class);
-        verifyNoInteractions(departmentRepository, categoryRepository);
+        verifyNoInteractions(departmentRepository, categoryRepository, events);
     }
 
     @Test
@@ -382,6 +382,36 @@ class CatalogAdminServiceTest {
         assertThatThrownBy(() -> service.createDepartment("movilidad"))
                 .isInstanceOf(DepartmentNameTakenException.class);
         assertThatThrownBy(() -> service.deactivateDepartment(4L)).isInstanceOf(DepartmentInUseException.class);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void updateDepartment_withRepeatedName_publishesNothing() {
+        // given: rename cambia la entidad antes de guardar, pero el 409 llega antes de publicar
+        Department department = withId(Department.create("Movilidad"), 4L);
+        when(departmentRepository.findById(4L)).thenReturn(Optional.of(department));
+        when(departmentRepository.saveAndFlush(department)).thenThrow(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"departments_name_key\""));
+
+        // when / then: criterio 7
+        assertThatThrownBy(() -> service.updateDepartment(4L, "Vía pública"))
+                .isInstanceOf(DepartmentNameTakenException.class);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void updateCategory_withRepeatedNameOrInactiveDepartment_publishesNothing() {
+        // given
+        Category category = withId(Category.create("Fuentes", 4L), 12L);
+        when(categoryRepository.findById(12L)).thenReturn(Optional.of(category));
+        when(categoryRepository.saveAndFlush(category)).thenThrow(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"categories_name_key\""));
+
+        // when / then: criterio 7, un 409 por nombre y un 422 por departamento inactivo (findForUpdateById vacío)
+        assertThatThrownBy(() -> service.updateCategory(12L, "Alumbrado público", null))
+                .isInstanceOf(CategoryNameTakenException.class);
+        assertThatThrownBy(() -> service.updateCategory(12L, null, 5L))
+                .isInstanceOf(InvalidDepartmentException.class);
         verifyNoInteractions(events);
     }
 

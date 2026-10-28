@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * GET /api/v1/audit-log de punta a punta (spec identity/008, criterios 8, 9 y 11). Cada test crea sus entradas con un
+ * GET /api/v1/audit-logs de punta a punta (spec identity/008, criterios 8, 9 y 11). Cada test crea sus entradas con un
  * tipo de recurso propio y filtra por él, porque la tabla se comparte con los demás tests; con @Transactional se
  * deshacen al terminar (la tabla no admite DELETE, pero sí deshacer una transacción).
  */
@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class AuditLogQueryIntegrationTest {
 
-    private static final String PATH = "/api/v1/audit-log";
+    private static final String PATH = "/api/v1/audit-logs";
     private static final Instant T0 = Instant.parse("2026-10-28T10:00:00Z");
 
     @Autowired

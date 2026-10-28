@@ -30,7 +30,7 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(AuditLogController.class)
 class AuditLogControllerTest {
 
-    private static final String PATH = "/api/v1/audit-log";
+    private static final String PATH = "/api/v1/audit-logs";
 
     @Autowired
     private MockMvc mvc;
@@ -84,12 +84,23 @@ class AuditLogControllerTest {
     }
 
     @Test
-    void find_withFromNotBeforeTo_returns422() throws Exception {
+    void find_withFromAfterTo_returns422() throws Exception {
         // when / then: criterio 10
-        mvc.perform(get(PATH).param("from", "2026-11-01T00:00:00Z").param("to", "2026-11-01T00:00:00Z"))
+        mvc.perform(get(PATH).param("from", "2026-11-01T00:00:01Z").param("to", "2026-11-01T00:00:00Z"))
                 .andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.errors[0].message").value("from tiene que ser anterior a to"));
+                .andExpect(jsonPath("$.errors[0].message").value("from no puede ser posterior a to"));
+    }
+
+    @Test
+    void find_withFromEqualToTo_isValid() throws Exception {
+        // given: el rango [from, to) está vacío, pero no es un error
+        when(auditLog.find(any(), any(), any(), any(), any(), anyInt(), any()))
+                .thenReturn(new CursorPage<>(List.of(), null));
+
+        // when / then
+        mvc.perform(get(PATH).param("from", "2026-11-01T00:00:00Z").param("to", "2026-11-01T00:00:00Z"))
+                .andExpect(status().isOk());
     }
 
     @Test

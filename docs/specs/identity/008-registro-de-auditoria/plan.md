@@ -69,7 +69,7 @@ Ficheros:
 - Verificar: `./mvnw -Dtest='AuditLogListenerIntegrationTest,ModularityTests' test` y después `./mvnw -B verify`.
 - [x] Hecho
 
-### 4. La consulta `GET /api/v1/audit-log`
+### 4. La consulta `GET /api/v1/audit-logs`
 
 - Ficheros:
   - `identity/web/AuditLogQuery.java`: un `record` con los filtros, `pageSize` (`@Min(1) @Max(100)`, 20 por defecto) y `pageToken`. Se enlaza con `@Valid @ModelAttribute`. Dos `@AssertTrue` cubren el criterio 10: un `resourceId` sin `resourceType` y un `from` posterior a `to`. Así el manejador de `shared` responde 422 `VALIDATION_ERROR` sin código nuevo. Si el manejador no tratara así un `@ModelAttribute` no válido, se para y se replantea.
@@ -143,7 +143,7 @@ Ficheros:
   - Criterios 6 y 7 → `CatalogAdminServiceTest` y `CatalogAdminIntegrationTest`
   - Criterios 8 a 11 → `AuditLogControllerTest` y `AuditLogQueryIntegrationTest`
   - Criterio 12 → `ModularityTests` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json` regenerado con `GET /api/v1/audit-log`
+- [ ] `docs/api/openapi.json` regenerado con `GET /api/v1/audit-logs`
 - [ ] `workspace.dsl` y ADR: no cambian (`workspace.dsl` ya dice que `identity` guarda la auditoría).
 
 ## ¿Qué haría fallar esto?
@@ -158,3 +158,10 @@ Ficheros:
 
 - Mientras el PR #82 no esté en `develop`, un evento se puede perder si la aplicación se para justo después del commit (deuda D-I2). Con el #82, el registro de Spring Modulith lo reenvía al arrancar, y el `on conflict do nothing` evita duplicados.
 - `lifecycle` y los demás bloques publicarán `AuditableAction` en sus propias specs. Esta no toca su código.
+- Cambios tras `spec-verifier`:
+  - La ruta pasa a `/api/v1/audit-logs`, en plural, como pide ADR-0008 para los recursos (decisión de Ignacio).
+  - `from` igual a `to` ya no es un error: el rango `[from, to)` queda vacío. Solo `from` posterior a `to` da 422, como dice el criterio 10.
+  - `pageSize` declara `default: 20` en el contrato (`@Schema`).
+  - Tests del criterio 7 que faltaban: un 401/403 no publica nada, y tampoco un 409 o un 422 en un `PATCH`.
+  - La D-I2 recoge que `@EnableAsync` está en la configuración de `urbancontext`. La skill `backend-module` aclara que `identity` no escucha los eventos de dominio de otros módulos.
+  - El paso 6 actualizó también, en `AGENTS.md` y en la skill, el estado de `@EnableAsync` (activo desde el PR #77) y del registro JDBC (PR #82): la guía decía que aún no estaban.
