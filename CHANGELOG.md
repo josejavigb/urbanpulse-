@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Contrato de la API (ADR-0008, spec `identity/007`): `OpenApiContractTest` compara `/v3/api-docs` con la instantánea `docs/api/openapi.json` en cada `verify`, también en el CI. Quien cambie la API la regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y la sube en el PR. El contrato declara el título `UrbanPulse API`, la versión `v1` y la seguridad `bearerAuth` (JWT) en todos los endpoints salvo los públicos (`@SecurityRequirements`), así que Swagger UI ya permite probar los endpoints protegidos con el botón "Authorize".
 - P5: contexto por evento asíncrono con fotografía de territorio, activos candidatos y calidad de fuentes; selección explícita de activo en la API Java (RF21–RF24, RF26). Los tests simulan CurrentUserService para ser compatibles con JWT de P1.
 
 - P5: catálogos municipales WGS84 de áreas y activos, con importación transaccional y trazabilidad de fuentes (RF21–RF23).

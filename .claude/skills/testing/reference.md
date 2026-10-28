@@ -149,28 +149,16 @@ class ModularityTests {
 
 ## Contrato: instantánea OpenAPI (ADR-0008)
 
+Ya existe: `OpenApiContractTest`, en el paquete raíz de los tests (spec `identity/007`). No escribas otro. Compara `/v3/api-docs` con `docs/api/openapi.json` usando `OpenApiSnapshot`:
+
 ```java
-@SpringBootTest
-@AutoConfigureMockMvc
-@Testcontainers
-class OpenApiContractTest {
-
-    @Container @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16");
-
-    @Autowired MockMvc mvc;
-
-    @Test
-    void openApi_matchesSnapshot() throws Exception {
-        String actual = mvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
-        Path snapshot = Path.of("docs/api/openapi.json");
-        if (Boolean.getBoolean("updateSnapshot") || Files.notExists(snapshot)) {
-            Files.writeString(snapshot, actual);   // cambio intencionado: revisa el diff en el PR
-        }
-        JSONAssert.assertEquals(Files.readString(snapshot), actual, JSONCompareMode.STRICT);
-    }
-}
+OpenApiSnapshot.verify(Path.of("docs/api/openapi.json"), actual, Boolean.getBoolean("updateSnapshot"));
 ```
+
+- Compara por contenido con JSONAssert (`STRICT`): el formato del fichero no importa, y el mensaje dice la ruta JSON de cada diferencia.
+- Sin el fichero, **falla**: no lo crea por su cuenta, para que el CI no quede en verde sin comprobar nada.
+- Con `-DupdateSnapshot=true`, lo reescribe con las claves ordenadas, sangría de 2 espacios y LF.
+- Si tu PR cambia la API, regenera y sube el fichero. Si choca con otro PR, trae `develop` y regenera: no lo resuelvas a mano (`docs/api/README.md`).
 
 ## Regresión
 
