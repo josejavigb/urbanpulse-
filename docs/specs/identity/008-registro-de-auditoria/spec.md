@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF18]
 autor: Ignacio
@@ -97,7 +97,7 @@ events.publishEvent(AuditableAction.of(actorId, "INCIDENT_PRIORITY_CHANGED", "IN
 ```
 
 - `action` y `resourceType` son textos en `MAYUSCULAS_SNAKE` que define cada módulo (con el prefijo de su recurso), no un enum de `shared`: así `shared` no tiene que conocer las acciones de todos.
-- Si el PR #101 (spec `identity/007`) ya está en `develop` al construir esto, este PR regenera `docs/api/openapi.json` con el endpoint nuevo.
+- El PR #101 (spec `identity/007`) ya está en `develop`: este PR regenera `docs/api/openapi.json` con el endpoint nuevo.
 
 ## Eventos (ADR-0004)
 
