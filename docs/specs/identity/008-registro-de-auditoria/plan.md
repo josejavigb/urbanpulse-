@@ -67,7 +67,7 @@ Ficheros:
   - criterio 3: llamar dos veces al listener con el mismo evento deja una sola fila.
   - Criterio 12: `ModularityTests`. `identity` usa `shared.AuditableAction`, pero ningún tipo de `incidents` ni de `lifecycle`.
 - Verificar: `./mvnw -Dtest='AuditLogListenerIntegrationTest,ModularityTests' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. La consulta `GET /api/v1/audit-log`
 
