@@ -68,25 +68,24 @@ class GeoDistanceTest {
 class IncidentLifecycleControllerTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean LifecycleService lifecycle;
+    @MockitoBean StatusChangeService statusChanges;
 
     @Test
     void validate_withoutToken_returns401() throws Exception {
-        mvc.perform(post("/api/v1/incidents/7:validate").contentType(APPLICATION_JSON).content("{\"reason\":\"ok\"}"))
+        mvc.perform(post("/api/v1/incidents/7:validate"))
            .andExpect(status().isUnauthorized());
     }
 
     @Test
     void validate_asCitizen_returns403() throws Exception {
         mvc.perform(post("/api/v1/incidents/7:validate")
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
-                .contentType(APPLICATION_JSON).content("{\"reason\":\"ok\"}"))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
            .andExpect(status().isForbidden());
     }
 
     @Test
-    void validate_withBlankReason_returns422WithCode() throws Exception {
-        mvc.perform(post("/api/v1/incidents/7:validate")
+    void reject_withBlankReason_returns422WithCode() throws Exception {
+        mvc.perform(post("/api/v1/incidents/7:reject")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR")))
                 .contentType(APPLICATION_JSON).content("{\"reason\":\"\"}"))
            .andExpect(status().is(422))

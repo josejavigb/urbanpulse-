@@ -36,6 +36,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Spec `lifecycle/001`: el historial de cambios de estado (`GET /api/v1/incidents/{id}/status-changes`) responde `CursorPage<StatusChangeResponse>` del más reciente al más antiguo y también lo consulta `ADMIN`; el motivo de rechazar, solicitar información y reabrir admite hasta 2000 caracteres. Todavía no hay código que lo use.
 - Catálogo de categorías (spec `identity/006`): `CategoryResponse` gana `departmentId` y `active`, y `GET /api/v1/categories` solo devuelve las activas. `CatalogService.categoryExists` da `false` para una categoría dada de baja. Los nombres de categorías y departamentos son únicos sin distinguir mayúsculas.
 - Esquema de la base de datos con Flyway (ADR-0005): migración inicial de `incidents` y `ddl-auto: validate`. Recrea la base de datos local una vez con `docker compose down -v`. Spring Modulith (ADR-0003): `ModularityTests` comprueba en el CI las fronteras entre módulos, y `@ApplicationModuleListener` ya está disponible. Se borran las carpetas vacías `config/`, `exception/` y `security/`.
 - Plantillas de Issue unificadas (bug, funcionalidad y nueva tarea técnica) con títulos en Conventional Commits; reglas de Issue, `Closes`/`Refs` y CHANGELOG aclaradas en `AGENTS.md` y en la plantilla de PR.
@@ -46,6 +47,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - El backend necesita la variable de entorno `JWT_SECRET` (al menos 32 bytes) para arrancar. Los tests usan su propio valor, así que el CI no la necesita.
 - Contrato de errores: la validación (cuerpo y parámetros) pasa de `400` a `422` `VALIDATION_ERROR`. `400` queda para las peticiones que no se pueden interpretar (`MALFORMED_REQUEST`) y para `INVALID_PAGE_TOKEN`. Las 6 excepciones de `incidents` y `PageCursor.InvalidPageTokenException` mantienen su estado y su `code` (deuda D-01 cerrada).
 - Documentación del frontend alineada con ADR-0012 (`AGENTS.md`, skills `frontend-feature` y `testing`, `workspace.dsl` e índice de ADR); ADR-0009 pasa a `superseded by 0012`. El índice de ADR actualiza el estado de 0003, 0005 y 0007, y `workspace.json` se regenera con Structurizr.
+- Instrucciones de `.agents` alineadas con la spec `lifecycle/001` (ejemplos de `:validate` y decisiones del ciclo de vida) y con el estado del frontend (`npm test` solo cuando se configure Vitest).
 
 ### Fixed
 
