@@ -18,7 +18,8 @@ Esta spec añade al módulo `lifecycle`:
 
 - la acción `:assign` del `OPERATOR`, con departamento y motivo obligatorios;
 - la entidad `Assignment`, temporal: una incidencia tiene varias a lo largo del tiempo y solo una activa;
-- el técnico responsable: `:start` lo guarda en la asignación activa y `:resolve` solo lo permite a él.
+- el técnico responsable: `:start` lo guarda en la asignación activa y `:resolve` solo lo permite a él;
+- la consulta del historial de asignaciones de una incidencia, y un método para que `search` (P4) filtre por departamento.
 
 ## Alcance
 
@@ -26,13 +27,15 @@ Esta spec añade al módulo `lifecycle`:
   - `POST /api/v1/incidents/{id}:assign` para `VALIDATED → ASSIGNED`, `REOPENED → ASSIGNED` y la reasignación `ASSIGNED → ASSIGNED`.
   - La entidad `Assignment` y su tabla `assignments` (migración Flyway nueva).
   - Los cambios en `:start` y `:resolve` de la spec 001: guardar al técnico y permitir resolver solo a ese técnico.
+  - `GET /api/v1/incidents/{id}/assignments`: el historial de asignaciones, para el personal.
+  - `AssignmentService.incidentIdsAssignedTo(departmentId)`, para `search` (decisión 12).
 - Fuera de alcance:
   - Reasignar una incidencia en `IN_PROGRESS`: límite de la v1 (deuda D-L7).
   - Equipos (deuda D-L4) y departamento de los técnicos (deuda D-L5).
   - Asignar por defecto según la categoría (`departmentOf`): la categoría de la incidencia sigue en texto libre (D-04 de `incidents`). El operador indica siempre el departamento.
   - Un evento de asignación: no tiene consumidor (ver "Eventos"). Avisar de la asignación es de la spec 003 (#32).
   - Acciones del sistema: la asignación es siempre manual.
-  - La cola de trabajo del personal: ver "Preguntas abiertas".
+  - Una cola de trabajo del personal: el listado filtrado por estado es RF07 y lo ofrece `search` (P4) (decisión 10).
 
 ## Decisiones de diseño
 
@@ -49,6 +52,10 @@ Esta spec añade al módulo `lifecycle`:
    - en cualquier otro estado, llama a `changeStatus(ASSIGNED)`, que valida la transición (409 `INVALID_STATUS_TRANSITION` si no procede).
 
    Es el único sitio donde `lifecycle` mira el estado de la incidencia. El orden de errores de la decisión 8 se mantiene.
+10. **`lifecycle` no expone ninguna cola de trabajo.** El listado del personal filtrado por estado es RF07 (`docs/rf.md`) y lo ofrece `search` (P4); P2 ha confirmado que no lo hará en `incidents`. La cola del técnico son las incidencias en `ASSIGNED`: todas están sin técnico, porque el técnico se guarda en `:start`, que pasa a `IN_PROGRESS`. La del operador, las `REPORTED` (por validar) y las `VALIDATED` (por asignar). Hasta que exista ese listado, el personal llega a la incidencia por su id.
+11. **Historial de asignaciones.** `GET /api/v1/incidents/{id}/assignments` sigue la misma estructura que el historial de cambios de estado de la spec 001: del más reciente al más antiguo, paginado por cursor. Lo ven `OPERATOR`, `TECHNICIAN` y `ADMIN`; el `CITIZEN` recibe 403, porque la asignación es información interna del personal. La incidencia se comprueba con `IncidentService.findById` (404 si no existe).
+12. **Un método para `search`.** `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, en el paquete raíz de `lifecycle` y sin endpoint, devuelve los ids de las incidencias cuya asignación activa (`ended_at` nulo) es de ese departamento. Es lo que necesita el filtro por departamento de RF07. Devuelve la lista sin paginar, suficiente para la v1. Exige que `AGENTS.md` permita P4 → P3 (hoy solo P4 → P2): es una propuesta pendiente de que el equipo la acepte, y esta spec no cambia `AGENTS.md`.
+13. **Concurrencia en la reasignación.** La reasignación (`ASSIGNED → ASSIGNED`) no pasa por `IncidentService.changeStatus`, así que no toma el bloqueo de fila que P2 añade ahí (D-02 de `incidents`). Para que una reasignación no coincida con un `:start` y deje la incidencia en `IN_PROGRESS` con una asignación nueva sin técnico, `lifecycle` usará en ese camino una lectura con bloqueo que se pedirá a P2 (por ejemplo, `IncidentService.findByIdForUpdate`). Ver "Impacto en otros módulos".
 
 Notas para el plan:
 
@@ -102,16 +109,33 @@ Cada criterio se convertirá en al menos un test.
 13. Dado una asignación desde `VALIDATED` o `REOPENED`, cuando se confirma, entonces se publica `IncidentStatusChanged`. Dado una reasignación en `ASSIGNED`, no se publica ningún evento, porque el estado no cambia.
 14. Dado que falla el guardado de la `Assignment` o del `StatusChange`, cuando ocurre, entonces la incidencia no cambia de estado y la asignación anterior sigue activa.
 
+### Historial de asignaciones
+
+15. Dado una incidencia con varias asignaciones, cuando un `OPERATOR`, un `TECHNICIAN` o un `ADMIN` consulta `GET /api/v1/incidents/{id}/assignments`, entonces las recibe de la más reciente a la más antigua, paginadas por cursor.
+16. Dado un `CITIZEN`, aunque sea el dueño de la incidencia, cuando consulta el historial de asignaciones, entonces responde **403** `FORBIDDEN`.
+17. Dado una incidencia que no existe, cuando el personal consulta su historial de asignaciones, entonces responde **404** `INCIDENT_NOT_FOUND`.
+
 ## Contrato (ADR-0008)
 
 | Método | Ruta | Rol | Petición | Respuesta | Errores |
 |---|---|---|---|---|---|
 | POST | `/api/v1/incidents/{id}:assign` | OPERATOR | `AssignRequest` | 200 `IncidentResponse` | 401, 403 `FORBIDDEN`, 404 `INCIDENT_NOT_FOUND`, 409 `INVALID_STATUS_TRANSITION`, 422 `VALIDATION_ERROR` o `INVALID_DEPARTMENT` |
+| GET | `/api/v1/incidents/{id}/assignments?pageSize=&pageToken=` | OPERATOR, TECHNICIAN, ADMIN | — | 200 `CursorPage<AssignmentResponse>` | 400 `INVALID_PAGE_TOKEN`, 401, 403 `FORBIDDEN`, 404 `INCIDENT_NOT_FOUND`, 422 `VALIDATION_ERROR` |
+
+`pageSize` de 1 a 100, 20 por defecto, como el resto de listados.
 
 `:start` y `:resolve` mantienen el contrato de la spec 001. `:resolve` puede responder además 403 `FORBIDDEN` a un `TECHNICIAN` que no es el de la asignación activa.
 
 ```java
 record AssignRequest(Long departmentId, String reason) {}   // los dos obligatorios; reason hasta 2000 caracteres
+record AssignmentResponse(Long id, Long incidentId, Long departmentId, Long technicianId, Long assignedBy,
+                          Instant startedAt, Instant endedAt) {}   // technicianId y endedAt pueden ser nulos
+```
+
+Para otros módulos, sin endpoint:
+
+```java
+List<Long> incidentIdsAssignedTo(Long departmentId);   // AssignmentService: ids con asignación activa de ese departamento
 ```
 
 ## Eventos (ADR-0004)
@@ -135,9 +159,12 @@ Tabla nueva `assignments`, en una migración nueva de `lifecycle`, `V<yyyyMMddHH
 ## Impacto en otros módulos
 
 - **P1 (identity):** `CatalogService.departmentExists` comprueba el departamento. Es real desde la #94 (spec `identity/006`, ya en `develop`): `true` solo si el departamento existe y está activo. El rol se exige con `requireAnyRole` y el actor sale de `currentUserId()`, como en la spec 001.
-- **P2 (incidents):** ninguno. `IncidentStatus.canTransitionTo` ya permite `VALIDATED → ASSIGNED` y `REOPENED → ASSIGNED`, y no cambia: la reasignación no pasa por `changeStatus`.
+- **P2 (incidents):**
+  - `IncidentStatus.canTransitionTo` ya permite `VALIDATED → ASSIGNED` y `REOPENED → ASSIGNED`, y no cambia: la reasignación no pasa por `changeStatus`.
+  - **Petición pendiente a P2:** una lectura con bloqueo de fila (por ejemplo, `IncidentService.findByIdForUpdate`) para el camino de la reasignación (decisión 13). Si P2 no la expone, se registrará como deuda de `lifecycle`.
+  - El acceso del personal al detalle de una incidencia ajena (D-10, D-11 y D-18 de `incidents`): P2 lo está resolviendo.
 - **lifecycle (spec 001, #27):** `StatusChangeService.start` y `resolve` cambian según la decisión 6. `LifecycleAction` gana el valor `ASSIGN` (`OPERATOR`, motivo obligatorio).
-- **P4 (search):** ninguno en esta spec. El departamento de una incidencia vive en su asignación activa; el filtro por departamento de RF07 se trata en "Preguntas abiertas".
+- **P4 (search):** el listado del personal filtrado por estado es suyo (RF07, decisión 10). Para filtrar por departamento puede usar `AssignmentService.incidentIdsAssignedTo` (decisión 12), lo que exige permitir P4 → P3 en `AGENTS.md`: propuesta pendiente de que el equipo la acepte.
 
 ## Deuda
 
@@ -152,15 +179,4 @@ Sin entradas nuevas. Siguen vigentes, en `docs/specs/lifecycle/deuda-tecnica.md`
 
 ## Preguntas abiertas
 
-- `[ABIERTA]` **La cola de trabajo.** Los técnicos necesitan ver qué incidencias pueden aceptar, y el operador las `VALIDATED` pendientes de asignar. Hoy el personal no tiene ningún endpoint para verlas. Hechos:
-  1. Solo se reasigna desde `ASSIGNED`, y el técnico se guarda en `:start`, que pasa a `IN_PROGRESS`. Así que toda incidencia en `ASSIGNED` está sin técnico: la cola del técnico es "las incidencias en `ASSIGNED`" y un parámetro `unassigned` sobra.
-  2. Un `GET` en `lifecycle` devolvería asignaciones, no incidencias: el técnico no vería el título ni la ubicación sin pedir cada incidencia a `incidents`. Tampoco cubre la cola del operador (`VALIDATED`), que no tiene asignación.
-  3. La spec `incidents/004` reserva el listado general del personal a RF07 (P4): "Listado general con filtros para el personal: es RF07, de P4".
-  4. Hoy el personal recibe 404 en `GET /api/v1/incidents/{id}` (D-10 de `incidents`, abierta): `IncidentController.findById` llama a `IncidentService.findForCurrentUser`, que solo deja ver las incidencias del usuario actual. Un listado del personal necesita también abrir el detalle, y eso es de `incidents`.
-
-  Opciones:
-  - (a) Un `GET` en `lifecycle` con las asignaciones activas, paginado por cursor.
-  - (b) Un listado por estado en `search` (RF07, P4). Solo necesita P4 → P2, que ya está permitido. Filtrar por departamento exigiría P4 → P3 y queda para la v0.2.
-  - (c) Que `incidents` abra al personal el listado `reporter=me` con un filtro por `status`.
-
-  Recomendación: (b), con (c) como plan B si no llega a tiempo. `lifecycle` no expone cola. Lo decide José Javier antes de pedir la aprobación de esta spec.
+Ninguna. La cola de trabajo se cerró en la decisión 10.
