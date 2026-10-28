@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -11,6 +12,7 @@ import static org.mockito.Mockito.when;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.domain.Category;
 import com.urbanpulse.backend.identity.domain.CategoryRepository;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
@@ -130,6 +132,125 @@ class CatalogAdminServiceTest {
 
         // when / then
         assertThat(service.deactivateDepartment(4L).isActive()).isFalse();
+        verify(currentUserService).requireAnyRole(Role.ADMIN);
+    }
+
+    @Test
+    void createCategory_withActiveDepartment_requiresAdminAndCreatesIt() {
+        // given
+        when(departmentRepository.existsByIdAndActiveTrue(4L)).thenReturn(true);
+        when(categoryRepository.saveAndFlush(any(Category.class))).then(AdditionalAnswers.returnsFirstArg());
+
+        // when
+        Category created = service.createCategory(" Fuentes ", 4L);
+
+        // then
+        verify(currentUserService).requireAnyRole(Role.ADMIN);
+        assertThat(created.getName()).isEqualTo("Fuentes");
+        assertThat(created.getDepartmentId()).isEqualTo(4L);
+        assertThat(created.isActive()).isTrue();
+    }
+
+    @Test
+    void createCategory_withUnknownOrInactiveDepartment_throwsInvalidDepartment() {
+        // when / then: existsByIdAndActiveTrue da false en los dos casos
+        assertThatThrownBy(() -> service.createCategory("Fuentes", 4L))
+                .isInstanceOf(InvalidDepartmentException.class);
+        verify(categoryRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createCategory_withRepeatedName_throwsNameTaken() {
+        // given
+        when(departmentRepository.existsByIdAndActiveTrue(4L)).thenReturn(true);
+        when(categoryRepository.saveAndFlush(any(Category.class))).thenThrow(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"categories_name_key\""));
+
+        // when / then
+        assertThatThrownBy(() -> service.createCategory("alumbrado público", 4L))
+                .isInstanceOf(CategoryNameTakenException.class);
+    }
+
+    @Test
+    void createCategory_withoutAdmin_doesNotTouchTheDatabase() {
+        // given
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.ADMIN);
+
+        // when / then
+        assertThatThrownBy(() -> service.createCategory("Fuentes", 4L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(departmentRepository, categoryRepository);
+    }
+
+    @Test
+    void updateCategory_withInactiveDepartment_throwsInvalidDepartmentAndKeepsIt() {
+        // given
+        Category category = Category.create("Fuentes", 4L);
+        when(categoryRepository.findById(8L)).thenReturn(Optional.of(category));
+
+        // when / then
+        assertThatThrownBy(() -> service.updateCategory(8L, "Otro", 5L))
+                .isInstanceOf(InvalidDepartmentException.class);
+        assertThat(category.getDepartmentId()).isEqualTo(4L);
+        assertThat(category.getName()).isEqualTo("Fuentes");
+    }
+
+    @Test
+    void updateCategory_withNullFields_keepsThem() {
+        // given
+        Category category = Category.create("Fuentes", 4L);
+        when(categoryRepository.findById(8L)).thenReturn(Optional.of(category));
+        when(categoryRepository.saveAndFlush(category)).thenReturn(category);
+
+        // when
+        Category updated = service.updateCategory(8L, null, null);
+
+        // then
+        verify(currentUserService).requireAnyRole(Role.ADMIN);
+        assertThat(updated.getName()).isEqualTo("Fuentes");
+        assertThat(updated.getDepartmentId()).isEqualTo(4L);
+        verifyNoInteractions(departmentRepository);
+    }
+
+    @Test
+    void updateCategory_withUnknownId_throwsNotFound() {
+        // when / then
+        assertThatThrownBy(() -> service.updateCategory(99L, "Otro", null))
+                .isInstanceOf(CategoryNotFoundException.class);
+    }
+
+    @Test
+    void deactivateCategory_requiresAdminAndDeactivatesIt() {
+        // given
+        Category category = Category.create("Fuentes", 4L);
+        when(categoryRepository.findById(8L)).thenReturn(Optional.of(category));
+
+        // when / then
+        assertThat(service.deactivateCategory(8L).isActive()).isFalse();
+        verify(currentUserService).requireAnyRole(Role.ADMIN);
+    }
+
+    @Test
+    void activateCategory_withInactiveDepartment_throwsInvalidDepartment() {
+        // given
+        Category category = Category.create("Fuentes", 4L);
+        category.deactivate();
+        when(categoryRepository.findById(8L)).thenReturn(Optional.of(category));
+
+        // when / then
+        assertThatThrownBy(() -> service.activateCategory(8L)).isInstanceOf(InvalidDepartmentException.class);
+        assertThat(category.isActive()).isFalse();
+    }
+
+    @Test
+    void activateCategory_withActiveDepartment_requiresAdminAndActivatesIt() {
+        // given
+        Category category = Category.create("Fuentes", 4L);
+        category.deactivate();
+        when(categoryRepository.findById(8L)).thenReturn(Optional.of(category));
+        when(departmentRepository.existsByIdAndActiveTrue(4L)).thenReturn(true);
+
+        // when / then
+        assertThat(service.activateCategory(8L).isActive()).isTrue();
         verify(currentUserService).requireAnyRole(Role.ADMIN);
     }
 

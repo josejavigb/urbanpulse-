@@ -129,7 +129,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
     - criterio 11: dar de baja quita la categoría del listado público, reactivarla la devuelve, y repetirlo no da error;
     - criterio 16: sin `departmentId`, 422.
 - Verificar: `./mvnw -Dtest='CatalogAdminServiceTest,CategoryControllerTest,CatalogAdminIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Documentación
 

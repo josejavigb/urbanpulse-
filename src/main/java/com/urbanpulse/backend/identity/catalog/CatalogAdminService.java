@@ -2,6 +2,7 @@ package com.urbanpulse.backend.identity.catalog;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.domain.Category;
 import com.urbanpulse.backend.identity.domain.CategoryRepository;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class CatalogAdminService {
 
     private static final String DEPARTMENT_NAME_UNIQUE_INDEX = "departments_name_key";
+    private static final String CATEGORY_NAME_UNIQUE_INDEX = "categories_name_key";
 
     private final DepartmentRepository departmentRepository;
     private final CategoryRepository categoryRepository;
@@ -77,8 +79,80 @@ public class CatalogAdminService {
         return department;
     }
 
+    /**
+     * El departamento tiene que existir y estar activo. El índice único decide si el nombre ya existe.
+     */
+    @Transactional
+    public Category createCategory(String name, Long departmentId) {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        requireActiveDepartment(departmentId);
+        return saveCategory(Category.create(name, departmentId));
+    }
+
+    /**
+     * Con name o departmentId null, ese campo no cambia. Si llega el departamento, tiene que estar activo.
+     */
+    @Transactional
+    public Category updateCategory(Long id, String name, Long departmentId) {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        Category category = findCategory(id);
+        if (departmentId != null) {
+            requireActiveDepartment(departmentId);
+            category.moveTo(departmentId);
+        }
+        if (name != null) {
+            category.rename(name);
+        }
+        return saveCategory(category);
+    }
+
+    /**
+     * La categoría deja de poder elegirse en incidencias nuevas; las que ya la tienen la conservan.
+     * Repetir la baja no da error.
+     */
+    @Transactional
+    public Category deactivateCategory(Long id) {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        Category category = findCategory(id);
+        category.deactivate();
+        return category;
+    }
+
+    /**
+     * Solo si su departamento está activo. Repetir la reactivación no da error.
+     */
+    @Transactional
+    public Category activateCategory(Long id) {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        Category category = findCategory(id);
+        requireActiveDepartment(category.getDepartmentId());
+        category.activate();
+        return category;
+    }
+
     private Department findDepartment(Long id) {
         return departmentRepository.findById(id).orElseThrow(DepartmentNotFoundException::new);
+    }
+
+    private Category findCategory(Long id) {
+        return categoryRepository.findById(id).orElseThrow(CategoryNotFoundException::new);
+    }
+
+    private void requireActiveDepartment(Long departmentId) {
+        if (!departmentRepository.existsByIdAndActiveTrue(departmentId)) {
+            throw new InvalidDepartmentException();
+        }
+    }
+
+    private Category saveCategory(Category category) {
+        try {
+            return categoryRepository.saveAndFlush(category);
+        } catch (DataIntegrityViolationException e) {
+            if (e.getMessage() != null && e.getMessage().contains(CATEGORY_NAME_UNIQUE_INDEX)) {
+                throw new CategoryNameTakenException();
+            }
+            throw e;
+        }
     }
 
     private Department saveDepartment(Department department) {

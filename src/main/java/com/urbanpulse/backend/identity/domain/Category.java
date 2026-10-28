@@ -34,4 +34,31 @@ public class Category {
 
     @Column(nullable = false)
     private boolean active;
+
+    /**
+     * Crea una categoría activa. El nombre se guarda sin espacios alrededor.
+     */
+    public static Category create(String name, Long departmentId) {
+        Category category = new Category();
+        category.name = name.strip();
+        category.departmentId = departmentId;
+        category.active = true;
+        return category;
+    }
+
+    public void rename(String name) {
+        this.name = name.strip();
+    }
+
+    public void moveTo(Long departmentId) {
+        this.departmentId = departmentId;
+    }
+
+    public void activate() {
+        this.active = true;
+    }
+
+    public void deactivate() {
+        this.active = false;
+    }
 }

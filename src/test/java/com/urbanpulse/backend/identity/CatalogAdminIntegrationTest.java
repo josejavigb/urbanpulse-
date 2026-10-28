@@ -170,6 +170,173 @@ class CatalogAdminIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM departments", Integer.class)).isEqualTo(6);
     }
 
+    @Test
+    void createCategory_asAdmin_returns201WithLocation() throws Exception {
+        // given
+        Long movilidad = departmentId("Movilidad");
+
+        // when / then: criterio 7
+        mvc.perform(asAdmin(post("/api/v1/categories"))
+                        .content("{\"name\": \" Prueba aparcamiento \", \"departmentId\": " + movilidad + "}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location",
+                        endsWith("/api/v1/categories/" + categoryId("Prueba aparcamiento"))))
+                .andExpect(jsonPath("$.name").value("Prueba aparcamiento"))
+                .andExpect(jsonPath("$.departmentId").value(movilidad))
+                .andExpect(jsonPath("$.active").value(true));
+        mvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[*].name").value(hasItem("Prueba aparcamiento")));
+    }
+
+    @Test
+    void updateCategory_asAdmin_changesNameOrDepartmentAndKeepsTheRest() throws Exception {
+        // given
+        Long movilidad = departmentId("Movilidad");
+        Long viaPublica = departmentId("Vía pública");
+        long id = createCategory("Prueba original", movilidad);
+
+        // when / then: criterio 8
+        mvc.perform(asAdmin(patch("/api/v1/categories/{id}", id)).content("{\"departmentId\": " + viaPublica + "}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Prueba original"))
+                .andExpect(jsonPath("$.departmentId").value(viaPublica));
+        mvc.perform(asAdmin(patch("/api/v1/categories/{id}", id)).content("{\"name\": \"Prueba renombrada\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Prueba renombrada"))
+                .andExpect(jsonPath("$.departmentId").value(viaPublica))
+                .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void categoryName_repeatedInOtherCase_returns409AndChangesNothing() throws Exception {
+        // given
+        Long movilidad = departmentId("Movilidad");
+        long id = createCategory("Prueba única", movilidad);
+
+        // when / then: criterio 9, al crear y al renombrar
+        mvc.perform(asAdmin(post("/api/v1/categories"))
+                        .content("{\"name\": \"alumbrado PÚBLICO\", \"departmentId\": " + movilidad + "}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NAME_TAKEN"));
+        mvc.perform(asAdmin(patch("/api/v1/categories/{id}", id)).content("{\"name\": \"Alumbrado público\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NAME_TAKEN"));
+        assertThat(jdbc.queryForObject("SELECT name FROM categories WHERE id = ?", String.class, id))
+                .isEqualTo("Prueba única");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM categories", Integer.class)).isEqualTo(9);
+    }
+
+    @Test
+    void category_withUnknownOrInactiveDepartment_returns422AndChangesNothing() throws Exception {
+        // given: Movilidad dado de baja, sin su categoría activa
+        Long movilidad = departmentId("Movilidad");
+        jdbc.update("UPDATE categories SET active = false WHERE department_id = ?", movilidad);
+        jdbc.update("UPDATE departments SET active = false WHERE id = ?", movilidad);
+        long id = createCategory("Prueba con departamento", departmentId("Vía pública"));
+
+        // when / then: criterio 10, al crear y al editar
+        mvc.perform(asAdmin(post("/api/v1/categories"))
+                        .content("{\"name\": \"Prueba inexistente\", \"departmentId\": " + Long.MAX_VALUE + "}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_DEPARTMENT"));
+        mvc.perform(asAdmin(post("/api/v1/categories"))
+                        .content("{\"name\": \"Prueba inactivo\", \"departmentId\": " + movilidad + "}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_DEPARTMENT"));
+        mvc.perform(asAdmin(patch("/api/v1/categories/{id}", id)).content("{\"departmentId\": " + movilidad + "}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_DEPARTMENT"));
+        assertThat(jdbc.queryForObject("SELECT department_id FROM categories WHERE id = ?", Long.class, id))
+                .isEqualTo(departmentId("Vía pública"));
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM categories WHERE name LIKE 'Prueba%'", Integer.class))
+                .isEqualTo(1);
+
+        // y no se puede reactivar una categoría cuyo departamento está inactivo
+        Long senalizacion = categoryId("Señalización y semáforos");
+        mvc.perform(asAdmin(post("/api/v1/categories/{id}:activate", senalizacion)))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_DEPARTMENT"));
+    }
+
+    @Test
+    void deactivateCategory_removesItFromPublicListAndActivateBringsItBack() throws Exception {
+        // given
+        Long id = categoryId("Mobiliario urbano");
+
+        // when / then: criterio 11, y repetirlo no da error
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(asAdmin(post("/api/v1/categories/{id}:deactivate", id)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.active").value(false));
+        }
+        mvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$.length()").value(7))
+                .andExpect(jsonPath("$[*].name").value(not(hasItem("Mobiliario urbano"))));
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(asAdmin(post("/api/v1/categories/{id}:activate", id)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.active").value(true));
+        }
+        mvc.perform(get("/api/v1/categories"))
+                .andExpect(jsonPath("$[*].name").value(hasItem("Mobiliario urbano")));
+    }
+
+    @Test
+    void createCategory_withoutDepartmentId_returns422() throws Exception {
+        // when / then: criterio 16
+        mvc.perform(asAdmin(post("/api/v1/categories")).content("{\"name\": \"Prueba sin departamento\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("departmentId"));
+    }
+
+    @Test
+    void categoryAdmin_withUnknownId_returns404() throws Exception {
+        // when / then: criterio 14
+        mvc.perform(asAdmin(patch("/api/v1/categories/{id}", Long.MAX_VALUE)).content("{}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("CATEGORY_NOT_FOUND"));
+        mvc.perform(asAdmin(post("/api/v1/categories/{id}:deactivate", Long.MAX_VALUE)))
+                .andExpect(status().isNotFound());
+        mvc.perform(asAdmin(post("/api/v1/categories/{id}:activate", Long.MAX_VALUE)))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void categoryAdmin_withoutTokenOrAdmin_returns401Or403() throws Exception {
+        // given
+        Long movilidad = departmentId("Movilidad");
+        Long id = categoryId("Mobiliario urbano");
+
+        // when / then: criterio 15, también para OPERATOR
+        mvc.perform(post("/api/v1/categories/{id}:deactivate", id))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(as(Role.OPERATOR, post("/api/v1/categories"))
+                        .content("{\"name\": \"Prueba operador\", \"departmentId\": " + movilidad + "}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(as(Role.OPERATOR, patch("/api/v1/categories/{id}", id)).content("{}"))
+                .andExpect(status().isForbidden());
+        mvc.perform(as(Role.CITIZEN, post("/api/v1/categories/{id}:deactivate", id)))
+                .andExpect(status().isForbidden());
+        mvc.perform(as(Role.TECHNICIAN, post("/api/v1/categories/{id}:activate", id)))
+                .andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM categories WHERE active", Integer.class)).isEqualTo(8);
+    }
+
+    private long createCategory(String name, Long departmentId) throws Exception {
+        String body = mvc.perform(asAdmin(post("/api/v1/categories"))
+                        .content("{\"name\": \"" + name + "\", \"departmentId\": " + departmentId + "}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.id")).longValue();
+    }
+
+    private Long categoryId(String name) {
+        return jdbc.queryForObject("SELECT id FROM categories WHERE name = ?", Long.class, name);
+    }
+
     private long createDepartment(String name) throws Exception {
         String body = mvc.perform(asAdmin(post("/api/v1/departments")).content("{\"name\": \"" + name + "\"}"))
                 .andExpect(status().isCreated())
