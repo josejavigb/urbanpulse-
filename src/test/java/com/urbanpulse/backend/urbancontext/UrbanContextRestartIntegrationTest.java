@@ -62,6 +62,7 @@ class UrbanContextRestartIntegrationTest {
     private static ConfigurableApplicationContext start(PostgreSQLContainer postgres, boolean failConsumer) {
         var builder = new SpringApplicationBuilder(BackendApplication.class)
                 .web(WebApplicationType.NONE)
+                .sources(TestIdentity.class)
                 .initializers(context -> context.getEnvironment().getPropertySources().addFirst(new MapPropertySource(
                         "restart-test", Map.of("spring.datasource.url", postgres.getJdbcUrl(),
                         "spring.datasource.username", postgres.getUsername(),
@@ -77,6 +78,16 @@ class UrbanContextRestartIntegrationTest {
                 WHERE event_type = ? AND serialized_event::jsonb ->> 'incidentId' = ?
                 """, String.class, IncidentCreated.class.getName(), incidentId.toString());
         return statuses.isEmpty() ? null : statuses.get(0);
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class TestIdentity {
+        @Bean @Primary
+        com.urbanpulse.backend.identity.CurrentUserService testIdentity() {
+            var users = mock(com.urbanpulse.backend.identity.CurrentUserService.class);
+            when(users.currentUserId()).thenReturn(1L);
+            return users;
+        }
     }
 
     @TestConfiguration(proxyBeanMethods = false)

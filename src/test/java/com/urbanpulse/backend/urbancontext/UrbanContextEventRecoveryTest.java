@@ -19,6 +19,10 @@ import static org.mockito.Mockito.*;
 @Import(TestcontainersConfiguration.class)
 @Tag("regression")
 class UrbanContextEventRecoveryTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.urbanpulse.backend.identity.CurrentUserService users;
+    @org.junit.jupiter.api.BeforeEach
+    void authenticatedUser() { when(users.currentUserId()).thenReturn(1L); }
     @Autowired IncidentService incidents;
     @Autowired JdbcTemplate jdbc;
     @MockitoSpyBean UrbanContextService context;
