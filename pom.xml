@@ -92,7 +92,8 @@
 		<dependency>
 			<groupId>org.springdoc</groupId>
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-			<version>2.6.0</version>
+			<!-- 3.0.x es la rama para Spring Boot 4.0; la 2.x es para Spring Boot 3 y da 500 en /v3/api-docs -->
+			<version>3.0.3</version>
 		</dependency>
 
 		<!-- Seguridad basica: solo cifrado (hash de contrasenas), sin el framework completo -->

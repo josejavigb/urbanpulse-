@@ -75,6 +75,9 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - error no previsto: 500 `INTERNAL_ERROR`, sin detalles en el cuerpo.
 
   Cada respuesta lleva la cabecera `X-Request-ID`, y cada línea de log, su identificador.
+- **Autenticación (ADR-0001, spec `identity/003`):** implantada. `POST /api/v1/auth/register` (siempre ciudadano) y `POST /api/v1/auth/login` (JWT de 1 h). `CurrentUserService.currentUserId()` lee el token de la cabecera `Authorization: Bearer`; sin token, o con uno no válido, responde 401. `currentUserRoles()` devuelve los roles del token. En tus tests, simula `CurrentUserService` con `@MockitoBean`. Comprobar el rol de cada endpoint (403) llega con el issue #42.
+- **Catálogo (`identity.CatalogService`, spec `identity/004`):** las categorías son reales. `categoryExists(categoryId)` las comprueba y `GET /api/v1/categories` las lista, sin token. `departmentOf(categoryId)` y `departmentExists(departmentId)` siguen siendo solo firmas hasta el issue #43: no hay ningún departamento (deuda D-I1, `docs/specs/identity/deuda-tecnica.md`). Simula `CatalogService` en tus tests.
+- **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
 - **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
 - Ningún bloque reorganiza código ajeno.
 
@@ -107,8 +110,12 @@ Reglas de módulos (ADR-0003):
 - **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Define bien las entidades (nombres, nulos, longitudes).
 - **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
-- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
+- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Cada acción protegida exige su rol en el servicio con `CurrentUserService.requireAnyRole(...)` (spec `identity/005`). Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
+
+## Deuda técnica
+
+Cuando una spec toma una decisión a conciencia que puede dar problemas más adelante (una dependencia simulada, un alcance recortado, una limitación conocida), se registra en `docs/specs/<modulo>/deuda-tecnica.md` del módulo que la toma, en una tabla con las columnas ID, Decisión, Por qué, Riesgo si no se revisa, Revisar cuando, Se resuelve con, Origen (spec) y Estado. El ID es único dentro del módulo: `D-<N>` o `D-<letra del módulo><N>` (p. ej. `D-01` en `incidents`, `D-L1` en `lifecycle`). Cada PR que añade o resuelve una entrada actualiza la tabla en el mismo PR. No hace falta crear el fichero si el módulo todavía no tiene ninguna decisión así.
 
 ## Tests (ADR-0011)
 
