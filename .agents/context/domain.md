@@ -34,7 +34,7 @@ Transiciones que define el enunciado: REPORTED→VALIDATED, REPORTED→REJECTED,
 1. REOPENED→ASSIGNED: se reasigna sin volver a validar.
 2. "Solicitar información" no es un estado: es un `StatusChange` de `REPORTED` a `REPORTED`, con motivo.
 3. Se puede rechazar tras VALIDATED (VALIDATED→REJECTED), como dice `docs/rf.md`.
-4. El cierre por plazo queda fuera de la v1: CLOSED solo se alcanza a mano.
+4. El cierre por plazo va en su propia spec (`lifecycle/006`). El operador también cierra a mano (`:close`).
 
 Toda transición no listada devuelve **409** con `code: INVALID_STATUS_TRANSITION`.
 
