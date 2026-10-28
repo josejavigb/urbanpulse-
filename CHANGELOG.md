@@ -17,6 +17,13 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- P5: contexto por evento asíncrono con fotografía de territorio, activos candidatos y calidad de fuentes; selección explícita de activo en la API Java (RF21–RF24, RF26). Los tests simulan CurrentUserService para ser compatibles con JWT de P1.
+
+- P5: catálogos municipales WGS84 de áreas y activos, con importación transaccional y trazabilidad de fuentes (RF21–RF23).
+
+- P5: prefiltro geográfico conservador y pertenencia a polígonos territoriales con huecos (RF21, RF22).
+
+- Utilidades geográficas de P5: validación de coordenadas WGS84 y cálculo de distancias Haversine en metros (RF22, ADR-0006).
 - `GET /api/v1/incidents/{id}`: consulta de una incidencia del usuario actual (RF06). Responde `404` si no existe o si es de otro usuario, igual en los dos casos, y deja en el log el acceso denegado; el `code` `INCIDENT_NOT_FOUND` llegará en el cuerpo con el manejador ProblemDetail de P1 (deuda D-01). `IncidentService.findById`, que usan otros módulos, no comprueba la propiedad.
 - `IncidentService.changeStatus` para `lifecycle`: cambia el estado de una incidencia según la tabla de transiciones (`IncidentStatus.canTransitionTo`) y lanza `InvalidStatusTransitionException` (`INVALID_STATUS_TRANSITION`) si no está permitida.
 - Registro de incidencias con quién la reporta (`reporterId`), origen de la posición (`locationSource`: `GPS`, `MAP` o `MANUAL`) y precisión (`accuracyMeters`, obligatoria solo con `GPS`) (RF03, RF04).
@@ -36,7 +43,9 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Instrucciones de `.agents` alineadas con la spec `lifecycle/001` (ejemplos de `:validate` y decisiones del ciclo de vida) y con el estado del frontend (`npm test` solo cuando se configure Vitest).
 - Spec `lifecycle/001`: el historial de cambios de estado (`GET /api/v1/incidents/{id}/status-changes`) responde `CursorPage<StatusChangeResponse>` del más reciente al más antiguo y también lo consulta `ADMIN`; el motivo de rechazar, solicitar información y reabrir admite hasta 2000 caracteres. Todavía no hay código que lo use.
+- Spec `lifecycle/001` revisada (RF09, RF11, RF12): `:validate` y `:resolve` reciben `StatusChangeRequest` con motivo obligatorio (en `:resolve`, la nota de resolución); sin él, `422` `VALIDATION_ERROR`. La asignación pasa a `:assign` del operador (spec 002), con reasignación solo desde `ASSIGNED`, y solo resuelve el técnico que aceptó la incidencia con `:start`. El cierre por plazo pasa a la spec 006. Los ejemplos de las skills `backend-module` y `testing` se alinean. Todavía no hay código que lo use.
 - Catálogo de categorías (spec `identity/006`): `CategoryResponse` gana `departmentId` y `active`, y `GET /api/v1/categories` solo devuelve las activas. `CatalogService.categoryExists` da `false` para una categoría dada de baja. Los nombres de categorías y departamentos son únicos sin distinguir mayúsculas.
 - Esquema de la base de datos con Flyway (ADR-0005): migración inicial de `incidents` y `ddl-auto: validate`. Recrea la base de datos local una vez con `docker compose down -v`. Spring Modulith (ADR-0003): `ModularityTests` comprueba en el CI las fronteras entre módulos, y `@ApplicationModuleListener` ya está disponible. Se borran las carpetas vacías `config/`, `exception/` y `security/`.
 - Plantillas de Issue unificadas (bug, funcionalidad y nueva tarea técnica) con títulos en Conventional Commits; reglas de Issue, `Closes`/`Refs` y CHANGELOG aclaradas en `AGENTS.md` y en la plantilla de PR.
@@ -47,8 +56,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - El backend necesita la variable de entorno `JWT_SECRET` (al menos 32 bytes) para arrancar. Los tests usan su propio valor, así que el CI no la necesita.
 - Contrato de errores: la validación (cuerpo y parámetros) pasa de `400` a `422` `VALIDATION_ERROR`. `400` queda para las peticiones que no se pueden interpretar (`MALFORMED_REQUEST`) y para `INVALID_PAGE_TOKEN`. Las 6 excepciones de `incidents` y `PageCursor.InvalidPageTokenException` mantienen su estado y su `code` (deuda D-01 cerrada).
 - Documentación del frontend alineada con ADR-0012 (`AGENTS.md`, skills `frontend-feature` y `testing`, `workspace.dsl` e índice de ADR); ADR-0009 pasa a `superseded by 0012`. El índice de ADR actualiza el estado de 0003, 0005 y 0007, y `workspace.json` se regenera con Structurizr.
-- Instrucciones de `.agents` alineadas con la spec `lifecycle/001` (ejemplos de `:validate` y decisiones del ciclo de vida) y con el estado del frontend (`npm test` solo cuando se configure Vitest).
+- Convención de deuda técnica en `AGENTS.md`: cada módulo registra en `docs/specs/<modulo>/deuda-tecnica.md` (opcional) las decisiones provisionales que habrá que revisar.
 
 ### Fixed
 
+- Los usuarios de ejemplo del perfil `dev` pasan de una migración con versión al callback de Flyway `db/seed/afterMigrate.sql`: ya no quedan en el historial de migraciones, así que se puede arrancar con y sin `dev` sobre la misma base de datos. Si tu base de datos arrancó con `dev` antes de este cambio, recréala una vez con `docker compose down -v` y haz `./mvnw clean`.
+- Swagger UI no cargaba la definición de la API (`/v3/api-docs` respondía 500 por un `NoSuchMethodError`): `springdoc-openapi` pasa de 2.6.0, hecho para Spring Boot 3, a 3.0.3, la versión para Spring Boot 4.0.
 - CI: un push a `develop` o `main` ya no cancela la ejecución del commit anterior, así que cada commit integrado tiene su resultado (y `main`, su `.jar`). En los PR se sigue cancelando la ejecución anterior.

@@ -60,7 +60,9 @@ curl localhost:8080/api/v1/users/me -H "Authorization: Bearer $TOKEN"
 
 El token dura 1 hora. Cualquier persona puede crear una cuenta de ciudadano con `POST /api/v1/auth/register`. Las de personal, por ahora, son solo las de ejemplo.
 
-**Usa siempre el perfil `dev` con la misma base de datos.** Los usuarios de ejemplo son una migración de Flyway que solo existe con `dev`. Si arrancas sin `dev` sobre una base de datos que ya los tiene, Flyway puede negarse a arrancar con `Detected applied migration not resolved locally`. Para salir de ahí, vuelve a arrancar con `dev` o recrea la base de datos con `docker compose down -v`.
+Los usuarios de ejemplo están en `src/main/resources/db/seed/afterMigrate.sql`, un callback de Flyway que se ejecuta en cada arranque con `dev` y no queda en el historial de migraciones. Por eso puedes arrancar con y sin `dev` sobre la misma base de datos.
+
+**Si tu base de datos arrancó con `dev` antes de este cambio** (entre los PR #65 y el del callback), tiene en su historial la antigua migración `identity_seed_users`, y Flyway puede negarse a arrancar con `Detected applied migration not resolved locally`. Recréala una vez con `docker compose down -v` y haz `./mvnw clean` para borrar de `target/` el fichero antiguo.
 
 ### Esquema de la base de datos (Flyway)
 

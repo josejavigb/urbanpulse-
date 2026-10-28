@@ -4,7 +4,7 @@ Spec: [spec.md](spec.md) · Issue: **#27** (la PR de este plan lleva `Refs #27`;
 
 ## Contexto
 
-RF09 y RF12: validar, rechazar, solicitar información y llevar una incidencia hasta el cierre, dejando auditado cada cambio (quién, cuándo y por qué). La spec 001 está aprobada (PR #23), y la PR #60, ya en `develop`, cerró sus preguntas abiertas y fijó el orden del historial, quién lo consulta y la longitud del motivo. Este plan sigue esa versión.
+RF09 y RF12: validar, rechazar, solicitar información y llevar una incidencia hasta el cierre, dejando auditado cada cambio (quién, cuándo y por qué). La spec 001 está aprobada (PR #23), y la PR #60, ya en `develop`, cerró sus preguntas abiertas y fijó el orden del historial, quién lo consulta y la longitud del motivo. La revisión del 28-10 (#95) añadió el motivo al validar, la nota de resolución y la asignación manual (spec 002). Este plan sigue esa versión.
 
 Este plan añade el módulo `lifecycle` con:
 - La entidad `StatusChange` y la tabla `status_changes`, append-only.
@@ -20,7 +20,7 @@ No se toca el código de otros módulos. No hay dependencias nuevas en `pom.xml`
 
 - **`incidents` (API pública):**
   - `IncidentService.changeStatus(Long incidentId, IncidentStatus target)` → `IncidentStatusTransition(fromStatus, IncidentResponse)`. Lanza `IncidentNotFoundException` (404, `INCIDENT_NOT_FOUND`) o `InvalidStatusTransitionException` (409, `INVALID_STATUS_TRANSITION`). No comprueba quién lo pide.
-  - `IncidentStatus.canTransitionTo` ya tiene la tabla de la spec 001, sin `REPORTED → REPORTED`.
+  - `IncidentStatus.canTransitionTo` ya tiene la tabla de la spec 001, sin `REPORTED → REPORTED` ni `ASSIGNED → ASSIGNED`: esas dos no pasan por `changeStatus`.
   - `IncidentService.findById(Long)` devuelve `IncidentResponse`, con el `status`.
   - `IncidentService.findForCurrentUser(Long)` da 404 si la incidencia no es del usuario actual.
   - `InvalidStatusTransitionException(from, to)` es pública: `lifecycle` la puede lanzar para "solicitar información" fuera de `REPORTED`.
@@ -51,8 +51,8 @@ No se toca el código de otros módulos. No hay dependencias nuevas en `pom.xml`
    - Si el motivo es obligatorio.
    - "Solicitar información", que no cambia el estado.
 2. **El rol, con el mecanismo común de `identity`.** Cada acción de una persona empieza con `currentUserService.requireAnyRole(action.allowedRoles())`, con los roles de su `LifecycleAction`: 401 sin sesión y 403 `FORBIDDEN` (`identity.ForbiddenException`) sin el rol. Sin excepción propia y sin deuda. **Primero el rol y después la propiedad:** en `reopen` y en el historial, `findForCurrentUser` solo se llama si `currentUserRoles()` contiene `CITIZEN`.
-3. **Acciones de persona y del sistema, separadas.** Las acciones del sistema (la asignación automática de la #30, que llega desde un listener) no llaman a `requireAnyRole` ni a `currentUserId()`, porque fuera de una petición darían 401: usan el `actorId` del evento. `StatusChangeService` separa los métodos de los endpoints (con rol) de los internos (sin él), como pide la guía de `backend-module`.
-4. **"Solicitar información" no llama a `changeStatus`.** Lee el estado con `findById`. Si no es `REPORTED`, lanza `InvalidStatusTransitionException(estado, REPORTED)`. No publica el evento.
+3. **Sin acciones del sistema en este plan.** La asignación es manual (spec 002), así que todas las acciones llegan desde una petición y empiezan con `requireAnyRole`. La primera acción del sistema será el cierre por plazo (spec 006).
+4. **"Solicitar información" no llama a `changeStatus`.** Lee el estado con `findById`. Si no es `REPORTED`, lanza `InvalidStatusTransitionException(estado, REPORTED)`. No publica el evento. La reasignación dentro de `ASSIGNED` (spec 002) seguirá el mismo camino, porque `changeStatus` rechaza el mismo estado con 409.
 5. **Reabrir siendo `CITIZEN`: solo sus propias incidencias.** Después de comprobar el rol, se llama a `findForCurrentUser`, que da 404 si no es suya, igual que en `incidents`. El `OPERATOR` reabre cualquiera.
 6. **El historial (spec, criterio 6 y contrato):**
    - Lo ven `OPERATOR`, `TECHNICIAN` y `ADMIN` en cualquier incidencia, y el `CITIZEN` solo en las suyas (con `findForCurrentUser`, 404 si no es suya).
@@ -105,9 +105,10 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 
 ### 3. Servicio y evento (primero el test)
 - **Test:** `lifecycle/StatusChangeServiceTest`, con Mockito: `IncidentService`, `CurrentUserService`, `StatusChangeRepository` y `ApplicationEventPublisher`.
-  - **Validar desde `REPORTED`** (criterio 1): llama a `changeStatus(id, VALIDATED)`, guarda un `StatusChange` con el actor del token y `reason` nulo, y publica `IncidentStatusChanged`.
-  - **Rechazar sin motivo** (criterio 2): lanza `ReasonRequiredException` (422) sin llamar a `changeStatus` y sin guardar nada. La API ya lo para con `@Valid`; esto es la defensa del servicio.
+  - **Validar desde `REPORTED`** (criterio 1): llama a `changeStatus(id, VALIDATED)`, guarda un `StatusChange` con el actor del token y el motivo, y publica `IncidentStatusChanged`.
+  - **Validar o rechazar sin motivo** (criterio 2): lo para la API con `@Valid` (paso 4), con el 422 `VALIDATION_ERROR` de `shared`. El servicio no lo vuelve a comprobar.
   - **Rechazar desde `VALIDATED` con motivo** (criterio 3): guarda el motivo y publica el evento.
+  - **Resolver con nota** (criterio 7): llama a `changeStatus(id, RESOLVED)` y guarda la nota en `reason`.
   - **Transición no permitida** (criterio 4): si `changeStatus` lanza 409, se propaga y no se guarda ni se publica nada.
   - **Solicitar información** (criterio 5):
     - En `REPORTED`: guarda `REPORTED → REPORTED` con el motivo, no llama a `changeStatus` y no publica el evento.
@@ -121,8 +122,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 - **Ficheros (raíz de `lifecycle`, API pública):**
   - `IncidentStatusChanged.java`: `record(Long incidentId, IncidentStatus fromStatus, IncidentStatus toStatus, Long actorId, Instant occurredAt)`.
   - `StatusChangeResponse.java`: el record de la spec.
-  - `ReasonRequiredException.java`: extiende `DomainException` (422, `VALIDATION_ERROR`). El manejador no traduce `ConstraintViolationException`, así que sin ella el servicio respondería 500.
-  - `StatusChangeService.java`: una operación por acción más `history(incidentId, pageSize, pageToken)`. Las de los endpoints empiezan con `requireAnyRole` (decisión 2), separadas de las que llame el sistema (decisión 3). Todas son `@Transactional`; el historial, `readOnly`.
+  - `StatusChangeService.java`: una operación por acción más `history(incidentId, pageSize, pageToken)`. Todas empiezan con `requireAnyRole` (decisión 2) y son `@Transactional`; el historial, `readOnly`.
 - **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,ModularityTests' test`
 - [ ] Hecho
 
@@ -132,20 +132,20 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
     - 2xx con el rol correcto: las 7 acciones devuelven 200 con `IncidentResponse`, y el historial, 200 con `CursorPage`.
     - 401: el servicio lanza `UnauthenticatedException` → 401 `UNAUTHENTICATED` en ProblemDetail.
     - 403: el servicio lanza `ForbiddenException` → 403 `FORBIDDEN` en ProblemDetail.
-  - `:reject`, `:request-info` y `:reopen` sin motivo o con un motivo en blanco → 422 `VALIDATION_ERROR`, sin llamar al servicio. Con 2001 caracteres, también 422; con 2000, 200.
+  - `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` sin motivo o con un motivo en blanco → 422 `VALIDATION_ERROR`, sin llamar al servicio. Con 2001 caracteres, también 422; con 2000, 200.
   - El servicio lanza 404 o 409 → el código y el `code` correctos en ProblemDetail.
   - El historial con `pageSize` 0 o 101 → 422 `VALIDATION_ERROR`, sin llamar al servicio. Por defecto pasa 20 y `null`.
   - `PUT` y `DELETE` sobre `/status-changes` → 405 (criterio 6: el historial no se edita).
 - **Ficheros:**
   - `lifecycle/web/StatusChangeRequest.java`: `record(@NotBlank @Size(max = 2000) String reason)`.
-  - `lifecycle/web/IncidentLifecycleController.java`: los 8 endpoints de la spec. `:validate`, `:start`, `:resolve` y `:close` sin cuerpo; `:reject`, `:request-info` y `:reopen` con `StatusChangeRequest`.
+  - `lifecycle/web/IncidentLifecycleController.java`: los 8 endpoints de la spec. `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`.
 - **Verificar:** `./mvnw -Dtest=IncidentLifecycleControllerTest test`
 - [ ] Hecho
 
 ### 5. Integración de punta a punta
 - **Test:** `lifecycle/StatusChangeIntegrationTest`, con `@SpringBootTest`, `@AutoConfigureMockMvc` y Testcontainers. Las incidencias se crean con `IncidentService` o `JdbcTemplate`.
   - **Usuario y rol:** `@MockitoBean CurrentUserService` con un helper del test, `asUser(id, Role)`, que configura `currentUserId()` y `currentUserRoles()`, y `requireAnyRole` con un `doAnswer` que se comporta como el real: `ForbiddenException` si ningún rol coincide. Sin el helper, el mock dejaría pasar cualquier rol y los 403 no probarían nada. `lifecycle` no puede generar tokens (`JwtTokenService` es interno de `identity`); el mecanismo real del JWT ya lo prueba `RequireRoleIntegrationTest` en `identity`.
-  - Los 6 criterios de la spec, pasando por HTTP, el servicio y la base de datos.
+  - Los 7 criterios de la spec, pasando por HTTP, el servicio y la base de datos.
   - El evento se publica en las transiciones reales y no en "solicitar información" (con `@RecordApplicationEvents`).
   - Si falla el guardado del `StatusChange`, el estado de la incidencia no cambia (decisión 9).
   - El `CITIZEN` no ve el historial de una incidencia ajena (404); el `ADMIN` lo ve y no puede hacer ninguna transición (403 `FORBIDDEN`), y el estado no cambia.
@@ -153,9 +153,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 - [ ] Hecho
 
 ### 6. Deuda y CHANGELOG
-- **`docs/specs/lifecycle/deuda-tecnica.md`** (ya en `develop`, con D-L1 y D-L2):
-  - **D-L1, cerrada:** `actor_id` sin FK es el diseño (ADR-0003, spec 001), y el actor sale del JWT (#65).
-  - **D-L3:** `:resolve` sin datos de resolución, que remite a la D-19 de `incidents`.
+- **`docs/specs/lifecycle/deuda-tecnica.md`:** ver ese fichero: D-L1 y D-L2 cerradas, y D-L4 a D-L7 nuevas (#95).
 - **`CHANGELOG.md`, en `[Unreleased]` → `Added`:** las 7 acciones y el historial de cambios de estado (RF09, RF12), con el evento `IncidentStatusChanged` y la migración `status_changes`.
 - **Verificar:** `./mvnw -B verify`
 - [ ] Hecho
@@ -165,18 +163,19 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 - [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida).
 - [ ] Prueba manual con el perfil `dev`:
   - Iniciar sesión como `operador@urbanpulse.dev` y como `ciudadano@urbanpulse.dev`.
-  - Validar, rechazar sin motivo (422), validar como ciudadano (403) y ver el historial.
+  - Validar con motivo, rechazar sin motivo (422), validar como ciudadano (403) y ver el historial.
 - [ ] Subagente `spec-verifier` con la ruta de la spec.
 - [ ] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
 | 1 | Validar desde `REPORTED` | `StatusChangeServiceTest`, `IncidentLifecycleControllerTest`, `StatusChangeIntegrationTest` |
-| 2 | Rechazar sin motivo → 422, sin `StatusChange` | `IncidentLifecycleControllerTest`, `StatusChangeServiceTest`, `StatusChangeIntegrationTest` |
+| 2 | Validar o rechazar sin motivo → 422, sin `StatusChange` | `IncidentLifecycleControllerTest`, `StatusChangeIntegrationTest` |
 | 3 | Rechazar desde `VALIDATED` con motivo | `StatusChangeServiceTest`, `StatusChangeIntegrationTest` |
 | 4 | `RESOLVED → IN_PROGRESS` → 409 | `StatusChangeServiceTest`, `StatusChangeIntegrationTest` |
 | 5 | Solicitar información sin cambiar el estado | `StatusChangeServiceTest`, `StatusChangeIntegrationTest` |
 | 6 | Historial del más reciente al más antiguo y sin editar | `StatusChangeRepositoryIntegrationTest`, `IncidentLifecycleControllerTest` (405), `StatusChangeIntegrationTest` |
+| 7 | Resolver sin nota → 422; con nota, queda en `reason` | `StatusChangeServiceTest`, `IncidentLifecycleControllerTest`, `StatusChangeIntegrationTest` |
 
 - [ ] `docs/api/openapi.json`: todavía no existe (#39), no aplica.
 - [ ] `workspace.dsl`: ya tiene el componente `lifecycle`, y el modelo no dibuja entidades; no aplica.
@@ -188,15 +187,15 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 - **Cambia el estado pero no queda auditado, o al revés:** todo va en una transacción (test de integración con fallo forzado).
 - **"Solicitar información" cambia el estado o publica el evento:** criterio 5 y `@RecordApplicationEvents`.
 - **Un ciudadano valida o ve historiales ajenos, o una acción se olvida de `requireAnyRole`:** tests de 403 y de 404, y `verify(...).requireAnyRole(...)` en el test del servicio.
-- **Una acción del sistema llama a `requireAnyRole` o a `currentUserId()` desde un listener:** daría siempre 401. La decisión 3 las separa; lo probará el test del listener de la #30.
+- **Una acción del sistema llama a `requireAnyRole` o a `currentUserId()` desde una tarea programada:** daría siempre 401. Lo probará el test de la spec 006.
 - **`lifecycle` usa clases internas de `incidents` o de `identity`:** `ModularityTests`.
 - **La migración no pasa `validate`:** `BackendApplicationTest` en el paso 1.
 - **#65, #66 o #89 no se han fusionado:** el paso 0 lo comprueba antes de empezar.
 
 ## Riesgos y notas
 
-- **Acciones del sistema (#30):** la asignación automática llega desde un listener, sin petición HTTP. Usa los métodos internos de `StatusChangeService` (decisión 3) y el `actorId` del evento.
-- **`:resolve` sin datos de resolución:** queda para cuando haya roles, junto con P2 (D-19 de `incidents`).
-- **Los listeners de #30 y #32 no pueden usar `currentUserId()`:** el evento ya lleva `actorId`.
+- **Acciones del sistema (spec 006):** el cierre por plazo llega desde una tarea programada, sin petición HTTP. Qué actor guarda lo decide esa spec (decisión 3).
+- **Solo resuelve el técnico que aceptó:** necesita `Assignment`, así que la comprobación llega con la spec 002. Hasta entonces `:resolve` admite cualquier `TECHNICIAN`; sin `:assign` ninguna incidencia llega a `ASSIGNED`.
+- **Los listeners de #32 no pueden usar `currentUserId()`:** el evento ya lleva `actorId`.
 - **"Solicitar información" y `InformationRequested`:** la spec 003 (#87) hará que esta acción publique `InformationRequested`. No es de este plan; lo que aquí se dice es que no publica `IncidentStatusChanged`.
 - **Se puede repartir en varias PR** (por ejemplo, pasos 1-2, 3 y 4-6), todas con `Refs #27` salvo la última, con `Closes #27`.

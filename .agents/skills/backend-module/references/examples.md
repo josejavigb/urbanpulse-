@@ -16,10 +16,10 @@ class IncidentLifecycleController {
         this.statusChanges = statusChanges;
     }
 
-    // Sin cuerpo: validar no lleva motivo (spec lifecycle/001). Rol: OPERATOR.
+    // Con motivo obligatorio, como todas las acciones de RF09 (spec lifecycle/001). Rol: OPERATOR.
     @PostMapping("/{id}:validate")
-    IncidentResponse validate(@PathVariable Long id) {
-        return statusChanges.validate(id);
+    IncidentResponse validate(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest body) {
+        return statusChanges.validate(id, body.reason());
     }
 
     // Con motivo obligatorio: sin motivo, 422 VALIDATION_ERROR. Rol: OPERATOR.
@@ -29,10 +29,10 @@ class IncidentLifecycleController {
     }
 }
 
-record StatusChangeRequest(@NotBlank String reason) {}
+record StatusChangeRequest(@NotBlank @Size(max = 2000) String reason) {}
 ```
 
-La forma sale de la spec `lifecycle/001`: `:validate`, `:start`, `:resolve` y `:close` sin cuerpo; `:reject`, `:request-info` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba con la fachada de `identity` (#42); `@PreAuthorize` solo si se acepta ADR-0007.
+La forma sale de la spec `lifecycle/001`: `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba con la fachada de `identity` (#42); `@PreAuthorize` solo si se acepta ADR-0007.
 
 Comprueba con un test web que `POST /api/v1/incidents/7:validate` llega a este método (ADR-0008, consecuencias).
 

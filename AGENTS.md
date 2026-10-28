@@ -118,6 +118,10 @@ Reglas de módulos (ADR-0003):
 - **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Cada acción protegida exige su rol en el servicio con `CurrentUserService.requireAnyRole(...)` (spec `identity/005`). Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
 
+## Deuda técnica
+
+Cuando una spec toma una decisión a conciencia que puede dar problemas más adelante (una dependencia simulada, un alcance recortado, una limitación conocida), se registra en `docs/specs/<modulo>/deuda-tecnica.md` del módulo que la toma, en una tabla con las columnas ID, Decisión, Por qué, Riesgo si no se revisa, Revisar cuando, Se resuelve con, Origen (spec) y Estado. El ID es único dentro del módulo: `D-<N>` o `D-<letra del módulo><N>` (p. ej. `D-01` en `incidents`, `D-L1` en `lifecycle`). Cada PR que añade o resuelve una entrada actualiza la tabla en el mismo PR. No hace falta crear el fichero si el módulo todavía no tiene ninguna decisión así.
+
 ## Tests (ADR-0011)
 
 - Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers (`postgres:16`, sin H2; ADR-0005).
