@@ -68,14 +68,16 @@ class IncidentLifecycleControllerTest {
 
     @Test
     void validate_withoutToken_returns401() throws Exception {
-        mvc.perform(post("/api/v1/incidents/7:validate"))
+        mvc.perform(post("/api/v1/incidents/7:validate")
+                .contentType(APPLICATION_JSON).content("{\"reason\":\"Datos completos\"}"))
            .andExpect(status().isUnauthorized());
     }
 
     @Test
     void validate_asCitizen_returns403() throws Exception {
         mvc.perform(post("/api/v1/incidents/7:validate")
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN"))))
+                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
+                .contentType(APPLICATION_JSON).content("{\"reason\":\"Datos completos\"}"))
            .andExpect(status().isForbidden());
     }
 
