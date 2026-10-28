@@ -15,8 +15,9 @@ public class GeoJsonCatalogParser {
     public List<Entry> parse(byte[] bytes, UrbanSource source, String idProperty, String nameProperty) {
         JsonNode root = mapper.readTree(bytes);
         if (!"FeatureCollection".equals(root.path("type").asText()) || !root.path("features").isArray()
-                || root.has("crs") && !root.path("crs").toString().contains("CRS84")
-                   && !root.path("crs").toString().contains("4326")) {
+                || root.has("crs") && !Set.of("EPSG:4326", "OGC:CRS84",
+                       "urn:ogc:def:crs:EPSG::4326", "urn:ogc:def:crs:OGC:1.3:CRS84")
+                       .contains(root.path("crs").path("properties").path("name").asText())) {
             throw new IllegalArgumentException("Se requiere GeoJSON WGS84 FeatureCollection");
         }
         Map<String, Entry> entries = new LinkedHashMap<>();
