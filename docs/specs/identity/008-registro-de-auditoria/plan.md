@@ -135,16 +135,16 @@ Ficheros:
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 776, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-29)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterio 4 → `AuditableActionTest`
   - Criterio 5 → `AuditLogRepositoryIntegrationTest`
   - Criterios 1, 2 y 3 → `AuditLogListenerIntegrationTest`
   - Criterios 6 y 7 → `CatalogAdminServiceTest` y `CatalogAdminIntegrationTest`
   - Criterios 8 a 11 → `AuditLogControllerTest` y `AuditLogQueryIntegrationTest`
   - Criterio 12 → `ModularityTests` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json` regenerado con `GET /api/v1/audit-logs`
-- [ ] `workspace.dsl` y ADR: no cambian (`workspace.dsl` ya dice que `identity` guarda la auditoría).
+- [x] `docs/api/openapi.json` regenerado con `GET /api/v1/audit-logs`
+- [x] `workspace.dsl` y ADR: no cambian (`workspace.dsl` ya dice que `identity` guarda la auditoría).
 
 ## ¿Qué haría fallar esto?
 
