@@ -52,18 +52,28 @@ class GeoDistanceTest {
 
 ## Web: códigos HTTP, ProblemDetail y seguridad [si ADR-0007]
 
-> **[si ADR-0007]** Este ejemplo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está en propuesta. **[PENDIENTE]** (P1): cómo se prueba el 401/403 con el JWT manual de ADR-0001. Mientras tanto, copia solo la forma: códigos, ProblemDetail y `code`.
+**Cómo se prueba hoy (ADR-0001, specs `identity/003` e `identity/005`):**
+
+- **Usuario actual:** simula `CurrentUserService` con `@MockitoBean` y `when(currentUserService.currentUserId()).thenReturn(...)`. Así lo hacen los tests de `incidents`.
+- **401:** haz que el mock lance `new UnauthenticatedException()` y comprueba `status().isUnauthorized()` y `jsonPath("$.code").value("UNAUTHENTICATED")`. Un test de punta a punta puede iniciar sesión con `POST /api/v1/auth/login` y enviar `Authorization: Bearer <token>`.
+- **403:** con el mock, `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)`, y comprueba `status().isForbidden()` y `jsonPath("$.code").value("FORBIDDEN")`. Sin configurar, el mock deja pasar `requireAnyRole`, así que los tests que no prueban permisos no cambian. De punta a punta, envía el token de un usuario con un rol que no vale.
+- **Que no se olvide la comprobación:** como el mock deja pasar `requireAnyRole`, un servicio que se olvide de llamarlo seguiría en verde. En el test del servicio, comprueba que lo llama: `verify(currentUserService).requireAnyRole(Role.OPERATOR)`.
+- **Si tu servicio decide según `currentUserRoles()`** (por ejemplo, mirar la propiedad solo si es `CITIZEN`), configúralo en el test: sin configurar, el mock devuelve un conjunto vacío.
+- **Cada acción protegida** tiene al menos tres tests: sin token (401), con un rol que no vale (403) y con el rol correcto (2xx).
+
+> **[si ADR-0007]** El ejemplo de abajo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está en propuesta. Copia solo la forma: códigos, ProblemDetail y `code`.
 
 ```java
 @WebMvcTest(IncidentLifecycleController.class)
 class IncidentLifecycleControllerTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean LifecycleService lifecycle;
+    @MockitoBean StatusChangeService statusChanges;
 
     @Test
     void validate_withoutToken_returns401() throws Exception {
-        mvc.perform(post("/api/v1/incidents/7:validate").contentType(APPLICATION_JSON).content("{\"reason\":\"ok\"}"))
+        mvc.perform(post("/api/v1/incidents/7:validate")
+                .contentType(APPLICATION_JSON).content("{\"reason\":\"Datos completos\"}"))
            .andExpect(status().isUnauthorized());
     }
 
@@ -71,13 +81,13 @@ class IncidentLifecycleControllerTest {
     void validate_asCitizen_returns403() throws Exception {
         mvc.perform(post("/api/v1/incidents/7:validate")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
-                .contentType(APPLICATION_JSON).content("{\"reason\":\"ok\"}"))
+                .contentType(APPLICATION_JSON).content("{\"reason\":\"Datos completos\"}"))
            .andExpect(status().isForbidden());
     }
 
     @Test
-    void validate_withBlankReason_returns422WithCode() throws Exception {
-        mvc.perform(post("/api/v1/incidents/7:validate")
+    void reject_withBlankReason_returns422WithCode() throws Exception {
+        mvc.perform(post("/api/v1/incidents/7:reject")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR")))
                 .contentType(APPLICATION_JSON).content("{\"reason\":\"\"}"))
            .andExpect(status().is(422))
