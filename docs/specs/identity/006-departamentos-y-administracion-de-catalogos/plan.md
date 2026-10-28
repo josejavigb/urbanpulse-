@@ -66,7 +66,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
   - criterios 3, 4 y 5, con categorías y departamentos activos e inactivos (desactivados con `JdbcTemplate` en el propio test), ids que no existen y `null`;
   - el test `departments_untilIssue43_doNotExist` del PR #67 comprobaba justo lo que esta spec cambia. Se sustituye por los del criterio 3 y 4: no es debilitar un test, sino cambiar el comportamiento que pide la spec.
 - Verificar: `./mvnw -Dtest=DatabaseCatalogServiceIntegrationTest test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Consultas: departamentos, una categoría y los inactivos
 

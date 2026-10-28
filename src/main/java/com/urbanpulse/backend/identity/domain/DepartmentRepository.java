@@ -9,4 +9,6 @@ public interface DepartmentRepository extends JpaRepository<Department, Long> {
     List<Department> findAllByOrderByNameAsc();
 
     List<Department> findAllByActiveTrueOrderByNameAsc();
+
+    boolean existsByIdAndActiveTrue(Long id);
 }
