@@ -152,7 +152,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
   - frontend: los campos nuevos.
 
   Ignacio lo revisa y lo abre desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
@@ -174,6 +174,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 - **Un servicio de administración que se olvide de `requireAnyRole(Role.ADMIN)`:** con el mock pasaría sin avisar. Lo detectan el `verify` de `CatalogAdminServiceTest` y los 403 de los tests de integración, que usan la implementación real.
 - **La migración sobre una base de datos que ya tenga categorías creadas a mano:** no hay, porque crearlas llega con esta spec. La migración asigna el departamento por nombre; si apareciera una categoría sin reparto, `not null` fallaría y lo veríamos al arrancar.
 - **Dos administradores que crean el mismo nombre a la vez:** lo resuelve el índice único, que se traduce a 409.
+- **Dar de baja un departamento mientras otra petición le asigna o reactiva una categoría:** podría quedar una categoría activa en un departamento inactivo. Se evita bloqueando la fila del departamento (`SELECT ... FOR UPDATE`) en la baja y al comprobar que el departamento está activo (hallazgo de `/code-review`).
 - **Que algún test de otro módulo dependa de `departmentOf` vacío:** hoy ninguno lo usa fuera de `identity`. Lo comprueba la suite completa.
 
 ## Riesgos y notas
@@ -181,5 +182,5 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 - La migración cambia `categories`, creada por la del PR #67. Si el #67 se fusiona y alguien arranca antes que esto, no pasa nada: esta migración es posterior y la modifica.
 - Al traer `develop`, `AGENTS.md` y el `CHANGELOG.md` pueden chocar con los PR #67, #88, #89 y el del callback. Se resuelve conservando las líneas de las dos ramas.
 - Cambios durante el build:
-  - `UpdateCategoryRequest` y `UpdateDepartmentRequest` usan `@Size(max = 100)` y un `@Pattern` que exige algún carácter que no sea un espacio, en lugar de `@Size(min = 1, max = 100)`. Con el `@Size` de la spec, un nombre `"   "` pasaba la validación y se guardaba vacío al quitarle los espacios.
+  - Los 4 DTO de petición quitan los espacios del nombre en su constructor, antes de validarlo, como `LoginRequest` con el correo. Si no, un nombre `"   "` (o hecho solo de espacios Unicode) pasaba la validación y se guardaba vacío, y uno de 100 caracteres con espacios alrededor daba 422 aunque cabía.
   - `CatalogAdminIntegrationTest` no es `@Transactional`: así los 409 de los índices únicos se comprueban de verdad contra PostgreSQL. Cada test crea sus datos con nombres que empiezan por "Prueba", y al terminar se borran y se reactiva la lista inicial, porque la base de datos se comparte con los demás tests de integración.

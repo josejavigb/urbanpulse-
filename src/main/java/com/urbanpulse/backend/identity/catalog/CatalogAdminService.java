@@ -12,9 +12,13 @@ import com.urbanpulse.backend.identity.domain.Category;
 import com.urbanpulse.backend.identity.domain.CategoryRepository;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.shared.DomainException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.function.Supplier;
 
 /**
  * Administración de los catálogos de departamentos y categorías (spec identity/006). Todo es solo para ADMIN,
@@ -61,12 +65,14 @@ public class CatalogAdminService {
 
     /**
      * Con categorías activas no se puede: se quedarían sin un departamento al que asignar sus incidencias.
+     * El departamento se bloquea, igual que al dar de alta o mover una categoría, para que no se crucen.
      * Repetir la baja no da error.
      */
     @Transactional
     public Department deactivateDepartment(Long id) {
         currentUserService.requireAnyRole(Role.ADMIN);
-        Department department = findDepartment(id);
+        Department department = departmentRepository.findForUpdateById(id)
+                .orElseThrow(DepartmentNotFoundException::new);
         if (categoryRepository.existsByDepartmentIdAndActiveTrue(id)) {
             throw new DepartmentInUseException();
         }
@@ -144,29 +150,30 @@ public class CatalogAdminService {
         return categoryRepository.findById(id).orElseThrow(CategoryNotFoundException::new);
     }
 
+    // Bloquea el departamento hasta el final de la transacción: así no se puede dar de baja a la vez (DEPARTMENT_IN_USE)
     private void requireActiveDepartment(Long departmentId) {
-        if (!departmentRepository.existsByIdAndActiveTrue(departmentId)) {
+        if (departmentRepository.findForUpdateById(departmentId).filter(Department::isActive).isEmpty()) {
             throw new InvalidDepartmentException();
         }
     }
 
     private Category saveCategory(Category category) {
-        try {
-            return categoryRepository.saveAndFlush(category);
-        } catch (DataIntegrityViolationException e) {
-            if (e.getMessage() != null && e.getMessage().contains(CATEGORY_NAME_UNIQUE_INDEX)) {
-                throw new CategoryNameTakenException();
-            }
-            throw e;
-        }
+        return saveOrThrow(categoryRepository, category, CATEGORY_NAME_UNIQUE_INDEX, CategoryNameTakenException::new);
     }
 
     private Department saveDepartment(Department department) {
+        return saveOrThrow(departmentRepository, department, DEPARTMENT_NAME_UNIQUE_INDEX,
+                DepartmentNameTakenException::new);
+    }
+
+    // Solo se traduce la violación del índice único del nombre; cualquier otra sigue siendo un error no previsto
+    private static <T> T saveOrThrow(JpaRepository<T, Long> repository, T entity, String uniqueIndex,
+                                     Supplier<DomainException> nameTaken) {
         try {
-            return departmentRepository.saveAndFlush(department);
+            return repository.saveAndFlush(entity);
         } catch (DataIntegrityViolationException e) {
-            if (e.getMessage() != null && e.getMessage().contains(DEPARTMENT_NAME_UNIQUE_INDEX)) {
-                throw new DepartmentNameTakenException();
+            if (e.getMessage() != null && e.getMessage().contains(uniqueIndex)) {
+                throw nameTaken.get();
             }
             throw e;
         }

@@ -131,6 +131,27 @@ class DepartmentControllerTest {
     }
 
     @Test
+    void create_withNameMadeOfUnicodeSpaces_returns422() throws Exception {
+        // when / then: se valida sin los espacios que se quitan al guardar
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"\\u2003\\u001F\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
+    void create_withMaxLengthNameAndSurroundingSpaces_stripsItAndReturns201() throws Exception {
+        // given
+        String name = "a".repeat(100);
+        when(admin.createDepartment(name)).thenReturn(department(9L, name, true));
+
+        // when / then
+        mvc.perform(post("/api/v1/departments").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"  " + name + "  \"}"))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void create_withRepeatedName_returns409() throws Exception {
         // given
         when(admin.createDepartment("movilidad")).thenThrow(new DepartmentNameTakenException());

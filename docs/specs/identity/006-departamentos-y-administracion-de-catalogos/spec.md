@@ -98,7 +98,7 @@ record UpdateCategoryRequest(@Size(min = 1, max = 100) String name, Long departm
 
 - `CategoryResponse` gana dos campos. Es un cambio compatible: quien ya lo usa sigue funcionando.
 - Los listados siguen sin paginar, como en la spec `identity/004`: son catálogos pequeños.
-- Los nombres se guardan sin espacios alrededor.
+- Los nombres se guardan sin espacios alrededor, y se validan ya sin ellos: `"   "` es un nombre vacío.
 
 ```java
 // identity/CatalogService.java (API pública), semántica final
@@ -151,6 +151,7 @@ Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con a
 - `[INFERIDO]` Un departamento con categorías activas no se puede dar de baja (409). Si se pudiera, esas categorías apuntarían a un departamento inactivo y la asignación de P3 se quedaría sin destino.
 - `[INFERIDO]` Las consultas son públicas, como el listado de categorías de la spec `identity/004`: son catálogos sin datos personales. Solo `includeInactive=true` pide `ADMIN`.
 - `[INFERIDO]` Las acciones de dar de baja y reactivar siguen ADR-0008 (`POST .../{id}:deactivate`), y repetirlas no da error.
+- `[INFERIDO]` Como el rol se exige en el servicio (spec `identity/005`), un `POST` o `PATCH` de administración con un cuerpo no válido responde 422 antes que el 401 o el 403. Es lo que ya acepta la spec `identity/005` para la v1.
 - `[INFERIDO]` Esta rama sale de la del PR #67 (categorías) e incluye la del PR #89 (`requireAnyRole`). Se fusiona después de los dos.
 
 ## Preguntas abiertas

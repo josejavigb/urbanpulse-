@@ -40,6 +40,8 @@ where c.name = reparto.category;
 alter table categories alter column department_id set not null;
 alter table categories
     add constraint categories_department_id_fkey foreign key (department_id) references departments (id);
+-- Se busca por departamento al darlo de baja (DEPARTMENT_IN_USE) y en el filtro de RF07
+create index categories_department_id_idx on categories (department_id);
 
 -- El nombre de la categoria pasa a ser unico sin distinguir mayusculas, con el mismo nombre de indice
 alter table categories drop constraint categories_name_key;

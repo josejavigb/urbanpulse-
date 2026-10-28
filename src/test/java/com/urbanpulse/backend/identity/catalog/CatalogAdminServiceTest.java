@@ -121,7 +121,7 @@ class CatalogAdminServiceTest {
     void deactivateDepartment_withActiveCategories_throwsInUseAndKeepsItActive() {
         // given
         Department department = Department.create("Movilidad");
-        when(departmentRepository.findById(4L)).thenReturn(Optional.of(department));
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(department));
         when(categoryRepository.existsByDepartmentIdAndActiveTrue(4L)).thenReturn(true);
 
         // when / then
@@ -134,7 +134,7 @@ class CatalogAdminServiceTest {
     void deactivateDepartment_withoutActiveCategories_deactivatesIt() {
         // given
         Department department = Department.create("Movilidad");
-        when(departmentRepository.findById(4L)).thenReturn(Optional.of(department));
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(department));
 
         // when / then
         assertThat(service.deactivateDepartment(4L).isActive()).isFalse();
@@ -144,7 +144,7 @@ class CatalogAdminServiceTest {
     @Test
     void createCategory_withActiveDepartment_requiresAdminAndCreatesIt() {
         // given
-        when(departmentRepository.existsByIdAndActiveTrue(4L)).thenReturn(true);
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(Department.create("Movilidad")));
         when(categoryRepository.saveAndFlush(any(Category.class))).then(AdditionalAnswers.returnsFirstArg());
 
         // when
@@ -158,8 +158,21 @@ class CatalogAdminServiceTest {
     }
 
     @Test
-    void createCategory_withUnknownOrInactiveDepartment_throwsInvalidDepartment() {
-        // when / then: existsByIdAndActiveTrue da false en los dos casos
+    void createCategory_withUnknownDepartment_throwsInvalidDepartment() {
+        // when / then: el mock no encuentra el departamento
+        assertThatThrownBy(() -> service.createCategory("Fuentes", 4L))
+                .isInstanceOf(InvalidDepartmentException.class);
+        verify(categoryRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void createCategory_withInactiveDepartment_throwsInvalidDepartment() {
+        // given
+        Department inactive = Department.create("Movilidad");
+        inactive.deactivate();
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(inactive));
+
+        // when / then
         assertThatThrownBy(() -> service.createCategory("Fuentes", 4L))
                 .isInstanceOf(InvalidDepartmentException.class);
         verify(categoryRepository, never()).saveAndFlush(any());
@@ -168,7 +181,7 @@ class CatalogAdminServiceTest {
     @Test
     void createCategory_withRepeatedName_throwsNameTaken() {
         // given
-        when(departmentRepository.existsByIdAndActiveTrue(4L)).thenReturn(true);
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(Department.create("Movilidad")));
         when(categoryRepository.saveAndFlush(any(Category.class))).thenThrow(new DataIntegrityViolationException(
                 "duplicate key value violates unique constraint \"categories_name_key\""));
 
@@ -253,7 +266,7 @@ class CatalogAdminServiceTest {
         Category category = Category.create("Fuentes", 4L);
         category.deactivate();
         when(categoryRepository.findById(8L)).thenReturn(Optional.of(category));
-        when(departmentRepository.existsByIdAndActiveTrue(4L)).thenReturn(true);
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(Department.create("Movilidad")));
 
         // when / then
         assertThat(service.activateCategory(8L).isActive()).isTrue();

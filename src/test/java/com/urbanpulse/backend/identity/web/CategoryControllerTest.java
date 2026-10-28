@@ -191,6 +191,15 @@ class CategoryControllerTest {
     }
 
     @Test
+    void update_withNameMadeOfUnicodeSpaces_returns422() throws Exception {
+        // when / then: se valida sin los espacios que se quitan al guardar
+        mvc.perform(patch("/api/v1/categories/5").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"\\u2003\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+    }
+
+    @Test
     void update_withBlankName_returns422() throws Exception {
         // when / then
         mvc.perform(patch("/api/v1/categories/5").contentType(MediaType.APPLICATION_JSON)

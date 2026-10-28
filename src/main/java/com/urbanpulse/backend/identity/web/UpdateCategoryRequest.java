@@ -1,11 +1,13 @@
 package com.urbanpulse.backend.identity.web;
 
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 /**
- * Los campos null no cambian. Si llega el nombre, no puede estar en blanco.
+ * Los campos null no cambian. El nombre se valida ya sin espacios alrededor, tal como se guarda.
  */
-public record UpdateCategoryRequest(@Size(max = 100) @Pattern(regexp = "(?s).*\\S.*") String name,
-                                    Long departmentId) {
+public record UpdateCategoryRequest(@Size(min = 1, max = 100) String name, Long departmentId) {
+
+    public UpdateCategoryRequest {
+        name = name == null ? null : name.strip();
+    }
 }

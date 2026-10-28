@@ -161,6 +161,10 @@ class CatalogAdminIntegrationTest {
         mvc.perform(as(Role.OPERATOR, post("/api/v1/departments")).content("{\"name\": \"Prueba operador\"}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(patch("/api/v1/departments/{id}", movilidad).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/departments/{id}:activate", movilidad))
+                .andExpect(status().isUnauthorized());
         mvc.perform(as(Role.OPERATOR, patch("/api/v1/departments/{id}", movilidad)).content("{}"))
                 .andExpect(status().isForbidden());
         mvc.perform(as(Role.CITIZEN, post("/api/v1/departments/{id}:deactivate", movilidad)))
@@ -316,6 +320,10 @@ class CatalogAdminIntegrationTest {
                         .content("{\"name\": \"Prueba operador\", \"departmentId\": " + movilidad + "}"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        mvc.perform(patch("/api/v1/categories/{id}", id).contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/v1/categories/{id}:activate", id))
+                .andExpect(status().isUnauthorized());
         mvc.perform(as(Role.OPERATOR, patch("/api/v1/categories/{id}", id)).content("{}"))
                 .andExpect(status().isForbidden());
         mvc.perform(as(Role.CITIZEN, post("/api/v1/categories/{id}:deactivate", id)))
