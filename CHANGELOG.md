@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Spec `lifecycle/002` (borrador, RF11): `POST /api/v1/incidents/{id}:assign` del operador, con `departmentId` y `reason` obligatorios (`422` `INVALID_DEPARTMENT` si el departamento no existe o está inactivo), para `VALIDATED → ASSIGNED`, `REOPENED → ASSIGNED` y la reasignación en `ASSIGNED`. Entidad `Assignment` con una sola asignación activa por incidencia; el técnico que hace `:start` queda guardado y solo él puede hacer `:resolve`. Todavía no hay código que lo use.
 - P5: contexto por evento asíncrono con fotografía de territorio, activos candidatos y calidad de fuentes; selección explícita de activo en la API Java (RF21–RF24, RF26). Los tests simulan CurrentUserService para ser compatibles con JWT de P1.
 
 - P5: catálogos municipales WGS84 de áreas y activos, con importación transaccional y trazabilidad de fuentes (RF21–RF23).
