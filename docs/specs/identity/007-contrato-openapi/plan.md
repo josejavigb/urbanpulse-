@@ -92,14 +92,14 @@ Ficheros:
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 725, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-28)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterios 1 a 4 → `OpenApiSnapshotTest`, y 1 también `OpenApiContractTest`
   - Criterio 5 → `OpenApiDescriptionIntegrationTest`
   - Criterio 6 → `OpenApiDocsIntegrationTest`
   - Criterio 7 → `ModularityTests` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json`: creado y regenerado sin diff.
-- [ ] `workspace.dsl` y ADR: no cambian. Se aplica ADR-0008 tal como está.
+- [x] `docs/api/openapi.json`: creado y regenerado sin diff.
+- [x] `workspace.dsl` y ADR: no cambian. Se aplica ADR-0008 tal como está.
 
 ## ¿Qué haría fallar esto?
 
