@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF11, RF07, RF03]  # da los departamentos de la asignación (RF11) y del filtro (RF07), y la gestión del catálogo de RF03
 autor: Ignacio
