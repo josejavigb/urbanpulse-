@@ -156,8 +156,8 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 577, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-28)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterios 1 y 2 → `CatalogQueryIntegrationTest` y los tests de repositorio
   - Criterios 3, 4 y 5 → `DatabaseCatalogServiceIntegrationTest`
   - Criterios 6, 8, 9 y 12 (departamentos) → `CatalogAdminIntegrationTest`, `DepartmentControllerTest` y `CatalogAdminServiceTest`
@@ -166,8 +166,8 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
   - Criterio 15 → `CatalogAdminIntegrationTest` y los tests de controlador
   - Criterio 16 → los tests de controlador y `CatalogAdminIntegrationTest`
   - Criterio 17 → la deuda D-I1, `ModularityTests` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json`: todavía no existe (issue #39). No aplica.
-- [ ] `workspace.dsl` y ADR: no cambian.
+- [x] `docs/api/openapi.json`: todavía no existe (issue #39). No aplica.
+- [x] `workspace.dsl` y ADR: no cambian.
 
 ## ¿Qué haría fallar esto?
 
@@ -183,4 +183,6 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 - Al traer `develop`, `AGENTS.md` y el `CHANGELOG.md` pueden chocar con los PR #67, #88, #89 y el del callback. Se resuelve conservando las líneas de las dos ramas.
 - Cambios durante el build:
   - Los 4 DTO de petición quitan los espacios del nombre en su constructor, antes de validarlo, como `LoginRequest` con el correo. Si no, un nombre `"   "` (o hecho solo de espacios Unicode) pasaba la validación y se guardaba vacío, y uno de 100 caracteres con espacios alrededor daba 422 aunque cabía.
+  - Tras `spec-verifier`: el 401 de `PATCH` y `:activate` de punta a punta, y el 422 antes que el 401/403 anotado como supuesto en la spec.
+  - Tras `/code-review`: el bloqueo del departamento, el índice `categories_department_id_idx` en la migración (aún sin fusionar) y una sola función para traducir el 409 del nombre. Se deja como está que `DepartmentQueryService` y `CategoryQueryService` se parezcan: son dos servicios pequeños, uno por catálogo.
   - `CatalogAdminIntegrationTest` no es `@Transactional`: así los 409 de los índices únicos se comprueban de verdad contra PostgreSQL. Cada test crea sus datos con nombres que empiezan por "Prueba", y al terminar se borran y se reactiva la lista inicial, porque la base de datos se comparte con los demás tests de integración.
