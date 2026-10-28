@@ -54,7 +54,7 @@ Ficheros:
   - criterio 5: un `UPDATE` y un `DELETE` con `JdbcTemplate` lanzan una excepción que menciona el trigger;
   - dos filas con el mismo `event_id` violan `audit_logs_event_id_key`.
 - Verificar: `./mvnw -Dtest=AuditLogRepositoryIntegrationTest test` y después `./mvnw -B verify` (con `validate`, la entidad tiene que coincidir con la migración).
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. El listener: guardar cada evento una sola vez
 
