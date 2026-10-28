@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.identity.auth;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -42,6 +44,18 @@ class JwtCurrentUserService implements CurrentUserService {
             throw new InvalidTokenException();
         }
         return roles;
+    }
+
+    @Override
+    public void requireAnyRole(Role... roles) {
+        if (roles == null || roles.length == 0) {
+            throw new IllegalArgumentException("requireAnyRole necesita al menos un rol");
+        }
+        // currentUserRoles da antes el 401 si no hay token o no vale
+        Set<Role> current = currentUserRoles();
+        if (Arrays.stream(roles).noneMatch(current::contains)) {
+            throw new ForbiddenException();
+        }
     }
 
     private JwtTokenService.TokenClaims currentClaims() {

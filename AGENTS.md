@@ -75,7 +75,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - error no previsto: 500 `INTERNAL_ERROR`, sin detalles en el cuerpo.
 
   Cada respuesta lleva la cabecera `X-Request-ID`, y cada línea de log, su identificador.
-- **Autenticación (ADR-0001, spec `identity/003`):** implantada. `POST /api/v1/auth/register` (siempre ciudadano) y `POST /api/v1/auth/login` (JWT de 1 h). `CurrentUserService.currentUserId()` lee el token de la cabecera `Authorization: Bearer`; sin token, o con uno no válido, responde 401. `currentUserRoles()` devuelve los roles del token. En tus tests, simula `CurrentUserService` con `@MockitoBean`. Comprobar el rol de cada endpoint (403) llega con el issue #42.
+- **Autenticación (ADR-0001, spec `identity/003`):** implantada. `POST /api/v1/auth/register` (siempre ciudadano) y `POST /api/v1/auth/login` (JWT de 1 h). `CurrentUserService.currentUserId()` lee el token de la cabecera `Authorization: Bearer`; sin token, o con uno no válido, responde 401. `currentUserRoles()` devuelve los roles del token. En tus tests, simula `CurrentUserService` con `@MockitoBean`. Cada acción protegida exige su rol en el servicio con `requireAnyRole(Role...)`, que da 401 sin token y 403 `FORBIDDEN` (`identity.ForbiddenException`) sin el rol; `ADMIN` no hereda los demás roles (spec `identity/005`, guía en la skill `backend-module`). Con `@MockitoBean`, `requireAnyRole` pasa sin configurar nada.
 - **Catálogo (`identity.CatalogService`, spec `identity/004`):** las categorías son reales. `categoryExists(categoryId)` las comprueba y `GET /api/v1/categories` las lista, sin token. `departmentOf(categoryId)` y `departmentExists(departmentId)` siguen siendo solo firmas hasta el issue #43: no hay ningún departamento (deuda D-I1, `docs/specs/identity/deuda-tecnica.md`). Simula `CatalogService` en tus tests.
 - **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
 - **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
@@ -110,7 +110,7 @@ Reglas de módulos (ADR-0003):
 - **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Define bien las entidades (nombres, nulos, longitudes).
 - **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
-- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
+- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Cada acción protegida exige su rol en el servicio con `CurrentUserService.requireAnyRole(...)` (spec `identity/005`). Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
 
 ## Tests (ADR-0011)
