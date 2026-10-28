@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # no implementa un RF: verifica el contrato de la API de todos (ADR-0008)
 autor: Ignacio
@@ -28,7 +28,7 @@ Además, casi todos los endpoints piden token y Swagger UI no tiene forma de env
   - `OpenApiContractTest`: compara `/v3/api-docs` con `docs/api/openapi.json` y la regenera con `-DupdateSnapshot=true`.
   - La primera instantánea, escrita con las claves ordenadas y formateada, para que los diffs se lean bien y dos PR choquen lo menos posible.
   - La descripción de la API en el contrato: título `UrbanPulse API`, versión `v1` y el esquema de seguridad `bearerAuth` (HTTP Bearer, formato JWT), exigido por defecto en todos los endpoints.
-  - Los endpoints públicos de `identity` (`POST /api/v1/auth/register`, `POST /api/v1/auth/login` y `GET /api/v1/categories`) se declaran sin seguridad.
+  - Los endpoints públicos de `identity` se declaran sin seguridad: `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, y los `GET` de categorías y departamentos (listado y uno por id; spec `identity/006`, PR #94).
   - La guía:
     - `docs/api/README.md`: cómo regenerar y cómo resolver un conflicto en la instantánea;
     - skill `testing`: el test real, que sustituye al esqueleto;
@@ -49,7 +49,8 @@ Cada criterio se convertirá en al menos un test.
 5. Dado el contrato generado, entonces tiene:
    - el título `UrbanPulse API` y la versión `v1`;
    - el esquema `bearerAuth` (`type: http`, `scheme: bearer`, `bearerFormat: JWT`), exigido por defecto;
-   - `POST /api/v1/auth/register`, `POST /api/v1/auth/login` y `GET /api/v1/categories` sin seguridad (`security: []`), y `GET /api/v1/users/me` y `/api/v1/incidents`, con `bearerAuth`.
+   - `POST /api/v1/auth/register`, `POST /api/v1/auth/login` y los `GET` de `/api/v1/categories` y `/api/v1/departments` (listado y por id) sin seguridad (`security: []`);
+   - `GET /api/v1/users/me`, `/api/v1/incidents` y la administración de los catálogos (`POST`, `PATCH`, `:deactivate` y `:activate`), con `bearerAuth`.
 6. Dada la aplicación arrancada, `/v3/api-docs` responde 200 y Swagger UI carga (`/swagger-ui/index.html`). Con el esquema del criterio 5, Swagger muestra el botón "Authorize".
 7. Después del cambio, `ModularityTests` pasa y `./mvnw -B verify` pasa entero, también en el CI.
 
@@ -88,7 +89,6 @@ Sin cambios de esquema.
 
 - **Todos:** cada PR que cambie la API tiene que regenerar `docs/api/openapi.json` (`./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`) y subirla, o el CI falla. Si el fichero choca con otro PR, se trae `develop` y se regenera: no se resuelve a mano.
 - **Endpoints públicos de otros bloques:** se anotan con `@SecurityRequirements`. Hoy no hay ninguno.
-- **PR #94 (departamentos):** el que se fusione segundo trae `develop`, regenera la instantánea y, si es el #94, declara públicos los `GET` de departamentos y de una categoría.
 - **Frontend:** ya puede generar sus tipos desde `docs/api/openapi.json`.
 
 ## Supuestos
@@ -102,6 +102,7 @@ Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con a
 - `[INFERIDO]` El test vive en el paquete raíz de los tests (`com.urbanpulse.backend`), como `ModularityTests`, porque cubre la API de todos los bloques. Usa `TestcontainersConfiguration`, como los demás tests de integración, para compartir el contexto y no arrancar otro PostgreSQL.
 - `[INFERIDO]` La configuración del contrato (título, versión y esquema) va en `shared.web`, junto al manejador de errores, porque es de toda la API y la mantiene P1.
 - `[INFERIDO]` La seguridad se exige por defecto y los públicos se marcan uno a uno: así un endpoint nuevo aparece protegido aunque su autor no haga nada, que es lo habitual.
+- `[INFERIDO]` Los listados de categorías y departamentos son públicos en el contrato, aunque con `includeInactive=true` piden un token de `ADMIN`. OpenAPI permite declarar la seguridad como opcional, pero las anotaciones de springdoc no, y hacerlo a mano no compensa para dos endpoints: el parámetro lo explica, y ese caso se prueba con `curl` o desde el frontend, no desde Swagger.
 - `[INFERIDO]` `OpenApiDocsIntegrationTest` (regresión del PR #88) se mantiene: comprueba que la definición y Swagger UI cargan, y el test nuevo comprueba el contenido.
 
 ## Preguntas abiertas
