@@ -29,7 +29,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 - Comprobar que la rama tiene los últimos commits de los PR #67 y #89. Si han cambiado por la review, traerlos.
 - Ejecutar la suite.
 - Verificar: `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Tabla `departments`, departamento de cada categoría y baja lógica
 
@@ -51,7 +51,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
     - una categoría sin departamento se rechaza.
   - La aplicación arranca con `validate`.
 - Verificar: `./mvnw -Dtest='DepartmentRepositoryIntegrationTest,CategoryRepositoryIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. `CatalogService` real
 
