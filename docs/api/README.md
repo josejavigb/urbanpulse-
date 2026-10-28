@@ -9,6 +9,8 @@
   ./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test
   ```
 
+  Necesita Docker en marcha, como el resto de tests de integración: la aplicación arranca con PostgreSQL en Testcontainers.
+
 - **Conflicto en `openapi.json` con otro PR:** no lo resuelvas a mano. Trae `develop` a tu rama, quédate con cualquiera de las dos versiones y regenera con el comando de arriba: el fichero sale del código ya fusionado.
 - El fichero se escribe siempre igual (claves ordenadas, sangría de 2 espacios y LF, también en Windows), así que regenerarlo sin cambiar la API no deja diff.
 - **Seguridad:** todos los endpoints piden el token (`bearerAuth`, JWT) salvo los que se marcan públicos con `@SecurityRequirements` (skill `backend-module`). En Swagger UI, el botón "Authorize" recibe el token de `POST /api/v1/auth/login`.

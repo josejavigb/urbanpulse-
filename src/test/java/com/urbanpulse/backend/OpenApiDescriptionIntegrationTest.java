@@ -26,11 +26,13 @@ class OpenApiDescriptionIntegrationTest {
     private MockMvc mvc;
 
     @Test
-    void apiDocs_haveTitleAndVersion() throws Exception {
-        // when / then
+    void apiDocs_haveTitleVersionAndRelativeServer() throws Exception {
+        // when / then: el servidor no depende del entorno en que se genera el contrato
         apiDocs()
                 .andExpect(jsonPath("$.info.title").value("UrbanPulse API"))
-                .andExpect(jsonPath("$.info.version").value("v1"));
+                .andExpect(jsonPath("$.info.version").value("v1"))
+                .andExpect(jsonPath("$.servers.length()").value(1))
+                .andExpect(jsonPath("$.servers[0].url").value("/"));
     }
 
     @Test
@@ -57,13 +59,20 @@ class OpenApiDescriptionIntegrationTest {
 
     @Test
     void protectedEndpoints_useTheDefaultSecurity() throws Exception {
-        // when / then: sin security propio, se aplica el global
-        apiDocs()
-                .andExpect(jsonPath("$.paths['/api/v1/users/me'].get.security").doesNotExist())
-                .andExpect(jsonPath("$.paths['/api/v1/incidents'].post.security").doesNotExist())
-                .andExpect(jsonPath("$.paths['/api/v1/categories'].post.security").doesNotExist())
-                .andExpect(jsonPath("$.paths['/api/v1/departments/{id}'].patch.security").doesNotExist())
-                .andExpect(jsonPath("$.paths['/api/v1/categories/{id}:deactivate'].post.security").doesNotExist());
+        // when / then: sin security propio, se aplica el global. Antes, que la operación exista: si no,
+        // doesNotExist pasaría sin comprobar nada
+        ResultActions docs = apiDocs();
+        for (String operation : new String[] {
+                "['/api/v1/users/me'].get",
+                "['/api/v1/incidents'].get",
+                "['/api/v1/incidents'].post",
+                "['/api/v1/categories'].post",
+                "['/api/v1/departments/{id}'].patch",
+                "['/api/v1/categories/{id}:deactivate'].post",
+                "['/api/v1/departments/{id}:activate'].post"}) {
+            docs.andExpect(jsonPath("$.paths" + operation).exists())
+                    .andExpect(jsonPath("$.paths" + operation + ".security").doesNotExist());
+        }
     }
 
     @Test

@@ -12,7 +12,6 @@ Ficheros:
 
 - **`shared/web/` (P1):** nuevo `OpenApiConfiguration.java`.
 - **`identity/web/` (P1):** `AuthController`, `CategoryController` y `DepartmentController` marcan sus endpoints públicos.
-- **`src/main/resources/application.yml`:** `springdoc.writer-with-order-by-keys: true`.
 - **Tests, en `src/test/java/com/urbanpulse/backend/`:**
   - nuevos: `OpenApiSnapshot.java` (la lógica de la instantánea), `OpenApiSnapshotTest.java`, `OpenApiContractTest.java` y `OpenApiDescriptionIntegrationTest.java`;
   - se mantiene sin cambios `OpenApiDocsIntegrationTest`, la regresión del PR #88.
@@ -35,7 +34,6 @@ Ficheros:
   - `identity/web/CategoryController.java` y `DepartmentController.java`:
     - `@SecurityRequirements` en el listado y en el `GET` por id;
     - `@Parameter(description = ...)` en `includeInactive`, que explica que `true` pide un token de `ADMIN` (supuesto de la spec).
-  - `application.yml`: `springdoc.writer-with-order-by-keys: true`, para que springdoc ordene las claves y su salida no dependa del orden en que encuentra las clases.
 - Test que lo demuestra: `OpenApiDescriptionIntegrationTest` (`@SpringBootTest` + `TestcontainersConfiguration`, con `jsonPath` sobre `/v3/api-docs`).
   - Criterio 5:
     - título y versión;
@@ -90,7 +88,7 @@ Ficheros:
 - Preparar el texto del PR con `Closes #39` y unas notas finales breves: desde este PR, quien cambie la API tiene que regenerar `openapi.json`.
 
   Ignacio lo revisa y lo abre desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
@@ -105,8 +103,8 @@ Ficheros:
 
 ## ¿Qué haría fallar esto?
 
-- **Una salida de springdoc que cambie entre ejecuciones** (orden de claves o de elementos): el test fallaría sin que nadie cambie nada. `writer-with-order-by-keys` ordena las claves, y el paso 2 comprueba que regenerar dos veces no deja diff. Si algún array saliera en distinto orden, se para y se replantea.
-- **`servers` con la URL de la petición:** springdoc la rellena con la de MockMvc (`http://localhost`), que es la misma en local y en el CI. No hace falta fijarla.
+- **Una salida de springdoc que cambie entre ejecuciones** (orden de claves o de elementos): el test fallaría sin que nadie cambie nada. JSONAssert compara sin mirar el orden de las claves y `normalize()` las ordena al escribir, y el paso 2 comprueba que regenerar dos veces no deja diff. Si algún array saliera en distinto orden, se para y se replantea.
+- **`servers` con la URL de la petición:** springdoc la rellenaría con la de MockMvc (`http://localhost`). Se fija a `/` en `OpenApiConfiguration` para que no dependa del entorno.
 - **Surefire no pasa `-DupdateSnapshot` al test:** el comando no regeneraría nada. Lo comprueba el paso 2.
 - **Fin de línea en Windows:** se escribe siempre `\n` y se compara el contenido, así que regenerar en Windows no deja diff.
 
@@ -115,5 +113,11 @@ Ficheros:
 - Desde que se fusione, todos los PR que cambien la API tocan `openapi.json`. Se avisa por el grupo con el comando para regenerar.
 - Cambios durante el build:
   - `OpenApiSnapshot.verify` compara con JSONAssert (`STRICT`, de `spring-boot-starter-test`) en lugar de con el diff de texto de AssertJ. Compara igual por contenido, y su mensaje dice la ruta JSON de cada diferencia (`info.version`, `paths./api/v1/...`), que en un fichero de 29 KB se lee mejor que dos textos enteros.
+  - Tras `/code-review`: `servers` fijo a `/` (springdoc ponía la URL de la petición, `http://localhost`, que depende del entorno) y fuera `writer-with-order-by-keys`, que no hacía falta: `normalize()` ya ordena las claves y JSONAssert no mira su orden. `.gitattributes` fija LF para `openapi.json` y `docs/api/README.md` avisa de que regenerar necesita Docker (sugerencias de `spec-verifier`).
+  - Se deja como está, del `/code-review`:
+    - **Comparar también el formato del fichero:** la spec decide comparar por contenido. Un fichero editado a mano se normaliza en la siguiente regeneración.
+    - **Seguridad opcional en los listados:** es un supuesto aprobado de la spec.
+    - **Un test que llame sin token a cada endpoint `security: []`:** necesita parámetros y cuerpos de cada endpoint. Lo cubren los tests de cada controlador.
+    - **Juntar las tres clases de test de OpenAPI:** comparten contexto, así que no cuesta tiempo, y `OpenApiDocsIntegrationTest` es la regresión del PR #88.
   - Comprobado en el paso 2: sin instantánea falla; surefire pasa `-DupdateSnapshot`; tres regeneraciones, una de ellas tras `clean`, dan el mismo fichero byte a byte; y un cambio a mano en `openapi.json` hace fallar el test.
 - Los PR abiertos de otros bloques que añaden endpoints (por ejemplo, los de urbancontext) fallarán en el CI hasta regenerar. Es lo esperado: se arregla con un comando.

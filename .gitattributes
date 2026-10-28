@@ -1,3 +1,5 @@
 # Finales de línea de los scripts del Maven Wrapper: mvnw debe tener LF para ejecutarse en Linux (CI, Docker, WSL).
 /mvnw text eol=lf
 *.cmd text eol=crlf
+# La instantánea del contrato se escribe siempre con LF (spec identity/007): igual en Windows, sin diffs falsos.
+/docs/api/openapi.json text eol=lf

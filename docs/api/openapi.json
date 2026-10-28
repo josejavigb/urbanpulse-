@@ -1264,8 +1264,7 @@
   ],
   "servers": [
     {
-      "description": "Generated server url",
-      "url": "http://localhost"
+      "url": "/"
     }
   ]
 }
