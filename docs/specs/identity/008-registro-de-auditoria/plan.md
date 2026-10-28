@@ -20,7 +20,7 @@ Ficheros:
 
 - Comprobar que la rama tiene el PR #101 y ejecutar la suite desde cero.
 - Verificar: `./mvnw -B clean verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. El evento `shared.AuditableAction`
 
