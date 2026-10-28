@@ -123,7 +123,7 @@ Ficheros:
   - `CHANGELOG.md`, en `[Unreleased]` → `Added`.
   - La spec pasa a `estado: implementada`.
 - Verificar: `bash .agents/scripts/sync-claude.sh && git status --porcelain .claude` (sin cambios pendientes después de añadirlos) y `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Revisión y PR
 

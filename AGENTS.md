@@ -68,7 +68,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 - **Esquema con Flyway:** cada tabla o columna nueva llega en una migración nueva de tu módulo, en `src/main/resources/db/migration/` (convención en "Convenciones → Base de datos"). Con `ddl-auto: validate`, si una entidad no coincide con las migraciones, la aplicación no arranca.
 - **Base de datos local anterior a Flyway:** recréala una vez con `docker compose down -v` y `docker compose up -d`.
 - **Fronteras entre módulos:** `ModularityTests` (Spring Modulith) falla en el CI si un módulo usa clases internas de otro o si hay ciclos.
-- **Eventos entre módulos:** `@ApplicationModuleListener` ya está disponible. `@EnableAsync` y el registro JDBC de publicaciones (ADR-0004) todavía no: los decide la primera spec que consuma un evento.
+- **Eventos entre módulos:** `@ApplicationModuleListener` ya está disponible y, con `@EnableAsync` activo desde el PR #77, es asíncrono. El registro JDBC de publicaciones (ADR-0004) llega con el PR #82: hasta entonces, un evento se puede perder si la aplicación se para entre el commit y el listener.
 - **Errores ProblemDetail (ADR-0008, spec `identity/002`):** implantados. Cada excepción de dominio extiende `shared.DomainException` (estado HTTP, `code` y mensaje), sin `@ResponseStatus`. El manejador de `shared` responde siempre ProblemDetail con `code` y `requestId`:
   - validación (cuerpo o parámetros): 422 `VALIDATION_ERROR` con `errors[]`;
   - petición que no se puede interpretar: 400 `MALFORMED_REQUEST`;
@@ -83,6 +83,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 
   `GET /api/v1/categories` y `GET /api/v1/departments` los listan sin token. Crearlos, editarlos y darlos de baja (baja lógica) es solo para `ADMIN`. Simula `CatalogService` en tus tests.
 - **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
+- **Registro de auditoría (RF18, spec `identity/008`):** implantado. Para dejar constancia de un cambio relevante, publica `shared.AuditableAction` en tu servicio, dentro de la transacción y solo si la acción cambia algo; `identity` lo guarda en `audit_logs` (solo se añaden filas) y el `ADMIN` lo consulta en `GET /api/v1/audit-log`. Guía en la skill `backend-module`.
 - **Contrato OpenAPI (ADR-0008, spec `identity/007`):** implantado. `OpenApiContractTest` compara `/v3/api-docs` con `docs/api/openapi.json` y falla si no coinciden. Si tu PR cambia la API, regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y sube el fichero. Todos los endpoints piden el token en el contrato salvo los marcados con `@SecurityRequirements`.
 - Ningún bloque reorganiza código ajeno.
 
