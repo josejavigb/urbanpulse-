@@ -71,7 +71,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 - Comprobar que #65, #66 y #89 están en `develop`.
 - `./mvnw -B verify` como línea base: anotar el número de tests.
 - Guardar este plan en `docs/specs/lifecycle/001-cambios-de-estado/plan.md`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Migración, entidad y repositorio (primero el test)
 - **Tests primero:**
@@ -93,7 +93,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - **`lifecycle/domain/StatusChange.java`:** entidad sin setters, con la fábrica `StatusChange.record(incidentId, actorId, from, to, reason, createdAt)`.
   - **`lifecycle/domain/StatusChangeRepository.java`:** primera página y página siguiente por keyset descendente con `Limit`, copiados de `CommentRepository`. Sin métodos de borrar ni actualizar propios.
 - **Verificar:** `./mvnw -Dtest='StatusChangeTest,StatusChangeRepositoryIntegrationTest,DatabaseMigrationTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Reglas propias de `lifecycle`: rol y motivo (primero el test)
 - **Test:** `lifecycle/LifecycleActionTest`, unitario:
@@ -101,7 +101,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - `ADMIN` no tiene ninguna.
 - **Ficheros:** `lifecycle/LifecycleAction.java`, un enum con `VALIDATE`, `REJECT`, `REQUEST_INFO`, `START`, `RESOLVE`, `CLOSE` y `REOPEN`. Cada valor lleva su estado destino, sus roles permitidos (los que se pasan a `requireAnyRole`) y si el motivo es obligatorio. **No** lleva el estado de origen: eso lo decide `IncidentStatus`.
 - **Verificar:** `./mvnw -Dtest=LifecycleActionTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Servicio y evento (primero el test)
 - **Test:** `lifecycle/StatusChangeServiceTest`, con Mockito: `IncidentService`, `CurrentUserService`, `StatusChangeRepository` y `ApplicationEventPublisher`.
