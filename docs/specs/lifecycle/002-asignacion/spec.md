@@ -40,7 +40,7 @@ Esta spec añade al módulo `lifecycle`:
 ## Decisiones de diseño
 
 1. **Asignación manual del operador.** El enunciado dice que el operador "valida, rechaza, clasifica, prioriza y asigna". `:assign` solo lo puede hacer el `OPERATOR`; el resto de roles, incluido `ADMIN`, recibe 403 `FORBIDDEN`.
-2. **Departamento y motivo obligatorios.** `departmentId` y `reason` (hasta 2000 caracteres, como el resto de motivos) van siempre en el cuerpo. El departamento se comprueba con `CatalogService.departmentExists`: si no existe o está inactivo, 422 `INVALID_DEPARTMENT`, el mismo `code` que usa `identity` para un departamento no válido (spec `identity/006`, criterio 10).
+2. **Departamento y motivo obligatorios.** `departmentId` y `reason` (hasta 2000 caracteres, como el resto de motivos) van siempre en el cuerpo. El departamento se comprueba con `CatalogService.departmentExists`: si no existe o está inactivo, `lifecycle` lanza `identity.InvalidDepartmentException` (422 `INVALID_DEPARTMENT`, spec `identity/006`, criterio 10). Es la excepción pública de `identity` para un departamento no válido: `lifecycle` no crea una propia con el mismo `code`.
 3. **La tabla de transiciones no se repite.** `VALIDATED → ASSIGNED` y `REOPENED → ASSIGNED` pasan por `IncidentService.changeStatus`, que decide el 404 y el 409. La reasignación en `ASSIGNED` no pasa por `changeStatus`, que rechaza el mismo estado, igual que "solicitar información" (spec 001, decisión 2 y plan, decisión 4): ver la decisión 9.
 4. **Una sola asignación activa por incidencia.** Crear una asignación cierra la que estaba activa (`ended_at`). No se cierra al resolver, al cerrar ni al reabrir: la última asignación sigue indicando qué departamento llevó la incidencia. Al reabrir, el operador vuelve a asignar y la nueva asignación empieza sin técnico.
 5. **Cada asignación deja su `StatusChange`.** `VALIDATED → ASSIGNED`, `REOPENED → ASSIGNED` o `ASSIGNED → ASSIGNED`, con el operador como actor (`actor_id` obligatorio) y el motivo en `reason`. El motivo vive en `StatusChange`, no en `Assignment`.
@@ -158,7 +158,7 @@ Tabla nueva `assignments`, en una migración nueva de `lifecycle`, `V<yyyyMMddHH
 
 ## Impacto en otros módulos
 
-- **P1 (identity):** `CatalogService.departmentExists` comprueba el departamento. Es real desde la #94 (spec `identity/006`, ya en `develop`): `true` solo si el departamento existe y está activo. El rol se exige con `requireAnyRole` y el actor sale de `currentUserId()`, como en la spec 001.
+- **P1 (identity):** `CatalogService.departmentExists` comprueba el departamento. Es real desde la #94 (spec `identity/006`, ya en `develop`): `true` solo si el departamento existe y está activo. Si devuelve `false`, `lifecycle` lanza `identity.InvalidDepartmentException` (422 `INVALID_DEPARTMENT`), que ya está en el paquete raíz de `identity`. El rol se exige con `requireAnyRole` y el actor sale de `currentUserId()`, como en la spec 001.
 - **P2 (incidents):**
   - `IncidentStatus.canTransitionTo` ya permite `VALIDATED → ASSIGNED` y `REOPENED → ASSIGNED`, y no cambia: la reasignación no pasa por `changeStatus`.
   - **Petición pendiente a P2:** una lectura con bloqueo de fila (por ejemplo, `IncidentService.findByIdForUpdate`) para el camino de la reasignación (decisión 13). Si P2 no la expone, se registrará como deuda de `lifecycle`.
