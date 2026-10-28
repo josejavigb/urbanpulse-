@@ -86,7 +86,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
     - criterio 13: con `includeInactive=true` como `ADMIN` salen también los inactivos; como `OPERATOR` responde 403, y sin token, 401;
     - criterio 14: el 404 de las consultas por id.
 - Verificar: `./mvnw -Dtest='DepartmentControllerTest,CategoryControllerTest,CatalogQueryIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Administración de departamentos
 
