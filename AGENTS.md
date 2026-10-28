@@ -76,7 +76,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 
   Cada respuesta lleva la cabecera `X-Request-ID`, y cada línea de log, su identificador.
 - **Autenticación (ADR-0001, spec `identity/003`):** implantada. `POST /api/v1/auth/register` (siempre ciudadano) y `POST /api/v1/auth/login` (JWT de 1 h). `CurrentUserService.currentUserId()` lee el token de la cabecera `Authorization: Bearer`; sin token, o con uno no válido, responde 401. `currentUserRoles()` devuelve los roles del token. En tus tests, simula `CurrentUserService` con `@MockitoBean`. Comprobar el rol de cada endpoint (403) llega con el issue #42.
-- **Catálogo (`identity.CatalogService`):** `departmentOf(categoryId)` y `departmentExists(departmentId)` son, por ahora, solo firmas: la implementación provisional no conoce ningún departamento (deuda D-I1, `docs/specs/identity/deuda-tecnica.md`). Simúlala en tus tests hasta los issues #22 y #43.
+- **Catálogo (`identity.CatalogService`, spec `identity/004`):** las categorías son reales. `categoryExists(categoryId)` las comprueba y `GET /api/v1/categories` las lista, sin token. `departmentOf(categoryId)` y `departmentExists(departmentId)` siguen siendo solo firmas hasta el issue #43: no hay ningún departamento (deuda D-I1, `docs/specs/identity/deuda-tecnica.md`). Simula `CatalogService` en tus tests.
 - **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
 - **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
 - Ningún bloque reorganiza código ajeno.
