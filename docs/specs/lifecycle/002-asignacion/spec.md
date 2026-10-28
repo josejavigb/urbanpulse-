@@ -54,7 +54,7 @@ Esta spec añade al módulo `lifecycle`:
    Es el único sitio donde `lifecycle` mira el estado de la incidencia. El orden de errores de la decisión 8 se mantiene.
 10. **`lifecycle` no expone ninguna cola de trabajo.** El listado del personal filtrado por estado es RF07 (`docs/rf.md`) y lo ofrece `search` (P4); P2 ha confirmado que no lo hará en `incidents`. La cola del técnico son las incidencias en `ASSIGNED`: todas están sin técnico, porque el técnico se guarda en `:start`, que pasa a `IN_PROGRESS`. La del operador, las `REPORTED` (por validar) y las `VALIDATED` (por asignar). Hasta que exista ese listado, el personal llega a la incidencia por su id.
 11. **Historial de asignaciones.** `GET /api/v1/incidents/{id}/assignments` sigue la misma estructura que el historial de cambios de estado de la spec 001: del más reciente al más antiguo, paginado por cursor. Lo ven `OPERATOR`, `TECHNICIAN` y `ADMIN`; el `CITIZEN` recibe 403, porque la asignación es información interna del personal. La incidencia se comprueba con `IncidentService.findById` (404 si no existe).
-12. **Un método para `search`.** `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, en el paquete raíz de `lifecycle` y sin endpoint, devuelve los ids de las incidencias cuya asignación activa (`ended_at` nulo) es de ese departamento. Es lo que necesita el filtro por departamento de RF07. Devuelve la lista sin paginar, suficiente para la v1. Exige que `AGENTS.md` permita P4 → P3 (hoy solo P4 → P2): es una propuesta pendiente de que el equipo la acepte, y esta spec no cambia `AGENTS.md`.
+12. **Un método para `search`.** `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, en el paquete raíz de `lifecycle` y sin endpoint, devuelve los ids de las incidencias cuya asignación activa (`ended_at` nulo) es de ese departamento. Es lo que necesita el filtro por departamento de RF07. Devuelve la lista sin paginar, suficiente para la v1 (deuda D-L8). Exige que `AGENTS.md` permita P4 → P3 (hoy solo P4 → P2): es una propuesta pendiente de que el equipo la acepte, y esta spec no cambia `AGENTS.md`.
 13. **Concurrencia en la reasignación.** La reasignación (`ASSIGNED → ASSIGNED`) no pasa por `IncidentService.changeStatus`, así que no toma el bloqueo de fila que P2 añade ahí (D-02 de `incidents`). Para que una reasignación no coincida con un `:start` y deje la incidencia en `IN_PROGRESS` con una asignación nueva sin técnico, `lifecycle` usará en ese camino una lectura con bloqueo que se pedirá a P2 (por ejemplo, `IncidentService.findByIdForUpdate`). Ver "Impacto en otros módulos".
 
 Notas para el plan:
@@ -168,7 +168,7 @@ Tabla nueva `assignments`, en una migración nueva de `lifecycle`, `V<yyyyMMddHH
 
 ## Deuda
 
-Sin entradas nuevas. Siguen vigentes, en `docs/specs/lifecycle/deuda-tecnica.md`: D-L4 (sin equipos), D-L5 (técnicos sin departamento) y D-L7 (sin reasignar en `IN_PROGRESS`).
+Nueva, en `docs/specs/lifecycle/deuda-tecnica.md`: D-L8 (`incidentIdsAssignedTo` sin paginar, decisión 12). Siguen vigentes: D-L4 (sin equipos), D-L5 (técnicos sin departamento) y D-L7 (sin reasignar en `IN_PROGRESS`).
 
 ## Supuestos
 
