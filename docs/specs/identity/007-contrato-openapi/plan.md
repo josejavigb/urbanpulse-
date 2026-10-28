@@ -66,7 +66,7 @@ Ficheros:
   - `OpenApiContractTest`, con la instantánea recién generada, pasa (criterio 1 de punta a punta).
   - Comprobación manual del criterio 2 de punta a punta: cambiar a mano una línea de `openapi.json`, ver que el test falla y deshacer el cambio. También se comprueba que surefire pasa `-DupdateSnapshot` al test y que regenerar dos veces seguidas no deja diff en git.
 - Verificar: `./mvnw -Dtest='OpenApiSnapshotTest,OpenApiContractTest' test`, `git diff --exit-code docs/api/openapi.json` tras regenerar otra vez, y `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Guía y documentación
 
@@ -113,4 +113,7 @@ Ficheros:
 ## Riesgos y notas
 
 - Desde que se fusione, todos los PR que cambien la API tocan `openapi.json`. Se avisa por el grupo con el comando para regenerar.
+- Cambios durante el build:
+  - `OpenApiSnapshot.verify` compara con JSONAssert (`STRICT`, de `spring-boot-starter-test`) en lugar de con el diff de texto de AssertJ. Compara igual por contenido, y su mensaje dice la ruta JSON de cada diferencia (`info.version`, `paths./api/v1/...`), que en un fichero de 29 KB se lee mejor que dos textos enteros.
+  - Comprobado en el paso 2: sin instantánea falla; surefire pasa `-DupdateSnapshot`; tres regeneraciones, una de ellas tras `clean`, dan el mismo fichero byte a byte; y un cambio a mano en `openapi.json` hace fallar el test.
 - Los PR abiertos de otros bloques que añaden endpoints (por ejemplo, los de urbancontext) fallarán en el CI hasta regenerar. Es lo esperado: se arregla con un comando.
