@@ -35,7 +35,7 @@ Ficheros:
   - `actorId`, `resourceId` y `detail` pueden ser `null`;
   - `of` da un `eventId` distinto cada vez.
 - Verificar: `./mvnw -Dtest=AuditableActionTest test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. La tabla `audit_logs`, solo para añadir
 
