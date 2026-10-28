@@ -110,7 +110,7 @@ Reglas de módulos (ADR-0003):
 - **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Define bien las entidades (nombres, nulos, longitudes).
 - **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
-- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
+- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Cada acción protegida exige su rol en el servicio con `CurrentUserService.requireAnyRole(...)` (spec `identity/005`). Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
 
 ## Tests (ADR-0011)
