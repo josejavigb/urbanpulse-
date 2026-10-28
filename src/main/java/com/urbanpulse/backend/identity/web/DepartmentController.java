@@ -2,6 +2,8 @@ package com.urbanpulse.backend.identity.web;
 
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
 import com.urbanpulse.backend.identity.catalog.DepartmentQueryService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,11 +32,15 @@ class DepartmentController {
     }
 
     // Público y sin paginar, como las categorías. includeInactive=true solo para ADMIN (spec identity/006)
+    @SecurityRequirements
     @GetMapping
-    List<DepartmentResponse> list(@RequestParam(defaultValue = "false") boolean includeInactive) {
+    List<DepartmentResponse> list(
+            @Parameter(description = "true: también los inactivos. Solo para ADMIN, con su token")
+            @RequestParam(defaultValue = "false") boolean includeInactive) {
         return departments.findAll(includeInactive).stream().map(DepartmentResponse::from).toList();
     }
 
+    @SecurityRequirements
     @GetMapping("/{id}")
     DepartmentResponse get(@PathVariable Long id) {
         return DepartmentResponse.from(departments.findById(id));
