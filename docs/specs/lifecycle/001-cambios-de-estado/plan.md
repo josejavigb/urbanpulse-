@@ -124,7 +124,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - `StatusChangeResponse.java`: el record de la spec.
   - `StatusChangeService.java`: una operación por acción más `history(incidentId, pageSize, pageToken)`. Todas empiezan con `requireAnyRole` (decisión 2) y son `@Transactional`; el historial, `readOnly`.
 - **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Controlador (primero el test)
 - **Test:** `lifecycle/web/IncidentLifecycleControllerTest`, con `@WebMvcTest` y `@MockitoBean StatusChangeService`:
