@@ -271,7 +271,7 @@ Va en un solo paso porque con las dos implementaciones de `CurrentUserService` l
   - El esquema `bearer` también se acepta en minúsculas (RFC 7235).
 - Comprobación manual del paso 6, con la aplicación real y un PostgreSQL desechable:
   - con `dev` se aplican los usuarios de ejemplo;
-  - sin `dev` arranca, salvo cuando ya existe una migración posterior a la de los usuarios de ejemplo: entonces Flyway falla con `Detected applied migration not resolved locally`. Está documentado en `docs/deployment.md`, sin relajar la validación;
+  - sin `dev` arranca, salvo cuando ya existe una migración posterior a la de los usuarios de ejemplo: entonces Flyway falla con `Detected applied migration not resolved locally`. Se documentó en `docs/deployment.md`, sin relajar la validación. **Resuelto después:** tras la revisión del PR #65, los usuarios de ejemplo pasan a ser el callback `db/seed/afterMigrate.sql`, que no queda en el historial de Flyway;
   - sin `JWT_SECRET` no arranca;
   - el inicio de sesión del operador de ejemplo y `/users/me` funcionan con `curl`.
 - Fuera de alcance, anotado para el issue #42: el token se valida al llamar a `currentUserId()`, así que una petición sin token con un cuerpo no válido recibe 422 antes que 401, y un usuario borrado conserva el acceso hasta que caduca su token.

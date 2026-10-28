@@ -29,12 +29,12 @@ REPORTED ──▶ VALIDATED ──▶ ASSIGNED ──▶ IN_PROGRESS ──▶ 
 
 Transiciones que define el enunciado: REPORTED→VALIDATED, REPORTED→REJECTED, VALIDATED→ASSIGNED, ASSIGNED→IN_PROGRESS, IN_PROGRESS→RESOLVED, RESOLVED→CLOSED, RESOLVED→REOPENED.
 
-**Huecos que debe cerrar P3 en su spec** (y no dejar a criterio de la IA):
+**Decisiones de P3 sobre el ciclo de vida** (spec [`lifecycle/001`](../../docs/specs/lifecycle/001-cambios-de-estado/spec.md), "Decisiones de diseño"; no se vuelven a decidir):
 
-1. REOPENED no tiene salida en el diagrama. Lo razonable es REOPENED→ASSIGNED.
-2. RF09 permite "solicitar información", pero no existe un estado para ello. Hay que decidir entre una marca sobre REPORTED o un estado nuevo.
-3. ¿Se puede rechazar una incidencia ya validada si resulta ser duplicada? Ojo: `docs/rf.md` dice que REJECTED sale "tras REPORTED o VALIDATED", pero el diagrama del enunciado solo dibuja REPORTED→REJECTED. Hay que decidirlo y unificar ambos documentos.
-4. CLOSED "por plazo" implica una tarea programada.
+1. REOPENED→ASSIGNED: se reasigna sin volver a validar.
+2. "Solicitar información" no es un estado: es un `StatusChange` de `REPORTED` a `REPORTED`, con motivo.
+3. Se puede rechazar tras VALIDATED (VALIDATED→REJECTED), como dice `docs/rf.md`.
+4. El cierre por plazo va en su propia spec (`lifecycle/006`). El operador también cierra a mano (`:close`).
 
 Toda transición no listada devuelve **409** con `code: INVALID_STATUS_TRANSITION`.
 

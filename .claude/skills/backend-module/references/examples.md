@@ -10,21 +10,29 @@ Esqueletos para copiar la **forma**, no el contenido. Las rutas de fichero usan 
 @RequestMapping("/api/v1/incidents")
 class IncidentLifecycleController {
 
-    private final LifecycleService lifecycle;
+    private final StatusChangeService statusChanges;
 
-    IncidentLifecycleController(LifecycleService lifecycle) {
-        this.lifecycle = lifecycle;
+    IncidentLifecycleController(StatusChangeService statusChanges) {
+        this.statusChanges = statusChanges;
     }
 
+    // Con motivo obligatorio, como todas las acciones de RF09 (spec lifecycle/001). Rol: OPERATOR.
     @PostMapping("/{id}:validate")
-    @PreAuthorize("hasRole('OPERATOR')")   // [si ADR-0007]; con ADR-0001, control de rol con el JWT manual
-    StatusChangeResponse validate(@PathVariable Long id, @Valid @RequestBody ValidateIncidentRequest body) {
-        return lifecycle.validate(id, body.reason());
+    IncidentResponse validate(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest body) {
+        return statusChanges.validate(id, body.reason());
+    }
+
+    // Con motivo obligatorio: sin motivo, 422 VALIDATION_ERROR. Rol: OPERATOR.
+    @PostMapping("/{id}:reject")
+    IncidentResponse reject(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest body) {
+        return statusChanges.reject(id, body.reason());
     }
 }
 
-record ValidateIncidentRequest(@NotBlank @Size(max = 500) String reason) {}
+record StatusChangeRequest(@NotBlank @Size(max = 2000) String reason) {}
 ```
+
+La forma sale de la spec `lifecycle/001`: `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba con la fachada de `identity` (#42); `@PreAuthorize` solo si se acepta ADR-0007.
 
 Comprueba con un test web que `POST /api/v1/incidents/7:validate` llega a este método (ADR-0008, consecuencias).
 
