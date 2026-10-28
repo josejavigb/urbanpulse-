@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # no implementa un RF: verifica el contrato de la API de todos (ADR-0008)
 autor: Ignacio

@@ -42,7 +42,8 @@ com.urbanpulse.backend.<modulo>/        identity | incidents | lifecycle | searc
 - [ ] Ruta, método y códigos según la spec y el ADR-0008 (`/api/v1/...`, `201` + `Location` al crear)
 - [ ] DTO `record` de petición y respuesta, con Bean Validation
 - [ ] Control de rol
+- [ ] Si es público (no pide token), `@SecurityRequirements` en el método del controlador. Sin nada, el contrato lo declara protegido con `bearerAuth` (spec `identity/007`)
 - [ ] Test web: éxito, 422/400, 401, 403 y 404/409 si aplica (skill `testing`)
-- [ ] Instantánea OpenAPI regenerada
+- [ ] Instantánea OpenAPI regenerada: `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`, y `docs/api/openapi.json` en el PR
 
 Ejemplos de código: [references/examples.md](references/examples.md)

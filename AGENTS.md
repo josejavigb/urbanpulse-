@@ -19,7 +19,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 - `frontend/`: cliente web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-0012).
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
-- `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). Aún no existe: la crea el primer `OpenApiContractTest`.
+- `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). La verifica `OpenApiContractTest`; cómo regenerarla y resolver conflictos, en `docs/api/README.md`.
 - `.agents/`: contexto bajo demanda y skills para IA. Las humanas y los humanos empiezan por `.agents/README.md`.
 
 ## Comandos
@@ -83,7 +83,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 
   `GET /api/v1/categories` y `GET /api/v1/departments` los listan sin token. Crearlos, editarlos y darlos de baja (baja lógica) es solo para `ADMIN`. Simula `CatalogService` en tus tests.
 - **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
-- **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
+- **Contrato OpenAPI (ADR-0008, spec `identity/007`):** implantado. `OpenApiContractTest` compara `/v3/api-docs` con `docs/api/openapi.json` y falla si no coinciden. Si tu PR cambia la API, regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y sube el fichero. Todos los endpoints piden el token en el contrato salvo los marcados con `@SecurityRequirements`.
 - Ningún bloque reorganiza código ajeno.
 
 ## Bloques y propiedad
@@ -125,7 +125,7 @@ Cuando una spec toma una decisión a conciencia que puede dar problemas más ade
 ## Tests (ADR-0011)
 
 - Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers (`postgres:16`, sin H2; ADR-0005).
-- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003), que ya se ejecuta en el CI. Contrato de la API → `OpenApiContractTest` (ADR-0008), pendiente en #39. Testcontainers ya está disponible (`TestcontainersConfiguration`).
+- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003), que ya se ejecuta en el CI. Contrato de la API → `OpenApiContractTest` (ADR-0008), que ya se ejecuta en el CI. Testcontainers ya está disponible (`TestcontainersConfiguration`).
 - Frontend: Vitest + Testing Library, con la API simulada con MSW y la geolocalización simulada (ADR-0012). Los E2E no son obligatorios.
 - **Nunca** borres, desactives (`@Disabled`) ni debilites un test para que pase. Si crees que el test está mal, explícalo y pregunta.
 - No digas "funciona" sin haber ejecutado los tests. Muestra la salida como evidencia.
