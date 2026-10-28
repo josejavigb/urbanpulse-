@@ -2,6 +2,8 @@ package com.urbanpulse.backend.identity.web;
 
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
 import com.urbanpulse.backend.identity.catalog.CategoryQueryService;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,11 +33,15 @@ class CategoryController {
 
     // Público, sin token, y sin paginar: es un catálogo pequeño que el frontend quiere entero (spec identity/004).
     // includeInactive=true solo para ADMIN (spec identity/006)
+    @SecurityRequirements
     @GetMapping
-    List<CategoryResponse> list(@RequestParam(defaultValue = "false") boolean includeInactive) {
+    List<CategoryResponse> list(
+            @Parameter(description = "true: también los inactivos. Solo para ADMIN, con su token")
+            @RequestParam(defaultValue = "false") boolean includeInactive) {
         return categories.findAll(includeInactive).stream().map(CategoryResponse::from).toList();
     }
 
+    @SecurityRequirements
     @GetMapping("/{id}")
     CategoryResponse get(@PathVariable Long id) {
         return CategoryResponse.from(categories.findById(id));

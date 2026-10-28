@@ -34,6 +34,9 @@ logging:
     level: "%5p [%X{requestId:-}]" # cada linea de log lleva el X-Request-ID de su peticion (spec identity/002)
 
 springdoc:
+  # Claves ordenadas: la salida no depende del orden en que springdoc encuentra las clases, y la instantanea
+  # docs/api/openapi.json no cambia sin motivo (spec identity/007)
+  writer-with-order-by-keys: true
   swagger-ui:
     path: /swagger-ui.html
 

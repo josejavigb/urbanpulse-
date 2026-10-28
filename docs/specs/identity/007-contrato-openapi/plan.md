@@ -44,7 +44,7 @@ Ficheros:
     - sin `security` propia (así se aplica la global) en `GET /api/v1/users/me`, `POST /api/v1/incidents` y `POST /api/v1/categories`.
   - Criterio 6: lo sigue cubriendo `OpenApiDocsIntegrationTest`.
 - Verificar: `./mvnw -Dtest='OpenApiDescriptionIntegrationTest,OpenApiDocsIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. La instantánea: comparar, regenerar y fallar sin ella
 
