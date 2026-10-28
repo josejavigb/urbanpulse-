@@ -22,7 +22,7 @@ Ficheros:
 
 - Comprobar que la rama tiene el PR #94 y ejecutar la suite desde cero: hace falta `clean`, porque `target/` puede tener ficheros de recursos viejos.
 - Verificar: `./mvnw -B clean verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Descripción de la API y endpoints públicos
 
