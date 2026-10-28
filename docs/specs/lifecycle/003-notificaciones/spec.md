@@ -1,0 +1,90 @@
+---
+estado: borrador        # borrador | aprobada | implementada
+modulo: lifecycle
+rf: [RF14]
+autor: Jose Javier
+fecha: 2026-10-27
+---
+
+# 003 · Notificaciones en la app
+
+## Objetivo
+
+Avisar dentro de la app de los cambios relevantes de una incidencia (RF14) sin que la acción que los provoca tenga que esperar: al ciudadano cuando su incidencia cambia de estado o le piden información, y al operador cuando el ciudadano responde a lo que le pidió.
+
+## Alcance
+
+- Incluye:
+  - La entidad `Notification` y la tabla `notifications`.
+  - Avisar al ciudadano que reportó la incidencia de cada cambio real de estado (`IncidentStatusChanged`, spec 001), salvo de los que hace él mismo.
+  - Un evento nuevo, `InformationRequested`, que `lifecycle` publica al solicitar información, y el aviso al ciudadano con el motivo.
+  - Un evento nuevo, `CommentAdded`, que `incidents` publica al añadir un comentario, y el aviso al operador que solicitó la información. Cierra la deuda D-21 de `incidents`.
+  - Listar mis notificaciones y marcar una como leída.
+- Fuera de alcance:
+  - Correo, push u otros canales: en la v1 solo hay notificaciones dentro de la app (`.agents/context/domain.md`).
+  - Avisos de cambios de prioridad (#58): son internos del personal.
+  - Preferencias de notificación por usuario y borrar notificaciones.
+  - Avisos en tiempo real (WebSocket): tecnología nueva sin ADR. El frontend consulta el listado.
+
+## Decisiones de diseño
+
+1. **"Solicitar información" avisa con su propio evento.** No publica `IncidentStatusChanged` porque el estado no cambia (spec 001, criterio 5). Publicar ese evento sin cambio de estado confundiría a quien lo escucha (por ejemplo, la asignación de #30).
+2. **No se avisa a quien hace el cambio.** Si el ciudadano reabre su propia incidencia, no recibe un aviso de lo que acaba de hacer.
+3. **La respuesta del ciudadano solo avisa si había una solicitud pendiente.** Se considera pendiente cuando el último `StatusChange` de la incidencia **anterior al comentario** (`CommentAdded.createdAt`) es una solicitud de información (`REPORTED → REPORTED`). Se mira el instante del comentario y no el de cuando se ejecuta el listener, que es asíncrono: si el operador cambia el estado entre medias, el aviso no se pierde. Se avisa al operador que la hizo (su `actorId`), y **cada comentario avisa mientras la solicitud siga pendiente**. Un comentario sin solicitud pendiente no avisa a nadie.
+4. **El mensaje se guarda ya redactado**, con una plantilla fija en español. El frontend solo lo muestra.
+5. **La infraestructura de eventos es la de ADR-0004**, que activa la cadena de PR de P5: `@EnableAsync` con la #77 y el registro JDBC de publicaciones con la #82. Esta spec no la activa por su cuenta.
+6. **Los listeners son idempotentes.** Con el registro de la #82, cada evento se entrega al menos una vez: si un listener falla, la publicación queda pendiente y se reenvía en el siguiente arranque. Un reenvío no puede duplicar la notificación. Cómo se consigue lo fija el plan.
+
+## Criterios de aceptación
+
+1. Dado un cambio real de estado hecho por un operador o un técnico, cuando se publica `IncidentStatusChanged`, entonces se crea una `Notification` para el ciudadano que reportó la incidencia, con el título de la incidencia y el estado nuevo, y la petición que cambió el estado no espera a que se cree.
+2. Dado que el ciudadano reabre su propia incidencia, cuando se publica `IncidentStatusChanged`, entonces no se crea ninguna notificación para él.
+3. Dado que un operador solicita información sobre una incidencia, cuando se guarda la solicitud, entonces se publica `InformationRequested` y se crea una `Notification` para el ciudadano que la reportó, con el motivo.
+4. Dado una incidencia cuyo último `StatusChange` anterior al comentario es una solicitud de información, cuando su dueño añade un comentario, entonces se crea una `Notification` para el operador que la solicitó, una por cada comentario mientras siga pendiente. Si ese `StatusChange` no es una solicitud de información, no se crea ninguna.
+5. Dado que crear la notificación falla, cuando ocurre, entonces el cambio de estado o el comentario ya confirmados no se revierten, y la publicación queda pendiente y se reenvía en el siguiente arranque (registro de publicaciones, ADR-0004). Al reenviarse, no se duplica la notificación.
+6. Dado un usuario autenticado, cuando consulta `GET /api/v1/notifications`, entonces recibe solo las suyas, de la más reciente a la más antigua, paginadas por cursor.
+7. Dado una notificación suya, cuando la marca como leída, entonces queda con `read = true`. Si ya lo estaba, responde igual (es idempotente). Si no existe o es de otra persona, responde 404.
+
+## Contrato (ADR-0008)
+
+| Método | Ruta | Rol | Petición | Respuesta | Errores |
+|---|---|---|---|---|---|
+| GET | `/api/v1/notifications?pageSize=&pageToken=` | Cualquier usuario autenticado (solo las suyas) | — | 200 `CursorPage<NotificationResponse>` | 401, 400 `INVALID_PAGE_TOKEN`, 422 `VALIDATION_ERROR` |
+| POST | `/api/v1/notifications/{id}:read` | Cualquier usuario autenticado (solo las suyas) | — | 200 `NotificationResponse` | 401, 404 `NOTIFICATION_NOT_FOUND` |
+
+`pageSize` de 1 a 100, 20 por defecto, como el resto de listados.
+
+```java
+record NotificationResponse(Long id, Long incidentId, String message, boolean read, Instant createdAt) {}
+```
+
+## Eventos (ADR-0004)
+
+- Publica:
+  - `lifecycle.InformationRequested(Long incidentId, Long actorId, String reason, Instant occurredAt)`, desde la acción de solicitar información de la spec 001.
+- Consume, con `@ApplicationModuleListener` (asíncrono y después del commit):
+  - `lifecycle.IncidentStatusChanged` (spec 001).
+  - `lifecycle.InformationRequested`.
+  - `incidents.CommentAdded(Long incidentId, Long commentId, Long authorId, Instant createdAt)`, nuevo en `incidents`.
+
+## Datos (ADR-0005)
+
+Tabla nueva `notifications`: `id`, `recipient_id` e `incident_id` (sin FK: entre módulos se referencia por id, ADR-0003), `message` (el texto ya redactado, con espacio para el título y el motivo; la longitud exacta se fija en el plan), `read` (boolean, `false` por defecto) y `created_at`. Índice `(recipient_id, created_at desc, id desc)` para el listado.
+
+## Impacto en otros módulos
+
+- **P2 (incidents):** se añade el record `CommentAdded` en el paquete raíz y su publicación en `CommentService.add`. Lo hace P3, declarado en el plan, y Fernando lo revisa y lo aprueba en el PR. Cierra la D-21 de `incidents`. Los listeners leen el título y el `reporterId` con `IncidentService.findById`, porque fuera de una petición no hay usuario actual.
+- **P1 (identity):** `currentUserId()` para "mis notificaciones" y para marcar como leída. Los listeners no lo usan: lanzaría 401 fuera de una petición (spec `identity/003`).
+- **P5 (urbancontext):** la infraestructura de eventos de su cadena de PR: `@EnableAsync` con la #77 y el registro JDBC con la #82. Si no está fusionada cuando se construya esta spec, se coordina con P5 en vez de activarla dos veces.
+- **lifecycle (spec 001, #27):** la acción de solicitar información publica `InformationRequested`. Se añade en el PR de esta spec.
+
+## Supuestos
+
+- `[CONFIRMADO]` En la v1 solo hay notificaciones dentro de la app (`.agents/context/domain.md`).
+- `[INFERIDO]` El "estado de entrega" de `Notification` del enunciado es, dentro de la app, leída o no leída.
+- `[INFERIDO]` Hoy solo el dueño de la incidencia puede comentar (D-18 de `incidents`), así que el autor de un `CommentAdded` es el ciudadano. Si más adelante comenta el personal, el criterio 4 solo se aplica a los comentarios del dueño.
+- `[INFERIDO]` La cadena de PR de P5 (`@EnableAsync` en la #77 y el registro JDBC en la #82) estará en `develop` cuando se construya esta spec.
+
+## Preguntas abiertas
+
+Ninguna.

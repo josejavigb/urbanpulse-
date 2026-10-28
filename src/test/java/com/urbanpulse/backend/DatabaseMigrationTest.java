@@ -1,5 +1,6 @@
 package com.urbanpulse.backend;
 
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import org.flywaydb.core.Flyway;
@@ -70,6 +71,19 @@ class DatabaseMigrationTest {
         // then
         assertThat(definition).contains(
                 Arrays.stream(LocationSource.values()).map(source -> "'" + source.name() + "'").toList());
+    }
+
+    @Test
+    void roleCheckConstraint_afterMigrations_allowsEveryRole() {
+        // igual que con status: validate no mira las CHECK, así que se comprueba aquí (spec identity/003)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'users_role_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                Arrays.stream(Role.values()).map(role -> "'" + role.name() + "'").toList());
     }
 
     @Test
