@@ -88,7 +88,7 @@ Ficheros:
     - criterio 11: 401 sin token, 403 como `OPERATOR` y 200 como `ADMIN`.
   - `OpenApiContractTest` con la instantánea regenerada.
 - Verificar: `./mvnw -Dtest='AuditLogControllerTest,AuditLogQueryIntegrationTest,OpenApiContractTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Los catálogos registran sus cambios
 
