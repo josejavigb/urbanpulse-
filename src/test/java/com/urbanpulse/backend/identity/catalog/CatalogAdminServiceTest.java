@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -22,14 +23,18 @@ import com.urbanpulse.backend.identity.domain.Category;
 import com.urbanpulse.backend.identity.domain.CategoryRepository;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.shared.AuditableAction;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.AdditionalAnswers;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 @ExtendWith(MockitoExtension.class)
 class CatalogAdminServiceTest {
@@ -43,11 +48,14 @@ class CatalogAdminServiceTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private ApplicationEventPublisher events;
+
     private CatalogAdminService service;
 
     @BeforeEach
     void setUp() {
-        service = new CatalogAdminService(departmentRepository, categoryRepository, currentUserService);
+        service = new CatalogAdminService(departmentRepository, categoryRepository, currentUserService, events);
     }
 
     @Test
@@ -283,5 +291,190 @@ class CatalogAdminServiceTest {
         // when / then
         assertThat(service.activateDepartment(4L).isActive()).isTrue();
         verify(currentUserService).requireAnyRole(Role.ADMIN);
+    }
+
+    // --- Registro de auditoría (spec identity/008, criterios 6 y 7)
+
+    @Test
+    void createDepartment_publishesCreatedWithAdminAsActor() {
+        // given
+        when(currentUserService.currentUserId()).thenReturn(1L);
+        when(departmentRepository.saveAndFlush(any(Department.class)))
+                .then(invocation -> withId(invocation.getArgument(0), 9L));
+
+        // when
+        service.createDepartment(" Cementerios ");
+
+        // then
+        AuditableAction event = published();
+        assertThat(event.actorId()).isEqualTo(1L);
+        assertThat(event.action()).isEqualTo("DEPARTMENT_CREATED");
+        assertThat(event.resourceType()).isEqualTo("DEPARTMENT");
+        assertThat(event.resourceId()).isEqualTo(9L);
+        assertThat(event.detail()).isEqualTo("Nombre: 'Cementerios'");
+    }
+
+    @Test
+    void updateDepartment_withNewName_publishesOldAndNewName() {
+        // given
+        when(currentUserService.currentUserId()).thenReturn(1L);
+        Department department = withId(Department.create("Movilidad"), 4L);
+        when(departmentRepository.findById(4L)).thenReturn(Optional.of(department));
+        when(departmentRepository.saveAndFlush(department)).thenReturn(department);
+
+        // when
+        service.updateDepartment(4L, "Tráfico");
+
+        // then
+        AuditableAction event = published();
+        assertThat(event.action()).isEqualTo("DEPARTMENT_UPDATED");
+        assertThat(event.resourceId()).isEqualTo(4L);
+        assertThat(event.detail()).isEqualTo("Nombre: 'Movilidad' → 'Tráfico'");
+    }
+
+    @Test
+    void updateDepartment_withSameNameOrNoName_publishesNothing() {
+        // given
+        Department department = withId(Department.create("Movilidad"), 4L);
+        when(departmentRepository.findById(4L)).thenReturn(Optional.of(department));
+        when(departmentRepository.saveAndFlush(department)).thenReturn(department);
+
+        // when: criterio 7
+        service.updateDepartment(4L, " Movilidad ");
+        service.updateDepartment(4L, null);
+
+        // then
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void deactivateAndActivateDepartment_publishOnlyWhenTheyChangeSomething() {
+        // given
+        when(currentUserService.currentUserId()).thenReturn(1L);
+        Department department = withId(Department.create("Movilidad"), 4L);
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(department));
+        when(departmentRepository.findById(4L)).thenReturn(Optional.of(department));
+
+        // when: dos bajas y dos reactivaciones seguidas
+        service.deactivateDepartment(4L);
+        service.deactivateDepartment(4L);
+        service.activateDepartment(4L);
+        service.activateDepartment(4L);
+
+        // then: criterios 6 y 7, una de cada
+        ArgumentCaptor<AuditableAction> captor = ArgumentCaptor.forClass(AuditableAction.class);
+        verify(events, times(2)).publishEvent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(AuditableAction::action)
+                .containsExactly("DEPARTMENT_DEACTIVATED", "DEPARTMENT_ACTIVATED");
+        assertThat(captor.getAllValues()).extracting(AuditableAction::detail)
+                .containsOnly("Nombre: 'Movilidad'");
+    }
+
+    @Test
+    void failedDepartmentActions_publishNothing() {
+        // given
+        when(departmentRepository.saveAndFlush(any(Department.class))).thenThrow(new DataIntegrityViolationException(
+                "duplicate key value violates unique constraint \"departments_name_key\""));
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(withId(Department.create("A"), 4L)));
+        when(categoryRepository.existsByDepartmentIdAndActiveTrue(4L)).thenReturn(true);
+
+        // when / then: criterio 7, un 409 por nombre y un 409 por categorías activas
+        assertThatThrownBy(() -> service.createDepartment("movilidad"))
+                .isInstanceOf(DepartmentNameTakenException.class);
+        assertThatThrownBy(() -> service.deactivateDepartment(4L)).isInstanceOf(DepartmentInUseException.class);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void createCategory_publishesNameAndDepartment() {
+        // given
+        when(currentUserService.currentUserId()).thenReturn(1L);
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(Department.create("Movilidad")));
+        when(categoryRepository.saveAndFlush(any(Category.class)))
+                .then(invocation -> withId(invocation.getArgument(0), 12L));
+
+        // when
+        service.createCategory("Fuentes", 4L);
+
+        // then
+        AuditableAction event = published();
+        assertThat(event.action()).isEqualTo("CATEGORY_CREATED");
+        assertThat(event.resourceType()).isEqualTo("CATEGORY");
+        assertThat(event.resourceId()).isEqualTo(12L);
+        assertThat(event.detail()).isEqualTo("Nombre: 'Fuentes'. Departamento: 4");
+    }
+
+    @Test
+    void updateCategory_withNewNameAndDepartment_publishesBothChanges() {
+        // given
+        when(currentUserService.currentUserId()).thenReturn(1L);
+        Category category = withId(Category.create("Fuentes", 4L), 12L);
+        when(categoryRepository.findById(12L)).thenReturn(Optional.of(category));
+        when(departmentRepository.findForUpdateById(5L)).thenReturn(Optional.of(Department.create("Parques")));
+        when(categoryRepository.saveAndFlush(category)).thenReturn(category);
+
+        // when
+        service.updateCategory(12L, "Fuentes ornamentales", 5L);
+
+        // then: criterio 6, el valor anterior y el nuevo de cada campo
+        AuditableAction event = published();
+        assertThat(event.action()).isEqualTo("CATEGORY_UPDATED");
+        assertThat(event.detail()).isEqualTo("Nombre: 'Fuentes' → 'Fuentes ornamentales'. Departamento: 4 → 5");
+    }
+
+    @Test
+    void updateCategory_withSameValues_publishesNothing() {
+        // given
+        Category category = withId(Category.create("Fuentes", 4L), 12L);
+        when(categoryRepository.findById(12L)).thenReturn(Optional.of(category));
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(Department.create("Movilidad")));
+        when(categoryRepository.saveAndFlush(category)).thenReturn(category);
+
+        // when: criterio 7
+        service.updateCategory(12L, "Fuentes", 4L);
+
+        // then
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void deactivateAndActivateCategory_publishOnlyWhenTheyChangeSomething() {
+        // given
+        when(currentUserService.currentUserId()).thenReturn(1L);
+        Category category = withId(Category.create("Fuentes", 4L), 12L);
+        when(categoryRepository.findById(12L)).thenReturn(Optional.of(category));
+        when(departmentRepository.findForUpdateById(4L)).thenReturn(Optional.of(Department.create("Movilidad")));
+
+        // when
+        service.deactivateCategory(12L);
+        service.deactivateCategory(12L);
+        service.activateCategory(12L);
+        service.activateCategory(12L);
+
+        // then
+        ArgumentCaptor<AuditableAction> captor = ArgumentCaptor.forClass(AuditableAction.class);
+        verify(events, times(2)).publishEvent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(AuditableAction::action)
+                .containsExactly("CATEGORY_DEACTIVATED", "CATEGORY_ACTIVATED");
+    }
+
+    @Test
+    void failedCategoryActions_publishNothing() {
+        // given: departamento inexistente (422) y categoría inexistente (404)
+        // when / then: criterio 7
+        assertThatThrownBy(() -> service.createCategory("Fuentes", 99L)).isInstanceOf(InvalidDepartmentException.class);
+        assertThatThrownBy(() -> service.deactivateCategory(99L)).isInstanceOf(CategoryNotFoundException.class);
+        verifyNoInteractions(events);
+    }
+
+    private AuditableAction published() {
+        ArgumentCaptor<AuditableAction> captor = ArgumentCaptor.forClass(AuditableAction.class);
+        verify(events).publishEvent(captor.capture());
+        return captor.getValue();
+    }
+
+    private static <T> T withId(T entity, Long id) {
+        ReflectionTestUtils.setField(entity, "id", id);
+        return entity;
     }
 }

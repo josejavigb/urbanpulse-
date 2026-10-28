@@ -41,15 +41,23 @@ public class Department {
         return department;
     }
 
-    public void rename(String name) {
-        this.name = name.strip();
+    // Los cambios devuelven si cambian algo: lo que no cambia nada no se audita (spec identity/008)
+    public boolean rename(String name) {
+        String stripped = name.strip();
+        boolean changed = !stripped.equals(this.name);
+        this.name = stripped;
+        return changed;
     }
 
-    public void activate() {
+    public boolean activate() {
+        boolean changed = !active;
         this.active = true;
+        return changed;
     }
 
-    public void deactivate() {
+    public boolean deactivate() {
+        boolean changed = active;
         this.active = false;
+        return changed;
     }
 }

@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.not;
@@ -15,6 +16,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.auth.JwtTokenService;
 import com.urbanpulse.backend.identity.domain.User;
+import java.time.Duration;
 import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -343,6 +345,23 @@ class CatalogAdminIntegrationTest {
 
     private Long categoryId(String name) {
         return jdbc.queryForObject("SELECT id FROM categories WHERE name = ?", Long.class, name);
+    }
+
+    @Test
+    void updateDepartment_asAdmin_leavesAnAuditEntry() throws Exception {
+        // given
+        long id = createDepartment("Prueba auditada");
+
+        // when: spec identity/008, criterio 6, de punta a punta
+        mvc.perform(asAdmin(patch("/api/v1/departments/{id}", id)).content("{\"name\": \"Prueba auditada 2\"}"))
+                .andExpect(status().isOk());
+
+        // then: el listener es asíncrono. El actor es el id del token de ADMIN (7)
+        await().atMost(Duration.ofSeconds(10)).until(() -> jdbc.queryForObject("""
+                SELECT count(*) FROM audit_logs
+                WHERE action = 'DEPARTMENT_UPDATED' AND resource_type = 'DEPARTMENT' AND resource_id = ?
+                  AND actor_id = 7 AND detail = ?""",
+                Integer.class, id, "Nombre: 'Prueba auditada' → 'Prueba auditada 2'") == 1);
     }
 
     private long createDepartment(String name) throws Exception {

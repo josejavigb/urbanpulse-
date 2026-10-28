@@ -20,7 +20,8 @@ class AuditLogController {
         this.auditLog = auditLog;
     }
 
-    // Solo ADMIN (lo exige el servicio), de la más reciente a la más antigua y paginado por cursor (spec identity/008)
+    // Solo ADMIN (lo exige el servicio), de la más reciente a la más antigua y paginado por cursor
+    // (spec identity/008)
     @GetMapping
     CursorPage<AuditLogEntryResponse> find(@Valid @ModelAttribute @ParameterObject AuditLogQuery query) {
         CursorPage<AuditLog> page = auditLog.find(query.resourceType(),

@@ -105,7 +105,7 @@ Ficheros:
     - criterio 7: dar de baja algo ya inactivo, reactivar algo activo o un `PATCH` con los mismos valores no publican; un 409 o un 422 tampoco.
   - `CatalogAdminIntegrationTest`, de punta a punta: renombrar un departamento como `ADMIN` deja, con Awaitility, una entrada `DEPARTMENT_UPDATED` con el id del administrador como actor. Las entradas que crean sus tests se quedan: `audit_logs` no admite `DELETE`, y ningún test cuenta todas las entradas.
 - Verificar: `./mvnw -Dtest='CatalogAdminServiceTest,CatalogAdminIntegrationTest' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Guía y documentación
 
