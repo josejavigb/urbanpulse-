@@ -6,18 +6,10 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.time.Instant;
-import java.util.Optional;
-import java.util.UUID;
-
 /**
  * Los filtros de la consulta son opcionales y combinables: se montan como Specification (spec identity/008).
  */
 interface AuditLogRepository extends JpaRepository<AuditLog, Long>, JpaSpecificationExecutor<AuditLog> {
-
-    Optional<AuditLog> findByEventId(UUID eventId);
-
-    long countByEventId(UUID eventId);
 
     /**
      * Guarda la entrada si su evento no estaba ya: el mismo evento entregado dos veces deja una sola fila y no falla.

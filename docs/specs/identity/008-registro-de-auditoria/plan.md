@@ -131,7 +131,7 @@ Ficheros:
 - Preparar el texto del PR con `Closes #44` y notas finales breves (para José: puede publicar `AuditableAction` desde `lifecycle`).
 
   Ignacio lo revisa y lo abre desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
@@ -165,3 +165,12 @@ Ficheros:
   - Tests del criterio 7 que faltaban: un 401/403 no publica nada, y tampoco un 409 o un 422 en un `PATCH`.
   - La D-I2 recoge que `@EnableAsync` está en la configuración de `urbancontext`. La skill `backend-module` aclara que `identity` no escucha los eventos de dominio de otros módulos.
   - El paso 6 actualizó también, en `AGENTS.md` y en la skill, el estado de `@EnableAsync` (activo desde el PR #77) y del registro JDBC (PR #82): la guía decía que aún no estaban.
+- Cambios tras `/code-review`:
+  - El actor se lee una sola vez, al empezar cada acción (`requireAdmin()`): nada que dependa del token puede fallar después de guardar.
+  - El cursor añade `occurredAt <= cursor`, que no cambia el resultado pero deja usar el índice desde el cursor.
+  - Fuera los métodos del repositorio que solo usaban los tests (`findByEventId` y `countByEventId`). Los tests buscan con una `Specification`.
+  - `AuditableAction` y la guía avisan de que un evento publicado fuera de una transacción se descarta.
+  - El detalle de `updateCategory` se monta en orden, sin insertar en la posición 0.
+  - Se deja como está:
+    - **El 422 de validación antes del 401/403:** es lo que acepta la spec `identity/005` para toda la API.
+    - **Mover `@EnableAsync` fuera de `urbancontext`:** es configuración de P5 y queda en la D-I2.

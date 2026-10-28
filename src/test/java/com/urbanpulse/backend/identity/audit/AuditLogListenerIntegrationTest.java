@@ -7,6 +7,8 @@ import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.shared.AuditableAction;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,8 +51,8 @@ class AuditLogListenerIntegrationTest {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(event));
 
         // then
-        await().atMost(MAX_WAIT).until(() -> repository.findByEventId(event.eventId()).isPresent());
-        AuditLog entry = repository.findByEventId(event.eventId()).orElseThrow();
+        await().atMost(MAX_WAIT).until(() -> findByEventId(event.eventId()).isPresent());
+        AuditLog entry = findByEventId(event.eventId()).orElseThrow();
         assertThat(entry.getActorId()).isEqualTo(7L);
         assertThat(entry.getAction()).isEqualTo("DEPARTMENT_UPDATED");
         assertThat(entry.getResourceType()).isEqualTo("DEPARTMENT");
@@ -68,8 +70,8 @@ class AuditLogListenerIntegrationTest {
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(event));
 
         // then
-        await().atMost(MAX_WAIT).until(() -> repository.findByEventId(event.eventId()).isPresent());
-        AuditLog entry = repository.findByEventId(event.eventId()).orElseThrow();
+        await().atMost(MAX_WAIT).until(() -> findByEventId(event.eventId()).isPresent());
+        AuditLog entry = findByEventId(event.eventId()).orElseThrow();
         assertThat(entry.getActorId()).isNull();
         assertThat(entry.getResourceId()).isNull();
         assertThat(entry.getDetail()).isNull();
@@ -88,7 +90,7 @@ class AuditLogListenerIntegrationTest {
 
         // then: durante un rato no aparece
         await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3))
-                .until(() -> repository.findByEventId(event.eventId()).isEmpty());
+                .until(() -> findByEventId(event.eventId()).isEmpty());
     }
 
     @Test
@@ -104,7 +106,7 @@ class AuditLogListenerIntegrationTest {
         // then
         assertThat(first).isEqualTo(1);
         assertThat(second).isZero();
-        assertThat(repository.countByEventId(event.eventId())).isEqualTo(1);
+        assertThat(countByEventId(event.eventId())).isEqualTo(1);
     }
 
     @Test
@@ -117,8 +119,17 @@ class AuditLogListenerIntegrationTest {
         listener.on(event);
 
         // then: llamado a través del proxy, el listener también es asíncrono
-        await().atMost(MAX_WAIT).until(() -> repository.countByEventId(event.eventId()) == 1);
+        await().atMost(MAX_WAIT).until(() -> countByEventId(event.eventId()) == 1);
         await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2))
-                .until(() -> repository.countByEventId(event.eventId()) == 1);
+                .until(() -> countByEventId(event.eventId()) == 1);
+    }
+
+    // Por eventId, con el JpaSpecificationExecutor del repositorio: el código de producción no lo necesita
+    private Optional<AuditLog> findByEventId(UUID eventId) {
+        return repository.findOne((root, query, cb) -> cb.equal(root.get("eventId"), eventId));
+    }
+
+    private long countByEventId(UUID eventId) {
+        return repository.count((root, query, cb) -> cb.equal(root.get("eventId"), eventId));
     }
 }

@@ -57,9 +57,9 @@ public class CatalogAdminService {
      */
     @Transactional
     public Department createDepartment(String name) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Department created = saveDepartment(Department.create(name));
-        audit("DEPARTMENT_CREATED", DEPARTMENT, created.getId(), "Nombre: '" + created.getName() + "'");
+        audit(actorId, "DEPARTMENT_CREATED", DEPARTMENT, created.getId(), "Nombre: '" + created.getName() + "'");
         return created;
     }
 
@@ -68,13 +68,13 @@ public class CatalogAdminService {
      */
     @Transactional
     public Department updateDepartment(Long id, String name) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Department department = findDepartment(id);
         String oldName = department.getName();
         boolean renamed = name != null && department.rename(name);
         Department saved = saveDepartment(department);
         if (renamed) {
-            audit("DEPARTMENT_UPDATED", DEPARTMENT, id, "Nombre: '" + oldName + "' → '" + saved.getName() + "'");
+            audit(actorId, "DEPARTMENT_UPDATED", DEPARTMENT, id, "Nombre: '" + oldName + "' → '" + saved.getName() + "'");
         }
         return saved;
     }
@@ -86,14 +86,14 @@ public class CatalogAdminService {
      */
     @Transactional
     public Department deactivateDepartment(Long id) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Department department = departmentRepository.findForUpdateById(id)
                 .orElseThrow(DepartmentNotFoundException::new);
         if (categoryRepository.existsByDepartmentIdAndActiveTrue(id)) {
             throw new DepartmentInUseException();
         }
         if (department.deactivate()) {
-            audit("DEPARTMENT_DEACTIVATED", DEPARTMENT, id, "Nombre: '" + department.getName() + "'");
+            audit(actorId, "DEPARTMENT_DEACTIVATED", DEPARTMENT, id, "Nombre: '" + department.getName() + "'");
         }
         return department;
     }
@@ -103,10 +103,10 @@ public class CatalogAdminService {
      */
     @Transactional
     public Department activateDepartment(Long id) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Department department = findDepartment(id);
         if (department.activate()) {
-            audit("DEPARTMENT_ACTIVATED", DEPARTMENT, id, "Nombre: '" + department.getName() + "'");
+            audit(actorId, "DEPARTMENT_ACTIVATED", DEPARTMENT, id, "Nombre: '" + department.getName() + "'");
         }
         return department;
     }
@@ -116,10 +116,10 @@ public class CatalogAdminService {
      */
     @Transactional
     public Category createCategory(String name, Long departmentId) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         requireActiveDepartment(departmentId);
         Category created = saveCategory(Category.create(name, departmentId));
-        audit("CATEGORY_CREATED", CATEGORY, created.getId(),
+        audit(actorId, "CATEGORY_CREATED", CATEGORY, created.getId(),
                 "Nombre: '" + created.getName() + "'. Departamento: " + created.getDepartmentId());
         return created;
     }
@@ -129,23 +129,23 @@ public class CatalogAdminService {
      */
     @Transactional
     public Category updateCategory(Long id, String name, Long departmentId) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Category category = findCategory(id);
         String oldName = category.getName();
         Long oldDepartmentId = category.getDepartmentId();
-        List<String> changes = new ArrayList<>();
         if (departmentId != null) {
             requireActiveDepartment(departmentId);
-            if (category.moveTo(departmentId)) {
-                changes.add("Departamento: " + oldDepartmentId + " → " + departmentId);
-            }
         }
+        List<String> changes = new ArrayList<>();
         if (name != null && category.rename(name)) {
-            changes.add(0, "Nombre: '" + oldName + "' → '" + category.getName() + "'");
+            changes.add("Nombre: '" + oldName + "' → '" + category.getName() + "'");
+        }
+        if (departmentId != null && category.moveTo(departmentId)) {
+            changes.add("Departamento: " + oldDepartmentId + " → " + departmentId);
         }
         Category saved = saveCategory(category);
         if (!changes.isEmpty()) {
-            audit("CATEGORY_UPDATED", CATEGORY, id, String.join(". ", changes));
+            audit(actorId, "CATEGORY_UPDATED", CATEGORY, id, String.join(". ", changes));
         }
         return saved;
     }
@@ -156,10 +156,10 @@ public class CatalogAdminService {
      */
     @Transactional
     public Category deactivateCategory(Long id) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Category category = findCategory(id);
         if (category.deactivate()) {
-            audit("CATEGORY_DEACTIVATED", CATEGORY, id, "Nombre: '" + category.getName() + "'");
+            audit(actorId, "CATEGORY_DEACTIVATED", CATEGORY, id, "Nombre: '" + category.getName() + "'");
         }
         return category;
     }
@@ -169,19 +169,24 @@ public class CatalogAdminService {
      */
     @Transactional
     public Category activateCategory(Long id) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Category category = findCategory(id);
         requireActiveDepartment(category.getDepartmentId());
         if (category.activate()) {
-            audit("CATEGORY_ACTIVATED", CATEGORY, id, "Nombre: '" + category.getName() + "'");
+            audit(actorId, "CATEGORY_ACTIVATED", CATEGORY, id, "Nombre: '" + category.getName() + "'");
         }
         return category;
     }
 
-    // El actor es el ADMIN del token: requireAnyRole ya ha comprobado que lo hay
-    private void audit(String action, String resourceType, Long resourceId, String detail) {
-        events.publishEvent(AuditableAction.of(currentUserService.currentUserId(), action, resourceType, resourceId,
-                detail, Instant.now()));
+    // El rol y el actor se leen una sola vez, al empezar: así nada que dependa del token puede fallar después de
+    // guardar el cambio
+    private Long requireAdmin() {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        return currentUserService.currentUserId();
+    }
+
+    private void audit(Long actorId, String action, String resourceType, Long resourceId, String detail) {
+        events.publishEvent(AuditableAction.of(actorId, action, resourceType, resourceId, detail, Instant.now()));
     }
 
     private Department findDepartment(Long id) {

@@ -8,7 +8,8 @@ import java.util.regex.Pattern;
  * Evento común (ADR-0004) para dejar constancia de una acción en el registro de auditoría (spec identity/008,
  * RF18). Cualquier módulo lo publica en su servicio, dentro de la transacción de la acción y solo si la acción
  * cambia algo; identity lo guarda después del commit. Está en shared para que identity no dependa de los demás
- * módulos.
+ * módulos. Se publica siempre dentro de una transacción: el listener va después del commit, y un evento publicado
+ * fuera de una transacción se descarta sin avisar.
  *
  * @param eventId      identifica el evento: si llega dos veces, se guarda una sola
  * @param actorId      quién hace la acción; null en una acción del sistema

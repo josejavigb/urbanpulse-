@@ -58,11 +58,13 @@ public class AuditLogQueryService {
             filters.add((root, query, cb) -> cb.lessThan(root.get("occurredAt"), to));
         }
         if (cursor != null) {
-            // Después del cursor en el orden (occurredAt desc, id desc)
-            filters.add((root, query, cb) -> cb.or(
-                    cb.lessThan(root.get("occurredAt"), cursor.createdAt()),
-                    cb.and(cb.equal(root.get("occurredAt"), cursor.createdAt()),
-                            cb.lessThan(root.get("id"), cursor.id()))));
+            // Después del cursor en el orden (occurredAt desc, id desc). La primera condición sobra en la lógica, pero
+            // deja que PostgreSQL empiece a leer el índice (occurred_at desc, id desc) en el cursor y no desde el principio
+            filters.add((root, query, cb) -> cb.and(
+                    cb.lessThanOrEqualTo(root.get("occurredAt"), cursor.createdAt()),
+                    cb.or(cb.lessThan(root.get("occurredAt"), cursor.createdAt()),
+                            cb.and(cb.equal(root.get("occurredAt"), cursor.createdAt()),
+                                    cb.lessThan(root.get("id"), cursor.id())))));
         }
 
         List<AuditLog> fetched = repository.findBy(Specification.allOf(filters),
