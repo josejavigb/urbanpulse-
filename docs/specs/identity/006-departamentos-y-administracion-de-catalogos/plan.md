@@ -140,7 +140,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
     - `Changed`: `CategoryResponse` gana campos, y `categoryExists` solo cuenta las categorías activas.
   - La spec pasa a `estado: implementada`.
 - Verificar: `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Revisión y PR
 
@@ -180,3 +180,6 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 
 - La migración cambia `categories`, creada por la del PR #67. Si el #67 se fusiona y alguien arranca antes que esto, no pasa nada: esta migración es posterior y la modifica.
 - Al traer `develop`, `AGENTS.md` y el `CHANGELOG.md` pueden chocar con los PR #67, #88, #89 y el del callback. Se resuelve conservando las líneas de las dos ramas.
+- Cambios durante el build:
+  - `UpdateCategoryRequest` y `UpdateDepartmentRequest` usan `@Size(max = 100)` y un `@Pattern` que exige algún carácter que no sea un espacio, en lugar de `@Size(min = 1, max = 100)`. Con el `@Size` de la spec, un nombre `"   "` pasaba la validación y se guardaba vacío al quitarle los espacios.
+  - `CatalogAdminIntegrationTest` no es `@Transactional`: así los 409 de los índices únicos se comprueban de verdad contra PostgreSQL. Cada test crea sus datos con nombres que empiezan por "Prueba", y al terminar se borran y se reactiva la lista inicial, porque la base de datos se comparte con los demás tests de integración.

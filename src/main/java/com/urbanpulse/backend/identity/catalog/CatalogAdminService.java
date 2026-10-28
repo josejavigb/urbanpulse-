@@ -1,6 +1,12 @@
 package com.urbanpulse.backend.identity.catalog;
 
+import com.urbanpulse.backend.identity.CategoryNameTakenException;
+import com.urbanpulse.backend.identity.CategoryNotFoundException;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.DepartmentInUseException;
+import com.urbanpulse.backend.identity.DepartmentNameTakenException;
+import com.urbanpulse.backend.identity.DepartmentNotFoundException;
+import com.urbanpulse.backend.identity.InvalidDepartmentException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.Category;
 import com.urbanpulse.backend.identity.domain.CategoryRepository;

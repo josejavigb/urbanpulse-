@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.identity.catalog;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;

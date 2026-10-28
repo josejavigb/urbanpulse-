@@ -8,13 +8,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanpulse.backend.identity.CategoryNameTakenException;
+import com.urbanpulse.backend.identity.CategoryNotFoundException;
 import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.InvalidDepartmentException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
-import com.urbanpulse.backend.identity.catalog.CategoryNameTakenException;
-import com.urbanpulse.backend.identity.catalog.CategoryNotFoundException;
 import com.urbanpulse.backend.identity.catalog.CategoryQueryService;
-import com.urbanpulse.backend.identity.catalog.InvalidDepartmentException;
 import com.urbanpulse.backend.identity.domain.Category;
 import java.util.List;
 import org.junit.jupiter.api.Test;

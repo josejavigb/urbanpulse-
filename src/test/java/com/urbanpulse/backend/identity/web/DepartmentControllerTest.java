@@ -8,12 +8,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanpulse.backend.identity.DepartmentInUseException;
+import com.urbanpulse.backend.identity.DepartmentNameTakenException;
+import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
-import com.urbanpulse.backend.identity.catalog.DepartmentInUseException;
-import com.urbanpulse.backend.identity.catalog.DepartmentNameTakenException;
-import com.urbanpulse.backend.identity.catalog.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.catalog.DepartmentQueryService;
 import com.urbanpulse.backend.identity.domain.Department;
 import java.util.List;

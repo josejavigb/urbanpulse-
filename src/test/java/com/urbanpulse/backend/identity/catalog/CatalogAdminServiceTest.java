@@ -9,8 +9,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.urbanpulse.backend.identity.CategoryNameTakenException;
+import com.urbanpulse.backend.identity.CategoryNotFoundException;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.DepartmentInUseException;
+import com.urbanpulse.backend.identity.DepartmentNameTakenException;
+import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.InvalidDepartmentException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.Category;
 import com.urbanpulse.backend.identity.domain.CategoryRepository;

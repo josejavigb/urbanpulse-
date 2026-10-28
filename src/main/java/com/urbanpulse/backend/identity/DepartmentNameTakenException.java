@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.identity.catalog;
+package com.urbanpulse.backend.identity;
 
 import com.urbanpulse.backend.shared.DomainException;
 import org.springframework.http.HttpStatus;
