@@ -82,16 +82,22 @@ class NotificationIntegrationTest {
     @MockitoSpyBean
     private NotificationRepository notificationRepository;
 
-    private final List<String> listenerThreads = new CopyOnWriteArrayList<>();
+    // Cada intento de guardar un aviso, con su destinatario: los tests filtran por el suyo, para que un listener
+    // asíncrono de otro test que llegue tarde no cuente (sin depender del orden de ejecución)
+    private record Attempt(String thread, Long recipientId) {
+    }
+
+    private final List<Attempt> attempts = new CopyOnWriteArrayList<>();
 
     // El repositorio es un proxy JDK de Spring Data: no hay método real al que llamar con callRealMethod(). El espía
     // de @MockitoSpyBean delega en el bean real con su respuesta por defecto, así que se reutiliza esa.
     @BeforeEach
-    void recordListenerThreads() {
-        listenerThreads.clear();
+    void recordAttempts() {
+        attempts.clear();
         Answer<?> delegateToRealBean = mockingDetails(notificationRepository).getMockCreationSettings().getDefaultAnswer();
         doAnswer(invocation -> {
-            listenerThreads.add(Thread.currentThread().getName());
+            Notification notification = invocation.getArgument(0);
+            attempts.add(new Attempt(Thread.currentThread().getName(), notification.getRecipientId()));
             return delegateToRealBean.answer(invocation);
         }).when(notificationRepository).insertIfAbsent(any());
     }
@@ -111,7 +117,7 @@ class NotificationIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         await().atMost(MAX_WAIT).until(() -> countFor(citizen) == 1);
         assertThat(messagesFor(citizen)).containsExactly("Tu incidencia «Farola apagada» está validada.");
-        assertThat(listenerThreads).isNotEmpty().doesNotContain(requestThread);
+        assertThat(attemptsFor(citizen)).isNotEmpty().extracting(Attempt::thread).doesNotContain(requestThread);
     }
 
     @Test
@@ -198,7 +204,7 @@ class NotificationIntegrationTest {
             // then: la acción responde bien y su cambio queda; se espera a que el listener lo intente antes de
             // quitar la CHECK, para que no guarde el aviso después
             assertThat(result.getResponse().getStatus()).isEqualTo(200);
-            await().atMost(MAX_WAIT).until(() -> !listenerThreads.isEmpty());
+            await().atMost(MAX_WAIT).until(() -> !attemptsFor(citizen).isEmpty());
         } finally {
             jdbc.execute("ALTER TABLE notifications DROP CONSTRAINT notifications_test_block_check");
         }
@@ -220,7 +226,7 @@ class NotificationIntegrationTest {
         transaction.executeWithoutResult(status -> events.publishEvent(event));
 
         // then
-        await().atMost(MAX_WAIT).until(() -> listenerThreads.size() == 2);
+        await().atMost(MAX_WAIT).until(() -> attemptsFor(citizen).size() == 2);
         assertThat(countFor(citizen)).isEqualTo(1);
     }
 
@@ -319,6 +325,10 @@ class NotificationIntegrationTest {
 
     private MvcResult markRead(long notificationId) throws Exception {
         return mvc.perform(post("/api/v1/notifications/" + notificationId + ":read")).andReturn();
+    }
+
+    private List<Attempt> attemptsFor(long recipient) {
+        return attempts.stream().filter(attempt -> attempt.recipientId() == recipient).toList();
     }
 
     private int countFor(long recipient) {
