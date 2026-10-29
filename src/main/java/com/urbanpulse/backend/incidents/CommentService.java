@@ -5,6 +5,7 @@ import com.urbanpulse.backend.incidents.domain.Comment;
 import com.urbanpulse.backend.incidents.domain.CommentRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,16 +23,19 @@ public class CommentService {
     private final IncidentService incidentService;
     private final CommentRepository commentRepository;
     private final CurrentUserService currentUserService;
+    private final ApplicationEventPublisher eventPublisher;
 
     public CommentService(IncidentService incidentService, CommentRepository commentRepository,
-                          CurrentUserService currentUserService) {
+                          CurrentUserService currentUserService, ApplicationEventPublisher eventPublisher) {
         this.incidentService = incidentService;
         this.commentRepository = commentRepository;
         this.currentUserService = currentUserService;
+        this.eventPublisher = eventPublisher;
     }
 
     /**
-     * Anade un comentario del usuario actual a su incidencia. No cambia el estado de la incidencia.
+     * Anade un comentario del usuario actual a su incidencia y publica CommentAdded en la misma transaccion. No
+     * cambia el estado de la incidencia.
      *
      * @throws IncidentNotFoundException si la incidencia no existe o es de otra persona
      * @throws IncidentNotAcceptingCommentsException si la incidencia esta en un estado final
@@ -46,6 +50,8 @@ public class CommentService {
 
         Comment saved = commentRepository.save(Comment.post(
                 incidentId, currentUserService.currentUserId(), command.body(), Instant.now()));
+        eventPublisher.publishEvent(
+                new CommentAdded(incidentId, saved.getId(), saved.getAuthorId(), saved.getCreatedAt()));
         return toResponse(saved);
     }
 

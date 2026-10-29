@@ -320,6 +320,54 @@ class DatabaseMigrationTest {
         assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
     }
 
+    @Test
+    void notifications_afterMigrations_haveNoForeignKeys() {
+        // recipient_id e incident_id son de otros módulos: se referencian por id, sin FK (ADR-0003, spec lifecycle/003)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'notifications'::regclass AND contype = 'f'""", Integer.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+    }
+
+    @Test
+    void notifications_afterMigrations_haveUniqueEventKeyPerRecipient() {
+        // un evento repetido no duplica la notificación (spec lifecycle/003, decisión 6)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notifications_event_key_recipient_id_key'",
+                String.class);
+
+        // then
+        assertThat(definition).isEqualTo("UNIQUE (event_key, recipient_id)");
+    }
+
+    @Test
+    void notifications_afterMigrations_startUnreadByDefault() {
+        // when
+        String readDefault = jdbc.queryForObject("""
+                SELECT column_default FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'notifications' AND column_name = 'read'""",
+                String.class);
+
+        // then
+        assertThat(readDefault).isEqualTo("false");
+    }
+
+    @Test
+    void notificationsRecipientCreatedIndex_afterMigrations_coversListingOrder() {
+        // mis notificaciones (spec lifecycle/003, criterio 6) filtran por recipient_id y paginan por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'notifications_recipient_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(recipient_id, created_at DESC, id DESC)");
+    }
+
     private FluentConfiguration flywayFor(String schema) {
         return Flyway.configure().dataSource(dataSource).schemas(schema).locations("classpath:db/migration");
     }
