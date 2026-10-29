@@ -108,12 +108,16 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
     - si es otro cambio, o no hay ninguno, no inserta nada;
     - si el autor no es el dueño, no inserta nada.
   - El mismo evento dos veces llama dos veces a `insertIfAbsent` con la misma clave y el mismo destinatario.
+- **Tests añadidos durante el build** (no estaban en el plan aprobado):
+  - `lifecycle/notification/EventKeysTest`: las tres claves de la decisión 1 y que la más larga cabe en `event_key` (120).
+  - `lifecycle/notification/NotificationMessagesTest`: cada valor de `IncidentStatus` tiene su plantilla, sin excepción.
+  - `lifecycle/notification/NotificationListenerIntegrationTest` (Testcontainers y Awaitility, como `AuditLogListenerIntegrationTest`): el aviso llega tras el commit, un evento repetido deja una sola fila y una transacción deshecha no avisa. Sin aserciones de tiempo.
 - **Ficheros:**
   - `lifecycle/notification/NotificationListener.java`: un `@ApplicationModuleListener` por evento.
   - `lifecycle/notification/NotificationMessages.java`: las plantillas y los nombres de los estados en español.
   - `lifecycle/notification/EventKeys.java`: las tres claves de la decisión 1.
-- **Verificar:** `./mvnw -Dtest='NotificationListenerTest,ModularityTests' test`
-- [ ] Hecho
+- **Verificar:** `./mvnw -Dtest='NotificationListenerTest,EventKeysTest,NotificationMessagesTest,NotificationListenerIntegrationTest,ModularityTests' test`
+- [x] Hecho
 
 ### 5. Servicio de consulta (primero el test)
 - **Test:** `lifecycle/NotificationServiceTest`, con Mockito:
