@@ -1,0 +1,342 @@
+package com.urbanpulse.backend.lifecycle;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mockingDetails;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import com.jayway.jsonpath.JsonPath;
+import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.ReportIncidentCommand;
+import com.urbanpulse.backend.lifecycle.domain.Notification;
+import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockito.stubbing.Answer;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Notificaciones de punta a punta contra PostgreSQL real (spec lifecycle/003, criterios 1 a 7): HTTP, servicio,
+ * evento, listener asíncrono y base de datos. El aviso se crea en otro hilo después del commit, así que se espera con
+ * Awaitility; no hay ninguna aserción de tiempo. Sin @Transactional: el listener solo recibe el evento cuando la
+ * transacción se confirma. El usuario se simula con asUser, cuyo requireAnyRole se comporta como el real.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+class NotificationIntegrationTest {
+
+    private static final AtomicLong NEXT_USER = new AtomicLong(120_000);
+    private static final Duration MAX_WAIT = Duration.ofSeconds(10);
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private IncidentService incidentService;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private ApplicationEventPublisher events;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @MockitoBean
+    private CurrentUserService currentUserService;
+
+    // Espía real: guarda de verdad y, además, anota en qué hilo corre el listener (criterio 1)
+    @MockitoSpyBean
+    private NotificationRepository notificationRepository;
+
+    private final List<String> listenerThreads = new CopyOnWriteArrayList<>();
+
+    // El repositorio es un proxy JDK de Spring Data: no hay método real al que llamar con callRealMethod(). El espía
+    // de @MockitoSpyBean delega en el bean real con su respuesta por defecto, así que se reutiliza esa.
+    @BeforeEach
+    void recordListenerThreads() {
+        listenerThreads.clear();
+        Answer<?> delegateToRealBean = mockingDetails(notificationRepository).getMockCreationSettings().getDefaultAnswer();
+        doAnswer(invocation -> {
+            listenerThreads.add(Thread.currentThread().getName());
+            return delegateToRealBean.answer(invocation);
+        }).when(notificationRepository).insertIfAbsent(any());
+    }
+
+    @Test
+    void criterion1_statusChangedByOperator_notifiesTheReporterFromAnotherThread() throws Exception {
+        // given
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        asUser(NEXT_USER.incrementAndGet(), Role.OPERATOR);
+        String requestThread = Thread.currentThread().getName();
+
+        // when
+        MvcResult result = action(incidentId, "validate", "Datos completos");
+
+        // then: la petición responde sin el aviso, y el aviso llega después, creado en otro hilo
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        await().atMost(MAX_WAIT).until(() -> countFor(citizen) == 1);
+        assertThat(messagesFor(citizen)).containsExactly("Tu incidencia «Farola apagada» está validada.");
+        assertThat(listenerThreads).isNotEmpty().doesNotContain(requestThread);
+    }
+
+    @Test
+    void criterion2_citizenReopensOwnIncident_isNotNotified() throws Exception {
+        // given
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        jdbc.update("update incidents set status = 'RESOLVED' where id = ?", incidentId);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        MvcResult result = action(incidentId, "reopen", "Sigue apagada");
+
+        // then: el cambio se hace, pero durante un rato no aparece ningún aviso para él
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3)).until(() -> countFor(citizen) == 0);
+    }
+
+    @Test
+    void criterion3_requestInfo_notifiesTheReporterWithTheReason() throws Exception {
+        // given
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        asUser(NEXT_USER.incrementAndGet(), Role.OPERATOR);
+
+        // when
+        MvcResult result = action(incidentId, "request-info", "Falta una foto de la farola");
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        await().atMost(MAX_WAIT).until(() -> countFor(citizen) == 1);
+        assertThat(messagesFor(citizen)).containsExactly(
+                "Te piden más información sobre tu incidencia «Farola apagada»: Falta una foto de la farola");
+    }
+
+    @Test
+    void criterion4_ownerRepliesToPendingRequest_notifiesTheOperatorWhoAsked() throws Exception {
+        // given: un operador pide información
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        long operator = NEXT_USER.incrementAndGet();
+        asUser(operator, Role.OPERATOR);
+        action(incidentId, "request-info", "Falta una foto");
+
+        // when: el dueño contesta con un comentario
+        asUser(citizen, Role.CITIZEN);
+        MvcResult comment = comment(incidentId, "Adjunto la foto");
+
+        // then
+        assertThat(comment.getResponse().getStatus()).isEqualTo(201);
+        await().atMost(MAX_WAIT).until(() -> countFor(operator) == 1);
+        assertThat(messagesFor(operator)).containsExactly(
+                "El ciudadano ha respondido a tu solicitud de información sobre la incidencia «Farola apagada».");
+    }
+
+    @Test
+    void criterion4_commentWithoutPendingRequest_notifiesNobody() throws Exception {
+        // given: una incidencia sin solicitud de información
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        MvcResult comment = comment(incidentId, "Sigue apagada");
+        long commentId = JsonPath.<Number>read(comment.getResponse().getContentAsString(), "$.id").longValue();
+
+        // then: durante un rato no aparece ningún aviso de ese comentario
+        assertThat(comment.getResponse().getStatus()).isEqualTo(201);
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3))
+                .until(() -> countByKey("CommentAdded:" + commentId) == 0);
+    }
+
+    @Test
+    void criterion5_whenTheNotificationFails_theConfirmedChangeIsKept() throws Exception {
+        // given: una CHECK que rechaza cualquier fila nueva hace fallar el aviso
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        asUser(NEXT_USER.incrementAndGet(), Role.OPERATOR);
+        jdbc.execute("ALTER TABLE notifications ADD CONSTRAINT notifications_test_block_check CHECK (false) NOT VALID");
+        try {
+            // when
+            MvcResult result = action(incidentId, "validate", "Datos completos");
+
+            // then: la acción responde bien y su cambio queda; se espera a que el listener lo intente antes de
+            // quitar la CHECK, para que no guarde el aviso después
+            assertThat(result.getResponse().getStatus()).isEqualTo(200);
+            await().atMost(MAX_WAIT).until(() -> !listenerThreads.isEmpty());
+        } finally {
+            jdbc.execute("ALTER TABLE notifications DROP CONSTRAINT notifications_test_block_check");
+        }
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.VALIDATED);
+        assertThat(countFor(citizen)).isZero();
+    }
+
+    @Test
+    void criterion5_sameEventTwice_leavesOneNotification() {
+        // given: como si el evento se entregara dos veces (el reenvío tras reiniciar llega con la #82, D-L10)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        IncidentStatusChanged event = new IncidentStatusChanged(incidentId, IncidentStatus.REPORTED,
+                IncidentStatus.VALIDATED, NEXT_USER.incrementAndGet(), Instant.parse("2026-10-29T10:00:00.123456Z"));
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+
+        // when
+        transaction.executeWithoutResult(status -> events.publishEvent(event));
+        transaction.executeWithoutResult(status -> events.publishEvent(event));
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> listenerThreads.size() == 2);
+        assertThat(countFor(citizen)).isEqualTo(1);
+    }
+
+    @Test
+    void criterion6_myNotifications_onlyMineNewestFirstAcrossPages() throws Exception {
+        // given
+        long me = NEXT_USER.incrementAndGet();
+        long other = NEXT_USER.incrementAndGet();
+        Notification first = save(me, "k1", "2026-10-29T10:00:00Z");
+        Notification second = save(me, "k2", "2026-10-29T11:00:00Z");
+        save(other, "k3", "2026-10-29T12:00:00Z");
+        asUser(me, Role.CITIZEN);
+
+        // when
+        String page1 = list(1, null).getResponse().getContentAsString();
+        String token = JsonPath.read(page1, "$.nextPageToken");
+        String page2 = list(1, token).getResponse().getContentAsString();
+
+        // then
+        assertThat(JsonPath.<List<Integer>>read(page1, "$.items[*].id")).containsExactly(second.getId().intValue());
+        assertThat(JsonPath.<List<Integer>>read(page2, "$.items[*].id")).containsExactly(first.getId().intValue());
+        assertThat(JsonPath.<Object>read(page2, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void criterion7_markRead_isIdempotentAndOthersGive404() throws Exception {
+        // given
+        long me = NEXT_USER.incrementAndGet();
+        Notification mine = save(me, "k1", "2026-10-29T10:00:00Z");
+        Notification others = save(NEXT_USER.incrementAndGet(), "k2", "2026-10-29T10:00:00Z");
+        asUser(me, Role.CITIZEN);
+
+        // when
+        MvcResult once = markRead(mine.getId());
+        MvcResult twice = markRead(mine.getId());
+        MvcResult foreign = markRead(others.getId());
+
+        // then
+        assertThat(once.getResponse().getStatus()).isEqualTo(200);
+        assertThat(twice.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<Boolean>read(twice.getResponse().getContentAsString(), "$.read")).isTrue();
+        assertThat(foreign.getResponse().getStatus()).isEqualTo(404);
+        assertThat(JsonPath.<String>read(foreign.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("NOTIFICATION_NOT_FOUND");
+        assertThat(jdbc.queryForObject("select read from notifications where id = ?", Boolean.class, mine.getId()))
+                .isTrue();
+        assertThat(jdbc.queryForObject("select read from notifications where id = ?", Boolean.class, others.getId()))
+                .isFalse();
+    }
+
+    // requireAnyRole se comporta como el real; any(Role[].class) encaja con cualquier número de roles
+    private void asUser(long userId, Role role) {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        doAnswer(invocation -> {
+            boolean allowed = Arrays.stream(invocation.getArguments())
+                    .flatMap(argument -> argument instanceof Role[] roles ? Arrays.stream(roles) : Stream.of(argument))
+                    .anyMatch(argument -> argument == role);
+            if (!allowed) {
+                throw new ForbiddenException();
+            }
+            return null;
+        }).when(currentUserService).requireAnyRole(any(Role[].class));
+    }
+
+    private long incidentOf(long reporterId) {
+        when(currentUserService.currentUserId()).thenReturn(reporterId);
+        return incidentService.create(new ReportIncidentCommand(
+                "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+    }
+
+    private Notification save(long recipient, String eventKey, String createdAt) {
+        return notificationRepository.save(Notification.create(recipient, 42L, "Mensaje", eventKey + ":" + recipient,
+                Instant.parse(createdAt)));
+    }
+
+    private MvcResult action(long incidentId, String action, String reason) throws Exception {
+        return mvc.perform(post("/api/v1/incidents/" + incidentId + ":" + action)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reason\":\"" + reason + "\"}")).andReturn();
+    }
+
+    private MvcResult comment(long incidentId, String body) throws Exception {
+        return mvc.perform(post("/api/v1/incidents/" + incidentId + "/comments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"" + body + "\"}")).andReturn();
+    }
+
+    private MvcResult list(int pageSize, String pageToken) throws Exception {
+        var request = get("/api/v1/notifications").param("pageSize", String.valueOf(pageSize));
+        if (pageToken != null) {
+            request.param("pageToken", pageToken);
+        }
+        return mvc.perform(request).andReturn();
+    }
+
+    private MvcResult markRead(long notificationId) throws Exception {
+        return mvc.perform(post("/api/v1/notifications/" + notificationId + ":read")).andReturn();
+    }
+
+    private int countFor(long recipient) {
+        return jdbc.queryForObject("select count(*) from notifications where recipient_id = ?", Integer.class,
+                recipient);
+    }
+
+    private int countByKey(String eventKey) {
+        return jdbc.queryForObject("select count(*) from notifications where event_key = ?", Integer.class, eventKey);
+    }
+
+    private List<String> messagesFor(long recipient) {
+        return jdbc.queryForList("select message from notifications where recipient_id = ? order by id", String.class,
+                recipient);
+    }
+
+    private IncidentStatus statusOf(long incidentId) {
+        Map<String, Object> row = jdbc.queryForMap("select status from incidents where id = ?", incidentId);
+        return IncidentStatus.valueOf((String) row.get("status"));
+    }
+}

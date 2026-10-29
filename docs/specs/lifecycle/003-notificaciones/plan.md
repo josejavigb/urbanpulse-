@@ -140,7 +140,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 
 ### 7. Integración de punta a punta e instantánea OpenAPI
 - **Test:** `lifecycle/NotificationIntegrationTest`, con `@SpringBootTest`, `@AutoConfigureMockMvc`, Testcontainers y Awaitility, sin `@Transactional`. Usa el helper `asUser(id, Role)` de `StatusChangeIntegrationTest`, con `requireAnyRole(any(Role[].class))`.
-  - **Criterio 1:** un operador valida y la notificación del ciudadano aparece después; la respuesta 200 llega antes. Se comprueba que el listener corre en otro hilo.
+  - **Criterio 1:** un operador valida y la notificación del ciudadano aparece después, esperada con Awaitility. Sin aserciones de tiempo: se comprueba que el listener corre en un hilo distinto al de la petición, anotándolo con un `@MockitoSpyBean` de `NotificationRepository`.
   - **Criterio 2:** el ciudadano reabre su propia incidencia y no recibe nada.
   - **Criterio 3:** solicitar información crea la notificación con el motivo.
   - **Criterio 4:** el dueño comenta tras una solicitud y avisa al operador; un comentario sin solicitud pendiente no avisa.
