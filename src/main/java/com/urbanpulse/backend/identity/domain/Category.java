@@ -11,8 +11,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 /**
- * Categoría de incidencia (spec identity/004, RF03). Es de P1: otros bloques la referencian por id.
- * Por ahora solo la crea la migración con la lista inicial; crearlas y editarlas llega con el issue #43.
+ * Categoría de incidencia (specs identity/004 y identity/006, RF03). Es de P1: otros bloques la referencian por id.
+ * Cada categoría tiene su departamento. La baja es lógica (active).
  */
 @Entity
 @Table(name = "categories")
@@ -24,6 +24,51 @@ public class Category {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true, length = 100)
+    // Único sin distinguir mayúsculas: lo garantiza el índice categories_name_key sobre lower(name)
+    @Column(nullable = false, length = 100)
     private String name;
+
+    // Obligatorio: toda categoría tiene un departamento (spec identity/006), del mismo módulo
+    @Column(nullable = false)
+    private Long departmentId;
+
+    @Column(nullable = false)
+    private boolean active;
+
+    /**
+     * Crea una categoría activa. El nombre se guarda sin espacios alrededor.
+     */
+    public static Category create(String name, Long departmentId) {
+        Category category = new Category();
+        category.name = name.strip();
+        category.departmentId = departmentId;
+        category.active = true;
+        return category;
+    }
+
+    // Los cambios devuelven si cambian algo: lo que no cambia nada no se audita (spec identity/008)
+    public boolean rename(String name) {
+        String stripped = name.strip();
+        boolean changed = !stripped.equals(this.name);
+        this.name = stripped;
+        return changed;
+    }
+
+    public boolean moveTo(Long departmentId) {
+        boolean changed = !departmentId.equals(this.departmentId);
+        this.departmentId = departmentId;
+        return changed;
+    }
+
+    public boolean activate() {
+        boolean changed = !active;
+        this.active = true;
+        return changed;
+    }
+
+    public boolean deactivate() {
+        boolean changed = active;
+        this.active = false;
+        return changed;
+    }
 }

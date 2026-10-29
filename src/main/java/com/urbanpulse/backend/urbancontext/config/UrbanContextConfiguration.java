@@ -6,7 +6,6 @@ import org.springframework.scheduling.annotation.EnableAsync;
 import java.time.Clock;
 
 @Configuration(proxyBeanMethods = false)
-@PropertySource("classpath:urbancontext-events.properties")
 @EnableScheduling
 @EnableAsync
 public class UrbanContextConfiguration {

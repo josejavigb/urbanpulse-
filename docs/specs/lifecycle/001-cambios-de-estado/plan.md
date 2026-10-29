@@ -71,7 +71,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 - Comprobar que #65, #66 y #89 están en `develop`.
 - `./mvnw -B verify` como línea base: anotar el número de tests.
 - Guardar este plan en `docs/specs/lifecycle/001-cambios-de-estado/plan.md`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Migración, entidad y repositorio (primero el test)
 - **Tests primero:**
@@ -93,7 +93,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - **`lifecycle/domain/StatusChange.java`:** entidad sin setters, con la fábrica `StatusChange.record(incidentId, actorId, from, to, reason, createdAt)`.
   - **`lifecycle/domain/StatusChangeRepository.java`:** primera página y página siguiente por keyset descendente con `Limit`, copiados de `CommentRepository`. Sin métodos de borrar ni actualizar propios.
 - **Verificar:** `./mvnw -Dtest='StatusChangeTest,StatusChangeRepositoryIntegrationTest,DatabaseMigrationTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Reglas propias de `lifecycle`: rol y motivo (primero el test)
 - **Test:** `lifecycle/LifecycleActionTest`, unitario:
@@ -101,7 +101,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - `ADMIN` no tiene ninguna.
 - **Ficheros:** `lifecycle/LifecycleAction.java`, un enum con `VALIDATE`, `REJECT`, `REQUEST_INFO`, `START`, `RESOLVE`, `CLOSE` y `REOPEN`. Cada valor lleva su estado destino, sus roles permitidos (los que se pasan a `requireAnyRole`) y si el motivo es obligatorio. **No** lleva el estado de origen: eso lo decide `IncidentStatus`.
 - **Verificar:** `./mvnw -Dtest=LifecycleActionTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Servicio y evento (primero el test)
 - **Test:** `lifecycle/StatusChangeServiceTest`, con Mockito: `IncidentService`, `CurrentUserService`, `StatusChangeRepository` y `ApplicationEventPublisher`.
@@ -124,7 +124,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - `StatusChangeResponse.java`: el record de la spec.
   - `StatusChangeService.java`: una operación por acción más `history(incidentId, pageSize, pageToken)`. Todas empiezan con `requireAnyRole` (decisión 2) y son `@Transactional`; el historial, `readOnly`.
 - **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Controlador (primero el test)
 - **Test:** `lifecycle/web/IncidentLifecycleControllerTest`, con `@WebMvcTest` y `@MockitoBean StatusChangeService`:
@@ -140,7 +140,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - `lifecycle/web/StatusChangeRequest.java`: `record(@NotBlank @Size(max = 2000) String reason)`.
   - `lifecycle/web/IncidentLifecycleController.java`: los 8 endpoints de la spec. `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`.
 - **Verificar:** `./mvnw -Dtest=IncidentLifecycleControllerTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Integración de punta a punta
 - **Test:** `lifecycle/StatusChangeIntegrationTest`, con `@SpringBootTest`, `@AutoConfigureMockMvc` y Testcontainers. Las incidencias se crean con `IncidentService` o `JdbcTemplate`.
@@ -150,22 +150,22 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - Si falla el guardado del `StatusChange`, el estado de la incidencia no cambia (decisión 9).
   - El `CITIZEN` no ve el historial de una incidencia ajena (404); el `ADMIN` lo ve y no puede hacer ninguna transición (403 `FORBIDDEN`), y el estado no cambia.
 - **Verificar:** `./mvnw -Dtest=StatusChangeIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Deuda y CHANGELOG
 - **`docs/specs/lifecycle/deuda-tecnica.md`:** ver ese fichero: D-L1 y D-L2 cerradas, y D-L4 a D-L7 nuevas (#95).
 - **`CHANGELOG.md`, en `[Unreleased]` → `Added`:** las 7 acciones y el historial de cambios de estado (RF09, RF12), con el evento `IncidentStatusChanged` y la migración `status_changes`.
 - **Verificar:** `./mvnw -B verify`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida).
-- [ ] Prueba manual con el perfil `dev`:
+- [x] `./mvnw -B verify` en verde: 860 tests, 0 fallos, `BUILD SUCCESS` (línea base de `develop`: 776; `ModularityTests` y `OpenApiContractTest` en verde).
+- [x] Prueba manual con el perfil `dev`:
   - Iniciar sesión como `operador@urbanpulse.dev` y como `ciudadano@urbanpulse.dev`.
-  - Validar con motivo, rechazar sin motivo (422), validar como ciudadano (403) y ver el historial.
-- [ ] Subagente `spec-verifier` con la ruta de la spec.
-- [ ] Cada criterio de aceptación tiene su test:
+  - Validar con motivo (200), rechazar sin motivo (422 `VALIDATION_ERROR`), validar como ciudadano (403 `FORBIDDEN`) y ver el historial como ciudadano dueño (200, una fila `REPORTED → VALIDATED` con el operador como actor). Sin token, 401. Hecho con curl contra el perfil `dev` y una base de datos PostgreSQL desechable.
+- [x] Subagente `spec-verifier` con la ruta de la spec.
+- [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
@@ -177,9 +177,9 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 | 6 | Historial del más reciente al más antiguo y sin editar | `StatusChangeRepositoryIntegrationTest`, `IncidentLifecycleControllerTest` (405), `StatusChangeIntegrationTest` |
 | 7 | Resolver sin nota → 422; con nota, queda en `reason` | `StatusChangeServiceTest`, `IncidentLifecycleControllerTest`, `StatusChangeIntegrationTest` |
 
-- [ ] `docs/api/openapi.json`: todavía no existe (#39), no aplica.
+- [x] `docs/api/openapi.json`: existe desde la #101 y se ha regenerado en esta PR con los 8 endpoints.
 - [ ] `workspace.dsl`: ya tiene el componente `lifecycle`, y el modelo no dibuja entidades; no aplica.
-- [ ] La spec pasa a `estado: implementada`.
+- [x] La spec pasa a `estado: implementada`.
 
 ## ¿Qué haría fallar esto?
 

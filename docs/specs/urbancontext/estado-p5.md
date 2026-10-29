@@ -15,7 +15,8 @@
 Tras integrar una base, dirigir la siguiente PR a develop y exigir CI y revisión
 antes de integrar. No se han hecho merges ni cierres manuales de Issues. El CI
 general solo se activa contra develop/main: las pruebas locales de las ramas
-encadenadas no equivalen a una ejecución CI. La vista y la recuperación añaden workflows propios de P5 para sus ramas encadenadas.
+encadenadas no equivalen a una ejecución CI. La vista conserva su workflow UI;
+el backend usa el CI general al dirigirse a develop, sin un workflow duplicado.
 
 ## Cobertura y pendientes
 

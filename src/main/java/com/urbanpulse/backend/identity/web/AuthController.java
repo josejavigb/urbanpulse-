@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.identity.web;
 
 import com.urbanpulse.backend.identity.auth.AuthService;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -21,6 +22,8 @@ class AuthController {
         this.authService = authService;
     }
 
+    // Público: no pide token (sin seguridad en el contrato, spec identity/007)
+    @SecurityRequirements
     @PostMapping("/register")
     ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
         UserResponse created = UserResponse.from(
@@ -29,6 +32,7 @@ class AuthController {
         return ResponseEntity.created(location).body(created);
     }
 
+    @SecurityRequirements
     @PostMapping("/login")
     TokenResponse login(@Valid @RequestBody LoginRequest request) {
         return TokenResponse.bearer(authService.login(request.email(), request.password()));
