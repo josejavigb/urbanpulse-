@@ -1225,7 +1225,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "*/*": {
                 "schema": {
@@ -1233,7 +1233,7 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           }
         },
         "tags": [
@@ -1243,7 +1243,7 @@
     },
     "/api/v1/incidents/{id}": {
       "get": {
-        "operationId": "findById",
+        "operationId": "getIncident",
         "parameters": [
           {
             "in": "path",
@@ -1354,7 +1354,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "*/*": {
                 "schema": {
@@ -1362,7 +1362,7 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           }
         },
         "tags": [
@@ -1444,7 +1444,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "*/*": {
                 "schema": {
@@ -1452,7 +1452,7 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           }
         },
         "tags": [

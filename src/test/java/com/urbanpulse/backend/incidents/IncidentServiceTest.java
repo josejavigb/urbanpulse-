@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import jakarta.persistence.EntityManager;
@@ -9,6 +11,8 @@ import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.PessimisticLockException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -27,6 +31,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
@@ -34,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -382,6 +388,127 @@ class IncidentServiceTest {
         // then
         assertThat(exception).isNotNull();
         assertThat(exception.getMessage()).isEqualTo("No existe la incidencia 99");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    void findForCurrentUser_staffOnOthersIncident_returnsItWithoutLoggingDenial(Role role, CapturedOutput output) {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+
+        // when
+        IncidentResponse response = service.findForCurrentUser(1L);
+
+        // then
+        assertThat(response.reporterId()).isEqualTo(7L);
+        assertThat(output.getAll()).doesNotContain("Acceso denegado");
+    }
+
+    @Test
+    void findForCurrentUser_citizenOnOthersIncident_throwsNotFoundAndLogsDenial(CapturedOutput output) {
+        // given: comportamiento que usa P3 en reopen e historial (spec 008, criterio 16)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+
+        // when
+        IncidentNotFoundException exception =
+                catchThrowableOfType(() -> service.findForCurrentUser(1L), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+        assertThat(output.getAll()).contains("Acceso denegado a la incidencia 1 para el usuario 8");
+    }
+
+    @Test
+    void findForCurrentUser_withUnknownId_throwsNotFoundBeforeReadingRoles() {
+        // given: sin incidencia no hace falta mirar los roles (404 igual para todos)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        // when
+        IncidentNotFoundException exception =
+                catchThrowableOfType(() -> service.findForCurrentUser(99L), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+        verify(currentUserService, never()).currentUserRoles();
+    }
+
+    @ParameterizedTest
+    @EnumSource(Role.class)
+    void findForContribution_ownerWithAnyRole_returnsIt(Role role) {
+        // given: el dueño entra siempre, sea cual sea su rol; un ADMIN dueño de un aviso telefónico también aporta
+        // (spec 008, criterio 15). lenient: la regla ni siquiera debe leer los roles del dueño
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT);
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        lenient().when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+
+        // when
+        IncidentResponse response = service.findForContribution(1L);
+
+        // then
+        assertThat(response.reporterId()).isEqualTo(7L);
+        verify(currentUserService, never()).currentUserRoles();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN"})
+    void findForContribution_operatorOrTechnicianOnOthersIncident_returnsIt(Role role) {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+
+        // when
+        IncidentResponse response = service.findForContribution(1L);
+
+        // then
+        assertThat(response.reporterId()).isEqualTo(7L);
+    }
+
+    @Test
+    void findForContribution_adminOnOthersIncident_throwsForbiddenWithoutLog(CapturedOutput output) {
+        // given: el ADMIN puede ver la incidencia pero no aportar
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.ADMIN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+
+        // when
+        ForbiddenException exception =
+                catchThrowableOfType(() -> service.findForContribution(1L), ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("FORBIDDEN");
+        assertThat(output.getAll()).doesNotContain("Acceso denegado");
+    }
+
+    @Test
+    void findForContribution_citizenOnOthersIncident_throwsNotFound() {
+        // given: el 404 va antes que el 403
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+
+        // when
+        IncidentNotFoundException exception =
+                catchThrowableOfType(() -> service.findForContribution(1L), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
     }
 
     @Test
