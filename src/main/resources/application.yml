@@ -1,6 +1,14 @@
 spring:
   application:
     name: urbanpulse-backend
+  # ADR-0004: registro compartido para todos los listeners; Flyway gestiona el esquema.
+  # La entrega puede repetirse al reiniciar: los consumidores deben ser idempotentes.
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: false
+      republish-outstanding-events-on-restart: true
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/urbanpulse}
     username: ${DB_USER:urbanpulse}
