@@ -174,6 +174,30 @@ class NotificationIntegrationTest {
     }
 
     @Test
+    void criterion4_twoRepliesToPendingRequest_notifyTheOperatorTwice() throws Exception {
+        // given: un operador pide información
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        long operator = NEXT_USER.incrementAndGet();
+        asUser(operator, Role.OPERATOR);
+        action(incidentId, "request-info", "Falta una foto");
+
+        // when: el dueño contesta dos veces seguidas, con la solicitud todavía pendiente
+        asUser(citizen, Role.CITIZEN);
+        MvcResult first = comment(incidentId, "Adjunto la foto");
+        MvcResult second = comment(incidentId, "Y otra desde más cerca");
+        long firstId = JsonPath.<Number>read(first.getResponse().getContentAsString(), "$.id").longValue();
+        long secondId = JsonPath.<Number>read(second.getResponse().getContentAsString(), "$.id").longValue();
+
+        // then: un aviso al operador por cada comentario
+        assertThat(first.getResponse().getStatus()).isEqualTo(201);
+        assertThat(second.getResponse().getStatus()).isEqualTo(201);
+        await().atMost(MAX_WAIT).until(() -> countFor(operator) == 2);
+        assertThat(countByKey("CommentAdded:" + firstId)).isEqualTo(1);
+        assertThat(countByKey("CommentAdded:" + secondId)).isEqualTo(1);
+    }
+
+    @Test
     void criterion4_commentWithoutPendingRequest_notifiesNobody() throws Exception {
         // given: una incidencia sin solicitud de información
         long citizen = NEXT_USER.incrementAndGet();
