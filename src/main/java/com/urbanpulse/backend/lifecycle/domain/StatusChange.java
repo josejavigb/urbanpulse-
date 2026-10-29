@@ -1,0 +1,68 @@
+package com.urbanpulse.backend.lifecycle.domain;
+
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+/**
+ * Cambio de estado auditado de una incidencia (spec lifecycle/001, RF09 y RF12). Append-only: no se edita ni se
+ * borra. incidentId y actorId son ids de otros modulos, sin relacion JPA (ADR-0003).
+ */
+@Entity
+@Table(name = "status_changes")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class StatusChange {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Long incidentId;
+
+    @Column(nullable = false)
+    private Long actorId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private IncidentStatus fromStatus;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private IncidentStatus toStatus;
+
+    // Nulo en las acciones sin motivo (:start y :close)
+    @Column(length = 2000)
+    private String reason;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    /**
+     * Unica forma de crear un cambio de estado. createdAt se trunca a microsegundos, como en Comment.
+     */
+    public static StatusChange record(Long incidentId, Long actorId, IncidentStatus fromStatus,
+                                      IncidentStatus toStatus, String reason, Instant createdAt) {
+        StatusChange change = new StatusChange();
+        change.incidentId = incidentId;
+        change.actorId = actorId;
+        change.fromStatus = fromStatus;
+        change.toStatus = toStatus;
+        change.reason = reason;
+        change.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
+        return change;
+    }
+}

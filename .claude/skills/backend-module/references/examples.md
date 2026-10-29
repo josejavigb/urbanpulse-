@@ -98,9 +98,8 @@ public IncidentResponse create(CreateIncidentCommand command) {
 // urbancontext/domain/IncidentEnrichmentListener.java
 @Component
 class IncidentEnrichmentListener {
-    @ApplicationModuleListener   // después del commit, en su propia transacción (ADR-0004).
-                                 // Ojo: sin @EnableAsync (aún no activado) se ejecuta en el hilo de la petición,
-                                 // así que una fuente lenta retrasa la respuesta. Lo decide la primera spec con eventos.
+    @ApplicationModuleListener   // después del commit, en su propia transacción y asíncrono (ADR-0004,
+                                 // @EnableAsync activo desde el PR #77): una fuente lenta no retrasa la respuesta.
     void on(IncidentCreated event) {
         enrichment.enrich(event.incidentId(), event.latitude(), event.longitude());
         // Si la fuente externa falla: guardar ExternalObservation con calidad degradada y NO relanzar (RF26).
@@ -168,3 +167,26 @@ public IncidentResponse reopen(Long incidentId, String reason) {
 En los tests, `@MockitoBean CurrentUserService` deja pasar `requireAnyRole` sin configurar nada. Para probar el 403: `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)`. Si el servicio mira `currentUserRoles()`, como `reopen`, configúralo en el test: sin configurar devuelve un conjunto vacío y la comprobación de propiedad no se ejecutaría.
 
 Un método que otro módulo llama desde un listener de eventos (sin petición HTTP) **no** lleva `requireAnyRole`: daría siempre 401.
+
+## 8. Dejar constancia de una acción en el registro de auditoría (RF18, spec `identity/008`)
+
+```java
+// lifecycle/PriorityService.java (o el servicio de tu bloque que hace el cambio)
+@Transactional
+public IncidentResponse changePriority(Long incidentId, Priority priority, String reason) {
+    currentUserService.requireAnyRole(Role.OPERATOR);
+    Long actorId = currentUserService.currentUserId();
+    Priority previous = ...;                               // el valor anterior, antes de cambiarlo
+    if (previous == priority) {
+        return ...;                                        // no cambia nada: no se audita
+    }
+    ...                                                    // el cambio y su guardado
+    events.publishEvent(AuditableAction.of(actorId, "INCIDENT_PRIORITY_CHANGED", "INCIDENT", incidentId,
+            previous + " → " + priority + ". Motivo: " + reason, Instant.now()));
+    return ...;
+}
+```
+
+- Se publica **después** de guardar y dentro de la transacción: si la acción falla o se deshace, no queda entrada.
+- `AuditableAction` valida al construirse (códigos en `MAYUSCULAS_SNAKE` de 64 caracteres como mucho, detalle de 2000 como mucho): un error ahí es de programación y lo detectan tus tests.
+- En los tests del servicio, comprueba con `verify(events).publishEvent(...)` que se publica, y que no se publica si la acción no cambia nada.

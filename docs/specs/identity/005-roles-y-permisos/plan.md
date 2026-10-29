@@ -81,7 +81,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 
 - Lanzar el subagente `spec-verifier` con `docs/specs/identity/005-roles-y-permisos/spec.md`, y después `/code-review` sobre el diff de esta rama respecto a la del PR #66.
 - Preparar el texto del PR con la plantilla del repositorio, `Closes #42` y estas notas:
-  - para José: puede cambiar `TransitionForbiddenException` por `requireAnyRole` y cerrar su deuda D-L3;
+  - para José: puede usar `requireAnyRole` en lugar de su propio 403;
   - para Fernando: con esto puede resolver sus deudas D-10 y D-11 en su bloque;
   - para todos: el mock no rompe nada.
 
@@ -111,7 +111,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 ## Riesgos y notas
 
 - Una petición con datos no válidos puede recibir un 422 antes que el 401 o el 403. Es lo que acepta la spec para la v1.
-- El PR #86 de José usa `TransitionForbiddenException` hasta que llegue esto. El cambio es una línea en su servicio, y lo hace él.
+- El plan de José (PR #86) usa `requireAnyRole` y `ForbiddenException` desde el PR #96.
 - Cambios tras `spec-verifier` y `/code-review`:
   - Guía: `requireAnyRole` solo en los métodos que llegan desde una petición HTTP, no en los que otro módulo llama desde un listener (darían siempre 401). En los tests, `verify(...).requireAnyRole(...)` para detectar que alguien se ha olvidado de llamarlo, y configurar `currentUserRoles()` si el servicio decide según él.
   - La guía de ADR-0001 de la skill `testing` sale de la nota `[si ADR-0007]`, y la regla de seguridad de `AGENTS.md` ya dice que el rol se exige en el servicio.

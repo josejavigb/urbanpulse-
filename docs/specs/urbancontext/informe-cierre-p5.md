@@ -1,8 +1,33 @@
 # Informe de cierre técnico y preparación de integración de P5
 
-Estado consultado en GitHub y en `origin/develop` (`3a4844f`), no deducido de las
-ramas locales. Entrega funcional de referencia: PR #90, commit `2ac8b47`.
-Documento de cierre #91. Las PR pueden cambiar después de esta consulta.
+## Actualización del 29 de octubre de 2026: borrador pendiente del cierre
+
+Revisados GitHub, los comentarios de los compañeros y `origin/develop` (`7338e41`).
+La PR #92 se mantiene para el final de P5, como solicita su revisión; resolver su
+conflicto no significa que el bloque esté integrado ni que este informe sea final.
+
+- #70, #73, #75, #77 y #79 ya están en develop. #77 fue aprobada y fusionada.
+- #66, #88 y #89 también están en develop. La Issue #39 está cerrada: el contrato
+  general llegó con #101 y ya incluye los endpoints de lifecycle de #106.
+- #83 se fusionó en la rama de #82, pero esa rama aún no está en develop.
+- #82 sigue abierta contra develop y requiere los ajustes de su revisión:
+  propiedades globales de eventos en application.yml, retirada del workflow
+  backend duplicado y documentación de las responsabilidades compartidas.
+- #85 sigue abierta sobre #82; debe actualizarse después. La prioridad es
+  #82 → #85 → nueva entrega del mapa contra develop → cierre de #92.
+- #90 está cerrada sin fusionar. Su código y evidencia son una referencia
+  histórica: no constituyen una entrega integrada ni una PR definitiva vigente.
+- En la futura entrega del mapa, P5 debe consumir requireAnyRole y el contrato
+  OpenAPI general existentes. Los mocks de la fachada en tests de eventos no se
+  retiran por ello: aíslan la identidad; las pruebas JWT reales siguen aparte.
+- Datos municipales y teselas reales siguen pendientes de verificación externa.
+
+No se ha identificado otra petición de cambios en las PR de P5 consultadas.
+El inventario siguiente conserva el corte histórico de `3a4844f` y #90
+(`2ac8b47`); sus estados pendientes y recuentos no describen el develop actual.
+Se actualizará por completo cuando #82, #85 y la nueva entrega del mapa estén
+integradas. No se abrirán nuevas PR solo para ir actualizando este informe.
+Documento de cierre #91; sin merges automáticos.
 
 ## 1. Dictamen y límites del cierre
 
