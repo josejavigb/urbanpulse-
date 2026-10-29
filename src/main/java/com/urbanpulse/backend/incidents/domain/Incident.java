@@ -43,8 +43,8 @@ public class Incident {
     @Column(length = 5000)
     private String description;
 
-    @Column(length = 100)
-    private String category;
+    @Column(name = "category_id")
+    private Long categoryId;
 
     @Column(nullable = false)
     private Double latitude;
@@ -86,7 +86,7 @@ public class Incident {
         incident.reporterId = reporterId;
         incident.title = command.title();
         incident.description = command.description();
-        incident.category = command.category();
+        incident.categoryId = command.categoryId();
         incident.latitude = command.latitude();
         incident.longitude = command.longitude();
         incident.locationSource = command.locationSource();

@@ -67,7 +67,7 @@ public class IncidentController {
         return new ReportIncidentCommand(
                 request.title(),
                 request.description(),
-                request.category(),
+                request.categoryId(),
                 request.latitude(),
                 request.longitude(),
                 request.locationSource(),

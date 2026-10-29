@@ -13,7 +13,7 @@ import jakarta.validation.constraints.Size;
 public record IncidentCreateRequest(
         @NotBlank @Size(max = 200) String title,
         @Size(max = 5000) String description,
-        @Size(max = 100) String category, // opcional; texto libre hasta que exista el catalogo (D-04)
+        Long categoryId, // opcional; id del catalogo de P1 (GET /api/v1/categories)
         @NotNull @DecimalMin("-90.0") @DecimalMax("90.0") Double latitude,
         @NotNull @DecimalMin("-180.0") @DecimalMax("180.0") Double longitude,
         @NotNull LocationSource locationSource,
