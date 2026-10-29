@@ -12,7 +12,7 @@ Issue: #42
 
 ## Objetivo
 
-RF02 pide permisos distintos para `CITIZEN`, `OPERATOR`, `TECHNICIAN` y `ADMIN`. Desde los PR #65 y #66, cada bloque sabe quién es el usuario (`currentUserId()`) y qué roles tiene (`currentUserRoles()`), pero no hay una forma común de exigir un rol ni un 403 común. Por eso P3 ha tenido que planificar su propio 403 (`TransitionForbiddenException`, deuda D-L3 de `lifecycle`).
+RF02 pide permisos distintos para `CITIZEN`, `OPERATOR`, `TECHNICIAN` y `ADMIN`. Desde los PR #65 y #66, cada bloque sabe quién es el usuario (`currentUserId()`) y qué roles tiene (`currentUserRoles()`), pero no hay una forma común de exigir un rol ni un 403 común. Por eso P3 había planificado su propio 403.
 
 Esta spec añade a la fachada de `identity`:
 
@@ -27,7 +27,7 @@ Esta spec añade a la fachada de `identity`:
   - `identity.ForbiddenException` (403 `FORBIDDEN`), en el paquete raíz para que otros módulos puedan usarla y probarla.
   - La guía en las skills `backend-module` (cómo exigir un rol en un servicio) y `testing` (cómo probar el 401 y el 403). Resuelve el `[PENDIENTE]` del 403 que dejó la spec `identity/003`.
 - Fuera de alcance:
-  - **Poner los roles en los endpoints de otros bloques.** Cada bloque los declara en su código (ADR-0007, "cada módulo declara las suyas"). En particular, las deudas D-10 y D-11 de `incidents` (el personal no puede ver incidencias ajenas) las resuelve P2 en su bloque, y la D-L3 de `lifecycle` la resuelve P3.
+  - **Poner los roles en los endpoints de otros bloques.** Cada bloque los declara en su código (ADR-0007, "cada módulo declara las suyas"). En particular, las deudas D-10 y D-11 de `incidents` (el personal no puede ver incidencias ajenas) las resuelve P2 en su bloque.
   - **Un filtro o un interceptor que valide el token antes de llegar al controlador.** El issue lo proponía, pero el token ya se valida al pedir el usuario (spec `identity/003`), y el rol se comprueba en el servicio. Por eso una petición con datos no válidos puede recibir un 422 antes que el 401 o el 403. Se acepta en la v1.
   - Roles que heredan de otros (por ejemplo, que `ADMIN` lo pueda todo), permisos sobre recursos concretos (por ejemplo, "solo el dueño"), y cambiar el rol de un usuario (issue #43).
 
@@ -87,7 +87,7 @@ Sin cambios de esquema.
 
 ## Impacto en otros módulos
 
-- **lifecycle (P3):** puede usar `requireAnyRole` y `ForbiddenException` en lugar de `TransitionForbiddenException`, y cerrar su deuda D-L3. El `code` es el mismo, `FORBIDDEN`, que ya fija su spec 001.
+- **lifecycle (P3):** puede usar `requireAnyRole` y `ForbiddenException` en lugar de un 403 propio. El `code` es el mismo, `FORBIDDEN`, que ya fija su spec 001.
 - **incidents (P2), search (P4) y urbancontext (P5):** pueden proteger sus acciones con `requireAnyRole`. Esta spec no toca su código.
 - **Todos:** `CurrentUserService` gana un método. Si lo simuláis con `@MockitoBean`, no hace nada, así que no se rompe ningún test (criterio 6).
 
