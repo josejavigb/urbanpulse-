@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface StatusChangeRepository extends JpaRepository<StatusChange, Long> {
 
@@ -22,4 +23,9 @@ public interface StatusChangeRepository extends JpaRepository<StatusChange, Long
     List<StatusChange> findByIncidentIdAfter(@Param("incidentId") Long incidentId,
                                              @Param("createdAt") Instant createdAt,
                                              @Param("id") Long id, Limit limit);
+
+    // Ultimo cambio de una incidencia estrictamente anterior a un instante: si es una solicitud de informacion, el
+    // comentario que llega despues responde a ella (spec 003, decision 3).
+    Optional<StatusChange> findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(Long incidentId,
+                                                                                            Instant createdAt);
 }
