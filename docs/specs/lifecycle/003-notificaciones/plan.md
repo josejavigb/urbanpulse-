@@ -58,7 +58,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 ### 0. Preparación
 - Rama `feature/in-app-notifications` desde `develop` actualizado.
 - `./mvnw -B verify` como línea base: anotar el número de tests.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Spec, deuda y este plan (solo documentación)
 - **`docs/specs/lifecycle/003-notificaciones/spec.md`:**
@@ -68,7 +68,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 - **`docs/specs/lifecycle/deuda-tecnica.md`:** D-L9 (sin bloqueo en `requestInfo`, hasta que P2 cierre su D-02) y D-L10 (sin reenvío de notificaciones hasta la #82, equivalente a la D-I2 de `identity`). D-L8 la usa ya la rama de la spec 002 (PR #100).
 - **Este `plan.md`.**
 - **Verificar:** solo documentación; sin tests.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Migración, entidad y repositorio (primero el test)
 - **Tests primero:**
@@ -83,7 +83,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - **`lifecycle/domain/Notification.java`:** entidad con la fábrica `Notification.create(recipientId, incidentId, message, eventKey, createdAt)` y `markRead()`.
   - **`lifecycle/domain/NotificationRepository.java`:** `insertIfAbsent` nativo; primera página y página siguiente por keyset con `Limit`, copiados de `CommentRepository`; `findByIdAndRecipientId`.
 - **Verificar:** `./mvnw -Dtest='NotificationTest,NotificationRepositoryIntegrationTest,DatabaseMigrationTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. `InformationRequested` y `CommentAdded` (primero el test)
 - **Tests primero:**
@@ -97,7 +97,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - **`incidents/CommentAdded.java` (P2):** `record(Long incidentId, Long commentId, Long authorId, Instant createdAt)`, en el paquete raíz.
   - **`incidents/CommentService.java` (P2):** recibe `ApplicationEventPublisher` y publica `CommentAdded` tras guardar el comentario.
 - **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,CommentServiceTest,StatusChangeRepositoryIntegrationTest,CommentIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Listeners (primero el test)
 - **Test:** `lifecycle/notification/NotificationListenerTest`, con Mockito (`IncidentService`, `StatusChangeRepository` y `NotificationRepository`):
@@ -128,7 +128,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - `NotificationNotFoundException.java`: extiende `DomainException` (404, `NOTIFICATION_NOT_FOUND`).
   - `NotificationService.java`: `findMine(pageSize, pageToken)` (`readOnly`) y `markRead(id)` (`@Transactional`). El usuario sale de `currentUserId()`; sin sesión, 401. No pide ningún rol: cualquier usuario autenticado ve las suyas.
 - **Verificar:** `./mvnw -Dtest='NotificationServiceTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Controlador (primero el test)
 - **Test:** `lifecycle/web/NotificationControllerTest`, con `@WebMvcTest` y `@MockitoBean NotificationService`:
@@ -136,7 +136,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - `POST /api/v1/notifications/{id}:read`: 200 con `NotificationResponse`; 404 `NOTIFICATION_NOT_FOUND`; 401.
 - **Ficheros:** `lifecycle/web/NotificationController.java`.
 - **Verificar:** `./mvnw -Dtest='NotificationControllerTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Integración de punta a punta e instantánea OpenAPI
 - **Test:** `lifecycle/NotificationIntegrationTest`, con `@SpringBootTest`, `@AutoConfigureMockMvc`, Testcontainers y Awaitility, sin `@Transactional`. Usa el helper `asUser(id, Role)` de `StatusChangeIntegrationTest`, con `requireAnyRole(any(Role[].class))`.
@@ -150,21 +150,21 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - **Criterios 6 y 7:** por HTTP, cada usuario solo ve las suyas; marcar dos veces responde igual; la de otro da 404.
 - **Instantánea OpenAPI:** traer `develop` a la rama y `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`. Solo deben aparecer los 2 endpoints y los esquemas `NotificationResponse` y `CursorPageNotificationResponse`. Va en su propio commit.
 - **Verificar:** `./mvnw -Dtest='NotificationIntegrationTest,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Deuda y CHANGELOG
 - **`docs/specs/incidents/deuda-tecnica.md`:** la D-21 pasa a cerrada (`CommentAdded`, spec `lifecycle/003`). Es de P2: lo revisa Fernando.
 - **`docs/specs/lifecycle/deuda-tecnica.md`:** comprobar que D-L9 y D-L10 coinciden con lo construido.
 - **`CHANGELOG.md`, en `[Unreleased]` → `Added`:** notificaciones en la app (RF14), los 2 endpoints, los eventos `InformationRequested` y `CommentAdded` y la migración `notifications`.
 - **Verificar:** `./mvnw -B verify`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen frente a la línea base).
-- [ ] Prueba manual con el perfil `dev`: el operador valida una incidencia del ciudadano; el ciudadano ve la notificación en `GET /api/v1/notifications` y la marca como leída.
-- [ ] Subagente `spec-verifier` con la ruta de la spec, y `/code-review` sobre el diff.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 934, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (línea base en `develop`: 860).
+- [ ] Prueba manual con el perfil `dev`: el operador valida una incidencia del ciudadano; el ciudadano ve la notificación en `GET /api/v1/notifications` y la marca como leída. Pendiente: la hace Jose Javier.
+- [x] Subagente `spec-verifier` con la ruta de la spec, y `/code-review` sobre el diff.
+- [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
@@ -176,9 +176,9 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 | 6 | Mis notificaciones, de la más reciente a la más antigua | `NotificationRepositoryIntegrationTest`, `NotificationControllerTest`, `NotificationIntegrationTest` |
 | 7 | Marcar como leída, idempotente; 404 si no es suya | `NotificationServiceTest`, `NotificationControllerTest`, `NotificationIntegrationTest` |
 
-- [ ] `docs/api/openapi.json` regenerado (paso 7).
-- [ ] `workspace.dsl`: ya tiene el componente `lifecycle` y su relación de notificaciones; no aplica.
-- [ ] La spec pasa a `estado: implementada`, en su propio commit.
+- [x] `docs/api/openapi.json` regenerado (paso 7).
+- [x] `workspace.dsl`: ya tiene el componente `lifecycle` y su relación de notificaciones; no aplica.
+- [x] La spec pasa a `estado: implementada`, en su propio commit.
 
 ## ¿Qué haría fallar esto?
 
