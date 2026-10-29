@@ -29,3 +29,10 @@
 .uc-sources li { display: flex; flex-direction: column; gap: 5px; }
 .uc-sources a { color: #086572; font-weight: 650; }
 @media (max-width: 760px) { .uc-panel { padding: 16px; } .uc-header { flex-direction: column; gap: 0; } .uc-location, .uc-grid, .uc-sources ul { grid-template-columns: 1fr; } .uc-location { gap: 6px; } .uc-map { height: 280px; } }
+
+.uc-workspace { max-width: 1160px; margin: 24px auto; padding: 0 16px; font: 15px/1.5 system-ui, sans-serif; color: #193247; }
+.uc-workspace > .uc-button { margin-bottom: 16px; }
+.uc-connection { padding: 16px; border: 1px solid #d9e2e8; border-radius: 10px; margin: 16px 0; }
+.uc-connection label { display: block; margin-bottom: 12px; }
+.uc-connection input { display: block; box-sizing: border-box; width: 100%; max-width: 500px; padding: 8px; font: inherit; }
+.uc-map > .uc-button { position: absolute; top: 0; right: 12px; z-index: 1000; background: white; }
