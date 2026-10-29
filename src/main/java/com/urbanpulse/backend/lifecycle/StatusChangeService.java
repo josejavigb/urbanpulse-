@@ -55,7 +55,8 @@ public class StatusChangeService {
 
     /**
      * "Solicitar informacion" (decision 2): un StatusChange REPORTED -> REPORTED con el motivo. No llama a
-     * changeStatus, que rechaza el mismo estado, y no publica IncidentStatusChanged.
+     * changeStatus, que rechaza el mismo estado. Publica InformationRequested, no IncidentStatusChanged, porque el
+     * estado no cambia (spec 003, decision 1). Lee el estado sin bloqueo (deuda D-L9).
      *
      * @throws InvalidStatusTransitionException si la incidencia no esta en REPORTED
      */
@@ -67,8 +68,10 @@ public class StatusChangeService {
         if (incident.status() != IncidentStatus.REPORTED) {
             throw new InvalidStatusTransitionException(incident.status(), IncidentStatus.REPORTED);
         }
-        statusChangeRepository.save(StatusChange.record(incidentId, currentUserService.currentUserId(),
+        Long actorId = currentUserService.currentUserId();
+        StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
                 IncidentStatus.REPORTED, IncidentStatus.REPORTED, reason, Instant.now()));
+        eventPublisher.publishEvent(new InformationRequested(incidentId, actorId, reason, saved.getCreatedAt()));
         return incident;
     }
 

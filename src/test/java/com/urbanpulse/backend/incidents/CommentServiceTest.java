@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -38,11 +39,52 @@ class CommentServiceTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private CommentService service;
 
     @BeforeEach
     void setUp() {
-        service = new CommentService(incidentService, commentRepository, currentUserService);
+        service = new CommentService(incidentService, commentRepository, currentUserService, eventPublisher);
+    }
+
+    @Test
+    void add_onOwnIncident_publishesCommentAddedWithTheSavedComment() {
+        // given (spec lifecycle/003): el id sale del comentario guardado
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> {
+            Comment comment = invocation.getArgument(0);
+            ReflectionTestUtils.setField(comment, "id", 9L);
+            return comment;
+        });
+
+        // when
+        CommentResponse response = service.add(42L, new AddCommentCommand("Adjunto la foto"));
+
+        // then
+        ArgumentCaptor<CommentAdded> captor = ArgumentCaptor.forClass(CommentAdded.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        CommentAdded event = captor.getValue();
+        assertThat(event.incidentId()).isEqualTo(42L);
+        assertThat(event.commentId()).isEqualTo(9L);
+        assertThat(event.authorId()).isEqualTo(7L);
+        assertThat(event.createdAt()).isEqualTo(response.createdAt());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
+    void add_inFinalStatus_publishesNothing(IncidentStatus status) {
+        // given
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, status));
+
+        // when
+        catchThrowableOfType(() -> service.add(42L, new AddCommentCommand("texto")),
+                IncidentNotAcceptingCommentsException.class);
+
+        // then
+        verifyNoInteractions(eventPublisher);
     }
 
     @Test

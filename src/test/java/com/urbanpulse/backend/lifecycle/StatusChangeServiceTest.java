@@ -42,6 +42,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -155,8 +156,8 @@ class StatusChangeServiceTest {
     }
 
     @Test
-    void requestInfo_inReported_savesSameStatusWithoutChangingItOrPublishing() {
-        // given (criterio 5)
+    void requestInfo_inReported_savesSameStatusAndPublishesOnlyInformationRequested() {
+        // given (criterio 5 de la spec 001; criterio 3 de la spec 003)
         when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.REPORTED));
 
         // when
@@ -169,7 +170,17 @@ class StatusChangeServiceTest {
         assertThat(saved.getReason()).isEqualTo("Falta una foto");
         assertThat(response.status()).isEqualTo(IncidentStatus.REPORTED);
         verify(incidentService, never()).changeStatus(any(), any());
-        verifyNoInteractions(eventPublisher);
+        // un único evento, InformationRequested, y ningún IncidentStatusChanged: el estado no cambia (spec 003, decisión 1)
+        ArgumentCaptor<Object> published = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(published.capture());
+        verifyNoMoreInteractions(eventPublisher);
+        assertThat(published.getAllValues()).noneMatch(IncidentStatusChanged.class::isInstance);
+        assertThat(published.getValue()).isInstanceOfSatisfying(InformationRequested.class, event -> {
+            assertThat(event.incidentId()).isEqualTo(42L);
+            assertThat(event.actorId()).isEqualTo(7L);
+            assertThat(event.reason()).isEqualTo("Falta una foto");
+            assertThat(event.occurredAt()).isEqualTo(saved.getCreatedAt());
+        });
     }
 
     @ParameterizedTest

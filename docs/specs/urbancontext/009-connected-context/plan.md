@@ -1,7 +1,7 @@
 # Plan · 009 · Adaptación del mapa a develop
 
-Preparación local desde 7338e41; Issue #78. No abrir PR definitiva mientras
-#82/#85 sigan pendientes de develop. No crear PR exclusivamente documentales.
+Issue #78. Preparación inicial desde 7338e41 y actualización contra develop
+33adafa tras integrar #82/#85. No crear PR exclusivamente documentales.
 
 - [x] Recuperar únicamente código propio de #90, sin su rama temporal ni commits P1.
 - [x] Separar el servicio de operador; requireAnyRole y ForbiddenException comunes.
@@ -11,7 +11,7 @@ Preparación local desde 7338e41; Issue #78. No abrir PR definitiva mientras
 - [x] Usar el OpenAPI general, sin cambiar rutas/esquemas ajenos; generar tipos P5.
 - [x] Mantener contenedor, mapa Málaga y entrada propia sin tocar navegación ajena.
 - [x] Verificar suites completas, tipos reproducibles, lint/builds y navegador.
-- [ ] Con #82/#85 en develop, actualizar esta rama y repetir verificación completa.
+- [x] Con #82/#85 ya en develop, completar la verificación de esta rama actualizada.
 - [ ] Publicar la PR funcional contra develop y pedir revisión; sin merges automáticos.
 
 Comandos: ./mvnw -B verify; ./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test;
@@ -32,5 +32,21 @@ La evidencia previa de #90 es histórica, no sustituye esta verificación.
   marcadores, Ver Málaga, sin errores JS ni overflow ni token en URL/almacenamiento.
 - Fixture sintética en PostgreSQL desechable y teselas abortadas deliberadamente:
   se verifica la alternativa de lista/coordenadas, no datos ni mapa base reales.
-- La aceptación con #82/#85 integradas y el montaje final en sesión/navegación
-  siguen pendientes; esta evidencia no se extrapola a ese develop futuro.
+- Esta evidencia inicial precede a la integración de #82/#85; la verificación
+  actualizada se registra abajo. El montaje final en sesión/navegación se coordina
+  con sus responsables.
+
+## Actualización contra develop 33adafa
+
+- #82 y #85 integradas y aprobadas por el equipo; no se fusiona ninguna PR aquí.
+- Conflictos limitados a CHANGELOG (entradas conservadas) y OpenAPI (regenerado
+  con OpenApiContractTest). Todas las rutas y esquemas previos siguen idénticos.
+- El test web usa UrbanContextConflictException real, disponible tras #85.
+- UrbanContextOperatorConcurrencyTest verifica selección protegida concurrente
+  (un éxito, un 409 y una auditoría con el actor correcto) y rollback exterior
+  sin selección, auditoría ni publicación pendiente; PostgreSQL/eventos reales.
+- 23 pruebas UI, lint y ambos builds pasan sobre esta base.
+- 21 pruebas focalizadas y suite completa: **995 pruebas, 0 fallos, 0 errores,
+  0 omitidas; BUILD SUCCESS**, Java 17 y PostgreSQL 16 Testcontainers. Incluye
+  OpenApiContractTest y ModularityTests. Segunda generación de tipos idéntica.
+- Verificaciones externas aplazadas: datos municipales reales y teselas OSM.

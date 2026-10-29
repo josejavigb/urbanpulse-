@@ -1,6 +1,26 @@
 # Estado de P5 para revisión
 
-## Entregas encadenadas, sin merges
+## Actualización del 29/10: develop 33adafa
+
+#70, #73, #75, #77, #79, #82, #83 y #85 ya están incorporadas a develop
+mediante las integraciones del equipo. Roles #66, permisos comunes #89,
+auditoría y contrato OpenAPI general #101 también están disponibles.
+
+La entrega funcional de Issue #78 se actualiza contra ese develop: endpoints
+de operador, auditoría, tipos del contrato general y mapa Leaflet de Málaga.
+La spec/plan 009 recoge su verificación vigente; D-UC2 deja de depender de P1.
+#90 permanece cerrada sin fusionar; #92 se conserva en borrador para el informe
+final después de integrar el mapa. No se hacen merges automáticos.
+
+Pendientes: revisión/CI de la entrega del mapa, montaje desde sesión/navegación
+por sus responsables y las dos verificaciones externas aplazadas por el usuario
+(datos municipales reales y teselas OSM). D-UC4/D-UC5 conservan sus límites de
+fechas desconocidas y ausencia de backfill, sin ampliar la v1.
+
+## Inventario histórico de las entregas encadenadas
+
+Las bases, cifras y dependencias siguientes describen las entregas originales;
+no representan el estado actual de develop indicado arriba.
 
 | Orden | Issue | PR | Entrega | Evidencia local |
 |---|---|---|---|---|
@@ -9,18 +29,24 @@
 | 3 | #72 | #75 → feature/geo-territory | Catálogos municipales y fuentes trazables | 460 pruebas backend |
 | 4 | #74 | #77 → feature/urban-catalogs | Contexto asíncrono y candidatos con asociación Java | 468 pruebas backend |
 | 5 | #76 | #79 → feature/incident-urban-context | Vista contextual Leaflet aislada | 11 pruebas UI, lint, builds y Chromium |
+| 6 | #80 | #82 → feature/urban-context-view | Publicaciones JDBC y recuperación tras reinicio | 471 pruebas backend |
+| 7 | #81 | #83 → fix/urban-context-event-recovery | Validación GeoJSON y rollback de catálogos | 483 pruebas backend |
+| 8 | #84 | #85 → fix/municipal-catalog-validation | Conflicto 409 e idempotencia concurrente | 485 pruebas backend |
 
 Tras integrar una base, dirigir la siguiente PR a develop y exigir CI y revisión
 antes de integrar. No se han hecho merges ni cierres manuales de Issues. El CI
 general solo se activa contra develop/main: las pruebas locales de las ramas
-encadenadas no equivalen a una ejecución CI. La vista añade un workflow propio.
+encadenadas no equivalen a una ejecución CI. La vista conserva su workflow UI;
+el backend usa el CI general al dirigirse a develop, sin un workflow duplicado.
 
 ## Cobertura y pendientes
 
 - RF21: cálculo territorial, importación y snapshot implementados con fixtures
   sintéticas en tests. Falta verificar mapeo/resultado con ficheros municipales reales.
 - RF22: candidatos con prefiltro y Haversine, orden, asociación explícita y versión
-  optimista. API Java probada; asociación HTTP pendiente de P1.
+  optimista. Concurrencia probada con transacciones reales: una selección gana y
+  la perdedora recibe 409 URBAN_CONTEXT_CONFLICT sin sobrescribir. API Java
+  probada; asociación HTTP pendiente de P1.
 - RF23: catálogos oficiales configurables, fechas de ingesta/caducidad y calidad.
   Descargas reales pendientes por decisión del usuario tras HTTP 403 del entorno.
 - RF24: panel y mapa Leaflet verificables en preview, sin conexión al backend.
@@ -28,14 +54,16 @@ encadenadas no equivalen a una ejecución CI. La vista añade un workflow propio
   y contrato OpenAPI #39. No se implementa autenticación paralela ni se modifica P1.
 - RF26: alta 201 sin llamadas externas, consumo después del commit, calidad
   degradada/no disponible e idempotencia comprobadas con PostgreSQL real.
-  Registro durable/reintentos tras reinicio aún pendientes (D-UC1).
+  Registro JDBC y recuperación tras reinicio probados en spec 006 (D-UC1 cerrada).
+  Los fallos se reanudan al arrancar; no hay planificador de reintentos periódicos.
 
 No se implementan RF08 (P4), geocodificador, meteorología, modelos ni RF25.
 Detalles de deuda en [deuda-tecnica.md](deuda-tecnica.md).
 
 ## Archivos compartidos
 
-Solo entradas propias en CHANGELOG.md y dependencias/scripts/lockfile frontend
+Dependencia JDBC en pom.xml y configuración de publicaciones autorizadas expresamente
+para la recuperación de eventos. Además, entradas propias en CHANGELOG.md y dependencias/scripts/lockfile frontend
 necesarios para P5. CI de P5 en archivo nuevo. Sin cambios en App.tsx, navegación,
 entidades o repositorios de P1–P4, ni en migraciones ya existentes.
 

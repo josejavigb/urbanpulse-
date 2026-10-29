@@ -1,5 +1,5 @@
 ---
-estado: preparacion local
+estado: verificacion de integracion
 modulo: urbancontext
 rf: [RF22, RF24, RF26]
 autor: juanjosolerg
@@ -9,9 +9,9 @@ fecha: 2026-10-29
 
 Issue #78. Continuación de la funcionalidad ya acordada en #90, cerrada sin
 fusionar. El usuario autoriza decisiones rutinarias y revisión al final.
-Esta rama nueva parte de develop 7338e41: no importa la antigua combinación de
-dependencias ni código propio en P1–P4. No se publica una PR hasta que #82 y #85
-estén en develop y se haya verificado la actualización correspondiente.
+Esta rama parte de develop 7338e41 y se actualiza contra 33adafa con #82/#85
+ya integradas: no importa la antigua combinación de dependencias ni modifica
+código de P1–P4. Se publica la PR tras verificar esta actualización.
 
 ## Contrato aprobado
 
@@ -62,9 +62,9 @@ sus pruebas, regeneración de tipos y build aislado; no duplica el CI backend.
 
 ## Pendientes y límites
 
-#82 aporta el registro durable y #85 la traducción del conflicto real: esta rama
-local no los reimplementa ni los da por integrados. El test web del 409 comprueba
-el transporte; la concurrencia real sigue verificada en #85 y se revalidará al
-actualizar esta rama. Datos municipales y teselas descargadas siguen pendientes
+#82 aporta el registro durable y #85 la traducción del conflicto real, ambos
+integrados en develop. Esta rama no los reimplementa. El test web usa la excepción
+real y una regresión de integración verifica concurrencia, auditoría y rollback
+desde el servicio protegido. Datos municipales y teselas descargadas siguen pendientes
 de acceso; las fixtures son sintéticas. Montaje final en sesión/navegación a
 coordinar con sus responsables. Sin RF08, RF25, geocodificación o meteorología.

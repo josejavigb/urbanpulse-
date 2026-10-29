@@ -1,8 +1,8 @@
 # Probar la preparación del mapa conectado de P5
 
-Esta rama parte de develop 7338e41. Adapta código propio de #90 a los permisos,
-auditoría y contrato comunes ya integrados. No incluye ni sustituye #82/#85;
-no es todavía una entrega definitiva integrada.
+Esta rama se actualiza contra develop 33adafa, que ya incorpora #82/#85.
+Adapta código propio de #90 a permisos, auditoría y contrato comunes.
+La integración de esta entrega se realiza mediante revisión y PR contra develop.
 
 ## Arranque
 
@@ -35,8 +35,9 @@ ni duplica los tipos ajenos. TypeScript 6 permanece intacto.
 
 Tests: servicio de operador con permiso antes del acceso, errores HTTP, login/JWT
 reales y auditoría por API pública; Vitest/MSW para estados y selecciones, mapa y
-token; suite backend completa, lint y builds. La corrección de concurrencia real
-se incorporará y verificará al llegar #85.
+token; suite backend completa, lint y builds. UrbanContextOperatorConcurrencyTest
+verifica la corrección real de #85 desde el servicio protegido y la auditoría
+única del ganador; el rollback exterior no deja selección ni publicación.
 
 ## Datos y cierre pendientes
 

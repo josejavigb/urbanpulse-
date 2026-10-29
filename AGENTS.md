@@ -68,7 +68,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 - **Esquema con Flyway:** cada tabla o columna nueva llega en una migración nueva de tu módulo, en `src/main/resources/db/migration/` (convención en "Convenciones → Base de datos"). Con `ddl-auto: validate`, si una entidad no coincide con las migraciones, la aplicación no arranca.
 - **Base de datos local anterior a Flyway:** recréala una vez con `docker compose down -v` y `docker compose up -d`.
 - **Fronteras entre módulos:** `ModularityTests` (Spring Modulith) falla en el CI si un módulo usa clases internas de otro o si hay ciclos.
-- **Eventos entre módulos:** `@ApplicationModuleListener` ya está disponible y, con `@EnableAsync` activo desde el PR #77, es asíncrono. El registro JDBC de publicaciones (ADR-0004) llega con el PR #82: hasta entonces, un evento se puede perder si la aplicación se para entre el commit y el listener.
+- **Eventos entre módulos:** `@ApplicationModuleListener` es asíncrono con `@EnableAsync` (#77). El registro JDBC de publicaciones (#82, ADR-0004) usa Flyway y las propiedades compartidas de `application.yml`; las publicaciones incompletas se reenvían al arrancar. La entrega es al menos una vez: todos los consumidores, incluidos los de P3/P4/P5, deben ser idempotentes.
 - **Errores ProblemDetail (ADR-0008, spec `identity/002`):** implantados. Cada excepción de dominio extiende `shared.DomainException` (estado HTTP, `code` y mensaje), sin `@ResponseStatus`. El manejador de `shared` responde siempre ProblemDetail con `code` y `requestId`:
   - validación (cuerpo o parámetros): 422 `VALIDATION_ERROR` con `errors[]`;
   - petición que no se puede interpretar: 400 `MALFORMED_REQUEST`;

@@ -54,9 +54,7 @@ class UrbanContextControllerTest {
         mvc.perform(get(URL)).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("URBAN_CONTEXT_NOT_FOUND"));
     }
     @Test void select_conflict_returns409() throws Exception {
-        // El conflicto real y su traducción pertenecen a #85, aún pendiente de develop.
-        when(contexts.selectAsset(anyLong(), any())).thenThrow(new com.urbanpulse.backend.shared.DomainException(
-                org.springframework.http.HttpStatus.CONFLICT, "URBAN_CONTEXT_CONFLICT", "Conflicto de prueba") {});
+        when(contexts.selectAsset(anyLong(), any())).thenThrow(new UrbanContextConflictException());
         mvc.perform(post(URL + ":select-asset").contentType("application/json").content(BODY))
             .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("URBAN_CONTEXT_CONFLICT"));
     }
