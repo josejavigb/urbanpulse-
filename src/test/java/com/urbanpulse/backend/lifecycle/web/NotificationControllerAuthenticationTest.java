@@ -34,7 +34,7 @@ class NotificationControllerAuthenticationTest {
     private NotificationRepository repository;
 
     @Test
-    void findMine_withoutToken_returns401() throws Exception {
+    void listMine_withoutToken_returns401() throws Exception {
         // when / then
         mvc.perform(get("/api/v1/notifications"))
                 .andExpect(status().isUnauthorized())
@@ -42,7 +42,7 @@ class NotificationControllerAuthenticationTest {
     }
 
     @Test
-    void findMine_withMalformedToken_returns401() throws Exception {
+    void listMine_withMalformedToken_returns401() throws Exception {
         // when / then
         mvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer no-es-un-jwt"))
                 .andExpect(status().isUnauthorized())

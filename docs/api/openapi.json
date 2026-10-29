@@ -1780,7 +1780,7 @@
     },
     "/api/v1/notifications": {
       "get": {
-        "operationId": "findMine_1",
+        "operationId": "listMine",
         "parameters": [
           {
             "in": "query",

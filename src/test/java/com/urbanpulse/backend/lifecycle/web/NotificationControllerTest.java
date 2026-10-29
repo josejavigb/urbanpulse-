@@ -41,7 +41,7 @@ class NotificationControllerTest {
     private NotificationService notificationService;
 
     @Test
-    void findMine_withDefaults_passesPageSize20AndNullToken() throws Exception {
+    void listMine_withDefaults_passesPageSize20AndNullToken() throws Exception {
         // given (criterio 6)
         when(notificationService.findMine(20, null)).thenReturn(new CursorPage<>(List.of(notification(false)), null));
 
@@ -59,7 +59,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void findMine_withPageSizeAndToken_passesThem() throws Exception {
+    void listMine_withPageSizeAndToken_passesThem() throws Exception {
         // given
         when(notificationService.findMine(5, "abc")).thenReturn(new CursorPage<>(List.of(notification(false)), "def"));
 
@@ -73,7 +73,7 @@ class NotificationControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"pageSize=0", "pageSize=101"})
-    void findMine_withInvalidPageSize_returns422WithoutCallingService(String query) throws Exception {
+    void listMine_withInvalidPageSize_returns422WithoutCallingService(String query) throws Exception {
         // when / then
         mvc.perform(get("/api/v1/notifications?" + query))
                 .andExpect(status().isUnprocessableContent())
@@ -84,7 +84,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void findMine_withUndecodableToken_returns400() throws Exception {
+    void listMine_withUndecodableToken_returns400() throws Exception {
         // given
         when(notificationService.findMine(20, "%%%")).thenThrow(new PageCursor.InvalidPageTokenException("%%%"));
 
@@ -95,7 +95,7 @@ class NotificationControllerTest {
     }
 
     @Test
-    void findMine_whenServiceSaysUnauthenticated_returns401() throws Exception {
+    void listMine_whenServiceSaysUnauthenticated_returns401() throws Exception {
         // given
         when(notificationService.findMine(20, null)).thenThrow(new UnauthenticatedException());
 

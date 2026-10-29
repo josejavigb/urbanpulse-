@@ -28,7 +28,7 @@ public class NotificationController {
 
     /** Mis notificaciones, de la mas reciente a la mas antigua, paginadas por cursor (criterio 6). */
     @GetMapping
-    public CursorPage<NotificationResponse> findMine(
+    public CursorPage<NotificationResponse> listMine(
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
             @RequestParam(required = false) String pageToken) {
         return notifications.findMine(pageSize, pageToken);
