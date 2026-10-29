@@ -37,8 +37,11 @@ Se conserva `@ApplicationModuleListener`, el evento de P2 y la idempotencia prop
 - `pom.xml`: añadir exclusivamente spring-modulith-starter-jdbc.
 - Migración nueva `V202610271630__urbancontext_event_publication_registry.sql`:
   tabla compartida `event_publication`, columnas V2 e índices del proveedor.
-- `urbancontext-events.properties`, cargado por configuración propia P5:
-  desactivar DDL paralelo y activar recuperación al arrancar.
+- `application.yml`: desactivar DDL paralelo y activar recuperación al arrancar
+  para todos los módulos, con referencia a ADR-0004. Sin PropertySource de P5.
+- CI general al dirigirse a develop; se retira el workflow backend duplicado.
+- Según revisión de P2: cerrar únicamente su fila D-07 y aclarar en AGENTS.md
+  la entrega al menos una vez y la idempotencia de todos los consumidores.
 - Tests nuevos P5, documentación y entrada propia en CHANGELOG.md.
 
 La infraestructura afecta a los listeners transaccionales de todo el backend;

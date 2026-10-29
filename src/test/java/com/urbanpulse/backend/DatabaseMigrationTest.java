@@ -1,5 +1,6 @@
 package com.urbanpulse.backend;
 
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import org.flywaydb.core.Flyway;
@@ -70,6 +71,19 @@ class DatabaseMigrationTest {
         // then
         assertThat(definition).contains(
                 Arrays.stream(LocationSource.values()).map(source -> "'" + source.name() + "'").toList());
+    }
+
+    @Test
+    void roleCheckConstraint_afterMigrations_allowsEveryRole() {
+        // igual que con status: validate no mira las CHECK, así que se comprueba aquí (spec identity/003)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'users_role_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                Arrays.stream(Role.values()).map(role -> "'" + role.name() + "'").toList());
     }
 
     @Test
@@ -232,6 +246,74 @@ class DatabaseMigrationTest {
         // when
         String definition = jdbc.queryForObject(
                 "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'comments_incident_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void statusChanges_afterMigrations_haveNoForeignKeys() {
+        // incident_id y actor_id son de otros módulos: se referencian por id, sin FK (ADR-0003, spec lifecycle/001)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'status_changes'::regclass AND contype = 'f'""", Integer.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+    }
+
+    @Test
+    void statusChanges_afterMigrations_haveOnlyReasonNullable() {
+        // validate no comprueba la nulabilidad, así que se mira aquí: actor_id es obligatorio
+        // when
+        List<String> notNull = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'status_changes' AND is_nullable = 'NO'""",
+                String.class);
+
+        // then
+        assertThat(notNull).containsExactlyInAnyOrder(
+                "id", "incident_id", "actor_id", "from_status", "to_status", "created_at");
+    }
+
+    @Test
+    void statusChangesStatusChecks_afterMigrations_allowEveryIncidentStatus() {
+        // igual que en incidents: validate no mira las CHECK, así que se comprueba aquí
+        for (String constraint : List.of("status_changes_from_status_check", "status_changes_to_status_check")) {
+            // when
+            String definition = jdbc.queryForObject(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = ?", String.class, constraint);
+
+            // then
+            assertThat(definition).contains(
+                    Arrays.stream(IncidentStatus.values()).map(status -> "'" + status.name() + "'").toList());
+        }
+    }
+
+    @Test
+    void statusChangesStatusChecks_withUnknownStatus_rejectRow() {
+        // given: un cambio válido salvo uno de los estados
+        String insert = """
+                INSERT INTO status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                VALUES (1, 1, ?, ?, NULL, now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, "PENDING", "VALIDATED"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("status_changes_from_status_check");
+        assertThatThrownBy(() -> jdbc.update(insert, "REPORTED", "PENDING"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("status_changes_to_status_check");
+    }
+
+    @Test
+    void statusChangesIncidentCreatedIndex_afterMigrations_coversHistoryOrder() {
+        // el historial (spec lifecycle/001, criterio 6) filtra por incident_id y pagina por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'status_changes_incident_created_idx'::regclass",
                 String.class);
 
         // then

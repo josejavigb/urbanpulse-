@@ -16,10 +16,10 @@ class IncidentLifecycleController {
         this.statusChanges = statusChanges;
     }
 
-    // Sin cuerpo: validar no lleva motivo (spec lifecycle/001). Rol: OPERATOR.
+    // Con motivo obligatorio, como todas las acciones de RF09 (spec lifecycle/001). Rol: OPERATOR.
     @PostMapping("/{id}:validate")
-    IncidentResponse validate(@PathVariable Long id) {
-        return statusChanges.validate(id);
+    IncidentResponse validate(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest body) {
+        return statusChanges.validate(id, body.reason());
     }
 
     // Con motivo obligatorio: sin motivo, 422 VALIDATION_ERROR. Rol: OPERATOR.
@@ -29,10 +29,10 @@ class IncidentLifecycleController {
     }
 }
 
-record StatusChangeRequest(@NotBlank String reason) {}
+record StatusChangeRequest(@NotBlank @Size(max = 2000) String reason) {}
 ```
 
-La forma sale de la spec `lifecycle/001`: `:validate`, `:start`, `:resolve` y `:close` sin cuerpo; `:reject`, `:request-info` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba con la fachada de `identity` (#42); `@PreAuthorize` solo si se acepta ADR-0007.
+La forma sale de la spec `lifecycle/001`: `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba con la fachada de `identity` (#42); `@PreAuthorize` solo si se acepta ADR-0007.
 
 Comprueba con un test web que `POST /api/v1/incidents/7:validate` llega a este método (ADR-0008, consecuencias).
 
@@ -98,9 +98,8 @@ public IncidentResponse create(CreateIncidentCommand command) {
 // urbancontext/domain/IncidentEnrichmentListener.java
 @Component
 class IncidentEnrichmentListener {
-    @ApplicationModuleListener   // después del commit, en su propia transacción (ADR-0004).
-                                 // Ojo: sin @EnableAsync (aún no activado) se ejecuta en el hilo de la petición,
-                                 // así que una fuente lenta retrasa la respuesta. Lo decide la primera spec con eventos.
+    @ApplicationModuleListener   // después del commit, en su propia transacción y asíncrono (ADR-0004,
+                                 // @EnableAsync activo desde el PR #77): una fuente lenta no retrasa la respuesta.
     void on(IncidentCreated event) {
         enrichment.enrich(event.incidentId(), event.latitude(), event.longitude());
         // Si la fuente externa falla: guardar ExternalObservation con calidad degradada y NO relanzar (RF26).
@@ -142,3 +141,52 @@ CREATE TABLE incidents (
 );
 CREATE INDEX idx_incidents_created_at_id ON incidents (created_at DESC, id DESC);
 ```
+
+## 7. Exigir un rol en el servicio (spec `identity/005`)
+
+```java
+// lifecycle/StatusChangeService.java (fachada del módulo)
+@Transactional
+public IncidentResponse validate(Long incidentId) {
+    currentUserService.requireAnyRole(Role.OPERATOR);   // 401 sin token, 403 FORBIDDEN sin el rol
+    Long actorId = currentUserService.currentUserId();
+    IncidentStatusTransition transition = incidentService.changeStatus(incidentId, IncidentStatus.VALIDATED);
+    ...
+}
+
+// Rol y propiedad: primero el rol, después si es suya
+public IncidentResponse reopen(Long incidentId, String reason) {
+    currentUserService.requireAnyRole(Role.CITIZEN, Role.OPERATOR);
+    if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
+        incidentService.findForCurrentUser(incidentId);   // 404 si no es suya
+    }
+    ...
+}
+```
+
+En los tests, `@MockitoBean CurrentUserService` deja pasar `requireAnyRole` sin configurar nada. Para probar el 403: `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)`. Si el servicio mira `currentUserRoles()`, como `reopen`, configúralo en el test: sin configurar devuelve un conjunto vacío y la comprobación de propiedad no se ejecutaría.
+
+Un método que otro módulo llama desde un listener de eventos (sin petición HTTP) **no** lleva `requireAnyRole`: daría siempre 401.
+
+## 8. Dejar constancia de una acción en el registro de auditoría (RF18, spec `identity/008`)
+
+```java
+// lifecycle/PriorityService.java (o el servicio de tu bloque que hace el cambio)
+@Transactional
+public IncidentResponse changePriority(Long incidentId, Priority priority, String reason) {
+    currentUserService.requireAnyRole(Role.OPERATOR);
+    Long actorId = currentUserService.currentUserId();
+    Priority previous = ...;                               // el valor anterior, antes de cambiarlo
+    if (previous == priority) {
+        return ...;                                        // no cambia nada: no se audita
+    }
+    ...                                                    // el cambio y su guardado
+    events.publishEvent(AuditableAction.of(actorId, "INCIDENT_PRIORITY_CHANGED", "INCIDENT", incidentId,
+            previous + " → " + priority + ". Motivo: " + reason, Instant.now()));
+    return ...;
+}
+```
+
+- Se publica **después** de guardar y dentro de la transacción: si la acción falla o se deshace, no queda entrada.
+- `AuditableAction` valida al construirse (códigos en `MAYUSCULAS_SNAKE` de 64 caracteres como mucho, detalle de 2000 como mucho): un error ahí es de programación y lo detectan tus tests.
+- En los tests del servicio, comprueba con `verify(events).publishEvent(...)` que se publica, y que no se publica si la acción no cambia nada.

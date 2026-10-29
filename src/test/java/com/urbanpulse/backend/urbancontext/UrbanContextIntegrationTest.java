@@ -24,7 +24,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@org.junit.jupiter.api.Tag("regression")
 class UrbanContextIntegrationTest {
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    com.urbanpulse.backend.identity.CurrentUserService users;
+    @org.junit.jupiter.api.BeforeEach
+    void authenticatedUser() { when(users.currentUserId()).thenReturn(1L); }
     @Autowired UrbanContextService context;
     @Autowired UrbanContextRepository contexts;
     @Autowired ExternalObservationRepository observations;

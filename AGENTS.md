@@ -19,7 +19,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 - `frontend/`: cliente web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-0012).
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
-- `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). Aún no existe: la crea el primer `OpenApiContractTest`.
+- `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). La verifica `OpenApiContractTest`; cómo regenerarla y resolver conflictos, en `docs/api/README.md`.
 - `.agents/`: contexto bajo demanda y skills para IA. Las humanas y los humanos empiezan por `.agents/README.md`.
 
 ## Comandos
@@ -68,14 +68,23 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 - **Esquema con Flyway:** cada tabla o columna nueva llega en una migración nueva de tu módulo, en `src/main/resources/db/migration/` (convención en "Convenciones → Base de datos"). Con `ddl-auto: validate`, si una entidad no coincide con las migraciones, la aplicación no arranca.
 - **Base de datos local anterior a Flyway:** recréala una vez con `docker compose down -v` y `docker compose up -d`.
 - **Fronteras entre módulos:** `ModularityTests` (Spring Modulith) falla en el CI si un módulo usa clases internas de otro o si hay ciclos.
-- **Eventos entre módulos:** `@ApplicationModuleListener` ya está disponible. `@EnableAsync` y el registro JDBC de publicaciones (ADR-0004) todavía no: los decide la primera spec que consuma un evento.
+- **Eventos entre módulos:** `@ApplicationModuleListener` es asíncrono con `@EnableAsync` (#77). El registro JDBC de publicaciones (#82, ADR-0004) usa Flyway y las propiedades compartidas de `application.yml`; las publicaciones incompletas se reenvían al arrancar. La entrega es al menos una vez: todos los consumidores, incluidos los de P3/P4/P5, deben ser idempotentes.
 - **Errores ProblemDetail (ADR-0008, spec `identity/002`):** implantados. Cada excepción de dominio extiende `shared.DomainException` (estado HTTP, `code` y mensaje), sin `@ResponseStatus`. El manejador de `shared` responde siempre ProblemDetail con `code` y `requestId`:
   - validación (cuerpo o parámetros): 422 `VALIDATION_ERROR` con `errors[]`;
   - petición que no se puede interpretar: 400 `MALFORMED_REQUEST`;
   - error no previsto: 500 `INTERNAL_ERROR`, sin detalles en el cuerpo.
 
   Cada respuesta lleva la cabecera `X-Request-ID`, y cada línea de log, su identificador.
-- **Pendiente:** `OpenApiContractTest` (ADR-0008), en #39.
+- **Autenticación (ADR-0001, spec `identity/003`):** implantada. `POST /api/v1/auth/register` (siempre ciudadano) y `POST /api/v1/auth/login` (JWT de 1 h). `CurrentUserService.currentUserId()` lee el token de la cabecera `Authorization: Bearer`; sin token, o con uno no válido, responde 401. `currentUserRoles()` devuelve los roles del token. En tus tests, simula `CurrentUserService` con `@MockitoBean`. Cada acción protegida exige su rol en el servicio con `requireAnyRole(Role...)`, que da 401 sin token y 403 `FORBIDDEN` (`identity.ForbiddenException`) sin el rol; `ADMIN` no hereda los demás roles (spec `identity/005`, guía en la skill `backend-module`). Con `@MockitoBean`, `requireAnyRole` pasa sin configurar nada.
+- **Catálogo (`identity.CatalogService`, specs `identity/004` e `identity/006`):** categorías y departamentos son reales, y cada categoría tiene su departamento. Para otros módulos:
+  - `categoryExists(categoryId)`: la categoría existe y está activa (solo se puede elegir una activa en una incidencia nueva);
+  - `departmentOf(categoryId)`: el departamento de la categoría, activa o no;
+  - `departmentExists(departmentId)`: el departamento existe y está activo.
+
+  `GET /api/v1/categories` y `GET /api/v1/departments` los listan sin token. Crearlos, editarlos y darlos de baja (baja lógica) es solo para `ADMIN`. Simula `CatalogService` en tus tests.
+- **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
+- **Registro de auditoría (RF18, spec `identity/008`):** implantado. Para dejar constancia de un cambio relevante, publica `shared.AuditableAction` en tu servicio, dentro de la transacción y solo si la acción cambia algo; `identity` lo guarda en `audit_logs` (solo se añaden filas) y el `ADMIN` lo consulta en `GET /api/v1/audit-logs`. Guía en la skill `backend-module`.
+- **Contrato OpenAPI (ADR-0008, spec `identity/007`):** implantado. `OpenApiContractTest` compara `/v3/api-docs` con `docs/api/openapi.json` y falla si no coinciden. Si tu PR cambia la API, regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y sube el fichero. Todos los endpoints piden el token en el contrato salvo los marcados con `@SecurityRequirements`.
 - Ningún bloque reorganiza código ajeno.
 
 ## Bloques y propiedad
@@ -107,13 +116,17 @@ Reglas de módulos (ADR-0003):
 - **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Define bien las entidades (nombres, nulos, longitudes).
 - **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
-- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
+- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Cada acción protegida exige su rol en el servicio con `CurrentUserService.requireAnyRole(...)` (spec `identity/005`). Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
+
+## Deuda técnica
+
+Cuando una spec toma una decisión a conciencia que puede dar problemas más adelante (una dependencia simulada, un alcance recortado, una limitación conocida), se registra en `docs/specs/<modulo>/deuda-tecnica.md` del módulo que la toma, en una tabla con las columnas ID, Decisión, Por qué, Riesgo si no se revisa, Revisar cuando, Se resuelve con, Origen (spec) y Estado. El ID es único dentro del módulo: `D-<N>` o `D-<letra del módulo><N>` (p. ej. `D-01` en `incidents`, `D-L1` en `lifecycle`). Cada PR que añade o resuelve una entrada actualiza la tabla en el mismo PR. No hace falta crear el fichero si el módulo todavía no tiene ninguna decisión así.
 
 ## Tests (ADR-0011)
 
 - Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers (`postgres:16`, sin H2; ADR-0005).
-- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003), que ya se ejecuta en el CI. Contrato de la API → `OpenApiContractTest` (ADR-0008), pendiente en #39. Testcontainers ya está disponible (`TestcontainersConfiguration`).
+- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003), que ya se ejecuta en el CI. Contrato de la API → `OpenApiContractTest` (ADR-0008), que ya se ejecuta en el CI. Testcontainers ya está disponible (`TestcontainersConfiguration`).
 - Frontend: Vitest + Testing Library, con la API simulada con MSW y la geolocalización simulada (ADR-0012). Los E2E no son obligatorios.
 - **Nunca** borres, desactives (`@Disabled`) ni debilites un test para que pase. Si crees que el test está mal, explícalo y pregunta.
 - No digas "funciona" sin haber ejecutado los tests. Muestra la salida como evidencia.
