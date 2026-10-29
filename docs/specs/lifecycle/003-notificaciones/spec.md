@@ -33,9 +33,12 @@ Avisar dentro de la app de los cambios relevantes de una incidencia (RF14) sin q
 3. **La respuesta del ciudadano solo avisa si había una solicitud pendiente.** Se considera pendiente cuando el último `StatusChange` de la incidencia **anterior al comentario** (`CommentAdded.createdAt`) es una solicitud de información (`REPORTED → REPORTED`). Se mira el instante del comentario y no el de cuando se ejecuta el listener, que es asíncrono: si el operador cambia el estado entre medias, el aviso no se pierde. Se avisa al operador que la hizo (su `actorId`), y **cada comentario avisa mientras la solicitud siga pendiente**. Un comentario sin solicitud pendiente no avisa a nadie. Solo avisan los comentarios del dueño de la incidencia: hoy es el único que puede comentar (D-18 de `incidents`, abierta).
 4. **El mensaje se guarda ya redactado**, con una plantilla fija en español. El frontend solo lo muestra.
 5. **La infraestructura de eventos es la de ADR-0004**, que activa la cadena de PR de P5. `@EnableAsync` ya está activo en `develop` desde la #77 (`urbancontext.config.UrbanContextConfiguration`). El registro JDBC de publicaciones llega con la #82, todavía pendiente. Esta spec no la activa por su cuenta.
-6. **Los listeners son idempotentes: una notificación por evento y destinatario, aunque el evento llegue repetido.** Con el registro de la #82, cada `@ApplicationModuleListener` recibe el evento al menos una vez: si un listener falla, la publicación queda pendiente y se reenvía en el siguiente arranque. Se garantiza con una clave única por evento y destinatario en `notifications` (ver "Datos"): si la notificación ya existe, el listener no crea otra y termina sin error. Un evento reenviado produce siempre la misma clave, porque sale solo de campos del evento:
+6. **Los listeners son idempotentes: una notificación por evento y destinatario, aunque el evento llegue repetido.** Con el registro de la #82, cada `@ApplicationModuleListener` recibe el evento al menos una vez: si un listener falla, la publicación queda pendiente y se reenvía en el siguiente arranque. Hasta que entre la #82, un evento cuyo listener falla no se reenvía (deuda D-L10). Se garantiza con una clave única por evento y destinatario en `notifications` (ver "Datos"): si la notificación ya existe, el listener no crea otra y termina sin error. Un evento reenviado produce siempre la misma clave, porque sale solo de campos del evento:
    - `CommentAdded`: `commentId`, que es único (`CommentAdded:<commentId>`).
-   - `IncidentStatusChanged` e `InformationRequested`: no traen identificador propio. Cómo se forma la clave es una pregunta abierta (ver "Preguntas abiertas").
+   - `IncidentStatusChanged`: `IncidentStatusChanged:<incidentId>:<toStatus>:<occurredAt>`.
+   - `InformationRequested`: `InformationRequested:<incidentId>:<occurredAt>`.
+
+   Estos dos no traen identificador propio, así que la clave se deriva de sus campos. `occurredAt` es el `createdAt` del `StatusChange`, truncado a microsegundos, así que un reenvío da la misma clave. Dos cambios de la misma incidencia al mismo estado en el mismo microsegundo compartirían clave y solo se avisaría una vez; se acepta.
 
 ## Criterios de aceptación
 
@@ -43,7 +46,7 @@ Avisar dentro de la app de los cambios relevantes de una incidencia (RF14) sin q
 2. Dado que el ciudadano reabre su propia incidencia, cuando se publica `IncidentStatusChanged`, entonces no se crea ninguna notificación para él.
 3. Dado que un operador solicita información sobre una incidencia, cuando se guarda la solicitud, entonces se publica `InformationRequested` y se crea una `Notification` para el ciudadano que la reportó, con el motivo.
 4. Dado una incidencia cuyo último `StatusChange` anterior al comentario es una solicitud de información, cuando su dueño añade un comentario, entonces se crea una `Notification` para el operador que la solicitó, una por cada comentario mientras siga pendiente. Si ese `StatusChange` no es una solicitud de información, no se crea ninguna.
-5. Dado que crear la notificación falla, cuando ocurre, entonces el cambio de estado o el comentario ya confirmados no se revierten, y la publicación queda pendiente y se reenvía en el siguiente arranque (registro de publicaciones, ADR-0004). Al reenviarse, no se duplica la notificación.
+5. Dado que crear la notificación falla, cuando ocurre, entonces el cambio de estado o el comentario ya confirmados no se revierten. Dado que el mismo evento llega dos veces, cuando se procesa, entonces no se duplica la notificación. El reenvío tras un reinicio queda pendiente del registro de publicaciones de la #82 (deuda D-L10).
 6. Dado un usuario autenticado, cuando consulta `GET /api/v1/notifications`, entonces recibe solo las suyas, de la más reciente a la más antigua, paginadas por cursor.
 7. Dado una notificación suya, cuando la marca como leída, entonces queda con `read = true`. Si ya lo estaba, responde igual (es idempotente). Si no existe o es de otra persona, responde 404.
 
@@ -71,7 +74,7 @@ record NotificationResponse(Long id, Long incidentId, String message, boolean re
 
 ## Datos (ADR-0005)
 
-Tabla nueva `notifications`: `id`, `recipient_id` e `incident_id` (sin FK: entre módulos se referencia por id, ADR-0003), `message` (el texto ya redactado, con espacio para el título y el motivo; la longitud exacta se fija en el plan), `read` (boolean, `false` por defecto), `event_key` (identifica el evento de origen: su tipo y los ids que lo distinguen, como la incidencia, el estado nuevo y el instante) y `created_at`. Restricción `unique (event_key, recipient_id)` para que un evento repetido no duplique la notificación (decisión 6). Índice `(recipient_id, created_at desc, id desc)` para el listado.
+Tabla nueva `notifications`: `id`, `recipient_id` e `incident_id` (sin FK: entre módulos se referencia por id, ADR-0003), `message` (el texto ya redactado, hasta 2400 caracteres: el título, de hasta 200, el motivo, de hasta 2000, y el texto de la plantilla), `read` (boolean, `false` por defecto), `event_key` (hasta 120 caracteres; identifica el evento de origen, ver la decisión 6) y `created_at`. Restricción `unique (event_key, recipient_id)` para que un evento repetido no duplique la notificación (decisión 6). Índice `(recipient_id, created_at desc, id desc)` para el listado.
 
 ## Impacto en otros módulos
 
@@ -86,11 +89,8 @@ Tabla nueva `notifications`: `id`, `recipient_id` e `incident_id` (sin FK: entre
 - `[INFERIDO]` El enunciado dice que una `Notification` tiene "estado de entrega". Dentro de la app se interpreta como leída o no leída (`read`). Es una interpretación, no un requisito aparte de esta spec.
 - `[CONFIRMADO]` Solo el dueño de la incidencia puede comentar (D-18 de `incidents`, abierta), así que el autor de un `CommentAdded` es el ciudadano. Si la D-18 se cierra y comenta el personal, el criterio 4 sigue aplicándose solo a los comentarios del dueño (decisión 3).
 - `[CONFIRMADO]` `@EnableAsync` ya está en `develop` (#77).
-- `[INFERIDO]` El registro JDBC de la #82 estará en `develop` cuando se construya esta spec.
+- `[CONFIRMADO]` El registro JDBC de la #82 no está en `develop`: sin él, un evento cuyo listener falla no se reenvía (deuda D-L10).
 
 ## Preguntas abiertas
 
-- `[ABIERTA]` **Clave de `IncidentStatusChanged` e `InformationRequested` (decisión 6).** Ninguno de los dos trae identificador propio: `IncidentStatusChanged(incidentId, fromStatus, toStatus, actorId, occurredAt)` (ya en `develop`) e `InformationRequested(incidentId, actorId, reason, occurredAt)` (nuevo en esta spec).
-  - (a) Derivarla de sus campos: `IncidentStatusChanged:<incidentId>:<toStatus>:<occurredAt>` e `InformationRequested:<incidentId>:<occurredAt>`. `occurredAt` es el `createdAt` del `StatusChange`, truncado a microsegundos, así que un reenvío da la misma clave. No cambia ningún evento, pero dos cambios de la misma incidencia al mismo estado en el mismo microsegundo compartirían clave y solo se avisaría una vez.
-  - (b) Añadir `statusChangeId` a los dos eventos y usarlo como clave (`IncidentStatusChanged:<statusChangeId>`). Es única por construcción. Es un cambio de `lifecycle` (P3), sin consumidores todavía: `IncidentStatusChanged` se publica desde la #98 y nadie lo escucha.
-  - Recomendación: (b), porque la clave no depende de que dos cambios no coincidan en el tiempo y el cambio queda dentro de P3. Se decide antes del plan de esta spec.
+Ninguna. La clave de `IncidentStatusChanged` e `InformationRequested` se decidió con la opción de derivarla de sus campos (decisión 6).
