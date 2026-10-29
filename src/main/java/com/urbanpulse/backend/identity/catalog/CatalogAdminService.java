@@ -12,33 +12,44 @@ import com.urbanpulse.backend.identity.domain.Category;
 import com.urbanpulse.backend.identity.domain.CategoryRepository;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.DomainException;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
 /**
  * Administración de los catálogos de departamentos y categorías (spec identity/006). Todo es solo para ADMIN,
- * y el rol se comprueba antes de buscar nada: sin él, un id que no existe da 403 y no 404.
+ * y el rol se comprueba antes de buscar nada: sin él, un id que no existe da 403 y no 404. Cada cambio real queda
+ * en el registro de auditoría (spec identity/008): se publica después de guardar, así que un 409 o un 422 no dejan
+ * nada, y si la transacción se deshace, el listener no lo recibe.
  */
 @Service
 public class CatalogAdminService {
 
     private static final String DEPARTMENT_NAME_UNIQUE_INDEX = "departments_name_key";
     private static final String CATEGORY_NAME_UNIQUE_INDEX = "categories_name_key";
+    private static final String CATEGORY = "CATEGORY";
+    private static final String DEPARTMENT = "DEPARTMENT";
 
     private final DepartmentRepository departmentRepository;
     private final CategoryRepository categoryRepository;
     private final CurrentUserService currentUserService;
+    private final ApplicationEventPublisher events;
 
     CatalogAdminService(DepartmentRepository departmentRepository, CategoryRepository categoryRepository,
-                        CurrentUserService currentUserService) {
+                        CurrentUserService currentUserService, ApplicationEventPublisher events) {
         this.departmentRepository = departmentRepository;
         this.categoryRepository = categoryRepository;
         this.currentUserService = currentUserService;
+        this.events = events;
     }
 
     /**
@@ -46,8 +57,10 @@ public class CatalogAdminService {
      */
     @Transactional
     public Department createDepartment(String name) {
-        currentUserService.requireAnyRole(Role.ADMIN);
-        return saveDepartment(Department.create(name));
+        Long actorId = requireAdmin();
+        Department created = saveDepartment(Department.create(name));
+        audit(actorId, "DEPARTMENT_CREATED", DEPARTMENT, created.getId(), "Nombre: '" + created.getName() + "'");
+        return created;
     }
 
     /**
@@ -55,12 +68,15 @@ public class CatalogAdminService {
      */
     @Transactional
     public Department updateDepartment(Long id, String name) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Department department = findDepartment(id);
-        if (name != null) {
-            department.rename(name);
+        String oldName = department.getName();
+        boolean renamed = name != null && department.rename(name);
+        Department saved = saveDepartment(department);
+        if (renamed) {
+            audit(actorId, "DEPARTMENT_UPDATED", DEPARTMENT, id, "Nombre: '" + oldName + "' → '" + saved.getName() + "'");
         }
-        return saveDepartment(department);
+        return saved;
     }
 
     /**
@@ -70,13 +86,15 @@ public class CatalogAdminService {
      */
     @Transactional
     public Department deactivateDepartment(Long id) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Department department = departmentRepository.findForUpdateById(id)
                 .orElseThrow(DepartmentNotFoundException::new);
         if (categoryRepository.existsByDepartmentIdAndActiveTrue(id)) {
             throw new DepartmentInUseException();
         }
-        department.deactivate();
+        if (department.deactivate()) {
+            audit(actorId, "DEPARTMENT_DEACTIVATED", DEPARTMENT, id, "Nombre: '" + department.getName() + "'");
+        }
         return department;
     }
 
@@ -85,9 +103,11 @@ public class CatalogAdminService {
      */
     @Transactional
     public Department activateDepartment(Long id) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Department department = findDepartment(id);
-        department.activate();
+        if (department.activate()) {
+            audit(actorId, "DEPARTMENT_ACTIVATED", DEPARTMENT, id, "Nombre: '" + department.getName() + "'");
+        }
         return department;
     }
 
@@ -96,9 +116,12 @@ public class CatalogAdminService {
      */
     @Transactional
     public Category createCategory(String name, Long departmentId) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         requireActiveDepartment(departmentId);
-        return saveCategory(Category.create(name, departmentId));
+        Category created = saveCategory(Category.create(name, departmentId));
+        audit(actorId, "CATEGORY_CREATED", CATEGORY, created.getId(),
+                "Nombre: '" + created.getName() + "'. Departamento: " + created.getDepartmentId());
+        return created;
     }
 
     /**
@@ -106,16 +129,25 @@ public class CatalogAdminService {
      */
     @Transactional
     public Category updateCategory(Long id, String name, Long departmentId) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Category category = findCategory(id);
+        String oldName = category.getName();
+        Long oldDepartmentId = category.getDepartmentId();
         if (departmentId != null) {
             requireActiveDepartment(departmentId);
-            category.moveTo(departmentId);
         }
-        if (name != null) {
-            category.rename(name);
+        List<String> changes = new ArrayList<>();
+        if (name != null && category.rename(name)) {
+            changes.add("Nombre: '" + oldName + "' → '" + category.getName() + "'");
         }
-        return saveCategory(category);
+        if (departmentId != null && category.moveTo(departmentId)) {
+            changes.add("Departamento: " + oldDepartmentId + " → " + departmentId);
+        }
+        Category saved = saveCategory(category);
+        if (!changes.isEmpty()) {
+            audit(actorId, "CATEGORY_UPDATED", CATEGORY, id, String.join(". ", changes));
+        }
+        return saved;
     }
 
     /**
@@ -124,9 +156,11 @@ public class CatalogAdminService {
      */
     @Transactional
     public Category deactivateCategory(Long id) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Category category = findCategory(id);
-        category.deactivate();
+        if (category.deactivate()) {
+            audit(actorId, "CATEGORY_DEACTIVATED", CATEGORY, id, "Nombre: '" + category.getName() + "'");
+        }
         return category;
     }
 
@@ -135,11 +169,24 @@ public class CatalogAdminService {
      */
     @Transactional
     public Category activateCategory(Long id) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        Long actorId = requireAdmin();
         Category category = findCategory(id);
         requireActiveDepartment(category.getDepartmentId());
-        category.activate();
+        if (category.activate()) {
+            audit(actorId, "CATEGORY_ACTIVATED", CATEGORY, id, "Nombre: '" + category.getName() + "'");
+        }
         return category;
+    }
+
+    // El rol y el actor se leen una sola vez, al empezar: así nada que dependa del token puede fallar después de
+    // guardar el cambio
+    private Long requireAdmin() {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        return currentUserService.currentUserId();
+    }
+
+    private void audit(Long actorId, String action, String resourceType, Long resourceId, String detail) {
+        events.publishEvent(AuditableAction.of(actorId, action, resourceType, resourceId, detail, Instant.now()));
     }
 
     private Department findDepartment(Long id) {
