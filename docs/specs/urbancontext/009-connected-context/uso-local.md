@@ -20,6 +20,9 @@ La integración de esta entrega se realiza mediante revisión y PR contra develo
    genera auditoría común; repetir la selección no. Tras conflicto se vuelve a
    consultar sin reenviar automáticamente la elección.
 
+La consulta ADMIN de auditoría puede filtrar por resourceType=INCIDENT y
+resourceId=id de incidencia: la asociación comparte historial con lifecycle.
+
 La preview /urban-context.html es sintética y no guarda en backend.
 build:urban-context genera ambas entradas en dist/urban-context. /api se reenvía
 al puerto 8080 en desarrollo; producción deberá servir API bajo el mismo origen.

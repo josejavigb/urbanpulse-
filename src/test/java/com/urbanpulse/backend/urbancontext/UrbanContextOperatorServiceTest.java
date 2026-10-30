@@ -54,13 +54,13 @@ class UrbanContextOperatorServiceTest {
         assertThat(service.selectAsset(42L, choice).selectedAsset()).isEqualTo(choice);
         var order = inOrder(users, contexts, events);
         order.verify(users).requireAnyRole(Role.OPERATOR);
+        order.verify(users).currentUserId();
         order.verify(contexts).findByIncidentId(42L);
         order.verify(contexts).selectAsset(42L, choice);
-        order.verify(users).currentUserId();
         var captured = ArgumentCaptor.forClass(AuditableAction.class);
         order.verify(events).publishEvent(captured.capture());
         assertThat(captured.getValue().action()).isEqualTo("URBAN_CONTEXT_ASSET_SELECTED");
-        assertThat(captured.getValue().resourceType()).isEqualTo("URBAN_CONTEXT");
+        assertThat(captured.getValue().resourceType()).isEqualTo("INCIDENT");
         assertThat(captured.getValue().resourceId()).isEqualTo(42L);
         assertThat(captured.getValue().actorId()).isEqualTo(7L);
         assertThat(captured.getValue().occurredAt()).isEqualTo(now);
@@ -73,8 +73,19 @@ class UrbanContextOperatorServiceTest {
         when(contexts.selectAsset(42L, choice)).thenReturn(snapshot(choice));
         service.selectAsset(42L, choice);
         verify(users).requireAnyRole(Role.OPERATOR);
-        verify(users, never()).currentUserId();
+        verify(users).currentUserId();
         verifyNoInteractions(events);
+    }
+
+    @Test @org.junit.jupiter.api.Tag("regression")
+    void select_identityFails_doesNotReadWriteOrPublish() {
+        when(users.currentUserId()).thenThrow(new UnauthenticatedException());
+        assertThatThrownBy(() -> service.selectAsset(42L, choice))
+                .isInstanceOf(UnauthenticatedException.class);
+        var order = inOrder(users);
+        order.verify(users).requireAnyRole(Role.OPERATOR);
+        order.verify(users).currentUserId();
+        verifyNoInteractions(contexts, events);
     }
 
     @Test void select_invalidCandidate_doesNotPublishAudit() {

@@ -33,6 +33,8 @@ código de P1–P4. Se publica la PR tras verificar esta actualización.
    distinta publica AuditableAction dentro de la transacción con actor y reloj.
    Una consulta o repetición sin cambios no genera otra auditoría. Se usa la API
    pública de auditoría para verificarla, sin repositorios de P1.
+   La auditoría usa resourceType INCIDENT e id de incidencia, para compartir el
+   filtro de historial. El actor se resuelve junto al permiso, antes de leer o guardar.
 3. OpenApiContractTest verifica docs/api/openapi.json, regenerado desde código.
    Ninguna ruta/esquema previo de otros bloques cambia. El contrato expresa
    AssetSelection o null y usa bearerAuth común.

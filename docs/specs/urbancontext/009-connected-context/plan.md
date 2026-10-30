@@ -50,3 +50,12 @@ La evidencia previa de #90 es histórica, no sustituye esta verificación.
   0 omitidas; BUILD SUCCESS**, Java 17 y PostgreSQL 16 Testcontainers. Incluye
   OpenApiContractTest y ModularityTests. Segunda generación de tipos idéntica.
 - Verificaciones externas aplazadas: datos municipales reales y teselas OSM.
+
+## Ajustes de revisión de Ignacio (30/10)
+
+- Auditoría con resourceType INCIDENT, conservando acción e id de incidencia.
+- Resolver currentUserId una vez tras requireAnyRole y antes de acceder al contexto.
+- Regresión: si falla la identidad no se lee, guarda ni publica ningún evento.
+- Adaptar filtros de pruebas de auditoría, concurrencia y rollback, sin tocar P1.
+- Actualizar con develop vigente y regenerar OpenAPI si hay conflicto; verificar
+  que rutas/esquemas ajenos se conservan. Suite focalizada y completa antes del push.

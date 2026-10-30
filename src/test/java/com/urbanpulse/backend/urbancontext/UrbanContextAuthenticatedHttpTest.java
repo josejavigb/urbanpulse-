@@ -55,14 +55,14 @@ class UrbanContextAuthenticatedHttpTest {
         // Auditoría por API pública: no se accede a repositorios ni tablas de P1.
         await().atMost(java.time.Duration.ofSeconds(10)).untilAsserted(() ->
             mvc.perform(get("/api/v1/audit-logs").header("Authorization", "Bearer " + admin)
-                .param("resourceType", "URBAN_CONTEXT").param("resourceId", "930001"))
+                .param("resourceType", "INCIDENT").param("resourceId", "930001"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
                 .andExpect(jsonPath("$.items[0].action").value("URBAN_CONTEXT_ASSET_SELECTED")));
         // Repetir la misma elección no crea otro cambio ni otra entrada de auditoría.
         mvc.perform(post(URL + ":select-asset").header("Authorization", "Bearer " + operator)
             .contentType("application/json").content(SELECTION)).andExpect(status().isOk());
         mvc.perform(get("/api/v1/audit-logs").header("Authorization", "Bearer " + admin)
-            .param("resourceType", "URBAN_CONTEXT").param("resourceId", "930001"))
+            .param("resourceType", "INCIDENT").param("resourceId", "930001"))
             .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1));
     }
     @ParameterizedTest @ValueSource(strings = {"ciudadano@urbanpulse.dev", "tecnico@urbanpulse.dev", "admin@urbanpulse.dev"})

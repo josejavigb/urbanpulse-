@@ -35,12 +35,12 @@ public class UrbanContextOperatorService {
     @Transactional
     public UrbanContextResponse selectAsset(Long incidentId, UrbanContextResponse.AssetSelection selection) {
         users.requireAnyRole(Role.OPERATOR);
+        Long actorId = users.currentUserId();
         var previous = contexts.findByIncidentId(incidentId).selectedAsset();
         var confirmed = contexts.selectAsset(incidentId, selection);
         if (!Objects.equals(previous, confirmed.selectedAsset())) {
-            Long actorId = users.currentUserId();
             var chosen = confirmed.selectedAsset();
-            events.publishEvent(AuditableAction.of(actorId, "URBAN_CONTEXT_ASSET_SELECTED", "URBAN_CONTEXT",
+            events.publishEvent(AuditableAction.of(actorId, "URBAN_CONTEXT_ASSET_SELECTED", "INCIDENT",
                     incidentId, "Activo asociado: " + chosen.source() + " / " + chosen.externalId(), clock.instant()));
         }
         return confirmed;

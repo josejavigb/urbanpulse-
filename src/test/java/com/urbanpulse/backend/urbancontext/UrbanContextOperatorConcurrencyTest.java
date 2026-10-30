@@ -76,7 +76,7 @@ class UrbanContextOperatorConcurrencyTest {
             assertThat(observations.findByIncidentId(id)).hasSize(3);
             verify(users, times(2)).requireAnyRole(Role.OPERATOR);
             await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
-                mvc.perform(get("/api/v1/audit-logs").param("resourceType", "URBAN_CONTEXT")
+                mvc.perform(get("/api/v1/audit-logs").param("resourceType", "INCIDENT")
                     .param("resourceId", id.toString())).andExpect(status().isOk())
                     .andExpect(jsonPath("$.items.length()").value(1))
                     .andExpect(jsonPath("$.items[0].actorId").value(winner.actorId().intValue()))
@@ -106,7 +106,7 @@ class UrbanContextOperatorConcurrencyTest {
                 WHERE event_type = ? AND serialized_event::jsonb ->> 'resourceId' = ?
                 """, Long.class, AuditableAction.class.getName(), id.toString())).isZero();
         verify(users).requireAnyRole(Role.OPERATOR);
-        mvc.perform(get("/api/v1/audit-logs").param("resourceType", "URBAN_CONTEXT")
+        mvc.perform(get("/api/v1/audit-logs").param("resourceType", "INCIDENT")
             .param("resourceId", id.toString())).andExpect(status().isOk())
             .andExpect(jsonPath("$.items.length()").value(0));
     }
