@@ -576,6 +576,25 @@
         ],
         "type": "object"
       },
+      "NotificationPreferenceRequest": {
+        "properties": {
+          "emailEnabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "emailEnabled"
+        ],
+        "type": "object"
+      },
+      "NotificationPreferenceResponse": {
+        "properties": {
+          "emailEnabled": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "NotificationResponse": {
         "properties": {
           "createdAt": {
@@ -2534,6 +2553,54 @@
         },
         "tags": [
           "urban-context-controller"
+        ]
+      }
+    },
+    "/api/v1/notification-preferences": {
+      "get": {
+        "operationId": "getMyPreference",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "notification-preference-controller"
+        ]
+      },
+      "put": {
+        "operationId": "updateMyPreference",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationPreferenceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationPreferenceResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "notification-preference-controller"
         ]
       }
     },

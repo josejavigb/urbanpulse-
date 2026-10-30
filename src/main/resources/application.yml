@@ -29,6 +29,15 @@ spring:
     properties:
       hibernate:
         format_sql: true
+  # Correo de las notificaciones (ADR-0013, spec lifecycle/005). El SMTP se configura solo con variables de entorno:
+  # SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME y SPRING_MAIL_PASSWORD. Aqui no se define el host: sin
+  # SPRING_MAIL_HOST no hay JavaMailSender y la entrega queda en FAILED.
+  mail:
+    properties:
+      # Sin tiempos de espera, un SMTP que no responde dejaria colgado el hilo del listener con su transaccion abierta
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 server:
   port: ${SERVER_PORT:8080}
@@ -60,3 +69,6 @@ urbanpulse:
     auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}
     # Cuando corre la tarea: cron de Spring (segundo minuto hora dia mes dia-semana) en la zona horaria del servidor; "-" la desactiva
     auto-close-cron: ${URBANPULSE_AUTO_CLOSE_CRON:0 0 3 * * *}
+  mail:
+    # Remitente de los correos de las notificaciones (spec lifecycle/005)
+    from: ${URBANPULSE_MAIL_FROM:no-reply@urbanpulse.dev}

@@ -4,6 +4,7 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.domain.EmailStatus;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.Test;
@@ -400,6 +401,71 @@ class DatabaseMigrationTest {
 
         // then
         assertThat(definition).contains("(recipient_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void notificationsEmailStatusCheck_afterMigrations_allowsEveryEmailStatus() {
+        // validate no mira las CHECK: si EmailStatus gana un valor sin migración, lo adelanta al CI (spec lifecycle/005)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notifications_email_status_check'",
+                String.class);
+        String nullable = jdbc.queryForObject("""
+                SELECT is_nullable FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'notifications' AND column_name = 'email_status'""",
+                String.class);
+
+        // then: los tres valores, y nula si no se pidió correo
+        assertThat(definition).contains(
+                Arrays.stream(EmailStatus.values()).map(status -> "'" + status.name() + "'").toList());
+        assertThat(nullable).isEqualTo("YES");
+    }
+
+    @Test
+    void notificationsEmailStatusCheck_withUnknownStatus_rejectsRow() {
+        // given: una fila válida salvo el estado de entrega
+        String insert = """
+                INSERT INTO notifications (recipient_id, incident_id, message, event_key, created_at, email_status)
+                VALUES (1, 1, 'Mensaje', 'DatabaseMigrationTest:email-status', now(), ?)""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, "BANANA"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("notifications_email_status_check");
+    }
+
+    @Test
+    void notificationPreferences_afterMigrations_haveNoForeignKeysAndNoNullableColumns() {
+        // user_id es de identity: se referencia por id, sin FK (ADR-0003, spec lifecycle/005)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'notification_preferences'::regclass AND contype = 'f'""", Integer.class);
+        List<String> notNull = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'notification_preferences' AND is_nullable = 'NO'""",
+                String.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+        assertThat(notNull).containsExactlyInAnyOrder("id", "user_id", "email_enabled", "updated_at");
+    }
+
+    @Test
+    void notificationPreferences_afterMigrations_haveUniqueUserIdAndEmailDisabledByDefault() {
+        // una fila por usuario; sin elegir nada, el correo está desactivado (spec lifecycle/005, decisión 1)
+        // when
+        String unique = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notification_preferences_user_id_key'",
+                String.class);
+        String emailDefault = jdbc.queryForObject("""
+                SELECT column_default FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'notification_preferences'
+                  AND column_name = 'email_enabled'""", String.class);
+
+        // then
+        assertThat(unique).isEqualTo("UNIQUE (user_id)");
+        assertThat(emailDefault).isEqualTo("false");
     }
 
     @Test

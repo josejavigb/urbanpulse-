@@ -137,12 +137,65 @@ class NotificationRepositoryIntegrationTest {
         assertThat(repository.findByIdAndRecipientId(saved.getId(), NEXT_RECIPIENT.incrementAndGet())).isEmpty();
     }
 
+    @Test
+    void insertIfAbsent_withEmailRequested_storesPendingStatus() {
+        // given (spec lifecycle/005, decisión 3)
+        long recipient = NEXT_RECIPIENT.incrementAndGet();
+        Notification notification = notification(recipient, "CommentAdded:email");
+        notification.requestEmail();
+
+        // when
+        new TransactionTemplate(transactionManager).execute(status -> repository.insertIfAbsent(notification));
+
+        // then
+        assertThat(emailStatusOf(recipient)).isEqualTo("PENDING");
+    }
+
+    @Test
+    void insertIfAbsent_withoutEmailRequested_storesNullStatus() {
+        // given (criterio 2)
+        long recipient = NEXT_RECIPIENT.incrementAndGet();
+
+        // when
+        new TransactionTemplate(transactionManager)
+                .execute(status -> repository.insertIfAbsent(notification(recipient, "CommentAdded:no-email")));
+
+        // then
+        assertThat(emailStatusOf(recipient)).isNull();
+    }
+
+    @Test
+    void findByEventKeyAndRecipientId_returnsTheInsertedNotification() {
+        // given (spec lifecycle/005, decisión 1 del plan): insertIfAbsent no devuelve el id
+        long recipient = NEXT_RECIPIENT.incrementAndGet();
+        long other = NEXT_RECIPIENT.incrementAndGet();
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+        transaction.execute(status -> repository.insertIfAbsent(notification(recipient, "CommentAdded:find")));
+        transaction.execute(status -> repository.insertIfAbsent(notification(other, "CommentAdded:find")));
+
+        // when
+        var found = repository.findByEventKeyAndRecipientId("CommentAdded:find", recipient);
+
+        // then
+        assertThat(found).hasValueSatisfying(n -> {
+            assertThat(n.getRecipientId()).isEqualTo(recipient);
+            assertThat(n.getId()).isEqualTo(jdbc.queryForObject(
+                    "select id from notifications where recipient_id = ?", Long.class, recipient));
+        });
+        assertThat(repository.findByEventKeyAndRecipientId("CommentAdded:otra", recipient)).isEmpty();
+    }
+
     private Notification save(long recipient, String eventKey, String createdAt) {
         return repository.save(Notification.create(recipient, 42L, "Mensaje", eventKey, Instant.parse(createdAt)));
     }
 
     private static Notification notification(long recipient, String eventKey) {
         return Notification.create(recipient, 42L, "Mensaje", eventKey, Instant.parse("2026-10-29T10:00:00Z"));
+    }
+
+    private String emailStatusOf(long recipient) {
+        return jdbc.queryForObject("select email_status from notifications where recipient_id = ?", String.class,
+                recipient);
     }
 
     private int countFor(long recipient) {
