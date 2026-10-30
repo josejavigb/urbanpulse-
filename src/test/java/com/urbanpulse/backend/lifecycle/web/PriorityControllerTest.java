@@ -1,0 +1,197 @@
+package com.urbanpulse.backend.lifecycle.web;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.incidents.IncidentLockedException;
+import com.urbanpulse.backend.incidents.IncidentNotAcceptingPriorityException;
+import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentPriority;
+import com.urbanpulse.backend.incidents.IncidentResponse;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.PriorityUnchangedException;
+import com.urbanpulse.backend.lifecycle.PriorityChangeResponse;
+import com.urbanpulse.backend.lifecycle.PriorityService;
+import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.DomainException;
+import com.urbanpulse.backend.shared.PageCursor;
+import java.time.Instant;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+@WebMvcTest(PriorityController.class)
+class PriorityControllerTest {
+
+    private static final Instant NOW = Instant.parse("2026-10-30T09:30:00Z");
+
+    private static final String REASON = "Afecta al tráfico";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private PriorityService priorities;
+
+    @Test
+    void setPriority_withValidRequest_returns200WithIncident() throws Exception {
+        // given (criterio 1)
+        when(priorities.setPriority(42L, IncidentPriority.HIGH, REASON)).thenReturn(incident());
+
+        // when / then
+        mvc.perform(setPriority("{\"priority\":\"HIGH\",\"reason\":\"" + REASON + "\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.priority").value("HIGH"));
+
+        verify(priorities).setPriority(42L, IncidentPriority.HIGH, REASON);
+    }
+
+    @Test
+    void setPriority_withoutReason_returns422WithoutCallingService() throws Exception {
+        // when / then (criterio 3)
+        expectValidationError("{\"priority\":\"HIGH\"}", "reason");
+    }
+
+    @Test
+    void setPriority_withBlankReason_returns422WithoutCallingService() throws Exception {
+        // when / then (criterio 3)
+        expectValidationError("{\"priority\":\"HIGH\",\"reason\":\"   \"}", "reason");
+    }
+
+    @Test
+    void setPriority_withReasonOf2001Chars_returns422WithoutCallingService() throws Exception {
+        // when / then (criterio 3)
+        expectValidationError("{\"priority\":\"HIGH\",\"reason\":\"" + "a".repeat(2001) + "\"}", "reason");
+    }
+
+    @Test
+    void setPriority_withoutPriority_returns422WithoutCallingService() throws Exception {
+        // when / then (criterio 3)
+        expectValidationError("{\"reason\":\"" + REASON + "\"}", "priority");
+    }
+
+    @Test
+    void setPriority_withUnknownPriority_returns400WithoutCallingService() throws Exception {
+        // when / then (criterio 3): no es un valor de IncidentPriority, así que el cuerpo no se puede leer
+        mvc.perform(setPriority("{\"priority\":\"BANANA\",\"reason\":\"" + REASON + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(priorities);
+    }
+
+    static Stream<Arguments> serviceErrors() {
+        return Stream.of(
+                Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
+                Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
+                Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"),
+                Arguments.of(new PriorityUnchangedException(IncidentPriority.HIGH), 409, "PRIORITY_UNCHANGED"),
+                Arguments.of(new IncidentNotAcceptingPriorityException(42L, IncidentStatus.CLOSED), 409,
+                        "INCIDENT_NOT_ACCEPTING_PRIORITY"),
+                Arguments.of(new IncidentLockedException(42L), 409, "INCIDENT_LOCKED"));
+    }
+
+    @ParameterizedTest(name = "{2}")
+    @MethodSource("serviceErrors")
+    void setPriority_whenServiceFails_returnsItsStatusAndCode(DomainException error, int status, String code)
+            throws Exception {
+        // given (criterios 4, 5 y 6)
+        when(priorities.setPriority(any(), any(), any())).thenThrow(error);
+
+        // when / then
+        mvc.perform(setPriority("{\"priority\":\"HIGH\",\"reason\":\"" + REASON + "\"}"))
+                .andExpect(status().is(status))
+                .andExpect(jsonPath("$.code").value(code));
+    }
+
+    @Test
+    void history_withDefaults_passesPageSize20AndNullToken() throws Exception {
+        // given (criterio 7)
+        when(priorities.history(42L, 20, null)).thenReturn(new CursorPage<>(List.of(change()), null));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42/priority-changes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(5))
+                .andExpect(jsonPath("$.items[0].actorId").value(7))
+                .andExpect(jsonPath("$.items[0].oldPriority").value("MEDIUM"))
+                .andExpect(jsonPath("$.items[0].newPriority").value("URGENT"))
+                .andExpect(jsonPath("$.items[0].reason").value(REASON))
+                .andExpect(jsonPath("$.items[0].createdAt").value("2026-10-30T09:30:00Z"))
+                .andExpect(jsonPath("$.nextPageToken").doesNotExist());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pageSize=0", "pageSize=101"})
+    void history_withInvalidPageSize_returns422WithoutCallingService(String query) throws Exception {
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42/priority-changes?" + query))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("pageSize"));
+
+        verifyNoInteractions(priorities);
+    }
+
+    static Stream<Arguments> historyErrors() {
+        return Stream.of(
+                Arguments.of(new PageCursor.InvalidPageTokenException("%%%"), 400, "INVALID_PAGE_TOKEN"),
+                Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
+                Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"));
+    }
+
+    @ParameterizedTest(name = "{2}")
+    @MethodSource("historyErrors")
+    void history_whenServiceFails_returnsItsStatusAndCode(DomainException error, int status, String code)
+            throws Exception {
+        // given (criterio 7)
+        when(priorities.history(any(), any(Integer.class), any())).thenThrow(error);
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42/priority-changes").param("pageToken", "%%%"))
+                .andExpect(status().is(status))
+                .andExpect(jsonPath("$.code").value(code));
+    }
+
+    private void expectValidationError(String json, String field) throws Exception {
+        mvc.perform(setPriority(json))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value(field));
+
+        verifyNoInteractions(priorities);
+    }
+
+    private static MockHttpServletRequestBuilder setPriority(String json) {
+        return post("/api/v1/incidents/42:set-priority").contentType(MediaType.APPLICATION_JSON).content(json);
+    }
+
+    private static IncidentResponse incident() {
+        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
+                LocationSource.MAP, null, null, IncidentStatus.REPORTED, IncidentPriority.HIGH, NOW, NOW);
+    }
+
+    private static PriorityChangeResponse change() {
+        return new PriorityChangeResponse(5L, 42L, 7L, IncidentPriority.MEDIUM, IncidentPriority.URGENT, REASON, NOW);
+    }
+}

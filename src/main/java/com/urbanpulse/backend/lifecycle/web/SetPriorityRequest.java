@@ -1,0 +1,13 @@
+package com.urbanpulse.backend.lifecycle.web;
+
+import com.urbanpulse.backend.incidents.IncidentPriority;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+
+/**
+ * Cuerpo de :set-priority (spec lifecycle/004): prioridad y motivo obligatorios, el motivo hasta 2000 caracteres como
+ * el resto de motivos. Un valor de prioridad que no existe no llega aqui: lo rechaza Jackson con 400.
+ */
+public record SetPriorityRequest(@NotNull IncidentPriority priority, @NotBlank @Size(max = 2000) String reason) {
+}

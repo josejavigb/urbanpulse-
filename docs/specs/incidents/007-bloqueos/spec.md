@@ -45,7 +45,7 @@ Cada criterio se convertirá en al menos un test. Los criterios 1, 2, 3 y 6 llev
 4. Dado una incidencia bloqueada por otra transacción durante más de 3 s, cuando se llama a `changeStatus` o a `findByIdForUpdate`, entonces se lanza `IncidentLockedException`, y la API responde **409** `INCIDENT_LOCKED`, no 500.
 5. Dado una transacción activa, cuando P3 llama a `findByIdForUpdate`, entonces recibe la incidencia con el estado confirmado y la fila queda bloqueada hasta el final de la transacción: otra transacción que llame a `changeStatus` o a `findByIdForUpdate` sobre la misma incidencia espera. Sin transacción activa, falla.
 6. Dado una incidencia ya leída con `findById` en la misma transacción, cuando otra transacción cambia su estado y confirma, entonces `findByIdForUpdate` devuelve el estado nuevo, no el de memoria (el camino de la reasignación y de `requestInfo`).
-7. Si `changePriority` está en develop: dado dos transacciones que cambian la prioridad de la misma incidencia a la vez, entonces la segunda ve la prioridad confirmada por la primera (`oldPriority` correcto).
+7. Si `changePriority` está en develop: dado dos transacciones que cambian la prioridad de la misma incidencia a la vez, entonces la segunda ve la prioridad confirmada por la primera (`oldPriority` correcto). *Aplica desde la #58 (spec `lifecycle/004`): `IncidentService.changePriority` lee con `lockForUpdate` y lo cubre `IncidentLockIntegrationTest`.*
 8. `ModularityTests` y `OpenApiContractTest` siguen en verde, sin cambios en `docs/api/openapi.json`.
 
 ## Contrato (ADR-0008)
@@ -74,7 +74,7 @@ Sin cambios de esquema: el bloqueo no necesita columnas.
 - **P3 (lifecycle), revisa josejavigb:**
   - `changeStatus` mantiene la firma y los errores. Una segunda llamada simultánea espera a la primera y recibe 409 en lugar de duplicar el historial, también cuando P3 ha leído la incidencia antes (`reopen`). El #100 cuenta con este bloqueo (decisión 13).
   - `findByIdForUpdate` queda disponible para la reasignación del #100 y para `requestInfo` (endpoints del #106), como primera lectura de la incidencia en la transacción (decisión 4). Permite cerrar las deudas D-L9 y D-L11 (#107).
-  - Prioridad (#109): `changePriority` también lee con el bloqueo, así que no hace falta la D-L14.
+  - Prioridad (#109): `changePriority` también lee con el bloqueo, así que no hace falta la D-L14. *Aplica desde la #58 (spec `lifecycle/004`): `IncidentService.changePriority` lee con `lockForUpdate` y lo cubre `IncidentLockIntegrationTest`.*
   - Cierre automático (#110): usa `changeStatus` en una transacción por incidencia; una incidencia ocupada más de 3 s lanza `IncidentLockedException`, que su tarea debe tratar como el 409 de transición (ignorarla y seguir).
   - Sus endpoints pueden devolver el 409 `INCIDENT_LOCKED` nuevo.
 - **P1, P4 y P5:** ninguno.

@@ -193,7 +193,7 @@ Uno cada vez y en orden; cada paso deja el proyecto compilando y en verde. En Wi
 | 4 | `IncidentLockTimeoutIntegrationTest`, `IncidentServiceTest.*_whenLockTimesOut_*`, `IncidentLockedProblemDetailTest` (409 y `code`) |
 | 5 | `IncidentLockIntegrationTest` (espera de `changeStatus` y de `findByIdForUpdate`, y sin transacción), `IncidentServiceTest.findByIdForUpdate_*` |
 | 6 | `IncidentLockIntegrationTest` (`findById` y luego `findByIdForUpdate`) |
-| 7 | **No aplica:** `changePriority` no está en develop |
+| 7 | **No aplica:** `changePriority` no está en develop. *Aplica desde la #58 (spec `lifecycle/004`): `IncidentService.changePriority` lee con `lockForUpdate` y lo cubre `IncidentLockIntegrationTest`.* |
 | 8 | `ModularityTests`, `OpenApiContractTest` y `git diff --exit-code docs/api/openapi.json` |
 
 ## ¿Qué haría fallar esto?
@@ -212,7 +212,7 @@ Uno cada vez y en orden; cada paso deja el proyecto compilando y en verde. En Wi
 2. **Se capturan `jakarta.persistence.LockTimeoutException` (espera agotada) y `PessimisticLockException` (interbloqueo).** Los dos salen como 409 `INCIDENT_LOCKED`: en ambos casos la respuesta correcta es volver a intentarlo. Ver "Desviaciones".
 3. **`EntityManager` se recibe por constructor**, no con `@PersistenceContext`, para que el servicio se pueda construir a mano en las pruebas unitarias.
 4. **El 409 HTTP se prueba con un controlador de prueba** en `@WebMvcTest`, no con un endpoint de P3, para no acoplar los tests de P2 a rutas de otro bloque.
-5. **El criterio 7 no aplica.** Cuando se construya `changePriority` (#109, código de P2 en `IncidentService`), deberá usar `lockForUpdate`. Va en las notas del PR para P3.
+5. **El criterio 7 no aplica.** Cuando se construya `changePriority` (#109, código de P2 en `IncidentService`), deberá usar `lockForUpdate`. Va en las notas del PR para P3. *Aplica desde la #58 (spec `lifecycle/004`): `IncidentService.changePriority` lee con `lockForUpdate` y lo cubre `IncidentLockIntegrationTest`.*
 
 ## Desviaciones (build)
 
