@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Tipos de la API generados desde docs/api/openapi.json en cada dev, build y test (spec frontend/001)
+src/api/generated/

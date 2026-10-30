@@ -20,7 +20,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
 
 - Comprobar que el frontend actual pasa lo que ejecuta el CI, y también los tests de P5.
 - Verificar: `npm ci && npm run lint && npm run build && npm run test:urban-context`.
-- [ ] Hecho
+- [x] Hecho: lint y build en verde; P5, 23 tests en verde.
 
 ### 1. Herramientas: dependencias, tipos generados, Vitest, proxy y CI
 
@@ -43,7 +43,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
   - `src/api/generated.test.ts`: los tipos generados existen y contienen `/api/v1/auth/login`. Así, si la generación falla, el test no compila.
   - Los tests de P5 pasan con la configuración común.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 4 ficheros y 24 tests en verde (los 23 de P5 y el nuevo). `build:urban-context` sigue compilando.
 
 ### 2. Estilos, componentes y utilidades de la guía visual
 
@@ -206,3 +206,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
 - **Tiempo:** los demás montan encima de esta base, así que se sube en cuanto pasen los pasos 1 a 5, aunque la documentación del paso 6 llegue en un commit posterior del mismo PR.
 - **Variables CSS cortadas:** en la imagen de la guía, el bloque de variables CSS está cortado después de `--up-radius-sm`. Los colores de los estados se toman de la imagen. Si José tiene el bloque completo en texto, se copia tal cual.
 - **Rutas que añaden los demás:** si alguien necesita una ruta nueva, la añade a la tabla de la spec en su propia spec, y a `routes.tsx` en su PR.
+- **Cambios durante el build:**
+  - **`openapi-typescript` 7.13.0 pide TypeScript 5** y el proyecto usa el 6. Se resuelve con un `overrides` en `package.json`, con el que usa el TypeScript del proyecto, y genera los tipos sin errores. La alternativa (`npm exec`, como P5) necesitaría red en cada `dev`, `build` y `test`.
+  - **`react-router` 7, no la 8:** la 8 exige Node 22.22 o superior, y así no se obliga a nadie a actualizar Node.
+  - **Script `prebuild:urban-context`:** el `build:urban-context` de P5 compila todo `src/` con `tsc -b`, así que también necesita los tipos generados. Es el único cambio en los scripts de P5, y solo añade un paso previo.
