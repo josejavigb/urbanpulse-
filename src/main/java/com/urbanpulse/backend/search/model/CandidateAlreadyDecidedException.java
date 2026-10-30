@@ -5,7 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 @ResponseStatus(HttpStatus.CONFLICT)
-public class CandidateAlreadyDecidedException extends RuntimeException {
+public class CandidateAlreadyDecidedException extends DomainException {
 
     public CandidateAlreadyDecidedException(UUID candidateId) {
         super("El candidato " + candidateId + " ya ha sido decidido");

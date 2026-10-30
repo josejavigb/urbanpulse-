@@ -26,6 +26,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - `GET /api/v1/incidents?reporter=me`: listado de las incidencias del usuario actual, de la más reciente a la más antigua, paginado por cursor (`pageSize` de 1 a 100, 20 por defecto; `pageToken`/`nextPageToken` opacos), con el índice `(reporter_id, created_at desc, id desc)` (RF06).
 - Paginación por cursor reutilizable en el módulo `shared` (`CursorPage` y el códec `PageCursor`), para cualquier módulo que pagine por `(createdAt, id)`.
 - ADR-0012 (aceptado): el frontend es una aplicación web React + TypeScript + Vite, mobile-first, con mapas Leaflet. Sustituye a ADR-0009.
+- Gestión de candidatos a duplicados de incidencias en el módulo `search` (RF06 / RF16): endpoints para listar, confirmar y rechazar candidatos con control de excepciones unificado mediante ProblemDetail.
 
 ### Changed
 
