@@ -89,6 +89,21 @@ class NotificationListenerTest {
     }
 
     @Test
+    void onStatusChanged_bySystem_notifiesTheReporter() {
+        // given (spec 006, decision 8): el cierre automatico no tiene actor, que nunca es el ciudadano
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, null,
+                OCCURRED_AT));
+
+        // then
+        Notification created = createdNotification();
+        assertThat(created.getRecipientId()).isEqualTo(CITIZEN);
+        assertThat(created.getEventKey()).isEqualTo("IncidentStatusChanged:42:CLOSED:2026-10-29T10:00:00.123456Z");
+    }
+
+    @Test
     void onInformationRequested_notifiesTheReporterWithTheReason() {
         // given (criterio 3)
         when(incidentService.findById(42L)).thenReturn(incident());

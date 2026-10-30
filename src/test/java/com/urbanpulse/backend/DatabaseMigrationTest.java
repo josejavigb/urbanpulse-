@@ -298,8 +298,9 @@ class DatabaseMigrationTest {
     }
 
     @Test
-    void statusChanges_afterMigrations_haveOnlyReasonNullable() {
-        // validate no comprueba la nulabilidad, así que se mira aquí: actor_id es obligatorio
+    void statusChanges_afterMigrations_haveOnlyReasonAndActorNullable() {
+        // validate no comprueba la nulabilidad, así que se mira aquí: actor_id admite nulo desde la spec
+        // lifecycle/006, porque el cierre automático por plazo lo hace el sistema
         // when
         List<String> notNull = jdbc.queryForList("""
                 SELECT column_name FROM information_schema.columns
@@ -308,7 +309,7 @@ class DatabaseMigrationTest {
 
         // then
         assertThat(notNull).containsExactlyInAnyOrder(
-                "id", "incident_id", "actor_id", "from_status", "to_status", "created_at");
+                "id", "incident_id", "from_status", "to_status", "created_at");
     }
 
     @Test
