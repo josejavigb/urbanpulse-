@@ -46,7 +46,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 - Rama `feature/lifecycle-manual-priority` desde `develop` actualizado.
 - `./mvnw -B verify` como línea base: anotar el número de tests.
 - Este plan y la spec en `estado: aprobada`, con las decisiones 7 y 8, la deuda y el contrato al día (bloqueo de fila, sin D-L14, 409 `INCIDENT_LOCKED`).
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. `incidents`: enum, reglas de la entidad y migración (primero el test) — P2
 - **Tests:**
@@ -63,7 +63,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - `incidents/IncidentResponse.java`: `IncidentPriority priority`.
   - `db/migration/V202610301500__incidents_priority_as_enum.sql`
 - **Verificar:** `./mvnw -Dtest='IncidentTest,DatabaseMigrationTest,BackendApplicationTest,IncidentServiceTest,IncidentControllerTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. `incidents`: `IncidentService.changePriority` con bloqueo de fila (primero el test) — P2
 - **Tests:**
@@ -71,7 +71,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - `IncidentLockIntegrationTest`: mientras otra transacción tiene la fila, `changePriority` espera; al confirmarse la primera, lee el `oldPriority` confirmado.
 - **Ficheros:** `incidents/IncidentPriorityChange.java` e `incidents/IncidentService.java` (`changePriority`).
 - **Verificar:** `./mvnw -Dtest='IncidentServiceTest,IncidentLockIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. `lifecycle`: migración, entidad y repositorio (primero el test)
 - **Tests:**
@@ -84,7 +84,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - `lifecycle/domain/PriorityChangeRepositoryIntegrationTest`: primera página y siguiente, del más reciente al más antiguo, con desempate por `id` y `Limit`.
 - **Ficheros:** `db/migration/V202610301510__lifecycle_create_priority_changes.sql`, `lifecycle/domain/PriorityChange.java` y `lifecycle/domain/PriorityChangeRepository.java`.
 - **Verificar:** `./mvnw -Dtest='PriorityChangeTest,PriorityChangeRepositoryIntegrationTest,DatabaseMigrationTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. `PriorityService` (primero el test)
 - **Test:** `lifecycle/PriorityServiceTest`, con Mockito:
@@ -95,7 +95,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - criterio 7: el historial se pide con `OPERATOR`, `TECHNICIAN` y `ADMIN`; el 403 del `CITIZEN` llega sin leer nada, la incidencia que no existe da 404 y un token ilegible da 400.
 - **Ficheros (raíz de `lifecycle`):** `PriorityService.java` y `PriorityChangeResponse.java`.
 - **Verificar:** `./mvnw -Dtest='PriorityServiceTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Controlador (primero el test)
 - **Test:** `lifecycle/web/PriorityControllerTest`, con `@WebMvcTest`:
@@ -105,7 +105,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - historial: 200 con `CursorPage`, por defecto 20 y `null`, `pageSize` 0 o 101 da 422, y 400, 403 y 404.
 - **Ficheros:** `lifecycle/web/SetPriorityRequest.java` y `lifecycle/web/PriorityController.java`.
 - **Verificar:** `./mvnw -Dtest=PriorityControllerTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Integración de punta a punta
 - **Test:** `lifecycle/PriorityIntegrationTest` (`@SpringBootTest`, `@AutoConfigureMockMvc`, Testcontainers, `@RecordApplicationEvents` y el helper `asUser(id, Role)` de `StatusChangeIntegrationTest`):
@@ -118,7 +118,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - criterio 9: la auditoría se publica en los cambios y no en los rechazos (409 y 422);
   - criterio 10: la incidencia recién creada tiene `priority` nula en `GET /api/v1/incidents/{id}`.
 - **Verificar:** `./mvnw -Dtest=PriorityIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Instantánea OpenAPI
 - `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`. Solo deben cambiar:
@@ -126,20 +126,20 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - los 2 endpoints nuevos;
   - los esquemas `SetPriorityRequest`, `PriorityChangeResponse` y `CursorPagePriorityChangeResponse`.
 - **Verificar:** `./mvnw -Dtest=OpenApiContractTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Documentación de cierre
 - `CHANGELOG.md` (`Added` y `Changed`).
 - La spec pasa a `estado: implementada` y este plan queda con los pasos marcados.
 - **Verificar:** `./mvnw -B verify`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (resumen de la salida y línea base).
-- [ ] Prueba de humo con el perfil `dev` (tabla en la PR).
-- [ ] Subagente `spec-verifier` con la ruta de la spec.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1084, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (línea base en `develop`: 1017).
+- [x] Prueba de humo con el perfil `dev`: 12 de 12 pasos como se esperaba (tabla en la PR).
+- [x] Subagente `spec-verifier` con la ruta de la spec: LISTO, sin hallazgos que corregir.
+- [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
@@ -154,9 +154,9 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 | 9 | Auditoría solo en los cambios confirmados | `PriorityServiceTest`, `PriorityIntegrationTest` |
 | 10 | Incidencia recién creada sin prioridad | `IncidentTest` (ya existente), `PriorityIntegrationTest` |
 
-- [ ] `docs/api/openapi.json` regenerado (paso 7).
-- [ ] `workspace.dsl`: ya tiene los componentes `incidents` y `lifecycle`; no aplica.
-- [ ] La spec pasa a `estado: implementada`.
+- [x] `docs/api/openapi.json` regenerado (paso 7): `priority` pasa a enum, y se añaden 2 endpoints y 3 esquemas.
+- [x] `workspace.dsl`: ya tiene los componentes `incidents` y `lifecycle`; no aplica.
+- [x] La spec pasa a `estado: implementada`.
 
 ## ¿Qué haría fallar esto?
 
