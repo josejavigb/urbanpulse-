@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF14]
 autor: Jose Javier
@@ -8,7 +8,7 @@ fecha: 2026-10-29
 
 # 005 · Notificaciones por correo
 
-Issue: #105 · Depende de la PR #107 (spec 003) y de un método de identity (P1)
+Issue: #105 · Depende de la spec 003 (implementada) y de `identity.UserDirectory.emailOf` (spec `identity/009`, #123)
 
 ## Objetivo
 
@@ -37,7 +37,7 @@ Esta spec cubre los dos con lo mínimo: un segundo canal y una sola preferencia,
   - Otros canales (push, SMS): ninguno lo pide la v1, y cada uno sería tecnología nueva.
   - Preferencias por tipo de aviso: con una sola preferencia basta para que el canal sea configurable.
   - Verificar la dirección de correo: `identity` no la verifica al registrar, y esta spec la usa tal cual (deuda D-L13).
-  - Los cambios en `AGENTS.md`, `.agents/context/domain.md`, `workspace.dsl` y `docs/deployment.md`: se hacen cuando el equipo acepte el ADR-0013 (ver "Impacto en la documentación").
+  - Los cambios de alcance en `AGENTS.md`, `.agents/context/domain.md` y `workspace.dsl`: ya los hizo la #122 al aceptar el ADR-0013.
   - Código del frontend.
 
 ## Diseño
@@ -50,17 +50,17 @@ Esta spec cubre los dos con lo mínimo: un segundo canal y una sola preferencia,
 | `NotificationPreference`, `NotificationPreferenceRepository` | `lifecycle.domain` | Interna |
 | `EmailNotificationListener`, el evento interno `NotificationCreated` | `lifecycle.notification` | Interna |
 | `NotificationPreferenceController`, `NotificationPreferenceRequest` | `lifecycle.web` | Interna |
-| El método que da el correo de un usuario | `identity` (raíz) | Pública, la implementa P1 |
+| `UserDirectory.emailOf`, el correo de un usuario | `identity` (raíz) | Pública, ya existe (spec `identity/009`, #123) |
 
 `notification_preferences.user_id` es un `Long` sin clave ajena a `users`, como `recipient_id` en `notifications` (ADR-0003).
 
 ### Decisiones de diseño
 
-1. `[PROPUESTA]` **La preferencia vive en `lifecycle`**, en su propia tabla `notification_preferences` (`user_id` único, `email_enabled`), no en `users`. Así no se toca el esquema de `identity`. Sin fila, la preferencia está desactivada.
-2. `[PROPUESTA]` **El envío no bloquea ni revierte nada.** El listener de la spec 003 crea la notificación y, si el destinatario tiene el correo activado, la guarda con la entrega en `PENDING` y publica el evento interno `NotificationCreated`. Un segundo listener (`@ApplicationModuleListener`, asíncrono y después del commit) envía el correo y deja la entrega en `SENT` o `FAILED`. Si el envío falla, la notificación en la app y la acción ya confirmada se mantienen.
-3. `[PROPUESTA]` **"Leída" y "entregada" son cosas distintas.** `read` sigue como en la spec 003. La columna nueva `email_status` es nula si no se pidió correo, y `PENDING`, `SENT` o `FAILED` si se pidió. La preferencia se mira al crear la notificación: cambiarla después no afecta a las que ya existen.
-4. `[PROPUESTA]` **Un solo intento, idempotente.** Si el envío falla, queda en `FAILED` y no se reintenta. Un evento repetido no manda dos correos: si `insertIfAbsent` no inserta (misma `event_key` y destinatario, spec 003, decisión 6), no se publica `NotificationCreated`. El listener de envío solo actúa sobre una notificación en `PENDING`.
-5. `[PROPUESTA]` **El texto es el de la notificación.** El cuerpo es el `message` ya redactado, en texto plano. El asunto es fijo: "UrbanPulse: novedades en tu incidencia".
+1. **La preferencia vive en `lifecycle`**, en su propia tabla `notification_preferences` (`user_id` único, `email_enabled`), no en `users`. Así no se toca el esquema de `identity`. Sin fila, la preferencia está desactivada.
+2. **El envío no bloquea ni revierte nada.** El listener de la spec 003 crea la notificación y, si el destinatario tiene el correo activado, la guarda con la entrega en `PENDING` y publica el evento interno `NotificationCreated`. Un segundo listener (`@ApplicationModuleListener`, asíncrono y después del commit) envía el correo y deja la entrega en `SENT` o `FAILED`. Si el envío falla, la notificación en la app y la acción ya confirmada se mantienen.
+3. **"Leída" y "entregada" son cosas distintas.** `read` sigue como en la spec 003. La columna nueva `email_status` es nula si no se pidió correo, y `PENDING`, `SENT` o `FAILED` si se pidió. La preferencia se mira al crear la notificación: cambiarla después no afecta a las que ya existen.
+4. **Un solo intento, idempotente.** Si el envío falla, queda en `FAILED` y no se reintenta. Un evento repetido no manda dos correos: si `insertIfAbsent` no inserta (misma `event_key` y destinatario, spec 003, decisión 6), no se publica `NotificationCreated`. El listener de envío solo actúa sobre una notificación en `PENDING`.
+5. **El texto es el de la notificación.** El cuerpo es el `message` ya redactado, en texto plano. El asunto es fijo: "UrbanPulse: novedades en tu incidencia".
 
 ### Permisos
 
@@ -74,7 +74,7 @@ Esta spec cubre los dos con lo mínimo: un segundo canal y una sola preferencia,
 
 ### Configuración
 
-Variables de entorno, nunca en el repositorio ni en los logs (ADR-0013): `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` y la dirección del remitente. Con el perfil `dev`, apuntan a Mailpit. Los logs llevan el id de la notificación, no la dirección.
+Variables de entorno, nunca en el repositorio ni en los logs (ADR-0013): `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD` y la dirección del remitente, `URBANPULSE_MAIL_FROM`. Con el perfil `dev`, apuntan a Mailpit. Sin `SPRING_MAIL_HOST` no se envía nada: la entrega queda en `FAILED`. Los logs llevan el id de la notificación, no la dirección.
 
 ## Criterios de aceptación
 
@@ -129,19 +129,14 @@ Dos migraciones nuevas de `lifecycle`:
 
 ## Impacto en otros módulos
 
-- **P1 (identity):** un método público en la raíz que devuelva el correo de un usuario por id. Se propone `Optional<String> emailOf(Long userId)`, con el estilo de `CatalogService.departmentOf`: vacío si el usuario no existe o el id es `null`. Puede ir en una fachada nueva, `UserDirectory`, porque `CatalogService` es del catálogo y `CurrentUserService`, del usuario de la petición. **Lo decide, lo implementa y lo revisa su dueño, Nacho.** No lee el usuario actual: se llama desde un listener.
+- **P1 (identity):** ninguno. `UserDirectory.emailOf(Long userId)` ya existe (spec `identity/009`, #123): vacío si el usuario no existe o el id es `null`, y no lee el usuario actual, así que sirve desde un listener.
 - **lifecycle (spec 003, #107):** el listener que crea las notificaciones mira la preferencia y publica `NotificationCreated`. `NotificationResponse` no cambia.
 - **Infraestructura:** `spring-boot-starter-mail` en `pom.xml` y Mailpit en `docker-compose.yml` (ADR-0013).
 - **Frontend:** el contrato de arriba, para un interruptor "Recibir también por correo".
 
 ## Impacto en la documentación
 
-Tareas para cuando el equipo acepte el ADR-0013. **No se hacen en esta spec:**
-
-- `AGENTS.md`: quitar el correo de "Fuera de la v1".
-- `.agents/context/domain.md`: RF14 con dos canales, la app y el correo.
-- `docs/architecture/workspace.dsl`: quitar el tag `Futuro` del servicio de correo y de sus relaciones.
-- `docs/deployment.md`: Mailpit (puerto SMTP y la interfaz web) y las variables de entorno del correo.
+La #122 ya actualizó `AGENTS.md` (alcance de la v1), `.agents/context/domain.md` (RF14) y `docs/architecture/workspace.dsl` (el servicio de correo sin el tag `Futuro`). Esta spec añade `docs/deployment.md` (Mailpit, puertos y variables del correo) y una línea en "Estado de implantación" de `AGENTS.md`.
 
 ## Supuestos
 
@@ -152,8 +147,8 @@ Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con a
 3. `[CONFIRMADO]` La fachada de `identity` no tiene ningún método que dé el correo de un usuario. Solo lo tienen clases internas (`identity.domain.User`).
 4. `[INFERIDO]` Con la preferencia desactivada por defecto, nadie recibe correos que no ha pedido.
 5. `[INFERIDO]` "Estado de entrega" de RF14 es, para el correo, `PENDING`, `SENT` o `FAILED`. En la app sigue siendo leída o no leída (spec 003).
-6. `[PENDIENTE]` El equipo acepta el cambio de alcance y el ADR-0013 (pregunta a).
-7. `[PENDIENTE]` Nombre y fachada del método de `identity` (pregunta b).
+6. `[CONFIRMADO]` El equipo aceptó el cambio de alcance y el ADR-0013 en la reunión del 30-oct (issue #12, PR #122).
+7. `[CONFIRMADO]` El método es `UserDirectory.emailOf(Long userId)` (spec `identity/009`, #123).
 
 ## Deuda técnica que introduce esta spec
 
@@ -166,7 +161,9 @@ Se registra en `docs/specs/lifecycle/deuda-tecnica.md` cuando se construya.
 
 ## Preguntas abiertas
 
-- **(a) `[ALCANCE]`** ¿Acepta el equipo el cambio de alcance (correo dentro de la v1) y el ADR-0013? Sin eso, esta spec no pasa a plan.
-- **(b) `[P1]`** ¿Cómo se llama el método de `identity` y en qué fachada va? Se propone `UserDirectory.emailOf(Long userId)`. Lo decide Nacho.
-- **(c) `[DISEÑO]`** ¿La preferencia vive en `lifecycle` (decisión 1) o en `identity`, junto al usuario? En `identity` evitaría una tabla, pero obligaría a P1 a cambiar `users` y a exponer otro método.
-- **(d) `[CONTRATO]`** ¿Expone `NotificationResponse` el estado de entrega del correo? Esta spec no lo expone, para no cambiar el contrato de la spec 003.
+Ninguna. Resueltas:
+
+- **(a)** Alcance y ADR-0013: aceptados (supuesto 6).
+- **(b)** Método de `identity`: `UserDirectory.emailOf` (supuesto 7).
+- **(c)** La preferencia vive en `lifecycle` (decisión 1), sin tocar `users`.
+- **(d)** `NotificationResponse` no expone el estado de entrega: el contrato de la spec 003 no cambia.
