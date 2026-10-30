@@ -27,7 +27,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
   - criterio 2: con un id que no existe y con `null`, vacío;
   - criterio 3: se llama sin ninguna petición en curso (`RequestContextHolder` vacío, se comprueba en el test) y responde igual.
 - Verificar: `./mvnw -Dtest=DatabaseUserDirectoryIntegrationTest test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Simularlo desde otro módulo y fronteras
 
