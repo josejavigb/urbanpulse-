@@ -22,16 +22,18 @@ interface Props {
 }
 export function UrbanContextPanel({ snapshot, loading = false, errorCode, onRetry, onSelect }: Props) {
   const [saving, setSaving] = useState(false)
-  const [saveError, setSaveError] = useState(false)
+  const [saveError, setSaveError] = useState<string>()
   async function select(selection: Selection) {
     if (!onSelect || saving) return
     setSaving(true)
-    setSaveError(false)
-    try { await onSelect(selection) } catch { setSaveError(true) } finally { setSaving(false) }
+    setSaveError(undefined)
+    try { await onSelect(selection) } catch (error) {
+      setSaveError(error && typeof error === 'object' && 'code' in error && typeof error.code === 'string' ? error.code : 'SAVE_FAILED')
+    } finally { setSaving(false) }
   }
   if (loading) return <section className="uc-panel" role="status">Calculando el contexto urbano…</section>
   if (errorCode) return <section className="uc-panel" role="alert">
-    <h2>{errorCode === 'UNAUTHENTICATED' ? 'Inicia sesión para consultar el contexto'
+    <h2>{errorCode === 'UNAUTHENTICATED' || errorCode === 'INVALID_TOKEN' ? 'Inicia sesión para consultar el contexto'
       : errorCode === 'FORBIDDEN' ? 'No tienes permiso para consultar este contexto'
       : 'No se pudo consultar el contexto urbano'}</h2>
     {onRetry && <button type="button" className="uc-button" onClick={onRetry}>Reintentar</button>}
@@ -77,7 +79,11 @@ export function UrbanContextPanel({ snapshot, loading = false, errorCode, onRetr
           })}
         </ul>}
         {saving && <p role="status">Guardando selección…</p>}
-        {saveError && <p role="alert">No se pudo guardar la selección. Puedes intentarlo de nuevo.</p>}
+        {saveError && <p role="alert">{saveError === 'URBAN_CONTEXT_CONFLICT'
+          ? 'Otro operador ha cambiado la selección. Actualiza el contexto y revisa antes de volver a elegir.'
+          : saveError === 'UNAUTHENTICATED' || saveError === 'INVALID_TOKEN' ? 'Tu sesión no es válida. Vuelve a iniciar sesión.'
+          : saveError === 'FORBIDDEN' ? 'No tienes permiso para asociar activos.'
+          : 'No se pudo guardar la selección. Puedes intentarlo de nuevo.'}</p>}
         {!onSelect && <p className="uc-muted">La asociación estará disponible al conectar la consulta protegida de P5.</p>}
       </section>
     </div>

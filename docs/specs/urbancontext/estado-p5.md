@@ -1,6 +1,26 @@
 # Estado de P5 para revisión
 
-## Entregas encadenadas, sin merges
+## Cierre técnico del 30/10: develop 90f498d
+
+#70, #73, #75, #77, #79, #82, #83, #85 y #116 ya están incorporadas a develop
+mediante las integraciones del equipo. Roles #66, permisos comunes #89,
+auditoría y contrato OpenAPI general #101 también están disponibles.
+
+Issue #78 está cerrada con #116: endpoints de operador, auditoría bajo INCIDENT,
+tipos del contrato general y mapa Leaflet de Málaga. D-UC2 está cerrada.
+#90 permanece cerrada sin fusionar; #92 recoge el informe final para revisión.
+Inventario y evidencia vigentes: [informe-cierre-p5.md](informe-cierre-p5.md).
+El merge de #116 fue autorizado expresamente por el usuario; #92 no se fusiona aquí.
+
+Pendientes: revisión e integración del cierre #92, montaje desde sesión/navegación
+por sus responsables y las dos verificaciones externas aplazadas por el usuario
+(datos municipales reales y teselas OSM). D-UC4/D-UC5 conservan sus límites de
+fechas desconocidas y ausencia de backfill, sin ampliar la v1.
+
+## Inventario histórico de las entregas encadenadas
+
+Las bases, cifras y dependencias siguientes describen las entregas originales;
+no representan el estado actual de develop indicado arriba.
 
 | Orden | Issue | PR | Entrega | Evidencia local |
 |---|---|---|---|---|
