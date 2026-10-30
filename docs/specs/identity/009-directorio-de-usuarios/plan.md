@@ -15,7 +15,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 
 - Ejecutar la suite desde cero.
 - Verificar: `./mvnw -B clean verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. `UserDirectory` y su implementación
 
