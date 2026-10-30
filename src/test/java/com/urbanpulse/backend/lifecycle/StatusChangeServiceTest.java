@@ -13,6 +13,7 @@ import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,9 +38,11 @@ import java.util.Set;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -158,7 +161,7 @@ class StatusChangeServiceTest {
     @Test
     void requestInfo_inReported_savesSameStatusAndPublishesOnlyInformationRequested() {
         // given (criterio 5 de la spec 001; criterio 3 de la spec 003)
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.REPORTED));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.REPORTED));
 
         // when
         IncidentResponse response = service.requestInfo(42L, "Falta una foto");
@@ -170,24 +173,79 @@ class StatusChangeServiceTest {
         assertThat(saved.getReason()).isEqualTo("Falta una foto");
         assertThat(response.status()).isEqualTo(IncidentStatus.REPORTED);
         verify(incidentService, never()).changeStatus(any(), any());
-        // un único evento, InformationRequested, y ningún IncidentStatusChanged: el estado no cambia (spec 003, decisión 1)
+        // exactamente dos eventos, InformationRequested y su auditoría, y ningún IncidentStatusChanged: el estado no
+        // cambia (spec 003, decisión 1; spec 002, decisión 14)
         ArgumentCaptor<Object> published = ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher).publishEvent(published.capture());
+        verify(eventPublisher, times(2)).publishEvent(published.capture());
         verifyNoMoreInteractions(eventPublisher);
         assertThat(published.getAllValues()).noneMatch(IncidentStatusChanged.class::isInstance);
-        assertThat(published.getValue()).isInstanceOfSatisfying(InformationRequested.class, event -> {
+        assertThat(published.getAllValues().get(0)).isInstanceOfSatisfying(InformationRequested.class, event -> {
             assertThat(event.incidentId()).isEqualTo(42L);
             assertThat(event.actorId()).isEqualTo(7L);
             assertThat(event.reason()).isEqualTo("Falta una foto");
             assertThat(event.occurredAt()).isEqualTo(saved.getCreatedAt());
         });
+        assertThat(published.getAllValues().get(1)).isInstanceOfSatisfying(AuditableAction.class, audit -> {
+            assertThat(audit.action()).isEqualTo("INCIDENT_INFO_REQUESTED");
+            assertThat(audit.detail()).isEqualTo("REPORTED → REPORTED. Motivo: Falta una foto");
+        });
+    }
+
+    @Test
+    void requestInfo_inReported_readsIncidentWithRowLock() {
+        // given (spec 002, cierra D-L9): la lectura con bloqueo serializa con un :validate simultáneo
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.REPORTED));
+
+        // when
+        service.requestInfo(42L, "Falta una foto");
+
+        // then
+        verify(incidentService).findByIdForUpdate(42L);
+        verify(incidentService, never()).findById(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = LifecycleAction.class, names = {"VALIDATE", "REJECT", "START", "RESOLVE", "CLOSE", "REOPEN"})
+    void transition_withTheRole_auditsAfterSavingTheChange(LifecycleAction action) {
+        // given (RF18, spec 002, decisión 14)
+        givenAnyTransitionAndIncident();
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+
+        // when
+        perform(action);
+
+        // then
+        InOrder order = inOrder(repository, eventPublisher);
+        order.verify(repository).save(any(StatusChange.class));
+        order.verify(eventPublisher).publishEvent(any(AuditableAction.class));
+        StatusChange saved = savedChange();
+        AuditableAction audit = published(AuditableAction.class);
+        assertThat(audit.action()).isEqualTo(action.auditAction());
+        assertThat(audit.resourceType()).isEqualTo("INCIDENT");
+        assertThat(audit.resourceId()).isEqualTo(42L);
+        assertThat(audit.actorId()).isEqualTo(7L);
+        assertThat(audit.occurredAt()).isEqualTo(saved.getCreatedAt());
+        assertThat(audit.detail()).startsWith("REPORTED → " + action.targetStatus());
+    }
+
+    @Test
+    void transition_notAllowed_auditsNothing() {
+        // given: la acción no cambia nada, así que no se audita
+        when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.REPORTED, IncidentStatus.CLOSED));
+
+        // when
+        catchThrowableOfType(() -> service.close(42L), InvalidStatusTransitionException.class);
+
+        // then
+        verify(eventPublisher, never()).publishEvent(any(AuditableAction.class));
     }
 
     @ParameterizedTest
     @EnumSource(value = IncidentStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "REPORTED")
     void requestInfo_outsideReported_throws409AndSavesNothing(IncidentStatus status) {
         // given
-        when(incidentService.findById(42L)).thenReturn(incident(status));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(status));
 
         // when
         InvalidStatusTransitionException exception = catchThrowableOfType(
@@ -215,7 +273,7 @@ class StatusChangeServiceTest {
         InOrder order = inOrder(currentUserService, incidentService);
         order.verify(currentUserService).requireAnyRole(action.allowedRoles());
         if (action == LifecycleAction.REQUEST_INFO) {
-            order.verify(incidentService).findById(42L);
+            order.verify(incidentService).findByIdForUpdate(42L);
         } else {
             order.verify(incidentService).changeStatus(42L, action.targetStatus());
         }
@@ -422,6 +480,7 @@ class StatusChangeServiceTest {
             givenTransition(IncidentStatus.REPORTED, action.targetStatus());
         }
         when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.REPORTED));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.REPORTED));
     }
 
     private StatusChange savedChange() {
@@ -431,9 +490,16 @@ class StatusChangeServiceTest {
     }
 
     private IncidentStatusChanged publishedEvent() {
-        ArgumentCaptor<IncidentStatusChanged> captor = ArgumentCaptor.forClass(IncidentStatusChanged.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        return captor.getValue();
+        return published(IncidentStatusChanged.class);
+    }
+
+    // Cada acción publica también su AuditableAction: se busca el único evento del tipo pedido
+    private <T> T published(Class<T> type) {
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, atLeastOnce()).publishEvent(captor.capture());
+        List<T> ofType = captor.getAllValues().stream().filter(type::isInstance).map(type::cast).toList();
+        assertThat(ofType).hasSize(1);
+        return ofType.get(0);
     }
 
     private static StatusChange changeOf(Long id) {
