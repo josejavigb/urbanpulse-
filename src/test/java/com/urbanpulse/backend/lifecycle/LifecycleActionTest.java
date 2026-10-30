@@ -15,12 +15,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class LifecycleActionTest {
 
-    // Tabla "Transiciones permitidas" de la spec lifecycle/001: estado destino, roles y motivo obligatorio
+    // Tabla "Transiciones permitidas" de la spec lifecycle/001 y :assign de la spec 002: estado destino, roles y motivo
     static Stream<Arguments> specTable() {
         return Stream.of(
                 Arguments.of(LifecycleAction.VALIDATE, IncidentStatus.VALIDATED, Set.of(Role.OPERATOR), true),
                 Arguments.of(LifecycleAction.REJECT, IncidentStatus.REJECTED, Set.of(Role.OPERATOR), true),
                 Arguments.of(LifecycleAction.REQUEST_INFO, IncidentStatus.REPORTED, Set.of(Role.OPERATOR), true),
+                Arguments.of(LifecycleAction.ASSIGN, IncidentStatus.ASSIGNED, Set.of(Role.OPERATOR), true),
                 Arguments.of(LifecycleAction.START, IncidentStatus.IN_PROGRESS, Set.of(Role.TECHNICIAN), false),
                 Arguments.of(LifecycleAction.RESOLVE, IncidentStatus.RESOLVED, Set.of(Role.TECHNICIAN), true),
                 Arguments.of(LifecycleAction.CLOSE, IncidentStatus.CLOSED, Set.of(Role.OPERATOR), false),
@@ -38,9 +39,9 @@ class LifecycleActionTest {
     }
 
     @Test
-    void values_comparedWithSpecTable_haveSevenActions() {
-        // when / then: la asignación (ASSIGN) llega con la spec 002
-        assertThat(LifecycleAction.values()).hasSize(7);
+    void values_comparedWithSpecTable_haveEightActions() {
+        // when / then: las 7 de la spec 001 y la asignación (ASSIGN) de la spec 002
+        assertThat(LifecycleAction.values()).hasSize(8);
     }
 
     @Test
@@ -49,5 +50,31 @@ class LifecycleActionTest {
         // when / then
         assertThat(Arrays.stream(LifecycleAction.values()).flatMap(action -> Arrays.stream(action.allowedRoles())))
                 .doesNotContain(Role.ADMIN);
+    }
+
+    // Códigos del registro de auditoría (RF18, spec lifecycle/002, decisión 14)
+    static Stream<Arguments> auditTable() {
+        return Stream.of(
+                Arguments.of(LifecycleAction.VALIDATE, "INCIDENT_VALIDATED"),
+                Arguments.of(LifecycleAction.REJECT, "INCIDENT_REJECTED"),
+                Arguments.of(LifecycleAction.REQUEST_INFO, "INCIDENT_INFO_REQUESTED"),
+                Arguments.of(LifecycleAction.ASSIGN, "INCIDENT_ASSIGNED"),
+                Arguments.of(LifecycleAction.START, "INCIDENT_STARTED"),
+                Arguments.of(LifecycleAction.RESOLVE, "INCIDENT_RESOLVED"),
+                Arguments.of(LifecycleAction.CLOSE, "INCIDENT_CLOSED"),
+                Arguments.of(LifecycleAction.REOPEN, "INCIDENT_REOPENED"));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("auditTable")
+    void auditAction_forEveryValue_matchesPlanTable(LifecycleAction action, String code) {
+        // when / then
+        assertThat(action.auditAction()).isEqualTo(code);
+    }
+
+    @Test
+    void auditAction_forEveryAction_isUnique() {
+        // when / then
+        assertThat(Arrays.stream(LifecycleAction.values()).map(LifecycleAction::auditAction)).doesNotHaveDuplicates();
     }
 }

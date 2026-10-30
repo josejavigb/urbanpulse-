@@ -104,7 +104,7 @@ Reglas de módulos (ADR-0003):
 - Sin ciclos entre bloques. Dependencias permitidas:
   - P2 → P1
   - P3 → P2, P1
-  - P4 → P2
+  - P4 → P2, y P3 solo para `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`)
   - P5 → P2 (solo sus eventos)
 - Lo que no debe bloquear una petición (RF26, RF14, RF16) se comunica con eventos (ADR-0004).
 - Distancias y geometría con **una sola implementación** compartida (ADR-0006, la mantiene P5). No reimplementes Haversine.

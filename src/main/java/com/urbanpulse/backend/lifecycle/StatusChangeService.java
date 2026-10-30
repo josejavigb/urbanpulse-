@@ -1,12 +1,14 @@
 package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.IncidentStatusTransition;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -22,7 +24,8 @@ import java.util.List;
 /**
  * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Cada accion exige su rol al
  * empezar (LifecycleAction) y deja un StatusChange. Que la transicion sea valida lo decide
- * IncidentService.changeStatus: aqui no se repite la tabla. El motivo obligatorio lo valida el controlador.
+ * IncidentService.changeStatus: aqui no se repite la tabla. El motivo obligatorio lo valida el controlador. Cada
+ * accion que guarda un StatusChange queda en el registro de auditoria (shared.AuditableAction).
  */
 @Service
 public class StatusChangeService {
@@ -32,14 +35,17 @@ public class StatusChangeService {
     private final IncidentService incidentService;
     private final CurrentUserService currentUserService;
     private final StatusChangeRepository statusChangeRepository;
+    private final AssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public StatusChangeService(IncidentService incidentService, CurrentUserService currentUserService,
                                StatusChangeRepository statusChangeRepository,
+                               AssignmentRepository assignmentRepository,
                                ApplicationEventPublisher eventPublisher) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
         this.statusChangeRepository = statusChangeRepository;
+        this.assignmentRepository = assignmentRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -56,7 +62,8 @@ public class StatusChangeService {
     /**
      * "Solicitar informacion" (decision 2): un StatusChange REPORTED -> REPORTED con el motivo. No llama a
      * changeStatus, que rechaza el mismo estado. Publica InformationRequested, no IncidentStatusChanged, porque el
-     * estado no cambia (spec 003, decision 1). Lee el estado sin bloqueo (deuda D-L9).
+     * estado no cambia (spec 003, decision 1). Lee el estado con bloqueo de fila, para no coincidir con un
+     * :validate simultaneo (spec 002, cierra D-L9).
      *
      * @throws InvalidStatusTransitionException si la incidencia no esta en REPORTED
      */
@@ -64,7 +71,7 @@ public class StatusChangeService {
     public IncidentResponse requestInfo(Long incidentId, String reason) {
 
         currentUserService.requireAnyRole(LifecycleAction.REQUEST_INFO.allowedRoles());
-        IncidentResponse incident = incidentService.findById(incidentId);
+        IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
         if (incident.status() != IncidentStatus.REPORTED) {
             throw new InvalidStatusTransitionException(incident.status(), IncidentStatus.REPORTED);
         }
@@ -72,21 +79,45 @@ public class StatusChangeService {
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
                 IncidentStatus.REPORTED, IncidentStatus.REPORTED, reason, Instant.now()));
         eventPublisher.publishEvent(new InformationRequested(incidentId, actorId, reason, saved.getCreatedAt()));
+        audit(LifecycleAction.REQUEST_INFO, actorId, saved);
         return incident;
     }
 
+    /**
+     * Cualquier TECHNICIAN acepta el trabajo, y queda guardado como tecnico de la asignacion activa (spec 002,
+     * decision 6). Toda incidencia en ASSIGNED tiene una asignacion activa: si falta, es un fallo y nada se confirma.
+     */
     @Transactional
     public IncidentResponse start(Long incidentId) {
-        return transition(LifecycleAction.START, incidentId, null);
+
+        IncidentResponse incident = transition(LifecycleAction.START, incidentId, null);
+        Long technicianId = currentUserService.currentUserId();
+        assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
+                .orElseThrow(() -> new IllegalStateException("La incidencia " + incidentId + " no tiene asignacion activa"))
+                .acceptBy(technicianId);
+        return incident;
     }
 
     /**
-     * Hasta la spec 002 cualquier TECHNICIAN puede resolver: la comprobacion del tecnico que acepto necesita
-     * Assignment.
+     * Solo resuelve el TECHNICIAN de la asignacion activa (spec 002, decision 6): otro recibe 403. La incidencia se lee
+     * con bloqueo primero, para que una que no existe de 404 y una que no esta en IN_PROGRESS de el 409 de
+     * changeStatus, no un 403.
      */
     @Transactional
     public IncidentResponse resolve(Long incidentId, String resolutionNote) {
-        return transition(LifecycleAction.RESOLVE, incidentId, resolutionNote);
+
+        currentUserService.requireAnyRole(LifecycleAction.RESOLVE.allowedRoles());
+        IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
+        if (incident.status() == IncidentStatus.IN_PROGRESS) {
+            Long currentUserId = currentUserService.currentUserId();
+            boolean acceptedByCurrentUser = assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
+                    .map(assignment -> currentUserId.equals(assignment.getTechnicianId()))
+                    .orElse(false);
+            if (!acceptedByCurrentUser) {
+                throw new ForbiddenException();
+            }
+        }
+        return apply(LifecycleAction.RESOLVE, incidentId, resolutionNote);
     }
 
     @Transactional
@@ -146,7 +177,14 @@ public class StatusChangeService {
                 transition.fromStatus(), action.targetStatus(), reason, Instant.now()));
         eventPublisher.publishEvent(new IncidentStatusChanged(incidentId, saved.getFromStatus(),
                 saved.getToStatus(), actorId, saved.getCreatedAt()));
+        audit(action, actorId, saved);
         return transition.incident();
+    }
+
+    // Registro de auditoria (RF18, spec 002, decision 14): despues de guardar el StatusChange y en la transaccion
+    private void audit(LifecycleAction action, Long actorId, StatusChange saved) {
+        eventPublisher.publishEvent(LifecycleAudit.of(action, actorId, saved.getIncidentId(), saved.getFromStatus(),
+                saved.getToStatus(), null, saved.getReason(), saved.getCreatedAt()));
     }
 
     private StatusChangeResponse toResponse(StatusChange change) {
