@@ -1,0 +1,360 @@
+package com.urbanpulse.backend.lifecycle.autoclose;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+
+import com.jayway.jsonpath.JsonPath;
+import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.AddCommentCommand;
+import com.urbanpulse.backend.incidents.CommentService;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.ReportIncidentCommand;
+import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
+import com.urbanpulse.backend.lifecycle.StatusChangeService;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+/**
+ * Cierre automatico por plazo de punta a punta contra PostgreSQL real (spec lifecycle/006): tarea, servicio, base de
+ * datos, evento, aviso y auditoria. La tarea se llama directamente, sin esperar al cron (decision 9); la resolucion se
+ * fecha en el pasado con un UPDATE de status_changes. Otros tests dejan candidatas en la misma base de datos, asi que
+ * cada test comprueba solo sus incidencias. El aviso y la auditoria se guardan en otro hilo despues del commit: se
+ * esperan con Awaitility.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@RecordApplicationEvents
+@ExtendWith(OutputCaptureExtension.class)
+class AutoCloseIntegrationTest {
+
+    private static final AtomicLong NEXT_USER = new AtomicLong(140_000);
+    private static final Duration MAX_WAIT = Duration.ofSeconds(10);
+    private static final String REASON = "Cierre automático por plazo: 7 días resuelta sin reabrir";
+
+    @Autowired
+    private AutoCloseTask task;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private IncidentService incidentService;
+
+    @Autowired
+    private CommentService commentService;
+
+    @Autowired
+    private StatusChangeService statusChangeService;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private ApplicationEvents events;
+
+    @MockitoBean
+    private CurrentUserService currentUserService;
+
+    // Espia real: solo se simula la seleccion en los criterios 5 y 6, para meter una candidata que ya no lo es
+    @MockitoSpyBean
+    private StatusChangeRepository statusChangeRepository;
+
+    @Test
+    void closeExpired_resolvedLongerThanTheDeadline_closesWithSystemActorAndPublishesEvent() {
+        // given (criterio 1)
+        long incidentId = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+
+        // when
+        task.closeExpired();
+
+        // then
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.CLOSED);
+        Map<String, Object> last = lastChangeOf(incidentId);
+        assertThat(last).containsEntry("from_status", "RESOLVED").containsEntry("to_status", "CLOSED")
+                .containsEntry("reason", REASON);
+        assertThat(last.get("actor_id")).isNull();
+        assertThat(events.stream(IncidentStatusChanged.class).filter(event -> event.incidentId() == incidentId))
+                .singleElement()
+                .satisfies(event -> {
+                    assertThat(event.fromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+                    assertThat(event.toStatus()).isEqualTo(IncidentStatus.CLOSED);
+                    assertThat(event.actorId()).isNull();
+                });
+    }
+
+    @Test
+    void closeExpired_resolvedWithinTheDeadline_keepsItResolved() {
+        // given (criterio 2)
+        long incidentId = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 6);
+
+        // when
+        task.closeExpired();
+
+        // then
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(lastChangeOf(incidentId)).containsEntry("to_status", "RESOLVED");
+    }
+
+    @Test
+    void closeExpired_reopenedAfterResolving_keepsItReopened() {
+        // given (criterio 3): el ciudadano la reabre con :reopen
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedDaysAgo(citizen, 8);
+        asUser(citizen, Role.CITIZEN);
+        statusChangeService.reopen(incidentId, "Sigue apagada");
+
+        // when
+        task.closeExpired();
+
+        // then
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.REOPENED);
+        assertThat(lastChangeOf(incidentId)).containsEntry("to_status", "REOPENED");
+    }
+
+    @Test
+    void closeExpired_withCitizenCommentAfterResolving_closesAnyway() {
+        // given (criterio 4): el comentario no reinicia el plazo
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedDaysAgo(citizen, 8);
+        asUser(citizen, Role.CITIZEN);
+        commentService.add(incidentId, new AddCommentCommand("No estoy del todo conforme"));
+
+        // when
+        task.closeExpired();
+
+        // then
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.CLOSED);
+    }
+
+    @Test
+    void closeExpired_whenAnOperatorClosedItFirst_ignoresThe409AndClosesTheRest(CapturedOutput output) {
+        // given (criterio 5): la seleccion la devuelve, pero un operador la cierra antes de que la tarea llegue a ella
+        long closedByOperator = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        long operator = asUser(Role.OPERATOR);
+        statusChangeService.close(closedByOperator);
+        long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        doReturn(List.of(closedByOperator, other)).when(statusChangeRepository)
+                .findIncidentIdsWhoseLastChangeIs(any(), any());
+
+        // when
+        int closed = task.closeExpired();
+
+        // then
+        assertThat(closed).isEqualTo(1);
+        assertThat(changesTo(closedByOperator, IncidentStatus.CLOSED)).singleElement()
+                .satisfies(change -> assertThat(((Number) change.get("actor_id")).longValue()).isEqualTo(operator));
+        assertThat(statusOf(other)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(output).contains("la incidencia " + closedByOperator + " no se cierra (INVALID_STATUS_TRANSITION)");
+    }
+
+    @Test
+    void closeExpired_whenOneFails_logsItsIdAndClosesTheRest(CapturedOutput output) {
+        // given (criterio 6): una candidata que falla por otra causa (no existe: 404)
+        long missing = 999_999_999L;
+        long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        doReturn(List.of(missing, other)).when(statusChangeRepository)
+                .findIncidentIdsWhoseLastChangeIs(any(), any());
+
+        // when
+        int closed = task.closeExpired();
+
+        // then
+        assertThat(closed).isEqualTo(1);
+        assertThat(statusOf(other)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(output).contains("fallo al cerrar la incidencia " + missing + " (INCIDENT_NOT_FOUND)");
+    }
+
+    @Test
+    void closeExpired_notifiesTheCitizen() throws Exception {
+        // given (criterio 7)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedDaysAgo(citizen, 8);
+
+        // when
+        task.closeExpired();
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> notificationsOf(citizen, incidentId) == 1);
+        asUser(citizen, Role.CITIZEN);
+        MvcResult result = mvc.perform(get("/api/v1/notifications")).andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<List<String>>read(result.getResponse().getContentAsString(), "$.items[*].message"))
+                .containsExactly("Tu incidencia «Farola apagada» está cerrada.");
+    }
+
+    @Test
+    void closeExpired_historyShowsNullActorToStaffAndOwner() throws Exception {
+        // given (criterio 8)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedDaysAgo(citizen, 8);
+        task.closeExpired();
+
+        // when
+        asUser(Role.OPERATOR);
+        String asStaff = history(incidentId);
+        asUser(citizen, Role.CITIZEN);
+        String asOwner = history(incidentId);
+
+        // then
+        for (String body : List.of(asStaff, asOwner)) {
+            assertThat(JsonPath.<String>read(body, "$.items[0].toStatus")).isEqualTo("CLOSED");
+            assertThat(JsonPath.<Object>read(body, "$.items[0].actorId")).isNull();
+            assertThat(JsonPath.<String>read(body, "$.items[0].reason")).isEqualTo(REASON);
+        }
+    }
+
+    @Test
+    void closeExpired_twice_closesOnlyOnce() {
+        // given (criterio 9)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedDaysAgo(citizen, 8);
+
+        // when
+        task.closeExpired();
+        task.closeExpired();
+
+        // then
+        assertThat(changesTo(incidentId, IncidentStatus.CLOSED)).hasSize(1);
+        await().atMost(MAX_WAIT).until(() -> closedAuditsOf(incidentId).size() == 1);
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3))
+                .until(() -> notificationsOf(citizen, incidentId) == 1 && closedAuditsOf(incidentId).size() == 1);
+    }
+
+    @Test
+    void closeExpired_auditsIncidentClosedWithNullActor() {
+        // given (RF18)
+        long incidentId = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+
+        // when
+        task.closeExpired();
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> closedAuditsOf(incidentId).size() == 1);
+        Map<String, Object> audit = closedAuditsOf(incidentId).get(0);
+        assertThat(audit.get("actor_id")).isNull();
+        assertThat(audit).containsEntry("detail", "RESOLVED → CLOSED. Motivo: " + REASON);
+    }
+
+    @Test
+    void closeExpired_whenTheTransactionFails_leavesNoEventPublicationNorAudit(CapturedOutput output) {
+        // given: una CHECK que rechaza cualquier fila nueva hace fallar el guardado del StatusChange
+        long incidentId = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        jdbc.execute("ALTER TABLE status_changes ADD CONSTRAINT status_changes_test_block_check CHECK (false) NOT VALID");
+        try {
+            // when
+            task.closeExpired();
+        } finally {
+            jdbc.execute("ALTER TABLE status_changes DROP CONSTRAINT status_changes_test_block_check");
+        }
+
+        // then: nada de la transaccion queda, ni el evento en el registro de publicaciones ni la auditoria
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(changesTo(incidentId, IncidentStatus.CLOSED)).isEmpty();
+        assertThat(output).contains("fallo al cerrar la incidencia " + incidentId);
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM event_publication
+                WHERE event_type = ? AND serialized_event::jsonb ->> 'incidentId' = ?""",
+                Long.class, IncidentStatusChanged.class.getName(), String.valueOf(incidentId))).isZero();
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3))
+                .until(() -> closedAuditsOf(incidentId).isEmpty());
+    }
+
+    private long asUser(Role role) {
+        long userId = NEXT_USER.incrementAndGet();
+        asUser(userId, role);
+        return userId;
+    }
+
+    // requireAnyRole se comporta como el real, como en StatusChangeIntegrationTest
+    private void asUser(long userId, Role role) {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        doAnswer(invocation -> {
+            boolean allowed = Arrays.stream(invocation.getArguments())
+                    .flatMap(argument -> argument instanceof Role[] roles ? Arrays.stream(roles) : Stream.of(argument))
+                    .anyMatch(argument -> argument == role);
+            if (!allowed) {
+                throw new ForbiddenException();
+            }
+            return null;
+        }).when(currentUserService).requireAnyRole(any(Role[].class));
+    }
+
+    // Incidencia del ciudadano en RESOLVED, con su StatusChange IN_PROGRESS -> RESOLVED de hace days dias
+    private long resolvedDaysAgo(long reporterId, int days) {
+        when(currentUserService.currentUserId()).thenReturn(reporterId);
+        long incidentId = incidentService.create(new ReportIncidentCommand(
+                "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+        jdbc.update("update incidents set status = 'RESOLVED' where id = ?", incidentId);
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, 1, 'IN_PROGRESS', 'RESOLVED', 'Farola cambiada', now() - make_interval(days => ?))""",
+                incidentId, days);
+        return incidentId;
+    }
+
+    private String history(long incidentId) throws Exception {
+        MvcResult result = mvc.perform(get("/api/v1/incidents/" + incidentId + "/status-changes")).andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        return result.getResponse().getContentAsString();
+    }
+
+    private IncidentStatus statusOf(long incidentId) {
+        return IncidentStatus.valueOf(
+                jdbc.queryForObject("select status from incidents where id = ?", String.class, incidentId));
+    }
+
+    private Map<String, Object> lastChangeOf(long incidentId) {
+        return jdbc.queryForMap("""
+                select actor_id, from_status, to_status, reason from status_changes
+                where incident_id = ? order by created_at desc, id desc limit 1""", incidentId);
+    }
+
+    private List<Map<String, Object>> changesTo(long incidentId, IncidentStatus status) {
+        return jdbc.queryForList("select actor_id from status_changes where incident_id = ? and to_status = ?",
+                incidentId, status.name());
+    }
+
+    private int notificationsOf(long recipientId, long incidentId) {
+        return jdbc.queryForObject("select count(*) from notifications where recipient_id = ? and incident_id = ?",
+                Integer.class, recipientId, incidentId);
+    }
+
+    private List<Map<String, Object>> closedAuditsOf(long incidentId) {
+        return jdbc.queryForList("""
+                select actor_id, detail from audit_logs
+                where action = 'INCIDENT_CLOSED' and resource_type = 'INCIDENT' and resource_id = ?""", incidentId);
+    }
+}
