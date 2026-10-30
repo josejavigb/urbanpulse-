@@ -36,7 +36,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
   - criterio 4: con `@MockitoBean UserDirectory`, la aplicación arranca y un endpoint cualquiera (`GET /api/v1/categories`) responde 200;
   - criterio 5: `ModularityTests` sigue en verde, porque `UserDirectory` está en el paquete raíz.
 - Verificar: `./mvnw -Dtest='UserDirectoryMockedIntegrationTest,ModularityTests' test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Documentación
 
