@@ -110,7 +110,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
     - criterio 9: las pestañas de cada rol y la ruta prohibida, al inicio;
     - criterio 10: cada ruta de la tabla, abierta directamente, muestra su pantalla o "En construcción", y "atrás" vuelve a la anterior.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 15 ficheros y 85 tests en verde. Las rutas, sus roles y sus dueños están en `src/app/access.ts`, y su pantalla en `src/app/routes.tsx`. También salen de la plantilla `public/icons.svg` y el favicon de Vite; `index.html` pasa a `lang="es"` con el título UrbanPulse.
 
 ### 5. Pantallas de P1: entrar, crear cuenta y perfil
 
