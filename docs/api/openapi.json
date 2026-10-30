@@ -1841,7 +1841,7 @@
     },
     "/api/v1/incidents/{id}:reject": {
       "post": {
-        "operationId": "reject_1",
+        "operationId": "reject",
         "parameters": [
           {
             "in": "path",
@@ -2324,7 +2324,7 @@
     },
     "/api/v1/search/duplicates/{id}:confirm": {
       "post": {
-        "operationId": "confirm",
+        "operationId": "confirmDuplicate",
         "parameters": [
           {
             "in": "path",
@@ -2365,7 +2365,7 @@
     },
     "/api/v1/search/duplicates/{id}:reject": {
       "post": {
-        "operationId": "reject",
+        "operationId": "rejectDuplicate",
         "parameters": [
           {
             "in": "path",

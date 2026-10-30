@@ -1,6 +1,5 @@
 package com.urbanpulse.backend.search.controller;
 
-import com.urbanpulse.backend.search.model.DuplicateCandidate;
 import com.urbanpulse.backend.search.service.DuplicateSearchService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -30,13 +29,13 @@ public class SearchController {
     }
 
     @PostMapping("/duplicates/{id}:confirm")
-    public DuplicateCandidateResponse confirm(
+    public DuplicateCandidateResponse confirmDuplicate(
             @PathVariable UUID id, @Valid @RequestBody DuplicateDecisionRequest request) {
         return DuplicateCandidateResponse.from(searchService.confirm(id, request.reason()));
     }
 
     @PostMapping("/duplicates/{id}:reject")
-    public DuplicateCandidateResponse reject(
+    public DuplicateCandidateResponse rejectDuplicate(
             @PathVariable UUID id, @Valid @RequestBody DuplicateDecisionRequest request) {
         return DuplicateCandidateResponse.from(searchService.reject(id, request.reason()));
     }

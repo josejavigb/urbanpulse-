@@ -10,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.search.model.CandidateAlreadyDecidedException;
 import com.urbanpulse.backend.search.model.CandidateNotFoundException;
 import com.urbanpulse.backend.search.model.CandidateStatus;
@@ -101,25 +103,53 @@ class SearchControllerTest {
     @Test
     void confirm_missingCandidate_returns404() throws Exception {
         // given
-        doThrow((Throwable) new CandidateNotFoundException(CANDIDATE_ID)).when(service).confirm(CANDIDATE_ID, null);
+        doThrow(new CandidateNotFoundException(CANDIDATE_ID)).when(service).confirm(CANDIDATE_ID, null);
 
         // when / then
         mvc.perform(post("/api/v1/search/duplicates/{id}:confirm", CANDIDATE_ID)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isNotFound());
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_CANDIDATE_NOT_FOUND"));
     }
 
     @Test
     void reject_alreadyDecidedCandidate_returns409() throws Exception {
         // given
-        doThrow((Throwable) new CandidateAlreadyDecidedException(CANDIDATE_ID)).when(service).reject(CANDIDATE_ID, null);
+        doThrow(new CandidateAlreadyDecidedException(CANDIDATE_ID)).when(service).reject(CANDIDATE_ID, null);
 
         // when / then
         mvc.perform(post("/api/v1/search/duplicates/{id}:reject", CANDIDATE_ID)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isConflict());
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("DUPLICATE_CANDIDATE_ALREADY_DECIDED"));
+    }
+
+    @Test
+    void endpoint_whenUnauthenticated_returns401() throws Exception {
+        // given
+        doThrow(new UnauthenticatedException()).when(service).confirm(CANDIDATE_ID, null);
+
+        // when / then
+        mvc.perform(post("/api/v1/search/duplicates/{id}:confirm", CANDIDATE_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void endpoint_whenForbidden_returns403() throws Exception {
+        // given
+        doThrow(new ForbiddenException()).when(service).confirm(CANDIDATE_ID, null);
+
+        // when / then
+        mvc.perform(post("/api/v1/search/duplicates/{id}:confirm", CANDIDATE_ID)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     private static DuplicateCandidate candidate(CandidateStatus status, String reason) {

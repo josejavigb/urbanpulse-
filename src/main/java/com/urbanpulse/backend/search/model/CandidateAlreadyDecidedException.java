@@ -1,14 +1,12 @@
 package com.urbanpulse.backend.search.model;
 
+import com.urbanpulse.backend.shared.DomainException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
-import com.urbanpulse.backend.shared.DomainException;
 
-@ResponseStatus(HttpStatus.CONFLICT)
 public class CandidateAlreadyDecidedException extends DomainException {
 
     public CandidateAlreadyDecidedException(UUID candidateId) {
-        super("El candidato " + candidateId + " ya ha sido decidido");
+        super(HttpStatus.CONFLICT, "DUPLICATE_CANDIDATE_ALREADY_DECIDED", "Candidate already decided: " + candidateId);
     }
 }
