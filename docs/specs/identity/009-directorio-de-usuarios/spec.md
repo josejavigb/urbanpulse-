@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF14]              # da el correo del destinatario para el segundo canal de notificaciones (ADR-0013)
 autor: Ignacio

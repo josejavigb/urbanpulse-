@@ -82,6 +82,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - `departmentExists(departmentId)`: el departamento existe y está activo.
 
   `GET /api/v1/categories` y `GET /api/v1/departments` los listan sin token. Crearlos, editarlos y darlos de baja (baja lógica) es solo para `ADMIN`. Simula `CatalogService` en tus tests.
+- **Directorio de usuarios (`identity.UserDirectory`, spec `identity/009`):** `emailOf(userId)` da el correo de un usuario (normalizado), o vacío si no existe o el id es `null`. No lee el usuario actual ni exige rol, así que sirve desde un listener. Simúlalo en tus tests con `@MockitoBean`.
 - **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
 - **Registro de auditoría (RF18, spec `identity/008`):** implantado. Para dejar constancia de un cambio relevante, publica `shared.AuditableAction` en tu servicio, dentro de la transacción y solo si la acción cambia algo; `identity` lo guarda en `audit_logs` (solo se añaden filas) y el `ADMIN` lo consulta en `GET /api/v1/audit-logs`. Guía en la skill `backend-module`.
 - **Contrato OpenAPI (ADR-0008, spec `identity/007`):** implantado. `OpenApiContractTest` compara `/v3/api-docs` con `docs/api/openapi.json` y falla si no coinciden. Si tu PR cambia la API, regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y sube el fichero. Todos los endpoints piden el token en el contrato salvo los marcados con `@SecurityRequirements`.

@@ -45,7 +45,7 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
   - `CHANGELOG.md`, en `[Unreleased]` → `Added`.
   - La spec pasa a `estado: implementada`.
 - Verificar: `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Revisión y PR
 
