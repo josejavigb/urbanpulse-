@@ -65,6 +65,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Documentación del frontend alineada con ADR-0012 (`AGENTS.md`, skills `frontend-feature` y `testing`, `workspace.dsl` e índice de ADR); ADR-0009 pasa a `superseded by 0012`. El índice de ADR actualiza el estado de 0003, 0005 y 0007, y `workspace.json` se regenera con Structurizr.
 - Convención de deuda técnica en `AGENTS.md`: cada módulo registra en `docs/specs/<modulo>/deuda-tecnica.md` (opcional) las decisiones provisionales que habrá que revisar.
 - Contrato OpenAPI de `incidents`: `POST /api/v1/incidents`, `POST /api/v1/incidents/{id}/attachments` y `POST /api/v1/incidents/{id}/comments` declaran `201` (ya lo devolvían), y el `operationId` de `GET /api/v1/incidents/{id}` pasa de `findById` a `getIncident`.
+- Incidencias: la categoría pasa a ser un id del catálogo de P1 (spec `incidents/009`, RF03). `POST /api/v1/incidents` recibe `categoryId` (opcional, de `GET /api/v1/categories`) en lugar del texto libre `category`, y responde `422` `INVALID_CATEGORY` si la categoría no existe o está dada de baja; un `category` antiguo se ignora. `IncidentResponse` e `IncidentSummary` llevan `categoryId`. La migración borra la columna `category`: en las bases locales se pierde ese texto de prueba.
 
 ### Fixed
 

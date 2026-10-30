@@ -34,7 +34,7 @@ class IncidentTest {
         assertThat(incident.getId()).isNull();
         assertThat(incident.getTitle()).isEqualTo("Farola apagada");
         assertThat(incident.getDescription()).isEqualTo("Calle Larios");
-        assertThat(incident.getCategory()).isEqualTo("alumbrado");
+        assertThat(incident.getCategoryId()).isEqualTo(3L);
         assertThat(incident.getLatitude()).isEqualTo(36.7196);
         assertThat(incident.getLongitude()).isEqualTo(-4.4214);
         assertThat(incident.getStatus()).isEqualTo(IncidentStatus.REPORTED);
@@ -190,7 +190,7 @@ class IncidentTest {
 
     private static ReportIncidentCommand command(LocationSource source, Double accuracyMeters) {
         return new ReportIncidentCommand(
-                "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214, source, accuracyMeters);
+                "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214, source, accuracyMeters);
     }
 
     private static Incident incidentIn(IncidentStatus... path) {

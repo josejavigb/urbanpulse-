@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.incidents;
 
+import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
@@ -41,21 +42,36 @@ public class IncidentService {
     private final ApplicationEventPublisher eventPublisher;
     private final EntityManager entityManager;
     private final Duration lockTimeout;
+    private final CatalogService catalogService;
 
     public IncidentService(IncidentRepository incidentRepository, CurrentUserService currentUserService,
                            ApplicationEventPublisher eventPublisher, EntityManager entityManager,
-                           @Value("${urbanpulse.incidents.lock-timeout}") Duration lockTimeout) {
+                           @Value("${urbanpulse.incidents.lock-timeout}") Duration lockTimeout,
+                           CatalogService catalogService) {
         this.incidentRepository = incidentRepository;
         this.currentUserService = currentUserService;
         this.eventPublisher = eventPublisher;
         this.entityManager = entityManager;
         this.lockTimeout = lockTimeout;
+        this.catalogService = catalogService;
     }
 
+    /**
+     * Registra una incidencia del usuario actual y publica IncidentCreated.
+     * @throws InvalidCategoryException si la categoría no existe o está dada de baja
+     */
     @Transactional
     public IncidentResponse create(ReportIncidentCommand command) {
 
-        Incident incident = Incident.report(command, currentUserService.currentUserId(), Instant.now());
+        // Sin sesión, 401 antes que cualquier error de los datos
+        Long reporterId = currentUserService.currentUserId();
+        // La categoría es opcional; si llega, tiene que existir y estar activa en el catálogo (spec 009, decisión 1).
+        // Se comprueba antes de guardar y de publicar IncidentCreated
+        if (command.categoryId() != null && !catalogService.categoryExists(command.categoryId())) {
+            throw new InvalidCategoryException(command.categoryId());
+        }
+
+        Incident incident = Incident.report(command, reporterId, Instant.now());
 
         Incident savedIncident = incidentRepository.save(incident);
         eventPublisher.publishEvent(new IncidentCreated(
@@ -192,7 +208,7 @@ public class IncidentService {
                 incident.getId(),
                 incident.getTitle(),
                 incident.getStatus(),
-                incident.getCategory(),
+                incident.getCategoryId(),
                 incident.getCreatedAt(),
                 incident.getUpdatedAt()
         );
@@ -205,7 +221,7 @@ public class IncidentService {
                 incident.getReporterId(),
                 incident.getTitle(),
                 incident.getDescription(),
-                incident.getCategory(),
+                incident.getCategoryId(),
                 incident.getLatitude(),
                 incident.getLongitude(),
                 incident.getLocationSource(),

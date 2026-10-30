@@ -40,7 +40,7 @@ class IncidentControllerTest {
     private static final Instant NOW = Instant.parse("2026-10-24T09:30:00Z");
 
     private static final String VALID_BODY = """
-            {"title": "Farola rota", "description": "No funciona", "category": "lighting",
+            {"title": "Farola rota", "description": "No funciona", "categoryId": 3,
              "latitude": 36.72, "longitude": -4.42, "locationSource": "MAP"}""";
 
     @Autowired
@@ -93,7 +93,7 @@ class IncidentControllerTest {
     void findMine_withDefaults_returns200WithPage() throws Exception {
         // given
         IncidentSummary summary = new IncidentSummary(
-                42L, "Farola apagada", IncidentStatus.VALIDATED, "alumbrado", NOW, NOW);
+                42L, "Farola apagada", IncidentStatus.VALIDATED, 3L, NOW, NOW);
         when(incidentService.findMine(20, null)).thenReturn(new CursorPage<>(List.of(summary), "tok"));
 
         // when / then
@@ -193,8 +193,7 @@ class IncidentControllerTest {
         return Stream.of(
                 "\"title\": \"  \"",
                 "\"title\": \"" + "a".repeat(201) + "\"",
-                "\"title\": \"Farola\", \"description\": \"" + "a".repeat(5001) + "\"",
-                "\"title\": \"Farola\", \"category\": \"" + "a".repeat(101) + "\"");
+                "\"title\": \"Farola\", \"description\": \"" + "a".repeat(5001) + "\"");
     }
 
     @ParameterizedTest
@@ -260,7 +259,7 @@ class IncidentControllerTest {
     }
 
     private static IncidentResponse response() {
-        return new IncidentResponse(42L, 1L, "Farola rota", "No funciona", "lighting",
+        return new IncidentResponse(42L, 1L, "Farola rota", "No funciona", 3L,
                 36.72, -4.42, LocationSource.MAP, null, null, IncidentStatus.REPORTED, null, NOW, NOW);
     }
 }

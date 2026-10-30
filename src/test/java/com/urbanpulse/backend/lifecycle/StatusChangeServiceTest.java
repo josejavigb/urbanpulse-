@@ -442,7 +442,7 @@ class StatusChangeServiceTest {
 
     private static IncidentResponse incident(IncidentStatus status) {
         Instant now = Instant.parse("2026-10-28T09:30:00Z");
-        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214,
+        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, status, null, now, now);
     }
 }
