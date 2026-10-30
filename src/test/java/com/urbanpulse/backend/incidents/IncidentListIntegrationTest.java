@@ -9,6 +9,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import java.sql.Timestamp;
@@ -16,10 +18,16 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Limit;
@@ -31,6 +39,7 @@ import org.springframework.test.web.servlet.MvcResult;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@ExtendWith(OutputCaptureExtension.class)
 class IncidentListIntegrationTest {
 
     private static final AtomicLong NEXT_USER = new AtomicLong(1000);
@@ -208,6 +217,74 @@ class IncidentListIntegrationTest {
                         .param("pageToken", "%%%"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PAGE_TOKEN"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    void getIncident_asStaffOnOthersIncident_returns200WithoutDenialLog(Role role, CapturedOutput output)
+            throws Exception {
+        // given
+        long owner = nextUser();
+        long staff = nextUser();
+        long id = createFor(owner, "Ajena");
+        as(staff, role);
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id));
+        assertThat(output.getAll()).doesNotContain("Acceso denegado a la incidencia " + id);
+    }
+
+    @Test
+    void getIncident_asCitizenOnOthersIncident_returns404AndLogsDenial(CapturedOutput output) throws Exception {
+        // given
+        long owner = nextUser();
+        long other = nextUser();
+        long id = createFor(owner, "Ajena");
+        as(other, Role.CITIZEN);
+
+        // when
+        MvcResult result = mvc.perform(get("/api/v1/incidents/{id}", id))
+                .andExpect(status().isNotFound())
+                .andReturn();
+
+        // then
+        assertNotFound(result, id);
+        assertThat(output.getAll())
+                .contains("Acceso denegado a la incidencia " + id + " para el usuario " + other);
+    }
+
+    @Test
+    void getIncident_asStaffWithUnknownId_returns404() throws Exception {
+        // given
+        as(nextUser(), Role.OPERATOR);
+
+        // when
+        MvcResult result = mvc.perform(get("/api/v1/incidents/{id}", Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andReturn();
+
+        // then
+        assertNotFound(result, Long.MAX_VALUE);
+    }
+
+    @Test
+    void getIncident_withoutSession_returns401() throws Exception {
+        // given
+        long id = createFor(nextUser(), "Cualquiera");
+        when(currentUserService.currentUserId()).thenThrow(new UnauthenticatedException());
+        when(currentUserService.currentUserRoles()).thenThrow(new UnauthenticatedException());
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/{id}", id))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    private void as(long userId, Role role) {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
     }
 
     private static void assertNotFound(MvcResult result, long requestedId) {

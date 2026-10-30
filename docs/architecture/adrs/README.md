@@ -20,6 +20,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0010](0010-almacenamiento-de-adjuntos-tras-un-puerto.md) | Adjuntos en disco detrás de un puerto (S3 después) | proposed | P2 |
 | [0011](0011-estrategia-de-pruebas-y-ci.md) | Pirámide de pruebas + CI obligatoria | accepted | Todos |
 | [0012](0012-frontend-web-react-typescript-con-leaflet.md) | Cliente web React + TS mobile-first con mapas Leaflet. **Sustituye a 0009 y a la parte de cliente de 0011** | accepted | Frontend |
+| [0013](0013-canal-de-correo-para-notificaciones.md) | Correo como segundo canal de notificaciones: Spring Mail por SMTP configurable y Mailpit en local | proposed | P3, P1 |
 
 **Estado:** 0003 y 0005 están aceptados y sustituyen partes de 0001 (organización del código y esquema de base de datos). 0007 sigue en propuesta: mientras no se acepte, manda el JWT manual de 0001 (así lo indica `AGENTS.md`). El resto de propuestas no chocan con 0001.
 

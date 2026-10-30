@@ -22,9 +22,12 @@ public class GeoJsonCatalogParser {
         }
         Map<String, Entry> entries = new LinkedHashMap<>();
         for (JsonNode feature : root.path("features")) {
+            if (!feature.isObject() || !"Feature".equals(feature.path("type").asText())) {
+                throw new IllegalArgumentException("Cada elemento debe ser una Feature GeoJSON");
+            }
             JsonNode properties = feature.path("properties");
-            String id = required(properties, idProperty, 200);
-            String name = required(properties, nameProperty, 300);
+            String id = required(properties, idProperty, 200, true);
+            String name = required(properties, nameProperty, 300, false);
             JsonNode geometry = feature.path("geometry");
             GeoPoint point = null;
             if (source.point()) {
@@ -80,9 +83,11 @@ public class GeoJsonCatalogParser {
         }
         return new GeoPoint(node.get(1).asDouble(), node.get(0).asDouble());
     }
-    private String required(JsonNode properties, String field, int maxLength) {
+    private String required(JsonNode properties, String field, int maxLength, boolean allowInteger) {
         JsonNode node = properties.path(field);
-        if (!node.isValueNode() || node.isNull()) { throw new IllegalArgumentException("Falta propiedad " + field); }
+        if (!node.isTextual() && !(allowInteger && node.isIntegralNumber())) {
+            throw new IllegalArgumentException("Tipo de propiedad inválido: " + field);
+        }
         String value = node.asText().trim();
         if (value.isEmpty() || value.length() > maxLength) { throw new IllegalArgumentException("Propiedad inválida " + field); }
         return value;

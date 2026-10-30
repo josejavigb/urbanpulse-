@@ -127,6 +127,38 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void migrate_withRowsBeforeCategoryId_dropsCategoryAndAddsNullableCategoryId() {
+        // given: una base de datos anterior a la spec incidents/009 (criterio 5), con una incidencia que tiene
+        // la categoria como texto libre. Va en un esquema aparte para no tocar el que usan el resto de tests.
+        String schema = "legacy_rows";
+        Flyway beforeCategoryId = flywayFor(schema).target("202610291000").load();
+        try {
+            beforeCategoryId.migrate();
+            jdbc.update("""
+                    INSERT INTO legacy_rows.incidents
+                        (reporter_id, title, latitude, longitude, location_source, status, created_at, category)
+                    VALUES (1, 'Incidencia antigua', 36.7196, -4.4214, 'MAP', 'REPORTED', now(), 'alumbrado')""");
+
+            // when
+            flywayFor(schema).load().migrate();
+
+            // then: category desaparece, category_id existe como bigint nullable y la fila antigua lo deja nulo
+            List<String> categoryColumns = jdbc.queryForList("""
+                    SELECT column_name FROM information_schema.columns
+                    WHERE table_schema = 'legacy_rows' AND table_name = 'incidents' AND column_name = 'category'""",
+                    String.class);
+            assertThat(categoryColumns).isEmpty();
+            Map<String, Object> categoryId = jdbc.queryForMap("""
+                    SELECT data_type, is_nullable FROM information_schema.columns
+                    WHERE table_schema = 'legacy_rows' AND table_name = 'incidents' AND column_name = 'category_id'""");
+            assertThat(categoryId).containsEntry("data_type", "bigint").containsEntry("is_nullable", "YES");
+            assertThat(jdbc.queryForObject("SELECT category_id FROM legacy_rows.incidents", Long.class)).isNull();
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
+        }
+    }
+
+    @Test
     void reporterCreatedIndex_afterMigrations_coversListingOrder() {
         // el listado de mis incidencias (spec incidents/004) filtra por reporter_id y pagina por (created_at, id) desc
         // when
@@ -318,6 +350,54 @@ class DatabaseMigrationTest {
 
         // then
         assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void notifications_afterMigrations_haveNoForeignKeys() {
+        // recipient_id e incident_id son de otros módulos: se referencian por id, sin FK (ADR-0003, spec lifecycle/003)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'notifications'::regclass AND contype = 'f'""", Integer.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+    }
+
+    @Test
+    void notifications_afterMigrations_haveUniqueEventKeyPerRecipient() {
+        // un evento repetido no duplica la notificación (spec lifecycle/003, decisión 6)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notifications_event_key_recipient_id_key'",
+                String.class);
+
+        // then
+        assertThat(definition).isEqualTo("UNIQUE (event_key, recipient_id)");
+    }
+
+    @Test
+    void notifications_afterMigrations_startUnreadByDefault() {
+        // when
+        String readDefault = jdbc.queryForObject("""
+                SELECT column_default FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'notifications' AND column_name = 'read'""",
+                String.class);
+
+        // then
+        assertThat(readDefault).isEqualTo("false");
+    }
+
+    @Test
+    void notificationsRecipientCreatedIndex_afterMigrations_coversListingOrder() {
+        // mis notificaciones (spec lifecycle/003, criterio 6) filtran por recipient_id y paginan por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'notifications_recipient_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(recipient_id, created_at DESC, id DESC)");
     }
 
     private FluentConfiguration flywayFor(String schema) {

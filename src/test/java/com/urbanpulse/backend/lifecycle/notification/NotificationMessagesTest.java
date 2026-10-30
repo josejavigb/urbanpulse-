@@ -1,0 +1,26 @@
+package com.urbanpulse.backend.lifecycle.notification;
+
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+
+/**
+ * Cada estado tiene su plantilla (spec lifecycle/003, decisión 4): si IncidentStatus gana un valor sin plantilla,
+ * el aviso de ese cambio de estado fallaría dentro del listener, en otro hilo y sin que nadie lo vea.
+ */
+class NotificationMessagesTest {
+
+    @ParameterizedTest(name = "{0}")
+    @EnumSource(IncidentStatus.class)
+    void statusChanged_forEveryStatus_buildsAMessageWithTheTitle(IncidentStatus status) {
+        // when / then
+        assertThatCode(() -> NotificationMessages.statusChanged("Farola apagada", status)).doesNotThrowAnyException();
+        assertThat(NotificationMessages.statusChanged("Farola apagada", status))
+                .startsWith("Tu incidencia «Farola apagada» está ")
+                .endsWith(".")
+                .doesNotContain(status.name());
+    }
+}

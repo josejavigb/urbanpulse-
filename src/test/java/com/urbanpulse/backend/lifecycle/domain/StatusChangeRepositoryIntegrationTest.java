@@ -94,6 +94,40 @@ class StatusChangeRepositoryIntegrationTest {
         assertThat(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, Limit.of(2))).hasSize(2);
     }
 
+    @Test
+    void findLastBefore_withSeveralChanges_returnsTheLatestBeforeTheInstant() {
+        // given (spec lifecycle/003, decisión 3): el último cambio anterior a un comentario
+        long incidentId = NEXT_INCIDENT.incrementAndGet();
+        save(incidentId, "2026-10-28T10:00:00Z");
+        StatusChange beforeComment = save(incidentId, "2026-10-28T11:00:00Z");
+        save(incidentId, "2026-10-28T12:00:00Z");
+
+        // when
+        var found = repository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(
+                incidentId, Instant.parse("2026-10-28T11:30:00Z"));
+
+        // then
+        assertThat(found).map(StatusChange::getId).contains(beforeComment.getId());
+    }
+
+    @Test
+    void findLastBefore_withChangeAtTheSameInstant_doesNotIncludeIt() {
+        // given: "anterior al comentario" es estrictamente anterior
+        long incidentId = NEXT_INCIDENT.incrementAndGet();
+        save(incidentId, "2026-10-28T11:00:00Z");
+
+        // when / then
+        assertThat(repository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(
+                incidentId, Instant.parse("2026-10-28T11:00:00Z"))).isEmpty();
+    }
+
+    @Test
+    void findLastBefore_withoutChanges_returnsEmpty() {
+        // when / then
+        assertThat(repository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(
+                NEXT_INCIDENT.incrementAndGet(), Instant.parse("2026-10-28T11:00:00Z"))).isEmpty();
+    }
+
     private StatusChange save(long incidentId, String createdAt) {
         return repository.save(StatusChange.record(incidentId, 7L, IncidentStatus.REPORTED,
                 IncidentStatus.REJECTED, "Duplicada", Instant.parse(createdAt)));

@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.shared.geo;
 
 /** Coordenadas WGS84 en grados, sin normalización de los ejes. */
+@io.swagger.v3.oas.annotations.media.Schema(requiredProperties = {"latitude", "longitude"})
 public record GeoPoint(double latitude, double longitude) {
 
     public GeoPoint {

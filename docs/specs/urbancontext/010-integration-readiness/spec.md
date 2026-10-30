@@ -18,5 +18,6 @@ dependencias distinguidas de verificaciones externas; orden y procedimiento de
 actualización de ramas; coordinación de sesión/navegación/contrato; pruebas P1–P5.
 La ausencia de datos reales no se convierte en una validación positiva.
 
-Solo informe propio, esta spec/plan y entrada propia de CHANGELOG. Sin código,
-contratos, migraciones, librerías, merges ni cambios en bloques ajenos.
+Solo informe propio, esta spec/plan, estado/deuda de P5 y entrada propia de CHANGELOG.
+Actualización de rama desde develop mediante merge local; sin merge de PR ni cambios
+de código, contratos, migraciones, librerías o bloques ajenos.

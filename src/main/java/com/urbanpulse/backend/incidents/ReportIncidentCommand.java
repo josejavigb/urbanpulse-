@@ -4,7 +4,7 @@ package com.urbanpulse.backend.incidents;
 public record ReportIncidentCommand(
         String title,
         String description,
-        String category,
+        Long categoryId,
         double latitude,
         double longitude,
         LocationSource locationSource,

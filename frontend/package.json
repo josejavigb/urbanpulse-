@@ -9,7 +9,9 @@
     "lint": "oxlint",
     "preview": "vite preview",
     "test:urban-context": "vitest run --config vitest.urban-context.config.ts",
-    "build:urban-context": "tsc -b && vite build --config vite.urban-context.config.ts"
+    "build:urban-context": "tsc -b && vite build --config vite.urban-context.config.ts",
+    "dev:urban-context": "vite --config vite.urban-context.config.ts",
+    "generate:urban-context": "node scripts/urbancontext/generate-types.mjs"
   },
   "dependencies": {
     "leaflet": "^1.9.4",
@@ -27,6 +29,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "jsdom": "^30.1.3",
+    "msw": "^3.0.3",
     "oxlint": "^1.88.0",
     "typescript": "~6.0.3",
     "vite": "^8.3.4",

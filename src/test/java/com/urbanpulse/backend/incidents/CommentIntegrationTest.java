@@ -4,18 +4,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.domain.Comment;
 import com.urbanpulse.backend.incidents.domain.CommentRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -24,6 +32,8 @@ import org.springframework.data.domain.Limit;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -33,6 +43,7 @@ import org.springframework.test.web.servlet.MvcResult;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@RecordApplicationEvents
 class CommentIntegrationTest {
 
     private static final AtomicLong NEXT_USER = new AtomicLong(9000);
@@ -49,6 +60,9 @@ class CommentIntegrationTest {
 
     @Autowired
     private CommentRepository repository;
+
+    @Autowired
+    private ApplicationEvents events;
 
     @MockitoBean
     private CurrentUserService currentUserService;
@@ -269,6 +283,141 @@ class CommentIntegrationTest {
         assertThat(afterCursor).hasSize(2);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN"})
+    void add_asOperatorOrTechnicianOnOthersIncident_returns201AndPublishesCommentAddedWithStaffAuthor(Role role)
+            throws Exception {
+        // given
+        long owner = nextUser();
+        long staff = nextUser();
+        long incidentId = createIncidentFor(owner);
+        as(staff, role);
+
+        // when
+        MvcResult result = comment(staff, incidentId, json("Cuadrilla en camino"));
+
+        // then
+        String body = result.getResponse().getContentAsString();
+        long commentId = JsonPath.<Number>read(body, "$.id").longValue();
+        assertThat(result.getResponse().getStatus()).isEqualTo(201);
+        assertThat(JsonPath.<Number>read(body, "$.authorId").longValue()).isEqualTo(staff);
+        assertThat(jdbc.queryForObject("select author_id from comments where id = ?", Long.class, commentId))
+                .isEqualTo(staff);
+        assertThat(events.stream(CommentAdded.class)
+                .filter(event -> event.commentId() == commentId).toList())
+                .singleElement()
+                .satisfies(event -> assertThat(event.authorId()).isEqualTo(staff));
+    }
+
+    @Test
+    void add_asAdminOnOthersIncident_returns403AndSavesNothing() throws Exception {
+        // given
+        long owner = nextUser();
+        long admin = nextUser();
+        long incidentId = createIncidentFor(owner);
+        as(admin, Role.ADMIN);
+        int rowsBefore = countRows();
+        long eventsBefore = events.stream(CommentAdded.class).count();
+
+        // when
+        MvcResult result = comment(admin, incidentId, json("Sin permiso"));
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(result.getResolvedException()).isInstanceOf(ForbiddenException.class);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("FORBIDDEN");
+        assertThat(countRows()).isEqualTo(rowsBefore);
+        assertThat(events.stream(CommentAdded.class).count()).isEqualTo(eventsBefore);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    void list_asStaffOnOthersIncident_returnsCommentsOfAllAuthors(Role role) throws Exception {
+        // given
+        long owner = nextUser();
+        long operator = nextUser();
+        long viewer = nextUser();
+        long incidentId = createIncidentFor(owner);
+        long ownerComment = commentAndGetId(owner, incidentId, "Del dueno");
+        as(operator, Role.OPERATOR);
+        long operatorComment = commentAndGetId(operator, incidentId, "Del operador");
+        as(viewer, role);
+
+        // when
+        MvcResult result = list(viewer, incidentId, null, null);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(idsOf(result.getResponse().getContentAsString()))
+                .containsExactly(operatorComment, ownerComment);
+    }
+
+    @Test
+    void add_asStaffOnRejectedOrClosedIncident_returns409() throws Exception {
+        // given
+        long owner = nextUser();
+        long operator = nextUser();
+        long rejectedId = createIncidentFor(owner);
+        incidentService.changeStatus(rejectedId, IncidentStatus.REJECTED);
+        long closedId = createIncidentFor(owner);
+        for (IncidentStatus target : List.of(IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED,
+                IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, IncidentStatus.CLOSED)) {
+            incidentService.changeStatus(closedId, target);
+        }
+        as(operator, Role.OPERATOR);
+        int rowsBefore = countRows();
+
+        // when
+        MvcResult onRejected = comment(operator, rejectedId, json("Tarde"));
+        MvcResult onClosed = comment(operator, closedId, json("Tarde"));
+
+        // then
+        for (MvcResult result : List.of(onRejected, onClosed)) {
+            assertThat(result.getResponse().getStatus()).isEqualTo(409);
+            assertThat(result.getResolvedException()).isInstanceOf(IncidentNotAcceptingCommentsException.class);
+        }
+        assertThat(countRows()).isEqualTo(rowsBefore);
+    }
+
+    @Test
+    void addAndList_asCitizenOnOthersIncident_return404() throws Exception {
+        // given
+        long owner = nextUser();
+        long other = nextUser();
+        long incidentId = createIncidentFor(owner);
+        as(other, Role.CITIZEN);
+        int rowsBefore = countRows();
+
+        // when
+        MvcResult add = comment(other, incidentId, json("Intruso"));
+        MvcResult list = list(other, incidentId, null, null);
+
+        // then
+        assertIncidentNotFound(add, incidentId);
+        assertIncidentNotFound(list, incidentId);
+        assertThat(countRows()).isEqualTo(rowsBefore);
+    }
+
+    @Test
+    void endpoints_withoutSession_return401() throws Exception {
+        // given
+        long owner = nextUser();
+        long incidentId = createIncidentFor(owner);
+        when(currentUserService.currentUserId()).thenThrow(new UnauthenticatedException());
+        when(currentUserService.currentUserRoles()).thenThrow(new UnauthenticatedException());
+
+        // when / then
+        mvc.perform(post(COMMENTS_URL, incidentId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json("Anonimo")))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get(COMMENTS_URL, incidentId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
     private static long nextUser() {
         return NEXT_USER.getAndIncrement();
     }
@@ -282,6 +431,11 @@ class CommentIntegrationTest {
         when(currentUserService.currentUserId()).thenReturn(userId);
         return incidentService.create(new ReportIncidentCommand(
                 "Incidencia", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+    }
+
+    private void as(long userId, Role role) {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
     }
 
     private MvcResult comment(long userId, long incidentId, String jsonBody) throws Exception {
