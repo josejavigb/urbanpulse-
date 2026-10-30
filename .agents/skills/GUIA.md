@@ -39,7 +39,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 
 - **Para qué:** se activa sola al tocar `src/main/java`. Recuerda la estructura por módulos (ADR-0003), la propiedad por bloque, los DTO `record`, ProblemDetail, los eventos y el control de rol.
 - **Cómo:** suele bastar con que se active sola. Para una revisión explícita: `/backend-module revisa IncidentService contra nuestras convenciones`.
-- **Ojo:** lo marcado **[si 0007]** o **[si 0004]** no se aplica mientras esos ADR sigan en propuesta. Flyway, Spring Modulith y Testcontainers ya están disponibles (`AGENTS.md`, "Estado de implantación").
+- **Ojo:** ADR-0007 (Spring Security) está rechazado: lo que lo menciona en las skills no se aplica. Flyway, Spring Modulith, los eventos y Testcontainers ya están disponibles (`AGENTS.md`, "Estado de implantación").
 
 ### `frontend-feature`: cliente web React + TS
 

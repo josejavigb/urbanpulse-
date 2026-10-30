@@ -402,6 +402,69 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void assignments_afterMigrations_haveNoForeignKeys() {
+        // incident_id, department_id, technician_id y assigned_by son de otros módulos (ADR-0003, spec lifecycle/002)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'assignments'::regclass AND contype = 'f'""", Integer.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+    }
+
+    @Test
+    void assignments_afterMigrations_haveOnlyTechnicianAndEndedAtNullable() {
+        // when
+        List<String> notNull = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'assignments' AND is_nullable = 'NO'""",
+                String.class);
+
+        // then
+        assertThat(notNull).containsExactlyInAnyOrder(
+                "id", "incident_id", "department_id", "assigned_by", "started_at");
+    }
+
+    @Test
+    void assignmentsActiveIndex_afterMigrations_isUniqueAndPartial() {
+        // una sola asignación activa por incidencia (spec lifecycle/002, decisión 4)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'assignments_incident_active_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).startsWith("CREATE UNIQUE INDEX").contains("(incident_id)")
+                .contains("WHERE (ended_at IS NULL)");
+    }
+
+    @Test
+    void assignmentsIndexes_afterMigrations_coverHistoryOrderAndActiveByDepartment() {
+        // when
+        String history = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'assignments_incident_started_idx'::regclass",
+                String.class);
+        String byDepartment = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'assignments_department_active_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(history).contains("(incident_id, started_at DESC, id DESC)");
+        assertThat(byDepartment).contains("(department_id)").contains("WHERE (ended_at IS NULL)");
+    }
+
+    @Test
+    void assignmentsEndedAtCheck_withEndBeforeStart_rejectsRow() {
+        // when / then
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO assignments (incident_id, department_id, assigned_by, started_at, ended_at)
+                VALUES (1, 1, 1, now(), now() - interval '1 hour')"""))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("assignments_ended_at_check");
+    }
+
+    @Test
     void priorityCheckConstraint_afterMigrations_allowsEveryIncidentPriority() {
         // validate no mira las CHECK: si IncidentPriority gana un valor sin migración, lo adelanta al CI
         // (spec lifecycle/004)

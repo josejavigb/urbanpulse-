@@ -3,5 +3,6 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react()],
   base: './',
-  build: { outDir: 'dist/urban-context', rollupOptions: { input: 'urban-context.html' } },
+  server: { proxy: { '/api': 'http://localhost:8080' } },
+  build: { outDir: 'dist/urban-context', rollupOptions: { input: { preview: 'urban-context.html', live: 'urban-context-live.html' } } },
 })
