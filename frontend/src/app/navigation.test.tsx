@@ -1,21 +1,11 @@
-import { act, render, screen, within } from '@testing-library/react'
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { act, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import type { Role } from '../lib/labels'
-import { SessionProvider } from '../session/SessionProvider'
-import { saveSession } from '../session/storage'
-import { startApiServer, tokenOf, users } from '../test/server'
+import { renderApp as renderAt } from '../test/renderApp'
+import { startApiServer } from '../test/server'
 import { protectedRoutes } from './access'
-import { routes } from './routes'
 
 startApiServer()
-
-function renderAt(path: string, role?: Role) {
-  if (role) saveSession(tokenOf(users[role]), 3600)
-  const router = createMemoryRouter(routes, { initialEntries: [path] })
-  render(<SessionProvider><RouterProvider router={router} /></SessionProvider>)
-  return router
-}
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
 const tabs = () => within(screen.getByRole('navigation', { name: 'Navegación principal' }))

@@ -1,4 +1,7 @@
 import type { RouteObject } from 'react-router'
+import { LoginPage } from '../features/identity/LoginPage'
+import { ProfilePage } from '../features/identity/ProfilePage'
+import { RegisterPage } from '../features/identity/RegisterPage'
 import { UnderConstruction } from '../ui/UnderConstruction'
 import { protectedRoutes } from './access'
 import { AnonymousOnly, GoHome, RequireRole, RequireSession } from './guards'
@@ -17,12 +20,12 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/inbox': placeholder('Bandeja'), // P4
   '/map': placeholder('Mapa'), // P4
   '/notifications': placeholder('Avisos'), // P3
-  '/profile': placeholder('Perfil'), // P1
+  '/profile': <ProfilePage />, // P1
 }
 
 export const routes: RouteObject[] = [
-  { path: '/login', element: <AnonymousOnly>{placeholder('Entrar')}</AnonymousOnly> },
-  { path: '/register', element: <AnonymousOnly>{placeholder('Crear cuenta')}</AnonymousOnly> },
+  { path: '/login', element: <AnonymousOnly><LoginPage /></AnonymousOnly> },
+  { path: '/register', element: <AnonymousOnly><RegisterPage /></AnonymousOnly> },
   {
     element: <RequireSession />,
     children: [

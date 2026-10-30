@@ -9,7 +9,7 @@ import type { Session, User } from './context'
 import { clearSession, loadSession, saveSession } from './storage'
 
 type TokenResponse = components['schemas']['TokenResponse']
-type State = { status: Session['status']; user: User | null; notice: UserMessage | null }
+type State = Pick<Session, 'status' | 'user' | 'notice' | 'loggedOut'>
 
 const EXPIRED = messageFor('UNAUTHENTICATED')
 
@@ -20,12 +20,12 @@ function fetchMe(): Promise<User> {
 /** Sesión del cliente web (spec frontend/001): entrar, crear cuenta, salir y caducidad del token. */
 export function SessionProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>(() => ({
-    status: loadSession() ? 'loading' : 'anonymous', user: null, notice: null,
+    status: loadSession() ? 'loading' : 'anonymous', user: null, notice: null, loggedOut: false,
   }))
 
   const expire = useCallback((notice: UserMessage = EXPIRED) => {
     clearSession()
-    setState({ status: 'anonymous', user: null, notice })
+    setState({ status: 'anonymous', user: null, notice, loggedOut: false })
   }, [])
 
   // Al arrancar, recupera la sesión guardada si no ha caducado
@@ -33,7 +33,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (!loadSession()) return
     let active = true
     fetchMe()
-      .then(user => { if (active) setState({ status: 'authenticated', user, notice: null }) })
+      .then(user => { if (active) setState({ status: 'authenticated', user, notice: null, loggedOut: false }) })
       .catch((error: unknown) => {
         if (!active) return
         expire(error instanceof ApiError && error.status !== 401 ? messageFor(error.code) : EXPIRED)
@@ -57,7 +57,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     saveSession(token.accessToken ?? '', token.expiresInSeconds ?? 0)
     try {
       const user = await fetchMe()
-      setState({ status: 'authenticated', user, notice: null })
+      setState({ status: 'authenticated', user, notice: null, loggedOut: false })
       return user
     } catch (error) {
       clearSession()
@@ -72,7 +72,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     clearSession()
-    setState({ status: 'anonymous', user: null, notice: null })
+    setState({ status: 'anonymous', user: null, notice: null, loggedOut: true })
   }, [])
 
   const value = useMemo<Session>(() => ({ ...state, login, register, logout }), [state, login, register, logout])

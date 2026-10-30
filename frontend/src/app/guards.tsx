@@ -2,16 +2,19 @@ import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import type { Role } from '../lib/labels'
 import { useSession } from '../session/context'
-import { homeOf } from './access'
+import { canAccess, homeOf } from './access'
 import { BottomNav } from './BottomNav'
 import './app.css'
 
-/** Rutas con sesión: sin ella, a /login recordando a dónde iba. Con ella, la pantalla y la barra inferior. */
+/**
+ * Rutas con sesión: sin ella, a /login recordando a dónde iba (salvo después de "Salir"). Con ella, la pantalla y la
+ * barra inferior.
+ */
 export function RequireSession() {
-  const { status, user } = useSession()
+  const { status, user, loggedOut } = useSession()
   const location = useLocation()
   if (status === 'loading') return <p className="up-loading" role="status">Cargando…</p>
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!user) return <Navigate to="/login" replace state={loggedOut ? null : { from: location.pathname }} />
   return (
     <div className="up-shell">
       <Outlet />
@@ -27,11 +30,16 @@ export function RequireRole({ roles, children }: { roles: readonly Role[]; child
   return roles.includes(user.role) ? children : <Navigate to={homeOf(user.role)} replace />
 }
 
-/** Entrar y crear cuenta: con sesión, al inicio de su rol. */
+/**
+ * Entrar y crear cuenta. Con sesión (también justo después de entrar), a la ruta que se pedía si su rol puede verla,
+ * o al inicio de su rol.
+ */
 export function AnonymousOnly({ children }: { children: ReactNode }) {
   const { status, user } = useSession()
+  const from = (useLocation().state as { from?: string } | null)?.from
   if (status === 'loading') return <p className="up-loading" role="status">Cargando…</p>
-  return user ? <Navigate to={homeOf(user.role)} replace /> : children
+  if (!user) return children
+  return <Navigate to={from && canAccess(from, user.role) ? from : homeOf(user.role)} replace />
 }
 
 /** "/" y cualquier ruta que no existe llevan al inicio del rol. */

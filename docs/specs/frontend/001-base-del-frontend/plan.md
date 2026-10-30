@@ -124,7 +124,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
     - criterio 4: `EMAIL_ALREADY_REGISTERED` bajo el correo y `errors[]` bajo cada campo.
   - `ProfilePage.test.tsx` (criterio 7): nombre, correo y rol; "Salir" borra la sesión y vuelve a `/login`.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 18 ficheros y 99 tests en verde, estables en 3 ejecuciones seguidas; `test:urban-context` (23) y `build:urban-context` siguen pasando.
 
 ### 6. Guía visual y documentación
 
@@ -210,4 +210,6 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
   - **`openapi-typescript` 7.13.0 pide TypeScript 5** y el proyecto usa el 6. Se resuelve con un `overrides` en `package.json`, con el que usa el TypeScript del proyecto, y genera los tipos sin errores. La alternativa (`npm exec`, como P5) necesitaría red en cada `dev`, `build` y `test`.
   - **`react-router` 7, no la 8:** la 8 exige Node 22.22 o superior, y así no se obliga a nadie a actualizar Node.
   - **`afterEach` común en `src/test/setup.ts`:** sin los *globals* de Vitest, Testing Library no desmonta entre tests. El setup hace `cleanup()` y vacía `sessionStorage`. Los tests de P5 ya hacían su propio `cleanup` y siguen pasando.
+  - **La vuelta después de entrar la hace `AnonymousOnly`**, no la pantalla de entrar: al cambiar la sesión, la ruta de entrar ya redirige, y así no compiten dos navegaciones. Después de "Salir" (`loggedOut` en la sesión) no se recuerda la ruta en la que estaba.
+  - **Los errores de `errors[]` usan textos propios por campo:** del servidor solo se toma el nombre del campo, no su mensaje (ADR-0008).
   - **Script `prebuild:urban-context`:** el `build:urban-context` de P5 compila todo `src/` con `tsc -b`, así que también necesita los tipos generados. Es el único cambio en los scripts de P5, y solo añade un paso previo.
