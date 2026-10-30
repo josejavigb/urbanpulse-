@@ -1,0 +1,468 @@
+package com.urbanpulse.backend.lifecycle;
+
+import com.urbanpulse.backend.identity.CatalogService;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.InvalidDepartmentException;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentResponse;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.IncidentStatusTransition;
+import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.domain.Assignment;
+import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
+import com.urbanpulse.backend.lifecycle.domain.StatusChange;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.shared.AuditableAction;
+import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.PageCursor;
+import org.hibernate.exception.ConstraintViolationException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Limit;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.sql.SQLException;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+@MockitoSettings(strictness = Strictness.LENIENT)
+class AssignmentServiceTest {
+
+    private static final Long OPERATOR_ID = 7L;
+    private static final Long DEPARTMENT_ID = 3L;
+    private static final String REASON = "Es de alumbrado";
+
+    @Mock
+    private IncidentService incidentService;
+
+    @Mock
+    private CatalogService catalogService;
+
+    @Mock
+    private CurrentUserService currentUserService;
+
+    @Mock
+    private AssignmentRepository assignmentRepository;
+
+    @Mock
+    private StatusChangeRepository statusChangeRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    private AssignmentService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new AssignmentService(incidentService, catalogService, currentUserService, assignmentRepository,
+                statusChangeRepository, eventPublisher);
+        when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
+        when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(true);
+        when(statusChangeRepository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(assignmentRepository.saveAndFlush(any(Assignment.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.empty());
+    }
+
+    @Test
+    void assign_fromValidated_changesStatusCreatesAssignmentStatusChangeEventAndAudit() {
+        // given (criterio 1)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+
+        // when
+        IncidentResponse response = service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        verify(incidentService).changeStatus(42L, IncidentStatus.ASSIGNED);
+        Assignment created = createdAssignment();
+        assertThat(created.getIncidentId()).isEqualTo(42L);
+        assertThat(created.getDepartmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(created.getAssignedBy()).isEqualTo(OPERATOR_ID);
+        assertThat(created.getTechnicianId()).isNull();
+        assertThat(created.isActive()).isTrue();
+        StatusChange change = savedChange();
+        assertThat(change.getFromStatus()).isEqualTo(IncidentStatus.VALIDATED);
+        assertThat(change.getToStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(change.getActorId()).isEqualTo(OPERATOR_ID);
+        assertThat(change.getReason()).isEqualTo(REASON);
+        IncidentStatusChanged event = published(IncidentStatusChanged.class).get(0);
+        assertThat(event.fromStatus()).isEqualTo(IncidentStatus.VALIDATED);
+        assertThat(event.toStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(event.actorId()).isEqualTo(OPERATOR_ID);
+        assertThat(event.occurredAt()).isEqualTo(change.getCreatedAt());
+        AuditableAction audit = published(AuditableAction.class).get(0);
+        assertThat(audit.action()).isEqualTo("INCIDENT_ASSIGNED");
+        assertThat(audit.resourceType()).isEqualTo("INCIDENT");
+        assertThat(audit.resourceId()).isEqualTo(42L);
+        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Motivo: " + REASON);
+        assertThat(response.status()).isEqualTo(IncidentStatus.ASSIGNED);
+    }
+
+    @Test
+    void assign_fromReopened_closesThePreviousAssignmentAndCreatesAnother() {
+        // given (criterio 2)
+        givenIncidentIn(IncidentStatus.REOPENED);
+        Assignment previous = Assignment.start(42L, 2L, OPERATOR_ID, Instant.parse("2026-10-29T10:00:00Z"));
+        previous.acceptBy(9L);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        assertThat(previous.isActive()).isFalse();
+        Assignment created = createdAssignment();
+        assertThat(created.isActive()).isTrue();
+        assertThat(created.getTechnicianId()).isNull();
+        assertThat(previous.getEndedAt()).isEqualTo(created.getStartedAt());
+        assertThat(published(IncidentStatusChanged.class)).singleElement()
+                .satisfies(event -> assertThat(event.fromStatus()).isEqualTo(IncidentStatus.REOPENED));
+    }
+
+    @Test
+    void assign_inAssigned_reassignsWithoutChangeStatusAndWithoutEvent() {
+        // given (criterio 3 y 13)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        Assignment previous = Assignment.start(42L, 2L, OPERATOR_ID, Instant.parse("2026-10-29T10:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
+
+        // when
+        IncidentResponse response = service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        verify(incidentService, never()).changeStatus(any(), any());
+        assertThat(previous.isActive()).isFalse();
+        assertThat(createdAssignment().getDepartmentId()).isEqualTo(DEPARTMENT_ID);
+        StatusChange change = savedChange();
+        assertThat(change.getFromStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(change.getToStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(change.getReason()).isEqualTo(REASON);
+        assertThat(published(IncidentStatusChanged.class)).isEmpty();
+        assertThat(published(AuditableAction.class)).singleElement()
+                .satisfies(audit -> assertThat(audit.detail()).startsWith("ASSIGNED → ASSIGNED. Departamento: 3"));
+        assertThat(response.status()).isEqualTo(IncidentStatus.ASSIGNED);
+    }
+
+    @Test
+    void assign_inAssignedToTheSameDepartment_isAllowed() {
+        // given (decisión 7)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        Assignment previous = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, Instant.parse("2026-10-29T10:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        assertThat(previous.isActive()).isFalse();
+        assertThat(createdAssignment().getDepartmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(savedChange().getReason()).isEqualTo(REASON);
+    }
+
+    @Test
+    void assign_withValidRequest_checksRoleDepartmentIncidentAndStatusInThatOrder() {
+        // given (decisión 8)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        InOrder order = inOrder(currentUserService, catalogService, incidentService);
+        order.verify(currentUserService).requireAnyRole(Role.OPERATOR);
+        order.verify(catalogService).departmentExists(DEPARTMENT_ID);
+        order.verify(incidentService).findByIdForUpdate(42L);
+        order.verify(incidentService).changeStatus(42L, IncidentStatus.ASSIGNED);
+    }
+
+    @Test
+    void assign_withActiveAssignment_closesAndFlushesBeforeInsertingTheNewOne() {
+        // given: Hibernate haría el INSERT antes que el UPDATE y chocaría con el índice único
+        givenIncidentIn(IncidentStatus.REOPENED);
+        Assignment previous = Assignment.start(42L, 2L, OPERATOR_ID, Instant.parse("2026-10-29T10:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        InOrder order = inOrder(assignmentRepository);
+        order.verify(assignmentRepository).findByIncidentIdAndEndedAtIsNull(42L);
+        order.verify(assignmentRepository).flush();
+        order.verify(assignmentRepository).saveAndFlush(any(Assignment.class));
+    }
+
+    @Test
+    void assign_withInvalidDepartment_throws422BeforeReadingTheIncident() {
+        // given (criterio 5): no existe o está de baja
+        when(catalogService.departmentExists(99L)).thenReturn(false);
+
+        // when
+        InvalidDepartmentException exception = catchThrowableOfType(
+                () -> service.assign(42L, 99L, REASON), InvalidDepartmentException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INVALID_DEPARTMENT");
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"REPORTED", "IN_PROGRESS", "RESOLVED", "REJECTED", "CLOSED"})
+    void assign_inNotAssignableStatus_propagates409AndChangesNothing(IncidentStatus status) {
+        // given (criterio 7): lo decide changeStatus
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(status));
+        when(incidentService.changeStatus(42L, IncidentStatus.ASSIGNED))
+                .thenThrow(new InvalidStatusTransitionException(status, IncidentStatus.ASSIGNED));
+
+        // when
+        InvalidStatusTransitionException exception = catchThrowableOfType(
+                () -> service.assign(42L, DEPARTMENT_ID, REASON), InvalidStatusTransitionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertNothingSaved();
+    }
+
+    @Test
+    void assign_onMissingIncident_propagates404AndChangesNothing() {
+        // given (criterio 8)
+        when(incidentService.findByIdForUpdate(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(
+                () -> service.assign(42L, DEPARTMENT_ID, REASON), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertNothingSaved();
+    }
+
+    @Test
+    void assign_withoutTheRole_propagates403AndTouchesNothing() {
+        // given (criterio 9)
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR);
+
+        // when
+        ForbiddenException exception = catchThrowableOfType(
+                () -> service.assign(42L, DEPARTMENT_ID, REASON), ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(catalogService, incidentService, assignmentRepository, statusChangeRepository,
+                eventPublisher);
+    }
+
+    @Test
+    void assign_withoutSession_propagates401AndTouchesNothing() {
+        // given (criterio 9)
+        doThrow(new UnauthenticatedException()).when(currentUserService).requireAnyRole(Role.OPERATOR);
+
+        // when
+        UnauthenticatedException exception = catchThrowableOfType(
+                () -> service.assign(42L, DEPARTMENT_ID, REASON), UnauthenticatedException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(catalogService, incidentService, assignmentRepository, statusChangeRepository,
+                eventPublisher);
+    }
+
+    @Test
+    void assign_whenInsertHitsTheActiveIndex_throwsAssignmentConflict() {
+        // given: otra asignación activa entró a la vez
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        when(assignmentRepository.saveAndFlush(any(Assignment.class))).thenThrow(new DataIntegrityViolationException(
+                "duplicate", new ConstraintViolationException("duplicate key", new SQLException(),
+                AssignmentService.ACTIVE_INDEX)));
+
+        // when
+        AssignmentConflictException exception = catchThrowableOfType(
+                () -> service.assign(42L, DEPARTMENT_ID, REASON), AssignmentConflictException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("ASSIGNMENT_CONFLICT");
+        verify(statusChangeRepository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void assign_whenInsertHitsAnotherConstraint_propagatesTheOriginalError() {
+        // given: solo el índice de asignaciones activas es un 409; lo demás no se tapa
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        DataIntegrityViolationException other = new DataIntegrityViolationException("check", new
+                ConstraintViolationException("check", new SQLException(), "assignments_ended_at_check"));
+        when(assignmentRepository.saveAndFlush(any(Assignment.class))).thenThrow(other);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, REASON));
+
+        // then
+        assertThat(thrown).isSameAs(other);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    void history_asStaff_returnsNewestFirst(Role role) {
+        // given (criterio 15)
+        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(42L, Limit.of(3)))
+                .thenReturn(List.of(assignmentOf(2L), assignmentOf(1L)));
+
+        // when
+        CursorPage<AssignmentResponse> page = service.history(42L, 2, null);
+
+        // then
+        verify(currentUserService).requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        assertThat(page.items()).extracting(AssignmentResponse::id).containsExactly(2L, 1L);
+        assertThat(page.items().get(0).departmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    void history_withToken_queriesAfterCursor() {
+        // given
+        Instant cursorTime = Instant.parse("2026-10-30T10:00:00Z");
+        String token = new PageCursor(cursorTime, 10L).encode();
+        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(assignmentRepository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
+                .thenReturn(List.of(assignmentOf(9L), assignmentOf(8L), assignmentOf(7L)));
+
+        // when
+        CursorPage<AssignmentResponse> page = service.history(42L, 2, token);
+
+        // then
+        assertThat(page.items()).hasSize(2);
+        assertThat(page.nextPageToken()).isNotNull();
+    }
+
+    @Test
+    void history_asCitizen_propagates403BeforeReadingAnything() {
+        // given (criterio 16)
+        doThrow(new ForbiddenException()).when(currentUserService)
+                .requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+
+        // when
+        ForbiddenException exception = catchThrowableOfType(
+                () -> service.history(42L, 20, null), ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(incidentService, assignmentRepository);
+    }
+
+    @Test
+    void history_onMissingIncident_propagates404() {
+        // given (criterio 17)
+        when(incidentService.findById(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(
+                () -> service.history(42L, 20, null), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(assignmentRepository);
+    }
+
+    @Test
+    void history_withUndecodableToken_throws400WithoutReadingIncidentOrHistory() {
+        // when
+        PageCursor.InvalidPageTokenException exception = catchThrowableOfType(
+                () -> service.history(42L, 20, "%%%"), PageCursor.InvalidPageTokenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(incidentService, assignmentRepository);
+    }
+
+    @Test
+    void incidentIdsAssignedTo_withDepartment_returnsActiveIdsFromRepository() {
+        // given (decisión 12)
+        when(assignmentRepository.findActiveIncidentIdsByDepartmentId(DEPARTMENT_ID)).thenReturn(List.of(4L, 42L));
+
+        // when / then
+        assertThat(service.incidentIdsAssignedTo(DEPARTMENT_ID)).containsExactly(4L, 42L);
+        verifyNoInteractions(currentUserService);
+    }
+
+    @Test
+    void incidentIdsAssignedTo_withNullDepartment_returnsEmptyList() {
+        // when / then
+        assertThat(service.incidentIdsAssignedTo(null)).isEmpty();
+        verifyNoInteractions(assignmentRepository);
+    }
+
+    private void givenIncidentIn(IncidentStatus status) {
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(status));
+        when(incidentService.changeStatus(42L, IncidentStatus.ASSIGNED))
+                .thenReturn(new IncidentStatusTransition(status, incident(IncidentStatus.ASSIGNED)));
+    }
+
+    private void assertNothingSaved() {
+        verify(assignmentRepository, never()).saveAndFlush(any());
+        verify(statusChangeRepository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    private Assignment createdAssignment() {
+        ArgumentCaptor<Assignment> captor = ArgumentCaptor.forClass(Assignment.class);
+        verify(assignmentRepository).saveAndFlush(captor.capture());
+        return captor.getValue();
+    }
+
+    private StatusChange savedChange() {
+        ArgumentCaptor<StatusChange> captor = ArgumentCaptor.forClass(StatusChange.class);
+        verify(statusChangeRepository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    private <T> List<T> published(Class<T> type) {
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, atLeastOnce()).publishEvent(captor.capture());
+        return captor.getAllValues().stream().filter(type::isInstance).map(type::cast).toList();
+    }
+
+    private static Assignment assignmentOf(Long id) {
+        Assignment assignment = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, Instant.parse("2026-10-30T10:00:00Z"));
+        ReflectionTestUtils.setField(assignment, "id", id);
+        return assignment;
+    }
+
+    private static IncidentResponse incident(IncidentStatus status) {
+        Instant now = Instant.parse("2026-10-30T09:30:00Z");
+        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214,
+                LocationSource.MAP, null, null, status, null, now, now);
+    }
+}
