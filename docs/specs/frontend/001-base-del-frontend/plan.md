@@ -70,7 +70,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
   - `Button.test.tsx`: "Enviando…" deshabilitado.
   - `format.test.ts`, `actor.test.ts` (nulo → "Sistema") y `errors.test.ts`.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 12 ficheros y 56 tests en verde, con los de P5.
 
 ### 3. Cliente de la API y sesión
 
@@ -209,4 +209,5 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
 - **Cambios durante el build:**
   - **`openapi-typescript` 7.13.0 pide TypeScript 5** y el proyecto usa el 6. Se resuelve con un `overrides` en `package.json`, con el que usa el TypeScript del proyecto, y genera los tipos sin errores. La alternativa (`npm exec`, como P5) necesitaría red en cada `dev`, `build` y `test`.
   - **`react-router` 7, no la 8:** la 8 exige Node 22.22 o superior, y así no se obliga a nadie a actualizar Node.
+  - **`afterEach` común en `src/test/setup.ts`:** sin los *globals* de Vitest, Testing Library no desmonta entre tests. El setup hace `cleanup()` y vacía `sessionStorage`. Los tests de P5 ya hacían su propio `cleanup` y siguen pasando.
   - **Script `prebuild:urban-context`:** el `build:urban-context` de P5 compila todo `src/` con `tsc -b`, así que también necesita los tipos generados. Es el único cambio en los scripts de P5, y solo añade un paso previo.
