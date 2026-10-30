@@ -201,7 +201,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(LifecycleAction.class)
+    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
     void action_withAnyRole_requiresTheRolesOfItsLifecycleActionFirst(LifecycleAction action) {
         // given
         givenAnyTransitionAndIncident();
@@ -221,7 +222,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(LifecycleAction.class)
+    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
     void action_withoutTheRole_propagates403AndTouchesNothing(LifecycleAction action) {
         // given
         doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -236,7 +238,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(LifecycleAction.class)
+    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
     void action_withoutSession_propagates401AndTouchesNothing(LifecycleAction action) {
         // given
         doThrow(new UnauthenticatedException()).when(currentUserService).requireAnyRole(action.allowedRoles());
