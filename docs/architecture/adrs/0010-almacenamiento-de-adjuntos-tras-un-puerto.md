@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-03
 ---
 
@@ -44,3 +44,7 @@ Tests de `incidents`:
 - Tipo no permitido (422).
 - Tamaño excedido.
 - Un nombre de fichero malicioso (`../../etc/passwd`) no sale del directorio de almacenamiento.
+
+## Aceptación
+
+Aceptado el 2026-10-30 (issue #12): está implantado en `incidents` con el puerto `AttachmentStorage` y su implementación `LocalFileSystemAttachmentStorage` (PR #53).

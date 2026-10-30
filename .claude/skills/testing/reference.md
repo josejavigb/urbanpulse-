@@ -50,7 +50,7 @@ class GeoDistanceTest {
 
 > **Cálculo para revisar:** sobre un meridiano, Δλ = 0, así que Haversine se reduce a `d = R · Δφ`. Con `R = 6 371 008,8 m` y `Δφ = 1° = π/180 rad`, sale `d ≈ 111 194,9 m`. Por eso la tolerancia de 1 m.
 
-## Web: códigos HTTP, ProblemDetail y seguridad [si ADR-0007]
+## Web: códigos HTTP, ProblemDetail y seguridad
 
 **Cómo se prueba hoy (ADR-0001, specs `identity/003` e `identity/005`):**
 
@@ -61,7 +61,7 @@ class GeoDistanceTest {
 - **Si tu servicio decide según `currentUserRoles()`** (por ejemplo, mirar la propiedad solo si es `CITIZEN`), configúralo en el test: sin configurar, el mock devuelve un conjunto vacío.
 - **Cada acción protegida** tiene al menos tres tests: sin token (401), con un rol que no vale (403) y con el rol correcto (2xx).
 
-> **[si ADR-0007]** El ejemplo de abajo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está en propuesta. Copia solo la forma: códigos, ProblemDetail y `code`.
+> El ejemplo de abajo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está rechazado. Copia solo la forma: códigos, ProblemDetail y `code`; los permisos se prueban como dice la lista de arriba.
 
 ```java
 @WebMvcTest(IncidentLifecycleController.class)
