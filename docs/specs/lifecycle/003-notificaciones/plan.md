@@ -48,8 +48,8 @@ Y en `incidents` (P2): el evento `CommentAdded` y su publicación en `CommentSer
 7. **`InformationRequested` en la raíz de `lifecycle`**, como `IncidentStatusChanged`. `requestInfo` lo publica en la misma transacción, con el `createdAt` del `StatusChange` guardado como `occurredAt`. Sigue sin publicar `IncidentStatusChanged`.
 8. **`CommentAdded` en la raíz de `incidents`** y su publicación en `CommentService.add`, en la misma transacción. Es código de P2: lo hace P3 y lo revisa Fernando en la PR. Cierra la D-21.
 9. **Marcar como leída es idempotente** (criterio 7): si ya lo estaba, responde 200 igual. Una notificación que no existe o es de otra persona da 404 `NOTIFICATION_NOT_FOUND`, igual en los dos casos.
-10. **Lectura con bloqueo en `requestInfo`: petición pendiente a P2**, igual que en la spec 002 (decisión 13). Hasta que P2 cierre su D-02, `requestInfo` lee con `findById` sin bloqueo (deuda D-L9, paso 1).
-11. **Sin reenvío hasta la #82:** esta spec no activa el registro JDBC por su cuenta (decisión 5 de la spec). Un listener que falla pierde el evento (deuda D-L10). El plan no prueba el reenvío tras reinicio.
+10. **Lectura con bloqueo en `requestInfo`: petición pendiente a P2**, igual que en la spec 002 (decisión 13). Hasta que P2 cierre su D-02, `requestInfo` lee con `findById` sin bloqueo (deuda D-L9, paso 1). Superado: desde la spec 002 `requestInfo` lee con `IncidentService.findByIdForUpdate` (#114) y la D-L9 está cerrada.
+11. **Sin reenvío hasta la #82:** esta spec no activa el registro JDBC por su cuenta (decisión 5 de la spec). Un listener que falla pierde el evento (deuda D-L10). El plan no prueba el reenvío tras reinicio. Superado: la #82 ya está en `develop` y la D-L10 está cerrada (spec 002).
 
 ## Pasos
 
@@ -162,7 +162,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 ## Verificación final
 
 - [x] `./mvnw -B verify` en verde: `Tests run: 934, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (línea base en `develop`: 860).
-- [ ] Prueba manual con el perfil `dev`: el operador valida una incidencia del ciudadano; el ciudadano ve la notificación en `GET /api/v1/notifications` y la marca como leída. Pendiente: la hace Jose Javier.
+- [x] Prueba manual con el perfil `dev`: el operador valida una incidencia del ciudadano; el ciudadano ve la notificación en `GET /api/v1/notifications` y la marca como leída. Hecha por Jose Javier el 2026-10-29 con el perfil `dev`.
 - [x] Subagente `spec-verifier` con la ruta de la spec, y `/code-review` sobre el diff.
 - [x] Cada criterio de aceptación tiene su test:
 

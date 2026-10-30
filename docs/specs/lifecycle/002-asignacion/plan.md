@@ -61,7 +61,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 - Rama `feature/lifecycle-assignment` desde `develop` actualizado (con la #114).
 - `./mvnw -B verify` como línea base: anotar el número de tests.
 - Este plan y la spec en `estado: aprobada`, con las decisiones 9, 12 y 13 y el contrato al día (`findByIdForUpdate`, `ASSIGNMENT_CONFLICT`, `INCIDENT_LOCKED`, auditoría).
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Migración, entidad y repositorio (primero el test)
 - **Tests primero:**
@@ -76,7 +76,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - `db/migration/V202610301000__lifecycle_create_assignments.sql` (CRLF, ASCII, cabecera sobre las FK).
   - `lifecycle/domain/Assignment.java` y `lifecycle/domain/AssignmentRepository.java`.
 - **Verificar:** `./mvnw -Dtest='AssignmentTest,AssignmentRepositoryIntegrationTest,DatabaseMigrationTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. `ASSIGN` y códigos de auditoría en `LifecycleAction` (primero el test)
 - **Tests:**
@@ -84,7 +84,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - `lifecycle/LifecycleAuditTest`: el detalle de cada forma (con y sin motivo, con departamento), recurso `INCIDENT`, y un motivo de 2000 caracteres se recorta a 2000 sin lanzar.
 - **Ficheros:** `lifecycle/LifecycleAction.java` (valor `ASSIGN` y campo `auditAction`), `lifecycle/LifecycleAudit.java` (package-private).
 - **Verificar:** `./mvnw -Dtest='LifecycleActionTest,LifecycleAuditTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Auditoría de los cambios de estado y bloqueo en `requestInfo` (primero el test)
 - **Test:** `StatusChangeServiceTest`:
@@ -94,7 +94,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - los parametrizados por acción excluyen `ASSIGN` (es de `AssignmentService`); `publishedEvent()` filtra por tipo.
 - **Ficheros:** `lifecycle/StatusChangeService.java`.
 - **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,StatusChangeIntegrationTest,NotificationIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. `AssignmentService`: asignar, reasignar, historial y método para `search` (primero el test)
 - **Test:** `lifecycle/AssignmentServiceTest`, con Mockito (`IncidentService`, `CatalogService`, `CurrentUserService`, `AssignmentRepository`, `StatusChangeRepository`, `ApplicationEventPublisher`):
@@ -109,7 +109,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - `incidentIdsAssignedTo`: delega en el repositorio; con `null`, lista vacía.
 - **Ficheros (raíz de `lifecycle`):** `AssignmentService.java`, `AssignmentResponse.java`, `AssignmentConflictException.java`.
 - **Verificar:** `./mvnw -Dtest='AssignmentServiceTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Técnico responsable en `:start` y `:resolve` (primero el test)
 - **Test:** `StatusChangeServiceTest`:
@@ -118,7 +118,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 - **Test adaptado:** `StatusChangeIntegrationTest.resolve_withoutNote_returns422AndWithNoteRecordsIt` crea en la fixture la asignación aceptada por el técnico del test (las aserciones no cambian).
 - **Ficheros:** `lifecycle/StatusChangeService.java`.
 - **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,StatusChangeIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Controlador (primero el test)
 - **Test:** `lifecycle/web/AssignmentControllerTest`, con `@WebMvcTest` y `@MockitoBean AssignmentService`:
@@ -126,7 +126,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - Historial: 200 con `CursorPage`; por defecto 20 y `null`; `pageSize` 0 o 101 → 422; 400 `INVALID_PAGE_TOKEN`; 401, 403 y 404.
 - **Ficheros:** `lifecycle/web/AssignRequest.java`, `lifecycle/web/AssignmentController.java`.
 - **Verificar:** `./mvnw -Dtest=AssignmentControllerTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Integración de punta a punta y concurrencia
 - **Test:** `lifecycle/AssignmentIntegrationTest` (`@SpringBootTest`, `@AutoConfigureMockMvc`, Testcontainers, `@RecordApplicationEvents`, helper `asUser(id, Role)` de `StatusChangeIntegrationTest`; departamentos reales de la migración de `identity` y uno dado de baja con `JdbcTemplate`):
@@ -139,12 +139,12 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
   - dos `:assign` simultáneos sobre una `VALIDATED`: los dos terminan bien y en serie (uno asigna y otro reasigna), hay exactamente una activa y dos `StatusChange`;
   - una reasignación y un `:start` simultáneos: si acaba en `IN_PROGRESS`, la asignación activa tiene técnico; si la reasignación llega tarde, 409 `INVALID_STATUS_TRANSITION`.
 - **Verificar:** `./mvnw -Dtest='AssignmentIntegrationTest,AssignmentConcurrencyIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Instantánea OpenAPI
 - `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`. Solo deben aparecer `POST /api/v1/incidents/{id}:assign`, `GET /api/v1/incidents/{id}/assignments` y los esquemas `AssignRequest`, `AssignmentResponse` y `CursorPageAssignmentResponse`.
 - **Verificar:** `./mvnw -Dtest=OpenApiContractTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Documentación de cierre
 - `AGENTS.md`: P4 → P3 solo para `AssignmentService.incidentIdsAssignedTo`.
@@ -153,14 +153,14 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 - `CHANGELOG.md`: la entrada de la funcionalidad sustituye a la del borrador.
 - Spec 002 en `estado: implementada` y este plan con los pasos marcados.
 - **Verificar:** `./mvnw -B verify`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (resumen de la salida y línea base).
-- [ ] Prueba de humo con el perfil `dev` (tabla en la PR).
-- [ ] Subagente `spec-verifier` con la ruta de la spec.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1088, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (línea base en `develop`: 969).
+- [x] Prueba de humo con el perfil `dev`: 13 de 13 pasos como se esperaba (tabla en la PR). El 403 de `:resolve` a otro técnico solo lo cubre `AssignmentIntegrationTest`: los usuarios `dev` traen un único técnico.
+- [x] Subagente `spec-verifier` con la ruta de la spec: LISTO; sus tres observaciones de documentación, corregidas.
+- [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
@@ -182,9 +182,9 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 | 16 | `CITIZEN` → 403 en el historial | `AssignmentServiceTest`, `AssignmentControllerTest`, `AssignmentIntegrationTest` |
 | 17 | Historial de una incidencia inexistente → 404 | `AssignmentServiceTest`, `AssignmentControllerTest`, `AssignmentIntegrationTest` |
 
-- [ ] `docs/api/openapi.json` regenerado (paso 8).
-- [ ] `workspace.dsl`: ya tiene el componente `lifecycle` y no dibuja entidades; no aplica.
-- [ ] La spec pasa a `estado: implementada`.
+- [x] `docs/api/openapi.json` regenerado (paso 8): solo añade los 2 endpoints y 3 esquemas.
+- [x] `workspace.dsl`: ya tiene el componente `lifecycle` y no dibuja entidades; no aplica.
+- [x] La spec pasa a `estado: implementada`.
 
 ## ¿Qué haría fallar esto?
 
