@@ -1,5 +1,6 @@
 package com.urbanpulse.backend;
 
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import org.flywaydb.core.Flyway;
@@ -73,6 +74,19 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void roleCheckConstraint_afterMigrations_allowsEveryRole() {
+        // igual que con status: validate no mira las CHECK, así que se comprueba aquí (spec identity/003)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'users_role_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                Arrays.stream(Role.values()).map(role -> "'" + role.name() + "'").toList());
+    }
+
+    @Test
     void accuracyMetersCheckConstraint_withNegativeValue_rejectsRow() {
         // given: una fila válida salvo la precisión
         String insert = """
@@ -107,6 +121,38 @@ class DatabaseMigrationTest {
             assertThat(row).containsEntry("reporter_id", 1L)
                     .containsEntry("location_source", "MANUAL")
                     .containsEntry("accuracy_meters", null);
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
+        }
+    }
+
+    @Test
+    void migrate_withRowsBeforeCategoryId_dropsCategoryAndAddsNullableCategoryId() {
+        // given: una base de datos anterior a la spec incidents/009 (criterio 5), con una incidencia que tiene
+        // la categoria como texto libre. Va en un esquema aparte para no tocar el que usan el resto de tests.
+        String schema = "legacy_rows";
+        Flyway beforeCategoryId = flywayFor(schema).target("202610291000").load();
+        try {
+            beforeCategoryId.migrate();
+            jdbc.update("""
+                    INSERT INTO legacy_rows.incidents
+                        (reporter_id, title, latitude, longitude, location_source, status, created_at, category)
+                    VALUES (1, 'Incidencia antigua', 36.7196, -4.4214, 'MAP', 'REPORTED', now(), 'alumbrado')""");
+
+            // when
+            flywayFor(schema).load().migrate();
+
+            // then: category desaparece, category_id existe como bigint nullable y la fila antigua lo deja nulo
+            List<String> categoryColumns = jdbc.queryForList("""
+                    SELECT column_name FROM information_schema.columns
+                    WHERE table_schema = 'legacy_rows' AND table_name = 'incidents' AND column_name = 'category'""",
+                    String.class);
+            assertThat(categoryColumns).isEmpty();
+            Map<String, Object> categoryId = jdbc.queryForMap("""
+                    SELECT data_type, is_nullable FROM information_schema.columns
+                    WHERE table_schema = 'legacy_rows' AND table_name = 'incidents' AND column_name = 'category_id'""");
+            assertThat(categoryId).containsEntry("data_type", "bigint").containsEntry("is_nullable", "YES");
+            assertThat(jdbc.queryForObject("SELECT category_id FROM legacy_rows.incidents", Long.class)).isNull();
         } finally {
             jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
         }
@@ -236,6 +282,122 @@ class DatabaseMigrationTest {
 
         // then
         assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void statusChanges_afterMigrations_haveNoForeignKeys() {
+        // incident_id y actor_id son de otros módulos: se referencian por id, sin FK (ADR-0003, spec lifecycle/001)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'status_changes'::regclass AND contype = 'f'""", Integer.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+    }
+
+    @Test
+    void statusChanges_afterMigrations_haveOnlyReasonNullable() {
+        // validate no comprueba la nulabilidad, así que se mira aquí: actor_id es obligatorio
+        // when
+        List<String> notNull = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'status_changes' AND is_nullable = 'NO'""",
+                String.class);
+
+        // then
+        assertThat(notNull).containsExactlyInAnyOrder(
+                "id", "incident_id", "actor_id", "from_status", "to_status", "created_at");
+    }
+
+    @Test
+    void statusChangesStatusChecks_afterMigrations_allowEveryIncidentStatus() {
+        // igual que en incidents: validate no mira las CHECK, así que se comprueba aquí
+        for (String constraint : List.of("status_changes_from_status_check", "status_changes_to_status_check")) {
+            // when
+            String definition = jdbc.queryForObject(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = ?", String.class, constraint);
+
+            // then
+            assertThat(definition).contains(
+                    Arrays.stream(IncidentStatus.values()).map(status -> "'" + status.name() + "'").toList());
+        }
+    }
+
+    @Test
+    void statusChangesStatusChecks_withUnknownStatus_rejectRow() {
+        // given: un cambio válido salvo uno de los estados
+        String insert = """
+                INSERT INTO status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                VALUES (1, 1, ?, ?, NULL, now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, "PENDING", "VALIDATED"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("status_changes_from_status_check");
+        assertThatThrownBy(() -> jdbc.update(insert, "REPORTED", "PENDING"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("status_changes_to_status_check");
+    }
+
+    @Test
+    void statusChangesIncidentCreatedIndex_afterMigrations_coversHistoryOrder() {
+        // el historial (spec lifecycle/001, criterio 6) filtra por incident_id y pagina por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'status_changes_incident_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void notifications_afterMigrations_haveNoForeignKeys() {
+        // recipient_id e incident_id son de otros módulos: se referencian por id, sin FK (ADR-0003, spec lifecycle/003)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'notifications'::regclass AND contype = 'f'""", Integer.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+    }
+
+    @Test
+    void notifications_afterMigrations_haveUniqueEventKeyPerRecipient() {
+        // un evento repetido no duplica la notificación (spec lifecycle/003, decisión 6)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'notifications_event_key_recipient_id_key'",
+                String.class);
+
+        // then
+        assertThat(definition).isEqualTo("UNIQUE (event_key, recipient_id)");
+    }
+
+    @Test
+    void notifications_afterMigrations_startUnreadByDefault() {
+        // when
+        String readDefault = jdbc.queryForObject("""
+                SELECT column_default FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'notifications' AND column_name = 'read'""",
+                String.class);
+
+        // then
+        assertThat(readDefault).isEqualTo("false");
+    }
+
+    @Test
+    void notificationsRecipientCreatedIndex_afterMigrations_coversListingOrder() {
+        // mis notificaciones (spec lifecycle/003, criterio 6) filtran por recipient_id y paginan por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'notifications_recipient_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(recipient_id, created_at DESC, id DESC)");
     }
 
     private FluentConfiguration flywayFor(String schema) {

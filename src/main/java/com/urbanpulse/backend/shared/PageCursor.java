@@ -1,7 +1,6 @@
 package com.urbanpulse.backend.shared;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -42,19 +41,10 @@ public record PageCursor(Instant createdAt, Long id) {
     /**
      * El token de pagina no se puede decodificar.
      */
-    // Provisional: el 400 lo fija @ResponseStatus hasta que P1 añada el manejador ProblemDetail
-    // (shared/error); entonces se retira la anotación y el manejador usa code().
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public static class InvalidPageTokenException extends RuntimeException {
-
-        private static final String CODE = "INVALID_PAGE_TOKEN";
+    public static class InvalidPageTokenException extends DomainException {
 
         public InvalidPageTokenException(String token) {
-            super("Token de pagina no valido: " + token);
-        }
-
-        public String code() {
-            return CODE;
+            super(HttpStatus.BAD_REQUEST, "INVALID_PAGE_TOKEN", "Token de pagina no valido: " + token);
         }
     }
 }

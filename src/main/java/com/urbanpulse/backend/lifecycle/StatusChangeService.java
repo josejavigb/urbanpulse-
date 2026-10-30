@@ -1,0 +1,164 @@
+package com.urbanpulse.backend.lifecycle;
+
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentResponse;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.IncidentStatusTransition;
+import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.lifecycle.domain.StatusChange;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.PageCursor;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Cada accion exige su rol al
+ * empezar (LifecycleAction) y deja un StatusChange. Que la transicion sea valida lo decide
+ * IncidentService.changeStatus: aqui no se repite la tabla. El motivo obligatorio lo valida el controlador.
+ */
+@Service
+public class StatusChangeService {
+
+    private static final Role[] HISTORY_ROLES = {Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
+
+    private final IncidentService incidentService;
+    private final CurrentUserService currentUserService;
+    private final StatusChangeRepository statusChangeRepository;
+    private final ApplicationEventPublisher eventPublisher;
+
+    public StatusChangeService(IncidentService incidentService, CurrentUserService currentUserService,
+                               StatusChangeRepository statusChangeRepository,
+                               ApplicationEventPublisher eventPublisher) {
+        this.incidentService = incidentService;
+        this.currentUserService = currentUserService;
+        this.statusChangeRepository = statusChangeRepository;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Transactional
+    public IncidentResponse validate(Long incidentId, String reason) {
+        return transition(LifecycleAction.VALIDATE, incidentId, reason);
+    }
+
+    @Transactional
+    public IncidentResponse reject(Long incidentId, String reason) {
+        return transition(LifecycleAction.REJECT, incidentId, reason);
+    }
+
+    /**
+     * "Solicitar informacion" (decision 2): un StatusChange REPORTED -> REPORTED con el motivo. No llama a
+     * changeStatus, que rechaza el mismo estado. Publica InformationRequested, no IncidentStatusChanged, porque el
+     * estado no cambia (spec 003, decision 1). Lee el estado sin bloqueo (deuda D-L9).
+     *
+     * @throws InvalidStatusTransitionException si la incidencia no esta en REPORTED
+     */
+    @Transactional
+    public IncidentResponse requestInfo(Long incidentId, String reason) {
+
+        currentUserService.requireAnyRole(LifecycleAction.REQUEST_INFO.allowedRoles());
+        IncidentResponse incident = incidentService.findById(incidentId);
+        if (incident.status() != IncidentStatus.REPORTED) {
+            throw new InvalidStatusTransitionException(incident.status(), IncidentStatus.REPORTED);
+        }
+        Long actorId = currentUserService.currentUserId();
+        StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
+                IncidentStatus.REPORTED, IncidentStatus.REPORTED, reason, Instant.now()));
+        eventPublisher.publishEvent(new InformationRequested(incidentId, actorId, reason, saved.getCreatedAt()));
+        return incident;
+    }
+
+    @Transactional
+    public IncidentResponse start(Long incidentId) {
+        return transition(LifecycleAction.START, incidentId, null);
+    }
+
+    /**
+     * Hasta la spec 002 cualquier TECHNICIAN puede resolver: la comprobacion del tecnico que acepto necesita
+     * Assignment.
+     */
+    @Transactional
+    public IncidentResponse resolve(Long incidentId, String resolutionNote) {
+        return transition(LifecycleAction.RESOLVE, incidentId, resolutionNote);
+    }
+
+    @Transactional
+    public IncidentResponse close(Long incidentId) {
+        return transition(LifecycleAction.CLOSE, incidentId, null);
+    }
+
+    /**
+     * Primero el rol y despues la propiedad: un CITIZEN solo reabre las suyas (404 si es ajena, como en
+     * incidents); el OPERATOR, cualquiera.
+     */
+    @Transactional
+    public IncidentResponse reopen(Long incidentId, String reason) {
+
+        currentUserService.requireAnyRole(LifecycleAction.REOPEN.allowedRoles());
+        if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
+            incidentService.findForCurrentUser(incidentId);
+        }
+        return apply(LifecycleAction.REOPEN, incidentId, reason);
+    }
+
+    /**
+     * Historial de una incidencia, del cambio mas reciente al mas antiguo, paginado por cursor (criterio 6). Lo ven
+     * OPERATOR, TECHNICIAN y ADMIN en cualquier incidencia y el CITIZEN solo en las suyas. El controlador valida
+     * pageSize (1-100).
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<StatusChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
+
+        currentUserService.requireAnyRole(HISTORY_ROLES);
+        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
+            incidentService.findForCurrentUser(incidentId);
+        } else {
+            incidentService.findById(incidentId);
+        }
+        Limit limit = Limit.of(pageSize + 1);
+        List<StatusChange> fetched = cursor == null
+                ? statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
+                : statusChangeRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        return CursorPage.of(fetched, pageSize,
+                change -> new PageCursor(change.getCreatedAt(), change.getId()), this::toResponse);
+    }
+
+    private IncidentResponse transition(LifecycleAction action, Long incidentId, String reason) {
+
+        currentUserService.requireAnyRole(action.allowedRoles());
+        return apply(action, incidentId, reason);
+    }
+
+    // Cambio de estado, auditoria y evento en la misma transaccion (decision 9)
+    private IncidentResponse apply(LifecycleAction action, Long incidentId, String reason) {
+
+        Long actorId = currentUserService.currentUserId();
+        IncidentStatusTransition transition = incidentService.changeStatus(incidentId, action.targetStatus());
+        StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
+                transition.fromStatus(), action.targetStatus(), reason, Instant.now()));
+        eventPublisher.publishEvent(new IncidentStatusChanged(incidentId, saved.getFromStatus(),
+                saved.getToStatus(), actorId, saved.getCreatedAt()));
+        return transition.incident();
+    }
+
+    private StatusChangeResponse toResponse(StatusChange change) {
+
+        return new StatusChangeResponse(
+                change.getId(),
+                change.getIncidentId(),
+                change.getActorId(),
+                change.getFromStatus().name(),
+                change.getToStatus().name(),
+                change.getReason(),
+                change.getCreatedAt()
+        );
+    }
+}

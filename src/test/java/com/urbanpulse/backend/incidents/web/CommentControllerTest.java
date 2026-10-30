@@ -67,12 +67,14 @@ class CommentControllerTest {
 
     @ParameterizedTest
     @MethodSource("invalidBodies")
-    void add_withInvalidBody_returns400WithoutCallingService(String json) throws Exception {
+    void add_withInvalidBody_returns422WithoutCallingService(String json) throws Exception {
         // when / then
         mvc.perform(post("/api/v1/incidents/42/comments")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(json))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("body"));
 
         verifyNoInteractions(commentService);
     }
@@ -82,8 +84,19 @@ class CommentControllerTest {
                 "{\"body\":\"\"}",
                 "{\"body\":\"   \"}",
                 "{}",
-                "{\"body\":\"" + "a".repeat(2001) + "\"}",
-                "");
+                "{\"body\":\"" + "a".repeat(2001) + "\"}");
+    }
+
+    @Test
+    void add_withEmptyRequestBody_returns400WithoutCallingService() throws Exception {
+        // when / then: sin cuerpo no hay nada que validar, la petición no se puede interpretar
+        mvc.perform(post("/api/v1/incidents/42/comments")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(""))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(commentService);
     }
 
     @Test
@@ -103,10 +116,12 @@ class CommentControllerTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"pageSize=0", "pageSize=101"})
-    void list_withInvalidParams_returns400WithoutCallingService(String query) throws Exception {
+    void list_withInvalidParams_returns422WithoutCallingService(String query) throws Exception {
         // when / then
         mvc.perform(get("/api/v1/incidents/42/comments?" + query))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("pageSize"));
 
         verifyNoInteractions(commentService);
     }

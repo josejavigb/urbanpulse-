@@ -1,0 +1,33 @@
+name: P5 urban context UI
+on:
+  pull_request:
+    paths:
+      - 'frontend/src/features/urbancontext/**'
+      - 'frontend/scripts/urbancontext/**'
+      - 'frontend/urban-context*.html'
+      - 'docs/api/openapi.json'
+      - 'frontend/*urban-context*'
+      - 'frontend/package*.json'
+      - '.github/workflows/urbancontext-ui.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  urbancontext-ui:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run generate:urban-context
+      - name: Comprobar tipos generados
+        run: git diff --exit-code -- src/features/urbancontext/generated/api.d.ts
+      - run: npm run test:urban-context
+      - run: npm run build:urban-context

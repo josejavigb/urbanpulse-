@@ -1,40 +1,77 @@
 package com.urbanpulse.backend.incidents;
 
+import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.LockTimeoutException;
+import jakarta.persistence.PessimisticLockException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class IncidentService {
 
     private static final Logger log = LoggerFactory.getLogger(IncidentService.class);
 
+    // Personal que ve cualquier incidencia, y el que además aporta adjuntos y comentarios en cualquiera (spec 008)
+    private static final Set<Role> STAFF = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+    private static final Set<Role> CONTRIBUTORS = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN);
+
     private final IncidentRepository incidentRepository;
     private final CurrentUserService currentUserService;
     private final ApplicationEventPublisher eventPublisher;
+    private final EntityManager entityManager;
+    private final Duration lockTimeout;
+    private final CatalogService catalogService;
 
     public IncidentService(IncidentRepository incidentRepository, CurrentUserService currentUserService,
-                           ApplicationEventPublisher eventPublisher) {
+                           ApplicationEventPublisher eventPublisher, EntityManager entityManager,
+                           @Value("${urbanpulse.incidents.lock-timeout}") Duration lockTimeout,
+                           CatalogService catalogService) {
         this.incidentRepository = incidentRepository;
         this.currentUserService = currentUserService;
         this.eventPublisher = eventPublisher;
+        this.entityManager = entityManager;
+        this.lockTimeout = lockTimeout;
+        this.catalogService = catalogService;
     }
 
+    /**
+     * Registra una incidencia del usuario actual y publica IncidentCreated.
+     * @throws InvalidCategoryException si la categoría no existe o está dada de baja
+     */
     @Transactional
     public IncidentResponse create(ReportIncidentCommand command) {
 
-        Incident incident = Incident.report(command, currentUserService.currentUserId(), Instant.now());
+        // Sin sesión, 401 antes que cualquier error de los datos
+        Long reporterId = currentUserService.currentUserId();
+        // La categoría es opcional; si llega, tiene que existir y estar activa en el catálogo (spec 009, decisión 1).
+        // Se comprueba antes de guardar y de publicar IncidentCreated
+        if (command.categoryId() != null && !catalogService.categoryExists(command.categoryId())) {
+            throw new InvalidCategoryException(command.categoryId());
+        }
+
+        Incident incident = Incident.report(command, reporterId, Instant.now());
 
         Incident savedIncident = incidentRepository.save(incident);
         eventPublisher.publishEvent(new IncidentCreated(
@@ -53,20 +90,24 @@ public class IncidentService {
     }
 
     /**
-     * Detalle para el usuario actual: 404 si no existe o si es de otra persona, igual en los dos casos
-     * para no revelar que ids existen (spec 004). El acceso denegado queda en el log.
+     * Incidencia que el usuario actual puede ver: la suya o, si es personal (OPERATOR, TECHNICIAN o ADMIN), cualquiera
+     * (spec 008). Para un ciudadano sigue siendo solo la suya: 404 igual que si no existiera, para no revelar qué ids
+     * existen, y el acceso denegado queda en el log (spec 004).
      */
     @Transactional(readOnly = true)
     public IncidentResponse findForCurrentUser(Long id) {
+        return toResponse(checkAccess(id, STAFF));
+    }
 
-        Long userId = currentUserService.currentUserId();
-        Incident incident = incidentRepository.findById(id)
-                .orElseThrow(() -> new IncidentNotFoundException(id));
-        if (!incident.getReporterId().equals(userId)) {
-            log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
-            throw new IncidentNotFoundException(id);
-        }
-        return toResponse(incident);
+    /**
+     * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 008): la suya o, si es OPERATOR
+     * o TECHNICIAN, cualquiera. Un ADMIN puede verla pero no aportar: 403. Solo la usan AttachmentService y
+     * CommentService, del mismo paquete, dentro de su transacción: no forma parte de la fachada pública.
+     * @throws IncidentNotFoundException si no existe o, para un ciudadano, si es de otra persona
+     * @throws ForbiddenException si es personal que solo puede verla
+     */
+    IncidentResponse findForContribution(Long id) {
+        return toResponse(checkAccess(id, CONTRIBUTORS));
     }
 
     /**
@@ -87,20 +128,78 @@ public class IncidentService {
     }
 
     /**
-     * Cambia el estado si la transición está permitida.
+     * Cambia el estado si la transición está permitida. Lee la incidencia con bloqueo de fila (spec 007): un cambio
+     * simultáneo espera y después ve el estado ya confirmado.
      * @throws IncidentNotFoundException si no existe la incidencia
      * @throws InvalidStatusTransitionException si la transición no está permitida
+     * @throws IncidentLockedException si se agota la espera del bloqueo
      */
     @Transactional
     public IncidentStatusTransition changeStatus(Long incidentId, IncidentStatus target) {
 
-        Incident incident = incidentRepository.findById(incidentId)
-                .orElseThrow(() -> new IncidentNotFoundException(incidentId));
+        Incident incident = lockForUpdate(incidentId);
         IncidentStatus fromStatus = incident.getStatus();
 
         incident.changeStatus(target, Instant.now());
 
         return new IncidentStatusTransition(fromStatus, toResponse(incident));
+    }
+
+    /**
+     * Incidencia leída con bloqueo de fila, para lifecycle (spec incidents/007, decisión 4): la fila queda bloqueada
+     * hasta el final de la transacción del llamante. Debe ser la primera lectura de la incidencia en la transacción,
+     * y la decisión se toma con lo que devuelve; un changeStatus posterior en la misma transacción ya tiene el bloqueo.
+     * Exige una transacción activa: sin ella el bloqueo no serviría de nada.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     * @throws IncidentLockedException si se agota la espera del bloqueo
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public IncidentResponse findByIdForUpdate(Long id) {
+        return toResponse(lockForUpdate(id));
+    }
+
+    // Unica regla de acceso (spec 008, decision 3): el dueño entra siempre; el resto, solo con un rol de personal
+    private Incident checkAccess(Long id, Set<Role> staffAllowed) {
+        Long userId = currentUserService.currentUserId();
+        Incident incident = incidentRepository.findById(id)
+                .orElseThrow(() -> new IncidentNotFoundException(id));
+        if (incident.getReporterId().equals(userId)) {
+            return incident;
+        }
+        Set<Role> roles = currentUserService.currentUserRoles();
+        if (Collections.disjoint(roles, STAFF)) {
+            // Ciudadano: 404, igual que si no existiera (decision 2)
+            log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
+            throw new IncidentNotFoundException(id);
+        }
+        if (Collections.disjoint(roles, staffAllowed)) {
+            // Personal que solo puede ver (ADMIN al aportar): ya sabe que existe
+            throw new ForbiddenException();
+        }
+        return incident;
+    }
+
+    // Unica lectura con bloqueo (spec 007, decision 5). refresh vuelve a leer la fila con FOR UPDATE aunque la incidencia
+    // ya este en el contexto de persistencia; un @Lock o un find con bloqueo devolverian el estado de memoria (decision 2).
+    // ponytail: dos SELECT si no estaba en el contexto (findById + refresh); con entityManager.contains se ahorraria uno.
+    private Incident lockForUpdate(Long id) {
+        Incident incident = incidentRepository.findById(id)
+                .orElseThrow(() -> new IncidentNotFoundException(id));
+        // La espera maxima se fija a mano (como SET LOCAL) solo durante el refresh: Hibernate 7.2.7 no aplica el Timeout
+        // de refresh con PostgreSQL (lo comprueba IncidentLockTimeoutIntegrationTest)
+        entityManager.createNativeQuery("select set_config('lock_timeout', :timeout, true)")
+                .setParameter("timeout", lockTimeout.toMillis() + "ms")
+                .getSingleResult();
+        try {
+            entityManager.refresh(incident, LockModeType.PESSIMISTIC_WRITE);
+        } catch (LockTimeoutException | PessimisticLockException e) {
+            // Espera agotada o interbloqueo. PostgreSQL deja abortada la transaccion: la excepcion sale del
+            // @Transactional y se deshace (decision 3)
+            throw new IncidentLockedException(id);
+        }
+        // El resto de la transaccion del llamante vuelve a esperar como antes
+        entityManager.createNativeQuery("set local lock_timeout to default").executeUpdate();
+        return incident;
     }
 
     private IncidentSummary toSummary(Incident incident) {
@@ -109,7 +208,7 @@ public class IncidentService {
                 incident.getId(),
                 incident.getTitle(),
                 incident.getStatus(),
-                incident.getCategory(),
+                incident.getCategoryId(),
                 incident.getCreatedAt(),
                 incident.getUpdatedAt()
         );
@@ -122,7 +221,7 @@ public class IncidentService {
                 incident.getReporterId(),
                 incident.getTitle(),
                 incident.getDescription(),
-                incident.getCategory(),
+                incident.getCategoryId(),
                 incident.getLatitude(),
                 incident.getLongitude(),
                 incident.getLocationSource(),

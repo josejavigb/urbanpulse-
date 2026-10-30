@@ -1,0 +1,448 @@
+package com.urbanpulse.backend.lifecycle;
+
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentResponse;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.IncidentStatusTransition;
+import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.domain.StatusChange;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.PageCursor;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.junit.jupiter.MockitoSettings;
+import org.mockito.quality.Strictness;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Set;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+// Los casos parametrizados por acción configuran changeStatus y findById aunque cada acción solo use uno
+@MockitoSettings(strictness = Strictness.LENIENT)
+class StatusChangeServiceTest {
+
+    @Mock
+    private IncidentService incidentService;
+
+    @Mock
+    private CurrentUserService currentUserService;
+
+    @Mock
+    private StatusChangeRepository repository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
+    private StatusChangeService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new StatusChangeService(incidentService, currentUserService, repository, eventPublisher);
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        when(repository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
+    }
+
+    @Test
+    void validate_fromReported_changesStatusSavesChangeAndPublishesEvent() {
+        // given (criterio 1)
+        givenTransition(IncidentStatus.REPORTED, IncidentStatus.VALIDATED);
+
+        // when
+        IncidentResponse response = service.validate(42L, "Datos completos");
+
+        // then
+        verify(incidentService).changeStatus(42L, IncidentStatus.VALIDATED);
+        StatusChange saved = savedChange();
+        assertThat(saved.getIncidentId()).isEqualTo(42L);
+        assertThat(saved.getActorId()).isEqualTo(7L);
+        assertThat(saved.getFromStatus()).isEqualTo(IncidentStatus.REPORTED);
+        assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.VALIDATED);
+        assertThat(saved.getReason()).isEqualTo("Datos completos");
+        IncidentStatusChanged event = publishedEvent();
+        assertThat(event.incidentId()).isEqualTo(42L);
+        assertThat(event.fromStatus()).isEqualTo(IncidentStatus.REPORTED);
+        assertThat(event.toStatus()).isEqualTo(IncidentStatus.VALIDATED);
+        assertThat(event.actorId()).isEqualTo(7L);
+        assertThat(event.occurredAt()).isEqualTo(saved.getCreatedAt());
+        assertThat(response.status()).isEqualTo(IncidentStatus.VALIDATED);
+    }
+
+    @Test
+    void reject_fromValidatedWithReason_savesReasonAndPublishesEvent() {
+        // given (criterio 3)
+        givenTransition(IncidentStatus.VALIDATED, IncidentStatus.REJECTED);
+
+        // when
+        service.reject(42L, "Duplicada de la 41");
+
+        // then
+        StatusChange saved = savedChange();
+        assertThat(saved.getFromStatus()).isEqualTo(IncidentStatus.VALIDATED);
+        assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.REJECTED);
+        assertThat(saved.getReason()).isEqualTo("Duplicada de la 41");
+        assertThat(publishedEvent().toStatus()).isEqualTo(IncidentStatus.REJECTED);
+    }
+
+    @Test
+    void resolve_withNote_savesNoteAsReason() {
+        // given (criterio 7)
+        givenTransition(IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED);
+
+        // when
+        service.resolve(42L, "Farola cambiada");
+
+        // then
+        verify(incidentService).changeStatus(42L, IncidentStatus.RESOLVED);
+        assertThat(savedChange().getReason()).isEqualTo("Farola cambiada");
+        assertThat(publishedEvent().toStatus()).isEqualTo(IncidentStatus.RESOLVED);
+    }
+
+    @Test
+    void start_withoutReason_savesNullReason() {
+        // given
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        service.start(42L);
+
+        // then
+        assertThat(savedChange().getReason()).isNull();
+    }
+
+    @Test
+    void transition_notAllowed_propagates409AndSavesAndPublishesNothing() {
+        // given (criterio 4)
+        when(incidentService.changeStatus(42L, IncidentStatus.IN_PROGRESS))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.IN_PROGRESS));
+
+        // when
+        InvalidStatusTransitionException exception = catchThrowableOfType(
+                () -> service.start(42L), InvalidStatusTransitionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INVALID_STATUS_TRANSITION");
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void requestInfo_inReported_savesSameStatusAndPublishesOnlyInformationRequested() {
+        // given (criterio 5 de la spec 001; criterio 3 de la spec 003)
+        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.REPORTED));
+
+        // when
+        IncidentResponse response = service.requestInfo(42L, "Falta una foto");
+
+        // then
+        StatusChange saved = savedChange();
+        assertThat(saved.getFromStatus()).isEqualTo(IncidentStatus.REPORTED);
+        assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.REPORTED);
+        assertThat(saved.getReason()).isEqualTo("Falta una foto");
+        assertThat(response.status()).isEqualTo(IncidentStatus.REPORTED);
+        verify(incidentService, never()).changeStatus(any(), any());
+        // un único evento, InformationRequested, y ningún IncidentStatusChanged: el estado no cambia (spec 003, decisión 1)
+        ArgumentCaptor<Object> published = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher).publishEvent(published.capture());
+        verifyNoMoreInteractions(eventPublisher);
+        assertThat(published.getAllValues()).noneMatch(IncidentStatusChanged.class::isInstance);
+        assertThat(published.getValue()).isInstanceOfSatisfying(InformationRequested.class, event -> {
+            assertThat(event.incidentId()).isEqualTo(42L);
+            assertThat(event.actorId()).isEqualTo(7L);
+            assertThat(event.reason()).isEqualTo("Falta una foto");
+            assertThat(event.occurredAt()).isEqualTo(saved.getCreatedAt());
+        });
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, mode = EnumSource.Mode.EXCLUDE, names = "REPORTED")
+    void requestInfo_outsideReported_throws409AndSavesNothing(IncidentStatus status) {
+        // given
+        when(incidentService.findById(42L)).thenReturn(incident(status));
+
+        // when
+        InvalidStatusTransitionException exception = catchThrowableOfType(
+                () -> service.requestInfo(42L, "Falta una foto"), InvalidStatusTransitionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.getMessage()).isEqualTo("No se puede pasar de " + status + " a REPORTED");
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @ParameterizedTest
+    @EnumSource(LifecycleAction.class)
+    void action_withAnyRole_requiresTheRolesOfItsLifecycleActionFirst(LifecycleAction action) {
+        // given
+        givenAnyTransitionAndIncident();
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+
+        // when
+        perform(action);
+
+        // then: el rol se comprueba antes de leer o cambiar la incidencia
+        InOrder order = inOrder(currentUserService, incidentService);
+        order.verify(currentUserService).requireAnyRole(action.allowedRoles());
+        if (action == LifecycleAction.REQUEST_INFO) {
+            order.verify(incidentService).findById(42L);
+        } else {
+            order.verify(incidentService).changeStatus(42L, action.targetStatus());
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(LifecycleAction.class)
+    void action_withoutTheRole_propagates403AndTouchesNothing(LifecycleAction action) {
+        // given
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
+
+        // when
+        ForbiddenException exception = catchThrowableOfType(() -> perform(action), ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(incidentService, eventPublisher);
+        verify(repository, never()).save(any());
+    }
+
+    @ParameterizedTest
+    @EnumSource(LifecycleAction.class)
+    void action_withoutSession_propagates401AndTouchesNothing(LifecycleAction action) {
+        // given
+        doThrow(new UnauthenticatedException()).when(currentUserService).requireAnyRole(action.allowedRoles());
+
+        // when
+        UnauthenticatedException exception = catchThrowableOfType(() -> perform(action),
+                UnauthenticatedException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(incidentService, eventPublisher);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void reopen_asCitizen_checksOwnershipAfterRoleAndBeforeChangingStatus() {
+        // given
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.REOPENED);
+
+        // when
+        service.reopen(42L, "Sigue apagada");
+
+        // then
+        InOrder order = inOrder(currentUserService, incidentService);
+        order.verify(currentUserService).requireAnyRole(Role.CITIZEN, Role.OPERATOR);
+        order.verify(incidentService).findForCurrentUser(42L);
+        order.verify(incidentService).changeStatus(42L, IncidentStatus.REOPENED);
+        assertThat(savedChange().getReason()).isEqualTo("Sigue apagada");
+    }
+
+    @Test
+    void reopen_asCitizenOnOthersIncident_propagates404AndChangesNothing() {
+        // given
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(
+                () -> service.reopen(42L, "Sigue apagada"), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void reopen_asOperator_doesNotCheckOwnership() {
+        // given
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.REOPENED);
+
+        // when
+        service.reopen(42L, "La resolución no fue efectiva");
+
+        // then
+        verify(incidentService, never()).findForCurrentUser(any());
+        verify(incidentService).changeStatus(42L, IncidentStatus.REOPENED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    void history_asStaff_returnsFirstPageWithoutCheckingOwnership(Role role) {
+        // given (criterio 6)
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
+        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
+                .thenReturn(List.of(changeOf(2L), changeOf(1L)));
+
+        // when
+        CursorPage<StatusChangeResponse> page = service.history(42L, 2, null);
+
+        // then
+        verify(currentUserService).requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        verify(incidentService, never()).findForCurrentUser(any());
+        assertThat(page.items()).extracting(StatusChangeResponse::id).containsExactly(2L, 1L);
+        assertThat(page.items().get(0).fromStatus()).isEqualTo("REPORTED");
+        assertThat(page.items().get(0).toStatus()).isEqualTo("VALIDATED");
+        assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    void history_asCitizen_checksOwnership() {
+        // given
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
+        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(21))).thenReturn(List.of());
+
+        // when
+        service.history(42L, 20, null);
+
+        // then
+        verify(incidentService).findForCurrentUser(42L);
+        verify(incidentService, never()).findById(any());
+    }
+
+    @Test
+    void history_asCitizenOnOthersIncident_propagates404() {
+        // given
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(
+                () -> service.history(42L, 20, null), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void history_withToken_queriesAfterCursor() {
+        // given
+        Instant cursorTime = Instant.parse("2026-10-28T10:00:00Z");
+        String token = new PageCursor(cursorTime, 10L).encode();
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
+        when(repository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
+                .thenReturn(List.of(changeOf(9L), changeOf(8L), changeOf(7L)));
+
+        // when
+        CursorPage<StatusChangeResponse> page = service.history(42L, 2, token);
+
+        // then
+        assertThat(page.items()).hasSize(2);
+        assertThat(page.nextPageToken()).isNotNull();
+    }
+
+    @Test
+    void history_withUndecodableToken_throws400WithoutReadingIncidentOrHistory() {
+        // given
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+
+        // when
+        PageCursor.InvalidPageTokenException exception = catchThrowableOfType(
+                () -> service.history(42L, 20, "%%%"), PageCursor.InvalidPageTokenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(incidentService, repository);
+    }
+
+    @Test
+    void history_withoutTheRole_propagates403BeforeReadingAnything() {
+        // given
+        doThrow(new ForbiddenException()).when(currentUserService)
+                .requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+
+        // when
+        ForbiddenException exception = catchThrowableOfType(
+                () -> service.history(42L, 20, null), ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(incidentService, repository);
+    }
+
+    private void perform(LifecycleAction action) {
+        switch (action) {
+            case VALIDATE -> service.validate(42L, "motivo");
+            case REJECT -> service.reject(42L, "motivo");
+            case REQUEST_INFO -> service.requestInfo(42L, "motivo");
+            case START -> service.start(42L);
+            case RESOLVE -> service.resolve(42L, "nota");
+            case CLOSE -> service.close(42L);
+            case REOPEN -> service.reopen(42L, "motivo");
+        }
+    }
+
+    private void givenTransition(IncidentStatus from, IncidentStatus to) {
+        when(incidentService.changeStatus(42L, to)).thenReturn(new IncidentStatusTransition(from, incident(to)));
+    }
+
+    private void givenAnyTransitionAndIncident() {
+        for (LifecycleAction action : LifecycleAction.values()) {
+            givenTransition(IncidentStatus.REPORTED, action.targetStatus());
+        }
+        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.REPORTED));
+    }
+
+    private StatusChange savedChange() {
+        ArgumentCaptor<StatusChange> captor = ArgumentCaptor.forClass(StatusChange.class);
+        verify(repository).save(captor.capture());
+        return captor.getValue();
+    }
+
+    private IncidentStatusChanged publishedEvent() {
+        ArgumentCaptor<IncidentStatusChanged> captor = ArgumentCaptor.forClass(IncidentStatusChanged.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        return captor.getValue();
+    }
+
+    private static StatusChange changeOf(Long id) {
+        StatusChange change = StatusChange.record(42L, 7L, IncidentStatus.REPORTED, IncidentStatus.VALIDATED,
+                "Datos completos", Instant.parse("2026-10-28T10:00:00Z"));
+        ReflectionTestUtils.setField(change, "id", id);
+        return change;
+    }
+
+    private static IncidentResponse incident(IncidentStatus status) {
+        Instant now = Instant.parse("2026-10-28T09:30:00Z");
+        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
+                LocationSource.MAP, null, null, status, null, now, now);
+    }
+}

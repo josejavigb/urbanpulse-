@@ -4,10 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -19,16 +24,21 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,6 +55,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@ExtendWith(OutputCaptureExtension.class)
 class AttachmentIntegrationTest {
 
     private static final AtomicLong NEXT_USER = new AtomicLong(5000);
@@ -287,6 +298,146 @@ class AttachmentIntegrationTest {
         assertThat(filesInStorage()).isEqualTo(filesBefore);
     }
 
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN"})
+    void upload_asOperatorOrTechnicianOnOthersIncident_returns201WithStaffAsUploader(Role role) throws Exception {
+        // given
+        long owner = nextUser();
+        long staff = nextUser();
+        long incidentId = createIncidentFor(owner);
+        as(staff, role);
+
+        // when
+        MvcResult result = upload(staff, incidentId, new MockMultipartFile("file", "foto.jpg", "image/jpeg", jpeg()));
+
+        // then
+        String body = result.getResponse().getContentAsString();
+        long attachmentId = JsonPath.<Number>read(body, "$.id").longValue();
+        assertThat(result.getResponse().getStatus()).isEqualTo(201);
+        assertThat(JsonPath.<Number>read(body, "$.uploaderId").longValue()).isEqualTo(staff);
+        assertThat(jdbc.queryForObject("select uploader_id from attachments where id = ?", Long.class, attachmentId))
+                .isEqualTo(staff);
+    }
+
+    @Test
+    void upload_asAdminOnOthersIncident_returns403AndStoresNothing() throws Exception {
+        // given
+        long owner = nextUser();
+        long admin = nextUser();
+        long incidentId = createIncidentFor(owner);
+        as(admin, Role.ADMIN);
+        int rowsBefore = countRows();
+        int filesBefore = filesInStorage();
+
+        // when
+        MvcResult result = upload(admin, incidentId, new MockMultipartFile("file", "foto.jpg", "image/jpeg", jpeg()));
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(result.getResolvedException()).isInstanceOf(ForbiddenException.class);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code")).isEqualTo("FORBIDDEN");
+        assertThat(countRows()).isEqualTo(rowsBefore);
+        assertThat(filesInStorage()).isEqualTo(filesBefore);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    void listAndDownload_asStaffOnOthersIncident_return200(Role role) throws Exception {
+        // given
+        long owner = nextUser();
+        long staff = nextUser();
+        long incidentId = createIncidentFor(owner);
+        long attachmentId = uploadJpegAndGetId(owner, incidentId);
+        as(staff, role);
+
+        // when
+        MvcResult list = list(staff, incidentId, null, null);
+        MvcResult download = mvc.perform(get("/api/v1/attachments/{id}/content", attachmentId)).andReturn();
+
+        // then
+        assertThat(list.getResponse().getStatus()).isEqualTo(200);
+        assertThat(idsOf(list.getResponse().getContentAsString())).contains(attachmentId);
+        assertThat(download.getResponse().getStatus()).isEqualTo(200);
+        assertThat(download.getResponse().getContentAsByteArray()).isEqualTo(jpeg());
+    }
+
+    @Test
+    void upload_asStaffOnRejectedOrClosedIncident_returns409() throws Exception {
+        // given
+        long owner = nextUser();
+        long staff = nextUser();
+        long rejectedId = createIncidentFor(owner);
+        incidentService.changeStatus(rejectedId, IncidentStatus.REJECTED);
+        long closedId = createIncidentFor(owner);
+        for (IncidentStatus target : List.of(IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED,
+                IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, IncidentStatus.CLOSED)) {
+            incidentService.changeStatus(closedId, target);
+        }
+        as(staff, Role.OPERATOR);
+        int rowsBefore = countRows();
+        int filesBefore = filesInStorage();
+
+        // when
+        MockMultipartFile file = new MockMultipartFile("file", "foto.jpg", "image/jpeg", jpeg());
+        MvcResult onRejected = upload(staff, rejectedId, file);
+        MvcResult onClosed = upload(staff, closedId, file);
+
+        // then
+        for (MvcResult result : List.of(onRejected, onClosed)) {
+            assertThat(result.getResponse().getStatus()).isEqualTo(409);
+            assertThat(result.getResolvedException()).isInstanceOf(IncidentNotAcceptingAttachmentsException.class);
+        }
+        assertThat(countRows()).isEqualTo(rowsBefore);
+        assertThat(filesInStorage()).isEqualTo(filesBefore);
+    }
+
+    @Test
+    void download_asCitizenOnOthersAttachment_returns404LikeMissing(CapturedOutput output) throws Exception {
+        // given
+        long owner = nextUser();
+        long other = nextUser();
+        long incidentId = createIncidentFor(owner);
+        long attachmentId = uploadJpegAndGetId(owner, incidentId);
+        as(other, Role.CITIZEN);
+
+        // when
+        MvcResult others = mvc.perform(get("/api/v1/attachments/{id}/content", attachmentId)).andReturn();
+        MvcResult missing = mvc.perform(get("/api/v1/attachments/{id}/content", Long.MAX_VALUE)).andReturn();
+
+        // then
+        assertAttachmentNotFound(others, attachmentId);
+        assertAttachmentNotFound(missing, Long.MAX_VALUE);
+        // el acceso denegado lo registra la regla común, con el id de la incidencia (spec 005, criterio 10)
+        assertThat(output.getAll())
+                .contains("Acceso denegado a la incidencia " + incidentId + " para el usuario " + other);
+    }
+
+    @Test
+    void endpoints_withoutSession_return401() throws Exception {
+        // given
+        long owner = nextUser();
+        long incidentId = createIncidentFor(owner);
+        long attachmentId = uploadJpegAndGetId(owner, incidentId);
+        when(currentUserService.currentUserId()).thenThrow(new UnauthenticatedException());
+        when(currentUserService.currentUserRoles()).thenThrow(new UnauthenticatedException());
+
+        // when / then
+        MockMultipartFile file = new MockMultipartFile("file", "foto.jpg", "image/jpeg", jpeg());
+        mvc.perform(multipart(UPLOAD_URL, incidentId).file(file))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get(UPLOAD_URL, incidentId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/attachments/{id}/content", attachmentId))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        // un adjunto inexistente tambien da 401, no 404: no se revela si existe
+        mvc.perform(get("/api/v1/attachments/{id}/content", Long.MAX_VALUE))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
     private static Stream<Arguments> allowedFiles() {
         return Stream.of(
                 Arguments.of("image/jpeg", jpeg()),
@@ -343,6 +494,11 @@ class AttachmentIntegrationTest {
         when(currentUserService.currentUserId()).thenReturn(userId);
         return incidentService.create(new ReportIncidentCommand(
                 "Incidencia", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+    }
+
+    private void as(long userId, Role role) {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
     }
 
     private MvcResult upload(long userId, long incidentId, MockMultipartFile file) throws Exception {
