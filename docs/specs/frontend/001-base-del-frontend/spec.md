@@ -23,7 +23,8 @@ Esta spec deja esa base, con las pantallas de P1 (entrar, crear cuenta y perfil)
   - **Cliente de la API:**
     - tipos generados desde `docs/api/openapi.json`;
     - la cabecera `Authorization`;
-    - los errores ProblemDetail convertidos en un error con su `code`.
+    - los errores ProblemDetail convertidos en un error con su `code`;
+    - la descarga de ficheros con el token, para mostrar las fotos de una incidencia (`GET /attachments/{id}/content` no se puede pedir con un `<img src>`).
   - **Rutas y navegación:** con `react-router`, las rutas de toda la v1 con su dueño, una barra inferior según el rol y una pantalla "en construcción" en cada hueco.
   - **Componentes de la guía visual:**
     - botón (principal, secundario, rechazar y enviando);
@@ -79,7 +80,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
     - una respuesta que no es ProblemDetail da el `code` `REQUEST_FAILED`;
     - un fallo de red da `NETWORK_ERROR`.
 
-    La interfaz elige el texto por el `code`, nunca por el `message`.
+    La interfaz elige el texto por el `code`, nunca por el `message`. Un fichero (por ejemplo, una foto) se descarga con el mismo token y se puede mostrar en un `<img>`.
 12. **Componentes y utilidades.**
     - Cada uno de los 8 estados y las 4 prioridades se muestra con su texto (no solo con color).
     - `actorLabel(actorId, currentUserId)` devuelve "Tú", "Personal" o, con `actorId` nulo, "Sistema" (cierre automático por plazo, spec `lifecycle/006`).
@@ -134,7 +135,7 @@ Sin cambios en el backend. En el navegador, `sessionStorage` guarda el token y s
 Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con algún `[PENDIENTE]` no pasa a plan.
 
 - `[CONFIRMADO]` Navegación con `react-router` (decisión de Ignacio, 2026-10-30).
-- `[INFERIDO]` `react-router` no necesita un ADR propio: ADR-0012 deja abierta la navegación y la skill `frontend-feature` la marca como pendiente de una spec. Esta spec la resuelve y actualiza la skill.
+- `[CONFIRMADO]` `react-router` no necesita un ADR propio: ADR-0012 deja abierta la navegación y la skill `frontend-feature` la marca como pendiente de una spec. Esta spec la resuelve y actualiza la skill (decisión de Ignacio, 2026-10-30).
 - `[CONFIRMADO]` El token se guarda en `sessionStorage`: sobrevive a recargar y se borra al cerrar la pestaña (decisión de Ignacio, 2026-10-30). El riesgo de XSS se acepta en la v1.
 - `[CONFIRMADO]` La fuente Inter va dentro de la app con `@fontsource/inter`, solo con los pesos 400, 500, 600 y 700 (decisión de Ignacio, 2026-10-30).
 - `[CONFIRMADO]` La base fija todas las rutas de la v1 con su dueño y deja un hueco "En construcción" en cada una (decisión de Ignacio, 2026-10-30).
