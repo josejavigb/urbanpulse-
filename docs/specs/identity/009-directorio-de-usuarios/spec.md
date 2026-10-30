@@ -23,7 +23,7 @@ Esta spec añade a la API pública de `identity` una fachada nueva, `UserDirecto
   - Su implementación con la base de datos, interna de `identity`.
 - Fuera de alcance:
   - Endpoints: no cambia la API REST ni `docs/api/openapi.json`.
-  - Verificar el correo al registrarse: `identity` guarda el que da el usuario, normalizado (spec `identity/003`). Es la deuda D-L13 de `lifecycle`.
+  - Verificar el correo al registrarse: `identity` guarda el que da el usuario, normalizado (spec `identity/003`). Es la deuda D-L13 que propone la spec `lifecycle/005`.
   - Otros datos del usuario (nombre, rol…): se añadirán a `UserDirectory` cuando alguna spec los necesite.
   - Las preferencias de correo y el envío: son de `lifecycle` (spec `lifecycle/005`).
 

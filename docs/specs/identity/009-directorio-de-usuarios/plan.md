@@ -53,17 +53,17 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 - Preparar el texto del PR con `Closes #121` y una nota breve para José: ya puede usar `UserDirectory.emailOf` en la spec `lifecycle/005`.
 
   Ignacio lo revisa y lo abre desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1048, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-30)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterios 1, 2 y 3 → `DatabaseUserDirectoryIntegrationTest`
   - Criterio 4 → `UserDirectoryMockedIntegrationTest`
   - Criterio 5 → `ModularityTests` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json`: no cambia (no hay endpoints nuevos; `OpenApiContractTest` en verde).
-- [ ] `workspace.dsl` y ADR: no cambian.
+- [x] `docs/api/openapi.json`: no cambia (no hay endpoints nuevos; `OpenApiContractTest` en verde).
+- [x] `workspace.dsl` y ADR: no cambian.
 
 ## ¿Qué haría fallar esto?
 
@@ -72,4 +72,8 @@ Ficheros de `identity` (P1), en `src/main/java/com/urbanpulse/backend/identity/`
 
 ## Riesgos y notas
 
-- El correo no está verificado (deuda D-L13 de `lifecycle`): `emailOf` devuelve el que dio el usuario al registrarse.
+- El correo no está verificado (deuda D-L13 que propone la spec `lifecycle/005`): `emailOf` devuelve el que dio el usuario al registrarse.
+- Tras `/code-review`: fuera el `@Transactional` de `emailOf`, como en `DatabaseCatalogService` (`findById` ya abre su transacción de lectura), y la entrada del `CHANGELOG.md` menciona el id `null`. Se deja como está:
+  - **El test del criterio 3 corre en el mismo hilo:** sin petición, `CurrentUserService` lanza 401, así que el test ya falla si `emailOf` lee el usuario actual o exige rol.
+  - **Cualquier módulo puede pedir el correo:** es lo que pide la spec; quien lo use lo declara en su spec.
+  - **Un contexto de Spring más en los tests:** cuesta unos segundos y cada fachada tiene su test, como `CatalogService`.

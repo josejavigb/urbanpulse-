@@ -4,7 +4,6 @@ import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
@@ -22,7 +21,6 @@ class DatabaseUserDirectory implements UserDirectory {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public Optional<String> emailOf(Long userId) {
         if (userId == null) {
             return Optional.empty();
