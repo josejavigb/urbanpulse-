@@ -1,12 +1,16 @@
 package com.urbanpulse.backend.incidents.domain;
 
+import com.urbanpulse.backend.incidents.IncidentNotAcceptingPriorityException;
+import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.PriorityUnchangedException;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.lang.reflect.Method;
@@ -186,6 +190,63 @@ class IncidentTest {
         return Stream.of(IncidentStatus.CLOSED, IncidentStatus.REJECTED)
                 .flatMap(finalState -> Arrays.stream(IncidentStatus.values())
                         .map(target -> Arguments.of(finalState, target)));
+    }
+
+    @Test
+    void changePriority_withNewPriority_storesItAndUpdatesUpdatedAt() {
+        // given (spec lifecycle/004, criterios 1 y 2)
+        Incident incident = incidentIn();
+        incident.changePriority(IncidentPriority.MEDIUM, T0);
+
+        // when
+        incident.changePriority(IncidentPriority.URGENT, Instant.parse("2026-10-24T10:00:00.123456789Z"));
+
+        // then
+        assertThat(incident.getPriority()).isEqualTo(IncidentPriority.URGENT);
+        assertThat(incident.getUpdatedAt()).isEqualTo(Instant.parse("2026-10-24T10:00:00.123456Z"));
+    }
+
+    @Test
+    void changePriority_withSamePriority_throwsAndKeepsState() {
+        // given (criterio 4)
+        Incident incident = incidentIn();
+        incident.changePriority(IncidentPriority.HIGH, T0);
+
+        // when
+        PriorityUnchangedException thrown = catchThrowableOfType(
+                () -> incident.changePriority(IncidentPriority.HIGH, T0.plusSeconds(60)),
+                PriorityUnchangedException.class);
+
+        // then
+        assertThat(thrown).isNotNull();
+        assertThat(thrown.code()).isEqualTo("PRIORITY_UNCHANGED");
+        assertThat(incident.getUpdatedAt()).isEqualTo(T0);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
+    void changePriority_inFinalStateEvenWithSamePriority_throwsNotAccepting(IncidentStatus finalState) {
+        // given (criterio 5): la prioridad repetida no tapa el estado final (decisión 10)
+        Incident incident = incidentIn();
+        incident.changePriority(IncidentPriority.HIGH, T0);
+        if (finalState == IncidentStatus.CLOSED) {
+            for (IncidentStatus next : new IncidentStatus[]{IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED,
+                    IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, IncidentStatus.CLOSED}) {
+                incident.changeStatus(next, T0);
+            }
+        } else {
+            incident.changeStatus(IncidentStatus.REJECTED, T0);
+        }
+
+        // when
+        IncidentNotAcceptingPriorityException thrown = catchThrowableOfType(
+                () -> incident.changePriority(IncidentPriority.HIGH, T0.plusSeconds(60)),
+                IncidentNotAcceptingPriorityException.class);
+
+        // then
+        assertThat(thrown).isNotNull();
+        assertThat(thrown.code()).isEqualTo("INCIDENT_NOT_ACCEPTING_PRIORITY");
+        assertThat(incident.getPriority()).isEqualTo(IncidentPriority.HIGH);
     }
 
     private static ReportIncidentCommand command(LocationSource source, Double accuracyMeters) {

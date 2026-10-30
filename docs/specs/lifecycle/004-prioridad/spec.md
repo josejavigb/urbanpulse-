@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF10]
 autor: Jose Javier
@@ -48,8 +48,8 @@ Además, el filtro por prioridad del personal (RF07, P4) necesita unos valores c
 4. **En cualquier estado salvo los finales** (`REJECTED` y `CLOSED`, `IncidentStatus.isFinal()`). Así se puede marcar algo como urgente antes de validarlo.
 5. **Fijar la misma prioridad que ya tiene se rechaza** con 409. El historial solo guarda cambios reales.
 6. **El historial lo ve solo el personal** (`OPERATOR`, `TECHNICIAN` y `ADMIN`). El ciudadano ve la prioridad actual en su incidencia, pero las justificaciones son valoraciones internas.
-7. **Las reglas de la incidencia se quedan en `incidents`.** `IncidentService.changePriority` comprueba que la incidencia no esté en un estado final y que la prioridad cambie, como `CommentService.add` comprueba el estado antes de comentar. Devuelve la prioridad anterior junto con la incidencia, como `changeStatus` devuelve el estado anterior en `IncidentStatusTransition`. `lifecycle` exige el rol, valida el motivo y guarda el `PriorityChange`.
-8. **Cambio, historial y auditoría en una sola transacción.** La abre `lifecycle`, y `IncidentService.changePriority` se une a ella (`REQUIRED`). Si falla el guardado del `PriorityChange`, la prioridad no cambia.
+7. **Las reglas de la incidencia se quedan en `incidents`.** `IncidentService.changePriority` comprueba que la incidencia no esté en un estado final y que la prioridad cambie, como `CommentService.add` comprueba el estado antes de comentar. Devuelve la prioridad anterior junto con la incidencia, como `changeStatus` devuelve el estado anterior en `IncidentStatusTransition`. `lifecycle` exige el rol, valida el motivo y guarda el `PriorityChange`. `changePriority` lee la incidencia con el mismo bloqueo de fila que `changeStatus` (#114, spec `incidents/007`): dos cambios de prioridad simultáneos se ejecutan uno detrás de otro, y el segundo lee la prioridad ya confirmada.
+8. **Cambio, historial y auditoría en una sola transacción.** La abre `lifecycle`, y `IncidentService.changePriority` se une a ella (`REQUIRED`), así que el bloqueo de fila dura hasta que se confirma o se deshace. Si falla el guardado del `PriorityChange`, la prioridad no cambia.
 9. **Auditoría con `shared.AuditableAction`** (spec `identity/008`), publicada por `lifecycle` dentro de la transacción y solo si la prioridad cambia: acción `INCIDENT_PRIORITY_CHANGED`, tipo `INCIDENT`, el id de la incidencia y un detalle legible ("sin prioridad → HIGH", "MEDIUM → URGENT"). El motivo no va en el detalle: ya está en `priority_changes`.
 10. **Orden de los errores** (el mismo que siguen las acciones de la spec `lifecycle/001`): 422 o 400 → 401 → 403 → 404 → 409. Dentro de los 409, el estado final se comprueba antes que la prioridad repetida.
 
@@ -72,10 +72,12 @@ Cada criterio se convertirá en al menos un test.
 
 | Método | Ruta | Rol | Petición | Respuesta | Errores |
 |---|---|---|---|---|---|
-| POST | `/api/v1/incidents/{id}:set-priority` | `OPERATOR` | `SetPriorityRequest` | 200 `IncidentResponse` | 400 `MALFORMED_REQUEST`, 401, 403 `FORBIDDEN`, 404, 409 `PRIORITY_UNCHANGED` o `INCIDENT_NOT_ACCEPTING_PRIORITY`, 422 `VALIDATION_ERROR` |
+| POST | `/api/v1/incidents/{id}:set-priority` | `OPERATOR` | `SetPriorityRequest` | 200 `IncidentResponse` | 400 `MALFORMED_REQUEST`, 401, 403 `FORBIDDEN`, 404, 409 `PRIORITY_UNCHANGED`, `INCIDENT_NOT_ACCEPTING_PRIORITY` o `INCIDENT_LOCKED`, 422 `VALIDATION_ERROR` |
 | GET | `/api/v1/incidents/{id}/priority-changes?pageSize=&pageToken=` | `OPERATOR`, `TECHNICIAN`, `ADMIN` | — | 200 `CursorPage<PriorityChangeResponse>` | 400 `INVALID_PAGE_TOKEN`, 401, 403 `FORBIDDEN`, 404, 422 `VALIDATION_ERROR` |
 
 `pageSize` de 1 a 100, 20 por defecto, como el resto de listados.
+
+409 `INCIDENT_LOCKED` responde si otra operación tiene la incidencia bloqueada más de 3 s (spec `incidents/007`).
 
 ```java
 // lifecycle.web
@@ -116,7 +118,7 @@ public record PriorityChangeResponse(Long id, Long incidentId, Long actorId, Inc
 - **P2 (`incidents`):** lo hace P3, declarado en el plan, y @fernan92005 lo revisa y lo aprueba en esta PR.
   - El enum `IncidentPriority` en el paquete raíz.
   - `Incident.changePriority(priority, changedAt)`: guarda el valor nuevo y actualiza `updatedAt`, como `changeStatus`.
-  - `IncidentService.changePriority(Long incidentId, IncidentPriority priority)` → `IncidentPriorityChange(IncidentPriority oldPriority, IncidentResponse incident)`, en el paquete raíz: 404 si no existe, 409 `INCIDENT_NOT_ACCEPTING_PRIORITY` si está en un estado final y 409 `PRIORITY_UNCHANGED` si no cambia, con dos excepciones nuevas que extienden `DomainException`.
+  - `IncidentService.changePriority(Long incidentId, IncidentPriority priority)` → `IncidentPriorityChange(IncidentPriority oldPriority, IncidentResponse incident)`, en el paquete raíz y con el bloqueo de fila de `changeStatus`: 404 si no existe, 409 `INCIDENT_NOT_ACCEPTING_PRIORITY` si está en un estado final y 409 `PRIORITY_UNCHANGED` si no cambia, con dos excepciones nuevas que extienden `DomainException`.
   - `IncidentResponse.priority` como `IncidentPriority`.
   - La migración de la columna `priority`.
   - Los tests de `incidents` que comprueben `priority` se ajustan al tipo nuevo, sin cambiar lo que comprueban.
@@ -133,11 +135,7 @@ public record PriorityChangeResponse(Long id, Long incidentId, Long actorId, Inc
 
 ## Deuda técnica que introduce esta spec
 
-Se registra en `docs/specs/lifecycle/deuda-tecnica.md` cuando se construya.
-
-| ID | Decisión | Revisar cuando | Se resuelve con |
-|---|---|---|---|
-| D-L14 | `IncidentService.changePriority` lee la incidencia sin bloqueo: dos operadores que cambian la prioridad a la vez pueden guardar un `oldPriority` que no corresponde | P2 cierre su D-02 (lectura con bloqueo) | La lectura con bloqueo de P2, la misma que piden otras acciones de `lifecycle` |
+Ninguna. La D-L14 que se preveía (lectura sin bloqueo) no se abre: `changePriority` usa el bloqueo de fila de la #114 (decisión 7).
 
 ## Preguntas abiertas
 

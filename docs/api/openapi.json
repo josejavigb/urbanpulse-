@@ -337,6 +337,20 @@
         },
         "type": "object"
       },
+      "CursorPagePriorityChangeResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PriorityChangeResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CursorPageStatusChangeResponse": {
         "properties": {
           "items": {
@@ -473,6 +487,12 @@
             "type": "string"
           },
           "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
             "type": "string"
           },
           "reporterId": {
@@ -579,6 +599,48 @@
         },
         "type": "object"
       },
+      "PriorityChangeResponse": {
+        "properties": {
+          "actorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "incidentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "newPriority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          },
+          "oldPriority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "RegisterRequest": {
         "properties": {
           "email": {
@@ -624,6 +686,29 @@
         "required": [
           "externalId",
           "source"
+        ],
+        "type": "object"
+      },
+      "SetPriorityRequest": {
+        "properties": {
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "priority",
+          "reason"
         ],
         "type": "object"
       },
@@ -1590,7 +1675,7 @@
     },
     "/api/v1/incidents/{id}/assignments": {
       "get": {
-        "operationId": "history_1",
+        "operationId": "history_2",
         "parameters": [
           {
             "in": "path",
@@ -1824,6 +1909,57 @@
         },
         "tags": [
           "comment-controller"
+        ]
+      }
+    },
+    "/api/v1/incidents/{id}/priority-changes": {
+      "get": {
+        "operationId": "history_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPagePriorityChangeResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "priority-controller"
         ]
       }
     },
@@ -2111,6 +2247,47 @@
         },
         "tags": [
           "incident-lifecycle-controller"
+        ]
+      }
+    },
+    "/api/v1/incidents/{id}:set-priority": {
+      "post": {
+        "operationId": "setPriority",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPriorityRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "priority-controller"
         ]
       }
     },

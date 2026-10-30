@@ -1,8 +1,11 @@
 package com.urbanpulse.backend.incidents.domain;
 
+import com.urbanpulse.backend.incidents.IncidentNotAcceptingPriorityException;
+import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.PriorityUnchangedException;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -64,7 +67,10 @@ public class Incident {
     @Column(nullable = false)
     private IncidentStatus status;
 
-    private String priority;
+    // Nula hasta que un operador la fija (spec lifecycle/004, decision 2)
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private IncidentPriority priority;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -109,5 +115,21 @@ public class Incident {
         Instant truncatedChangedAt = changedAt.truncatedTo(ChronoUnit.MICROS);
         status = target;
         updatedAt = truncatedChangedAt;
+    }
+
+    /**
+     * Cambia la prioridad y actualiza updatedAt, como changeStatus (spec lifecycle/004). Primero el estado final y
+     * despues la prioridad repetida (decision 10): en REJECTED o CLOSED se rechaza aunque la prioridad sea la misma.
+     * Si se rechaza, no modifica nada.
+     */
+    public void changePriority(IncidentPriority newPriority, Instant changedAt) {
+        if (status.isFinal()) {
+            throw new IncidentNotAcceptingPriorityException(id, status);
+        }
+        if (newPriority == priority) {
+            throw new PriorityUnchangedException(newPriority);
+        }
+        priority = newPriority;
+        updatedAt = changedAt.truncatedTo(ChronoUnit.MICROS);
     }
 }

@@ -105,6 +105,8 @@ public record IncidentResponse(
 ) {}
 ```
 
+> *Nota (spec `lifecycle/004`, #58): `priority` pasa de `String` a `IncidentPriority` (`LOW`, `MEDIUM`, `HIGH`, `URGENT`). En el JSON sigue siendo un texto o `null`.*
+
 Ejemplo para el frontend:
 
 ```http

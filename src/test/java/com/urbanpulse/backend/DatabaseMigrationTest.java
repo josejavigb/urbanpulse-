@@ -1,6 +1,7 @@
 package com.urbanpulse.backend;
 
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import org.flywaydb.core.Flyway;
@@ -461,6 +462,77 @@ class DatabaseMigrationTest {
                 VALUES (1, 1, 1, now(), now() - interval '1 hour')"""))
                 .isInstanceOf(DataIntegrityViolationException.class)
                 .hasMessageContaining("assignments_ended_at_check");
+    }
+
+    @Test
+    void priorityCheckConstraint_afterMigrations_allowsEveryIncidentPriority() {
+        // validate no mira las CHECK: si IncidentPriority gana un valor sin migración, lo adelanta al CI
+        // (spec lifecycle/004)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'incidents_priority_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                Arrays.stream(IncidentPriority.values()).map(priority -> "'" + priority.name() + "'").toList());
+    }
+
+    @Test
+    void priorityCheckConstraint_withUnknownPriority_rejectsRow() {
+        // given: una fila válida salvo la prioridad
+        String insert = """
+                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, status, priority,
+                                       created_at)
+                VALUES (1, 'Farola apagada', 36.7196, -4.4214, 'MAP', 'REPORTED', ?, now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, "BANANA"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("incidents_priority_check");
+    }
+
+    @Test
+    void priorityChanges_afterMigrations_haveNoForeignKeysAndOnlyOldPriorityNullable() {
+        // incident_id y actor_id son de otros módulos (ADR-0003, spec lifecycle/004)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'priority_changes'::regclass AND contype = 'f'""", Integer.class);
+        List<String> notNull = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'priority_changes' AND is_nullable = 'NO'""",
+                String.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+        assertThat(notNull).containsExactlyInAnyOrder(
+                "id", "incident_id", "actor_id", "new_priority", "reason", "created_at");
+    }
+
+    @Test
+    void priorityChangesChecks_afterMigrations_allowEveryIncidentPriority() {
+        for (String constraint : List.of("priority_changes_old_priority_check", "priority_changes_new_priority_check")) {
+            // when
+            String definition = jdbc.queryForObject(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = ?", String.class, constraint);
+
+            // then
+            assertThat(definition).contains(
+                    Arrays.stream(IncidentPriority.values()).map(priority -> "'" + priority.name() + "'").toList());
+        }
+    }
+
+    @Test
+    void priorityChangesIncidentCreatedIndex_afterMigrations_coversHistoryOrder() {
+        // el historial (spec lifecycle/004, criterio 7) filtra por incident_id y pagina por (created_at, id) desc
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'priority_changes_incident_created_idx'::regclass",
+                String.class);
+
+        // then
+        assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
     }
 
     private FluentConfiguration flywayFor(String schema) {
