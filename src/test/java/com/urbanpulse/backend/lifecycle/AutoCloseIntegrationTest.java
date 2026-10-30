@@ -26,6 +26,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
@@ -45,6 +47,8 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Cierre automatico por plazo de punta a punta contra PostgreSQL real (spec lifecycle/006): tarea, servicio, base de
@@ -81,6 +85,9 @@ class AutoCloseIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Autowired
     private ApplicationEvents events;
@@ -160,8 +167,9 @@ class AutoCloseIntegrationTest {
     }
 
     @Test
-    void closeExpired_whenAnOperatorClosedItFirst_ignoresThe409AndClosesTheRest(CapturedOutput output) {
-        // given (criterio 5): la seleccion la devuelve, pero un operador la cierra antes de que la tarea llegue a ella
+    void closeExpired_whenAnOperatorClosedItFirst_skipsItAndClosesTheRest(CapturedOutput output) {
+        // given (criterio 5): la seleccion la devuelve, pero un operador la cierra antes de que la tarea llegue a ella.
+        // La comprobacion dentro de la transaccion ve que su ultimo cambio ya es CLOSED y no llega a changeStatus
         long closedByOperator = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long operator = asUser(Role.OPERATOR);
         statusChangeService.close(closedByOperator);
@@ -177,7 +185,45 @@ class AutoCloseIntegrationTest {
         assertThat(changesTo(closedByOperator, IncidentStatus.CLOSED)).singleElement()
                 .satisfies(change -> assertThat(((Number) change.get("actor_id")).longValue()).isEqualTo(operator));
         assertThat(statusOf(other)).isEqualTo(IncidentStatus.CLOSED);
-        assertThat(output).contains("la incidencia " + closedByOperator + " no se cierra (INVALID_STATUS_TRANSITION)");
+        assertThat(output).contains("la incidencia " + closedByOperator + " ya no cumple el plazo");
+    }
+
+    @Test
+    void closeExpired_whenAnotherTransactionHoldsTheIncident_ignoresThe409AndClosesTheRest(CapturedOutput output)
+            throws Exception {
+        // given (criterio 5): otra transaccion tiene la fila bloqueada mas de los 3 s de espera (spec incidents/007)
+        long locked = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        doReturn(List.of(locked, other)).when(statusChangeRepository).findIncidentIdsWhoseLastChangeIs(any(), any());
+        CountDownLatch holding = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        Thread holder = new Thread(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            jdbc.queryForObject("select id from incidents where id = ? for update", Long.class, locked);
+            holding.countDown();
+            try {
+                release.await(30, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        holder.start();
+        assertThat(holding.await(10, TimeUnit.SECONDS)).isTrue();
+
+        // when
+        int closed;
+        try {
+            closed = task.closeExpired();
+        } finally {
+            release.countDown();
+            holder.join(10_000);
+        }
+
+        // then
+        assertThat(closed).isEqualTo(1);
+        assertThat(statusOf(locked)).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(changesTo(locked, IncidentStatus.CLOSED)).isEmpty();
+        assertThat(statusOf(other)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(output).contains("la incidencia " + locked + " no se cierra (INCIDENT_LOCKED)");
     }
 
     @Test

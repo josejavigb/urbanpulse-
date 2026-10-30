@@ -56,8 +56,13 @@ class AutoCloseTask {
         int closed = 0;
         for (Long incidentId : candidates) {
             try {
-                statusChangeService.closeResolvedByDeadline(incidentId, deadlineDays);
-                closed++;
+                // El mismo instante de corte que la seleccion: el servicio lo vuelve a comprobar en su transaccion
+                if (statusChangeService.closeResolvedByDeadline(incidentId, resolvedBefore, deadlineDays)) {
+                    closed++;
+                } else {
+                    // Se reabrio y se volvio a resolver despues de la seleccion: su plazo empieza de nuevo
+                    log.info("Cierre automatico: la incidencia {} ya no cumple el plazo", incidentId);
+                }
             } catch (DomainException e) {
                 if (e.status() == HttpStatus.CONFLICT) {
                     // Otro actor la cambio o la tiene bloqueada: ya no es asunto de la tarea (criterio 5)

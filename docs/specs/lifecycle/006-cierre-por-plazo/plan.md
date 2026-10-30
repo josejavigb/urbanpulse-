@@ -28,6 +28,7 @@ RF12: una incidencia resuelta se cierra sola si nadie la reabre en N días, y el
 7. **Configuración propia** `lifecycle.config.LifecycleConfiguration`: `@EnableScheduling`, `@EnableAsync` y un `Clock` `lifecycleClock`, sin depender de `urbancontext`. El bean lleva `defaultCandidate = false` y solo se inyecta con `@Qualifier("lifecycleClock")`: el registro de publicaciones de Spring Modulith pide un `Clock` sin calificador, y con dos candidatos la aplicación no arrancaba. Así sigue recibiendo `urbanContextClock`, como antes.
 8. **Propiedades:** `urbanpulse.lifecycle.auto-close-days` (`URBANPULSE_AUTO_CLOSE_DAYS`, 7) y `urbanpulse.lifecycle.auto-close-cron` (`URBANPULSE_AUTO_CLOSE_CRON`, `0 0 3 * * *`; `-` la desactiva).
 9. **`DatabaseMigrationTest`:** el test de columnas obligatorias de `status_changes` deja de incluir `actor_id`, porque la spec lo cambia a propósito.
+10. **El plazo se vuelve a comprobar dentro de la transacción del cierre** (sugerencia de revisión de la #124). Las candidatas se eligen antes del bucle: si mientras tanto alguien reabre la incidencia y la vuelve a resolver, su plazo empieza de nuevo. `closeResolvedByDeadline` recibe el mismo instante de corte que la selección, toma primero el bloqueo de fila (`IncidentService.findByIdForUpdate`) y comprueba con `StatusChangeRepository.isLastChangeOf` que el último cambio sigue siendo un `RESOLVED` anterior al corte. Esa consulta comparte la condición JPQL con la selección, así que el criterio no se duplica. Si ya no se cumple, no cierra y la tarea lo registra en `info` con el id. `changeStatus` no vuelve a esperar, porque el bloqueo ya es de esta transacción. Con esto, una incidencia que un operador ya ha cerrado se descarta antes del 409; el 409 queda para `INCIDENT_LOCKED`.
 
 ## Pasos
 
@@ -122,6 +123,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
 | 8 | Historial con `actorId` nulo | `AutoCloseIntegrationTest` |
 | 9 | Dos ejecuciones → un solo cierre | `AutoCloseIntegrationTest` |
 | 10 | La propiedad cambia el plazo | `AutoCloseTaskTest`, `AutoCloseDeadlinePropertyIntegrationTest` |
+| 11 | Reabierta y vuelta a resolver durante la ejecución → no se cierra (revisión de la #124, decisión 10) | `AutoCloseIntegrationTest.closeExpired_whenReopenedAndResolvedAgainDuringTheRun_doesNotCloseIt` (`@Tag("regression")`), `StatusChangeServiceTest`, `AutoCloseTaskTest`, `StatusChangeRepositoryIntegrationTest.isLastChangeOf_…` |
 
 - [x] `workspace.dsl`: `lifecycle` ya está; no aplica.
 

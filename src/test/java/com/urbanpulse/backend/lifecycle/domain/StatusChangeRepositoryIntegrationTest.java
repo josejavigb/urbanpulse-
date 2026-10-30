@@ -218,6 +218,30 @@ class StatusChangeRepositoryIntegrationTest {
         assertThat(ids).contains(resolvedLast).doesNotContain(closedLast);
     }
 
+    @Test
+    @Transactional
+    void isLastChangeOf_withTheSameCriterionAsTheSelection_answersForOneIncident() {
+        // given (revision de la #124): la comprobacion de una sola incidencia dentro de la transaccion del cierre
+        Instant cutoff = Instant.parse("2026-10-23T03:00:00Z");
+        long resolvedLongAgo = NEXT_INCIDENT.incrementAndGet();
+        save(resolvedLongAgo, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-20T10:00:00Z");
+        long resolvedAgain = NEXT_INCIDENT.incrementAndGet();
+        save(resolvedAgain, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-20T10:00:00Z");
+        save(resolvedAgain, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-29T10:00:00Z");
+        save(resolvedAgain, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-29T10:00:00Z");
+        long reopened = NEXT_INCIDENT.incrementAndGet();
+        save(reopened, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-20T10:00:00Z");
+        save(reopened, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-21T10:00:00Z");
+
+        // when / then: coincide con lo que devuelve la seleccion para cada una
+        assertThat(repository.isLastChangeOf(resolvedLongAgo, IncidentStatus.RESOLVED, cutoff)).isTrue();
+        assertThat(repository.isLastChangeOf(resolvedAgain, IncidentStatus.RESOLVED, cutoff)).isFalse();
+        assertThat(repository.isLastChangeOf(reopened, IncidentStatus.RESOLVED, cutoff)).isFalse();
+        assertThat(repository.isLastChangeOf(NEXT_INCIDENT.incrementAndGet(), IncidentStatus.RESOLVED, cutoff)).isFalse();
+        assertThat(repository.findIncidentIdsWhoseLastChangeIs(IncidentStatus.RESOLVED, cutoff))
+                .contains(resolvedLongAgo).doesNotContain(resolvedAgain, reopened);
+    }
+
     private StatusChange save(long incidentId, IncidentStatus from, IncidentStatus to, String createdAt) {
         return repository.save(StatusChange.record(incidentId, 7L, from, to, null, Instant.parse(createdAt)));
     }

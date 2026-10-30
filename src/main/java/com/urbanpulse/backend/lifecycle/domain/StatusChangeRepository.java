@@ -30,16 +30,23 @@ public interface StatusChangeRepository extends JpaRepository<StatusChange, Long
     Optional<StatusChange> findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(Long incidentId,
                                                                                             Instant createdAt);
 
-    // Incidencias cuyo ultimo cambio lleva a status y es estrictamente anterior a before: las candidatas al cierre
-    // automatico (spec 006, decision 4). Solo los ids; el not exists usa status_changes_incident_created_idx.
-    @Query("""
-            select s.incidentId from StatusChange s
-            where s.toStatus = :status and s.createdAt < :before
+    // El cambio s es el ultimo de su incidencia, lleva a status y es estrictamente anterior a before: el criterio del
+    // cierre automatico (spec 006, decision 4). Lo comparten la seleccion de candidatas y la comprobacion de una sola
+    // incidencia dentro de la transaccion del cierre. El not exists usa status_changes_incident_created_idx.
+    String LAST_CHANGE_IS_BEFORE = """
+            s.toStatus = :status and s.createdAt < :before
               and not exists (select 1 from StatusChange later
                               where later.incidentId = s.incidentId
                                 and (later.createdAt > s.createdAt
-                                     or (later.createdAt = s.createdAt and later.id > s.id)))
-            order by s.createdAt, s.id""")
+                                     or (later.createdAt = s.createdAt and later.id > s.id)))""";
+
+    // Las candidatas al cierre automatico: solo los ids, de la resuelta hace mas tiempo a la mas reciente
+    @Query("select s.incidentId from StatusChange s where " + LAST_CHANGE_IS_BEFORE + " order by s.createdAt, s.id")
     List<Long> findIncidentIdsWhoseLastChangeIs(@Param("status") IncidentStatus status,
                                                 @Param("before") Instant before);
+
+    // La misma condicion para una sola incidencia
+    @Query("select count(s) > 0 from StatusChange s where s.incidentId = :incidentId and " + LAST_CHANGE_IS_BEFORE)
+    boolean isLastChangeOf(@Param("incidentId") Long incidentId, @Param("status") IncidentStatus status,
+                           @Param("before") Instant before);
 }
