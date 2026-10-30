@@ -80,6 +80,7 @@ class UrbanContextRestartIntegrationTest {
         var statuses = jdbc.queryForList("""
                 SELECT status FROM event_publication
                 WHERE event_type = ? AND serialized_event::jsonb ->> 'incidentId' = ?
+                  AND lower(listener_id) LIKE '%urbancontextlistener%'
                 """, String.class, IncidentCreated.class.getName(), incidentId.toString());
         return statuses.isEmpty() ? null : statuses.get(0);
     }
