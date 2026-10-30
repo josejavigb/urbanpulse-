@@ -117,12 +117,39 @@ public class StatusChangeService {
                 throw new ForbiddenException();
             }
         }
-        return apply(LifecycleAction.RESOLVE, incidentId, resolutionNote);
+        return apply(LifecycleAction.RESOLVE, currentUserService.currentUserId(), incidentId, resolutionNote);
     }
 
     @Transactional
     public IncidentResponse close(Long incidentId) {
         return transition(LifecycleAction.CLOSE, incidentId, null);
+    }
+
+    /**
+     * Cierre automatico por plazo (spec 006): solo lo llama AutoCloseTask, sin peticion ni token, asi que no exige rol
+     * ni lee el usuario actual. Es package-private para que ningun otro modulo pueda cerrar incidencias sin rol; Spring
+     * aplica @Transactional igual, porque el proxy de la clase esta en el mismo paquete. El actor es nulo ("Sistema") y
+     * el motivo dice el plazo. Cada llamada es su propia transaccion.
+     * <p>
+     * La tarea elige las candidatas antes de cerrarlas: si mientras tanto alguien la reabre y la vuelve a resolver, su
+     * plazo empieza de nuevo. Por eso se comprueba otra vez, dentro de esta transaccion y con el mismo criterio que la
+     * seleccion, que el ultimo cambio sigue siendo un RESOLVED anterior a resolvedBefore. Primero se toma el bloqueo
+     * de fila de la incidencia, por el que pasan todos los cambios de estado: nadie la cambia entre la comprobacion y
+     * el cierre, y changeStatus ya no espera, porque el bloqueo es de esta misma transaccion.
+     *
+     * @return false si ya no cumple el plazo y no se ha cerrado
+     * @throws InvalidStatusTransitionException si la incidencia ya no esta en RESOLVED
+     */
+    @Transactional
+    boolean closeResolvedByDeadline(Long incidentId, Instant resolvedBefore, int deadlineDays) {
+
+        incidentService.findByIdForUpdate(incidentId);
+        if (!statusChangeRepository.isLastChangeOf(incidentId, IncidentStatus.RESOLVED, resolvedBefore)) {
+            return false;
+        }
+        apply(LifecycleAction.CLOSE, null, incidentId,
+                "Cierre automático por plazo: " + deadlineDays + " días resuelta sin reabrir");
+        return true;
     }
 
     /**
@@ -136,7 +163,7 @@ public class StatusChangeService {
         if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
             incidentService.findForCurrentUser(incidentId);
         }
-        return apply(LifecycleAction.REOPEN, incidentId, reason);
+        return apply(LifecycleAction.REOPEN, currentUserService.currentUserId(), incidentId, reason);
     }
 
     /**
@@ -165,13 +192,13 @@ public class StatusChangeService {
     private IncidentResponse transition(LifecycleAction action, Long incidentId, String reason) {
 
         currentUserService.requireAnyRole(action.allowedRoles());
-        return apply(action, incidentId, reason);
+        return apply(action, currentUserService.currentUserId(), incidentId, reason);
     }
 
-    // Cambio de estado, auditoria y evento en la misma transaccion (decision 9)
-    private IncidentResponse apply(LifecycleAction action, Long incidentId, String reason) {
+    // Cambio de estado, auditoria y evento en la misma transaccion (decision 9). actorId es nulo solo en el cierre
+    // automatico (spec 006)
+    private IncidentResponse apply(LifecycleAction action, Long actorId, Long incidentId, String reason) {
 
-        Long actorId = currentUserService.currentUserId();
         IncidentStatusTransition transition = incidentService.changeStatus(incidentId, action.targetStatus());
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
                 transition.fromStatus(), action.targetStatus(), reason, Instant.now()));

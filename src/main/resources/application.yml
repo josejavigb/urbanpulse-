@@ -55,3 +55,8 @@ urbanpulse:
   incidents:
     # Espera maxima del bloqueo de fila en los cambios de estado (spec incidents/007, decision 3). Al agotarse: 409 INCIDENT_LOCKED.
     lock-timeout: 3s
+  lifecycle:
+    # Cierre automatico de las incidencias resueltas (spec lifecycle/006): dias en RESOLVED sin reabrir antes de cerrarlas
+    auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}
+    # Cuando corre la tarea: cron de Spring (segundo minuto hora dia mes dia-semana) en la zona horaria del servidor; "-" la desactiva
+    auto-close-cron: ${URBANPULSE_AUTO_CLOSE_CRON:0 0 3 * * *}

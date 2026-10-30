@@ -43,6 +43,24 @@ class StatusChangeTest {
     }
 
     @Test
+    void record_withNullActor_keepsTheOtherFields() {
+        // given: el cierre automatico por plazo lo hace el sistema, sin usuario (spec 006, decision 1)
+        Instant createdAt = Instant.parse("2026-10-30T03:00:00Z");
+
+        // when
+        StatusChange change = StatusChange.record(42L, null, IncidentStatus.RESOLVED, IncidentStatus.CLOSED,
+                "Cierre automático por plazo: 7 días resuelta sin reabrir", createdAt);
+
+        // then
+        assertThat(change.getActorId()).isNull();
+        assertThat(change.getIncidentId()).isEqualTo(42L);
+        assertThat(change.getFromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(change.getToStatus()).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(change.getReason()).isEqualTo("Cierre automático por plazo: 7 días resuelta sin reabrir");
+        assertThat(change.getCreatedAt()).isEqualTo(createdAt);
+    }
+
+    @Test
     void record_withNanosecondInstant_truncatesCreatedAtToMicroseconds() {
         // given: PostgreSQL solo guarda microsegundos
         Instant withNanos = Instant.parse("2026-10-28T17:00:00.123456789Z");
