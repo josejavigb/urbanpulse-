@@ -16,7 +16,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 ## Mapa del repositorio
 
 - `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El equipo decidirá si pasa a `backend/` ahora que existe `frontend/`.
-- `frontend/`: cliente web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-0012).
+- `frontend/`: cliente web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-0012). La guía visual, en `docs/frontend/guia-visual/`.
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
 - `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). La verifica `OpenApiContractTest`; cómo regenerarla y resolver conflictos, en `docs/api/README.md`.
@@ -28,7 +28,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 - Todos los tests del backend: `./mvnw -B verify` (en Windows, `mvnw.cmd -B verify`)
 - Un solo test: `./mvnw -Dtest=NombreDelTest test`
 - Arrancar el backend: `./mvnw spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
-- Frontend: `cd frontend && npm ci && npm run lint && npm run build` (lo que ejecuta el CI). `npm test` llegará con Vitest (ADR-0012), todavía sin configurar.
+- Frontend: `cd frontend && npm ci && npm run lint && npm run build && npm test` (lo que ejecuta el CI). `npm run dev` para desarrollar, con el backend arrancado.
 
 ## Forma de trabajar: spec → plan → build → test
 
@@ -110,8 +110,8 @@ Reglas de módulos (ADR-0003):
 - Sin ciclos entre bloques. Dependencias permitidas:
   - P2 → P1
   - P3 → P2, P1
-  - P4 → P2, y P3 solo para `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`)
-  - P5 → P2 (solo sus eventos)
+  - P4 → P2, P1, y P3 solo para `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`)
+  - P5 → P2 (solo sus eventos), P1
 - Lo que no debe bloquear una petición (RF26, RF14, RF16) se comunica con eventos (ADR-0004).
 - Distancias y geometría con **una sola implementación** compartida (ADR-0006, la mantiene P5). No reimplementes Haversine.
 - Trabaja dentro de tu bloque. Si necesitas cambiar el de otro, decláralo en el plan para que su dueño lo revise.
