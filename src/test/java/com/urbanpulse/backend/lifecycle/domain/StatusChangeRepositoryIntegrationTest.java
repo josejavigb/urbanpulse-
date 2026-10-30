@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Limit;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Historial de cambios de estado contra PostgreSQL real (spec lifecycle/001, criterio 6).
@@ -126,6 +127,99 @@ class StatusChangeRepositoryIntegrationTest {
         // when / then
         assertThat(repository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(
                 NEXT_INCIDENT.incrementAndGet(), Instant.parse("2026-10-28T11:00:00Z"))).isEmpty();
+    }
+
+    // Los tests de candidatas al cierre automatico (spec 006, decision 4) se deshacen al terminar: sus incidencias no
+    // existen, y la tarea de otros tests las veria como candidatas
+    @Test
+    @Transactional
+    void findIncidentIdsWhoseLastChangeIs_resolvedBeforeTheInstant_returnsIt() {
+        // given
+        long incidentId = NEXT_INCIDENT.incrementAndGet();
+        save(incidentId, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-20T10:00:00Z");
+
+        // when
+        List<Long> ids = repository.findIncidentIdsWhoseLastChangeIs(IncidentStatus.RESOLVED,
+                Instant.parse("2026-10-23T03:00:00Z"));
+
+        // then
+        assertThat(ids).contains(incidentId);
+    }
+
+    @Test
+    @Transactional
+    void findIncidentIdsWhoseLastChangeIs_resolvedAtOrAfterTheInstant_skipsIt() {
+        // given: el plazo es estricto, como en la spec ("anterior a ahora - N dias")
+        long atTheInstant = NEXT_INCIDENT.incrementAndGet();
+        long after = NEXT_INCIDENT.incrementAndGet();
+        save(atTheInstant, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-23T03:00:00Z");
+        save(after, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-25T10:00:00Z");
+
+        // when
+        List<Long> ids = repository.findIncidentIdsWhoseLastChangeIs(IncidentStatus.RESOLVED,
+                Instant.parse("2026-10-23T03:00:00Z"));
+
+        // then
+        assertThat(ids).doesNotContain(atTheInstant, after);
+    }
+
+    @Test
+    @Transactional
+    void findIncidentIdsWhoseLastChangeIs_reopenedOrClosedAfterResolving_skipsIt() {
+        // given (criterio 3): su ultimo cambio ya no es RESOLVED
+        long reopened = NEXT_INCIDENT.incrementAndGet();
+        save(reopened, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-10T10:00:00Z");
+        save(reopened, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-11T10:00:00Z");
+        long closed = NEXT_INCIDENT.incrementAndGet();
+        save(closed, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-10T10:00:00Z");
+        save(closed, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, "2026-10-11T10:00:00Z");
+
+        // when
+        List<Long> ids = repository.findIncidentIdsWhoseLastChangeIs(IncidentStatus.RESOLVED,
+                Instant.parse("2026-10-23T03:00:00Z"));
+
+        // then
+        assertThat(ids).doesNotContain(reopened, closed);
+    }
+
+    @Test
+    @Transactional
+    void findIncidentIdsWhoseLastChangeIs_resolvedAgainAfterReopening_usesTheLastResolution() {
+        // given: reabierta y resuelta otra vez; el plazo cuenta desde la ultima resolucion
+        long recent = NEXT_INCIDENT.incrementAndGet();
+        save(recent, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-01T10:00:00Z");
+        save(recent, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-02T10:00:00Z");
+        save(recent, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-28T10:00:00Z");
+
+        // when
+        List<Long> ids = repository.findIncidentIdsWhoseLastChangeIs(IncidentStatus.RESOLVED,
+                Instant.parse("2026-10-23T03:00:00Z"));
+
+        // then
+        assertThat(ids).doesNotContain(recent);
+    }
+
+    @Test
+    @Transactional
+    void findIncidentIdsWhoseLastChangeIs_twoChangesAtTheSameInstant_usesTheHigherId() {
+        // given: mismo createdAt; el ultimo es el de id mayor, como en el historial
+        long closedLast = NEXT_INCIDENT.incrementAndGet();
+        save(closedLast, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-10T10:00:00Z");
+        save(closedLast, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, "2026-10-10T10:00:00Z");
+        long resolvedLast = NEXT_INCIDENT.incrementAndGet();
+        save(resolvedLast, IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS, "2026-10-10T10:00:00Z");
+        save(resolvedLast, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-10T10:00:00Z");
+
+        // when
+        List<Long> ids = repository.findIncidentIdsWhoseLastChangeIs(IncidentStatus.RESOLVED,
+                Instant.parse("2026-10-23T03:00:00Z"));
+
+        // then
+        assertThat(ids).contains(resolvedLast).doesNotContain(closedLast);
+    }
+
+    private StatusChange save(long incidentId, IncidentStatus from, IncidentStatus to, String createdAt) {
+        return repository.save(StatusChange.record(incidentId, 7L, from, to, null, Instant.parse(createdAt)));
     }
 
     private StatusChange save(long incidentId, String createdAt) {

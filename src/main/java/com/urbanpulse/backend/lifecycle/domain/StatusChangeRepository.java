@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.lifecycle.domain;
 
+import com.urbanpulse.backend.incidents.IncidentStatus;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -28,4 +29,17 @@ public interface StatusChangeRepository extends JpaRepository<StatusChange, Long
     // comentario que llega despues responde a ella (spec 003, decision 3).
     Optional<StatusChange> findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(Long incidentId,
                                                                                             Instant createdAt);
+
+    // Incidencias cuyo ultimo cambio lleva a status y es estrictamente anterior a before: las candidatas al cierre
+    // automatico (spec 006, decision 4). Solo los ids; el not exists usa status_changes_incident_created_idx.
+    @Query("""
+            select s.incidentId from StatusChange s
+            where s.toStatus = :status and s.createdAt < :before
+              and not exists (select 1 from StatusChange later
+                              where later.incidentId = s.incidentId
+                                and (later.createdAt > s.createdAt
+                                     or (later.createdAt = s.createdAt and later.id > s.id)))
+            order by s.createdAt, s.id""")
+    List<Long> findIncidentIdsWhoseLastChangeIs(@Param("status") IncidentStatus status,
+                                                @Param("before") Instant before);
 }

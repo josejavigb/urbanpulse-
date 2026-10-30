@@ -560,6 +560,80 @@ class StatusChangeServiceTest {
         verifyNoInteractions(incidentService, repository);
     }
 
+    @Test
+    void closeResolvedByDeadline_closesWithNullActorAndWithoutCurrentUser() {
+        // given (spec 006, decisiones 1 y 6): la tarea no tiene peticion ni token
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        IncidentResponse response = service.closeResolvedByDeadline(42L, 7);
+
+        // then
+        verify(incidentService).changeStatus(42L, IncidentStatus.CLOSED);
+        verifyNoInteractions(currentUserService);
+        assertThat(savedChange().getActorId()).isNull();
+        assertThat(response.status()).isEqualTo(IncidentStatus.CLOSED);
+    }
+
+    @Test
+    void closeResolvedByDeadline_savesTheDeadlineReasonAndPublishesEventWithNullActor() {
+        // given (criterio 1)
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.closeResolvedByDeadline(42L, 7);
+
+        // then
+        StatusChange saved = savedChange();
+        assertThat(saved.getIncidentId()).isEqualTo(42L);
+        assertThat(saved.getFromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(saved.getReason()).isEqualTo("Cierre automático por plazo: 7 días resuelta sin reabrir");
+        IncidentStatusChanged event = publishedEvent();
+        assertThat(event.incidentId()).isEqualTo(42L);
+        assertThat(event.fromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(event.toStatus()).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(event.actorId()).isNull();
+        assertThat(event.occurredAt()).isEqualTo(saved.getCreatedAt());
+    }
+
+    @Test
+    void closeResolvedByDeadline_auditsIncidentClosedWithNullActorAfterSaving() {
+        // given (RF18): la accion del sistema queda en la auditoria sin actor
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.closeResolvedByDeadline(42L, 3);
+
+        // then
+        InOrder order = inOrder(repository, eventPublisher);
+        order.verify(repository).save(any(StatusChange.class));
+        order.verify(eventPublisher).publishEvent(any(AuditableAction.class));
+        AuditableAction audit = published(AuditableAction.class);
+        assertThat(audit.action()).isEqualTo("INCIDENT_CLOSED");
+        assertThat(audit.resourceType()).isEqualTo("INCIDENT");
+        assertThat(audit.resourceId()).isEqualTo(42L);
+        assertThat(audit.actorId()).isNull();
+        assertThat(audit.detail())
+                .isEqualTo("RESOLVED → CLOSED. Motivo: Cierre automático por plazo: 3 días resuelta sin reabrir");
+    }
+
+    @Test
+    void closeResolvedByDeadline_whenChangeStatusFails_propagates409AndSavesNothing() {
+        // given (criterio 5): otro actor la cerro antes
+        when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.CLOSED, IncidentStatus.CLOSED));
+
+        // when
+        InvalidStatusTransitionException exception = catchThrowableOfType(
+                () -> service.closeResolvedByDeadline(42L, 7), InvalidStatusTransitionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
     private void perform(LifecycleAction action) {
         switch (action) {
             case VALIDATE -> service.validate(42L, "motivo");

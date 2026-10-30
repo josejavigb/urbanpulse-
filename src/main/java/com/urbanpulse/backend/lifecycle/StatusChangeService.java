@@ -117,12 +117,25 @@ public class StatusChangeService {
                 throw new ForbiddenException();
             }
         }
-        return apply(LifecycleAction.RESOLVE, incidentId, resolutionNote);
+        return apply(LifecycleAction.RESOLVE, currentUserService.currentUserId(), incidentId, resolutionNote);
     }
 
     @Transactional
     public IncidentResponse close(Long incidentId) {
         return transition(LifecycleAction.CLOSE, incidentId, null);
+    }
+
+    /**
+     * Cierre automatico por plazo (spec 006): solo lo llama la tarea programada de lifecycle, sin peticion ni token,
+     * asi que no exige rol ni lee el usuario actual. El actor es nulo ("Sistema") y el motivo dice el plazo. Cada
+     * llamada es su propia transaccion.
+     *
+     * @throws InvalidStatusTransitionException si la incidencia ya no esta en RESOLVED
+     */
+    @Transactional
+    public IncidentResponse closeResolvedByDeadline(Long incidentId, int deadlineDays) {
+        return apply(LifecycleAction.CLOSE, null, incidentId,
+                "Cierre automático por plazo: " + deadlineDays + " días resuelta sin reabrir");
     }
 
     /**
@@ -136,7 +149,7 @@ public class StatusChangeService {
         if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
             incidentService.findForCurrentUser(incidentId);
         }
-        return apply(LifecycleAction.REOPEN, incidentId, reason);
+        return apply(LifecycleAction.REOPEN, currentUserService.currentUserId(), incidentId, reason);
     }
 
     /**
@@ -165,13 +178,13 @@ public class StatusChangeService {
     private IncidentResponse transition(LifecycleAction action, Long incidentId, String reason) {
 
         currentUserService.requireAnyRole(action.allowedRoles());
-        return apply(action, incidentId, reason);
+        return apply(action, currentUserService.currentUserId(), incidentId, reason);
     }
 
-    // Cambio de estado, auditoria y evento en la misma transaccion (decision 9)
-    private IncidentResponse apply(LifecycleAction action, Long incidentId, String reason) {
+    // Cambio de estado, auditoria y evento en la misma transaccion (decision 9). actorId es nulo solo en el cierre
+    // automatico (spec 006)
+    private IncidentResponse apply(LifecycleAction action, Long actorId, Long incidentId, String reason) {
 
-        Long actorId = currentUserService.currentUserId();
         IncidentStatusTransition transition = incidentService.changeStatus(incidentId, action.targetStatus());
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
                 transition.fromStatus(), action.targetStatus(), reason, Instant.now()));
