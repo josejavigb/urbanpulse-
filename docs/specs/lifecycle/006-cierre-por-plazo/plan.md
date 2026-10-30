@@ -1,0 +1,141 @@
+# Plan · lifecycle/006 · Cierre automático de incidencias resueltas
+
+Spec: [spec.md](spec.md) · Issue: **#104** (una sola PR con plan, código, tests y documentación, `Closes #104`) · Depende de la #119 (spec `lifecycle/002`): se apila sobre ella
+
+## Contexto
+
+RF12: una incidencia resuelta se cierra sola si nadie la reabre en N días, y el cierre queda en el historial como una acción del sistema. La spec 006 pasa a `aprobada` con este plan. No toca `incidents` ni `identity`, no añade endpoints y no añade dependencias a `pom.xml`.
+
+## Hechos comprobados (rama de la #119, `55c4b94`)
+
+- `StatusChangeService.apply` lee `currentUserId()`, y después `changeStatus`, guarda el `StatusChange` y publica `IncidentStatusChanged` y la auditoría, todo en la misma transacción.
+- `IncidentService.changeStatus` no usa el usuario actual: sirve desde una tarea. `REOPENED → CLOSED` no está permitido.
+- `status_changes.actor_id` es `not null`, y el índice `(incident_id, created_at desc, id desc)` ya existe.
+- `IncidentStatusChanged.actorId` y `StatusChangeResponse.actorId` son `Long`, y el esquema OpenAPI no los marca como obligatorios: admiten `null` sin cambiar el contrato.
+- `NotificationListener` compara el actor con `Objects.equals`: con actor nulo, avisa al ciudadano.
+- `AuditableAction` y `audit_logs.actor_id` admiten un actor nulo ("acción del sistema").
+- `@EnableScheduling` y `@EnableAsync` ya están en `urbancontext.config.UrbanContextConfiguration`, con el bean `Clock` `urbanContextClock`.
+- Las migraciones de la #119 y la #120 llegan hasta `V202610301510`.
+
+## Decisiones de este plan (a aprobar junto con él)
+
+1. **`apply` recibe el actor** en lugar de leerlo. Las acciones manuales le pasan `currentUserId()` en el mismo punto que hoy, así que su comportamiento no cambia.
+2. **`closeResolvedByDeadline(incidentId, deadlineDays)`** en `StatusChangeService`: sin rol ni usuario actual, actor `null` y el motivo `Cierre automático por plazo: N días resuelta sin reabrir`. Solo lo llama la tarea.
+3. **La auditoría reutiliza `LifecycleAudit`:** `INCIDENT_CLOSED`, actor `null` y el detalle `RESOLVED → CLOSED. Motivo: Cierre automático por plazo: …`.
+4. **Una transacción por incidencia:** la tarea `AutoCloseTask` no es transaccional y llama al servicio a través del proxy de Spring, una vez por candidata. El evento y la auditoría se publican dentro de esa transacción.
+5. **Errores:** un 409 (`INVALID_STATUS_TRANSITION` o `INCIDENT_LOCKED`) se registra y se ignora; cualquier otro fallo se registra con el id de la incidencia, y la tarea sigue con las demás.
+6. **Selección** con una consulta de `StatusChangeRepository` que devuelve solo los ids: último `StatusChange` hacia `RESOLVED` y anterior a `ahora − N días`. Sin índice nuevo: el `not exists` usa el que ya existe.
+7. **Configuración propia** `lifecycle.config.LifecycleConfiguration`: `@EnableScheduling`, `@EnableAsync` y un `Clock` `lifecycleClock`, sin depender de `urbancontext`.
+8. **Propiedades:** `urbanpulse.lifecycle.auto-close-days` (`URBANPULSE_AUTO_CLOSE_DAYS`, 7) y `urbanpulse.lifecycle.auto-close-cron` (`URBANPULSE_AUTO_CLOSE_CRON`, `0 0 3 * * *`; `-` la desactiva).
+9. **`DatabaseMigrationTest`:** el test de columnas obligatorias de `status_changes` deja de incluir `actor_id`, porque la spec lo cambia a propósito.
+
+## Pasos
+
+Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvnw.cmd`.
+
+### 0. Preparación
+- Rama `feature/lifecycle-auto-close` desde `feature/lifecycle-assignment` (#119).
+- `./mvnw -B verify` como línea base: anotar el número de tests.
+- Este plan y la spec en `estado: aprobada`.
+- [ ] Hecho
+
+### 1. Migración y entidad (primero el test)
+- **Tests:**
+  - `lifecycle/domain/StatusChangeTest`: `record` con actor `null` guarda el resto de campos.
+  - `DatabaseMigrationTest`: `statusChanges_afterMigrations_haveOnlyReasonAndActorNullable` (adapta el existente).
+- **Ficheros:** `db/migration/V202610301600__lifecycle_allow_system_actor.sql` y `lifecycle/domain/StatusChange.java` (`actorId` sin `nullable = false`).
+- **Verificar:** `./mvnw -Dtest='StatusChangeTest,DatabaseMigrationTest,BackendApplicationTest' test`
+- [ ] Hecho
+
+### 2. Servicio y selección (primero el test)
+- **Tests:**
+  - `lifecycle/StatusChangeServiceTest`:
+    - `closeResolvedByDeadline` cierra sin tocar `CurrentUserService`, guarda `RESOLVED → CLOSED` con actor nulo y el motivo, y publica `IncidentStatusChanged` con actor nulo;
+    - la auditoría es `INCIDENT_CLOSED`, con actor nulo y el detalle del cierre automático, después de guardar;
+    - un 409 de `changeStatus` se propaga sin guardar ni publicar.
+  - `lifecycle/domain/StatusChangeRepositoryIntegrationTest`:
+    - entra la incidencia cuyo último cambio es `RESOLVED` anterior al instante;
+    - no entra si es posterior;
+    - no entra si después se reabrió o se cerró;
+    - con dos cambios en el mismo instante, decide el `id`.
+  - `lifecycle/notification/NotificationListenerTest`: un `IncidentStatusChanged` con actor nulo avisa al dueño.
+- **Ficheros:** `lifecycle/StatusChangeService.java`, `lifecycle/domain/StatusChangeRepository.java`, y el javadoc de `lifecycle/IncidentStatusChanged.java` y `lifecycle/StatusChangeResponse.java`.
+- **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,StatusChangeRepositoryIntegrationTest,NotificationListenerTest,StatusChangeIntegrationTest,ModularityTests' test`
+- [ ] Hecho
+
+### 3. Configuración y tarea programada (primero el test)
+- **Test:** `lifecycle/autoclose/AutoCloseTaskTest` (Mockito, `Clock` fijo):
+  - pide las candidatas con `RESOLVED` y `ahora − 7 días`, y con 3 días si la propiedad vale 3 (criterio 10);
+  - cierra cada candidata con el plazo y devuelve cuántas cerró;
+  - un 409 `INVALID_STATUS_TRANSITION` o `INCIDENT_LOCKED` se ignora y sigue con las demás (criterio 5);
+  - otro fallo queda en el log con el id y sigue con las demás (criterio 6);
+  - sin candidatas, no llama al servicio;
+  - un plazo negativo se rechaza al crear la tarea.
+- **Ficheros:** `lifecycle/config/LifecycleConfiguration.java`, `lifecycle/autoclose/AutoCloseTask.java` y `application.yml`.
+- **Verificar:** `./mvnw -Dtest='AutoCloseTaskTest,ModularityTests,BackendApplicationTest' test`
+- [ ] Hecho
+
+### 4. Integración de punta a punta
+- **Tests** (Testcontainers; la fecha de resolución se fija con un `UPDATE` de `status_changes.created_at`):
+  - `lifecycle/autoclose/AutoCloseIntegrationTest`:
+    - criterio 1: resuelta hace 8 días → `CLOSED`, `StatusChange` `RESOLVED → CLOSED` con `actor_id` nulo y `IncidentStatusChanged` con actor nulo;
+    - criterio 2: resuelta hace 6 días → no cambia;
+    - criterio 3: resuelta y reabierta → no cambia;
+    - criterio 4: con un comentario del ciudadano después de resolver → se cierra;
+    - criterio 5: una candidata que el operador ya cerró (selección simulada con un espía del repositorio) → 409 ignorado, y la otra se cierra;
+    - criterio 6: una candidata que falla con otro error (id inexistente, 404) → queda en el log con su id, y la otra se cierra;
+    - criterio 7: el ciudadano tiene el aviso del cierre en `GET /api/v1/notifications`;
+    - criterio 8: `GET /api/v1/incidents/{id}/status-changes` muestra el último cambio con `actorId` nulo, al personal y al dueño;
+    - criterio 9: dos ejecuciones seguidas → un solo `RESOLVED → CLOSED`, un aviso y una auditoría;
+    - auditoría: `audit_logs` tiene `INCIDENT_CLOSED` con `actor_id` nulo y el detalle del cierre automático;
+    - transacción: con una `CHECK (false) NOT VALID` temporal en `status_changes`, la incidencia sigue en `RESOLVED` y no quedan ni la publicación en `event_publication` ni la auditoría.
+  - `lifecycle/autoclose/AutoCloseDeadlinePropertyIntegrationTest` (`auto-close-days=2`), criterio 10: resuelta hace 3 días → se cierra; hace 1 día → no.
+  - Que el resto del ciclo de vida no cambia lo demuestran `StatusChangeServiceTest`, `StatusChangeIntegrationTest` e `IncidentLifecycleControllerTest`, sin tocarlos.
+- **Verificar:** `./mvnw -Dtest='AutoCloseIntegrationTest,AutoCloseDeadlinePropertyIntegrationTest' test`
+- [ ] Hecho
+
+### 5. Documentación de cierre
+- `docs/specs/lifecycle/deuda-tecnica.md`: D-L15 y D-L16.
+- `docs/deployment.md`: las dos variables nuevas en la tabla de configuración.
+- `AGENTS.md`, "Estado de implantación": una línea sobre las acciones del sistema (actor nulo).
+- `CHANGELOG.md` (`Added`).
+- La spec pasa a `estado: implementada` y este plan queda con los pasos marcados.
+- **Verificar:** `./mvnw -B verify`
+- [ ] Hecho
+
+## Verificación final
+
+- [ ] `./mvnw -B verify` en verde (resumen y línea base), con `ModularityTests` y `OpenApiContractTest`.
+- [ ] `docs/api/openapi.json` sin cambios (si `OpenApiContractTest` dijera otra cosa, se regenera).
+- [ ] Subagente `spec-verifier` con la ruta de la spec.
+- [ ] Cada criterio de aceptación tiene su test:
+
+| # | Criterio | Tests |
+|---|---|---|
+| 1 | Resuelta hace más de N días → `CLOSED`, `StatusChange` con actor nulo, evento | `StatusChangeServiceTest`, `StatusChangeRepositoryIntegrationTest`, `AutoCloseIntegrationTest` |
+| 2 | Resuelta hace menos de N días → no cambia | `StatusChangeRepositoryIntegrationTest`, `AutoCloseIntegrationTest` |
+| 3 | Reabierta después → no se cierra | `StatusChangeRepositoryIntegrationTest`, `AutoCloseIntegrationTest` |
+| 4 | Un comentario no reinicia el plazo | `AutoCloseIntegrationTest` |
+| 5 | 409 → se ignora y sigue | `AutoCloseTaskTest`, `AutoCloseIntegrationTest` |
+| 6 | Otro fallo → log con el id y sigue | `AutoCloseTaskTest`, `AutoCloseIntegrationTest` |
+| 7 | El ciudadano recibe el aviso | `NotificationListenerTest`, `AutoCloseIntegrationTest` |
+| 8 | Historial con `actorId` nulo | `AutoCloseIntegrationTest` |
+| 9 | Dos ejecuciones → un solo cierre | `AutoCloseIntegrationTest` |
+| 10 | La propiedad cambia el plazo | `AutoCloseTaskTest`, `AutoCloseDeadlinePropertyIntegrationTest` |
+
+- [ ] `workspace.dsl`: `lifecycle` ya está; no aplica.
+
+## ¿Qué haría fallar esto?
+
+- **Cerrar una incidencia reabierta:** la selección mira el último cambio, y `REOPENED → CLOSED` no está permitido (criterio 3).
+- **Cerrar dos veces:** la segunda vez la incidencia ya no es candidata, y si lo fuera, el 409 (criterio 9).
+- **Un fallo detiene la tarea:** una transacción por incidencia y el `catch` por candidata (criterios 5 y 6).
+- **Evento o auditoría sin cierre:** se publican dentro de la transacción (test con la `CHECK (false)`).
+- **Una acción manual queda sin actor:** solo `closeResolvedByDeadline` pasa `null`; los tests existentes siguen comprobando el actor.
+- **`lifecycle` depende de `urbancontext`:** `ModularityTests`.
+
+## Riesgos y notas
+
+- **Depende de la #119:** hasta que se fusione, este PR muestra también sus cambios y queda en borrador.
+- **Ficheros compartidos con la #119 y la #120:** `CHANGELOG.md` y `DatabaseMigrationTest.java`. Conflictos triviales.
+- **Una sola instancia (D-L15):** con varias, la tarea correría en cada una; el 409 evita el doble cierre.

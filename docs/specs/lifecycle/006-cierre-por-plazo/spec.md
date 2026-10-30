@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF12]
 autor: Jose Javier
@@ -36,13 +36,13 @@ La spec `lifecycle/001` deja el cierre en manos del operador (`:close`). Si el o
 
 ## Decisiones de diseño
 
-1. `[PROPUESTA]` **El actor `null` es "Sistema".** `status_changes.actor_id` deja de ser obligatorio (migración nueva). `IncidentStatusChanged.actorId` y `StatusChangeResponse.actorId` pueden ser `null`. Solo el cierre automático guarda un actor nulo: el resto de acciones siguen exigiendo un usuario.
-2. `[PROPUESTA]` **El plazo cuenta desde que la incidencia pasa a `RESOLVED`.** Los comentarios no lo reinician. Si el ciudadano no está conforme, usa `:reopen`.
-3. `[PROPUESTA]` **N días, con la propiedad `urbanpulse.lifecycle.auto-close-days`, 7 por defecto.** La hora de la tarea, con `urbanpulse.lifecycle.auto-close-cron` (una vez al día, de madrugada, por defecto).
-4. `[PROPUESTA]` **Cómo se encuentran las candidatas:** con la tabla `status_changes`, que es de `lifecycle`. Una incidencia es candidata si su **último** `StatusChange` lleva a `RESOLVED` y su `createdAt` es anterior a `ahora − N días`. Así no se lee `incidents` ni se toca a P2, y una incidencia reabierta o ya cerrada queda fuera sola, porque su último cambio ya no es `RESOLVED`.
-5. `[PROPUESTA]` **Cada incidencia se cierra en su propia transacción**, a través de `IncidentService.changeStatus` (que valida la transición, no se duplica). Si responde 409 (por ejemplo, un operador la acaba de cerrar), se ignora y se sigue con las demás. Si una falla por otra causa, se registra en el log con el id de la incidencia y no impide cerrar las siguientes.
-6. `[PROPUESTA]` **La tarea no usa `CurrentUserService`:** no hay petición ni token, y `requireAnyRole` daría siempre 401. Hoy `StatusChangeService` no tiene ningún camino sin rol: el método privado `apply` lee `currentUserId()`. Se añade un método interno nuevo, sin rol y con el actor nulo, que solo llama la tarea, y `apply` pasa a recibir el actor (guía de `backend-module`).
-7. `[PROPUESTA]` **El planificador es `@Scheduled` de Spring**, sin tecnología nueva. `@EnableScheduling` ya está activo en `develop`, en `urbancontext.config.UrbanContextConfiguration` (P5). `lifecycle` lo declara también en una configuración propia para no depender de P5 (repetirlo no hace daño). Se retirará de aquí si pasa a `shared`.
+1. **El actor `null` es "Sistema".** `status_changes.actor_id` deja de ser obligatorio (migración nueva). `IncidentStatusChanged.actorId` y `StatusChangeResponse.actorId` pueden ser `null`. Solo el cierre automático guarda un actor nulo: el resto de acciones siguen exigiendo un usuario.
+2. **El plazo cuenta desde que la incidencia pasa a `RESOLVED`.** Los comentarios no lo reinician. Si el ciudadano no está conforme, usa `:reopen`.
+3. **N días, con la propiedad `urbanpulse.lifecycle.auto-close-days`, 7 por defecto.** La hora de la tarea, con `urbanpulse.lifecycle.auto-close-cron` (una vez al día, de madrugada, por defecto).
+4. **Cómo se encuentran las candidatas:** con la tabla `status_changes`, que es de `lifecycle`. Una incidencia es candidata si su **último** `StatusChange` lleva a `RESOLVED` y su `createdAt` es anterior a `ahora − N días`. Así no se lee `incidents` ni se toca a P2, y una incidencia reabierta o ya cerrada queda fuera sola, porque su último cambio ya no es `RESOLVED`.
+5. **Cada incidencia se cierra en su propia transacción**, a través de `IncidentService.changeStatus` (que valida la transición, no se duplica). Si responde 409 (por ejemplo, un operador la acaba de cerrar), se ignora y se sigue con las demás. Si una falla por otra causa, se registra en el log con el id de la incidencia y no impide cerrar las siguientes.
+6. **La tarea no usa `CurrentUserService`:** no hay petición ni token, y `requireAnyRole` daría siempre 401. Hoy `StatusChangeService` no tiene ningún camino sin rol: el método privado `apply` lee `currentUserId()`. Se añade un método interno nuevo, `closeResolvedByDeadline`, sin rol y con el actor nulo, que solo llama la tarea, y `apply` pasa a recibir el actor (guía de `backend-module`).
+7. **El planificador es `@Scheduled` de Spring**, sin tecnología nueva. `@EnableScheduling` ya está activo en `develop`, en `urbancontext.config.UrbanContextConfiguration` (P5). `lifecycle` lo declara también en una configuración propia para no depender de P5 (repetirlo no hace daño). Se retirará de aquí si pasa a `shared`.
 8. **El aviso al ciudadano sale solo:** el cierre publica `IncidentStatusChanged` como cualquier otro, y el listener de la spec `lifecycle/003` avisa al ciudadano. Como el actor es `null`, no es el ciudadano y el aviso se crea.
 9. **Pruebas sin esperar al reloj:** se inyecta un `java.time.Clock` y se llama al método de la tarea directamente.
 
