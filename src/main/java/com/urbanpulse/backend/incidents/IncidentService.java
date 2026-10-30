@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -20,12 +22,19 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class IncidentService {
 
     private static final Logger log = LoggerFactory.getLogger(IncidentService.class);
+
+    // Personal que ve cualquier incidencia, y el que además aporta adjuntos y comentarios en cualquiera (spec 008)
+    private static final Set<Role> STAFF = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+    private static final Set<Role> CONTRIBUTORS = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN);
 
     private final IncidentRepository incidentRepository;
     private final CurrentUserService currentUserService;
@@ -65,20 +74,24 @@ public class IncidentService {
     }
 
     /**
-     * Detalle para el usuario actual: 404 si no existe o si es de otra persona, igual en los dos casos
-     * para no revelar que ids existen (spec 004). El acceso denegado queda en el log.
+     * Incidencia que el usuario actual puede ver: la suya o, si es personal (OPERATOR, TECHNICIAN o ADMIN), cualquiera
+     * (spec 008). Para un ciudadano sigue siendo solo la suya: 404 igual que si no existiera, para no revelar qué ids
+     * existen, y el acceso denegado queda en el log (spec 004).
      */
     @Transactional(readOnly = true)
     public IncidentResponse findForCurrentUser(Long id) {
+        return toResponse(checkAccess(id, STAFF));
+    }
 
-        Long userId = currentUserService.currentUserId();
-        Incident incident = incidentRepository.findById(id)
-                .orElseThrow(() -> new IncidentNotFoundException(id));
-        if (!incident.getReporterId().equals(userId)) {
-            log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
-            throw new IncidentNotFoundException(id);
-        }
-        return toResponse(incident);
+    /**
+     * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 008): la suya o, si es OPERATOR
+     * o TECHNICIAN, cualquiera. Un ADMIN puede verla pero no aportar: 403. Solo la usan AttachmentService y
+     * CommentService, del mismo paquete, dentro de su transacción: no forma parte de la fachada pública.
+     * @throws IncidentNotFoundException si no existe o, para un ciudadano, si es de otra persona
+     * @throws ForbiddenException si es personal que solo puede verla
+     */
+    IncidentResponse findForContribution(Long id) {
+        return toResponse(checkAccess(id, CONTRIBUTORS));
     }
 
     /**
@@ -127,6 +140,27 @@ public class IncidentService {
     @Transactional(propagation = Propagation.MANDATORY)
     public IncidentResponse findByIdForUpdate(Long id) {
         return toResponse(lockForUpdate(id));
+    }
+
+    // Unica regla de acceso (spec 008, decision 3): el dueño entra siempre; el resto, solo con un rol de personal
+    private Incident checkAccess(Long id, Set<Role> staffAllowed) {
+        Long userId = currentUserService.currentUserId();
+        Incident incident = incidentRepository.findById(id)
+                .orElseThrow(() -> new IncidentNotFoundException(id));
+        if (incident.getReporterId().equals(userId)) {
+            return incident;
+        }
+        Set<Role> roles = currentUserService.currentUserRoles();
+        if (Collections.disjoint(roles, STAFF)) {
+            // Ciudadano: 404, igual que si no existiera (decision 2)
+            log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
+            throw new IncidentNotFoundException(id);
+        }
+        if (Collections.disjoint(roles, staffAllowed)) {
+            // Personal que solo puede ver (ADMIN al aportar): ya sabe que existe
+            throw new ForbiddenException();
+        }
+        return incident;
     }
 
     // Unica lectura con bloqueo (spec 007, decision 5). refresh vuelve a leer la fila con FOR UPDATE aunque la incidencia

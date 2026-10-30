@@ -4,6 +4,7 @@ import com.urbanpulse.backend.incidents.AddCommentCommand;
 import com.urbanpulse.backend.incidents.CommentResponse;
 import com.urbanpulse.backend.incidents.CommentService;
 import com.urbanpulse.backend.shared.CursorPage;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -32,6 +33,7 @@ public class CommentController {
      * Anade un comentario a una incidencia (spec incidents/006). El body se guarda tal cual: el cliente lo
      * muestra como texto.
      */
+    @ApiResponse(responseCode = "201", description = "Created")
     @PostMapping("/incidents/{id}/comments")
     public ResponseEntity<CommentResponse> add(
             @PathVariable Long id, @Valid @RequestBody CommentCreateRequest request) {

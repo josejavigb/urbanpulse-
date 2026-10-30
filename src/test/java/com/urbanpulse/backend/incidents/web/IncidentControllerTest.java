@@ -66,7 +66,7 @@ class IncidentControllerTest {
     }
 
     @Test
-    void findById_withExistingId_returns200() throws Exception {
+    void getIncident_withExistingId_returns200() throws Exception {
         // given
         when(incidentService.findForCurrentUser(42L)).thenReturn(response());
 
@@ -77,7 +77,7 @@ class IncidentControllerTest {
     }
 
     @Test
-    void findById_withUnknownId_returns404() throws Exception {
+    void getIncident_withUnknownId_returns404() throws Exception {
         // given
         when(incidentService.findForCurrentUser(99L)).thenThrow(new IncidentNotFoundException(99L));
 
