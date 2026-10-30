@@ -3,6 +3,9 @@ package com.urbanpulse.backend.incidents;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import java.net.URI;
@@ -30,6 +34,8 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -37,11 +43,16 @@ import org.springframework.test.web.servlet.MvcResult;
 @SpringBootTest
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
+@RecordApplicationEvents
 class IncidentApiIntegrationTest {
 
     // Sin token, el usuario actual se simula como en el resto de tests de P2 (spec identity/003)
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    // El catalogo es de identity: aqui se simula si la categoria existe y esta activa (spec incidents/009)
+    @MockitoBean
+    private CatalogService catalogService;
 
     @BeforeEach
     void simulateCurrentUser() {
@@ -61,6 +72,9 @@ class IncidentApiIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ApplicationEvents events;
 
     @Test
     void create_thenGetLocation_returnsSameIncident() throws Exception {
@@ -131,8 +145,9 @@ class IncidentApiIntegrationTest {
     @Test
     void create_withAndWithoutCategory_returnsIt() throws Exception {
         // given
+        when(catalogService.categoryExists(3L)).thenReturn(true);
         String withCategory = """
-                {"title": "Farola apagada", "category": "alumbrado",
+                {"title": "Farola apagada", "categoryId": 3,
                  "latitude": 36.7196, "longitude": -4.4214, "locationSource": "MAP"}""";
         String withoutCategory = """
                 {"title": "Farola apagada", "latitude": 36.7196, "longitude": -4.4214,
@@ -143,12 +158,77 @@ class IncidentApiIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(withCategory))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.category").value("alumbrado"));
+                .andExpect(jsonPath("$.categoryId").value(3));
+        verify(catalogService).categoryExists(3L);
         mvc.perform(post("/api/v1/incidents")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(withoutCategory))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.category").value(nullValue()));
+                .andExpect(jsonPath("$.categoryId").value(nullValue()));
+    }
+
+    @Test
+    void create_withoutCategory_doesNotAskCatalog() throws Exception {
+        // given / when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(locationBody("\"locationSource\": \"MAP\"")))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoryId").value(nullValue()));
+
+        verify(catalogService, never()).categoryExists(any());
+    }
+
+    @Test
+    void create_withUnknownOrInactiveCategory_returns422AndSavesNothing() throws Exception {
+        // given: el catalogo responde false tanto para una categoria inexistente como para una dada de baja
+        when(catalogService.categoryExists(999L)).thenReturn(false);
+        Long before = jdbc.queryForObject("select count(*) from incidents", Long.class);
+        String body = locationBody("\"categoryId\": 999, \"locationSource\": \"MAP\"");
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_CATEGORY"));
+
+        assertThat(jdbc.queryForObject("select count(*) from incidents", Long.class)).isEqualTo(before);
+        assertThat(events.stream(IncidentCreated.class).count()).isZero();
+    }
+
+    @Test
+    void getIncident_afterCategoryDeactivated_keepsCategoryId() throws Exception {
+        // given: se crea con la categoria 3 activa y despues se da de baja
+        when(catalogService.categoryExists(3L)).thenReturn(true);
+        MvcResult created = mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(locationBody("\"categoryId\": 3, \"locationSource\": \"MAP\"")))
+                .andExpect(status().isCreated())
+                .andReturn();
+        Number id = JsonPath.read(created.getResponse().getContentAsString(), "$.id");
+        when(catalogService.categoryExists(3L)).thenReturn(false);
+
+        // when / then: la incidencia conserva su categoria aunque ya no este activa
+        mvc.perform(get("/api/v1/incidents/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.categoryId").value(3));
+    }
+
+    @Test
+    void create_withOldCategoryField_ignoresIt() throws Exception {
+        // given: el campo category (texto libre) ya no existe; se ignora y no se pregunta al catalogo
+        String body = locationBody("\"category\": \"alumbrado\", \"locationSource\": \"MAP\"");
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.categoryId").value(nullValue()))
+                .andExpect(jsonPath("$.category").doesNotExist());
+
+        verify(catalogService, never()).categoryExists(any());
     }
 
     @ParameterizedTest
@@ -207,8 +287,8 @@ class IncidentApiIntegrationTest {
 
         assertThat(column("description")).containsEntry("data_type", "character varying")
                 .containsEntry("character_maximum_length", 5000);
-        assertThat(column("category")).containsEntry("data_type", "character varying")
-                .containsEntry("character_maximum_length", 100);
+        assertThat(column("category_id")).containsEntry("data_type", "bigint")
+                .containsEntry("is_nullable", "YES");
         assertThat(column("created_at")).containsEntry("data_type", "timestamp with time zone");
         assertThat(column("updated_at")).containsEntry("data_type", "timestamp with time zone");
         assertThat(column("reporter_id")).containsEntry("data_type", "bigint")

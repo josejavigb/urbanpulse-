@@ -5,6 +5,7 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentSummary;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.shared.CursorPage;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -30,6 +31,7 @@ public class IncidentController {
         this.incidentService = incidentService;
     }
 
+    @ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     public ResponseEntity<IncidentResponse> create(
             @Valid @RequestBody IncidentCreateRequest request) {
@@ -55,8 +57,9 @@ public class IncidentController {
         return incidentService.findMine(pageSize, pageToken);
     }
 
+    /** Detalle de una incidencia que el usuario actual puede ver: la suya o, si es personal, cualquiera (spec 008). */
     @GetMapping("/{id}")
-    public IncidentResponse findById(@PathVariable Long id) {
+    public IncidentResponse getIncident(@PathVariable Long id) {
         return incidentService.findForCurrentUser(id);
     }
 
@@ -64,7 +67,7 @@ public class IncidentController {
         return new ReportIncidentCommand(
                 request.title(),
                 request.description(),
-                request.category(),
+                request.categoryId(),
                 request.latitude(),
                 request.longitude(),
                 request.locationSource(),

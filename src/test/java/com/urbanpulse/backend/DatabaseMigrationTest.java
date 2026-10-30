@@ -127,6 +127,38 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void migrate_withRowsBeforeCategoryId_dropsCategoryAndAddsNullableCategoryId() {
+        // given: una base de datos anterior a la spec incidents/009 (criterio 5), con una incidencia que tiene
+        // la categoria como texto libre. Va en un esquema aparte para no tocar el que usan el resto de tests.
+        String schema = "legacy_rows";
+        Flyway beforeCategoryId = flywayFor(schema).target("202610291000").load();
+        try {
+            beforeCategoryId.migrate();
+            jdbc.update("""
+                    INSERT INTO legacy_rows.incidents
+                        (reporter_id, title, latitude, longitude, location_source, status, created_at, category)
+                    VALUES (1, 'Incidencia antigua', 36.7196, -4.4214, 'MAP', 'REPORTED', now(), 'alumbrado')""");
+
+            // when
+            flywayFor(schema).load().migrate();
+
+            // then: category desaparece, category_id existe como bigint nullable y la fila antigua lo deja nulo
+            List<String> categoryColumns = jdbc.queryForList("""
+                    SELECT column_name FROM information_schema.columns
+                    WHERE table_schema = 'legacy_rows' AND table_name = 'incidents' AND column_name = 'category'""",
+                    String.class);
+            assertThat(categoryColumns).isEmpty();
+            Map<String, Object> categoryId = jdbc.queryForMap("""
+                    SELECT data_type, is_nullable FROM information_schema.columns
+                    WHERE table_schema = 'legacy_rows' AND table_name = 'incidents' AND column_name = 'category_id'""");
+            assertThat(categoryId).containsEntry("data_type", "bigint").containsEntry("is_nullable", "YES");
+            assertThat(jdbc.queryForObject("SELECT category_id FROM legacy_rows.incidents", Long.class)).isNull();
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
+        }
+    }
+
+    @Test
     void reporterCreatedIndex_afterMigrations_coversListingOrder() {
         // el listado de mis incidencias (spec incidents/004) filtra por reporter_id y pagina por (created_at, id) desc
         // when

@@ -93,14 +93,8 @@ class IncidentCreateRequestValidationTest {
     }
 
     @Test
-    void validate_categoryTooLong_violationOnCategory() {
-        assertSingleViolationOn(request("t", null, "a".repeat(101), 0.0, 0.0), "category");
-    }
-
-    @Test
-    void validate_categoryNullOrAtMaxLength_noViolations() {
+    void validate_categoryIdNull_noViolations() {
         assertThat(validator.validate(request("t", null, null, 0.0, 0.0))).isEmpty();
-        assertThat(validator.validate(request("t", null, "a".repeat(100), 0.0, 0.0))).isEmpty();
     }
 
     @Test
@@ -133,9 +127,9 @@ class IncidentCreateRequestValidationTest {
     }
 
     private static IncidentCreateRequest request(
-            String title, String description, String category, Double latitude, Double longitude) {
+            String title, String description, Long categoryId, Double latitude, Double longitude) {
         return new IncidentCreateRequest(
-                title, description, category, latitude, longitude, LocationSource.MAP, null);
+                title, description, categoryId, latitude, longitude, LocationSource.MAP, null);
     }
 
     private static IncidentCreateRequest request(LocationSource locationSource, Double accuracyMeters) {

@@ -1,17 +1,14 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
-import com.urbanpulse.backend.incidents.domain.Incident;
-import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,25 +25,20 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * Fachada de los adjuntos de una incidencia (spec incidents/005): subida, listado y descarga. Solo el dueno
- * de la incidencia puede usarlos.
+ * Fachada de los adjuntos de una incidencia (spec incidents/005): subida, listado y descarga. Los usan el
+ * dueno y el personal municipal; quien puede cada cosa lo decide IncidentService (spec 008).
  */
 @Service
 public class AttachmentService {
 
-    private static final Logger log = LoggerFactory.getLogger(AttachmentService.class);
-
     private final IncidentService incidentService;
-    private final IncidentRepository incidentRepository;
     private final AttachmentRepository attachmentRepository;
     private final AttachmentStorage storage;
     private final CurrentUserService currentUserService;
 
-    public AttachmentService(IncidentService incidentService, IncidentRepository incidentRepository,
-                             AttachmentRepository attachmentRepository, AttachmentStorage storage,
-                             CurrentUserService currentUserService) {
+    public AttachmentService(IncidentService incidentService, AttachmentRepository attachmentRepository,
+                             AttachmentStorage storage, CurrentUserService currentUserService) {
         this.incidentService = incidentService;
-        this.incidentRepository = incidentRepository;
         this.attachmentRepository = attachmentRepository;
         this.storage = storage;
         this.currentUserService = currentUserService;
@@ -56,14 +48,15 @@ public class AttachmentService {
      * Guarda el fichero y sus metadatos. El tipo se decide por los primeros bytes y debe coincidir con el
      * Content-Type declarado. El fichero se escribe antes del commit; si la transaccion se deshace, se borra.
      *
-     * @throws IncidentNotFoundException si la incidencia no existe o es de otra persona
+     * @throws IncidentNotFoundException si la incidencia no existe o, para un ciudadano, es de otra persona
+     * @throws ForbiddenException si es personal que solo puede verla (ADMIN)
      * @throws IncidentNotAcceptingAttachmentsException si la incidencia esta en un estado final
      * @throws AttachmentTypeNotAllowedException si el fichero no es JPEG, PNG ni MP4, o no coincide con lo declarado
      */
     @Transactional
     public AttachmentResponse upload(Long incidentId, String declaredContentType, InputStream content) {
 
-        IncidentResponse incident = incidentService.findForCurrentUser(incidentId);
+        IncidentResponse incident = incidentService.findForContribution(incidentId);
         if (incident.status().isFinal()) {
             throw new IncidentNotAcceptingAttachmentsException(incidentId, incident.status());
         }
@@ -91,7 +84,8 @@ public class AttachmentService {
     }
 
     /**
-     * Adjuntos de una incidencia del usuario actual, del mas reciente al mas antiguo, paginados por cursor
+     * Adjuntos de una incidencia que el usuario actual puede ver (spec 008), del mas reciente al mas antiguo,
+     * paginados por cursor
      * (spec 005). El controlador valida pageSize (1-100).
      */
     @Transactional(readOnly = true)
@@ -108,20 +102,22 @@ public class AttachmentService {
     }
 
     /**
-     * Contenido de un adjunto del usuario actual. 404 igual si no existe o es de otra persona (spec 005,
-     * criterio 10). No usa findForCurrentUser porque lanzaria INCIDENT_NOT_FOUND.
+     * Contenido de un adjunto de una incidencia que el usuario actual puede ver: el dueno o el personal (spec 008).
+     * Para un ciudadano, 404 igual si no existe o es de otra persona (spec 005, criterio 10); el acceso denegado
+     * lo registra la regla de IncidentService.
      */
     @Transactional(readOnly = true)
     public AttachmentContent loadContent(Long attachmentId) {
 
-        Long userId = currentUserService.currentUserId();
+        // Sin sesion: 401 antes de revelar si el adjunto existe
+        currentUserService.currentUserId();
         Attachment attachment = attachmentRepository.findById(attachmentId)
                 .orElseThrow(() -> new AttachmentNotFoundException(attachmentId));
-        Long reporterId = incidentRepository.findById(attachment.getIncidentId())
-                .map(Incident::getReporterId)
-                .orElse(null);
-        if (!userId.equals(reporterId)) {
-            log.warn("Acceso denegado al adjunto {} para el usuario {}", attachmentId, userId);
+        try {
+            incidentService.findForCurrentUser(attachment.getIncidentId());
+        } catch (IncidentNotFoundException e) {
+            // La misma regla que el detalle; un ciudadano recibe ATTACHMENT_NOT_FOUND, igual que si no existiera
+            // (spec 008, criterio 9)
             throw new AttachmentNotFoundException(attachmentId);
         }
         return new AttachmentContent(

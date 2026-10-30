@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.incidents.domain.Comment;
 import com.urbanpulse.backend.incidents.domain.CommentRepository;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -14,8 +15,8 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Fachada de los comentarios de una incidencia (spec incidents/006, RF13): anadir y listar. Solo el dueno de la
- * incidencia puede usarlos (deuda D-18).
+ * Fachada de los comentarios de una incidencia (spec incidents/006, RF13): anadir y listar. Los usan el dueno y el
+ * personal municipal; quien puede cada cosa lo decide IncidentService (spec 008).
  */
 @Service
 public class CommentService {
@@ -34,16 +35,17 @@ public class CommentService {
     }
 
     /**
-     * Anade un comentario del usuario actual a su incidencia y publica CommentAdded en la misma transaccion. No
-     * cambia el estado de la incidencia.
+     * Anade un comentario del usuario actual (el dueno, o un OPERATOR o TECHNICIAN; spec 008) a la incidencia y
+     * publica CommentAdded con su authorId en la misma transaccion. No cambia el estado de la incidencia.
      *
-     * @throws IncidentNotFoundException si la incidencia no existe o es de otra persona
+     * @throws IncidentNotFoundException si la incidencia no existe o, para un ciudadano, es de otra persona
+     * @throws ForbiddenException si es personal que solo puede verla (ADMIN)
      * @throws IncidentNotAcceptingCommentsException si la incidencia esta en un estado final
      */
     @Transactional
     public CommentResponse add(Long incidentId, AddCommentCommand command) {
 
-        IncidentResponse incident = incidentService.findForCurrentUser(incidentId);
+        IncidentResponse incident = incidentService.findForContribution(incidentId);
         if (incident.status().isFinal()) {
             throw new IncidentNotAcceptingCommentsException(incidentId, incident.status());
         }
@@ -56,8 +58,9 @@ public class CommentService {
     }
 
     /**
-     * Comentarios de una incidencia del usuario actual, del mas reciente al mas antiguo, paginados por cursor
-     * (spec 006). Se pueden listar en cualquier estado. El controlador valida pageSize (1-100).
+     * Comentarios de una incidencia que el usuario actual puede ver (spec 008), de todos los autores, del mas
+     * reciente al mas antiguo, paginados por cursor (spec 006). Se pueden listar en cualquier estado. El controlador
+     * valida pageSize (1-100).
      */
     @Transactional(readOnly = true)
     public CursorPage<CommentResponse> findForIncident(Long incidentId, int pageSize, String pageToken) {

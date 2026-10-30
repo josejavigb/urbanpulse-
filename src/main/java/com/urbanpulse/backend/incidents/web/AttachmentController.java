@@ -4,6 +4,7 @@ import com.urbanpulse.backend.incidents.AttachmentContent;
 import com.urbanpulse.backend.incidents.AttachmentResponse;
 import com.urbanpulse.backend.incidents.AttachmentService;
 import com.urbanpulse.backend.shared.CursorPage;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import java.io.IOException;
@@ -38,6 +39,7 @@ public class AttachmentController {
      * Sube un adjunto a una incidencia (spec incidents/005). El nombre del fichero que envia el cliente no se usa
      * ni se guarda (ADR-0010): el tipo se valida en el servicio.
      */
+    @ApiResponse(responseCode = "201", description = "Created")
     @PostMapping(path = "/incidents/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AttachmentResponse> upload(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
         AttachmentResponse response;
