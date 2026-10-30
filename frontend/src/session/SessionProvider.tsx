@@ -1,0 +1,80 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { ReactNode } from 'react'
+import { ApiError, apiFetch, onUnauthorized } from '../api/client'
+import type { components } from '../api/generated/api'
+import { messageFor } from '../lib/errors'
+import type { UserMessage } from '../lib/errors'
+import { SessionContext } from './context'
+import type { Session, User } from './context'
+import { clearSession, loadSession, saveSession } from './storage'
+
+type TokenResponse = components['schemas']['TokenResponse']
+type State = { status: Session['status']; user: User | null; notice: UserMessage | null }
+
+const EXPIRED = messageFor('UNAUTHENTICATED')
+
+function fetchMe(): Promise<User> {
+  return apiFetch<User>('/api/v1/users/me')
+}
+
+/** Sesión del cliente web (spec frontend/001): entrar, crear cuenta, salir y caducidad del token. */
+export function SessionProvider({ children }: { children: ReactNode }) {
+  const [state, setState] = useState<State>(() => ({
+    status: loadSession() ? 'loading' : 'anonymous', user: null, notice: null,
+  }))
+
+  const expire = useCallback((notice: UserMessage = EXPIRED) => {
+    clearSession()
+    setState({ status: 'anonymous', user: null, notice })
+  }, [])
+
+  // Al arrancar, recupera la sesión guardada si no ha caducado
+  useEffect(() => {
+    if (!loadSession()) return
+    let active = true
+    fetchMe()
+      .then(user => { if (active) setState({ status: 'authenticated', user, notice: null }) })
+      .catch((error: unknown) => {
+        if (!active) return
+        expire(error instanceof ApiError && error.status !== 401 ? messageFor(error.code) : EXPIRED)
+      })
+    return () => { active = false }
+  }, [expire])
+
+  // Un 401 con sesión, en cualquier petición, la da por caducada
+  useEffect(() => onUnauthorized(() => expire()), [expire])
+
+  // Y también cuando llega su hora, aunque no se haga ninguna petición
+  const expiresAt = state.status === 'authenticated' ? loadSession()?.expiresAt : undefined
+  useEffect(() => {
+    if (expiresAt === undefined) return
+    const timer = window.setTimeout(() => expire(), Math.max(0, expiresAt - Date.now()))
+    return () => window.clearTimeout(timer)
+  }, [expiresAt, expire])
+
+  const login = useCallback(async (email: string, password: string) => {
+    const token = await apiFetch<TokenResponse>('/api/v1/auth/login', { method: 'POST', body: { email, password } })
+    saveSession(token.accessToken ?? '', token.expiresInSeconds ?? 0)
+    try {
+      const user = await fetchMe()
+      setState({ status: 'authenticated', user, notice: null })
+      return user
+    } catch (error) {
+      clearSession()
+      throw error
+    }
+  }, [])
+
+  const register = useCallback(async (fullName: string, email: string, password: string) => {
+    await apiFetch('/api/v1/auth/register', { method: 'POST', body: { fullName, email, password } })
+    return login(email, password)
+  }, [login])
+
+  const logout = useCallback(() => {
+    clearSession()
+    setState({ status: 'anonymous', user: null, notice: null })
+  }, [])
+
+  const value = useMemo<Session>(() => ({ ...state, login, register, logout }), [state, login, register, logout])
+  return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>
+}

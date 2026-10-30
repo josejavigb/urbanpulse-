@@ -92,7 +92,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
     - criterio 6: caducidad y 401 → sesión borrada y aviso;
     - parte de los criterios 1 y 2: el token se guarda o no.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 14 ficheros y 69 tests en verde; los de cliente y sesión, estables en 3 ejecuciones seguidas.
 
 ### 4. Rutas y navegación según el rol
 
