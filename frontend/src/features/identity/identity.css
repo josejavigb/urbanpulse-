@@ -10,5 +10,6 @@
 .up-auth__switch a { display: inline-block; min-height: var(--up-tap); line-height: var(--up-tap); }
 
 .up-profile { display: grid; gap: 12px; }
+.up-profile dl { margin: 0; }
 .up-profile dt { color: var(--up-muted); font-size: 13px; }
 .up-profile dd { margin: 0 0 8px; font-weight: 600; overflow-wrap: anywhere; }

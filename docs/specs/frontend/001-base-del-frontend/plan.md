@@ -165,7 +165,15 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
   - abrir el perfil y salir;
   - recargar dentro de la sesión.
 - Capturas en el scratchpad para compararlas con la guía; las mejores se adjuntan al PR. Todo lo que se toca debe medir al menos 48 px (se comprueba con `getBoundingClientRect`).
-- [ ] Hecho
+- [x] Hecho (2026-10-30, backend real con `dev` y `npm run dev`): 26 de 26 comprobaciones en verde, a 360 px y a 1280 px.
+  - Contraseña mala → aviso.
+  - Los 4 roles → su inicio y sus pestañas.
+  - Recargar → sigue dentro.
+  - Perfil y "Salir" → `/login` sin sesión.
+  - Crear cuenta: con un correo repetido sale el error en el campo; con uno nuevo entra y va a `/incidents`.
+  - Todo lo que se toca mide al menos 48 px, y no hay errores de JavaScript.
+
+  Tras comparar las capturas con la guía, se corrigieron tres detalles: el margen de sobra del perfil, el doble margen de "En construcción" y "Mis incidencias", que se partía en dos líneas a 360 px.
 
 ### 8. Revisión y PR
 

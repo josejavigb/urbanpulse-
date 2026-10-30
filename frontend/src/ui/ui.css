@@ -83,4 +83,4 @@ textarea.up-field__control { min-height: 96px; resize: vertical; }
 .up-priority--high { color: var(--up-priority-high); }
 .up-priority--urgent { color: #fff; background: var(--up-priority-urgent); border-color: var(--up-priority-urgent); }
 
-.up-under-construction { display: grid; gap: 8px; margin: 16px; text-align: center; }
+.up-under-construction { display: grid; gap: 8px; text-align: center; }
