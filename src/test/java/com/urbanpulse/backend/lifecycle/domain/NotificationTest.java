@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.lifecycle.domain;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -8,6 +10,7 @@ import java.time.Instant;
 import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class NotificationTest {
 
@@ -57,6 +60,82 @@ class NotificationTest {
     }
 
     @Test
+    void create_startsWithoutEmailDelivery() {
+        // when (spec lifecycle/005, decision 3): sin correo pedido, email_status es nulo
+        Notification notification = notification();
+
+        // then
+        assertThat(notification.getEmailStatus()).isNull();
+    }
+
+    @Test
+    void requestEmail_setsPending() {
+        // given
+        Notification notification = notification();
+
+        // when
+        notification.requestEmail();
+
+        // then
+        assertThat(notification.getEmailStatus()).isEqualTo(EmailStatus.PENDING);
+    }
+
+    @Test
+    void markEmailSent_fromPending_setsSent() {
+        // given
+        Notification notification = notification();
+        notification.requestEmail();
+
+        // when
+        notification.markEmailSent();
+
+        // then
+        assertThat(notification.getEmailStatus()).isEqualTo(EmailStatus.SENT);
+    }
+
+    @Test
+    void markEmailFailed_fromPending_setsFailed() {
+        // given
+        Notification notification = notification();
+        notification.requestEmail();
+
+        // when
+        notification.markEmailFailed();
+
+        // then
+        assertThat(notification.getEmailStatus()).isEqualTo(EmailStatus.FAILED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EmailStatus.class, names = {"SENT", "FAILED"})
+    void markEmailSentOrFailed_outsidePending_throwsAndKeepsTheStatus(EmailStatus status) {
+        // given (decision 4): un solo intento, la entrega no cambia una vez decidida
+        Notification notification = notification();
+        notification.requestEmail();
+        if (status == EmailStatus.SENT) {
+            notification.markEmailSent();
+        } else {
+            notification.markEmailFailed();
+        }
+
+        // when / then
+        assertThatThrownBy(notification::markEmailSent).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(notification::markEmailFailed).isInstanceOf(IllegalStateException.class);
+        assertThat(notification.getEmailStatus()).isEqualTo(status);
+    }
+
+    @Test
+    void markEmailSentOrFailed_withoutEmailRequested_throws() {
+        // given
+        Notification notification = notification();
+
+        // when / then
+        assertThatThrownBy(notification::markEmailSent).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(notification::markEmailFailed).isInstanceOf(IllegalStateException.class);
+        assertThat(notification.getEmailStatus()).isNull();
+    }
+
+    @Test
     void publicMethods_inspectedByReflection_includeNoSetters() {
         // solo se crea con create y solo cambia con markRead
         // when
@@ -67,5 +146,9 @@ class NotificationTest {
 
         // then
         assertThat(publicMethodNames).noneMatch(name -> name.startsWith("set"));
+    }
+
+    private static Notification notification() {
+        return Notification.create(8L, 42L, "Mensaje", "CommentAdded:9", Instant.parse("2026-10-29T10:00:00Z"));
     }
 }
