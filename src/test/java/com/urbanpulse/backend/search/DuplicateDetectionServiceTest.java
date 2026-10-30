@@ -1,0 +1,116 @@
+package com.urbanpulse.backend.search;
+
+import com.urbanpulse.backend.incidents.IncidentCreated;
+import com.urbanpulse.backend.incidents.IncidentProximityCandidate;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.search.domain.DuplicateCandidate;
+import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyDouble;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class DuplicateDetectionServiceTest {
+
+    @Mock
+    private IncidentService incidentService;
+
+    @Mock
+    private DuplicateCandidateRepository repository;
+
+    @InjectMocks
+    private DuplicateDetectionService service;
+
+    private static final Instant NOW = Instant.parse("2026-10-30T10:00:00Z");
+
+    @Test
+    void processIncidentCreated_createsCandidateForNearbyOpenIncident() {
+        // given
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW);
+        IncidentProximityCandidate nearby = new IncidentProximityCandidate(
+                10L, 36.71987, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(nearby));
+        when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(10L, 42L)).thenReturn(false);
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then
+        ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
+        verify(repository).save(captor.capture());
+        DuplicateCandidate saved = captor.getValue();
+        assertThat(saved.getOriginalIncidentId()).isEqualTo(10L);
+        assertThat(saved.getDuplicateIncidentId()).isEqualTo(42L);
+        assertThat(saved.getScore()).isGreaterThan(0.8);
+        verify(incidentService).findOpenWithinDistance(
+                36.7196, -4.4214, 100.0, NOW.minus(30, ChronoUnit.DAYS), 42L);
+    }
+
+    @Test
+    void processIncidentCreated_scoreIs1_forSamePoint() {
+        // given: incidencia en exactamente el mismo punto
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW);
+        IncidentProximityCandidate samePoint = new IncidentProximityCandidate(
+                10L, 36.7196, -4.4214, NOW.minusSeconds(60), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(samePoint));
+        when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(any(), any())).thenReturn(false);
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then
+        ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getScore()).isEqualTo(1.0);
+    }
+
+    @Test
+    void processIncidentCreated_skipsIfAlreadyExists_idempotent() {
+        // given: el par ya existe en la base de datos
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW);
+        IncidentProximityCandidate nearby = new IncidentProximityCandidate(
+                10L, 36.7197, -4.4215, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(nearby));
+        when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(10L, 42L)).thenReturn(true);
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then: no se guarda nada (idempotencia)
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void processIncidentCreated_noNearbyIncidents_savesNothing() {
+        // given
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of());
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then
+        verify(repository, never()).save(any());
+        verify(repository, never()).existsByOriginalIncidentIdAndDuplicateIncidentId(anyLong(), anyLong());
+    }
+}

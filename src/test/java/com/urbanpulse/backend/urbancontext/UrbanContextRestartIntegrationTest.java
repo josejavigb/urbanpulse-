@@ -53,7 +53,11 @@ class UrbanContextRestartIntegrationTest {
                 service.enrich(event);
                 assertThat(service.findByIncidentId(incidentId)).isEqualTo(recovered);
                 assertThat(restarted.getBean(ExternalObservationRepository.class).findByIncidentId(incidentId)).hasSize(3);
-                assertThat(jdbc.queryForObject("SELECT count(*) FROM event_publication WHERE completion_date IS NOT NULL", Long.class))
+                assertThat(jdbc.queryForObject("""
+                        SELECT count(*) FROM event_publication
+                        WHERE completion_date IS NOT NULL
+                          AND lower(listener_id) LIKE '%urbancontextlistener%'
+                        """, Long.class))
                         .isEqualTo(1);
             }
         }
