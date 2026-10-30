@@ -1,6 +1,57 @@
 {
   "components": {
     "schemas": {
+      "AssignRequest": {
+        "properties": {
+          "departmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reason": {
+            "maxLength": 2000,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "departmentId",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "AssignmentResponse": {
+        "properties": {
+          "assignedBy": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "departmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "endedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "incidentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "technicianId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "AttachmentResponse": {
         "properties": {
           "contentType": {
@@ -147,6 +198,20 @@
         "required": [
           "name"
         ],
+        "type": "object"
+      },
+      "CursorPageAssignmentResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AssignmentResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "CursorPageAttachmentResponse": {
@@ -1272,6 +1337,57 @@
         ]
       }
     },
+    "/api/v1/incidents/{id}/assignments": {
+      "get": {
+        "operationId": "history_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageAssignmentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "assignment-controller"
+        ]
+      }
+    },
     "/api/v1/incidents/{id}/attachments": {
       "get": {
         "operationId": "list_1",
@@ -1508,6 +1624,47 @@
         },
         "tags": [
           "incident-lifecycle-controller"
+        ]
+      }
+    },
+    "/api/v1/incidents/{id}:assign": {
+      "post": {
+        "operationId": "assign",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "assignment-controller"
         ]
       }
     },
