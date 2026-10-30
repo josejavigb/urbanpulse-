@@ -25,7 +25,7 @@ RF12: una incidencia resuelta se cierra sola si nadie la reabre en N días, y el
 4. **Una transacción por incidencia:** la tarea `AutoCloseTask` no es transaccional y llama al servicio a través del proxy de Spring, una vez por candidata. El evento y la auditoría se publican dentro de esa transacción.
 5. **Errores:** un 409 (`INVALID_STATUS_TRANSITION` o `INCIDENT_LOCKED`) se registra y se ignora; cualquier otro fallo se registra con el id de la incidencia, y la tarea sigue con las demás.
 6. **Selección** con una consulta de `StatusChangeRepository` que devuelve solo los ids: último `StatusChange` hacia `RESOLVED` y anterior a `ahora − N días`. Sin índice nuevo: el `not exists` usa el que ya existe.
-7. **Configuración propia** `lifecycle.config.LifecycleConfiguration`: `@EnableScheduling`, `@EnableAsync` y un `Clock` `lifecycleClock`, sin depender de `urbancontext`.
+7. **Configuración propia** `lifecycle.config.LifecycleConfiguration`: `@EnableScheduling`, `@EnableAsync` y un `Clock` `lifecycleClock`, sin depender de `urbancontext`. El bean lleva `defaultCandidate = false` y solo se inyecta con `@Qualifier("lifecycleClock")`: el registro de publicaciones de Spring Modulith pide un `Clock` sin calificador, y con dos candidatos la aplicación no arrancaba. Así sigue recibiendo `urbanContextClock`, como antes.
 8. **Propiedades:** `urbanpulse.lifecycle.auto-close-days` (`URBANPULSE_AUTO_CLOSE_DAYS`, 7) y `urbanpulse.lifecycle.auto-close-cron` (`URBANPULSE_AUTO_CLOSE_CRON`, `0 0 3 * * *`; `-` la desactiva).
 9. **`DatabaseMigrationTest`:** el test de columnas obligatorias de `status_changes` deja de incluir `actor_id`, porque la spec lo cambia a propósito.
 
@@ -35,9 +35,9 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
 
 ### 0. Preparación
 - Rama `feature/lifecycle-auto-close` desde `feature/lifecycle-assignment` (#119).
-- `./mvnw -B verify` como línea base: anotar el número de tests.
+- `./mvnw -B verify` como línea base: 1136 tests, en verde.
 - Este plan y la spec en `estado: aprobada`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Migración y entidad (primero el test)
 - **Tests:**
@@ -45,7 +45,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
   - `DatabaseMigrationTest`: `statusChanges_afterMigrations_haveOnlyReasonAndActorNullable` (adapta el existente).
 - **Ficheros:** `db/migration/V202610301600__lifecycle_allow_system_actor.sql` y `lifecycle/domain/StatusChange.java` (`actorId` sin `nullable = false`).
 - **Verificar:** `./mvnw -Dtest='StatusChangeTest,DatabaseMigrationTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Servicio y selección (primero el test)
 - **Tests:**
@@ -61,7 +61,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
   - `lifecycle/notification/NotificationListenerTest`: un `IncidentStatusChanged` con actor nulo avisa al dueño.
 - **Ficheros:** `lifecycle/StatusChangeService.java`, `lifecycle/domain/StatusChangeRepository.java`, y el javadoc de `lifecycle/IncidentStatusChanged.java` y `lifecycle/StatusChangeResponse.java`.
 - **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,StatusChangeRepositoryIntegrationTest,NotificationListenerTest,StatusChangeIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Configuración y tarea programada (primero el test)
 - **Test:** `lifecycle/autoclose/AutoCloseTaskTest` (Mockito, `Clock` fijo):
@@ -73,10 +73,10 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
   - un plazo negativo se rechaza al crear la tarea.
 - **Ficheros:** `lifecycle/config/LifecycleConfiguration.java`, `lifecycle/autoclose/AutoCloseTask.java` y `application.yml`.
 - **Verificar:** `./mvnw -Dtest='AutoCloseTaskTest,ModularityTests,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Integración de punta a punta
-- **Tests** (Testcontainers; la fecha de resolución se fija con un `UPDATE` de `status_changes.created_at`):
+- **Tests** (Testcontainers; la incidencia se pone en `RESOLVED` con un `UPDATE` y su `StatusChange` `IN_PROGRESS → RESOLVED` se inserta con la fecha de hace N días; el cron se desactiva en los tests con `urbanpulse.lifecycle.auto-close-cron=-`, porque la tarea la llaman ellos):
   - `lifecycle/autoclose/AutoCloseIntegrationTest`:
     - criterio 1: resuelta hace 8 días → `CLOSED`, `StatusChange` `RESOLVED → CLOSED` con `actor_id` nulo y `IncidentStatusChanged` con actor nulo;
     - criterio 2: resuelta hace 6 días → no cambia;
@@ -92,7 +92,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
   - `lifecycle/autoclose/AutoCloseDeadlinePropertyIntegrationTest` (`auto-close-days=2`), criterio 10: resuelta hace 3 días → se cierra; hace 1 día → no.
   - Que el resto del ciclo de vida no cambia lo demuestran `StatusChangeServiceTest`, `StatusChangeIntegrationTest` e `IncidentLifecycleControllerTest`, sin tocarlos.
 - **Verificar:** `./mvnw -Dtest='AutoCloseIntegrationTest,AutoCloseDeadlinePropertyIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Documentación de cierre
 - `docs/specs/lifecycle/deuda-tecnica.md`: D-L15 y D-L16.
@@ -101,14 +101,14 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
 - `CHANGELOG.md` (`Added`).
 - La spec pasa a `estado: implementada` y este plan queda con los pasos marcados.
 - **Verificar:** `./mvnw -B verify`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (resumen y línea base), con `ModularityTests` y `OpenApiContractTest`.
-- [ ] `docs/api/openapi.json` sin cambios (si `OpenApiContractTest` dijera otra cosa, se regenera).
-- [ ] Subagente `spec-verifier` con la ruta de la spec.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: 1167 tests, 0 fallos (línea base 1136), con `ModularityTests` y `OpenApiContractTest` en verde.
+- [x] `docs/api/openapi.json` sin cambios (si `OpenApiContractTest` dijera otra cosa, se regenera).
+- [x] Subagente `spec-verifier` con la ruta de la spec: listo; se desactiva el cron en los tests para que no corra a la vez que ellos.
+- [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
@@ -123,7 +123,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
 | 9 | Dos ejecuciones → un solo cierre | `AutoCloseIntegrationTest` |
 | 10 | La propiedad cambia el plazo | `AutoCloseTaskTest`, `AutoCloseDeadlinePropertyIntegrationTest` |
 
-- [ ] `workspace.dsl`: `lifecycle` ya está; no aplica.
+- [x] `workspace.dsl`: `lifecycle` ya está; no aplica.
 
 ## ¿Qué haría fallar esto?
 

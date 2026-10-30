@@ -48,7 +48,7 @@ import org.springframework.test.web.servlet.MvcResult;
 /**
  * Cierre automatico por plazo de punta a punta contra PostgreSQL real (spec lifecycle/006): tarea, servicio, base de
  * datos, evento, aviso y auditoria. La tarea se llama directamente, sin esperar al cron (decision 9); la resolucion se
- * fecha en el pasado con un UPDATE de status_changes. Otros tests dejan candidatas en la misma base de datos, asi que
+ * fecha en el pasado insertando su StatusChange. Otros tests dejan candidatas en la misma base de datos, asi que
  * cada test comprueba solo sus incidencias. El aviso y la auditoria se guardan en otro hilo despues del commit: se
  * esperan con Awaitility.
  */

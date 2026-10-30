@@ -88,6 +88,8 @@ La configuración se lee de variables de entorno; `application.yml` define valor
 | `SERVER_PORT` | `8080` | Puerto HTTP del backend |
 | `JWT_SECRET` | **ninguno: obligatorio** | Secreto de firma de los tokens de acceso, de al menos 32 bytes. Sin él el backend no arranca. Los tests usan su propio valor de prueba, así que el CI no lo necesita |
 | `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos (se crea al arrancar). Sin volumen hasta que se dockerice el backend (deuda D-13) |
+| `URBANPULSE_AUTO_CLOSE_DAYS` | `7` | Días que una incidencia sigue en `RESOLVED` sin reabrir antes de que la tarea la cierre (spec `lifecycle/006`) |
+| `URBANPULSE_AUTO_CLOSE_CRON` | `0 0 3 * * *` | Cuándo corre la tarea de cierre automático: cron de Spring (segundo, minuto, hora, día, mes, día de la semana) en la zona horaria del servidor; `-` la desactiva |
 
 Docker Compose lee automáticamente un `.env` en la raíz; para el backend, exporta las variables en tu shell o configúralas en el IDE.
 
