@@ -32,9 +32,9 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
 
 ### 0. Preparación
 - Rama `feature/lifecycle-email-notifications` desde `develop`.
-- `./mvnw -B verify` como línea base: anotar el número de tests.
+- `./mvnw -B verify` como línea base: 1272 tests, en verde.
 - Este plan y la spec en `estado: aprobada`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Migraciones y entidades (primero el test)
 - **Tests:**
@@ -46,7 +46,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
   - `lifecycle/domain/NotificationRepositoryIntegrationTest`: `insertIfAbsent` guarda `email_status` (nulo o `PENDING`); `findByEventKeyAndRecipientId`.
 - **Ficheros:** `db/migration/V202610301700__lifecycle_create_notification_preferences.sql`, `db/migration/V202610301710__lifecycle_add_notification_email_status.sql`, `lifecycle/domain/NotificationPreference.java`, `lifecycle/domain/NotificationPreferenceRepository.java`, `lifecycle/domain/EmailStatus.java`, `lifecycle/domain/Notification.java` y `lifecycle/domain/NotificationRepository.java`.
 - **Verificar:** `./mvnw -Dtest='NotificationTest,DatabaseMigrationTest,NotificationPreferenceRepositoryIntegrationTest,NotificationRepositoryIntegrationTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Preferencia y endpoints (primero el test)
 - **Tests:**
@@ -55,7 +55,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
   - `lifecycle/web/NotificationPreferenceControllerAuthenticationTest` (`CurrentUserService` real): `GET` y `PUT` sin token → 401 `UNAUTHENTICATED`, y el `PUT` no guarda nada.
 - **Ficheros:** `lifecycle/NotificationPreferenceService.java`, `lifecycle/NotificationPreferenceResponse.java`, `lifecycle/web/NotificationPreferenceController.java` y `lifecycle/web/NotificationPreferenceRequest.java`.
 - **Verificar:** `./mvnw -Dtest='NotificationPreferenceServiceTest,NotificationPreferenceControllerTest,NotificationPreferenceControllerAuthenticationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Listener de la spec 003 y evento `NotificationCreated` (primero el test)
 - **Test:** `lifecycle/notification/NotificationListenerTest`:
@@ -65,7 +65,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
   - vale también para el aviso al operador (comentario del dueño).
 - **Ficheros:** `lifecycle/notification/NotificationCreated.java` y `lifecycle/notification/NotificationListener.java`.
 - **Verificar:** `./mvnw -Dtest='NotificationListenerTest,NotificationListenerIntegrationTest,NotificationIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Envío y configuración (primero el test)
 - **Test:** `lifecycle/notification/EmailNotificationListenerTest` (Mockito, `OutputCaptureExtension`):
@@ -77,7 +77,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
   - los logs llevan el id y nunca la dirección.
 - **Ficheros:** `pom.xml` (`spring-boot-starter-mail`), `lifecycle/notification/EmailNotificationListener.java`, `application.yml` (`urbanpulse.mail.from` y los tiempos de espera del SMTP), `application-dev.yml` (Mailpit) y `docker-compose.yml` (Mailpit).
 - **Verificar:** `./mvnw -Dtest='EmailNotificationListenerTest,ModularityTests,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Integración de punta a punta
 - **Test:** `lifecycle/EmailNotificationIntegrationTest` (Testcontainers, `@MockitoBean` de `JavaMailSender`, `UserDirectory` y `CurrentUserService`, Awaitility):
@@ -89,12 +89,12 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
   - criterio 6: con una notificación en `FAILED`, otro evento de la misma incidencia y un `NotificationCreated` repetido de esa notificación (lo que reenvía el registro al arrancar) no la vuelven a intentar: un solo envío para ella y sigue en `FAILED`.
 - Criterio 7: `ModularityTests`.
 - **Verificar:** `./mvnw -Dtest='EmailNotificationIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Instantánea OpenAPI
 - `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`. Solo deben aparecer `GET` y `PUT /api/v1/notification-preferences` y los esquemas `NotificationPreferenceRequest` y `NotificationPreferenceResponse`.
 - **Verificar:** `./mvnw -Dtest=OpenApiContractTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Documentación de cierre
 - `docs/specs/lifecycle/deuda-tecnica.md`: D-L12 y D-L13.
@@ -103,14 +103,14 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
 - `CHANGELOG.md` (`Added`).
 - La spec pasa a `estado: implementada` y este plan queda con los pasos marcados.
 - **Verificar:** `./mvnw -B verify`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (resumen y línea base), con `ModularityTests` y `OpenApiContractTest`.
-- [ ] Subagente `spec-verifier` con la ruta de la spec.
-- [ ] Prueba de humo con Mailpit (tabla en la PR).
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: 1323 tests, 0 fallos (línea base 1272), con `ModularityTests` y `OpenApiContractTest`.
+- [x] Subagente `spec-verifier` con la ruta de la spec: listo; solo pidió reordenar la tabla de variables de `docs/deployment.md`.
+- [x] Prueba de humo con Mailpit: 9 de 9 (tabla en la PR). El cuerpo del correo coincide con el `message` de `GET /api/v1/notifications`.
+- [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
@@ -122,8 +122,8 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
 | 6 | `FAILED` no se reintenta (otro evento o reinicio) | `EmailNotificationListenerTest`, `EmailNotificationIntegrationTest` |
 | 7 | `lifecycle` solo usa la raíz de `identity` | `ModularityTests` |
 
-- [ ] `docs/api/openapi.json` regenerado (paso 6).
-- [ ] `workspace.dsl`: ya lo actualizó la #122; no aplica.
+- [x] `docs/api/openapi.json` regenerado (paso 6): solo añade `GET`/`PUT /api/v1/notification-preferences` y sus dos esquemas. Los métodos del controlador se llaman `getMyPreference` y `updateMyPreference` para no quitarle el `operationId` `findMine` a `GET /api/v1/incidents`.
+- [x] `workspace.dsl`: ya lo actualizó la #122; no aplica.
 
 ## ¿Qué haría fallar esto?
 

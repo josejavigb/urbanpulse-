@@ -15,7 +15,7 @@ Hoy UrbanPulse **solo se ejecuta en local**: la base de datos PostgreSQL 16 en D
 ## Arranque en local
 
 1. (Opcional) Copia `.env.example` a `.env` para cambiar la configuración. Sin él se usan los valores por defecto de desarrollo.
-2. Levanta la base de datos:
+2. Levanta la base de datos y Mailpit, el servidor de correo de pruebas:
 
    ```bash
    docker compose up -d
@@ -37,7 +37,17 @@ Hoy UrbanPulse **solo se ejecuta en local**: la base de datos PostgreSQL 16 en D
 
 5. Swagger UI: http://localhost:8080/swagger-ui.html
 
-Para parar la base de datos: `docker compose down` (añade `-v` para borrar también los datos).
+Para parar la base de datos y Mailpit: `docker compose down` (añade `-v` para borrar también los datos).
+
+### Correo en local (Mailpit)
+
+Las notificaciones también se envían por correo a quien lo activa (ADR-0013, spec `lifecycle/005`). En local, el correo va a **Mailpit**, que levanta `docker compose up -d`. Mailpit no envía nada real: recibe el SMTP y lo muestra.
+
+- SMTP: `localhost:1025`. El perfil `dev` ya apunta ahí (`application-dev.yml`).
+- Interfaz web: http://localhost:8025, y su API en http://localhost:8025/api/v1/messages.
+- Cada usuario activa el correo con `PUT /api/v1/notification-preferences` y `{"emailEnabled": true}`; está desactivado por defecto.
+- Sin `SPRING_MAIL_HOST` (y fuera del perfil `dev`) no se envía nada: la entrega de esas notificaciones queda en `FAILED` y la aplicación arranca igual.
+- El SMTP tiene tiempos de espera de 5 s para conectar, leer y escribir (`spring.mail.properties.mail.smtp.connectiontimeout`, `timeout` y `writetimeout` en `application.yml`). Sin ellos, un servidor que no responde dejaría colgado el hilo del listener con su transacción abierta; con ellos, el envío falla y la entrega queda en `FAILED`.
 
 ### Usuarios de ejemplo e inicio de sesión (perfil `dev`)
 
@@ -90,6 +100,11 @@ La configuración se lee de variables de entorno; `application.yml` define valor
 | `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos (se crea al arrancar). Sin volumen hasta que se dockerice el backend (deuda D-13) |
 | `URBANPULSE_AUTO_CLOSE_DAYS` | `7` | Días que una incidencia sigue en `RESOLVED` sin reabrir antes de que la tarea la cierre (spec `lifecycle/006`) |
 | `URBANPULSE_AUTO_CLOSE_CRON` | `0 0 3 * * *` | Cuándo corre la tarea de cierre automático: cron de Spring (segundo, minuto, hora, día, mes, día de la semana) en la zona horaria del servidor; `-` la desactiva |
+| `SPRING_MAIL_HOST` | ninguno (en `dev`, `localhost`) | Servidor SMTP del correo de las notificaciones (ADR-0013). Sin él no se envía nada |
+| `SPRING_MAIL_PORT` | `25` de Spring (en `dev`, `1025`) | Puerto del servidor SMTP |
+| `SPRING_MAIL_USERNAME` | vacío | Usuario del SMTP. Es un secreto: solo en variables de entorno |
+| `SPRING_MAIL_PASSWORD` | vacío | Contraseña del SMTP. Es un secreto: solo en variables de entorno, nunca en el repositorio ni en los logs |
+| `URBANPULSE_MAIL_FROM` | `no-reply@urbanpulse.dev` | Remitente de los correos de las notificaciones |
 
 Docker Compose lee automáticamente un `.env` en la raíz; para el backend, exporta las variables en tu shell o configúralas en el IDE.
 
