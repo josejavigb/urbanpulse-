@@ -31,8 +31,6 @@
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-webmvc\\4.0.5\\spring-boot-starter-webmvc-4.0.5.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-jackson\\4.0.5\\spring-boot-starter-jackson-4.0.5.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-jackson\\4.0.5\\spring-boot-jackson-4.0.5.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\tools\\jackson\\core\\jackson-databind\\3.1.0\\jackson-databind-3.1.0.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\tools\\jackson\\core\\jackson-core\\3.1.0\\jackson-core-3.1.0.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-http-converter\\4.0.5\\spring-boot-http-converter-4.0.5.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot\\4.0.5\\spring-boot-4.0.5.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\spring-web\\7.0.6\\spring-web-7.0.6.jar",
@@ -78,27 +76,31 @@
             "C:\\Users\\Javi H\\.m2\\repository\\io\\micrometer\\micrometer-observation\\1.16.4\\micrometer-observation-1.16.4.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\io\\micrometer\\micrometer-commons\\1.16.4\\micrometer-commons-1.16.4.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\spring-tx\\7.0.6\\spring-tx-7.0.6.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-starter-jdbc\\2.0.9\\spring-modulith-starter-jdbc-2.0.9.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\org\\slf4j\\slf4j-api\\2.0.17\\slf4j-api-2.0.17.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\tools\\jackson\\core\\jackson-databind\\3.1.0\\jackson-databind-3.1.0.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\tools\\jackson\\core\\jackson-core\\3.1.0\\jackson-core-3.1.0.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-validation\\4.0.5\\spring-boot-starter-validation-4.0.5.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-validation\\4.0.5\\spring-boot-validation-4.0.5.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\hibernate\\validator\\hibernate-validator\\9.0.1.Final\\hibernate-validator-9.0.1.Final.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\jakarta\\validation\\jakarta.validation-api\\3.1.1\\jakarta.validation-api-3.1.1.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\jboss\\logging\\jboss-logging\\3.6.3.Final\\jboss-logging-3.6.3.Final.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\classmate\\1.7.3\\classmate-1.7.3.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-ui\\2.6.0\\springdoc-openapi-starter-webmvc-ui-2.6.0.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-api\\2.6.0\\springdoc-openapi-starter-webmvc-api-2.6.0.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-common\\2.6.0\\springdoc-openapi-starter-common-2.6.0.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-core-jakarta\\2.2.22\\swagger-core-jakarta-2.2.22.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-annotations-jakarta\\2.2.22\\swagger-annotations-jakarta-2.2.22.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-models-jakarta\\2.2.22\\swagger-models-jakarta-2.2.22.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-ui\\3.0.3\\springdoc-openapi-starter-webmvc-ui-3.0.3.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-api\\3.0.3\\springdoc-openapi-starter-webmvc-api-3.0.3.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-common\\3.0.3\\springdoc-openapi-starter-common-3.0.3.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-core-jakarta\\2.2.47\\swagger-core-jakarta-2.2.47.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-annotations-jakarta\\2.2.47\\swagger-annotations-jakarta-2.2.47.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-models-jakarta\\2.2.47\\swagger-models-jakarta-2.2.47.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\dataformat\\jackson-dataformat-yaml\\2.21.2\\jackson-dataformat-yaml-2.21.2.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\datatype\\jackson-datatype-jsr310\\2.21.2\\jackson-datatype-jsr310-2.21.2.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\swagger-ui\\5.17.14\\swagger-ui-5.17.14.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\swagger-ui\\5.32.2\\swagger-ui-5.32.2.jar",
+            "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\webjars-locator-lite\\1.1.3\\webjars-locator-lite-1.1.3.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\security\\spring-security-crypto\\7.0.4\\spring-security-crypto-7.0.4.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\io\\jsonwebtoken\\jjwt-api\\0.12.6\\jjwt-api-0.12.6.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\core\\jackson-databind\\2.21.2\\jackson-databind-2.21.2.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\core\\jackson-annotations\\2.21\\jackson-annotations-2.21.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\core\\jackson-core\\2.21.2\\jackson-core-2.21.2.jar",
-            "C:\\Users\\Javi H\\.m2\\repository\\org\\slf4j\\slf4j-api\\2.0.17\\slf4j-api-2.0.17.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\jakarta\\xml\\bind\\jakarta.xml.bind-api\\4.0.4\\jakarta.xml.bind-api-4.0.4.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\jakarta\\activation\\jakarta.activation-api\\2.1.4\\jakarta.activation-api-2.1.4.jar",
             "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\spring-core\\7.0.6\\spring-core-7.0.6.jar",
@@ -110,6 +112,7 @@
         "out": "C:\\Users\\Javi H\\Documents\\4º Uni\\nubes\\Trabajo\\urbanpulse-\\target",
         "classesDir": "C:\\Users\\Javi H\\Documents\\4º Uni\\nubes\\Trabajo\\urbanpulse-\\target\\classes",
         "resources": [
+            "C:\\Users\\Javi H\\Documents\\4º Uni\\nubes\\Trabajo\\urbanpulse-\\src\\main\\resources\\application-dev.yml",
             "C:\\Users\\Javi H\\Documents\\4º Uni\\nubes\\Trabajo\\urbanpulse-\\src\\main\\resources\\application.yml"
         ],
         "java": {
@@ -213,8 +216,6 @@
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-webmvc\\4.0.5\\spring-boot-starter-webmvc-4.0.5.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-jackson\\4.0.5\\spring-boot-starter-jackson-4.0.5.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-jackson\\4.0.5\\spring-boot-jackson-4.0.5.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\tools\\jackson\\core\\jackson-databind\\3.1.0\\jackson-databind-3.1.0.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\tools\\jackson\\core\\jackson-core\\3.1.0\\jackson-core-3.1.0.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-http-converter\\4.0.5\\spring-boot-http-converter-4.0.5.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot\\4.0.5\\spring-boot-4.0.5.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\spring-web\\7.0.6\\spring-web-7.0.6.jar",
@@ -260,27 +261,31 @@
                 "C:\\Users\\Javi H\\.m2\\repository\\io\\micrometer\\micrometer-observation\\1.16.4\\micrometer-observation-1.16.4.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\io\\micrometer\\micrometer-commons\\1.16.4\\micrometer-commons-1.16.4.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\spring-tx\\7.0.6\\spring-tx-7.0.6.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-starter-jdbc\\2.0.9\\spring-modulith-starter-jdbc-2.0.9.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\slf4j\\slf4j-api\\2.0.17\\slf4j-api-2.0.17.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\tools\\jackson\\core\\jackson-databind\\3.1.0\\jackson-databind-3.1.0.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\tools\\jackson\\core\\jackson-core\\3.1.0\\jackson-core-3.1.0.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-validation\\4.0.5\\spring-boot-starter-validation-4.0.5.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-validation\\4.0.5\\spring-boot-validation-4.0.5.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\hibernate\\validator\\hibernate-validator\\9.0.1.Final\\hibernate-validator-9.0.1.Final.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\jakarta\\validation\\jakarta.validation-api\\3.1.1\\jakarta.validation-api-3.1.1.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\jboss\\logging\\jboss-logging\\3.6.3.Final\\jboss-logging-3.6.3.Final.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\classmate\\1.7.3\\classmate-1.7.3.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-ui\\2.6.0\\springdoc-openapi-starter-webmvc-ui-2.6.0.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-api\\2.6.0\\springdoc-openapi-starter-webmvc-api-2.6.0.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-common\\2.6.0\\springdoc-openapi-starter-common-2.6.0.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-core-jakarta\\2.2.22\\swagger-core-jakarta-2.2.22.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-annotations-jakarta\\2.2.22\\swagger-annotations-jakarta-2.2.22.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-models-jakarta\\2.2.22\\swagger-models-jakarta-2.2.22.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-ui\\3.0.3\\springdoc-openapi-starter-webmvc-ui-3.0.3.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-api\\3.0.3\\springdoc-openapi-starter-webmvc-api-3.0.3.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-common\\3.0.3\\springdoc-openapi-starter-common-3.0.3.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-core-jakarta\\2.2.47\\swagger-core-jakarta-2.2.47.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-annotations-jakarta\\2.2.47\\swagger-annotations-jakarta-2.2.47.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-models-jakarta\\2.2.47\\swagger-models-jakarta-2.2.47.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\dataformat\\jackson-dataformat-yaml\\2.21.2\\jackson-dataformat-yaml-2.21.2.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\datatype\\jackson-datatype-jsr310\\2.21.2\\jackson-datatype-jsr310-2.21.2.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\swagger-ui\\5.17.14\\swagger-ui-5.17.14.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\swagger-ui\\5.32.2\\swagger-ui-5.32.2.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\webjars-locator-lite\\1.1.3\\webjars-locator-lite-1.1.3.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\security\\spring-security-crypto\\7.0.4\\spring-security-crypto-7.0.4.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\io\\jsonwebtoken\\jjwt-api\\0.12.6\\jjwt-api-0.12.6.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\core\\jackson-databind\\2.21.2\\jackson-databind-2.21.2.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\core\\jackson-annotations\\2.21\\jackson-annotations-2.21.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\com\\fasterxml\\jackson\\core\\jackson-core\\2.21.2\\jackson-core-2.21.2.jar",
-                "C:\\Users\\Javi H\\.m2\\repository\\org\\slf4j\\slf4j-api\\2.0.17\\slf4j-api-2.0.17.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\jakarta\\xml\\bind\\jakarta.xml.bind-api\\4.0.4\\jakarta.xml.bind-api-4.0.4.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\jakarta\\activation\\jakarta.activation-api\\2.1.4\\jakarta.activation-api-2.1.4.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\spring-core\\7.0.6\\spring-core-7.0.6.jar",
@@ -300,6 +305,10 @@
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\flywaydb\\flyway-database-postgresql\\11.14.1\\flyway-database-postgresql-11.14.1.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-core\\2.0.9\\spring-modulith-core-2.0.9.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\com\\tngtech\\archunit\\archunit\\1.4.2\\archunit-1.4.2.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-core\\2.0.9\\spring-modulith-events-core-2.0.9.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\slf4j\\jcl-over-slf4j\\2.0.17\\jcl-over-slf4j-2.0.17.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-jackson\\2.0.9\\spring-modulith-events-jackson-2.0.9.jar",
+                "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-jdbc\\2.0.9\\spring-modulith-events-jdbc-2.0.9.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\io\\jsonwebtoken\\jjwt-impl\\0.12.6\\jjwt-impl-0.12.6.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\io\\jsonwebtoken\\jjwt-jackson\\0.12.6\\jjwt-jackson-0.12.6.jar",
                 "C:\\Users\\Javi H\\.m2\\repository\\net\\bytebuddy\\byte-buddy\\1.17.8\\byte-buddy-1.17.8.jar"
@@ -307,17 +316,6 @@
         },
         "resolution": {
             "modules": [
-                {
-                    "organization": "org.webjars",
-                    "name": "swagger-ui",
-                    "version": "5.17.14",
-                    "artifacts": [
-                        {
-                            "name": "swagger-ui",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\swagger-ui\\5.17.14\\swagger-ui-5.17.14.jar"
-                        }
-                    ]
-                },
                 {
                     "organization": "org.xmlunit",
                     "name": "xmlunit-core",
@@ -479,6 +477,22 @@
                     ]
                 },
                 {
+                    "organization": "org.springframework.modulith",
+                    "name": "spring-modulith-events-core",
+                    "version": "2.0.9",
+                    "artifacts": [
+                        {
+                            "name": "spring-modulith-events-core",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-core\\2.0.9\\spring-modulith-events-core-2.0.9.jar"
+                        },
+                        {
+                            "name": "spring-modulith-events-core",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-core\\2.0.9\\spring-modulith-events-core-2.0.9-sources.jar"
+                        }
+                    ]
+                },
+                {
                     "organization": "com.fasterxml.jackson.core",
                     "name": "jackson-annotations",
                     "version": "2.21",
@@ -587,6 +601,22 @@
                             "name": "spring-modulith-docs",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-docs\\2.0.9\\spring-modulith-docs-2.0.9-sources.jar"
+                        }
+                    ]
+                },
+                {
+                    "organization": "io.swagger.core.v3",
+                    "name": "swagger-annotations-jakarta",
+                    "version": "2.2.47",
+                    "artifacts": [
+                        {
+                            "name": "swagger-annotations-jakarta",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-annotations-jakarta\\2.2.47\\swagger-annotations-jakarta-2.2.47.jar"
+                        },
+                        {
+                            "name": "swagger-annotations-jakarta",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-annotations-jakarta\\2.2.47\\swagger-annotations-jakarta-2.2.47-sources.jar"
                         }
                     ]
                 },
@@ -959,6 +989,22 @@
                     ]
                 },
                 {
+                    "organization": "org.springframework.modulith",
+                    "name": "spring-modulith-starter-jdbc",
+                    "version": "2.0.9",
+                    "artifacts": [
+                        {
+                            "name": "spring-modulith-starter-jdbc",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-starter-jdbc\\2.0.9\\spring-modulith-starter-jdbc-2.0.9.jar"
+                        },
+                        {
+                            "name": "spring-modulith-starter-jdbc",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-starter-jdbc\\2.0.9\\spring-modulith-starter-jdbc-2.0.9-sources.jar"
+                        }
+                    ]
+                },
+                {
                     "organization": "jakarta.persistence",
                     "name": "jakarta.persistence-api",
                     "version": "3.2.0",
@@ -1019,6 +1065,22 @@
                             "name": "spring-modulith-starter-test",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-starter-test\\2.0.9\\spring-modulith-starter-test-2.0.9-sources.jar"
+                        }
+                    ]
+                },
+                {
+                    "organization": "org.springframework.modulith",
+                    "name": "spring-modulith-events-jdbc",
+                    "version": "2.0.9",
+                    "artifacts": [
+                        {
+                            "name": "spring-modulith-events-jdbc",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-jdbc\\2.0.9\\spring-modulith-events-jdbc-2.0.9.jar"
+                        },
+                        {
+                            "name": "spring-modulith-events-jdbc",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-jdbc\\2.0.9\\spring-modulith-events-jdbc-2.0.9-sources.jar"
                         }
                     ]
                 },
@@ -1099,6 +1161,22 @@
                             "name": "spring-boot-starter-logging",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-logging\\4.0.5\\spring-boot-starter-logging-4.0.5-sources.jar"
+                        }
+                    ]
+                },
+                {
+                    "organization": "org.springdoc",
+                    "name": "springdoc-openapi-starter-webmvc-api",
+                    "version": "3.0.3",
+                    "artifacts": [
+                        {
+                            "name": "springdoc-openapi-starter-webmvc-api",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-api\\3.0.3\\springdoc-openapi-starter-webmvc-api-3.0.3.jar"
+                        },
+                        {
+                            "name": "springdoc-openapi-starter-webmvc-api",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-api\\3.0.3\\springdoc-openapi-starter-webmvc-api-3.0.3-sources.jar"
                         }
                     ]
                 },
@@ -1199,6 +1277,33 @@
                     ]
                 },
                 {
+                    "organization": "org.webjars",
+                    "name": "webjars-locator-lite",
+                    "version": "1.1.3",
+                    "artifacts": [
+                        {
+                            "name": "webjars-locator-lite",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\webjars-locator-lite\\1.1.3\\webjars-locator-lite-1.1.3.jar"
+                        },
+                        {
+                            "name": "webjars-locator-lite",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\webjars-locator-lite\\1.1.3\\webjars-locator-lite-1.1.3-sources.jar"
+                        }
+                    ]
+                },
+                {
+                    "organization": "org.webjars",
+                    "name": "swagger-ui",
+                    "version": "5.32.2",
+                    "artifacts": [
+                        {
+                            "name": "swagger-ui",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\webjars\\swagger-ui\\5.32.2\\swagger-ui-5.32.2.jar"
+                        }
+                    ]
+                },
+                {
                     "organization": "org.springframework.boot",
                     "name": "spring-boot-webmvc-test",
                     "version": "4.0.5",
@@ -1227,6 +1332,22 @@
                             "name": "spring-orm",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\spring-orm\\7.0.6\\spring-orm-7.0.6-sources.jar"
+                        }
+                    ]
+                },
+                {
+                    "organization": "io.swagger.core.v3",
+                    "name": "swagger-models-jakarta",
+                    "version": "2.2.47",
+                    "artifacts": [
+                        {
+                            "name": "swagger-models-jakarta",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-models-jakarta\\2.2.47\\swagger-models-jakarta-2.2.47.jar"
+                        },
+                        {
+                            "name": "swagger-models-jakarta",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-models-jakarta\\2.2.47\\swagger-models-jakarta-2.2.47-sources.jar"
                         }
                     ]
                 },
@@ -1423,6 +1544,22 @@
                     ]
                 },
                 {
+                    "organization": "org.springframework.modulith",
+                    "name": "spring-modulith-events-jackson",
+                    "version": "2.0.9",
+                    "artifacts": [
+                        {
+                            "name": "spring-modulith-events-jackson",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-jackson\\2.0.9\\spring-modulith-events-jackson-2.0.9.jar"
+                        },
+                        {
+                            "name": "spring-modulith-events-jackson",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\modulith\\spring-modulith-events-jackson\\2.0.9\\spring-modulith-events-jackson-2.0.9-sources.jar"
+                        }
+                    ]
+                },
+                {
                     "organization": "org.antlr",
                     "name": "antlr4-runtime",
                     "version": "4.13.2",
@@ -1499,22 +1636,6 @@
                             "name": "txw2",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\glassfish\\jaxb\\txw2\\4.0.6\\txw2-4.0.6-sources.jar"
-                        }
-                    ]
-                },
-                {
-                    "organization": "org.springdoc",
-                    "name": "springdoc-openapi-starter-webmvc-ui",
-                    "version": "2.6.0",
-                    "artifacts": [
-                        {
-                            "name": "springdoc-openapi-starter-webmvc-ui",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-ui\\2.6.0\\springdoc-openapi-starter-webmvc-ui-2.6.0.jar"
-                        },
-                        {
-                            "name": "springdoc-openapi-starter-webmvc-ui",
-                            "classifier": "sources",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-ui\\2.6.0\\springdoc-openapi-starter-webmvc-ui-2.6.0-sources.jar"
                         }
                     ]
                 },
@@ -1787,6 +1908,22 @@
                             "name": "spring-boot-starter-webmvc-test",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springframework\\boot\\spring-boot-starter-webmvc-test\\4.0.5\\spring-boot-starter-webmvc-test-4.0.5-sources.jar"
+                        }
+                    ]
+                },
+                {
+                    "organization": "org.slf4j",
+                    "name": "jcl-over-slf4j",
+                    "version": "2.0.17",
+                    "artifacts": [
+                        {
+                            "name": "jcl-over-slf4j",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\slf4j\\jcl-over-slf4j\\2.0.17\\jcl-over-slf4j-2.0.17.jar"
+                        },
+                        {
+                            "name": "jcl-over-slf4j",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\slf4j\\jcl-over-slf4j\\2.0.17\\jcl-over-slf4j-2.0.17-sources.jar"
                         }
                     ]
                 },
@@ -2095,6 +2232,22 @@
                     ]
                 },
                 {
+                    "organization": "org.springdoc",
+                    "name": "springdoc-openapi-starter-common",
+                    "version": "3.0.3",
+                    "artifacts": [
+                        {
+                            "name": "springdoc-openapi-starter-common",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-common\\3.0.3\\springdoc-openapi-starter-common-3.0.3.jar"
+                        },
+                        {
+                            "name": "springdoc-openapi-starter-common",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-common\\3.0.3\\springdoc-openapi-starter-common-3.0.3-sources.jar"
+                        }
+                    ]
+                },
+                {
                     "organization": "jakarta.activation",
                     "name": "jakarta.activation-api",
                     "version": "2.1.4",
@@ -2160,17 +2313,17 @@
                 },
                 {
                     "organization": "io.swagger.core.v3",
-                    "name": "swagger-annotations-jakarta",
-                    "version": "2.2.22",
+                    "name": "swagger-core-jakarta",
+                    "version": "2.2.47",
                     "artifacts": [
                         {
-                            "name": "swagger-annotations-jakarta",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-annotations-jakarta\\2.2.22\\swagger-annotations-jakarta-2.2.22.jar"
+                            "name": "swagger-core-jakarta",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-core-jakarta\\2.2.47\\swagger-core-jakarta-2.2.47.jar"
                         },
                         {
-                            "name": "swagger-annotations-jakarta",
+                            "name": "swagger-core-jakarta",
                             "classifier": "sources",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-annotations-jakarta\\2.2.22\\swagger-annotations-jakarta-2.2.22-sources.jar"
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-core-jakarta\\2.2.47\\swagger-core-jakarta-2.2.47-sources.jar"
                         }
                     ]
                 },
@@ -2207,6 +2360,22 @@
                     ]
                 },
                 {
+                    "organization": "org.springdoc",
+                    "name": "springdoc-openapi-starter-webmvc-ui",
+                    "version": "3.0.3",
+                    "artifacts": [
+                        {
+                            "name": "springdoc-openapi-starter-webmvc-ui",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-ui\\3.0.3\\springdoc-openapi-starter-webmvc-ui-3.0.3.jar"
+                        },
+                        {
+                            "name": "springdoc-openapi-starter-webmvc-ui",
+                            "classifier": "sources",
+                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-ui\\3.0.3\\springdoc-openapi-starter-webmvc-ui-3.0.3-sources.jar"
+                        }
+                    ]
+                },
+                {
                     "organization": "org.apache.logging.log4j",
                     "name": "log4j-to-slf4j",
                     "version": "2.25.3",
@@ -2223,22 +2392,6 @@
                     ]
                 },
                 {
-                    "organization": "io.swagger.core.v3",
-                    "name": "swagger-models-jakarta",
-                    "version": "2.2.22",
-                    "artifacts": [
-                        {
-                            "name": "swagger-models-jakarta",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-models-jakarta\\2.2.22\\swagger-models-jakarta-2.2.22.jar"
-                        },
-                        {
-                            "name": "swagger-models-jakarta",
-                            "classifier": "sources",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-models-jakarta\\2.2.22\\swagger-models-jakarta-2.2.22-sources.jar"
-                        }
-                    ]
-                },
-                {
                     "organization": "org.slf4j",
                     "name": "jul-to-slf4j",
                     "version": "2.0.17",
@@ -2251,22 +2404,6 @@
                             "name": "jul-to-slf4j",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\slf4j\\jul-to-slf4j\\2.0.17\\jul-to-slf4j-2.0.17-sources.jar"
-                        }
-                    ]
-                },
-                {
-                    "organization": "io.swagger.core.v3",
-                    "name": "swagger-core-jakarta",
-                    "version": "2.2.22",
-                    "artifacts": [
-                        {
-                            "name": "swagger-core-jakarta",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-core-jakarta\\2.2.22\\swagger-core-jakarta-2.2.22.jar"
-                        },
-                        {
-                            "name": "swagger-core-jakarta",
-                            "classifier": "sources",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\io\\swagger\\core\\v3\\swagger-core-jakarta\\2.2.22\\swagger-core-jakarta-2.2.22-sources.jar"
                         }
                     ]
                 },
@@ -2347,22 +2484,6 @@
                             "name": "tomcat-embed-el",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\apache\\tomcat\\embed\\tomcat-embed-el\\11.0.20\\tomcat-embed-el-11.0.20-sources.jar"
-                        }
-                    ]
-                },
-                {
-                    "organization": "org.springdoc",
-                    "name": "springdoc-openapi-starter-common",
-                    "version": "2.6.0",
-                    "artifacts": [
-                        {
-                            "name": "springdoc-openapi-starter-common",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-common\\2.6.0\\springdoc-openapi-starter-common-2.6.0.jar"
-                        },
-                        {
-                            "name": "springdoc-openapi-starter-common",
-                            "classifier": "sources",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-common\\2.6.0\\springdoc-openapi-starter-common-2.6.0-sources.jar"
                         }
                     ]
                 },
@@ -2747,22 +2868,6 @@
                             "name": "jakarta.annotation-api",
                             "classifier": "sources",
                             "path": "C:\\Users\\Javi H\\.m2\\repository\\jakarta\\annotation\\jakarta.annotation-api\\3.0.0\\jakarta.annotation-api-3.0.0-sources.jar"
-                        }
-                    ]
-                },
-                {
-                    "organization": "org.springdoc",
-                    "name": "springdoc-openapi-starter-webmvc-api",
-                    "version": "2.6.0",
-                    "artifacts": [
-                        {
-                            "name": "springdoc-openapi-starter-webmvc-api",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-api\\2.6.0\\springdoc-openapi-starter-webmvc-api-2.6.0.jar"
-                        },
-                        {
-                            "name": "springdoc-openapi-starter-webmvc-api",
-                            "classifier": "sources",
-                            "path": "C:\\Users\\Javi H\\.m2\\repository\\org\\springdoc\\springdoc-openapi-starter-webmvc-api\\2.6.0\\springdoc-openapi-starter-webmvc-api-2.6.0-sources.jar"
                         }
                     ]
                 },

@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.search.controller;
 
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -100,7 +101,7 @@ class SearchControllerTest {
     @Test
     void confirm_missingCandidate_returns404() throws Exception {
         // given
-        when(service.confirm(CANDIDATE_ID, null)).thenThrow(new CandidateNotFoundException(CANDIDATE_ID));
+        doThrow((Throwable) new CandidateNotFoundException(CANDIDATE_ID)).when(service).confirm(CANDIDATE_ID, null);
 
         // when / then
         mvc.perform(post("/api/v1/search/duplicates/{id}:confirm", CANDIDATE_ID)
@@ -112,7 +113,7 @@ class SearchControllerTest {
     @Test
     void reject_alreadyDecidedCandidate_returns409() throws Exception {
         // given
-        when(service.reject(CANDIDATE_ID, null)).thenThrow(new CandidateAlreadyDecidedException(CANDIDATE_ID));
+        doThrow((Throwable) new CandidateAlreadyDecidedException(CANDIDATE_ID)).when(service).reject(CANDIDATE_ID, null);
 
         // when / then
         mvc.perform(post("/api/v1/search/duplicates/{id}:reject", CANDIDATE_ID)
