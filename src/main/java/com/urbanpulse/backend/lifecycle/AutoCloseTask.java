@@ -1,7 +1,6 @@
-package com.urbanpulse.backend.lifecycle.autoclose;
+package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.incidents.IncidentStatus;
-import com.urbanpulse.backend.lifecycle.StatusChangeService;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.DomainException;
 import org.slf4j.Logger;

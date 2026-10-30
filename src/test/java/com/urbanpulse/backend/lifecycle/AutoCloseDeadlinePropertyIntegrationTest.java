@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.lifecycle.autoclose;
+package com.urbanpulse.backend.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -15,16 +15,21 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
  * El plazo sale de urbanpulse.lifecycle.auto-close-days (spec lifecycle/006, criterio 10): con 2 dias, una incidencia
- * resuelta hace 3 se cierra y una resuelta hace 1 no.
+ * resuelta hace 3 se cierra y una resuelta hace 1 no. Aqui el cron no esta desactivado, para comprobar que Spring
+ * registra la tarea (package-private, en el paquete raiz): solo saltaria un 29 de febrero a las 03:00.
  */
-@SpringBootTest(properties = "urbanpulse.lifecycle.auto-close-days=2")
+@SpringBootTest(properties = {"urbanpulse.lifecycle.auto-close-days=2",
+        "urbanpulse.lifecycle.auto-close-cron=" + AutoCloseDeadlinePropertyIntegrationTest.CRON})
 @Import(TestcontainersConfiguration.class)
 class AutoCloseDeadlinePropertyIntegrationTest {
 
+    static final String CRON = "0 0 3 29 2 *";
     private static final AtomicLong NEXT_USER = new AtomicLong(150_000);
 
     @Autowired
@@ -36,8 +41,21 @@ class AutoCloseDeadlinePropertyIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @Autowired
+    private ScheduledTaskHolder scheduledTasks;
+
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    @Test
+    void autoCloseTask_isScheduledWithTheConfiguredCron() {
+        // when / then: Spring detecta el @Scheduled de AutoCloseTask y le aplica la propiedad
+        assertThat(scheduledTasks.getScheduledTasks())
+                .map(scheduled -> scheduled.getTask())
+                .filteredOn(task -> task.toString().contains("AutoCloseTask.closeExpired"))
+                .singleElement()
+                .isInstanceOfSatisfying(CronTask.class, cron -> assertThat(cron.getExpression()).isEqualTo(CRON));
+    }
 
     @Test
     void closeExpired_withTwoDays_closesAfterThreeAndKeepsAfterOne() {

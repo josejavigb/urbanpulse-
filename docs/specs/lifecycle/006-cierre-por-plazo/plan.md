@@ -20,7 +20,7 @@ RF12: una incidencia resuelta se cierra sola si nadie la reabre en N días, y el
 ## Decisiones de este plan (a aprobar junto con él)
 
 1. **`apply` recibe el actor** en lugar de leerlo. Las acciones manuales le pasan `currentUserId()` en el mismo punto que hoy, así que su comportamiento no cambia.
-2. **`closeResolvedByDeadline(incidentId, deadlineDays)`** en `StatusChangeService`: sin rol ni usuario actual, actor `null` y el motivo `Cierre automático por plazo: N días resuelta sin reabrir`. Solo lo llama la tarea.
+2. **`closeResolvedByDeadline(incidentId, deadlineDays)`** en `StatusChangeService`: sin rol ni usuario actual, actor `null` y el motivo `Cierre automático por plazo: N días resuelta sin reabrir`. Solo lo llama la tarea: `AutoCloseTask` está en el paquete raíz de `lifecycle` y el método es package-private, así que ningún otro módulo puede cerrar incidencias sin rol (sugerencia de revisión de la #124).
 3. **La auditoría reutiliza `LifecycleAudit`:** `INCIDENT_CLOSED`, actor `null` y el detalle `RESOLVED → CLOSED. Motivo: Cierre automático por plazo: …`.
 4. **Una transacción por incidencia:** la tarea `AutoCloseTask` no es transaccional y llama al servicio a través del proxy de Spring, una vez por candidata. El evento y la auditoría se publican dentro de esa transacción.
 5. **Errores:** un 409 (`INVALID_STATUS_TRANSITION` o `INCIDENT_LOCKED`) se registra y se ignora; cualquier otro fallo se registra con el id de la incidencia, y la tarea sigue con las demás.
@@ -64,20 +64,20 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
 - [x] Hecho
 
 ### 3. Configuración y tarea programada (primero el test)
-- **Test:** `lifecycle/autoclose/AutoCloseTaskTest` (Mockito, `Clock` fijo):
+- **Test:** `lifecycle/AutoCloseTaskTest` (Mockito, `Clock` fijo):
   - pide las candidatas con `RESOLVED` y `ahora − 7 días`, y con 3 días si la propiedad vale 3 (criterio 10);
   - cierra cada candidata con el plazo y devuelve cuántas cerró;
   - un 409 `INVALID_STATUS_TRANSITION` o `INCIDENT_LOCKED` se ignora y sigue con las demás (criterio 5);
   - otro fallo queda en el log con el id y sigue con las demás (criterio 6);
   - sin candidatas, no llama al servicio;
   - un plazo negativo se rechaza al crear la tarea.
-- **Ficheros:** `lifecycle/config/LifecycleConfiguration.java`, `lifecycle/autoclose/AutoCloseTask.java` y `application.yml`.
+- **Ficheros:** `lifecycle/config/LifecycleConfiguration.java`, `lifecycle/AutoCloseTask.java` y `application.yml`.
 - **Verificar:** `./mvnw -Dtest='AutoCloseTaskTest,ModularityTests,BackendApplicationTest' test`
 - [x] Hecho
 
 ### 4. Integración de punta a punta
 - **Tests** (Testcontainers; la incidencia se pone en `RESOLVED` con un `UPDATE` y su `StatusChange` `IN_PROGRESS → RESOLVED` se inserta con la fecha de hace N días; el cron se desactiva en los tests con `urbanpulse.lifecycle.auto-close-cron=-`, porque la tarea la llaman ellos):
-  - `lifecycle/autoclose/AutoCloseIntegrationTest`:
+  - `lifecycle/AutoCloseIntegrationTest`:
     - criterio 1: resuelta hace 8 días → `CLOSED`, `StatusChange` `RESOLVED → CLOSED` con `actor_id` nulo y `IncidentStatusChanged` con actor nulo;
     - criterio 2: resuelta hace 6 días → no cambia;
     - criterio 3: resuelta y reabierta → no cambia;
@@ -89,7 +89,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
     - criterio 9: dos ejecuciones seguidas → un solo `RESOLVED → CLOSED`, un aviso y una auditoría;
     - auditoría: `audit_logs` tiene `INCIDENT_CLOSED` con `actor_id` nulo y el detalle del cierre automático;
     - transacción: con una `CHECK (false) NOT VALID` temporal en `status_changes`, la incidencia sigue en `RESOLVED` y no quedan ni la publicación en `event_publication` ni la auditoría.
-  - `lifecycle/autoclose/AutoCloseDeadlinePropertyIntegrationTest` (`auto-close-days=2`), criterio 10: resuelta hace 3 días → se cierra; hace 1 día → no.
+  - `lifecycle/AutoCloseDeadlinePropertyIntegrationTest` (`auto-close-days=2`), criterio 10: resuelta hace 3 días → se cierra; hace 1 día → no.
   - Que el resto del ciclo de vida no cambia lo demuestran `StatusChangeServiceTest`, `StatusChangeIntegrationTest` e `IncidentLifecycleControllerTest`, sin tocarlos.
 - **Verificar:** `./mvnw -Dtest='AutoCloseIntegrationTest,AutoCloseDeadlinePropertyIntegrationTest' test`
 - [x] Hecho

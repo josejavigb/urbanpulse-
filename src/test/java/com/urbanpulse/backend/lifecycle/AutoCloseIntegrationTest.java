@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.lifecycle.autoclose;
+package com.urbanpulse.backend.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -19,8 +19,6 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
-import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
-import com.urbanpulse.backend.lifecycle.StatusChangeService;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import java.time.Duration;
 import java.util.Arrays;

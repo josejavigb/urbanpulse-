@@ -1,10 +1,9 @@
-package com.urbanpulse.backend.lifecycle.autoclose;
+package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.incidents.IncidentLockedException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
-import com.urbanpulse.backend.lifecycle.StatusChangeService;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

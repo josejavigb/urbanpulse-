@@ -126,14 +126,15 @@ public class StatusChangeService {
     }
 
     /**
-     * Cierre automatico por plazo (spec 006): solo lo llama la tarea programada de lifecycle, sin peticion ni token,
-     * asi que no exige rol ni lee el usuario actual. El actor es nulo ("Sistema") y el motivo dice el plazo. Cada
-     * llamada es su propia transaccion.
+     * Cierre automatico por plazo (spec 006): solo lo llama AutoCloseTask, sin peticion ni token, asi que no exige rol
+     * ni lee el usuario actual. Es package-private para que ningun otro modulo pueda cerrar incidencias sin rol; Spring
+     * aplica @Transactional igual, porque el proxy de la clase esta en el mismo paquete. El actor es nulo ("Sistema") y
+     * el motivo dice el plazo. Cada llamada es su propia transaccion.
      *
      * @throws InvalidStatusTransitionException si la incidencia ya no esta en RESOLVED
      */
     @Transactional
-    public IncidentResponse closeResolvedByDeadline(Long incidentId, int deadlineDays) {
+    IncidentResponse closeResolvedByDeadline(Long incidentId, int deadlineDays) {
         return apply(LifecycleAction.CLOSE, null, incidentId,
                 "Cierre automático por plazo: " + deadlineDays + " días resuelta sin reabrir");
     }
