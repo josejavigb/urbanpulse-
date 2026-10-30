@@ -37,7 +37,7 @@ Copiadas de la guía:
 
 ### Variables CSS
 
-En la imagen de la guía el bloque sale cortado. Este es el completo, que José pasó aparte:
+Las mismas de la imagen de la guía, para copiarlas:
 
 ```css
 :root {
@@ -56,16 +56,19 @@ Los colores de cada estado y prioridad no vienen como variables en la guía: `to
 
 ## Lo que no encaja con el backend
 
-Las maquetas muestran algunas cosas que hoy no da la API, que ninguna spec ni issue prevé o que chocan con algo ya decidido. Revisa la fila de tu pantalla antes de empezar.
+José corrigió las maquetas tras la primera revisión. Ya no muestran:
+- la dirección: no hay geocodificador en la v1;
+- los filtros ni el botón "Reabrir" de mis incidencias;
+- el botón flotante "Nueva incidencia";
+- el recuento "sin leer";
+- el rol de quien hizo un cambio: ahora "Tú" o "Personal".
+
+Quedan estas cosas que el código tiene que tener en cuenta. Revisa la fila de tu pantalla antes de empezar.
 
 | Maqueta | Qué pasa | Qué hacer |
 |---|---|---|
-| La **dirección** en tarjetas, detalle, bandeja y mapa ("Calle Marqués de Larios, 12") | No habrá dirección en la v1: el geocodificador está fuera (AGENTS.md) y `normalizedAddress` llega vacío. El listado (`IncidentSummary`) tampoco trae posición. | En las tarjetas, la categoría y la fecha. En el detalle, el mapa con el punto. El operador puede ver el barrio y el distrito del contexto urbano; el ciudadano, no (ese endpoint es solo para `OPERATOR`). |
-| Filtros **Todas / Abiertas / Cerradas** en mis incidencias | `GET /incidents?reporter=me` no filtra por estado. | Pedirlo a P2, filtrar en el cliente lo ya cargado o quitarlos en la v1. |
-| Botón **Reabrir** en la tarjeta de mis incidencias | `:reopen` exige un motivo (spec `lifecycle/001`). | El botón abre el campo del motivo, o la acción va solo en el detalle. |
-| **Quién** hizo un cambio o un comentario ("Operador · hace 1 h") | El historial y los comentarios solo traen el id del actor, sin nombre ni rol, y no hay un endpoint para consultar otro usuario. Con el cierre automático por plazo (spec `lifecycle/006`), el actor del historial es nulo. | `actorLabel`: "Tú", "Personal" o "Sistema". Si se quiere el rol o el nombre, hay que pedirlo. |
+| **Prioridad**, posición, categoría y filtros por estado o **"Urgentes"** en la bandeja y el mapa | El listado actual (`IncidentSummary`) no trae ni prioridad ni posición, y solo filtra por `reporter=me`. La bandeja del personal (RF07) y el mapa (RF08) todavía no tienen endpoint. | El endpoint de la bandeja de P4 debería devolver prioridad, categoría y posición, y filtrar por estado y prioridad. |
+| **Quién** hizo un cambio o un comentario ("Tú", "Personal") | El historial y los comentarios solo traen el id del actor. Con el cierre automático por plazo (spec `lifecycle/006`), el actor del historial es nulo. | `actorLabel(actorId, user.id)`: "Tú", "Personal" o "Sistema". El alta de la incidencia ("Incidencia reportada") sale de su `createdAt` y su `reporterId`, no del historial. |
 | **Fotos** en el detalle | `GET /attachments/{id}/content` pide el token, y un `<img src>` no lo manda. | `fetchBlob` de `frontend/src/api/client.ts` y `URL.createObjectURL`, con `revokeObjectURL` al desmontar. |
-| **Prioridad**, posición y filtro **"Urgentes"** en la bandeja y el mapa | El listado actual no trae prioridad ni posición. La bandeja del personal (RF07) y el mapa (RF08) todavía no tienen endpoint. | El endpoint de la bandeja de P4 debería incluir prioridad, categoría y posición. |
-| **"2 sin leer"** en avisos | `GET /notifications` no da un recuento de no leídos. | Contar sobre lo ya cargado, o pedirlo a P3. |
-| Botón flotante **"Nueva incidencia"** y pestaña **"Nueva"** | Hacen lo mismo. | La barra inferior ya trae la pestaña. El botón flotante lo decide P2. |
-| **"Contexto urbano"** en el detalle | Puede tardar en calcularse (ADR-0004). | Mostrar "Calculando…", no un error, como dice la propia maqueta. |
+| **"Contexto urbano"** en el detalle del operador | Puede tardar en calcularse (ADR-0004), y solo lo ve el `OPERATOR`. | Mostrar "Calculando…", no un error. Al ciudadano no se le muestra. |
+| **Categoría** en tarjetas y detalle ("Alumbrado") | Las incidencias solo traen `categoryId`. | Pedir una vez `GET /api/v1/categories` (sin token) y mostrar el nombre. |

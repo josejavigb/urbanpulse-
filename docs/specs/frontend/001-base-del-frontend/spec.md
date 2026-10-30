@@ -145,7 +145,7 @@ Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con a
   - Los tipos que P5 ya genera en su carpeta no cambian.
 - `[INFERIDO]` El rol sale de `GET /users/me`, no se lee del token.
 - `[INFERIDO]` `ADMIN` tiene la misma navegación que el personal: puede ver todas las incidencias (spec `incidents/008`) y en la v1 no tiene pantallas propias.
-- `[INFERIDO]` En la guía, la pestaña "Nueva" y el botón flotante "Nueva incidencia" hacen lo mismo. La base pone la pestaña; el botón lo decide P2.
+- `[CONFIRMADO]` La pestaña "Nueva" de la barra inferior lleva al alta. José quitó de la guía el botón flotante "Nueva incidencia", que hacía lo mismo (maquetas corregidas, 2026-10-30).
 - `[INFERIDO]` `npm test` incluye también los tests de P5. Su script `test:urban-context` y su workflow siguen igual.
 
 ## Preguntas abiertas
