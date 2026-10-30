@@ -1,6 +1,6 @@
 # Probar la preparación del mapa conectado de P5
 
-Esta rama se actualiza contra develop 33adafa, que ya incorpora #82/#85.
+Esta rama se actualiza contra develop 38b45fc, que ya incorpora #82/#85.
 Adapta código propio de #90 a permisos, auditoría y contrato comunes.
 La integración de esta entrega se realiza mediante revisión y PR contra develop.
 

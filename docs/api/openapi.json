@@ -324,10 +324,9 @@
             "format": "double",
             "type": "number"
           },
-          "category": {
-            "maxLength": 100,
-            "minLength": 0,
-            "type": "string"
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
           },
           "description": {
             "maxLength": 5000,
@@ -374,8 +373,9 @@
             "format": "double",
             "type": "number"
           },
-          "category": {
-            "type": "string"
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
           },
           "createdAt": {
             "format": "date-time",
@@ -439,8 +439,9 @@
       },
       "IncidentSummary": {
         "properties": {
-          "category": {
-            "type": "string"
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
           },
           "createdAt": {
             "format": "date-time",
@@ -1475,7 +1476,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "*/*": {
                 "schema": {
@@ -1483,7 +1484,7 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           }
         },
         "tags": [
@@ -1493,7 +1494,7 @@
     },
     "/api/v1/incidents/{id}": {
       "get": {
-        "operationId": "findById",
+        "operationId": "getIncident",
         "parameters": [
           {
             "in": "path",
@@ -1604,7 +1605,7 @@
           }
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "*/*": {
                 "schema": {
@@ -1612,7 +1613,7 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           }
         },
         "tags": [
@@ -1694,7 +1695,7 @@
           "required": true
         },
         "responses": {
-          "200": {
+          "201": {
             "content": {
               "*/*": {
                 "schema": {
@@ -1702,7 +1703,7 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "Created"
           }
         },
         "tags": [

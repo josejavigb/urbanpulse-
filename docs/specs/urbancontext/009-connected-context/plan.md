@@ -1,7 +1,7 @@
 # Plan · 009 · Adaptación del mapa a develop
 
 Issue #78. Preparación inicial desde 7338e41 y actualización contra develop
-33adafa tras integrar #82/#85. No crear PR exclusivamente documentales.
+38b45fc tras integrar #82/#85 y atender la revisión. No crear PR exclusivamente documentales.
 
 - [x] Recuperar únicamente código propio de #90, sin su rama temporal ni commits P1.
 - [x] Separar el servicio de operador; requireAnyRole y ForbiddenException comunes.
@@ -12,7 +12,7 @@ Issue #78. Preparación inicial desde 7338e41 y actualización contra develop
 - [x] Mantener contenedor, mapa Málaga y entrada propia sin tocar navegación ajena.
 - [x] Verificar suites completas, tipos reproducibles, lint/builds y navegador.
 - [x] Con #82/#85 ya en develop, completar la verificación de esta rama actualizada.
-- [ ] Publicar la PR funcional contra develop y pedir revisión; sin merges automáticos.
+- [x] Publicar la PR funcional #116 contra develop para revisión; sin merges automáticos.
 
 Comandos: ./mvnw -B verify; ./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test;
 cd frontend && npm run generate:urban-context && npm run test:urban-context &&
@@ -59,3 +59,7 @@ La evidencia previa de #90 es histórica, no sustituye esta verificación.
 - Adaptar filtros de pruebas de auditoría, concurrencia y rollback, sin tocar P1.
 - Actualizar con develop vigente y regenerar OpenAPI si hay conflicto; verificar
   que rutas/esquemas ajenos se conservan. Suite focalizada y completa antes del push.
+- Verificación sobre develop 38b45fc: 17 pruebas focalizadas y **1044 pruebas
+  completas, 0 fallos, 0 errores, 0 omitidas; BUILD SUCCESS**. La regresión fue
+  roja antes del arreglo (3 fallos de 7) y verde después. 23 UI, lint, tipos y
+  ambos builds correctos; OpenAPI sin edición ni regeneración, comprobado por test.

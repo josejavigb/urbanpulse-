@@ -8,7 +8,7 @@ public record IncidentResponse(
         Long reporterId,
         String title,
         String description,
-        String category,
+        Long categoryId,
         Double latitude,
         Double longitude,
         LocationSource locationSource,

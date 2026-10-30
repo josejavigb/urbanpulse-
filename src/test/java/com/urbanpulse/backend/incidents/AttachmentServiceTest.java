@@ -1,11 +1,11 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
-import com.urbanpulse.backend.incidents.domain.Incident;
-import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -21,8 +21,6 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Limit;
@@ -48,16 +46,13 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-@ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
+@ExtendWith(MockitoExtension.class)
 class AttachmentServiceTest {
 
     private static final String SHA256 = "a".repeat(64);
 
     @Mock
     private IncidentService incidentService;
-
-    @Mock
-    private IncidentRepository incidentRepository;
 
     @Mock
     private AttachmentRepository attachmentRepository;
@@ -73,8 +68,7 @@ class AttachmentServiceTest {
     @BeforeEach
     void setUp() {
         TransactionSynchronizationManager.initSynchronization();
-        service = new AttachmentService(incidentService, incidentRepository, attachmentRepository, storage,
-                currentUserService);
+        service = new AttachmentService(incidentService, attachmentRepository, storage, currentUserService);
     }
 
     @AfterEach
@@ -86,7 +80,7 @@ class AttachmentServiceTest {
     void upload_validJpeg_storesWithUuidKeyAndSavesDetectedType() {
         // given
         byte[] jpeg = jpegBytes();
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         List<byte[]> storedBytes = new ArrayList<>();
         when(storage.store(anyString(), any(InputStream.class))).thenAnswer(invocation -> {
@@ -129,7 +123,7 @@ class AttachmentServiceTest {
     @MethodSource("rejectedFiles")
     void upload_typeNotAllowedOrMismatchOrEmpty_throws422AndStoresNothing(byte[] content, String declaredContentType) {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
 
         // when
         AttachmentTypeNotAllowedException exception = catchThrowableOfType(
@@ -146,7 +140,7 @@ class AttachmentServiceTest {
     @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
     void upload_inFinalStatus_throws409AndStoresNothing(IncidentStatus status) {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, status));
 
         // when
         IncidentNotAcceptingAttachmentsException exception = catchThrowableOfType(
@@ -162,7 +156,7 @@ class AttachmentServiceTest {
     @Test
     void upload_onOthersOrMissingIncident_propagatesIncidentNotFound() {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.findForContribution(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(
@@ -172,6 +166,22 @@ class AttachmentServiceTest {
         // then
         assertThat(exception).isNotNull();
         assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+        verifyNoInteractions(storage, attachmentRepository);
+    }
+
+    @Test
+    void upload_whenContributionForbidden_propagates403AndStoresNothing() {
+        // given
+        when(incidentService.findForContribution(42L)).thenThrow(new ForbiddenException());
+
+        // when
+        ForbiddenException exception = catchThrowableOfType(
+                () -> service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpegBytes())),
+                ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("FORBIDDEN");
         verifyNoInteractions(storage, attachmentRepository);
     }
 
@@ -281,13 +291,12 @@ class AttachmentServiceTest {
     }
 
     @Test
-    void loadContent_ownAttachment_returnsResourceAndMetadata() {
+    void loadContent_visibleAttachment_returnsResourceAndMetadata() {
         // given
         Attachment attachment = attachmentOf();
         Resource resource = new ByteArrayResource(new byte[]{1, 2, 3, 4});
-        when(currentUserService.currentUserId()).thenReturn(7L);
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachment));
-        when(incidentRepository.findById(42L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
         when(storage.load(attachment.getStorageKey())).thenReturn(resource);
 
         // when
@@ -298,14 +307,14 @@ class AttachmentServiceTest {
         assertThat(content.contentType()).isEqualTo("image/jpeg");
         assertThat(content.sizeBytes()).isEqualTo(4L);
         assertThat(content.filename()).isEqualTo("attachment-5.jpg");
+        verify(currentUserService).currentUserId();
     }
 
     @Test
-    void loadContent_othersAttachment_throwsAttachmentNotFoundAndLogsDenial(CapturedOutput output) {
+    void loadContent_whenIncidentNotVisible_throwsAttachmentNotFound() {
         // given
-        when(currentUserService.currentUserId()).thenReturn(8L);
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachmentOf()));
-        when(incidentRepository.findById(42L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         AttachmentNotFoundException exception =
@@ -315,14 +324,12 @@ class AttachmentServiceTest {
         assertThat(exception).isNotNull();
         assertThat(exception.code()).isEqualTo("ATTACHMENT_NOT_FOUND");
         assertThat(exception.getMessage()).isEqualTo("No existe el adjunto 5");
-        assertThat(output.getAll()).contains("Acceso denegado al adjunto 5 para el usuario 8");
         verifyNoInteractions(storage);
     }
 
     @Test
     void loadContent_withUnknownId_throwsAttachmentNotFound() {
         // given
-        when(currentUserService.currentUserId()).thenReturn(7L);
         when(attachmentRepository.findById(5L)).thenReturn(Optional.empty());
 
         // when
@@ -333,11 +340,25 @@ class AttachmentServiceTest {
         assertThat(exception).isNotNull();
         assertThat(exception.code()).isEqualTo("ATTACHMENT_NOT_FOUND");
         assertThat(exception.getMessage()).isEqualTo("No existe el adjunto 5");
-        verifyNoInteractions(incidentRepository, storage);
+        verifyNoInteractions(incidentService, storage);
+    }
+
+    @Test
+    void loadContent_withoutSession_throwsBeforeLookingUpAttachment() {
+        // given
+        when(currentUserService.currentUserId()).thenThrow(new UnauthenticatedException());
+
+        // when
+        UnauthenticatedException exception =
+                catchThrowableOfType(() -> service.loadContent(5L), UnauthenticatedException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(attachmentRepository, incidentService, storage);
     }
 
     private void givenValidUpload() {
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(storage.store(anyString(), any(InputStream.class))).thenAnswer(invocation -> {
             invocation.getArgument(1, InputStream.class).readAllBytes();
@@ -377,15 +398,9 @@ class AttachmentServiceTest {
                 new StoredContent(4L, SHA256), Instant.parse("2026-10-25T13:40:00Z"));
     }
 
-    private static Incident incidentOf(Long reporterId) {
-        return Incident.report(new ReportIncidentCommand(
-                        "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214, LocationSource.MAP, null),
-                reporterId, Instant.parse("2026-10-24T09:30:00Z"));
-    }
-
     private static IncidentResponse incidentResponse(Long reporterId, IncidentStatus status) {
         Instant now = Instant.parse("2026-10-24T09:30:00Z");
-        return new IncidentResponse(42L, reporterId, "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214,
+        return new IncidentResponse(42L, reporterId, "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, status, null, now, now);
     }
 }

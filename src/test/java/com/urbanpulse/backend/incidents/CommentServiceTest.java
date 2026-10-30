@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.incidents.domain.Comment;
 import com.urbanpulse.backend.incidents.domain.CommentRepository;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -52,7 +53,7 @@ class CommentServiceTest {
     @Test
     void add_onOwnIncident_publishesCommentAddedWithTheSavedComment() {
         // given (spec lifecycle/003): el id sale del comentario guardado
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> {
             Comment comment = invocation.getArgument(0);
@@ -73,11 +74,32 @@ class CommentServiceTest {
         assertThat(event.createdAt()).isEqualTo(response.createdAt());
     }
 
+    @Test
+    void add_onOthersIncident_publishesCommentAddedWithCurrentUserAsAuthor() {
+        // given: el personal comenta una incidencia ajena (reporter 8, usuario actual 7)
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(8L, IncidentStatus.REPORTED));
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> {
+            Comment comment = invocation.getArgument(0);
+            ReflectionTestUtils.setField(comment, "id", 9L);
+            return comment;
+        });
+
+        // when
+        service.add(42L, new AddCommentCommand("Cuadrilla en camino"));
+
+        // then: el personal comenta: CommentAdded lleva su authorId (spec 008, decision 7)
+        ArgumentCaptor<CommentAdded> captor = ArgumentCaptor.forClass(CommentAdded.class);
+        verify(eventPublisher).publishEvent(captor.capture());
+        assertThat(captor.getValue().authorId()).isEqualTo(7L);
+        assertThat(captor.getValue().commentId()).isEqualTo(9L);
+    }
+
     @ParameterizedTest
     @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
     void add_inFinalStatus_publishesNothing(IncidentStatus status) {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, status));
 
         // when
         catchThrowableOfType(() -> service.add(42L, new AddCommentCommand("texto")),
@@ -90,7 +112,7 @@ class CommentServiceTest {
     @Test
     void add_onOwnIncident_savesBodyWithCurrentUserAsAuthor() {
         // given: reporterId distinto del usuario actual, para que el autor solo pueda salir de currentUserId
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(8L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(8L, IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -115,7 +137,7 @@ class CommentServiceTest {
     @EnumSource(value = IncidentStatus.class, mode = EnumSource.Mode.EXCLUDE, names = {"REJECTED", "CLOSED"})
     void add_inNonFinalStatus_saves(IncidentStatus status) {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, status));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -130,7 +152,7 @@ class CommentServiceTest {
     @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
     void add_inFinalStatus_throws409AndSavesNothing(IncidentStatus status) {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, status));
 
         // when
         IncidentNotAcceptingCommentsException exception = catchThrowableOfType(
@@ -148,7 +170,7 @@ class CommentServiceTest {
     @Test
     void add_onOthersOrMissingIncident_propagatesIncidentNotFound() {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.findForContribution(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(
@@ -158,6 +180,20 @@ class CommentServiceTest {
         assertThat(exception).isNotNull();
         assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
         verifyNoInteractions(commentRepository);
+    }
+
+    @Test
+    void add_whenContributionForbidden_propagates403AndPublishesNothing() {
+        // given
+        when(incidentService.findForContribution(42L)).thenThrow(new ForbiddenException());
+
+        // when
+        ForbiddenException exception = catchThrowableOfType(
+                () -> service.add(42L, new AddCommentCommand("texto")), ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(commentRepository, eventPublisher);
     }
 
     @Test
@@ -231,7 +267,7 @@ class CommentServiceTest {
 
     private static IncidentResponse incidentResponse(Long reporterId, IncidentStatus status) {
         Instant now = Instant.parse("2026-10-24T09:30:00Z");
-        return new IncidentResponse(42L, reporterId, "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214,
+        return new IncidentResponse(42L, reporterId, "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, status, null, now, now);
     }
 }

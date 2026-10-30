@@ -291,7 +291,7 @@ class IncidentLifecycleControllerTest {
     }
 
     private static IncidentResponse incident() {
-        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", "alumbrado", 36.7196, -4.4214,
+        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, IncidentStatus.VALIDATED, null, NOW, NOW);
     }
 
