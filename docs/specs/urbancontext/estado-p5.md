@@ -1,18 +1,18 @@
 # Estado de P5 para revisión
 
-## Actualización del 29/10: develop 33adafa
+## Cierre técnico del 30/10: develop 90f498d
 
-#70, #73, #75, #77, #79, #82, #83 y #85 ya están incorporadas a develop
+#70, #73, #75, #77, #79, #82, #83, #85 y #116 ya están incorporadas a develop
 mediante las integraciones del equipo. Roles #66, permisos comunes #89,
 auditoría y contrato OpenAPI general #101 también están disponibles.
 
-La entrega funcional de Issue #78 se actualiza contra ese develop: endpoints
-de operador, auditoría, tipos del contrato general y mapa Leaflet de Málaga.
-La spec/plan 009 recoge su verificación vigente; D-UC2 deja de depender de P1.
-#90 permanece cerrada sin fusionar; #92 se conserva en borrador para el informe
-final después de integrar el mapa. No se hacen merges automáticos.
+Issue #78 está cerrada con #116: endpoints de operador, auditoría bajo INCIDENT,
+tipos del contrato general y mapa Leaflet de Málaga. D-UC2 está cerrada.
+#90 permanece cerrada sin fusionar; #92 recoge el informe final para revisión.
+Inventario y evidencia vigentes: [informe-cierre-p5.md](informe-cierre-p5.md).
+El merge de #116 fue autorizado expresamente por el usuario; #92 no se fusiona aquí.
 
-Pendientes: revisión/CI de la entrega del mapa, montaje desde sesión/navegación
+Pendientes: revisión e integración del cierre #92, montaje desde sesión/navegación
 por sus responsables y las dos verificaciones externas aplazadas por el usuario
 (datos municipales reales y teselas OSM). D-UC4/D-UC5 conservan sus límites de
 fechas desconocidas y ausencia de backfill, sin ampliar la v1.

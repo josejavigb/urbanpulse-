@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-03
 ---
 
@@ -47,3 +47,11 @@ Flujo de creación:
 
 - Test de integración de `incidents`: con la fuente externa simulada caída, `POST /incidents` responde 201 y se publica `IncidentCreated`.
 - Test de `urbancontext`: al recibir el evento con la fuente caída, se guarda una `ExternalObservation` con calidad degradada.
+
+## Aceptación
+
+Aceptado el 2026-10-30 (issue #12): está implantado tal cual.
+
+- `@ApplicationModuleListener` es asíncrono con `@EnableAsync` (PR #77) y el registro JDBC de publicaciones reenvía al arrancar las pendientes (PR #82). La entrega es al menos una vez, así que todos los consumidores son idempotentes.
+- Eventos en uso: `IncidentCreated`, `IncidentStatusChanged`, `InformationRequested`, `CommentAdded` y el evento común de auditoría `shared.AuditableAction` (spec `identity/008`).
+- El clima del flujo de creación queda fuera de la v1: el servicio meteorológico sigue con el tag `Futuro` en `workspace.dsl`.

@@ -180,7 +180,9 @@ class StatusChangeIntegrationTest {
     void resolve_withoutNote_returns422AndWithNoteRecordsIt() throws Exception {
         // given (criterio 7)
         long incidentId = incidentIn(IncidentStatus.IN_PROGRESS);
-        asUser(Role.TECHNICIAN);
+        long technician = asUser(Role.TECHNICIAN);
+        // desde la spec 002 solo resuelve el técnico que aceptó la incidencia con :start
+        acceptedBy(incidentId, technician);
 
         // when
         int withoutNote = action(incidentId, "resolve", null).getResponse().getStatus();
@@ -390,6 +392,13 @@ class StatusChangeIntegrationTest {
         long incidentId = reportedIncident();
         jdbc.update("update incidents set status = ? where id = ?", status.name(), incidentId);
         return incidentId;
+    }
+
+    // Asignación activa aceptada por el técnico, como la deja :start (spec 002, decisión 6)
+    private void acceptedBy(long incidentId, long technicianId) {
+        jdbc.update("""
+                insert into assignments (incident_id, department_id, technician_id, assigned_by, started_at)
+                values (?, 1, ?, 1, now())""", incidentId, technicianId);
     }
 
     private MvcResult action(long incidentId, String action, String reason) throws Exception {

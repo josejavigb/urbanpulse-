@@ -19,7 +19,7 @@ labels: enhancement
 
 ## Requisito funcional relacionado
 
-<!-- RF de docs/rf.md, si aplica. Meteorología, correo, geocodificador y predicción están fuera de la v1. -->
+<!-- RF de docs/rf.md, si aplica. Meteorología, geocodificador y predicción están fuera de la v1. -->
 
 ## Alternativas consideradas
 
