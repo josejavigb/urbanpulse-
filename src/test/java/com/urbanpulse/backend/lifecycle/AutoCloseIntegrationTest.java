@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mockingDetails;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -27,8 +28,10 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.stubbing.Answer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -234,6 +237,29 @@ class AutoCloseIntegrationTest {
     }
 
     @Test
+    @Tag("regression")
+    void closeExpired_whenReopenedAndResolvedAgainDuringTheRun_doesNotCloseIt(CapturedOutput output) {
+        // given (revision de la #124): la seleccion la da como candidata, pero antes de cerrarla alguien la reabre y
+        // la vuelve a resolver, asi que su plazo empieza otra vez. El repositorio es un proxy de Spring Data: se
+        // delega en el bean real con la respuesta por defecto del espia, no con callRealMethod
+        long incidentId = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        Answer<?> delegateToRealBean = mockingDetails(statusChangeRepository).getMockCreationSettings().getDefaultAnswer();
+        doAnswer(invocation -> {
+            Object candidates = delegateToRealBean.answer(invocation);
+            reopenAndResolveAgainNow(incidentId);
+            return candidates;
+        }).when(statusChangeRepository).findIncidentIdsWhoseLastChangeIs(any(), any());
+
+        // when
+        task.closeExpired();
+
+        // then: sigue resuelta, sin cierre, y el motivo queda en el log con su id
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(changesTo(incidentId, IncidentStatus.CLOSED)).isEmpty();
+        assertThat(output).contains("la incidencia " + incidentId + " ya no cumple el plazo");
+    }
+
+    @Test
     void closeExpired_twice_closesOnlyOnce() {
         // given (criterio 9)
         long citizen = NEXT_USER.incrementAndGet();
@@ -308,6 +334,14 @@ class AutoCloseIntegrationTest {
             }
             return null;
         }).when(currentUserService).requireAnyRole(any(Role[].class));
+    }
+
+    // Otro usuario la reabre y otro tecnico la vuelve a resolver ahora: el ultimo cambio es un RESOLVED reciente
+    private void reopenAndResolveAgainNow(long incidentId) {
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, 1, 'RESOLVED', 'REOPENED', 'Sigue apagada', now()),
+                       (?, 1, 'IN_PROGRESS', 'RESOLVED', 'Cambiada otra vez', now())""", incidentId, incidentId);
     }
 
     // Incidencia del ciudadano en RESOLVED, con su StatusChange IN_PROGRESS -> RESOLVED de hace days dias
