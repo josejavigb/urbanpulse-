@@ -33,7 +33,7 @@ public class StatusChange {
     @Column(nullable = false)
     private Long incidentId;
 
-    @Column(nullable = false)
+    // Nulo en el cierre automatico por plazo, que hace el sistema (spec 006)
     private Long actorId;
 
     @Enumerated(EnumType.STRING)
