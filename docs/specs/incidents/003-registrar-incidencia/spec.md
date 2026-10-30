@@ -95,6 +95,8 @@ public record IncidentCreated(Long incidentId, double latitude, double longitude
 public IncidentResponse create(ReportIncidentCommand command) { … }
 ```
 
+> *Nota (spec `lifecycle/004`, #58): `priority` pasa de `String` a `IncidentPriority` (`LOW`, `MEDIUM`, `HIGH`, `URGENT`). En el JSON sigue siendo un texto o `null`.*
+
 - La regla de `accuracyMeters` según `locationSource` se comprueba en el dominio (`Incident.report`), no solo en el DTO, para que valga también si otro módulo crea incidencias en el futuro. El controlador la traduce a error de validación.
 - `IncidentResponse` añade `reporterId`, `locationSource` y `accuracyMeters`. Es un cambio de contrato: el frontend aún no lo consume.
 

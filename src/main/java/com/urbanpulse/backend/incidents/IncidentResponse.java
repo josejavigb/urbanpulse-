@@ -15,7 +15,7 @@ public record IncidentResponse(
         Double accuracyMeters,
         String normalizedAddress,
         IncidentStatus status,
-        String priority,
+        IncidentPriority priority,
         Instant createdAt,
         Instant updatedAt
 

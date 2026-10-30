@@ -211,6 +211,32 @@ class IncidentLockIntegrationTest {
     }
 
     @Test
+    void changePriority_twiceAtOnce_secondWaitsAndSeesTheCommittedPriority() throws Exception {
+        // given (spec lifecycle/004, decisión 7): A fija HIGH y retiene el bloqueo
+        long id = incidentIn();
+        CountDownLatch aLocked = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        Future<IncidentPriorityChange> a = inTransaction(() -> {
+            IncidentPriorityChange result = service.changePriority(id, IncidentPriority.HIGH);
+            aLocked.countDown();
+            await(releaseA);
+            return result;
+        });
+        await(aLocked);
+
+        // when: B cambia a URGENT a la vez, espera el bloqueo y A confirma
+        Future<IncidentPriorityChange> b = inTransaction(() -> service.changePriority(id, IncidentPriority.URGENT));
+        awaitAnotherTransactionWaitingForLock();
+        releaseA.countDown();
+
+        // then: B lee la prioridad que confirmó A, no la de antes
+        assertThat(a.get(20, TimeUnit.SECONDS).oldPriority()).isNull();
+        IncidentPriorityChange second = b.get(20, TimeUnit.SECONDS);
+        assertThat(second.oldPriority()).isEqualTo(IncidentPriority.HIGH);
+        assertThat(service.findById(id).priority()).isEqualTo(IncidentPriority.URGENT);
+    }
+
+    @Test
     void findByIdForUpdate_withoutTransaction_fails() {
         // given
         long id = incidentIn(IncidentStatus.VALIDATED);
