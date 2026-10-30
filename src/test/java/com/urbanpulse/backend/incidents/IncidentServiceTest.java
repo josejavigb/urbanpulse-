@@ -144,6 +144,38 @@ class IncidentServiceTest {
     }
 
     @Test
+    void changePriority_withNewPriority_returnsPreviousPriorityAndUpdatedIncidentUnderTheRowLock() {
+        // given (spec lifecycle/004, decisiones 1 y 7)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);
+        Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
+        incident.changePriority(IncidentPriority.MEDIUM, Instant.parse("2026-10-24T09:30:00Z"));
+        when(repository.findById(1L)).thenReturn(Optional.of(incident));
+
+        // when
+        IncidentPriorityChange result = service.changePriority(1L, IncidentPriority.URGENT);
+
+        // then
+        assertThat(result.oldPriority()).isEqualTo(IncidentPriority.MEDIUM);
+        assertThat(result.incident().priority()).isEqualTo(IncidentPriority.URGENT);
+        verify(entityManager).refresh(incident, LockModeType.PESSIMISTIC_WRITE);
+    }
+
+    @Test
+    void changePriority_withUnknownId_throwsIncidentNotFound() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(
+                () -> service.changePriority(99L, IncidentPriority.HIGH), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+    }
+
+    @Test
     void changeStatus_withInvalidTransition_throwsInvalidStatusTransition() {
         // given
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);

@@ -146,6 +146,26 @@ public class IncidentService {
     }
 
     /**
+     * Cambia la prioridad, para lifecycle (spec lifecycle/004). Lee con el mismo bloqueo de fila que changeStatus y se
+     * une a la transaccion del llamante: dos cambios simultaneos van uno detras de otro y el segundo ve la prioridad
+     * ya confirmada. No comprueba quien lo pide: el rol lo exige lifecycle.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     * @throws IncidentNotAcceptingPriorityException si la incidencia esta en un estado final
+     * @throws PriorityUnchangedException si la incidencia ya tiene esa prioridad
+     * @throws IncidentLockedException si se agota la espera del bloqueo
+     */
+    @Transactional
+    public IncidentPriorityChange changePriority(Long incidentId, IncidentPriority priority) {
+
+        Incident incident = lockForUpdate(incidentId);
+        IncidentPriority oldPriority = incident.getPriority();
+
+        incident.changePriority(priority, Instant.now());
+
+        return new IncidentPriorityChange(oldPriority, toResponse(incident));
+    }
+
+    /**
      * Incidencia leída con bloqueo de fila, para lifecycle (spec incidents/007, decisión 4): la fila queda bloqueada
      * hasta el final de la transacción del llamante. Debe ser la primera lectura de la incidencia en la transacción,
      * y la decisión se toma con lo que devuelve; un changeStatus posterior en la misma transacción ya tiene el bloqueo.
