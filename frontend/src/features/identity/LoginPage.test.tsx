@@ -80,6 +80,17 @@ describe('Entrar', () => {
     expect(router.state.location.pathname).toBe('/map')
   })
 
+  it('la ruta de vuelta conserva la query y el hash', async () => {
+    const router = renderApp('/map?status=REPORTED#lista')
+    await screen.findByRole('heading', { name: 'Entrar' })
+
+    await enter(users.OPERATOR.email, PASSWORD)
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Mapa' })).toBeInTheDocument()
+    expect(router.state.location.search).toBe('?status=REPORTED')
+    expect(router.state.location.hash).toBe('#lista')
+  })
+
   it('si su rol no puede ver la ruta que pedía, va a su inicio', async () => {
     const router = renderApp('/map')
     await screen.findByRole('heading', { name: 'Entrar' })

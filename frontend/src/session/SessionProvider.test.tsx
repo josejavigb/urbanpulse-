@@ -40,6 +40,15 @@ describe('SessionProvider', () => {
     expect(loadSession()?.token).toBe(tokenOf(users.CITIZEN))
   })
 
+  it('si la respuesta de entrar no trae token o caducidad, falla sin guardar una sesión vacía', async () => {
+    server.use(http.post('*/api/v1/auth/login', () => HttpResponse.json({ tokenType: 'Bearer' })))
+    renderProbe()
+    await userEvent.click(screen.getByRole('button', { name: 'bien' }))
+
+    expect(await screen.findByText('error: REQUEST_FAILED')).toBeInTheDocument()
+    expect(sessionStorage.length).toBe(0)
+  })
+
   it('con credenciales incorrectas, no guarda ningún token', async () => {
     renderProbe()
     await userEvent.click(screen.getByRole('button', { name: 'mal' }))

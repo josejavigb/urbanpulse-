@@ -53,7 +53,8 @@ async function send(path: string, { method = 'GET', body, signal }: Options, acc
     throw new ApiError(0, 'NETWORK_ERROR')
   }
   if (!response.ok) {
-    if (response.status === 401 && token) unauthorizedListeners.forEach(listener => listener())
+    // Solo si el token es el de la sesión actual: un 401 tardío de una sesión anterior no cierra la nueva
+    if (response.status === 401 && token && token === loadSession()?.token) unauthorizedListeners.forEach(listener => listener())
     throw await toApiError(response)
   }
   return response

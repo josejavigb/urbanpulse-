@@ -62,6 +62,6 @@ describe('Crear cuenta', () => {
 
     expect(screen.getByLabelText('Nombre')).toHaveAccessibleDescription('Escribe tu nombre (hasta 100 caracteres).')
     expect(screen.getByLabelText('Correo electrónico')).toHaveAccessibleDescription('Escribe un correo válido.')
-    expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('La contraseña necesita entre 8 y 72 caracteres.')
+    expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('La contraseña necesita entre 8 y 72 caracteres (las tildes y la ñ cuentan doble).')
   })
 })

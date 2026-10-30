@@ -19,14 +19,15 @@ function fetchMe(): Promise<User> {
 
 /** Sesión del cliente web (spec frontend/001): entrar, crear cuenta, salir y caducidad del token. */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>(() => {
-    // Una sesión guardada que caducó con la app cerrada se borra y avisa, igual que si caduca con la app abierta
-    if (hasExpiredSession()) {
-      clearSession()
-      return { status: 'anonymous', user: null, notice: EXPIRED, loggedOut: false }
-    }
-    return { status: loadSession() ? 'loading' : 'anonymous', user: null, notice: null, loggedOut: false }
-  })
+  // Una sesión guardada que caducó con la app cerrada avisa igual que si caduca con la app abierta
+  const [state, setState] = useState<State>(() => ({
+    status: loadSession() ? 'loading' : 'anonymous', user: null, notice: hasExpiredSession() ? EXPIRED : null, loggedOut: false,
+  }))
+
+  // Y se borra, fuera del inicializador para que no tenga efectos
+  useEffect(() => {
+    if (hasExpiredSession()) clearSession()
+  }, [])
 
   const expire = useCallback((notice: UserMessage = EXPIRED) => {
     clearSession()
@@ -59,7 +60,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const token = await apiFetch<TokenResponse>('/api/v1/auth/login', { method: 'POST', body: { email, password } })
-    saveSession(token.accessToken ?? '', token.expiresInSeconds ?? 0)
+    // En el contrato los campos son opcionales: sin ellos no se guarda una sesión vacía o ya caducada
+    if (!token.accessToken || !token.expiresInSeconds) throw new ApiError(200, 'REQUEST_FAILED')
+    saveSession(token.accessToken, token.expiresInSeconds)
     try {
       const user = await fetchMe()
       setState({ status: 'authenticated', user, notice: null, loggedOut: false })

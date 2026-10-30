@@ -183,24 +183,24 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
   - que las capturas están en la guía.
 
   Ignacio lo revisa y lo abre desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint && npm run build && npm test` en verde (pega aquí el resumen de la salida)
-- [ ] `./mvnw -B verify` en verde (no cambia el backend, pero el CI lo ejecuta)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `npm run lint && npm run build && npm test` en verde: lint sin avisos, `✓ built` y `Tests 106 passed (106)` en 19 ficheros, en 3 ejecuciones seguidas (2026-10-30)
+- [x] `./mvnw -B verify` en verde: `Tests run: 1234, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (el backend no cambia)
+- [x] Cada criterio de aceptación tiene su test (comprobado por `spec-verifier`):
   - Criterios 1 y 2 → `LoginPage.test.tsx` y `SessionProvider.test.tsx`
   - Criterios 3 y 4 → `RegisterPage.test.tsx`
-  - Criterios 5 y 6 → `SessionProvider.test.tsx`
+  - Criterios 5 y 6 → `SessionProvider.test.tsx` y, a nivel de pantalla, `LoginPage.test.tsx`
   - Criterio 7 → `ProfilePage.test.tsx`
   - Criterios 8, 9 y 10 → `navigation.test.tsx`
-  - Criterio 11 → `client.test.ts`
+  - Criterio 11 → `client.test.ts` y `storage.test.ts`
   - Criterio 12 → tests de `src/ui/` y `src/lib/`
   - Criterio 13 → prueba en el navegador (paso 7)
   - Criterio 14 → CI y `generated.test.ts`
-- [ ] `docs/api/openapi.json`: no cambia.
-- [ ] `workspace.dsl` y ADR: no cambian (`react-router` sin ADR, decisión de la spec).
+- [x] `docs/api/openapi.json`: no cambia.
+- [x] `workspace.dsl` y ADR: no cambian (`react-router` sin ADR, decisión de la spec).
 
 ## ¿Qué haría fallar esto?
 
@@ -222,6 +222,18 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
     - dos tests nuevos en `LoginPage.test.tsx` comprueban, a nivel de pantalla, el aviso tras la caducidad y tras un 401;
     - `openapi-typescript` queda con la versión fija (`7.13.0`, sin `^`);
     - la contraseña del registro se valida también contra los 72 bytes de BCrypt, con el texto "entre 8 y 72 caracteres".
+  - **Tras `/code-review`:**
+    - solo cuenta como caducada una sesión guardada bien formada (un valor roto no da el aviso);
+    - el aviso de la sesión caducada se calcula sin efectos en el inicializador del estado y se borra en un efecto;
+    - entrar falla sin guardar nada si la respuesta no trae token o caducidad;
+    - un 401 solo cierra la sesión si el token que se usó es el de la sesión actual;
+    - la ruta de vuelta conserva la query y el hash;
+    - el texto de la contraseña explica que las tildes y la ñ cuentan doble (el límite son 72 bytes).
+  - **Se deja como está, del `/code-review`:**
+    - **Si la cuenta se crea pero falla el login de después:** es un fallo de red entre dos peticiones seguidas. Al reintentar, el formulario dice que el correo ya existe, y se puede entrar desde "Entrar".
+    - **`loggedOut` dura mientras no hay sesión:** solo se puede volver a una ruta protegida sin sesión recargando o abriendo un enlace, y eso crea un estado nuevo con `loggedOut` a `false`.
+    - **Los tests de P5 corren dos veces en el CI** (en `npm test` y en su workflow): es lo que dice la spec, y su setup (`jest-dom`) es el mismo.
+    - **Dos copias de los tipos generados** (la de P5 y la común): la de P5 es suya y la spec no la toca. Unificarlas lo puede decidir Juanjo.
   - **`react-router` 7, no la 8:** la 8 exige Node 22.22 o superior, y así no se obliga a nadie a actualizar Node.
   - **`afterEach` común en `src/test/setup.ts`:** sin los *globals* de Vitest, Testing Library no desmonta entre tests. El setup hace `cleanup()` y vacía `sessionStorage`. Los tests de P5 ya hacían su propio `cleanup` y siguen pasando.
   - **La vuelta después de entrar la hace `AnonymousOnly`**, no la pantalla de entrar: al cambiar la sesión, la ruta de entrar ya redirige, y así no compiten dos navegaciones. Después de "Salir" (`loggedOut` en la sesión) no se recuerda la ruta en la que estaba.

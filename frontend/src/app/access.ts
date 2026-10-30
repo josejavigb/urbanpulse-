@@ -23,8 +23,9 @@ export function homeOf(role: Role): string {
   return role === 'CITIZEN' ? '/incidents' : '/inbox'
 }
 
-/** Si un rol puede abrir una ruta con sesión. Las rutas que no existen no se pueden abrir. */
-export function canAccess(pathname: string, role: Role): boolean {
+/** Si un rol puede abrir una ruta con sesión (con o sin query y hash). Las rutas que no existen no se pueden abrir. */
+export function canAccess(path: string, role: Role): boolean {
+  const pathname = path.split(/[?#]/)[0]
   // Las rutas fijas antes que las de parámetro: /incidents/new no es el detalle de "new"
   const route = protectedRoutes.find(candidate => !candidate.path.includes(':') && matchPath(candidate.path, pathname))
     ?? protectedRoutes.find(candidate => matchPath(candidate.path, pathname))

@@ -87,6 +87,25 @@ describe('apiFetch', () => {
     expect(listener).toHaveBeenCalledOnce()
     stop()
   })
+
+  it('un 401 tardío de una sesión anterior no cierra la sesión nueva', async () => {
+    let answer: (() => void) | null = null
+    server.use(http.get('*/api/v1/users/me', () => new Promise<Response>(resolve => {
+      answer = () => resolve(HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 }))
+    })))
+    const listener = vi.fn()
+    const stop = onUnauthorized(listener)
+    saveSession('token-antiguo', 3600)
+
+    const pending = errorOf(apiFetch('/api/v1/users/me'))
+    await vi.waitFor(() => expect(answer).not.toBeNull())
+    saveSession('token-nuevo', 3600)
+    answer!()
+    await pending
+
+    expect(listener).not.toHaveBeenCalled()
+    stop()
+  })
 })
 
 describe('fetchBlob', () => {

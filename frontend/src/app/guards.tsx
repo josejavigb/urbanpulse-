@@ -14,7 +14,8 @@ export function RequireSession() {
   const { status, user, loggedOut } = useSession()
   const location = useLocation()
   if (status === 'loading') return <p className="up-loading" role="status">Cargando…</p>
-  if (!user) return <Navigate to="/login" replace state={loggedOut ? null : { from: location.pathname }} />
+  const from = `${location.pathname}${location.search}${location.hash}`
+  if (!user) return <Navigate to="/login" replace state={loggedOut ? null : { from }} />
   return (
     <div className="up-shell">
       <Outlet />
