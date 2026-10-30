@@ -1,12 +1,14 @@
 package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.IncidentStatusTransition;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -33,14 +35,17 @@ public class StatusChangeService {
     private final IncidentService incidentService;
     private final CurrentUserService currentUserService;
     private final StatusChangeRepository statusChangeRepository;
+    private final AssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public StatusChangeService(IncidentService incidentService, CurrentUserService currentUserService,
                                StatusChangeRepository statusChangeRepository,
+                               AssignmentRepository assignmentRepository,
                                ApplicationEventPublisher eventPublisher) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
         this.statusChangeRepository = statusChangeRepository;
+        this.assignmentRepository = assignmentRepository;
         this.eventPublisher = eventPublisher;
     }
 
@@ -78,18 +83,41 @@ public class StatusChangeService {
         return incident;
     }
 
+    /**
+     * Cualquier TECHNICIAN acepta el trabajo, y queda guardado como tecnico de la asignacion activa (spec 002,
+     * decision 6). Toda incidencia en ASSIGNED tiene una asignacion activa: si falta, es un fallo y nada se confirma.
+     */
     @Transactional
     public IncidentResponse start(Long incidentId) {
-        return transition(LifecycleAction.START, incidentId, null);
+
+        IncidentResponse incident = transition(LifecycleAction.START, incidentId, null);
+        Long technicianId = currentUserService.currentUserId();
+        assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
+                .orElseThrow(() -> new IllegalStateException("La incidencia " + incidentId + " no tiene asignacion activa"))
+                .acceptBy(technicianId);
+        return incident;
     }
 
     /**
-     * Hasta la spec 002 cualquier TECHNICIAN puede resolver: la comprobacion del tecnico que acepto necesita
-     * Assignment.
+     * Solo resuelve el TECHNICIAN de la asignacion activa (spec 002, decision 6): otro recibe 403. La incidencia se lee
+     * con bloqueo primero, para que una que no existe de 404 y una que no esta en IN_PROGRESS de el 409 de
+     * changeStatus, no un 403.
      */
     @Transactional
     public IncidentResponse resolve(Long incidentId, String resolutionNote) {
-        return transition(LifecycleAction.RESOLVE, incidentId, resolutionNote);
+
+        currentUserService.requireAnyRole(LifecycleAction.RESOLVE.allowedRoles());
+        IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
+        if (incident.status() == IncidentStatus.IN_PROGRESS) {
+            Long currentUserId = currentUserService.currentUserId();
+            boolean acceptedByCurrentUser = assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
+                    .map(assignment -> currentUserId.equals(assignment.getTechnicianId()))
+                    .orElse(false);
+            if (!acceptedByCurrentUser) {
+                throw new ForbiddenException();
+            }
+        }
+        return apply(LifecycleAction.RESOLVE, incidentId, resolutionNote);
     }
 
     @Transactional

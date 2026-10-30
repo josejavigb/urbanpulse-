@@ -11,6 +11,8 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.IncidentStatusTransition;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.domain.Assignment;
+import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
@@ -33,9 +35,11 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
@@ -63,15 +67,25 @@ class StatusChangeServiceTest {
     private StatusChangeRepository repository;
 
     @Mock
+    private AssignmentRepository assignmentRepository;
+
+    @Mock
     private ApplicationEventPublisher eventPublisher;
 
     private StatusChangeService service;
 
+    // La asignación activa de la incidencia 42, aceptada por el usuario actual (7) salvo que el test diga otra cosa
+    private Assignment activeAssignment;
+
     @BeforeEach
     void setUp() {
-        service = new StatusChangeService(incidentService, currentUserService, repository, eventPublisher);
+        service = new StatusChangeService(incidentService, currentUserService, repository, assignmentRepository,
+                eventPublisher);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        activeAssignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
+        activeAssignment.acceptBy(7L);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(activeAssignment));
     }
 
     @Test
@@ -118,6 +132,7 @@ class StatusChangeServiceTest {
     @Test
     void resolve_withNote_savesNoteAsReason() {
         // given (criterio 7)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
         givenTransition(IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED);
 
         // when
@@ -127,6 +142,92 @@ class StatusChangeServiceTest {
         verify(incidentService).changeStatus(42L, IncidentStatus.RESOLVED);
         assertThat(savedChange().getReason()).isEqualTo("Farola cambiada");
         assertThat(publishedEvent().toStatus()).isEqualTo(IncidentStatus.RESOLVED);
+    }
+
+    @Test
+    void start_inAssigned_recordsCurrentUserAsTechnicianOfTheActiveAssignment() {
+        // given (spec 002, criterio 10): la asignación activa todavía sin técnico
+        Assignment withoutTechnician = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(withoutTechnician));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        IncidentResponse response = service.start(42L);
+
+        // then
+        assertThat(withoutTechnician.getTechnicianId()).isEqualTo(7L);
+        assertThat(response.status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void start_withoutActiveAssignment_failsAsBrokenInvariant() {
+        // given: toda incidencia en ASSIGNED tiene una asignación activa (spec 002, supuesto 3)
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.empty());
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
+    void resolve_byAnotherTechnician_throws403AndChangesNothing() {
+        // given (spec 002, criterio 11): la aceptó el técnico 9
+        activeAssignment.acceptBy(9L);
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
+
+        // when
+        ForbiddenException exception = catchThrowableOfType(
+                () -> service.resolve(42L, "Farola cambiada"), ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void resolve_byTheTechnicianWhoAccepted_resolves() {
+        // given (spec 002, criterio 11)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
+        givenTransition(IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED);
+
+        // when
+        IncidentResponse response = service.resolve(42L, "Farola cambiada");
+
+        // then
+        InOrder order = inOrder(currentUserService, incidentService);
+        order.verify(currentUserService).requireAnyRole(Role.TECHNICIAN);
+        order.verify(incidentService).findByIdForUpdate(42L);
+        order.verify(incidentService).changeStatus(42L, IncidentStatus.RESOLVED);
+        assertThat(response.status()).isEqualTo(IncidentStatus.RESOLVED);
+    }
+
+    @Test
+    void resolve_outsideInProgress_propagatesThe409InsteadOf403() {
+        // given: otro técnico, pero la incidencia no está en curso: decide changeStatus
+        activeAssignment.acceptBy(9L);
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        when(incidentService.changeStatus(42L, IncidentStatus.RESOLVED))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.RESOLVED));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.resolve(42L, "Farola cambiada")))
+                .isInstanceOf(InvalidStatusTransitionException.class);
+    }
+
+    @Test
+    void resolve_onMissingIncident_propagates404() {
+        // given
+        when(incidentService.findByIdForUpdate(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.resolve(42L, "Farola cambiada")))
+                .isInstanceOf(IncidentNotFoundException.class);
+        verify(repository, never()).save(any());
     }
 
     @Test
