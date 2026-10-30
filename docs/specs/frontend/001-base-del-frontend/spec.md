@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: frontend        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF01, RF02]        # entrar, crear cuenta y navegación según el rol
 autor: Ignacio
@@ -8,7 +8,7 @@ fecha: 2026-10-30
 
 # 001 · Base del cliente web
 
-Issue: #N
+Issue: #125
 
 ## Objetivo
 
