@@ -1,6 +1,7 @@
 package com.urbanpulse.backend;
 
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import org.flywaydb.core.Flyway;
@@ -398,6 +399,34 @@ class DatabaseMigrationTest {
 
         // then
         assertThat(definition).contains("(recipient_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void priorityCheckConstraint_afterMigrations_allowsEveryIncidentPriority() {
+        // validate no mira las CHECK: si IncidentPriority gana un valor sin migración, lo adelanta al CI
+        // (spec lifecycle/004)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'incidents_priority_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                Arrays.stream(IncidentPriority.values()).map(priority -> "'" + priority.name() + "'").toList());
+    }
+
+    @Test
+    void priorityCheckConstraint_withUnknownPriority_rejectsRow() {
+        // given: una fila válida salvo la prioridad
+        String insert = """
+                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, status, priority,
+                                       created_at)
+                VALUES (1, 'Farola apagada', 36.7196, -4.4214, 'MAP', 'REPORTED', ?, now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, "BANANA"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("incidents_priority_check");
     }
 
     private FluentConfiguration flywayFor(String schema) {
