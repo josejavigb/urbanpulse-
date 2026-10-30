@@ -60,7 +60,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
         geocodificador = softwareSystem "Servicio de geocodificación" "Convierte coordenadas en dirección normalizada (RF04)." "Externo,Futuro"
 
-        correo = softwareSystem "Servicio de correo" "Entrega notificaciones a los usuarios (RF14)." "Externo,Futuro"
+        correo = softwareSystem "Servicio de correo" "Entrega notificaciones a los usuarios (RF14). En local, Mailpit (ADR-0013)." "Externo"
 
         // TODO: tráfico/movilidad y eventos, cuando el equipo elija fuentes concretas.
 
@@ -81,8 +81,8 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api -> meteo "Obtiene contexto meteorológico" "HTTPS/JSON" "Futuro"
         urbanPulse.api -> geocodificador "Normaliza la dirección de la incidencia" "HTTPS/JSON" "Futuro"
-        urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP" "Futuro"
-        correo -> ciudadano "Entrega avisos de cambio de estado" "Email" "Futuro"
+        urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP"
+        correo -> ciudadano "Entrega avisos de cambio de estado" "Email"
 
         # Relaciones entre bloques del backend (propiedad por bloque en AGENTS.md; eventos en ADR-0004).
         # Se declaran DESPUÉS de las de contenedor para que el diagrama de contenedores
@@ -109,7 +109,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api.urbanContextModule -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api.urbanContextModule -> meteo "Obtiene contexto meteorológico" "HTTPS/JSON" "Futuro"
         urbanPulse.api.incidentsModule -> geocodificador "Normaliza la dirección de la incidencia" "HTTPS/JSON" "Futuro"
-        urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP" "Futuro"
+        urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
     }
 
     views {

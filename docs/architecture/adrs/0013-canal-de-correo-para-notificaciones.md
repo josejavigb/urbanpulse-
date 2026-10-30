@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-29
 ---
 
@@ -54,3 +54,11 @@ Tests de `lifecycle` (spec `lifecycle/005`), con `JavaMailSender` simulado:
 - Un evento repetido no envía el correo dos veces.
 
 Prueba manual con el perfil `dev`: el correo aparece en la interfaz de Mailpit.
+
+## Aceptación
+
+Aceptado el 2026-10-30 (issue #12): el equipo decidió en la reunión de ese día meter el correo en la v1.
+
+- Se actualizan `AGENTS.md` (alcance de la v1), `.agents/context/domain.md` (RF14) y `workspace.dsl` (el servicio de correo y sus relaciones dejan de llevar el tag `Futuro`).
+- Mailpit entra en `docker-compose` y en `docs/deployment.md` con la implementación de la spec `lifecycle/005`.
+- El correo de un usuario lo da `identity` con un método nuevo de su fachada (issue #121).

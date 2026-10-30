@@ -51,6 +51,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Estado de los ADR (issue #12): 0004 (eventos), 0006 (geo), 0010 (adjuntos) y 0013 (correo) pasan a `accepted`, y 0007 (Spring Security) a `rejected` para la v1, porque manda el JWT manual de 0001. Con el 0013, el correo entra en el alcance de la v1: `AGENTS.md`, `.agents/context/domain.md` (RF14) y `workspace.dsl` (sin el tag `Futuro` en el servicio de correo) se actualizan.
 - Instrucciones de `.agents` alineadas con la spec `lifecycle/001` (ejemplos de `:validate` y decisiones del ciclo de vida) y con el estado del frontend (`npm test` solo cuando se configure Vitest).
 - Spec `lifecycle/001`: el historial de cambios de estado (`GET /api/v1/incidents/{id}/status-changes`) responde `CursorPage<StatusChangeResponse>` del más reciente al más antiguo y también lo consulta `ADMIN`; el motivo de rechazar, solicitar información y reabrir admite hasta 2000 caracteres. Todavía no hay código que lo use.
 - Spec `lifecycle/001` revisada (RF09, RF11, RF12): `:validate` y `:resolve` reciben `StatusChangeRequest` con motivo obligatorio (en `:resolve`, la nota de resolución); sin él, `422` `VALIDATION_ERROR`. La asignación pasa a `:assign` del operador (spec 002), con reasignación solo desde `ASSIGNED`, y solo resuelve el técnico que aceptó la incidencia con `:start`. El cierre por plazo pasa a la spec 006. Los ejemplos de las skills `backend-module` y `testing` se alinean. Todavía no hay código que lo use.
