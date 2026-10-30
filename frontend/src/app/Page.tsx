@@ -7,7 +7,7 @@ import './app.css'
 
 type Props = { title: string; back?: boolean; children: ReactNode }
 
-/** Una pantalla con sesión: cabecera (con el rol si es personal) y contenido. La barra inferior la pone AppShell. */
+/** Una pantalla con sesión: cabecera (con el rol si es personal) y contenido. La barra inferior la pone RequireSession. */
 export function Page({ title, back = false, children }: Props) {
   const navigate = useNavigate()
   const { user } = useSession()

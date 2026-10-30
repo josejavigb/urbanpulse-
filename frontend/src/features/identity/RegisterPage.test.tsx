@@ -54,7 +54,7 @@ describe('Crear cuenta', () => {
     expect(screen.queryByText('must be a well-formed email address')).not.toBeInTheDocument()
   })
 
-  it('valida antes de enviar: nombre, correo y contraseña de al menos 8 caracteres', async () => {
+  it('valida antes de enviar: nombre, correo y contraseña de 8 a 72 caracteres', async () => {
     renderApp('/register')
     await screen.findByRole('heading', { name: 'Crear cuenta' })
 
@@ -62,6 +62,6 @@ describe('Crear cuenta', () => {
 
     expect(screen.getByLabelText('Nombre')).toHaveAccessibleDescription('Escribe tu nombre (hasta 100 caracteres).')
     expect(screen.getByLabelText('Correo electrónico')).toHaveAccessibleDescription('Escribe un correo válido.')
-    expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('La contraseña necesita al menos 8 caracteres.')
+    expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('La contraseña necesita entre 8 y 72 caracteres.')
   })
 })

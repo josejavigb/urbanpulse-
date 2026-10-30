@@ -1,10 +1,12 @@
-import { screen } from '@testing-library/react'
+import { act, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
+import { apiFetch } from '../../api/client'
 import type { Role } from '../../lib/labels'
-import { loadSession } from '../../session/storage'
+import { loadSession, saveSession } from '../../session/storage'
 import { renderApp } from '../../test/renderApp'
-import { PASSWORD, startApiServer, tokenOf, users } from '../../test/server'
+import { PASSWORD, server, startApiServer, tokenOf, users } from '../../test/server'
 
 startApiServer()
 
@@ -47,6 +49,25 @@ describe('Entrar', () => {
 
     expect(screen.getByLabelText('Correo electrónico')).toHaveAccessibleDescription('Escribe tu correo.')
     expect(screen.getByLabelText('Contraseña')).toHaveAccessibleDescription('Escribe tu contraseña.')
+  })
+
+  it('con una sesión caducada, una pantalla lleva a entrar y dice que la sesión ha caducado', async () => {
+    saveSession(tokenOf(users.OPERATOR), 3600, Date.now() - 2 * 3600 * 1000)
+    const router = renderApp('/map')
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Tu sesión ha caducado. Vuelve a entrar.')
+    expect(router.state.location.pathname).toBe('/login')
+  })
+
+  it('si una petición responde 401 dentro de una pantalla, lleva a entrar y dice que la sesión ha caducado', async () => {
+    const router = renderApp('/map', 'OPERATOR')
+    await screen.findByRole('heading', { level: 1, name: 'Mapa' })
+    server.use(http.get('*/api/v1/categories', () => HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })))
+
+    await act(async () => { await apiFetch('/api/v1/categories').catch(() => undefined) })
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Tu sesión ha caducado. Vuelve a entrar.')
+    expect(router.state.location.pathname).toBe('/login')
   })
 
   it('después de entrar vuelve a la ruta que pedía, si su rol puede verla', async () => {

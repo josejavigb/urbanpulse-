@@ -154,7 +154,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
   - `CHANGELOG.md`, en `[Unreleased]` → `Added`.
   - La spec pasa a `estado: implementada`.
 - Verificar: `bash .agents/scripts/sync-claude.sh && git status --porcelain .claude` (sin cambios pendientes después de añadirlos) y `npm run lint && npm run build && npm test`.
-- [x] Hecho. Además, AGENTS.md añade a las dependencias permitidas P4 → P1 y P5 → P1 (`CurrentUserService`), que ya existían en el código (decisión de Ignacio, al revisar el PR #55).
+- [x] Hecho. Además, AGENTS.md añade a las dependencias permitidas P5 → P1 (`CurrentUserService`), que ya existía, y P4 → P1, que trae el PR #55 (decisión de Ignacio, al revisar ese PR).
 
 ### 7. Prueba en el navegador (criterio 13)
 
@@ -216,6 +216,12 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
 - **Rutas que añaden los demás:** si alguien necesita una ruta nueva, la añade a la tabla de la spec en su propia spec, y a `routes.tsx` en su PR.
 - **Cambios durante el build:**
   - **`openapi-typescript` 7.13.0 pide TypeScript 5** y el proyecto usa el 6. Se resuelve con un `overrides` en `package.json`, con el que usa el TypeScript del proyecto, y genera los tipos sin errores. La alternativa (`npm exec`, como P5) necesitaría red en cada `dev`, `build` y `test`.
+  - **Ficheros del paso 4 con otros nombres:** `RequireSession` está en `guards.tsx` (con `RequireRole`, `AnonymousOnly` y `GoHome`); el inicio de cada rol, en `access.ts` (`homeOf`); la cabecera, en `Page.tsx`; la barra inferior, en `BottomNav.tsx`. No hay `AppShell.tsx` ni `home.ts`: el contenedor de la pantalla es `RequireSession`.
+  - **Tras `spec-verifier`:**
+    - una sesión guardada que caducó con la app cerrada se borra al arrancar y deja el aviso (criterio 6);
+    - dos tests nuevos en `LoginPage.test.tsx` comprueban, a nivel de pantalla, el aviso tras la caducidad y tras un 401;
+    - `openapi-typescript` queda con la versión fija (`7.13.0`, sin `^`);
+    - la contraseña del registro se valida también contra los 72 bytes de BCrypt, con el texto "entre 8 y 72 caracteres".
   - **`react-router` 7, no la 8:** la 8 exige Node 22.22 o superior, y así no se obliga a nadie a actualizar Node.
   - **`afterEach` común en `src/test/setup.ts`:** sin los *globals* de Vitest, Testing Library no desmonta entre tests. El setup hace `cleanup()` y vacía `sessionStorage`. Los tests de P5 ya hacían su propio `cleanup` y siguen pasando.
   - **La vuelta después de entrar la hace `AnonymousOnly`**, no la pantalla de entrar: al cambiar la sesión, la ruta de entrar ya redirige, y así no compiten dos navegaciones. Después de "Salir" (`loggedOut` en la sesión) no se recuerda la ruta en la que estaba.

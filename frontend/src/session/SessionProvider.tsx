@@ -6,7 +6,7 @@ import { messageFor } from '../lib/errors'
 import type { UserMessage } from '../lib/errors'
 import { SessionContext } from './context'
 import type { Session, User } from './context'
-import { clearSession, loadSession, saveSession } from './storage'
+import { clearSession, hasExpiredSession, loadSession, saveSession } from './storage'
 
 type TokenResponse = components['schemas']['TokenResponse']
 type State = Pick<Session, 'status' | 'user' | 'notice' | 'loggedOut'>
@@ -19,9 +19,14 @@ function fetchMe(): Promise<User> {
 
 /** Sesión del cliente web (spec frontend/001): entrar, crear cuenta, salir y caducidad del token. */
 export function SessionProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<State>(() => ({
-    status: loadSession() ? 'loading' : 'anonymous', user: null, notice: null, loggedOut: false,
-  }))
+  const [state, setState] = useState<State>(() => {
+    // Una sesión guardada que caducó con la app cerrada se borra y avisa, igual que si caduca con la app abierta
+    if (hasExpiredSession()) {
+      clearSession()
+      return { status: 'anonymous', user: null, notice: EXPIRED, loggedOut: false }
+    }
+    return { status: loadSession() ? 'loading' : 'anonymous', user: null, notice: null, loggedOut: false }
+  })
 
   const expire = useCallback((notice: UserMessage = EXPIRED) => {
     clearSession()

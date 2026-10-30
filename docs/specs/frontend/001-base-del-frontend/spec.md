@@ -45,7 +45,7 @@ Esta spec deja esa base, con las pantallas de P1 (entrar, crear cuenta y perfil)
 
 ## Criterios de aceptación
 
-Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con la API simulada con MSW), salvo el 12, que es manual.
+Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con la API simulada con MSW), salvo el 13, que es manual.
 
 ### Sesión
 

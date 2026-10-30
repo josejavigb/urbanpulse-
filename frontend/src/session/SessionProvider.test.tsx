@@ -57,12 +57,13 @@ describe('SessionProvider', () => {
     expect(await screen.findByText('usuario: operador@urbanpulse.dev')).toBeInTheDocument()
   })
 
-  it('una sesión guardada pero caducada no cuenta', () => {
+  it('al recargar con una sesión guardada pero caducada, la borra y avisa de que ha caducado', () => {
     saveSession(tokenOf(users.OPERATOR), 3600, Date.now() - 2 * 3600 * 1000)
     renderProbe()
 
     expect(screen.getByText('estado: anonymous')).toBeInTheDocument()
-    expect(loadSession()).toBeNull()
+    expect(screen.getByText('aviso: Tu sesión ha caducado. Vuelve a entrar.')).toBeInTheDocument()
+    expect(sessionStorage.length).toBe(0)
   })
 
   it('si una petición responde 401, borra la sesión y avisa de que ha caducado', async () => {

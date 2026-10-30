@@ -18,15 +18,18 @@ type FieldErrors = Partial<Record<Field, string>>
 const fieldMessages: Record<Field, string> = {
   fullName: 'Escribe tu nombre (hasta 100 caracteres).',
   email: 'Escribe un correo válido.',
-  password: 'La contraseña necesita al menos 8 caracteres.',
+  password: 'La contraseña necesita entre 8 y 72 caracteres.',
 }
+// BCrypt no admite más de 72 bytes (RegisterRequest del backend)
 const MIN_PASSWORD = 8
+const MAX_PASSWORD_BYTES = 72
 
 function validate(fullName: string, email: string, password: string): FieldErrors {
   return {
     fullName: fullName.trim() ? undefined : fieldMessages.fullName,
     email: /^[^\s@]+@[^\s@]+$/.test(email.trim()) ? undefined : fieldMessages.email,
-    password: password.length >= MIN_PASSWORD ? undefined : fieldMessages.password,
+    password: password.length >= MIN_PASSWORD && new TextEncoder().encode(password).length <= MAX_PASSWORD_BYTES
+      ? undefined : fieldMessages.password,
   }
 }
 

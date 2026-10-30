@@ -24,6 +24,11 @@ export function loadSession(now: number = Date.now()): StoredSession | null {
   return null
 }
 
+/** Si hay una sesión guardada que ya ha caducado (por ejemplo, al volver al día siguiente y recargar). */
+export function hasExpiredSession(now: number = Date.now()): boolean {
+  return sessionStorage.getItem(KEY) !== null && loadSession(now) === null
+}
+
 export function clearSession(): void {
   sessionStorage.removeItem(KEY)
 }
