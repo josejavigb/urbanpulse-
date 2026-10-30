@@ -9,7 +9,7 @@ Plataforma de gestión de incidencias urbanas de Málaga: proyecto de la asignat
 
 Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React + TypeScript + Vite en `frontend/`, con mapas Leaflet (ADR-0012) · Docker Compose. AWS llegará más adelante.
 
-**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología, geocodificador y correo llevan el tag `Futuro`; los modelos no se dibujan.
+**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología y geocodificador llevan el tag `Futuro`; los modelos no se dibujan. El correo entra en la v1 como segundo canal de notificaciones (ADR-0013, decisión del equipo del 2026-10-30).
 
 Principio del enunciado: **la solución más sencilla que cumpla los atributos de calidad medidos.** No añadas tecnologías (colas, cachés, servicios nuevos, librerías grandes) sin un ADR aprobado.
 
@@ -46,7 +46,7 @@ Excepciones:
 
 Procedimiento completo y plantillas: `.agents/skills/feature-workflow/`.
 
-## Decisiones: vigentes y en propuesta
+## Decisiones: vigentes y rechazadas
 
 Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adrs/README.md`.
 
@@ -57,9 +57,12 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0008: convenciones de la API y contrato OpenAPI.
   - 0011: pruebas incrementales e integración continua con GitHub Actions.
   - 0012: frontend web React + TypeScript + Vite con mapas Leaflet. Sustituye a 0009 y a la parte de cliente de 0011.
-- **En propuesta (`proposed`):**
-  - 0004 (eventos), 0006 (geo) y 0010 (adjuntos) no contradicen lo vigente: **se siguen ya como convenciones**.
-  - **0007 (Spring Security): no la apliques.** No añadas Spring Security. Solo se implementa cuando el equipo la acepte y tu tarea sea precisamente esa.
+  - 0004: eventos de dominio en proceso, con el registro JDBC de Spring Modulith.
+  - 0006: cálculo geoespacial en la aplicación (`shared.geo`), sin PostGIS.
+  - 0010: adjuntos en disco detrás del puerto `AttachmentStorage`.
+  - 0013: correo como segundo canal de notificaciones, con Spring Mail por SMTP y Mailpit en local.
+- **Rechazadas (`rejected`):**
+  - **0007 (Spring Security): no la apliques.** No añadas Spring Security: manda el JWT manual de 0001. Se puede retomar con un ADR nuevo al desplegar en AWS.
 
 ### Estado de implantación
 
@@ -117,7 +120,7 @@ Reglas de módulos (ADR-0003):
 - **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Define bien las entidades (nombres, nulos, longitudes).
 - **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
-- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está en propuesta). Cada acción protegida exige su rol en el servicio con `CurrentUserService.requireAnyRole(...)` (spec `identity/005`). Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
+- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está rechazada). Cada acción protegida exige su rol en el servicio con `CurrentUserService.requireAnyRole(...)` (spec `identity/005`). Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
 
 ## Deuda técnica

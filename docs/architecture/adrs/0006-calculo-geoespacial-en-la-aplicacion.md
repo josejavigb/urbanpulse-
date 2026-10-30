@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-10-03
 ---
 
@@ -56,3 +56,7 @@ Tests unitarios de `shared.geo`:
 - Simetría: `d(a, b) = d(b, a)`.
 - 1° de latitud ≈ 111 195 m (tolerancia de 1 m).
 - Un punto dentro, uno fuera y uno en el borde de un polígono sencillo.
+
+## Aceptación
+
+Aceptado el 2026-10-30 (issue #12): está implantado en `shared.geo` (`GeoPoint`, `GeoDistance` con Haversine, `GeoPolygon` y `GeoBoundingBox`), que mantiene P5 (PR #70 y #73). Ningún módulo calcula distancias por su cuenta.
