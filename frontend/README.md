@@ -1,32 +1,51 @@
-# React + TypeScript + Vite
+# UrbanPulse · cliente web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Aplicación web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-0012). La base (spec `docs/specs/frontend/001-base-del-frontend`) trae la sesión, el cliente de la API, la navegación según el rol y los componentes de la guía visual (`docs/frontend/guia-visual/`).
 
-Currently, two official plugins are available:
+## Arrancar en local
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+1. Arranca el backend con el perfil `dev` (`docs/deployment.md`). Los usuarios de ejemplo son `ciudadano@urbanpulse.dev`, `operador@urbanpulse.dev`, `tecnico@urbanpulse.dev` y `admin@urbanpulse.dev`, todos con la contraseña `urbanpulse-dev`.
+2. En `frontend/`:
 
-## React Compiler
+   ```bash
+   npm ci
+   npm run dev
+   ```
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+3. Abre la URL que muestra Vite. El servidor de desarrollo reenvía `/api` a `http://localhost:8080`, sin CORS.
 
-## Expanding the Oxlint configuration
+## Comandos
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+| Comando | Qué hace |
+|---|---|
+| `npm run dev` | Servidor de desarrollo |
+| `npm run lint` | Lint con oxlint |
+| `npm run build` | Comprueba los tipos y compila |
+| `npm test` | Tests con Vitest, Testing Library y MSW, también los de P5 |
+| `npm run generate:api` | Genera los tipos de la API desde `docs/api/openapi.json` |
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
-```
+El CI ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test`.
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+**Tipos de la API:** se generan en `src/api/generated/` antes de cada `dev`, `build` y `test`, y no se suben al repositorio. Si alguien cambia `docs/api/openapi.json`, vuelve a lanzar `npm run dev` (o `npm run generate:api`). Si tu código ya no encaja con el contrato, `npm run build` falla.
+
+## Estructura de `src/`
+
+| Carpeta | Qué hay |
+|---|---|
+| `api/` | `client.ts`: `apiFetch` (JSON con el token), `fetchBlob` (ficheros con el token) y `ApiError` con el `code` del ProblemDetail |
+| `session/` | Sesión: `useSession()` da `user`, `login`, `register` y `logout`. El token va en `sessionStorage` |
+| `app/` | Rutas (`access.ts` y `routes.tsx`), guardas de rol, `Page` (cabecera) y la barra inferior |
+| `ui/` | Componentes y `tokens.css` de la guía visual |
+| `lib/` | `messageFor(code)`, `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
+| `features/<módulo>/` | Las pantallas de cada bloque |
+| `test/` | Setup de los tests, servidor MSW (`server.ts`) y `renderApp` |
+
+## Cómo montar tu pantalla
+
+1. Crea tu pantalla en `src/features/<tu módulo>/`, dentro de `<Page title="…">`. Usa los componentes de `src/ui/` y las variables de `tokens.css`.
+2. En `src/app/routes.tsx`, sustituye el `placeholder(...)` de tu ruta por tu pantalla. Las rutas, sus roles y sus dueños están en `src/app/access.ts`. Si necesitas una ruta nueva, añádela allí y en la tabla "Rutas" de la spec `frontend/001`, desde tu propia spec.
+3. Para llamar a la API, usa `apiFetch<T>(ruta, { method, body })`, con `T` tomado de `components['schemas']` de `src/api/generated/api`. Muestra los errores con `messageFor(error.code, tusTextos)`, nunca con el `message`.
+4. En los tests, `startApiServer()` arranca MSW con login y `users/me`. `renderApp(ruta, rol)` monta la aplicación con la sesión de un rol, y `server.use(...)` añade tus endpoints.
+5. Antes de abrir el PR, revisa la fila de tu pantalla en "Lo que no encaja con el backend" (`docs/frontend/guia-visual/README.md`).
+
+El mapa de contexto de P5 sigue teniendo sus entradas propias (`urban-context.html` y `urban-context-live.html`), con sus scripts `*:urban-context` y su workflow.

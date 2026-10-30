@@ -154,7 +154,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
   - `CHANGELOG.md`, en `[Unreleased]` → `Added`.
   - La spec pasa a `estado: implementada`.
 - Verificar: `bash .agents/scripts/sync-claude.sh && git status --porcelain .claude` (sin cambios pendientes después de añadirlos) y `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho. Además, AGENTS.md añade a las dependencias permitidas P4 → P1 y P5 → P1 (`CurrentUserService`), que ya existían en el código (decisión de Ignacio, al revisar el PR #55).
 
 ### 7. Prueba en el navegador (criterio 13)
 

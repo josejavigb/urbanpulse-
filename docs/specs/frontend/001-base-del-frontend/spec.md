@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: frontend        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF01, RF02]        # entrar, crear cuenta y navegación según el rol
 autor: Ignacio
