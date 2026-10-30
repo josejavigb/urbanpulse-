@@ -1,0 +1,564 @@
+package com.urbanpulse.backend.lifecycle;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+
+import com.jayway.jsonpath.JsonPath;
+import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.ReportIncidentCommand;
+import com.urbanpulse.backend.lifecycle.domain.Assignment;
+import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
+import com.urbanpulse.backend.shared.AuditableAction;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
+import org.mockito.Mockito;
+import org.mockito.stubbing.Answer;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+
+/**
+ * Asignación de punta a punta contra PostgreSQL real (spec lifecycle/002): HTTP, servicio, base de datos, eventos y
+ * auditoría. Los departamentos son los reales de la migración de identity. El usuario se simula con asUser, cuyo
+ * requireAnyRole se comporta como el real, como en StatusChangeIntegrationTest.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@Import(TestcontainersConfiguration.class)
+@RecordApplicationEvents
+class AssignmentIntegrationTest {
+
+    private static final AtomicLong NEXT_USER = new AtomicLong(12_000);
+    private static final String REASON = "Es de alumbrado";
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private IncidentService incidentService;
+
+    @Autowired
+    private AssignmentService assignmentService;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private ApplicationEvents events;
+
+    @MockitoBean
+    private CurrentUserService currentUserService;
+
+    @MockitoSpyBean
+    private AssignmentRepository assignmentRepository;
+
+    private long department;
+    private long otherDepartment;
+
+    @BeforeEach
+    void setUp() {
+        List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
+        department = active.get(0);
+        otherDepartment = active.get(1);
+    }
+
+    @Test
+    void assign_fromValidated_movesToAssignedWithActiveAssignmentAndStatusChange() throws Exception {
+        // given (criterio 1)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        long operator = asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = assign(incidentId, department, REASON);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.status")).isEqualTo("ASSIGNED");
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(assignmentsOf(incidentId)).singleElement().satisfies(row -> {
+            assertThat(row).containsEntry("department_id", department);
+            assertThat(row).containsEntry("assigned_by", operator);
+            assertThat(row.get("technician_id")).isNull();
+            assertThat(row.get("ended_at")).isNull();
+        });
+        assertThat(changesOf(incidentId)).singleElement().satisfies(row -> {
+            assertThat(row).containsEntry("from_status", "VALIDATED");
+            assertThat(row).containsEntry("to_status", "ASSIGNED");
+            assertThat(row).containsEntry("actor_id", operator);
+            assertThat(row).containsEntry("reason", REASON);
+        });
+    }
+
+    @Test
+    void assign_fromReopened_closesThePreviousAndCreatesAnActiveOneWithoutTechnician() throws Exception {
+        // given (criterio 2): la asignación anterior la aceptó un técnico
+        long incidentId = incidentIn(IncidentStatus.REOPENED);
+        long previous = activeAssignment(incidentId, otherDepartment, 99L);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = assign(incidentId, department, REASON);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.ASSIGNED);
+        List<Map<String, Object>> rows = assignmentsOf(incidentId);
+        assertThat(rows).hasSize(2);
+        assertThat(rows.get(0)).containsEntry("id", previous);
+        assertThat(rows.get(0).get("ended_at")).isNotNull();
+        assertThat(rows.get(1).get("ended_at")).isNull();
+        assertThat(rows.get(1).get("technician_id")).isNull();
+        assertThat(rows.get(1)).containsEntry("department_id", department);
+    }
+
+    @Test
+    void assign_inAssigned_reassignsStayingAssignedWithoutEvent() throws Exception {
+        // given (criterios 3, 4 y 13)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        assign(incidentId, department, REASON);
+
+        // when
+        MvcResult result = assign(incidentId, otherDepartment, "Es de parques");
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.ASSIGNED);
+        List<Map<String, Object>> rows = assignmentsOf(incidentId);
+        assertThat(rows).hasSize(2);
+        assertThat(rows).filteredOn(row -> row.get("ended_at") == null).singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("department_id", otherDepartment));
+        assertThat(changesOf(incidentId)).extracting(row -> row.get("from_status") + "->" + row.get("to_status"))
+                .containsExactly("VALIDATED->ASSIGNED", "ASSIGNED->ASSIGNED");
+        assertThat(changesOf(incidentId).get(1)).containsEntry("reason", "Es de parques");
+        // solo la primera asignación cambió el estado
+        assertThat(events.stream(IncidentStatusChanged.class).filter(event -> event.incidentId() == incidentId))
+                .singleElement()
+                .satisfies(event -> assertThat(event.fromStatus()).isEqualTo(IncidentStatus.VALIDATED));
+    }
+
+    @Test
+    void assign_toInactiveOrMissingDepartment_returns422AndChangesNothing() throws Exception {
+        // given (criterio 5)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        Long inactive = jdbc.queryForObject(
+                "insert into departments (name, active) values (?, false) returning id", Long.class,
+                "Departamento de baja " + incidentId);
+        try {
+            // when
+            MvcResult toInactive = assign(incidentId, inactive, REASON);
+            MvcResult toMissing = assign(incidentId, 999_999L, REASON);
+
+            // then
+            assertThat(toInactive.getResponse().getStatus()).isEqualTo(422);
+            assertThat(codeOf(toInactive)).isEqualTo("INVALID_DEPARTMENT");
+            assertThat(toMissing.getResponse().getStatus()).isEqualTo(422);
+            assertThat(codeOf(toMissing)).isEqualTo("INVALID_DEPARTMENT");
+        } finally {
+            jdbc.update("delete from departments where id = ?", inactive);
+        }
+        assertNothingChanged(incidentId, IncidentStatus.VALIDATED);
+    }
+
+    @Test
+    void assign_withInvalidBody_returns422AndChangesNothing() throws Exception {
+        // given (criterio 6)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+
+        // when
+        int withoutDepartment = assignJson(incidentId, "{\"reason\":\"" + REASON + "\"}").getResponse().getStatus();
+        int blankReason = assignJson(incidentId, "{\"departmentId\":" + department + ",\"reason\":\" \"}")
+                .getResponse().getStatus();
+        int tooLong = assign(incidentId, department, "a".repeat(2001)).getResponse().getStatus();
+
+        // then
+        assertThat(List.of(withoutDepartment, blankReason, tooLong)).containsOnly(422);
+        assertNothingChanged(incidentId, IncidentStatus.VALIDATED);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"REPORTED", "IN_PROGRESS", "RESOLVED", "REJECTED", "CLOSED"})
+    void assign_inNotAssignableStatus_returns409AndChangesNothing(IncidentStatus status) throws Exception {
+        // given (criterio 7)
+        long incidentId = incidentIn(status);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = assign(incidentId, department, REASON);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(codeOf(result)).isEqualTo("INVALID_STATUS_TRANSITION");
+        assertNothingChanged(incidentId, status);
+    }
+
+    @Test
+    void assign_onMissingIncident_returns404() throws Exception {
+        // given (criterio 8)
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = assign(99_999_999L, department, REASON);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(404);
+        assertThat(codeOf(result)).isEqualTo("INCIDENT_NOT_FOUND");
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"CITIZEN", "TECHNICIAN", "ADMIN"})
+    void assign_withoutOperatorRole_returns403AndChangesNothing(Role role) throws Exception {
+        // given (criterio 9)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(role);
+
+        // when
+        MvcResult result = assign(incidentId, department, REASON);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(codeOf(result)).isEqualTo("FORBIDDEN");
+        assertNothingChanged(incidentId, IncidentStatus.VALIDATED);
+    }
+
+    @Test
+    void start_thenResolve_onlyTheTechnicianWhoAcceptedCanResolve() throws Exception {
+        // given (criterios 10 y 11)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        assign(incidentId, department, REASON);
+        long technician = asUser(Role.TECHNICIAN);
+
+        // when
+        int started = action(incidentId, "start", null).getResponse().getStatus();
+        Object acceptedBy = assignmentsOf(incidentId).get(0).get("technician_id");
+        asUser(Role.TECHNICIAN);
+        MvcResult byAnother = action(incidentId, "resolve", "Farola cambiada");
+        IncidentStatus afterAnother = statusOf(incidentId);
+        asUser(technician, Role.TECHNICIAN);
+        int byTheOne = action(incidentId, "resolve", "Farola cambiada").getResponse().getStatus();
+
+        // then
+        assertThat(started).isEqualTo(200);
+        assertThat(acceptedBy).isEqualTo(technician);
+        assertThat(byAnother.getResponse().getStatus()).isEqualTo(403);
+        assertThat(codeOf(byAnother)).isEqualTo("FORBIDDEN");
+        assertThat(afterAnother).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(byTheOne).isEqualTo(200);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.RESOLVED);
+    }
+
+    @Test
+    void statusHistory_afterAssignAndReassign_showsOneChangePerAssignmentAndKeepsEveryAssignment() throws Exception {
+        // given (criterio 12)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        long operator = asUser(Role.OPERATOR);
+        assign(incidentId, department, REASON);
+        assign(incidentId, otherDepartment, "Es de parques");
+
+        // when
+        String body = mvc.perform(get("/api/v1/incidents/" + incidentId + "/status-changes"))
+                .andReturn().getResponse().getContentAsString();
+
+        // then
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].reason")).containsExactly("Es de parques", REASON);
+        assertThat(JsonPath.<List<Integer>>read(body, "$.items[*].actorId"))
+                .containsOnly((int) operator);
+        assertThat(assignmentsOf(incidentId)).hasSize(2);
+    }
+
+    @Test
+    void assign_whenRecordingTheStatusChangeFails_keepsStatusAndPreviousAssignment() throws Exception {
+        // given (criterio 14): una CHECK que rechaza cualquier fila nueva de status_changes
+        long incidentId = incidentIn(IncidentStatus.REOPENED);
+        long previous = activeAssignment(incidentId, otherDepartment, 99L);
+        asUser(Role.OPERATOR);
+        jdbc.execute("ALTER TABLE status_changes ADD CONSTRAINT status_changes_test_block_check CHECK (false) NOT VALID");
+        try {
+            // when
+            MvcResult result = assign(incidentId, department, REASON);
+
+            // then
+            assertThat(result.getResponse().getStatus()).isEqualTo(500);
+        } finally {
+            jdbc.execute("ALTER TABLE status_changes DROP CONSTRAINT status_changes_test_block_check");
+        }
+        assertPreviousStillActive(incidentId, previous, IncidentStatus.REOPENED);
+    }
+
+    @Test
+    void assign_whenRecordingTheAssignmentFails_keepsStatusAndAnswers500NotConflict() throws Exception {
+        // given (criterio 14): otra restricción de assignments no es un ASSIGNMENT_CONFLICT
+        long incidentId = incidentIn(IncidentStatus.REOPENED);
+        long previous = activeAssignment(incidentId, otherDepartment, 99L);
+        asUser(Role.OPERATOR);
+        jdbc.execute("ALTER TABLE assignments ADD CONSTRAINT assignments_test_block_check CHECK (false) NOT VALID");
+        try {
+            // when
+            MvcResult result = assign(incidentId, department, REASON);
+
+            // then
+            assertThat(result.getResponse().getStatus()).isEqualTo(500);
+        } finally {
+            jdbc.execute("ALTER TABLE assignments DROP CONSTRAINT assignments_test_block_check");
+        }
+        assertPreviousStillActive(incidentId, previous, IncidentStatus.REOPENED);
+    }
+
+    @Test
+    void assign_whenAnotherActiveAssignmentSlipsIn_returns409AssignmentConflict() throws Exception {
+        // given: justo antes de insertar, otra transacción confirma una asignación activa de la misma incidencia
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        TransactionTemplate separate = new TransactionTemplate(transactionManager);
+        separate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        // el espía de un repositorio (un proxy de interfaz) no admite callRealMethod: se delega en su respuesta por
+        // defecto, que llama al repositorio real
+        Answer<?> real = Mockito.mockingDetails(assignmentRepository).getMockCreationSettings().getDefaultAnswer();
+        doAnswer(invocation -> {
+            Assignment assignment = invocation.getArgument(0);
+            if (assignment.getIncidentId() == incidentId) {
+                separate.executeWithoutResult(status -> activeAssignment(incidentId, otherDepartment, null));
+            }
+            return real.answer(invocation);
+        }).when(assignmentRepository).saveAndFlush(any(Assignment.class));
+
+        // when
+        MvcResult result = assign(incidentId, department, REASON);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(codeOf(result)).isEqualTo("ASSIGNMENT_CONFLICT");
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.VALIDATED);
+        assertThat(changesOf(incidentId)).isEmpty();
+        assertThat(assignmentsOf(incidentId)).singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("department_id", otherDepartment));
+    }
+
+    @Test
+    void assignmentHistory_asStaff_returnsNewestFirstPaginated() throws Exception {
+        // given (criterio 15)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        assign(incidentId, department, REASON);
+        assign(incidentId, otherDepartment, "Es de parques");
+
+        for (Role role : List.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN)) {
+            asUser(role);
+
+            // when
+            String first = history(incidentId, 1, null).getResponse().getContentAsString();
+            String token = JsonPath.read(first, "$.nextPageToken");
+            String second = history(incidentId, 1, token).getResponse().getContentAsString();
+
+            // then
+            assertThat(JsonPath.<List<Integer>>read(first, "$.items[*].departmentId"))
+                    .containsExactly((int) otherDepartment);
+            assertThat(JsonPath.<Object>read(first, "$.items[0].endedAt")).isNull();
+            assertThat(JsonPath.<List<Integer>>read(second, "$.items[*].departmentId"))
+                    .containsExactly((int) department);
+            assertThat(JsonPath.<Object>read(second, "$.items[0].endedAt")).isNotNull();
+            assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
+        }
+    }
+
+    @Test
+    void assignmentHistory_asOwnerCitizen_returns403() throws Exception {
+        // given (criterio 16): aunque sea el dueño
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = reportedIncidentOf(citizen);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        MvcResult result = history(incidentId, null, null);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(codeOf(result)).isEqualTo("FORBIDDEN");
+    }
+
+    @Test
+    void assignmentHistory_onMissingIncident_returns404() throws Exception {
+        // given (criterio 17)
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = history(99_999_999L, null, null);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(404);
+        assertThat(codeOf(result)).isEqualTo("INCIDENT_NOT_FOUND");
+    }
+
+    @Test
+    void assignAndStatusChanges_whenTheyChangeSomething_publishTheirAuditEntries() throws Exception {
+        // given (RF18, decisión 14)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        assign(incidentId, department, REASON);
+        assign(incidentId, otherDepartment, "Es de parques");
+        asUser(Role.TECHNICIAN);
+        action(incidentId, "start", null);
+        asUser(Role.OPERATOR);
+        assign(incidentId, department, REASON); // 409: no se audita
+
+        // then
+        assertThat(events.stream(AuditableAction.class).filter(audit -> audit.resourceId() == incidentId))
+                .extracting(AuditableAction::action)
+                .containsExactly("INCIDENT_ASSIGNED", "INCIDENT_ASSIGNED", "INCIDENT_STARTED");
+    }
+
+    @Test
+    void incidentIdsAssignedTo_afterAssignAndReassign_returnsOnlyTheActiveDepartment() throws Exception {
+        // given (decisión 12)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        assign(incidentId, department, REASON);
+        assign(incidentId, otherDepartment, "Es de parques");
+
+        // when / then
+        assertThat(assignmentService.incidentIdsAssignedTo(otherDepartment)).contains(incidentId);
+        assertThat(assignmentService.incidentIdsAssignedTo(department)).doesNotContain(incidentId);
+    }
+
+    private long asUser(Role role) {
+        long userId = NEXT_USER.incrementAndGet();
+        asUser(userId, role);
+        return userId;
+    }
+
+    // requireAnyRole se comporta como el real: 403 si ninguno de los roles pedidos es el del usuario
+    private void asUser(long userId, Role role) {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        doAnswer(invocation -> {
+            boolean allowed = Arrays.stream(invocation.getArguments())
+                    .flatMap(argument -> argument instanceof Role[] roles ? Arrays.stream(roles) : Stream.of(argument))
+                    .anyMatch(argument -> argument == role);
+            if (!allowed) {
+                throw new ForbiddenException();
+            }
+            return null;
+        }).when(currentUserService).requireAnyRole(any(Role[].class));
+    }
+
+    private long reportedIncidentOf(long reporterId) {
+        when(currentUserService.currentUserId()).thenReturn(reporterId);
+        return incidentService.create(new ReportIncidentCommand(
+                "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+    }
+
+    private long incidentIn(IncidentStatus status) {
+        long incidentId = reportedIncidentOf(NEXT_USER.incrementAndGet());
+        jdbc.update("update incidents set status = ? where id = ?", status.name(), incidentId);
+        return incidentId;
+    }
+
+    private long activeAssignment(long incidentId, long departmentId, Long technicianId) {
+        return jdbc.queryForObject("""
+                insert into assignments (incident_id, department_id, technician_id, assigned_by, started_at)
+                values (?, ?, ?, 1, now() - interval '1 hour') returning id""",
+                Long.class, incidentId, departmentId, technicianId);
+    }
+
+    private MvcResult assign(long incidentId, long departmentId, String reason) throws Exception {
+        return assignJson(incidentId, "{\"departmentId\":" + departmentId + ",\"reason\":\"" + reason + "\"}");
+    }
+
+    private MvcResult assignJson(long incidentId, String json) throws Exception {
+        return mvc.perform(post("/api/v1/incidents/" + incidentId + ":assign")
+                .contentType(MediaType.APPLICATION_JSON).content(json)).andReturn();
+    }
+
+    private MvcResult action(long incidentId, String action, String reason) throws Exception {
+        var request = post("/api/v1/incidents/" + incidentId + ":" + action);
+        if (reason != null) {
+            request.contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"" + reason + "\"}");
+        }
+        return mvc.perform(request).andReturn();
+    }
+
+    private MvcResult history(long incidentId, Integer pageSize, String pageToken) throws Exception {
+        var request = get("/api/v1/incidents/" + incidentId + "/assignments");
+        if (pageSize != null) {
+            request.param("pageSize", String.valueOf(pageSize));
+        }
+        if (pageToken != null) {
+            request.param("pageToken", pageToken);
+        }
+        return mvc.perform(request).andReturn();
+    }
+
+    private static String codeOf(MvcResult result) throws Exception {
+        return JsonPath.read(result.getResponse().getContentAsString(), "$.code");
+    }
+
+    private void assertNothingChanged(long incidentId, IncidentStatus status) {
+        assertThat(statusOf(incidentId)).isEqualTo(status);
+        assertThat(assignmentsOf(incidentId)).isEmpty();
+        assertThat(changesOf(incidentId)).isEmpty();
+    }
+
+    private void assertPreviousStillActive(long incidentId, long previous, IncidentStatus status) {
+        assertThat(statusOf(incidentId)).isEqualTo(status);
+        assertThat(assignmentsOf(incidentId)).singleElement().satisfies(row -> {
+            assertThat(row).containsEntry("id", previous);
+            assertThat(row.get("ended_at")).isNull();
+        });
+        assertThat(changesOf(incidentId)).isEmpty();
+        assertThat(events.stream(IncidentStatusChanged.class).filter(event -> event.incidentId() == incidentId))
+                .isEmpty();
+    }
+
+    private IncidentStatus statusOf(long incidentId) {
+        return IncidentStatus.valueOf(
+                jdbc.queryForObject("select status from incidents where id = ?", String.class, incidentId));
+    }
+
+    private List<Map<String, Object>> assignmentsOf(long incidentId) {
+        return jdbc.queryForList("""
+                select id, department_id, technician_id, assigned_by, ended_at from assignments
+                where incident_id = ? order by id""", incidentId);
+    }
+
+    private List<Map<String, Object>> changesOf(long incidentId) {
+        return jdbc.queryForList(
+                "select actor_id, from_status, to_status, reason from status_changes where incident_id = ? order by id",
+                incidentId);
+    }
+}
