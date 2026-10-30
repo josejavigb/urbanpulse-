@@ -1,6 +1,26 @@
 # Estado de P5 para revisión
 
-## Entregas encadenadas, sin merges
+## Actualización del 29/10: develop 33adafa
+
+#70, #73, #75, #77, #79, #82, #83 y #85 ya están incorporadas a develop
+mediante las integraciones del equipo. Roles #66, permisos comunes #89,
+auditoría y contrato OpenAPI general #101 también están disponibles.
+
+La entrega funcional de Issue #78 se actualiza contra ese develop: endpoints
+de operador, auditoría, tipos del contrato general y mapa Leaflet de Málaga.
+La spec/plan 009 recoge su verificación vigente; D-UC2 deja de depender de P1.
+#90 permanece cerrada sin fusionar; #92 se conserva en borrador para el informe
+final después de integrar el mapa. No se hacen merges automáticos.
+
+Pendientes: revisión/CI de la entrega del mapa, montaje desde sesión/navegación
+por sus responsables y las dos verificaciones externas aplazadas por el usuario
+(datos municipales reales y teselas OSM). D-UC4/D-UC5 conservan sus límites de
+fechas desconocidas y ausencia de backfill, sin ampliar la v1.
+
+## Inventario histórico de las entregas encadenadas
+
+Las bases, cifras y dependencias siguientes describen las entregas originales;
+no representan el estado actual de develop indicado arriba.
 
 | Orden | Issue | PR | Entrega | Evidencia local |
 |---|---|---|---|---|

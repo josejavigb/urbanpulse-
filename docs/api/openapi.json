@@ -1,6 +1,59 @@
 {
   "components": {
     "schemas": {
+      "AssetCandidate": {
+        "properties": {
+          "distanceMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "NEIGHBORHOODS",
+              "DISTRICTS",
+              "BUS_STOPS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "distanceMeters",
+          "externalId",
+          "location",
+          "name",
+          "source"
+        ],
+        "type": "object"
+      },
+      "AssetSelection": {
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "NEIGHBORHOODS",
+              "DISTRICTS",
+              "BUS_STOPS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "externalId",
+          "source"
+        ],
+        "type": "object"
+      },
       "AttachmentResponse": {
         "properties": {
           "contentType": {
@@ -248,6 +301,23 @@
         },
         "type": "object"
       },
+      "GeoPoint": {
+        "properties": {
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "type": "object"
+      },
       "IncidentCreateRequest": {
         "properties": {
           "accuracyMeters": {
@@ -470,6 +540,84 @@
         ],
         "type": "object"
       },
+      "SelectUrbanAssetRequest": {
+        "properties": {
+          "externalId": {
+            "maxLength": 200,
+            "minLength": 0,
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "NEIGHBORHOODS",
+              "DISTRICTS",
+              "BUS_STOPS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "externalId",
+          "source"
+        ],
+        "type": "object"
+      },
+      "SourceObservation": {
+        "properties": {
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "ingestedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "quality": {
+            "enum": [
+              "AVAILABLE",
+              "DEGRADED",
+              "UNAVAILABLE"
+            ],
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "NEIGHBORHOODS",
+              "DISTRICTS",
+              "BUS_STOPS"
+            ],
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "quality",
+          "source",
+          "sourceUrl"
+        ],
+        "type": "object"
+      },
       "StatusChangeRequest": {
         "properties": {
           "reason": {
@@ -513,6 +661,30 @@
         },
         "type": "object"
       },
+      "TerritoryMatch": {
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "NEIGHBORHOODS",
+              "DISTRICTS",
+              "BUS_STOPS"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "externalId",
+          "name",
+          "source"
+        ],
+        "type": "object"
+      },
       "TokenResponse": {
         "properties": {
           "accessToken": {
@@ -550,6 +722,84 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "UrbanContextResponse": {
+        "properties": {
+          "districts": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryMatch"
+            },
+            "type": "array"
+          },
+          "enrichedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "incidentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "nearbyAssets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetCandidate"
+            },
+            "type": "array"
+          },
+          "neighborhoods": {
+            "items": {
+              "$ref": "#/components/schemas/TerritoryMatch"
+            },
+            "type": "array"
+          },
+          "quality": {
+            "enum": [
+              "AVAILABLE",
+              "DEGRADED",
+              "UNAVAILABLE"
+            ],
+            "type": "string"
+          },
+          "radiusMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "reportedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "selectedAsset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssetSelection"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/SourceObservation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "districts",
+          "enrichedAt",
+          "incidentId",
+          "location",
+          "nearbyAssets",
+          "neighborhoods",
+          "quality",
+          "radiusMeters",
+          "reportedAt",
+          "sources"
+        ],
         "type": "object"
       },
       "UserResponse": {
@@ -1776,6 +2026,180 @@
         },
         "tags": [
           "incident-lifecycle-controller"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incidentId}/urban-context": {
+      "get": {
+        "operationId": "findUrbanContext",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incidentId",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Petición mal formada"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Se requiere operador"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Contexto todavía inexistente"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Conflicto de selección"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Validación o candidato inválido"
+          }
+        },
+        "tags": [
+          "urban-context-controller"
+        ]
+      }
+    },
+    "/api/v1/incidents/{incidentId}/urban-context:select-asset": {
+      "post": {
+        "operationId": "selectUrbanAsset",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incidentId",
+            "required": true,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SelectUrbanAssetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Petición mal formada"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Autenticación requerida"
+          },
+          "403": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Se requiere operador"
+          },
+          "404": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Contexto todavía inexistente"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Conflicto de selección"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UrbanContextResponse"
+                }
+              }
+            },
+            "description": "Validación o candidato inválido"
+          }
+        },
+        "tags": [
+          "urban-context-controller"
         ]
       }
     },
