@@ -30,6 +30,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 - Un solo test: `./mvnw -Dtest=NombreDelTest test`
 - Arrancar el backend: `./mvnw spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
 - Frontend: `cd frontend && npm ci && npm run lint && npm run build && npm test` (lo que ejecuta el CI). `npm run dev` para desarrollar, con el backend arrancado.
+- Datos de la demo: `node scripts/demo-data/generate.mjs`, con el backend arrancado con el perfil `dev` (`scripts/demo-data/README.md`). Sus tests: `node --test 'scripts/demo-data/**/*.test.mjs'`.
 
 ## Forma de trabajar: spec → plan → build → test
 
