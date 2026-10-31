@@ -65,7 +65,7 @@ Esta spec añade un script que llena la aplicación **llamando a la API**, como 
 7. **Más personal.** Dado el perfil `dev`, entonces existen y pueden entrar `operador2@`, `operador3@` y `operador4@urbanpulse.dev` (`OPERATOR`) y de `tecnico2@` a `tecnico9@urbanpulse.dev` (`TECHNICIAN`), con la contraseña `urbanpulse-dev`. El seed sigue sin dejar nada en el historial de Flyway.
 8. **Parámetros.** `--help` explica los parámetros y sus valores por defecto. Un parámetro desconocido o un valor no válido termina con código 2 y un mensaje claro, sin llamar a la API.
 9. **Sin backend.** Si no responde, el script lo dice y termina con código 1 antes de crear nada.
-10. **Tests y CI.** `node --test scripts/demo-data/` pasa en local y en el job `frontend` del CI, y `./mvnw -B verify` sigue en verde.
+10. **Tests y CI.** `node --test 'scripts/demo-data/**/*.test.mjs'` pasa en local y en el job `frontend` del CI, y `./mvnw -B verify` sigue en verde.
 
 ## Contrato (ADR-0008)
 

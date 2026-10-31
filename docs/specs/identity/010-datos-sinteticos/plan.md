@@ -61,8 +61,8 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
     - criterio 5: la categoría está entre las activas, se asigna a su departamento y las casi repetidas quedan a menos de 30 m de su original.
   - `places.test.mjs` (criterio 4): todos los puntos de un plan grande caen dentro del recuadro de Málaga; `accuracyMeters` solo va con `GPS`.
   - `args.test.mjs` (criterio 8): los valores por defecto, `--help`, y los errores (parámetro desconocido, número no válido o negativo) con código 2.
-- Verificar: `node --test scripts/demo-data/`.
-- [ ] Hecho
+- Verificar: `node --test 'scripts/demo-data/**/*.test.mjs'`.
+- [x] Hecho: 3 ficheros de test y 16 tests en verde (`plan`, `places` y `args`).
 
 ### 3. Cliente de la API, ejecución y punto de entrada
 
@@ -91,14 +91,14 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
     - un error se cuenta y no para las demás;
     - nunca hay más de N a la vez (criterio 3).
   - `generate.test.mjs`: sin backend (un puerto cerrado) termina con código 1 sin crear nada (criterio 9).
-- Verificar: `node --test scripts/demo-data/`.
+- Verificar: `node --test 'scripts/demo-data/**/*.test.mjs'`.
 - [ ] Hecho
 
 ### 4. CI
 
-- Ficheros: `.github/workflows/ci.yml`, job `frontend`: un paso `node --test ../scripts/demo-data/` después de `npm test`, con Node 22.
+- Ficheros: `.github/workflows/ci.yml`, job `frontend`: un paso `node --test '../scripts/demo-data/**/*.test.mjs'` después de `npm test`, con Node 22.
 - Test que lo demuestra: criterio 10. Se valida el YAML y se ejecuta en local el mismo comando desde `frontend/`.
-- Verificar: `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` y `cd frontend && node --test ../scripts/demo-data/`.
+- Verificar: `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` y `cd frontend && node --test '../scripts/demo-data/**/*.test.mjs'`.
 - [ ] Hecho
 
 ### 5. Prueba real contra el backend
@@ -121,7 +121,7 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
   - `AGENTS.md`, "Comandos": `node scripts/demo-data/generate.mjs` para los datos de demo.
   - `CHANGELOG.md`, en `[Unreleased]` → `Added`.
   - La spec pasa a `estado: implementada`.
-- Verificar: los enlaces de los ficheros cambiados, `node --test scripts/demo-data/` y `./mvnw -B verify`.
+- Verificar: los enlaces de los ficheros cambiados, `node --test 'scripts/demo-data/**/*.test.mjs'` y `./mvnw -B verify`.
 - [ ] Hecho
 
 ### 7. Revisión y PR
@@ -134,7 +134,7 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
 
 ## Verificación final
 
-- [ ] `node --test scripts/demo-data/` y `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
+- [ ] `node --test 'scripts/demo-data/**/*.test.mjs'` y `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
 - [ ] Cada criterio de aceptación tiene su test o su evidencia:
   - Criterios 1 y 6 → la ejecución real del paso 5
   - Criterio 2 → `plan.test.mjs`
@@ -159,3 +159,4 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
 
 - **El script se ejecuta el martes sobre la base de datos de la demo.** Con los valores por defecto tarda unos minutos, así que hay que lanzarlo antes del pitch, no durante.
 - **Ejecutarlo dos veces duplica las incidencias.** Para empezar de cero: `docker compose down -v`.
+- **Cambios durante el build:** `node --test` en Node 22 no acepta una carpeta, solo patrones. El comando es `node --test 'scripts/demo-data/**/*.test.mjs'`, y así queda en la spec y el plan.
