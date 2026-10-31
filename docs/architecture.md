@@ -1,0 +1,195 @@
+# Arquitectura
+
+Cómo está construido UrbanPulse y por qué. El **qué** está en el modelo C4 (`docs/architecture/workspace.dsl`), y el **por qué** de cada decisión, en los [ADR](architecture/adrs/README.md). Este documento es el resumen para leerlo de una vez: si algo cambia, mandan el modelo y los ADR.
+
+## Principio
+
+El enunciado pide **la solución más sencilla que cumpla los atributos de calidad medidos**. Por eso UrbanPulse es un **monolito modular**: una sola aplicación Spring Boot y una sola base de datos, con el código separado por dominios con fronteras que se comprueban en cada build. No hay colas, cachés ni microservicios. Una tecnología nueva necesita un ADR aprobado.
+
+## Visión general
+
+```mermaid
+flowchart LR
+    ciudadano([Ciudadano])
+    personal([Operador, técnico<br/>y administrador])
+
+    subgraph UrbanPulse
+        web["Aplicación web<br/>React + TypeScript + Vite, Leaflet"]
+        api["Backend API<br/>Spring Boot 4, Java 17"]
+        db[("PostgreSQL 16")]
+        files[("Adjuntos<br/>sistema de ficheros")]
+    end
+
+    datos["Datos abiertos<br/>Ayuntamiento de Málaga"]
+    smtp["Servidor de correo<br/>(Mailpit en local)"]
+    osm["Teselas de<br/>OpenStreetMap"]
+
+    ciudadano --> web
+    personal --> web
+    web -- "REST /api/v1 (JSON, JWT)" --> api
+    web -. mapas .-> osm
+    api --> db
+    api --> files
+    api -- "descarga diaria (GeoJSON)" --> datos
+    api -- SMTP --> smtp
+```
+
+| Contenedor | Tecnología | Responsabilidad | ADR |
+|---|---|---|---|
+| Aplicación web | React 19, TypeScript, Vite, `react-router`, Leaflet | Interfaz mobile-first para todos los roles. Solo pinta y envía datos: las reglas están en el backend | 0012 |
+| Backend API | Spring Boot 4 (Java 17), Spring Modulith | API REST, reglas de negocio, máquina de estados, permisos y tareas programadas | 0001, 0003 |
+| Base de datos | PostgreSQL 16, esquema con Flyway | Todas las entidades y el registro de eventos | 0005 |
+| Adjuntos | Sistema de ficheros, detrás del puerto `AttachmentStorage` | Fotos y vídeos de las incidencias, fuera de la base de datos | 0010 |
+| Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
+| Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
+
+Fuera de la v1: el servicio meteorológico, el geocodificador y cualquier predicción o modelo. En el C4 aparecen con el tag `Futuro`.
+
+## Backend: módulos por dominio
+
+El código del backend se organiza por dominio, no por capas (ADR-0003). Cada módulo es un paquete de `com.urbanpulse.backend`, y cada bloque del equipo es dueño del suyo:
+
+| Módulo | Bloque | Responsabilidad | RF | API pública (paquete raíz) |
+|---|---|---|---|---|
+| `identity` | P1 | Usuarios, registro y login con JWT, roles, categorías, departamentos y registro de auditoría | RF01, RF02, RF18, RF19 | `CurrentUserService`, `CatalogService`, `UserDirectory`, `Role` |
+| `incidents` | P2 | Incidencias, localización, adjuntos y comentarios | RF03–RF06, RF13 | `IncidentService`, `AttachmentService`, `CommentService`; eventos `IncidentCreated` y `CommentAdded` |
+| `lifecycle` | P3 | Cambios de estado, asignación, prioridad, avisos en la app y por correo, y cierre automático por plazo | RF09–RF12, RF14 | `StatusChangeService`, `AssignmentService`, `PriorityService`, `NotificationService`; eventos `IncidentStatusChanged` e `InformationRequested` |
+| `search` | P4 | Búsqueda y filtros del personal, mapa, duplicados, estadísticas y análisis zonal | RF07, RF08, RF15–RF17 | En desarrollo |
+| `urbancontext` | P5 | Barrio, distrito y activos cercanos de cada incidencia, a partir de los datos abiertos, con degradación controlada | RF21–RF24, RF26 | `UrbanContextService`, `UrbanContextOperatorService` |
+| `shared` | P1 | Lo común: errores (`DomainException` y ProblemDetail), paginación por cursor, utilidades geo y el evento `AuditableAction` | — | — |
+
+**Reglas de las fronteras:**
+- **API pública:** la de un módulo es su paquete raíz. Los subpaquetes (`web/`, `domain/`…) son internos.
+- **Entidades:** cada módulo es dueño de las suyas. Otro módulo las usa solo a través de la fachada del dueño, nunca con su repositorio. Entre módulos se referencian por id, sin relaciones JPA.
+- **Verificación:** `ModularityTests` (Spring Modulith) lo comprueba en cada build y falla si un módulo usa clases internas de otro o si aparece un ciclo.
+
+```mermaid
+flowchart LR
+    incidents["incidents (P2)"] --> identity["identity (P1)"]
+    lifecycle["lifecycle (P3)"] --> incidents
+    lifecycle --> identity
+    search["search (P4)"] --> incidents
+    search --> identity
+    search -. "solo incidentIdsAssignedTo" .-> lifecycle
+    urbancontext["urbancontext (P5)"] -. "solo sus eventos" .-> incidents
+    urbancontext --> identity
+```
+
+### Comunicación entre módulos
+
+- **Llamadas síncronas** a la fachada de otro módulo, cuando la petición necesita la respuesta. Por ejemplo, `lifecycle` le pide a `incidents` que cambie el estado con bloqueo de fila.
+- **Eventos de dominio** cuando el trabajo no debe bloquear la petición (ADR-0004). Se publican dentro de la transacción de la acción y se consumen después del commit, en otro hilo (`@ApplicationModuleListener`):
+
+| Evento | Publica | Consume | Para qué |
+|---|---|---|---|
+| `IncidentCreated` | `incidents` | `urbancontext` | Calcular el contexto urbano sin retrasar el alta (RF26) |
+| `IncidentStatusChanged` | `lifecycle` | `lifecycle` (avisos) | Avisar al ciudadano del cambio de estado |
+| `InformationRequested` | `lifecycle` | `lifecycle` (avisos) | Avisar al ciudadano de que le piden información |
+| `CommentAdded` | `incidents` | `lifecycle` (avisos) | Avisar al operador cuando el ciudadano responde |
+| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18) |
+
+**Garantías de los eventos:**
+- El registro JDBC de Spring Modulith guarda cada evento con la transacción que lo publica. Si un consumidor falla o la aplicación se para, el evento se reenvía al arrancar.
+- Como la entrega es **al menos una vez**, todos los consumidores son idempotentes (por ejemplo, con claves únicas por evento).
+
+### Tareas programadas
+
+- **Cierre automático** (`lifecycle`): cada día cierra las incidencias que llevan N días resueltas sin reabrir. El actor del cambio es nulo, que significa "Sistema".
+- **Importación de catálogos** (`urbancontext`): descarga diaria de los datos abiertos. Está desactivada por defecto ([deployment.md](deployment.md)).
+
+## Ciclo de vida de una incidencia
+
+```mermaid
+stateDiagram-v2
+    [*] --> REPORTED: el ciudadano la crea
+    REPORTED --> VALIDATED: validar
+    REPORTED --> REJECTED: rechazar
+    REPORTED --> REPORTED: pedir información
+    VALIDATED --> ASSIGNED: asignar a un departamento
+    VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> IN_PROGRESS: el técnico empieza
+    IN_PROGRESS --> RESOLVED: el técnico resuelve
+    RESOLVED --> CLOSED: cerrar, o pasa el plazo
+    RESOLVED --> REOPENED: reabrir
+    REOPENED --> ASSIGNED: reasignar
+    REJECTED --> [*]
+    CLOSED --> [*]
+```
+
+- **Transición no permitida:** la API responde `409 INVALID_STATUS_TRANSITION`.
+- **Historial:** cada cambio queda en él con su actor y su motivo, y también en la auditoría.
+- **Cambios simultáneos:** se serializan con un bloqueo de fila. Si otra persona la tiene bloqueada demasiado tiempo, responde `409 INCIDENT_LOCKED`.
+
+## Datos
+
+- **Esquema con Flyway** (ADR-0005): una migración nueva por cambio, con el nombre del módulo. Hibernate solo valida (`ddl-auto: validate`).
+- **Tablas por módulo:**
+  - `identity`: `users`, `categories`, `departments`, `audit_logs`;
+  - `incidents`: `incidents`, `attachments`, `comments`;
+  - `lifecycle`: `status_changes`, `assignments`, `priority_changes`, `notifications`, `notification_preferences`;
+  - `urbancontext`: `urban_areas`, `urban_assets`, `urban_source_states`, `urban_contexts`, `external_observations`;
+  - comunes: `event_publication`, el registro de eventos.
+- **Sin claves ajenas entre módulos:** cada módulo guarda el id del otro como un número.
+- **`audit_logs` solo admite añadir filas:** un trigger rechaza `UPDATE` y `DELETE`.
+- **Geometría en la aplicación** (ADR-0006): Haversine y punto en polígono en Java (`shared.geo`), sin PostGIS. Con los volúmenes de Málaga basta.
+
+## API
+
+Convenciones de ADR-0008:
+- Rutas bajo `/api/v1`. Las acciones van como `POST /incidents/{id}:validate`.
+- Una creación responde `201` con la cabecera `Location`. Los listados se paginan por cursor (`pageSize`, `pageToken` y `nextPageToken`).
+- Las fechas son `Instant` en UTC, y la unidad va en el nombre del campo (`accuracyMeters`).
+- **Errores siempre en ProblemDetail**, con `code` y `requestId`. Los clientes deciden qué mostrar por el `code`, nunca por el texto.
+- **Trazabilidad:** cada respuesta lleva la cabecera `X-Request-ID`, y cada línea de log, su identificador.
+- **Contrato:** la instantánea está en `docs/api/openapi.json`. `OpenApiContractTest` falla si la API cambia sin actualizarla, y el frontend genera sus tipos desde ella.
+
+## Seguridad
+
+- **Autenticación** (ADR-0001): JWT firmado a mano con `jjwt` (1 hora) y contraseñas con BCrypt (`spring-security-crypto`), sin el framework completo de Spring Security. ADR-0007, que lo proponía, está rechazado para la v1.
+- **Autorización:** cada acción protegida exige su rol en el servicio, con `CurrentUserService.requireAnyRole(...)`. Sin token responde `401`, y con un rol que no toca, `403 FORBIDDEN`. `ADMIN` no hereda los permisos de los demás roles.
+- **Roles:** `CITIZEN` (cualquiera que se registra), `OPERATOR`, `TECHNICIAN` y `ADMIN`.
+- **Secretos:** solo en variables de entorno, nunca en el repositorio ni en los logs. Los logs tampoco llevan datos personales como el correo.
+
+## Frontend
+
+Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y adaptada al ordenador.
+
+- **Sesión:** el token se guarda en `sessionStorage`, y la sesión caduca con él.
+- **Navegación:** `react-router`, con una ruta por pantalla y los roles que pueden verla (`src/app/access.ts`). La barra inferior cambia según el rol.
+- **Cliente de la API:** tipos generados desde el contrato, el token en cada petición y errores tipados con su `code`.
+- **Mapas:** Leaflet con teselas de OpenStreetMap.
+- **Estilo:** la guía visual de `docs/frontend/guia-visual/`, con una sola paleta (`tokens.css`) y un solo componente de cada cosa (`src/ui/`).
+- **Organización:** cada bloque tiene sus pantallas en `src/features/<módulo>/`. Detalle en `frontend/README.md`.
+
+## Atributos de calidad
+
+| Atributo | Cómo se cubre |
+|---|---|
+| Disponibilidad del alta (RF26) | El contexto urbano y los avisos se calculan por eventos, después del commit. Si los datos abiertos no responden, la incidencia se crea igual |
+| Integridad | Máquina de estados en el backend, bloqueo de fila en los cambios de estado y consumidores idempotentes |
+| Trazabilidad (RF18) | Historial de estados y prioridad, registro de auditoría de solo añadir y `X-Request-ID` en cada log |
+| Seguridad | JWT, rol comprobado en cada acción de servicio, BCrypt, secretos fuera del repositorio |
+| Mantenibilidad | Módulos con fronteras verificadas (`ModularityTests`), contrato de la API comprobado y ADR para cada decisión costosa |
+| Usabilidad en el móvil | Diseño para 360 px, todo lo que se toca mide al menos 48 px, errores anunciados con `aria-live` |
+| Calidad continua | CI en cada PR: tests del backend con PostgreSQL real (Testcontainers), lint, build y tests del frontend |
+
+## Modelo C4 y decisiones
+
+- **Modelo C4:** [`architecture/workspace.dsl`](architecture/workspace.dsl), en Structurizr (ADR-0002). Tiene las vistas de contexto, contenedores y componentes, y las de la versión preliminar. Cómo verlo: [`architecture/README.md`](architecture/README.md).
+- **Decisiones:** índice de ADR en [`architecture/adrs/README.md`](architecture/adrs/README.md).
+
+| ADR | Decisión |
+|---|---|
+| 0001 | Monolito Spring Boot + PostgreSQL, JWT manual |
+| 0002 | Arquitectura como código: C4 en Structurizr y ADR en Markdown |
+| 0003 | Monolito modular por dominio, verificado con Spring Modulith |
+| 0004 | Eventos de dominio en proceso, con registro JDBC |
+| 0005 | Esquema con Flyway y `ddl-auto: validate` |
+| 0006 | Cálculo geoespacial en la aplicación, sin PostGIS |
+| 0007 | Spring Security: rechazado para la v1 |
+| 0008 | Convenciones de la API REST y contrato OpenAPI |
+| 0009 | Cliente React Native: sustituido por 0012 |
+| 0010 | Adjuntos en disco detrás de un puerto |
+| 0011 | Estrategia de pruebas e integración continua |
+| 0012 | Cliente web React + TypeScript con Leaflet |
+| 0013 | Correo como segundo canal de notificaciones |
