@@ -45,7 +45,7 @@ public class PriorityChange {
     @Column(nullable = false, length = 20)
     private IncidentPriority newPriority;
 
-    @Column(nullable = false, length = 2000)
+    @Column(nullable = false, length = ReasonLimits.MAX_REASON_LENGTH)
     private String reason;
 
     @Column(nullable = false, updatable = false)

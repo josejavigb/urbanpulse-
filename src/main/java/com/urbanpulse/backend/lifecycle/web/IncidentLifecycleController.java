@@ -69,7 +69,7 @@ public class IncidentLifecycleController {
     @GetMapping("/{id}/status-changes")
     public CursorPage<StatusChangeResponse> history(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
+            @RequestParam(defaultValue = PageSizes.DEFAULT) @Min(PageSizes.MIN) @Max(PageSizes.MAX) int pageSize,
             @RequestParam(required = false) String pageToken) {
         return statusChanges.history(id, pageSize, pageToken);
     }

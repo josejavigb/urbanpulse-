@@ -38,7 +38,7 @@ public class PriorityController {
     @GetMapping("/{id}/priority-changes")
     public CursorPage<PriorityChangeResponse> history(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
+            @RequestParam(defaultValue = PageSizes.DEFAULT) @Min(PageSizes.MIN) @Max(PageSizes.MAX) int pageSize,
             @RequestParam(required = false) String pageToken) {
         return priorities.history(id, pageSize, pageToken);
     }

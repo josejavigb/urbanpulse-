@@ -3,7 +3,6 @@ package com.urbanpulse.backend.lifecycle;
 import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.InvalidDepartmentException;
-import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -30,7 +29,6 @@ import java.util.List;
 @Service
 public class AssignmentService {
 
-    private static final Role[] HISTORY_ROLES = {Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
     static final String ACTIVE_INDEX = "assignments_incident_active_idx";
 
     private final IncidentService incidentService;
@@ -100,7 +98,7 @@ public class AssignmentService {
     @Transactional(readOnly = true)
     public CursorPage<AssignmentResponse> history(Long incidentId, int pageSize, String pageToken) {
 
-        currentUserService.requireAnyRole(HISTORY_ROLES);
+        currentUserService.requireAnyRole(HistoryRoles.staff());
         PageCursor cursor = CursorPages.decode(pageToken);
         incidentService.findById(incidentId);
         return CursorPages.fetch(cursor, pageSize,

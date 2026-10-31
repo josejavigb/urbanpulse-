@@ -26,8 +26,6 @@ import java.time.Instant;
 public class PriorityService {
 
     static final String AUDIT_ACTION = "INCIDENT_PRIORITY_CHANGED";
-    static final String AUDIT_RESOURCE = "INCIDENT";
-    private static final Role[] HISTORY_ROLES = {Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
 
     private final IncidentService incidentService;
     private final CurrentUserService currentUserService;
@@ -57,7 +55,7 @@ public class PriorityService {
         PriorityChange saved = priorityChangeRepository.save(PriorityChange.record(incidentId, actorId,
                 change.oldPriority(), priority, reason, Instant.now()));
         // El motivo no va en el detalle: ya esta en priority_changes (decision 9)
-        eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, AUDIT_RESOURCE, incidentId,
+        eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
                 describe(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
         return change.incident();
     }
@@ -69,7 +67,7 @@ public class PriorityService {
     @Transactional(readOnly = true)
     public CursorPage<PriorityChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
 
-        currentUserService.requireAnyRole(HISTORY_ROLES);
+        currentUserService.requireAnyRole(HistoryRoles.staff());
         PageCursor cursor = CursorPages.decode(pageToken);
         incidentService.findById(incidentId);
         return CursorPages.fetch(cursor, pageSize,
@@ -80,7 +78,10 @@ public class PriorityService {
     }
 
     private static String describe(IncidentPriority priority) {
-        return priority == null ? "sin prioridad" : priority.name();
+        if (priority == null) {
+            return "sin prioridad";
+        }
+        return priority.name();
     }
 
     private static PriorityChangeResponse toResponse(PriorityChange change) {
