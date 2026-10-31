@@ -1,0 +1,75 @@
+---
+estado: implementada
+modulo: frontend
+rf: [RF05, RF06, RF13, RF24]
+autor: juanjosolerg
+fecha: 2026-10-31
+---
+# 004 · Detalle de incidencia con contexto urbano
+
+Issue #137. [CONFIRMADO] Reparto frontend del equipo: P5 construye el detalle
+(datos, historial, comentarios y fotos) e integra su contexto. Se aplica la
+delegación del usuario para decisiones rutinarias y revisión al final.
+
+## Alcance y propiedad
+
+Pantalla /incidents/:id en features/incidents/detail, sustituyendo únicamente
+su hueco asignado en app/routes.tsx. Reutiliza Page, useSession, apiFetch/fetchBlob,
+tipos generales generados, UI y tokens --up-* de P1. No cambia backend ni base
+P1, formularios/listados P2, acciones/notificaciones P3 o bandeja/mapa general P4.
+La adaptación de los componentes urbancontext es propia de P5.
+
+## Contrato confirmado
+
+- GET /api/v1/incidents/{id}: IncidentResponse. El dueño ciudadano y el personal
+  pueden leer; un ciudadano ajeno recibe el mismo 404 que una incidencia inexistente.
+- GET /api/v1/categories: CategoryResponse[]; id se traduce a nombre sin inventarlo
+  si la categoría histórica ya no se devuelve. Fallo de catálogo no oculta el detalle.
+- GET /api/v1/incidents/{id}/status-changes, /comments y /attachments: CursorPage
+  tipada, orden de API descendente, pageSize/pageToken/nextPageToken.
+- POST /comments: body no vacío, máximo 2000; POST /attachments: FormData file,
+  JPEG/PNG/MP4, máximo 20 MiB. Contribuyen dueño, OPERATOR y TECHNICIAN;
+  ADMIN solo lee. CLOSED y REJECTED no aceptan contribuciones; RESOLVED sí.
+- GET /api/v1/attachments/{id}/content: fetchBlob con autenticación, nunca token
+  en URL; object URL revocada al desmontar/cambiar adjunto o sesión.
+- Contexto GET/POST de P5 solo para OPERATOR, con cliente común; 404
+  URBAN_CONTEXT_NOT_FOUND se presenta como calculando, no incidencia inexistente.
+
+## Criterios Dado / Cuando / Entonces
+
+1. Dada una sesión autorizada y un id positivo, al abrir el detalle se muestran
+   título, descripción, estado, prioridad (o sin prioridad asignada), categoría,
+   fechas y coordenadas. Ante
+   loading/error/404/403 hay mensajes por code y reintento; cambiar id/sesión no
+   muestra respuestas antiguas. No se consultan secciones si falla el detalle.
+2. Dado un historial, al cargar más se conserva el orden y cursor de la API;
+   actorLabel distingue Tú/Personal/Sistema, los motivos son texto y la creación
+   se añade desde createdAt/reporterId, al final de todas las páginas.
+3. Dados comentarios, al paginar o enviar uno válido se actualiza la lista. Vacío,
+   validación 422 por campo, cierre concurrente 409 y errores desconocidos tienen
+   mensajes seguros; se evita doble envío. Sin permiso no hay formulario.
+4. Dados adjuntos, se muestran fotos/vídeos autenticados y su paginación, con
+   loading/error/reintento independiente. Al añadir evidencia se valida tipo/tamaño
+   antes de subir y se recarga la lista; al salir se cancelan descargas y revocan URLs.
+5. Dado un operador, se integra el contexto urbano en el detalle: consulta y
+   selección explícita, calidad, Málaga y fallback sin teselas. Otros roles ven
+   la ubicación de la incidencia sin llamar al contexto protegido. La geometría
+   permanece en backend y no se inventan datos ni direcciones.
+6. Dadas las maquetas 06/07, la pantalla funciona a 360px con tokens/UI comunes,
+   controles de 48px, etiquetas y anuncios accesibles, estados con texto y sin
+   desbordamiento. Se mantienen entradas aisladas P5 y sus pruebas.
+
+## Integración con P3
+
+[CONFIRMADO] #131 aporta StaffActionPanel y ReopenAction con onChanged.
+No está integrada en la base de esta rama: el detalle expone su contenido y
+recarga para montar esos componentes cuando lleguen a develop. No se copian
+ni simulan acciones en producción. Esta primera entrega no afirma cerrar esa
+integración. Un éxito de P3 deberá recargar incidencia e historial y conservar
+la confirmación de reapertura (contrato de #131).
+
+## Límites
+
+Sin nuevos endpoints, geocodificación ni identidad paralela. Las verificaciones
+municipales y de teselas reales siguen aplazadas. Project requiere herramienta
+de gestión no disponible en el conector; Issue etiquetada/asignada/milestone v1.

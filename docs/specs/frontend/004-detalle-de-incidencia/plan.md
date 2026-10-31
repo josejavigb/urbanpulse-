@@ -1,0 +1,51 @@
+# Plan · 004 · Detalle de incidencia
+
+Issue #137. Rama feature/frontend-incident-detail desde develop 2859cdd.
+La base P1 #126 está integrada. Spec y plan corresponden al encargo frontend
+confirmado por el usuario; decisiones rutinarias delegadas, revisión al final.
+
+1. Cliente tipado y colecciones por cursor en features/incidents/detail.
+   Tests MSW: rutas/parámetros, errores, paginación y cancelación.
+2. Datos, historial y comentarios con permisos del backend, formulario y errores
+   por code. Tests de ruta con renderApp: ciudadano/personal/admin, 404 y reintento,
+   historial Sistema, paginación, envío/validación/conflicto y cambio de incidencia.
+3. Galería y subida propias: fetchBlob, object URLs y FormData, validación/cleanup.
+   Tests MSW y spies de URLs: autenticación, fallo, cancelación, tamaño/tipo.
+4. Contexto integrado mediante API común y tipos generales, conservando la entrada
+   aislada existente. Ubicación Leaflet para otros roles sin llamar a RF24.
+   Tests de operador/otros roles, pending, error/conflicto y cambio de sesión.
+5. Sustituir solo la ruta asignada a P5, estilos propios con tokens comunes.
+   Verificar móvil/escritorio; documentar montaje del panel P3 pendiente de #131.
+6. npm test, npm run lint, npm run build, npm run build:urban-context; suite backend
+   completa según AGENTS; revisar límites de diff y abrir PR contra develop.
+
+## Resultado de los pasos 1–6
+
+Implementados y verificados en esta rama. Suite frontend: 141 pruebas completas
+(35 nuevas sobre 106 de base), 22 ficheros. Lint sin avisos, build principal y
+build aislado P5 correctos. Backend intacto: 1323 pruebas, 0 fallos, 0 errores,
+0 omitidas; BUILD SUCCESS. No se modifica el contrato ni se suben tipos generados.
+
+| Criterio | Evidencia |
+|---|---|
+| Datos/permisos/errores/sesión | IncidentDetailPage.test.tsx; 404/403/401, id inválido, reintento y respuesta tardía |
+| Historial y cursores | IncidentDetailPage.test.tsx; orden, cursor, creación y actor Sistema |
+| Comentarios | IncidentDetailPage.test.tsx; vacío/éxito/422/409, borrador y cursor inválido |
+| Archivos | IncidentAttachments.test.tsx; token, URL cleanup, vídeo, cancelación, FormData, límites y 413/409 |
+| Contexto común | SessionUrbanContext.test.tsx y caso operador en IncidentDetailPage.test.tsx; selección, 409 sin reenvío y cambio de id |
+| Móvil/diseño/flujo real | Chromium 360/1440 con JWT, API/BD reales; capturas y uso-local.md |
+
+Regresión encontrada en navegador: prioridad nula legítima antes de asignarla.
+El test falló antes del arreglo y pasa con el texto "Sin prioridad asignada",
+sin tocar PriorityBadge compartido. Solo se adaptó el caso de detalle del test
+de navegación, que aún esperaba el antiguo placeholder. No se desactivó ningún test.
+
+P3 #131 sigue pendiente de develop: punto renderActions preparado; no se afirma
+que su montaje esté completo ni se copian componentes. La PR usa Refs #137 para
+mantener abierta la integración final bajo la misma Issue del reparto.
+
+No se modifican app/access.ts, sesión, API base, UI común, código backend ni
+tipos generados. Solo la línea/import del detalle en routes.tsx y el caso de su
+ruta en navigation.test.tsx (antes esperaba el placeholder), changelog propio,
+componentes del detalle y urbancontext propios, y esta spec/plan. P3 se integra
+cuando su PR esté en develop; no se usa una rama mixta ni se hace merge de PR.

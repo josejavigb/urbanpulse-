@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Detalle de incidencia de P5 (spec `frontend/004`, RF05, RF06, RF13, RF24): datos, historial y comentarios paginados, fotos/vídeos autenticados, contribuciones según permisos y contexto urbano integrado con la sesión común; preparado para montar el panel de P3 sin duplicarlo.
+
 - Base del cliente web (RF01, RF02, spec `frontend/001`): entrar, crear cuenta y perfil, con el token en `sessionStorage` y aviso cuando caduca. También trae:
   - el cliente de la API, con los tipos generados desde `docs/api/openapi.json` en cada `dev`, `build` y `test`, los errores según el `code` del ProblemDetail y la descarga de fotos con el token;
   - la navegación con `react-router`: todas las rutas de la v1 con su dueño y un hueco "En construcción", y la barra inferior según el rol;
