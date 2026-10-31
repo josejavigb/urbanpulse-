@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: search
 rf: [RF16]
 autor: Javi
@@ -12,7 +12,7 @@ Issue: #56
 
 ## Objetivo
 
-Completar el requisito RF16 para que el sistema sugiera automáticamente incidencias similares cada vez que se registra una nueva incidencia (`IncidentCreated`), analizando proximidad geográfica y temporal con incidencias abiertas existentes, de modo que los operadores dispongan de candidatos en `/api/v1/search/duplicates/{incidentId}` sin necesidad de inserciones manuales.
+Completar el requisito RF16 para que el sistema sugiera automáticamente incidencias similares cada vez que se registra una nueva incidencia (`IncidentCreated`), analizando proximidad geográfica y temporal con incidencias abiertas existentes, de modo que los operadores dispongan de candidatos en `/api/v1/search/duplicate-candidates/{incidentId}` sin necesidad de inserciones manuales.
 
 ## Alcance
 
@@ -28,10 +28,10 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
 
 ## Contrato de consulta
 
-- `GET /api/v1/search/duplicates/{incidentId}` requiere JWT y uno de los roles `OPERATOR`, `TECHNICIAN` o `ADMIN`.
-- Devuelve un `CursorPage<DuplicateCandidateResponse>` con candidatos `PENDING` cuyo `duplicateIncidentId` coincide con `incidentId`, ordenados por `score` descendente e `id` descendente.
+- `GET /api/v1/search/duplicate-candidates/{incidentId}` requiere JWT y el rol `OPERATOR`.
+- Devuelve un `CursorPage<DuplicateCandidateResponse>` con candidatos `PENDING` cuyo `duplicateIncidentId` coincide con `incidentId`, ordenados por `similarityScore` descendente e `id` descendente. Esta ruta es distinta del listado de search/005, que filtra por `originalIncidentId`.
 - Acepta `pageToken` opcional y `pageSize` entre 1 y 100, con valor predeterminado 20.
-- Si la incidencia existe y no tiene candidatos, responde `200` con una página vacía. Si no existe, responde `404` `INCIDENT_NOT_FOUND`; sin sesión responde `401` y sin uno de los roles permitidos, `403` `FORBIDDEN`.
+- Si la incidencia existe y no tiene candidatos, responde `200` con una página vacía. Si no existe, responde `404` `INCIDENT_NOT_FOUND`; sin sesión responde `401` y sin el rol permitido, `403` `FORBIDDEN`.
 
 ## Decisiones de diseño
 
@@ -50,7 +50,7 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
    - La puntuación refleja la cercanía:
      $$\text{score} = \max(0.5, 1.0 - (\text{distanciaMetros} / 100.0) \times 0.5)$$
      Si la distancia es 0 m, score = 1.0. Si la distancia es 100 m, score = 0.5.
-5. **Idempotencia:** Si el evento `IncidentCreated` se reenvía (reentrega por fallo de red o rearranque del registro JDBC), no se crea un duplicado del candidato si el par `(originalIncidentId, duplicateIncidentId)` ya existe en `duplicate_candidates`.
+5. **Idempotencia:** Si el evento `IncidentCreated` se reenvía (reentrega por fallo de red o rearranque del registro JDBC), no se crea un duplicado del candidato si el par `(originalIncidentId, duplicateIncidentId)` ya existe en `duplicate_candidates`; la base de datos impone unicidad para el par.
 
 ## Criterios de aceptación (Dado / Cuando / Entonces)
 
@@ -59,7 +59,7 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
 3. **Dado** una incidencia preexistente en estado `CLOSED` o `REJECTED`, **cuando** se crea una nueva incidencia en la misma ubicación, **entonces** no se genera candidato a duplicado.
 4. **Dado** un evento `IncidentCreated` que se procesa por segunda vez, **cuando** el candidato ya existía, **entonces** no se duplica la fila en `duplicate_candidates`.
 5. **Dado** que se produce un error durante la detección de duplicados, **cuando** el listener falla, **entonces** la incidencia original permanece creada y registrada correctamente.
-6. **Dado** una incidencia existente con candidatos y otra incidencia que solo aparece como `originalIncidentId`, **cuando** personal autorizado consulta `/api/v1/search/duplicates/{incidentId}`, **entonces** recibe solo los candidatos cuyo `duplicateIncidentId` coincide, paginados y ordenados; si no hay candidatos, recibe una página vacía.
+6. **Dado** una incidencia existente con candidatos y otra incidencia que solo aparece como `originalIncidentId`, **cuando** el operador consulta `/api/v1/search/duplicate-candidates/{incidentId}`, **entonces** recibe solo los candidatos cuyo `duplicateIncidentId` coincide, paginados y ordenados; si no hay candidatos, recibe una página vacía.
 
 ## Impacto en otros módulos
 

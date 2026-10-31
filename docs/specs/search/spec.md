@@ -16,5 +16,5 @@ El módulo `search` de UrbanPulse proporciona capacidades de consulta avanzada, 
 Las especificaciones detalladas, contratos API y planes de implementación de cada entrega se dividen en subcarpetas dedicadas:
 
 - **005 · Gestión de candidatos a duplicados:** [`005-gestion-candidatos-duplicados/spec.md`](005-gestion-candidatos-duplicados/spec.md) (Implementado en la PR actual #55 - RF16 base).
-- **006 · Generación automática de duplicados:** *(Pendiente de definición de reglas - Issue #56)*.
+- **006 · Generación automática de duplicados:** [`006-deteccion-automatica-duplicados/spec.md`](006-deteccion-automatica-duplicados/spec.md) (implementado; Issue #56).
 - **RF07 / RF08 / RF15 / RF17:** *(Se crearán sus specs individuales a medida que se inicien sus respectivas tareas)*.

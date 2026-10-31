@@ -10,6 +10,10 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.search.DuplicateCandidateResponse;
+import com.urbanpulse.backend.search.DuplicateSearchService;
+import com.urbanpulse.backend.search.model.CandidateAlreadyDecidedException;
 import com.urbanpulse.backend.search.model.CandidateNotFoundException;
 import com.urbanpulse.backend.search.model.CandidateStatus;
 import com.urbanpulse.backend.search.model.DuplicateCandidate;
@@ -32,6 +36,9 @@ class DuplicateSearchServiceTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private IncidentService incidentService;
+
     @InjectMocks
     private DuplicateSearchService service;
 
@@ -42,10 +49,13 @@ class DuplicateSearchServiceTest {
         when(repository.findByOriginalIncidentId(11L)).thenReturn(List.of(candidate));
 
         // when
-        List<DuplicateCandidate> result = service.getCandidatesForIncident(11L);
+        List<DuplicateCandidateResponse> result = service.getCandidatesForIncident(11L);
 
         // then
-        assertThat(result).containsExactly(candidate);
+        assertThat(result).singleElement().satisfies(item -> {
+            assertThat(item.originalIncidentId()).isEqualTo(11L);
+            assertThat(item.duplicateIncidentId()).isEqualTo(12L);
+        });
         verify(currentUserService).requireAnyRole(Role.OPERATOR);
         verify(repository).findByOriginalIncidentId(11L);
     }
@@ -59,11 +69,11 @@ class DuplicateSearchServiceTest {
         when(repository.save(candidate)).thenReturn(candidate);
 
         // when
-        DuplicateCandidate result = service.confirm(id, "Coinciden");
+        DuplicateCandidateResponse result = service.confirm(id, "Coinciden");
 
         // then
-        assertThat(result.getStatus()).isEqualTo(CandidateStatus.CONFIRMED);
-        assertThat(result.getDecisionReason()).isEqualTo("Coinciden");
+        assertThat(result.status()).isEqualTo(CandidateStatus.CONFIRMED);
+        assertThat(result.decisionReason()).isEqualTo("Coinciden");
         verify(currentUserService).requireAnyRole(Role.OPERATOR);
         verify(repository).save(candidate);
     }
@@ -77,11 +87,11 @@ class DuplicateSearchServiceTest {
         when(repository.save(candidate)).thenReturn(candidate);
 
         // when
-        DuplicateCandidate result = service.reject(id, null);
+        DuplicateCandidateResponse result = service.reject(id, null);
 
         // then
-        assertThat(result.getStatus()).isEqualTo(CandidateStatus.REJECTED);
-        assertThat(result.getDecisionReason()).isNull();
+        assertThat(result.status()).isEqualTo(CandidateStatus.REJECTED);
+        assertThat(result.decisionReason()).isNull();
         verify(currentUserService).requireAnyRole(Role.OPERATOR);
         verify(repository).save(candidate);
     }

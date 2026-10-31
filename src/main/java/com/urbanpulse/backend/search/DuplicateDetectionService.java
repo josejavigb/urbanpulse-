@@ -3,8 +3,8 @@ package com.urbanpulse.backend.search;
 import com.urbanpulse.backend.incidents.IncidentCreated;
 import com.urbanpulse.backend.incidents.IncidentProximityCandidate;
 import com.urbanpulse.backend.incidents.IncidentService;
-import com.urbanpulse.backend.search.domain.DuplicateCandidate;
-import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
+import com.urbanpulse.backend.search.model.DuplicateCandidate;
+import com.urbanpulse.backend.search.repository.DuplicateCandidateRepository;
 import com.urbanpulse.backend.shared.geo.GeoDistance;
 import com.urbanpulse.backend.shared.geo.GeoPoint;
 import org.slf4j.Logger;
@@ -76,4 +76,3 @@ public class DuplicateDetectionService {
         }
     }
 }
-

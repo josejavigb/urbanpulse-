@@ -400,42 +400,22 @@
             "format": "date-time",
             "type": "string"
           },
-<<<<<<< HEAD
-=======
           "decisionReason": {
             "type": "string"
           },
->>>>>>> origin/feature/search-duplicate-candidates
           "duplicateIncidentId": {
             "format": "int64",
             "type": "integer"
           },
           "id": {
-<<<<<<< HEAD
-            "format": "int64",
-            "type": "integer"
-=======
             "format": "uuid",
             "type": "string"
->>>>>>> origin/feature/search-duplicate-candidates
           },
           "originalIncidentId": {
             "format": "int64",
             "type": "integer"
           },
-<<<<<<< HEAD
-          "reviewedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "reviewedBy": {
-            "format": "int64",
-            "type": "integer"
-          },
-          "score": {
-=======
           "similarityScore": {
->>>>>>> origin/feature/search-duplicate-candidates
             "format": "double",
             "type": "number"
           },
@@ -450,8 +430,6 @@
         },
         "type": "object"
       },
-<<<<<<< HEAD
-=======
       "DuplicateDecisionRequest": {
         "properties": {
           "reason": {
@@ -462,7 +440,6 @@
         },
         "type": "object"
       },
->>>>>>> origin/feature/search-duplicate-candidates
       "GeoPoint": {
         "properties": {
           "latitude": {
@@ -1714,15 +1691,15 @@
     },
     "/api/v1/duplicate-candidates/{id}:confirm": {
       "post": {
-        "operationId": "confirmDuplicate",
+        "operationId": "confirmDuplicate_1",
         "parameters": [
           {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -1750,15 +1727,15 @@
     },
     "/api/v1/duplicate-candidates/{id}:reject": {
       "post": {
-        "operationId": "rejectDuplicate",
+        "operationId": "rejectDuplicate_1",
         "parameters": [
           {
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
-              "format": "int64",
-              "type": "integer"
+              "format": "uuid",
+              "type": "string"
             }
           }
         ],
@@ -2879,11 +2856,62 @@
         ]
       }
     },
-<<<<<<< HEAD
-    "/api/v1/search/duplicates/{incidentId}": {
+    "/api/v1/search/duplicate-candidates/{incidentId}": {
       "get": {
         "operationId": "listForIncident",
-=======
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incidentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageDuplicateCandidateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "incident-duplicate-controller"
+        ]
+      }
+    },
     "/api/v1/search/duplicates/{id}:confirm": {
       "post": {
         "operationId": "confirmDuplicate",
@@ -2920,6 +2948,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
         "tags": [
           "search-controller"
         ]
@@ -2961,6 +2994,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
         "tags": [
           "search-controller"
         ]
@@ -2969,7 +3007,6 @@
     "/api/v1/search/duplicates/{incidentId}": {
       "get": {
         "operationId": "getDuplicates",
->>>>>>> origin/feature/search-duplicate-candidates
         "parameters": [
           {
             "in": "path",
@@ -2979,29 +3016,6 @@
               "format": "int64",
               "type": "integer"
             }
-<<<<<<< HEAD
-          },
-          {
-            "in": "query",
-            "name": "pageToken",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "pageSize",
-            "required": false,
-            "schema": {
-              "default": 20,
-              "format": "int32",
-              "maximum": 100,
-              "minimum": 1,
-              "type": "integer"
-            }
-=======
->>>>>>> origin/feature/search-duplicate-candidates
           }
         ],
         "responses": {
@@ -3009,32 +3023,23 @@
             "content": {
               "*/*": {
                 "schema": {
-<<<<<<< HEAD
-                  "$ref": "#/components/schemas/CursorPageDuplicateCandidateResponse"
-=======
                   "items": {
                     "$ref": "#/components/schemas/DuplicateCandidateResponse"
                   },
                   "type": "array"
->>>>>>> origin/feature/search-duplicate-candidates
                 }
               }
             },
             "description": "OK"
           }
         },
-<<<<<<< HEAD
         "security": [
           {
             "bearerAuth": [ ]
           }
         ],
         "tags": [
-          "incident-duplicate-controller"
-=======
-        "tags": [
           "search-controller"
->>>>>>> origin/feature/search-duplicate-candidates
         ]
       }
     },

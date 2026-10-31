@@ -20,23 +20,23 @@ public class DuplicateCandidate {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    @Column(nullable = false)
+    @Column(name = "original_incident_id", nullable = false)
     private Long originalIncidentId;
 
-    @Column(nullable = false)
+    @Column(name = "duplicate_incident_id", nullable = false)
     private Long duplicateIncidentId;
 
-    @Column(nullable = false)
+    @Column(name = "similarity_score", nullable = false)
     private double similarityScore;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private CandidateStatus status;
 
-    @Column(nullable = false, updatable = false)
+    @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    @Column(length = 500)
+    @Column(name = "decision_reason", length = 500)
     private String decisionReason;
 
     protected DuplicateCandidate() {}

@@ -6,8 +6,8 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
-import com.urbanpulse.backend.search.domain.CandidateStatus;
-import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
+import com.urbanpulse.backend.search.model.CandidateStatus;
+import com.urbanpulse.backend.search.repository.DuplicateCandidateRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -65,7 +65,7 @@ class DuplicateDetectionIntegrationTest {
                                 && candidate.getDuplicateIncidentId().equals(duplicate.id()))
                         .singleElement().satisfies(candidate -> {
                     assertThat(candidate.getStatus()).isEqualTo(CandidateStatus.PENDING);
-                    assertThat(candidate.getScore()).isGreaterThan(0.8);
+                    assertThat(candidate.getSimilarityScore()).isGreaterThan(0.8);
                 }));
     }
 

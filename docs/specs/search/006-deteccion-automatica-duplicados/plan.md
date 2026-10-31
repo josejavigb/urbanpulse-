@@ -12,8 +12,8 @@ Spec: [spec.md](spec.md)
 - [x] Hecho
 
 ### 2. Verificar persistencia e idempotencia en `search` (P4)
-- **Ficheros:** `DuplicateCandidateRepository.java`, `DuplicateCandidate.java`, `V202610302342__search_create_duplicate_candidates.sql`, nuevo `DuplicateCandidateTest.java`.
-- **Trabajo:** demostrar la consulta de existencia del par, el estado inicial `PENDING` y la restricción única del par.
+- **Ficheros:** `DuplicateCandidateRepository.java`, `DuplicateCandidate.java`, `V202610311701__search_unique_duplicate_candidate_pair.sql`, `DuplicateCandidateTest.java`.
+- **Trabajo:** reutilizar el modelo UUID y la migración de search/005; demostrar la consulta de existencia del par, el estado inicial `PENDING` y la restricción única del par.
 - **Verificar:** `.\mvnw.cmd "-Dtest=DuplicateCandidateTest" test`
 - [x] Hecho
 
@@ -26,7 +26,7 @@ Spec: [spec.md](spec.md)
 
 ### 4. Consultar candidatos por incidencia
 - **Ficheros:** `DuplicateCandidateRepository.java`, `DuplicateSearchService.java`, nuevo controlador en `search/web/`, `DuplicateCandidateTest.java` y tests de servicio y web.
-- **Trabajo:** implementar `GET /api/v1/search/duplicates/{incidentId}` con cursor, orden descendente por score e ID, filtro por `duplicateIncidentId`, roles de personal, página vacía y `404 INCIDENT_NOT_FOUND`.
+- **Trabajo:** implementar `GET /api/v1/search/duplicate-candidates/{incidentId}` con cursor, orden descendente por `similarityScore` e ID, filtro por `duplicateIncidentId`, rol `OPERATOR`, página vacía y `404 INCIDENT_NOT_FOUND`; mantener separado el listado por `originalIncidentId` de search/005.
 - **Verificar:** `.\mvnw.cmd "-Dtest=DuplicateCandidateTest,DuplicateSearchServiceTest,IncidentDuplicateControllerTest" test`
 - [x] Hecho
 

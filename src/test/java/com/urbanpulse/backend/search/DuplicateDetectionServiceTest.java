@@ -4,8 +4,8 @@ import com.urbanpulse.backend.incidents.IncidentCreated;
 import com.urbanpulse.backend.incidents.IncidentProximityCandidate;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
-import com.urbanpulse.backend.search.domain.DuplicateCandidate;
-import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
+import com.urbanpulse.backend.search.model.DuplicateCandidate;
+import com.urbanpulse.backend.search.repository.DuplicateCandidateRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -58,7 +58,7 @@ class DuplicateDetectionServiceTest {
         DuplicateCandidate saved = captor.getValue();
         assertThat(saved.getOriginalIncidentId()).isEqualTo(10L);
         assertThat(saved.getDuplicateIncidentId()).isEqualTo(42L);
-        assertThat(saved.getScore()).isGreaterThan(0.8);
+        assertThat(saved.getSimilarityScore()).isGreaterThan(0.8);
         verify(incidentService).findOpenWithinDistance(
                 36.7196, -4.4214, 100.0, NOW.minus(30, ChronoUnit.DAYS), 42L);
     }
@@ -79,7 +79,7 @@ class DuplicateDetectionServiceTest {
         // then
         ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
         verify(repository).save(captor.capture());
-        assertThat(captor.getValue().getScore()).isEqualTo(1.0);
+        assertThat(captor.getValue().getSimilarityScore()).isEqualTo(1.0);
     }
 
     @Test

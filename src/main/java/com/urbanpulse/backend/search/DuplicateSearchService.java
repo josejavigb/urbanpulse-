@@ -3,9 +3,10 @@ package com.urbanpulse.backend.search;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentService;
-import com.urbanpulse.backend.search.domain.CandidateStatus;
-import com.urbanpulse.backend.search.domain.DuplicateCandidate;
-import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
+import com.urbanpulse.backend.search.model.CandidateNotFoundException;
+import com.urbanpulse.backend.search.model.CandidateStatus;
+import com.urbanpulse.backend.search.model.DuplicateCandidate;
+import com.urbanpulse.backend.search.repository.DuplicateCandidateRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.data.domain.Limit;
@@ -15,10 +16,11 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Gestión manual de candidatos a duplicado: listar, confirmar y rechazar (spec search/005).
- * Solo accesible a OPERATOR, TECHNICIAN y ADMIN.
+ * La consulta generada automáticamente por search/006 tiene una ruta separada.
  */
 @Service
 public class DuplicateSearchService {
@@ -42,15 +44,16 @@ public class DuplicateSearchService {
      */
     @Transactional(readOnly = true)
     public CursorPage<DuplicateCandidateResponse> listPending(String pageToken, int pageSize) {
-        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        currentUserService.requireAnyRole(Role.OPERATOR);
         int size = pageSize < 1 ? DEFAULT_PAGE_SIZE : pageSize;
 
         List<DuplicateCandidate> rows;
         if (pageToken == null || pageToken.isBlank()) {
-            rows = repository.findByStatusOrderByScoreDescIdDesc(CandidateStatus.PENDING, Limit.of(size + 1));
+            rows = repository.findByStatusOrderBySimilarityScoreDescIdDesc(
+                    CandidateStatus.PENDING, Limit.of(size + 1));
         } else {
-            double[] cursor = decodeCursor(pageToken);
-            rows = repository.findByStatusAfterCursor(CandidateStatus.PENDING, cursor[0], (long) cursor[1],
+            SearchCursor cursor = decodeCursor(pageToken);
+            rows = repository.findByStatusAfterCursor(CandidateStatus.PENDING, cursor.score(), cursor.id(),
                     Limit.of(size + 1));
         }
 
@@ -62,27 +65,37 @@ public class DuplicateSearchService {
      */
     @Transactional(readOnly = true)
     public CursorPage<DuplicateCandidateResponse> listForIncident(Long incidentId, String pageToken, int pageSize) {
-        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        currentUserService.requireAnyRole(Role.OPERATOR);
         incidentService.findById(incidentId);
         int size = pageSize < 1 ? DEFAULT_PAGE_SIZE : pageSize;
 
         List<DuplicateCandidate> rows;
         if (pageToken == null || pageToken.isBlank()) {
-            rows = repository.findByDuplicateIncidentIdAndStatusOrderByScoreDescIdDesc(
+            rows = repository.findByDuplicateIncidentIdAndStatusOrderBySimilarityScoreDescIdDesc(
                     incidentId, CandidateStatus.PENDING, Limit.of(size + 1));
         } else {
-            double[] cursor = decodeCursor(pageToken);
+            SearchCursor cursor = decodeCursor(pageToken);
             rows = repository.findByDuplicateIncidentIdAndStatusAfterCursor(
-                    incidentId, CandidateStatus.PENDING, cursor[0], (long) cursor[1], Limit.of(size + 1));
+                    incidentId, CandidateStatus.PENDING, cursor.score(), cursor.id(), Limit.of(size + 1));
         }
 
         return page(rows, size);
     }
 
+    @Transactional(readOnly = true)
+    public List<DuplicateCandidateResponse> getCandidatesForIncident(Long originalIncidentId) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        return repository.findByOriginalIncidentId(originalIncidentId).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
     private CursorPage<DuplicateCandidateResponse> page(List<DuplicateCandidate> rows, int size) {
         boolean hasNext = rows.size() > size;
         List<DuplicateCandidate> page = hasNext ? rows.subList(0, size) : rows;
-        String nextToken = hasNext ? encodeCursor(page.get(size - 1).getScore(), page.get(size - 1).getId()) : null;
+        String nextToken = hasNext
+                ? encodeCursor(page.get(size - 1).getSimilarityScore(), page.get(size - 1).getId())
+                : null;
         return new CursorPage<>(page.stream().map(this::toResponse).toList(), nextToken);
     }
 
@@ -90,35 +103,45 @@ public class DuplicateSearchService {
      * Confirma el candidato: la incidencia duplicada se considera efectivamente duplicada (spec 005).
      */
     @Transactional
-    public DuplicateCandidateResponse confirmDuplicate(Long id) {
-        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+    public DuplicateCandidateResponse confirmDuplicate(UUID id) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
         DuplicateCandidate candidate = findOrThrow(id);
-        if (candidate.getStatus() != CandidateStatus.PENDING) {
-            throw new CandidateAlreadyReviewedException(id);
-        }
-        candidate.confirm(currentUserService.currentUserId());
-        return toResponse(candidate);
+        candidate.decide(CandidateStatus.CONFIRMED, null);
+        return toResponse(repository.save(candidate));
     }
 
     /**
      * Rechaza el candidato: las dos incidencias no son duplicados (spec 005).
      */
     @Transactional
-    public DuplicateCandidateResponse rejectDuplicate(Long id) {
-        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+    public DuplicateCandidateResponse rejectDuplicate(UUID id) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
         DuplicateCandidate candidate = findOrThrow(id);
-        if (candidate.getStatus() != CandidateStatus.PENDING) {
-            throw new CandidateAlreadyReviewedException(id);
-        }
-        candidate.reject(currentUserService.currentUserId());
-        return toResponse(candidate);
+        candidate.decide(CandidateStatus.REJECTED, null);
+        return toResponse(repository.save(candidate));
+    }
+
+    @Transactional
+    public DuplicateCandidateResponse confirm(UUID id, String reason) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        DuplicateCandidate candidate = findOrThrow(id);
+        candidate.decide(CandidateStatus.CONFIRMED, reason);
+        return toResponse(repository.save(candidate));
+    }
+
+    @Transactional
+    public DuplicateCandidateResponse reject(UUID id, String reason) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        DuplicateCandidate candidate = findOrThrow(id);
+        candidate.decide(CandidateStatus.REJECTED, reason);
+        return toResponse(repository.save(candidate));
     }
 
     // --- Helpers ---
 
-    private DuplicateCandidate findOrThrow(Long id) {
+    private DuplicateCandidate findOrThrow(UUID id) {
         return repository.findById(id)
-                .orElseThrow(() -> new DuplicateCandidateNotFoundException(id));
+                .orElseThrow(() -> new CandidateNotFoundException(id));
     }
 
     private DuplicateCandidateResponse toResponse(DuplicateCandidate c) {
@@ -126,31 +149,35 @@ public class DuplicateSearchService {
                 c.getId(),
                 c.getOriginalIncidentId(),
                 c.getDuplicateIncidentId(),
-                c.getScore(),
+                c.getSimilarityScore(),
                 c.getStatus(),
                 c.getCreatedAt(),
-                c.getReviewedAt(),
-                c.getReviewedBy()
+                c.getDecisionReason()
         );
     }
 
     // Cursor interno para paginación por (score desc, id desc).
     // Formato: Base64Url("score|id")
-    static String encodeCursor(double score, Long id) {
+    static String encodeCursor(double score, UUID id) {
         String payload = score + "|" + id;
         return Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(payload.getBytes(StandardCharsets.UTF_8));
     }
 
-    private double[] decodeCursor(String token) {
+    private SearchCursor decodeCursor(String token) {
         try {
             String payload = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
             int sep = payload.lastIndexOf('|');
+            if (sep < 0) {
+                throw new IllegalArgumentException("Invalid cursor");
+            }
             double score = Double.parseDouble(payload.substring(0, sep));
-            long id = Long.parseLong(payload.substring(sep + 1));
-            return new double[]{score, id};
-        } catch (Exception e) {
+            UUID id = UUID.fromString(payload.substring(sep + 1));
+            return new SearchCursor(score, id);
+        } catch (IllegalArgumentException e) {
             throw new PageCursor.InvalidPageTokenException(token);
         }
     }
+
+    private record SearchCursor(double score, UUID id) {}
 }

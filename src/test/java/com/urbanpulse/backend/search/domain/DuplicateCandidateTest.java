@@ -1,6 +1,9 @@
 package com.urbanpulse.backend.search.domain;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.search.model.CandidateStatus;
+import com.urbanpulse.backend.search.model.DuplicateCandidate;
+import com.urbanpulse.backend.search.repository.DuplicateCandidateRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -55,15 +58,15 @@ class DuplicateCandidateTest {
                 NEXT_INCIDENT.incrementAndGet(), NEXT_INCIDENT.incrementAndGet(), 1.0);
         DuplicateCandidate reviewed = new DuplicateCandidate(
                 NEXT_INCIDENT.incrementAndGet(), incidentId, 0.95);
-        reviewed.confirm(7L);
+        reviewed.decide(CandidateStatus.CONFIRMED, null);
         repository.saveAllAndFlush(List.of(low, middle, high, otherIncident, reviewed));
 
         List<DuplicateCandidate> firstPage = repository
-                .findByDuplicateIncidentIdAndStatusOrderByScoreDescIdDesc(
+                .findByDuplicateIncidentIdAndStatusOrderBySimilarityScoreDescIdDesc(
                         incidentId, CandidateStatus.PENDING, Limit.of(2));
         DuplicateCandidate last = firstPage.get(1);
         List<DuplicateCandidate> nextPage = repository.findByDuplicateIncidentIdAndStatusAfterCursor(
-                incidentId, CandidateStatus.PENDING, last.getScore(), last.getId(), Limit.of(2));
+                incidentId, CandidateStatus.PENDING, last.getSimilarityScore(), last.getId(), Limit.of(2));
 
         assertThat(firstPage).extracting(DuplicateCandidate::getId)
                 .containsExactly(high.getId(), middle.getId());

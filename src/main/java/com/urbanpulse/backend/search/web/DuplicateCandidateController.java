@@ -12,10 +12,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import java.util.UUID;
 
 /**
  * Endpoints de gestión de candidatos a duplicado (spec search/005, RF16).
- * Todos requieren token de personal (OPERATOR, TECHNICIAN o ADMIN).
+ * Todos requieren el rol OPERATOR.
  */
 @RestController
 @RequestMapping("/api/v1/duplicate-candidates")
@@ -42,7 +43,7 @@ public class DuplicateCandidateController {
      * Confirma que la incidencia duplicada es efectivamente duplicada de la original (spec 005, criterio 2).
      */
     @PostMapping("/{id}:confirm")
-    public DuplicateCandidateResponse confirmDuplicate(@PathVariable Long id) {
+    public DuplicateCandidateResponse confirmDuplicate(@PathVariable UUID id) {
         return service.confirmDuplicate(id);
     }
 
@@ -50,8 +51,7 @@ public class DuplicateCandidateController {
      * Rechaza el candidato: las dos incidencias no son duplicados (spec 005, criterio 3).
      */
     @PostMapping("/{id}:reject")
-    public DuplicateCandidateResponse rejectDuplicate(@PathVariable Long id) {
+    public DuplicateCandidateResponse rejectDuplicate(@PathVariable UUID id) {
         return service.rejectDuplicate(id);
     }
 }
-

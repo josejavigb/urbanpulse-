@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/v1/search/duplicates")
+@RequestMapping("/api/v1/search/duplicate-candidates")
 @SecurityRequirement(name = "bearerAuth")
 public class IncidentDuplicateController {
 

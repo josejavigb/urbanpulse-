@@ -1,7 +1,9 @@
 package com.urbanpulse.backend.search.controller;
 
-import com.urbanpulse.backend.search.service.DuplicateSearchService;
+import com.urbanpulse.backend.search.DuplicateCandidateResponse;
+import com.urbanpulse.backend.search.DuplicateSearchService;
 import jakarta.validation.Valid;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/v1/search")
+@SecurityRequirement(name = "bearerAuth")
 public class SearchController {
 
     private final DuplicateSearchService searchService;
@@ -23,20 +26,18 @@ public class SearchController {
 
     @GetMapping("/duplicates/{incidentId}")
     public List<DuplicateCandidateResponse> getDuplicates(@PathVariable Long incidentId) {
-        return searchService.getCandidatesForIncident(incidentId).stream()
-                .map(DuplicateCandidateResponse::from)
-                .toList();
+        return searchService.getCandidatesForIncident(incidentId);
     }
 
     @PostMapping("/duplicates/{id}:confirm")
     public DuplicateCandidateResponse confirmDuplicate(
             @PathVariable UUID id, @Valid @RequestBody DuplicateDecisionRequest request) {
-        return DuplicateCandidateResponse.from(searchService.confirm(id, request.reason()));
+        return searchService.confirm(id, request.reason());
     }
 
     @PostMapping("/duplicates/{id}:reject")
     public DuplicateCandidateResponse rejectDuplicate(
             @PathVariable UUID id, @Valid @RequestBody DuplicateDecisionRequest request) {
-        return DuplicateCandidateResponse.from(searchService.reject(id, request.reason()));
+        return searchService.reject(id, request.reason());
     }
 }
