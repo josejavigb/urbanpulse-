@@ -1,0 +1,210 @@
+# Desarrollo
+
+Cómo preparar el entorno, arrancar UrbanPulse en local, probarlo y trabajar en el código. El flujo de trabajo (issues, ramas, PR y revisiones) está en [CONTRIBUTING.md](../CONTRIBUTING.md). La configuración y el despliegue, en [deployment.md](deployment.md). La arquitectura, en [architecture.md](architecture.md).
+
+## Requisitos
+
+| Herramienta | Versión | Para qué |
+|---|---|---|
+| Java (JDK) | 17 | Backend Spring Boot |
+| Docker con Docker Compose | Reciente | PostgreSQL y Mailpit en local, y Testcontainers en los tests del backend |
+| Node.js | 22.x | Frontend (Vite, Vitest) |
+| Git | Reciente | — |
+
+Maven no hace falta instalarlo: el repositorio trae el wrapper (`./mvnw` en Linux y macOS, `mvnw.cmd` en Windows).
+
+## Arrancar en local
+
+### 1. Base de datos y correo de pruebas
+
+Desde la raíz del repositorio:
+
+```bash
+docker compose up -d
+```
+
+Levanta PostgreSQL 16 (`localhost:5432`, base de datos, usuario y contraseña `urbanpulse`) y Mailpit, que recibe el correo de las notificaciones sin enviar nada real.
+
+Para pararlo: `docker compose down`. Con `-v` también se borran los datos.
+
+### 2. Secreto de los tokens
+
+El backend firma los tokens con `JWT_SECRET` y **no arranca sin él**. Genera uno en la terminal desde la que lo vas a arrancar. No lo subas nunca al repositorio.
+
+```bash
+# Linux, macOS o Git Bash
+export JWT_SECRET="$(openssl rand -base64 48)"
+```
+
+```powershell
+# PowerShell (5 o 7); dura lo que dure esa ventana
+$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $env:JWT_SECRET = [Convert]::ToBase64String($b)
+```
+
+También lo puedes poner en la configuración de ejecución de tu IDE.
+
+### 3. Backend
+
+Con el perfil `dev`, que crea los usuarios de ejemplo y envía el correo a Mailpit:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+```powershell
+# En PowerShell, el -D va entre comillas
+.\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=dev"
+```
+
+Al arrancar, Flyway crea o actualiza el esquema. Está listo cuando sale `Started ...Application`.
+
+### 4. Frontend
+
+En otra terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no hace falta CORS. Antes de arrancar genera los tipos de la API desde `docs/api/openapi.json`.
+
+### Direcciones
+
+| Qué | Dirección |
+|---|---|
+| Aplicación web | http://localhost:5173 |
+| Swagger UI (la API) | http://localhost:8080/swagger-ui.html |
+| Contrato OpenAPI en vivo | http://localhost:8080/v3/api-docs |
+| Mailpit (correos recibidos) | http://localhost:8025 |
+| Mapa de contexto urbano de P5 (entrada propia) | `npm run dev:urban-context` y `/urban-context-live.html` |
+
+## Usuarios de ejemplo (perfil `dev`)
+
+Uno por rol. Todos tienen la contraseña **`urbanpulse-dev`**, que solo existe en desarrollo:
+
+| Correo | Rol | Qué puede hacer |
+|---|---|---|
+| `ciudadano@urbanpulse.dev` | `CITIZEN` | Crear incidencias, adjuntar fotos, comentar, consultar las suyas y reabrirlas |
+| `operador@urbanpulse.dev` | `OPERATOR` | Validar, rechazar, pedir información, asignar, priorizar y cerrar |
+| `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar y resolver las incidencias asignadas |
+| `admin@urbanpulse.dev` | `ADMIN` | Gestionar categorías y departamentos y consultar la auditoría |
+
+Cualquiera puede crear una cuenta de ciudadano desde la aplicación o con `POST /api/v1/auth/register`. Las cuentas de personal, por ahora, son solo estas.
+
+Están en `src/main/resources/db/seed/afterMigrate.sql`, un callback de Flyway que solo se ejecuta con `dev` y no queda en el historial de migraciones. Por eso puedes arrancar con y sin `dev` sobre la misma base de datos.
+
+### Probar la API desde la terminal o Swagger
+
+En Swagger: `POST /api/v1/auth/login`, copia el `accessToken` y pégalo en **Authorize**, sin escribir "Bearer". Con `curl`:
+
+```bash
+TOKEN=$(curl -s -X POST localhost:8080/api/v1/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"ciudadano@urbanpulse.dev","password":"urbanpulse-dev"}' | jq -r .accessToken)
+curl localhost:8080/api/v1/users/me -H "Authorization: Bearer $TOKEN"
+```
+
+El token dura 1 hora. Sin él, los endpoints protegidos responden `401`.
+
+## Correo de las notificaciones (Mailpit)
+
+Cada usuario elige si recibe también por correo sus avisos, con `PUT /api/v1/notification-preferences` y `{"emailEnabled": true}`. Está desactivado por defecto.
+
+Con el perfil `dev`, el correo va a Mailpit (SMTP en `localhost:1025`), y lo ves en http://localhost:8025. Si Mailpit no está en marcha, la entrega queda en `FAILED` y la acción sigue adelante. Más detalle en [deployment.md](deployment.md#correo).
+
+## Contexto urbano (datos abiertos de Málaga)
+
+El barrio, el distrito y los activos cercanos de cada incidencia salen de los catálogos del Ayuntamiento de Málaga. La descarga está **desactivada por defecto**. Para probarla en local, arranca el backend con:
+
+```bash
+export URBANPULSE_CONTEXT_IMPORT_ENABLED=true   # PowerShell: $env:URBANPULSE_CONTEXT_IMPORT_ENABLED = "true"
+```
+
+A los 10 segundos de arrancar descarga barrios, distritos y paradas de la EMT (hace falta internet). El contexto se calcula al crear cada incidencia, así que para ver el resultado crea una nueva después de la importación. Fuentes y licencias: [docs/specs/urbancontext/fuentes-municipales.md](specs/urbancontext/fuentes-municipales.md).
+
+## Base de datos
+
+- **Esquema con Flyway** (ADR-0005): cada cambio de esquema va en una migración nueva de su módulo en `src/main/resources/db/migration/`, con el nombre `V<yyyyMMddHHmm>__<modulo>_<descripcion>.sql`. Una migración ya integrada no se edita nunca.
+- **Hibernate solo valida** (`ddl-auto: validate`): si una entidad no coincide con las migraciones, la aplicación no arranca, y te dice qué columna falla.
+- **Volver a empezar con la base de datos vacía:** `docker compose down -v` y `docker compose up -d`.
+
+## Tests
+
+### Backend
+
+```bash
+./mvnw -B verify                      # todos: unitarios, web, integración, módulos y contrato
+./mvnw -Dtest=NombreDelTest test      # uno solo
+```
+
+- **Necesitan Docker arrancado:** los de integración levantan su propio PostgreSQL 16 con Testcontainers. No hace falta `docker compose up`.
+- **`ModularityTests`** (Spring Modulith) falla si un módulo usa clases internas de otro o si hay ciclos.
+- **`OpenApiContractTest`** compara la API con `docs/api/openapi.json` y falla si no coinciden.
+
+### Frontend
+
+```bash
+cd frontend
+npm run lint
+npm run build
+npm test
+```
+
+Los tests usan Vitest y Testing Library, con la API simulada con MSW. Cómo escribirlos: `frontend/README.md` y la skill `.agents/skills/testing/`.
+
+### Lo que comprueba el CI
+
+En cada PR, GitHub Actions ejecuta `./mvnw -B verify` (job `build`) y `npm ci`, `npm run lint`, `npm run build` y `npm test` (job `frontend`). Comprueba también que `.claude/` está sincronizado con `.agents/`. Lánzalo en local antes de subir: un PR en rojo no se puede fusionar.
+
+## Contrato de la API y tipos del frontend
+
+- **Si tu PR cambia la API**, regenera la instantánea del contrato y súbela con el PR:
+
+  ```bash
+  ./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test
+  ```
+
+  Si hay un conflicto en `docs/api/openapi.json`, trae `develop` y vuelve a generarlo; no lo resuelvas a mano (`docs/api/README.md`).
+- **Los tipos TypeScript** de la API se generan solos en `frontend/src/api/generated/` en cada `npm run dev`, `build` y `test`, y no se suben al repositorio. Si cambia `openapi.json`, vuelve a lanzar `npm run dev`.
+
+## Estructura del repositorio
+
+```
+src/main/java/com/urbanpulse/backend/
+  identity/       P1 · usuarios, roles, JWT, categorías, departamentos, auditoría
+  incidents/      P2 · incidencias, adjuntos y comentarios
+  lifecycle/      P3 · estados, asignación, prioridad, avisos y correo
+  search/         P4 · búsqueda, duplicados y estadísticas
+  urbancontext/   P5 · barrio, distrito, activos urbanos y datos abiertos
+  shared/         errores (ProblemDetail), paginación, geo y auditoría común
+src/main/resources/
+  db/migration/   migraciones Flyway
+  db/seed/        usuarios de ejemplo del perfil dev
+frontend/         cliente web (React + TypeScript + Vite); ver frontend/README.md
+docs/
+  architecture/   modelo C4 (workspace.dsl) y ADR
+  specs/          spec y plan de cada funcionalidad, por módulo
+  api/            instantánea del contrato OpenAPI
+  frontend/       guía visual
+.agents/          skills y contexto para asistentes de IA (.claude/ se genera desde aquí)
+```
+
+Cada módulo expone su API pública en su paquete raíz; los subpaquetes (`web/`, `domain/`…) son internos. Detalle en [architecture.md](architecture.md).
+
+## Problemas frecuentes
+
+| Síntoma | Causa y solución |
+|---|---|
+| Los tests fallan con `Could not find a valid Docker environment` | Docker no está arrancado. Arráncalo y repite. |
+| El backend no arranca: falta el secreto del JWT | No has definido `JWT_SECRET` en esa terminal (paso 2). |
+| Flyway: `Detected applied migration not resolved locally` o un esquema que no creó él | Tu base de datos local es de una versión anterior. Recréala con `docker compose down -v` y `docker compose up -d`, y haz `./mvnw clean`. |
+| Un test falla por un fichero que ya no existe en el código | Quedan recursos viejos en `target/`. Ejecuta `./mvnw clean`. |
+| `Port 5432 is already in use` | Tienes otro PostgreSQL en ese puerto. Páralo, o cambia el puerto en `docker-compose.yml` y `DB_URL`. |
+| En PowerShell, Maven no reconoce el perfil | Pon el argumento entre comillas: `"-Dspring-boot.run.profiles=dev"`. |
+| El frontend no compila tras traer `develop` | Ha cambiado el contrato: vuelve a lanzar `npm run dev` o `npm run generate:api`. |
+| La aplicación web dice "No se ha podido completar" o "No hay conexión con el servidor" al entrar | El backend no está arrancado en el puerto 8080 (el proxy de Vite no tiene a quién reenviar). |
+
+## Trabajar con IA
+
+Las reglas para cualquier asistente (Claude Code, Codex, Gemini CLI) están en [AGENTS.md](../AGENTS.md). Cómo preparar la herramienta, prompts y skills: [.agents/README.md](../.agents/README.md).
