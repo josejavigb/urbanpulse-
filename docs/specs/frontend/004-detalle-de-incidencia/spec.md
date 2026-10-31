@@ -29,7 +29,8 @@ La adaptación de los componentes urbancontext es propia de P5.
   tipada, orden de API descendente, pageSize/pageToken/nextPageToken.
 - POST /comments: body no vacío, máximo 2000; POST /attachments: FormData file,
   JPEG/PNG/MP4, máximo 20 MiB. Contribuyen dueño, OPERATOR y TECHNICIAN;
-  ADMIN solo lee. CLOSED y REJECTED no aceptan contribuciones; RESOLVED sí.
+  El dueño aporta con cualquier rol; ADMIN ajeno solo lee. CLOSED y REJECTED no
+  aceptan contribuciones, ni siquiera del dueño; RESOLVED sí.
 - GET /api/v1/attachments/{id}/content: fetchBlob con autenticación, nunca token
   en URL; object URL revocada al desmontar/cambiar adjunto o sesión.
 - Contexto GET/POST de P5 solo para OPERATOR, con cliente común; 404

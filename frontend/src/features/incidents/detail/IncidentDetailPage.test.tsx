@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
-import { server, startApiServer } from '../../../test/server'
+import { server, startApiServer, users } from '../../../test/server'
 import { SessionProvider } from '../../../session/SessionProvider'
 import { saveSession } from '../../../session/storage'
 import { IncidentDetailPage } from './IncidentDetailPage'
@@ -36,7 +36,7 @@ describe('Detalle integrado', () => {
     expect(screen.getByLabelText('Añadir foto o vídeo')).toBeEnabled()
     expect(context).not.toHaveBeenCalled()
   })
-  it.each(['ADMIN', 'TECHNICIAN'] as const)('%s consulta sin llamar al contexto; ADMIN no contribuye', async role => {
+  it.each(['ADMIN', 'TECHNICIAN'] as const)('%s consulta sin llamar al contexto; ADMIN ajeno no contribuye', async role => {
     const context = vi.fn(() => HttpResponse.json({}))
     server.use(http.get('*/api/v1/incidents/42/urban-context', context))
     renderApp('/incidents/42', role)
@@ -46,6 +46,30 @@ describe('Detalle integrado', () => {
       expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
     } else expect(screen.getByLabelText('Nuevo comentario')).toBeEnabled()
     expect(context).not.toHaveBeenCalled()
+  })
+  it.each(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN'] as const)('regression: el dueño %s puede comentar y añadir archivos', async role => {
+    const owner = users[role]
+    const post = vi.fn(async ({ request }: { request: Request }) => {
+      expect(request.headers.get('Authorization')).toBe(`Bearer token-${owner.id}`)
+      expect(await request.json()).toEqual({ body: 'Comentario del dueño' })
+      return HttpResponse.json({ id: 101, authorId: owner.id }, { status: 201 })
+    })
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, reporterId: owner.id })),
+      http.post('*/api/v1/incidents/42/comments', post),
+      http.get('*/api/v1/incidents/42/urban-context', () => problem(404, 'URBAN_CONTEXT_NOT_FOUND')))
+    renderApp('/incidents/42', role)
+    await userEvent.type(await screen.findByLabelText('Nuevo comentario'), 'Comentario del dueño')
+    expect(screen.getByLabelText('Añadir foto o vídeo')).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar comentario' }))
+    expect(await screen.findByText('Comentario enviado.')).toBeInTheDocument()
+    expect(post).toHaveBeenCalledTimes(1)
+  })
+  it.each(['CLOSED', 'REJECTED'])('ADMIN dueño tampoco contribuye en %s', async status => {
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, reporterId: users.ADMIN.id, status })))
+    renderApp('/incidents/42', 'ADMIN')
+    await screen.findByRole('heading', { name: incident.title })
+    expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
   })
   it.each(['CLOSED', 'REJECTED'])('estado %s no muestra contribuciones', async status => {
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status })))

@@ -74,7 +74,7 @@ function DetailContent({ incident, user, reload, revision, refreshing, renderAct
     return () => request.abort()
   }, [incident.categoryId])
   const canContribute = incident.status !== 'CLOSED' && incident.status !== 'REJECTED'
-    && (user.role === 'OPERATOR' || user.role === 'TECHNICIAN' || (user.role === 'CITIZEN' && user.id === incident.reporterId))
+    && (user.id === incident.reporterId || user.role === 'OPERATOR' || user.role === 'TECHNICIAN')
   return <>
     <Card aria-labelledby="incident-title"><h1 id="incident-title">{incident.title}</h1>
       <div className="id-badges"><StatusBadge status={incident.status} />

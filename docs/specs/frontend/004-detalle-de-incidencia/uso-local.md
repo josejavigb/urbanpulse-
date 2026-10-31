@@ -11,8 +11,9 @@ PostgreSQL en Docker. En frontend: npm ci && npm run dev.
 3. Revisar datos, categoría, estado, prioridad (puede no estar asignada), ubicación,
    historial y comentarios. Los actores salen como Tú/Persona que reportó/Personal/
    Sistema, sin inventar nombres ni roles que no están en el contrato.
-4. Como dueño, operador o técnico, añadir comentario y evidencia JPEG/PNG/MP4 de
-   hasta 20 MB. Recargar: ambos persisten. ADMIN y estados CLOSED/REJECTED solo leen.
+4. Como dueño con cualquier rol, operador o técnico, añadir comentario y evidencia
+   JPEG/PNG/MP4 de hasta 20 MB. Recargar: ambos persisten. ADMIN ajeno y estados
+   CLOSED/REJECTED solo leen.
 5. Como operador, revisar contexto urbano y elegir explícitamente un candidato.
    Los otros roles no consultan ese endpoint protegido. Una base sin importación
    válida muestra fuentes no disponibles; no se inventa barrio ni distrito.
