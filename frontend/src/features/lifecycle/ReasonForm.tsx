@@ -9,7 +9,7 @@ import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/TextField'
 import { lifecycleMessages } from './lifecycleMessages'
 
-export const MAX_REASON = 2000
+const MAX_REASON = 2000
 
 type Props = {
   /** Título del formulario; sin él, el de la tarjeta que lo contiene */

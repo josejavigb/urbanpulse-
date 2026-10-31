@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import '../../ui/ui.css'
 
-export type Option = { value: string; label: string }
+type Option = { value: string; label: string }
 
 type Props = { label: string; value: string; onChange: (value: string) => void; options: Option[]; error?: string }
 

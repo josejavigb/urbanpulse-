@@ -7,7 +7,7 @@ export type IncidentResponse = Schemas['IncidentResponse']
 export type Department = Schemas['DepartmentResponse']
 
 /** Acciones del ciclo de vida que se hacen con POST /api/v1/incidents/{id}:<acción> (spec frontend/002). */
-export type LifecycleCall = 'validate' | 'reject' | 'request-info' | 'start' | 'resolve' | 'close' | 'reopen'
+type LifecycleCall = 'validate' | 'reject' | 'request-info' | 'start' | 'resolve' | 'close' | 'reopen'
 
 // :start y :close no llevan cuerpo; el resto, el motivo (en :resolve, la nota de resolución)
 const WITHOUT_BODY: ReadonlySet<LifecycleCall> = new Set(['start', 'close'])

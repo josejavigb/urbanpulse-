@@ -42,7 +42,14 @@ export function AssignForm({ incidentId, onCancel, onDone }: Props) {
       </div>
     )
   }
-  if (!departments) return <p className="up-lifecycle__hint">Cargando departamentos…</p>
+  if (!departments) {
+    return (
+      <div className="up-lifecycle__form">
+        <p className="up-lifecycle__hint">Cargando departamentos…</p>
+        <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
+      </div>
+    )
+  }
 
   const options = [
     { value: '', label: 'Elige un departamento' },

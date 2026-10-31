@@ -254,6 +254,33 @@ describe('StaffActionPanel: asignar a un departamento', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
   })
 
+  it('un 422 con errors[departmentId] pone el error debajo del departamento', async () => {
+    departmentsRespond(DEPARTMENTS)
+    actionsRespond({ action: 'assign', status: 422, code: 'VALIDATION_ERROR', errors: [{ field: 'departmentId', message: 'El departamento es obligatorio' }] })
+    renderPanel('OPERATOR', 'VALIDATED')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Asignar a un departamento' }))
+    await user.selectOptions(await screen.findByLabelText('Departamento'), 'Limpieza')
+    await user.type(screen.getByLabelText('Motivo'), 'Motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByText('El departamento es obligatorio')).toBeInTheDocument()
+    expect(screen.getByLabelText('Departamento')).toHaveAttribute('aria-invalid', 'true')
+  })
+
+  it('mientras cargan los departamentos se puede cancelar', async () => {
+    server.use(http.get('*/api/v1/departments', () => new Promise(() => {})))
+    renderPanel('OPERATOR', 'VALIDATED')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Asignar a un departamento' }))
+    expect(await screen.findByText('Cargando departamentos…')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(screen.queryByText('Cargando departamentos…')).not.toBeInTheDocument()
+  })
+
   it('sin departamentos activos lo dice y no deja enviar', async () => {
     departmentsRespond([])
     renderPanel('OPERATOR', 'VALIDATED')
@@ -301,6 +328,20 @@ describe('StaffActionPanel: cambiar la prioridad', () => {
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Cambiar prioridad' }))
 
     expect(screen.getByText(/^Prioridad actual:/)).toHaveTextContent('Prioridad actual: Sin prioridad')
+  })
+
+  it('un 422 con errors[priority] pone el error debajo de la prioridad', async () => {
+    actionsRespond({ action: 'set-priority', status: 422, code: 'VALIDATION_ERROR', errors: [{ field: 'priority', message: 'La prioridad es obligatoria' }] })
+    renderPanel('OPERATOR', 'REPORTED')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Cambiar prioridad' }))
+    await user.selectOptions(screen.getByLabelText('Prioridad'), 'Baja')
+    await user.type(screen.getByLabelText('Motivo'), 'Motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByText('La prioridad es obligatoria')).toBeInTheDocument()
+    expect(screen.getByLabelText('Prioridad')).toHaveAttribute('aria-invalid', 'true')
   })
 
   it.each([
