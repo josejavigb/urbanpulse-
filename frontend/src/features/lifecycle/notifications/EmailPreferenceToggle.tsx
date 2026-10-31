@@ -1,16 +1,11 @@
 import { useEffect, useId, useState } from 'react'
-import { ApiError } from '../../../api/client'
-import { messageFor } from '../../../lib/errors'
+import { messageForError } from '../../../lib/errors'
 import type { UserMessage } from '../../../lib/errors'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
 import { fetchEmailPreference, updateEmailPreference } from './notificationsApi'
 import './notifications.css'
-
-function messageOf(error: unknown): UserMessage {
-  return messageFor(error instanceof ApiError ? error.code : 'REQUEST_FAILED')
-}
 
 /**
  * "Recibir también por correo" (RF14, ADR-0013, spec frontend/003, decisión 6): se lee al abrir y se guarda al
@@ -28,7 +23,7 @@ export function EmailPreferenceToggle() {
     let active = true
     fetchEmailPreference()
       .then(preference => { if (active) setEnabled(preference.emailEnabled ?? false) })
-      .catch((caught: unknown) => { if (active) setLoadError(messageOf(caught)) })
+      .catch((caught: unknown) => { if (active) setLoadError(messageForError(caught)) })
     return () => { active = false }
   }, [attempt])
 
@@ -47,7 +42,7 @@ export function EmailPreferenceToggle() {
       setEnabled(saved.emailEnabled ?? next)
     } catch (caught) {
       setEnabled(previous)
-      setError(messageOf(caught))
+      setError(messageForError(caught))
     } finally {
       setSending(false)
     }

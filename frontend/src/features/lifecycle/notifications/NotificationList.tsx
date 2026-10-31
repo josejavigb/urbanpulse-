@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { relativeTime } from '../../../lib/format'
-import { messageFor } from '../../../lib/errors'
+import { messageForError } from '../../../lib/errors'
 import type { UserMessage } from '../../../lib/errors'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
@@ -33,10 +33,6 @@ function content(notification: Notification) {
   )
 }
 
-function messageOf(error: unknown): UserMessage {
-  return messageFor(error instanceof ApiError ? error.code : 'REQUEST_FAILED', notificationMessages)
-}
-
 /**
  * Mis avisos, en el orden de la API, con "Cargar más" mientras haya cursor (spec frontend/003, criterios 1 a 4). Sin
  * leer y leído se distinguen con texto, no solo con el punto. Cada aviso lleva al detalle de su incidencia.
@@ -64,7 +60,7 @@ export function NotificationList() {
       })
       .catch((caught: unknown) => {
         if (!active) return
-        setError(messageOf(caught))
+        setError(messageForError(caught, notificationMessages))
         setStatus('failed')
       })
     return () => { active = false }
@@ -90,7 +86,7 @@ export function NotificationList() {
       setNextPageToken(page.nextPageToken ?? null)
     } catch (caught) {
       // Se conserva lo que ya se ve. Repetir con un cursor rechazado fallaría siempre: se ofrece volver a cargar
-      setMoreError(messageOf(caught))
+      setMoreError(messageForError(caught, notificationMessages))
       if (caught instanceof ApiError && caught.code === 'INVALID_PAGE_TOKEN') {
         setNextPageToken(null)
         setCursorRejected(true)
