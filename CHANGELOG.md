@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Detalle de incidencia de P5 (spec `frontend/004`, RF05, RF06, RF13, RF24): datos, historial y comentarios paginados, fotos/vídeos autenticados, contribuciones según permisos y contexto urbano integrado con la sesión común; montaje del panel de P3 y reapertura con confirmaciones conservadas al recargar.
+
 - Datos sintéticos para la demo (spec `identity/010`): `node scripts/demo-data/generate.mjs` llena la aplicación llamando a la API. Con los valores por defecto crea:
   - 300 ciudadanos;
   - 2.000 incidencias en todos los estados del ciclo de vida, con fotos, comentarios, prioridades, asignaciones, peticiones de información, reaperturas y un 5 % de casi repetidas.

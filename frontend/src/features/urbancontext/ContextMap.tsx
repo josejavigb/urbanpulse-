@@ -17,12 +17,12 @@ export function ContextMap({ snapshot }: { snapshot: ContextViewModel | null }) 
       <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         eventHandlers={{ tileerror: () => setTilesUnavailable(true) }} />
-      {snapshot && <CircleMarker center={center} radius={9} pathOptions={{ color: '#123c69', fillOpacity: 1 }}>
+      {snapshot && <CircleMarker center={center} radius={9} pathOptions={{ color: 'var(--up-primary)', fillOpacity: 1 }}>
         <Popup>Incidencia #{snapshot.incidentId}</Popup>
       </CircleMarker>}
       {snapshot?.nearbyAssets.map(asset => <CircleMarker key={`${asset.source}:${asset.externalId}`}
         center={[asset.location.latitude, asset.location.longitude]} radius={7}
-        pathOptions={{ color: '#087e8b', fillOpacity: 0.85 }}>
+        pathOptions={{ color: 'var(--up-status-resolved)', fillOpacity: 0.85 }}>
         <Popup>{asset.name} · {asset.distanceMeters.toFixed(1)} m</Popup>
       </CircleMarker>)}
       <MalagaControl />

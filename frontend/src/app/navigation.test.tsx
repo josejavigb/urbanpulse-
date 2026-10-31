@@ -1,8 +1,9 @@
 import { act, screen, within } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import type { Role } from '../lib/labels'
 import { renderApp as renderAt } from '../test/renderApp'
-import { startApiServer } from '../test/server'
+import { server, startApiServer } from '../test/server'
 import { protectedRoutes } from './access'
 
 startApiServer()
@@ -52,9 +53,13 @@ describe('navegación según el rol', () => {
 
   it.each(protectedRoutes.map(route => [route.path, route.screen, route.roles[0]] as const))(
     '%s se abre directamente y muestra "%s"', async (path, screenName, role) => {
+      if (path === '/incidents/:id') {
+        server.use(http.get('*/api/v1/incidents/128', () => HttpResponse.json({ code: 'INCIDENT_NOT_FOUND' }, { status: 404 })))
+      }
       renderAt(path.replace(':id', '128'), role)
 
-      expect(await heading(screenName)).toBeInTheDocument()
+      expect(await heading(path === '/incidents/:id' ? 'Incidencia 128' : screenName)).toBeInTheDocument()
+      if (path === '/incidents/:id') expect(await screen.findByText('No se ha encontrado la incidencia.')).toBeInTheDocument()
     })
 
   it('las pantallas que aún no existen dicen "En construcción"', async () => {

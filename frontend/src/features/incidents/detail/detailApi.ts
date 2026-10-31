@@ -1,0 +1,37 @@
+import { apiFetch } from '../../../api/client'
+import type { components } from '../../../api/generated/api'
+import { messageForError } from '../../../lib/errors'
+
+// La prioridad es nula hasta que el operador la fija (spec lifecycle/004).
+export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority'>>
+  & { priority?: components['schemas']['IncidentResponse']['priority'] | null }
+export type Comment = Required<components['schemas']['CommentResponse']>
+export type Attachment = Required<components['schemas']['AttachmentResponse']>
+export type StatusChange = Required<components['schemas']['StatusChangeResponse']>
+export type Category = components['schemas']['CategoryResponse']
+export type CursorResult<T> = Omit<components['schemas']['CursorPageCommentResponse'], 'items'> & { items?: T[] }
+
+export function errorMessage(error: unknown) {
+  return messageForError(error, {
+    INCIDENT_NOT_FOUND: { title: 'No se ha encontrado la incidencia.', detail: 'Puede que no exista o que no puedas verla.' },
+    ATTACHMENT_NOT_FOUND: { title: 'No se ha encontrado el archivo.' },
+    INCIDENT_NOT_ACCEPTING_COMMENTS: { title: 'Esta incidencia ya no admite comentarios.', detail: 'Actualiza para ver su estado.' },
+    INCIDENT_NOT_ACCEPTING_ATTACHMENTS: { title: 'Esta incidencia ya no admite archivos.', detail: 'Actualiza para ver su estado.' },
+    PAYLOAD_TOO_LARGE: { title: 'El archivo supera los 20 MB.' },
+    ATTACHMENT_TYPE_NOT_ALLOWED: { title: 'Elige una imagen JPEG, PNG o un vídeo MP4.' },
+    INVALID_PAGE_TOKEN: { title: 'La lista ha cambiado.', detail: 'Vuelve a cargarla desde el principio.' },
+  })
+}
+
+export const detailApi = {
+  find: (id: number, signal?: AbortSignal) => apiFetch<Incident>(`/api/v1/incidents/${id}`, { signal }),
+  categories: (signal?: AbortSignal) => apiFetch<Category[]>('/api/v1/categories', { signal }),
+  comment: (id: number, body: string) => apiFetch<Comment>(`/api/v1/incidents/${id}/comments`, {
+    method: 'POST', body: { body } satisfies components['schemas']['CommentCreateRequest'],
+  }),
+  upload: (id: number, file: File) => {
+    const body = new FormData()
+    body.append('file', file)
+    return apiFetch<Attachment>(`/api/v1/incidents/${id}/attachments`, { method: 'POST', body })
+  },
+}
