@@ -53,7 +53,7 @@ class NotificationListener {
         if (Objects.equals(event.actorId(), incident.reporterId())) {
             return;
         }
-        save(Notification.create(incident.reporterId(), event.incidentId(),
+        insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
                 NotificationMessages.statusChanged(incident.title(), event.toStatus()), EventKeys.of(event),
                 event.occurredAt()));
     }
@@ -65,7 +65,7 @@ class NotificationListener {
         if (Objects.equals(event.actorId(), incident.reporterId())) {
             return;
         }
-        save(Notification.create(incident.reporterId(), event.incidentId(),
+        insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
                 NotificationMessages.informationRequested(incident.title(), event.reason()), EventKeys.of(event),
                 event.occurredAt()));
     }
@@ -84,7 +84,7 @@ class NotificationListener {
         statusChangeRepository
                 .findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(event.incidentId(), event.createdAt())
                 .filter(NotificationListener::isInformationRequest)
-                .ifPresent(request -> save(Notification.create(request.getActorId(),
+                .ifPresent(request -> insertAndQueueEmail(Notification.create(request.getActorId(),
                         event.incidentId(), NotificationMessages.citizenReplied(incident.title()),
                         EventKeys.of(event), event.createdAt())));
     }
@@ -94,7 +94,7 @@ class NotificationListener {
      * se acaba de insertar: un evento repetido no manda dos correos (decision 4). insertIfAbsent no devuelve el id, asi
      * que se lee por su clave unica. Se publica en esta transaccion, asi que queda en el registro de eventos.
      */
-    private void save(Notification notification) {
+    private void insertAndQueueEmail(Notification notification) {
 
         boolean emailEnabled = preferenceRepository.findByUserId(notification.getRecipientId())
                 .map(NotificationPreference::isEmailEnabled)

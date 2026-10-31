@@ -66,17 +66,31 @@ public class AssignmentService {
             throw new InvalidDepartmentException();
         }
         Long actorId = currentUserService.currentUserId();
+        AssignedIncident assigned = moveToAssigned(incidentId);
+        recordAssignment(incidentId, departmentId, actorId, assigned.fromStatus(), reason);
+        return assigned.incident();
+    }
+
+    /**
+     * Lee la incidencia con bloqueo y la pasa a ASSIGNED. Si ya está en ASSIGNED es una reasignación y el estado no
+     * cambia. Devuelve el estado de origen y la incidencia resultante.
+     */
+    private AssignedIncident moveToAssigned(Long incidentId) {
+
         IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
-        IncidentStatus fromStatus;
-        IncidentResponse result;
         if (incident.status() == IncidentStatus.ASSIGNED) {
-            fromStatus = IncidentStatus.ASSIGNED;
-            result = incident;
-        } else {
-            IncidentStatusTransition transition = incidentService.changeStatus(incidentId, IncidentStatus.ASSIGNED);
-            fromStatus = transition.fromStatus();
-            result = transition.incident();
+            return new AssignedIncident(IncidentStatus.ASSIGNED, incident);
         }
+        IncidentStatusTransition transition = incidentService.changeStatus(incidentId, IncidentStatus.ASSIGNED);
+        return new AssignedIncident(transition.fromStatus(), transition.incident());
+    }
+
+    /**
+     * Sustituye la asignación activa, guarda el StatusChange con el motivo y publica la auditoría.
+     * IncidentStatusChanged solo se publica si el estado cambia: una reasignación no lo publica.
+     */
+    private void recordAssignment(Long incidentId, Long departmentId, Long actorId, IncidentStatus fromStatus,
+                                  String reason) {
 
         Instant now = Instant.now();
         replaceActiveAssignment(incidentId, departmentId, actorId, now);
@@ -88,7 +102,6 @@ public class AssignmentService {
         }
         eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.ASSIGN, actorId, incidentId, fromStatus,
                 IncidentStatus.ASSIGNED, departmentId, reason, saved.getCreatedAt()));
-        return result;
     }
 
     /**
@@ -159,5 +172,9 @@ public class AssignmentService {
                 assignment.getStartedAt(),
                 assignment.getEndedAt()
         );
+    }
+
+    /** Estado de origen de la asignación y la incidencia que devuelve :assign. */
+    private record AssignedIncident(IncidentStatus fromStatus, IncidentResponse incident) {
     }
 }

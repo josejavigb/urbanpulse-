@@ -56,7 +56,7 @@ public class PriorityService {
                 change.oldPriority(), priority, reason, Instant.now()));
         // El motivo no va en el detalle: ya esta en priority_changes (decision 9)
         eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
-                describe(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
+                priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
         return change.incident();
     }
 
@@ -77,7 +77,7 @@ public class PriorityService {
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), PriorityService::toResponse);
     }
 
-    private static String describe(IncidentPriority priority) {
+    private static String priorityLabel(IncidentPriority priority) {
         if (priority == null) {
             return "sin prioridad";
         }

@@ -49,12 +49,12 @@ public class StatusChangeService {
 
     @Transactional
     public IncidentResponse validate(Long incidentId, String reason) {
-        return transition(LifecycleAction.VALIDATE, incidentId, reason);
+        return applyAsCurrentUser(LifecycleAction.VALIDATE, incidentId, reason);
     }
 
     @Transactional
     public IncidentResponse reject(Long incidentId, String reason) {
-        return transition(LifecycleAction.REJECT, incidentId, reason);
+        return applyAsCurrentUser(LifecycleAction.REJECT, incidentId, reason);
     }
 
     /**
@@ -88,7 +88,7 @@ public class StatusChangeService {
     @Transactional
     public IncidentResponse start(Long incidentId) {
 
-        IncidentResponse incident = transition(LifecycleAction.START, incidentId, null);
+        IncidentResponse incident = applyAsCurrentUser(LifecycleAction.START, incidentId, null);
         Long technicianId = currentUserService.currentUserId();
         assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
                 .orElseThrow(() -> new IllegalStateException("La incidencia " + incidentId + " no tiene asignacion activa"))
@@ -115,12 +115,12 @@ public class StatusChangeService {
                 throw new ForbiddenException();
             }
         }
-        return apply(LifecycleAction.RESOLVE, currentUserService.currentUserId(), incidentId, resolutionNote);
+        return applyTransition(LifecycleAction.RESOLVE, currentUserService.currentUserId(), incidentId, resolutionNote);
     }
 
     @Transactional
     public IncidentResponse close(Long incidentId) {
-        return transition(LifecycleAction.CLOSE, incidentId, null);
+        return applyAsCurrentUser(LifecycleAction.CLOSE, incidentId, null);
     }
 
     /**
@@ -145,7 +145,7 @@ public class StatusChangeService {
         if (!statusChangeRepository.isLastChangeOf(incidentId, IncidentStatus.RESOLVED, resolvedBefore)) {
             return false;
         }
-        apply(LifecycleAction.CLOSE, null, incidentId,
+        applyTransition(LifecycleAction.CLOSE, null, incidentId,
                 "Cierre automático por plazo: " + deadlineDays + " días resuelta sin reabrir");
         return true;
     }
@@ -161,7 +161,7 @@ public class StatusChangeService {
         if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
             incidentService.findForCurrentUser(incidentId);
         }
-        return apply(LifecycleAction.REOPEN, currentUserService.currentUserId(), incidentId, reason);
+        return applyTransition(LifecycleAction.REOPEN, currentUserService.currentUserId(), incidentId, reason);
     }
 
     /**
@@ -186,15 +186,15 @@ public class StatusChangeService {
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), this::toResponse);
     }
 
-    private IncidentResponse transition(LifecycleAction action, Long incidentId, String reason) {
+    private IncidentResponse applyAsCurrentUser(LifecycleAction action, Long incidentId, String reason) {
 
         currentUserService.requireAnyRole(action.allowedRoles());
-        return apply(action, currentUserService.currentUserId(), incidentId, reason);
+        return applyTransition(action, currentUserService.currentUserId(), incidentId, reason);
     }
 
     // Cambio de estado, auditoria y evento en la misma transaccion (decision 9). actorId es nulo solo en el cierre
     // automatico (spec 006)
-    private IncidentResponse apply(LifecycleAction action, Long actorId, Long incidentId, String reason) {
+    private IncidentResponse applyTransition(LifecycleAction action, Long actorId, Long incidentId, String reason) {
 
         IncidentStatusTransition transition = incidentService.changeStatus(incidentId, action.targetStatus());
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,

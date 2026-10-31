@@ -67,8 +67,14 @@ class EmailNotificationListener {
                     notification.getId());
             return;
         }
+        send(notification, sender, address.get());
+    }
+
+    /** Envía el correo y deja la entrega en SENT, o en FAILED si el envío falla, sin reintentar (decisión 4). */
+    private void send(Notification notification, JavaMailSender sender, String address) {
+
         try {
-            sender.send(message(address.get(), notification.getMessage()));
+            sender.send(mailMessage(address, notification.getMessage()));
             notification.markEmailSent();
             log.info("Correo de la notificacion {} enviado", notification.getId());
         } catch (RuntimeException e) {
@@ -79,7 +85,7 @@ class EmailNotificationListener {
     }
 
     // Texto plano, con el mismo mensaje de la notificacion (decision 5)
-    private SimpleMailMessage message(String to, String text) {
+    private SimpleMailMessage mailMessage(String to, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(to);
