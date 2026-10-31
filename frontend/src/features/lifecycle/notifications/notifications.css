@@ -1,0 +1,21 @@
+/* Pantalla de avisos (spec frontend/003, maqueta 10). Solo variables --up-*. */
+.up-notices { display: grid; gap: 16px; }
+.up-notices__hint { margin: 0; color: var(--up-muted); }
+.up-notices__list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--up-border); }
+.up-notice { border-bottom: 1px solid var(--up-border); background: var(--up-surface); }
+.up-notice--unread { background: var(--up-primary-tint); }
+.up-notice__row {
+  display: flex; gap: 12px; align-items: flex-start;
+  min-height: var(--up-tap); padding: 16px;
+  color: inherit; text-decoration: none;
+}
+.up-notice__dot {
+  flex: none; width: 12px; height: 12px; margin-top: 6px; border-radius: 50%;
+  border: 2px solid var(--up-muted);
+}
+.up-notice--unread .up-notice__dot { border-color: var(--up-primary); background: var(--up-primary); }
+.up-notice__body { display: grid; gap: 4px; }
+.up-notice__message { color: var(--up-ink); }
+.up-notice--unread .up-notice__message { font-weight: 700; }
+.up-notice__meta { color: var(--up-muted); font-size: 14px; }
+.up-notice__unread { color: var(--up-primary); font-weight: 600; }
