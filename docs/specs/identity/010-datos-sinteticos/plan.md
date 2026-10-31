@@ -99,7 +99,7 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
 - Ficheros: `.github/workflows/ci.yml`, job `frontend`: un paso `node --test '../scripts/demo-data/**/*.test.mjs'` después de `npm test`, con Node 22.
 - Test que lo demuestra: criterio 10. Se valida el YAML y se ejecuta en local el mismo comando desde `frontend/`.
 - Verificar: `python3 -c "import yaml; yaml.safe_load(open('.github/workflows/ci.yml'))"` y `cd frontend && node --test '../scripts/demo-data/**/*.test.mjs'`.
-- [ ] Hecho
+- [x] Hecho: el YAML es válido, y el mismo comando desde `frontend/` da 29 tests en verde.
 
 ### 5. Prueba real contra el backend
 
