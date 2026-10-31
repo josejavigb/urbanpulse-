@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # herramienta para la entrega: no implementa un RF
 autor: Ignacio
@@ -8,7 +8,7 @@ fecha: 2026-10-31
 
 # 010 · Datos sintéticos para la demo
 
-Issue: #N
+Issue: #135
 
 ## Objetivo
 
