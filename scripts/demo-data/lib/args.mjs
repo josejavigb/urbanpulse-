@@ -44,6 +44,10 @@ export function readArgs(argv) {
       },
     }))
   } catch (error) {
+    // Los mensajes de parseArgs vienen en inglés: se dicen en español los dos casos habituales
+    const option = /'(--?[^'\s]+)/.exec(error.message)?.[1] ?? ''
+    if (error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') throw new ArgsError(`Parámetro desconocido: ${option}`)
+    if (error.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE') throw new ArgsError(`Falta el valor de ${option}`)
     throw new ArgsError(error.message)
   }
   if (values.help) return { help: true }

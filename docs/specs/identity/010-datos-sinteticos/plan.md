@@ -110,7 +110,19 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
   3. Otra vez con `--incidents 50 --citizens 20` sobre la misma base de datos: los ciudadanos que ya existen entran, y termina con código 0 (criterio 6).
   4. `--help` y un parámetro no válido (criterio 8).
 - Con capturas de la aplicación (mis incidencias y perfil) en el scratchpad, si las pantallas ya están en `develop`.
-- [ ] Hecho
+- [x] Hecho (2026-10-31, base de datos nueva, backend con `dev`):
+  1. **Valores por defecto:** 2.000 de 2.000 incidencias en 59 s, sin errores y con código 0. El reparto es exacto: 300 `REPORTED`, 200 `VALIDATED`, 160 `REJECTED`, 300 `ASSIGNED`, 300 `IN_PROGRESS`, 300 `RESOLVED`, 340 `CLOSED` y 100 `REOPENED`; 564 llevan foto.
+  2. **En la base de datos:**
+     - los mismos números por estado;
+     - 301 ciudadanos y 4 operadores, 9 técnicos y 1 administrador;
+     - 564 adjuntos, 350 comentarios, 5.428 cambios de estado, 1.340 asignaciones y 1.113 cambios de prioridad;
+     - 5.465 avisos, 119 de ellos enviados por correo a Mailpit (`SENT`);
+     - 6.541 entradas de auditoría y 2.000 contextos urbanos;
+     - 0 eventos pendientes.
+
+     Una muestra por estado, consultada como operador con la API, coincide con la base de datos y tiene un historial coherente.
+  3. **Otra vez, con `--incidents 50 --citizens 20 --seed 7`:** los 20 ciudadanos ya existían, así que entran (siguen siendo 301); 50 de 50 incidencias sin errores.
+  4. **Parámetros:** `--help` termina con 0; `--incidentes` termina con 2 y dice "Parámetro desconocido: --incidentes"; sin backend (`--base-url http://localhost:1`) termina con 1 y lo dice.
 
 ### 6. Documentación
 
@@ -160,3 +172,4 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
 - **El script se ejecuta el martes sobre la base de datos de la demo.** Con los valores por defecto tarda unos minutos, así que hay que lanzarlo antes del pitch, no durante.
 - **Ejecutarlo dos veces duplica las incidencias.** Para empezar de cero: `docker compose down -v`.
 - **Cambios durante el build:** `node --test` en Node 22 no acepta una carpeta, solo patrones. El comando es `node --test 'scripts/demo-data/**/*.test.mjs'`, y así queda en la spec y el plan.
+- **Los mensajes de `parseArgs` vienen en inglés:** el parámetro desconocido y el valor que falta se dicen en español (test nuevo en `args.test.mjs`).

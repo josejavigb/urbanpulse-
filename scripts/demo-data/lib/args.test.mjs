@@ -17,6 +17,11 @@ describe('parámetros (criterio 8)', () => {
     assert.deepEqual(readArgs(['--help']), { help: true })
   })
 
+  it('dice en español qué parámetro no conoce o a cuál le falta el valor', () => {
+    assert.throws(() => readArgs(['--incidentes', '5']), { message: 'Parámetro desconocido: --incidentes' })
+    assert.throws(() => readArgs(['--incidents']), { message: 'Falta el valor de --incidents' })
+  })
+
   for (const [args, why] of [
     [['--incidentes', '5'], 'parámetro desconocido'],
     [['--incidents', 'muchas'], 'no es un número'],
