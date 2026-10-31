@@ -6,14 +6,17 @@ type Schemas = components['schemas']
 export type IncidentResponse = Schemas['IncidentResponse']
 export type Department = Schemas['DepartmentResponse']
 
-/** Acciones del ciclo de vida que se hacen con POST /api/v1/incidents/{id}:<acción> (spec frontend/002). */
-type LifecycleCall = 'validate' | 'reject' | 'request-info' | 'start' | 'resolve' | 'close' | 'reopen'
+/**
+ * Acciones del ciclo de vida que se hacen con POST /api/v1/incidents/{id}:<acción> (spec frontend/002). Las que llevan
+ * motivo (en :resolve, la nota de resolución) lo exigen en la firma; :start y :close van sin cuerpo.
+ */
+type ReasonCall = 'validate' | 'reject' | 'request-info' | 'resolve' | 'reopen'
+type PlainCall = 'start' | 'close'
 
-// :start y :close no llevan cuerpo; el resto, el motivo (en :resolve, la nota de resolución)
-const WITHOUT_BODY: ReadonlySet<LifecycleCall> = new Set(['start', 'close'])
-
-export function runAction(incidentId: number, action: LifecycleCall, reason?: string): Promise<IncidentResponse> {
-  const body: Schemas['StatusChangeRequest'] | undefined = WITHOUT_BODY.has(action) ? undefined : { reason: reason ?? '' }
+export function runAction(incidentId: number, action: ReasonCall, reason: string): Promise<IncidentResponse>
+export function runAction(incidentId: number, action: PlainCall): Promise<IncidentResponse>
+export function runAction(incidentId: number, action: ReasonCall | PlainCall, reason?: string): Promise<IncidentResponse> {
+  const body: Schemas['StatusChangeRequest'] | undefined = reason === undefined ? undefined : { reason }
   return apiFetch<IncidentResponse>(`/api/v1/incidents/${incidentId}:${action}`, { method: 'POST', body })
 }
 

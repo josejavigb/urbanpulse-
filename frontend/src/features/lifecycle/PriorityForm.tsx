@@ -6,7 +6,7 @@ import { setPriority } from './lifecycleApi'
 import { ReasonForm } from './ReasonForm'
 import { SelectField } from './SelectField'
 
-type Props = { incidentId: number; priority?: IncidentPriority; onCancel: () => void; onDone: () => void }
+type Props = { title: string; incidentId: number; priority?: IncidentPriority; onCancel: () => void; onDone: () => void }
 
 const PRIORITIES = Object.keys(priorityLabels) as IncidentPriority[]
 
@@ -14,7 +14,7 @@ const PRIORITIES = Object.keys(priorityLabels) as IncidentPriority[]
  * Cambiar la prioridad (spec frontend/002): una de las cuatro y el motivo. Si se elige la que ya tiene, el backend
  * responde 409 PRIORITY_UNCHANGED (decisión 3).
  */
-export function PriorityForm({ incidentId, priority, onCancel, onDone }: Props) {
+export function PriorityForm({ title, incidentId, priority, onCancel, onDone }: Props) {
   const [chosen, setChosen] = useState('')
   const [chosenError, setChosenError] = useState<string>()
 
@@ -25,7 +25,7 @@ export function PriorityForm({ incidentId, priority, onCancel, onDone }: Props) 
 
   return (
     <ReasonForm
-      title="Cambiar la prioridad"
+      title={title}
       extraFields={(
         <>
           <p className="up-lifecycle__current">Prioridad actual: {priority ? <PriorityBadge priority={priority} /> : 'Sin prioridad'}</p>
@@ -46,7 +46,10 @@ export function PriorityForm({ incidentId, priority, onCancel, onDone }: Props) 
         setChosenError(ok ? undefined : 'Elige la prioridad.')
         return ok
       }}
-      onFieldErrors={errors => setChosenError(errors.find(violation => violation.field === 'priority')?.message)}
+      onFieldErrors={errors => {
+        setChosenError(errors.find(violation => violation.field === 'priority')?.message)
+        return errors.filter(violation => violation.field !== 'priority')
+      }}
       onSubmit={reason => setPriority(incidentId, chosen as IncidentPriority, reason)}
       onCancel={onCancel}
       onDone={onDone}

@@ -100,9 +100,9 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 
 ## Verificación final
 
-- [x] `npm run lint && npm run build && npm test` en verde: 23 ficheros y 188 tests (línea base 106).
+- [x] `npm run lint && npm run build && npm test` en verde: 23 ficheros y 190 tests (línea base 106).
 - [x] `docs/api/openapi.json` sin cambios.
-- [x] Subagente `spec-verifier` con la ruta de la spec: listo. Se corrigieron sus puntos menores: "Cancelar" mientras cargan los departamentos, tests del 422 en `departmentId` y `priority`, y exports sin uso. `/code-review` del diff.
+- [x] Subagente `spec-verifier` con la ruta de la spec: listo. Se corrigieron sus puntos menores: "Cancelar" mientras cargan los departamentos, tests del 422 en `departmentId` y `priority`, y exports sin uso. `/code-review` del diff: se corrigieron la región `aria-live` siempre presente, los `errors[]` sin campo en el aviso, que la acción elegida se cierre al cambiar el estado, el motivo obligatorio en la firma de `runAction` y los títulos en un solo sitio.
 - [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |

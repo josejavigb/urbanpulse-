@@ -9,15 +9,13 @@ import type { Department } from './lifecycleApi'
 import { ReasonForm } from './ReasonForm'
 import { SelectField } from './SelectField'
 
-type Props = { incidentId: number; onCancel: () => void; onDone: () => void }
-
-const TITLE = 'Asignar a un departamento'
+type Props = { title: string; incidentId: number; onCancel: () => void; onDone: () => void }
 
 /**
  * Asignar o reasignar a un departamento (spec frontend/002): un departamento activo y el motivo. Los departamentos se
  * piden al abrir el formulario.
  */
-export function AssignForm({ incidentId, onCancel, onDone }: Props) {
+export function AssignForm({ title, incidentId, onCancel, onDone }: Props) {
   const [departments, setDepartments] = useState<Department[] | null>(null)
   const [loadError, setLoadError] = useState<UserMessage | null>(null)
   const [departmentId, setDepartmentId] = useState('')
@@ -36,7 +34,7 @@ export function AssignForm({ incidentId, onCancel, onDone }: Props) {
   if (loadError || departments?.length === 0) {
     return (
       <div className="up-lifecycle__form">
-        <h3 className="up-lifecycle__form-title">{TITLE}</h3>
+        <h3 className="up-lifecycle__form-title">{title}</h3>
         {loadError ? <Alert message={loadError} /> : <p className="up-lifecycle__hint">No hay departamentos activos.</p>}
         <Button variant="secondary" onClick={onCancel}>Cancelar</Button>
       </div>
@@ -58,7 +56,7 @@ export function AssignForm({ incidentId, onCancel, onDone }: Props) {
 
   return (
     <ReasonForm
-      title={TITLE}
+      title={title}
       extraFields={(
         <SelectField
           label="Departamento"
@@ -76,7 +74,10 @@ export function AssignForm({ incidentId, onCancel, onDone }: Props) {
         setDepartmentError(chosen ? undefined : 'Elige un departamento.')
         return chosen
       }}
-      onFieldErrors={errors => setDepartmentError(errors.find(violation => violation.field === 'departmentId')?.message)}
+      onFieldErrors={errors => {
+        setDepartmentError(errors.find(violation => violation.field === 'departmentId')?.message)
+        return errors.filter(violation => violation.field !== 'departmentId')
+      }}
       onSubmit={reason => assign(incidentId, Number(departmentId), reason)}
       onCancel={onCancel}
       onDone={onDone}

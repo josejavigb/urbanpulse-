@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import type { IncidentPriority, IncidentStatus, Role } from '../../lib/labels'
+import { SessionProvider } from '../../session/SessionProvider'
 import { useSession } from '../../session/context'
 import { renderWithSession } from '../../test/renderWithSession'
 import { server, startApiServer } from '../../test/server'
@@ -171,6 +172,38 @@ describe('StaffActionPanel: acciones con motivo (criterios 2, 3 y 4)', () => {
 
     expect(await screen.findByText('Demasiado largo')).toBeInTheDocument()
     expect(screen.getByLabelText('Motivo')).toHaveAttribute('aria-invalid', 'true')
+  })
+})
+
+describe('StaffActionPanel: errores sin campo y cambios de estado', () => {
+  it('un 422 con un error que no es de ningún campo lo enseña en el aviso', async () => {
+    actionsRespond({ action: 'validate', status: 422, code: 'VALIDATION_ERROR', errors: [{ field: null, message: 'La petición no es válida' }] })
+    renderPanel('OPERATOR', 'REPORTED')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Validar' }))
+    await user.type(screen.getByLabelText('Motivo'), 'Motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Revisa los campos marcados. La petición no es válida')
+  })
+
+  it('una acción abierta se cierra si cambia el estado, y no vuelve sola al regresar', async () => {
+    const onChanged = vi.fn()
+    const panel = (status: IncidentStatus) => <SessionProvider><StaffActionPanel incidentId={42} status={status} onChanged={onChanged} /></SessionProvider>
+    const { rerender } = renderWithSession(<StaffActionPanel incidentId={42} status="REPORTED" onChanged={onChanged} />, 'OPERATOR')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
+    expect(screen.getByLabelText('Motivo')).toBeInTheDocument()
+
+    rerender(panel('ASSIGNED'))
+    expect(await screen.findByRole('button', { name: 'Asignar a un departamento' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+
+    rerender(panel('REPORTED'))
+    expect(await screen.findByRole('button', { name: 'Rechazar' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
   })
 })
 

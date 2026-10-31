@@ -21,8 +21,8 @@ type Props = {
   extraFields?: ReactNode
   /** Valida esos campos antes de enviar; false si falta alguno (cada campo pinta su error) */
   validateExtra?: () => boolean
-  /** Los errors[] de un 422 que no son del motivo */
-  onFieldErrors?: (errors: FieldViolation[]) => void
+  /** Los errors[] de un 422 que no son del motivo; devuelve los que no ha podido pintar en ningún campo */
+  onFieldErrors?: (errors: FieldViolation[]) => FieldViolation[]
   onSubmit: (reason: string) => Promise<unknown>
   onCancel: () => void
   onDone: () => void
@@ -55,8 +55,11 @@ export function ReasonForm({
       const code = caught instanceof ApiError ? caught.code : 'REQUEST_FAILED'
       const errors = caught instanceof ApiError ? caught.errors : []
       setReasonError(errors.find(violation => violation.field === 'reason')?.message)
-      onFieldErrors?.(errors.filter(violation => violation.field !== 'reason'))
-      setError(messageFor(code, messages))
+      const others = errors.filter(violation => violation.field !== 'reason')
+      // Los que no tienen un campo donde pintarse (field nulo o desconocido) van en el aviso
+      const leftover = onFieldErrors ? onFieldErrors(others) : others
+      const message = messageFor(code, messages)
+      setError(leftover.length ? { ...message, detail: leftover.map(violation => violation.message).join(' ') } : message)
     } finally {
       setSending(false)
     }

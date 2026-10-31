@@ -63,11 +63,16 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
   const { user } = useSession()
   const [selected, setSelected] = useState<StaffAction | null>(null)
   const [done, setDone] = useState<UserMessage | null>(null)
+  // Si el detalle recarga con otro estado, la acción elegida se cierra (y no vuelve sola si el estado regresa)
+  const [shownStatus, setShownStatus] = useState(status)
+  if (status !== shownStatus) {
+    setShownStatus(status)
+    setSelected(null)
+  }
 
   if (!user || (user.role !== 'OPERATOR' && user.role !== 'TECHNICIAN')) return null
 
   const actions = availableActions(status, user.role)
-  // Si el detalle recarga con otro estado, una acción elegida que ya no vale se cierra sola
   const current = selected && actions.includes(selected) ? selected : null
 
   function finish(action: StaffAction) {
@@ -81,9 +86,9 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
     const onDone = () => finish(action)
     switch (action) {
       case 'assign':
-        return <AssignForm incidentId={incidentId} onCancel={close} onDone={onDone} />
+        return <AssignForm title={TITLES[action]} incidentId={incidentId} onCancel={close} onDone={onDone} />
       case 'set-priority':
-        return <PriorityForm incidentId={incidentId} priority={priority} onCancel={close} onDone={onDone} />
+        return <PriorityForm title={TITLES[action]} incidentId={incidentId} priority={priority} onCancel={close} onDone={onDone} />
       case 'start':
       case 'close':
         return <ConfirmForm title={TITLES[action]} onConfirm={() => runAction(incidentId, action)} onCancel={close} onDone={onDone} />
@@ -107,7 +112,8 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
         <span className="up-lifecycle__role">{roleLabels[user.role]}</span>
       </div>
       <p className="up-lifecycle__hint">Solo aparece lo que puedes hacer con este estado.</p>
-      {done ? <Alert tone="info" message={done} /> : null}
+      {/* La región aria-live está siempre: un lector de pantalla anuncia el texto cuando aparece dentro */}
+      <div aria-live="polite">{done ? <Alert tone="info" message={done} /> : null}</div>
       {actions.length === 0
         ? <p className="up-lifecycle__hint">No hay acciones para este estado.</p>
         : (

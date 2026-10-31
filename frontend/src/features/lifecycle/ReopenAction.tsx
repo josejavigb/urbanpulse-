@@ -23,7 +23,7 @@ export function ReopenAction({ incidentId, onChanged }: Props) {
     <Card className="up-lifecycle">
       <h2 className="up-lifecycle__title">¿Sigue igual?</h2>
       <p className="up-lifecycle__hint">Si el problema no está arreglado, puedes reabrirla y contarnos por qué.</p>
-      {done ? <Alert tone="info" message={REOPENED} /> : null}
+      <div aria-live="polite">{done ? <Alert tone="info" message={REOPENED} /> : null}</div>
       {open
         ? (
           <ReasonForm
