@@ -32,6 +32,7 @@ advierte #131. Usar priority ?? undefined para una incidencia aún sin prioridad
 
 - 141 pruebas UI completas, 22 ficheros; 35 pruebas nuevas sobre la base de 106.
 - npm run lint, npm run build y npm run build:urban-context correctos.
+- npm run test:urban-context: 27 pruebas correctas, incluidas en la suite general.
 - Backend sin cambios: 1323 pruebas, 0 fallos/errores/omitidas; BUILD SUCCESS.
 - Regresión de prioridad nula roja antes y verde después del arreglo propio.
 - Chromium contra JAR y PostgreSQL desechable: login real P1, alta y consulta P2,

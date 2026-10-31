@@ -1,7 +1,7 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { saveSession } from '../../session/storage'
 import { server, startApiServer } from '../../test/server'
 import { SessionUrbanContext } from './SessionUrbanContext'
@@ -9,6 +9,8 @@ import { previewSnapshot } from './preview-fixture'
 
 vi.mock('./ContextMap', () => ({ ContextMap: () => <div>Mapa de Málaga</div> }))
 startApiServer()
+// El runner aislado de P5 no instala el setup general de frontend/001.
+afterEach(() => { cleanup(); sessionStorage.clear() })
 beforeEach(() => saveSession('token-2', 3600))
 const endpoint = '*/api/v1/incidents/:id/urban-context'
 const selectEndpoint = '*/api/v1/incidents/:id/urban-context\\:select-asset'

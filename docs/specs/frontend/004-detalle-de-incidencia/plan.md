@@ -25,6 +25,8 @@ Implementados y verificados en esta rama. Suite frontend: 141 pruebas completas
 (35 nuevas sobre 106 de base), 22 ficheros. Lint sin avisos, build principal y
 build aislado P5 correctos. Backend intacto: 1323 pruebas, 0 fallos, 0 errores,
 0 omitidas; BUILD SUCCESS. No se modifica el contrato ni se suben tipos generados.
+El runner aislado test:urban-context también pasa sus 27 pruebas (incluidas en
+las 141 generales); el test de sesión limpia su montaje en ambos runners.
 
 | Criterio | Evidencia |
 |---|---|
