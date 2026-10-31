@@ -49,4 +49,4 @@ Opción 1.
 - `ModularityTests` (Spring Modulith) falla en el CI si hay un ciclo entre `search` y `lifecycle` o si `search` usa un subpaquete de `lifecycle`.
 - Que `search` use solo `incidentIdsAssignedTo` y ninguna otra clase pública de `lifecycle` no lo comprueba ningún test: se revisa en cada PR de P4, con este ADR como referencia.
 - El comportamiento del método lo prueban `AssignmentServiceTest` y `AssignmentIntegrationTest`.
-- En el C4, la vista de componentes del backend muestra la relación `search` → `lifecycle`.
+- En el C4, la vista de componentes del backend muestra la relación `search` → `lifecycle` con el tag `Futuro` (línea discontinua) mientras P4 no use el método. Cuando P4 lo use, se quita el tag.
