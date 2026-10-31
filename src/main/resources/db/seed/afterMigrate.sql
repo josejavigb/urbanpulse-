@@ -1,4 +1,5 @@
--- Usuarios de ejemplo, UNO POR ROL, SOLO PARA DESARROLLO (spec identity/003, ADR-0005).
+-- Usuarios de ejemplo, UNO POR ROL, SOLO PARA DESARROLLO (spec identity/003, ADR-0005). Al final, el personal de la
+-- demo (spec identity/010).
 -- Es un callback de Flyway (afterMigrate), no una migracion con version: se ejecuta despues de cada migrate, solo
 -- con el perfil dev (application-dev.yml anade db/seed a las locations), y no queda en el historial de Flyway.
 -- Asi se puede arrancar con y sin dev sobre la misma base de datos. "on conflict do nothing" lo hace repetible.

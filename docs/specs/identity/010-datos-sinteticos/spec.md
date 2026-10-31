@@ -27,7 +27,7 @@ Esta spec añade un script que llena la aplicación **llamando a la API**, como 
   - **Resumen final:** cuántas incidencias quedan en cada estado y cuántos errores ha habido.
   - **Más personal en el seed de `dev`:** 3 operadores y 8 técnicos más, con la misma contraseña de desarrollo.
   - **Tests de la lógica pura del script** con `node --test`: el plan de cada incidencia, las posiciones y el generador aleatorio con semilla. El job `frontend` del CI los ejecuta.
-  - **Documentación:** cómo lanzarlo, en `docs/development.md`, y la deuda que deja.
+  - **Documentación:** cómo lanzarlo, en `scripts/demo-data/README.md`, y la deuda que deja. La tabla de usuarios de `dev` y el apartado de `docs/development.md` van en la PR del issue #132, que reorganiza esos documentos: así no hay conflictos entre las dos PR.
 - Fuera de alcance:
   - **Fechas pasadas.** La API pone `createdAt` al guardar, así que todo lo generado es del momento en que se ejecuta el script (deuda D-I3).
   - **Escribir en la base de datos directamente.**

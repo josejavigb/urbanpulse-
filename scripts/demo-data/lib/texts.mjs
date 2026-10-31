@@ -65,7 +65,7 @@ const TOPICS = [
   },
 ]
 
-const GENERIC = {
+export const GENERIC = {
   titles: ['Desperfecto en la vía pública', 'Problema en el barrio', 'Elemento urbano dañado'],
   details: ['Lo he visto esta mañana al pasar.', 'Los vecinos llevan tiempo quejándose.'],
 }
@@ -82,7 +82,8 @@ const REASONS = {
   staffComment: ['Revisado en la ronda de esta mañana.', 'Pendiente de material para la reparación.', 'Se programa la intervención para esta semana.', 'Zona señalizada mientras se repara.'],
 }
 
-function topicFor(categoryName) {
+/** El tema de una categoría por una palabra de su nombre, o el genérico si ninguna encaja. */
+export function topicFor(categoryName) {
   const name = categoryName.toLowerCase()
   return TOPICS.find(topic => name.includes(topic.match)) ?? GENERIC
 }

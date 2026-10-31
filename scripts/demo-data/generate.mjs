@@ -55,21 +55,25 @@ export async function main(argv, { log = console.log, error = console.error, fet
   log(`Registrando ${args.citizens} ciudadanos…`)
   const citizens = buildCitizens(args.citizens, args.seed)
   const citizenTokens = new Array(citizens.length)
-  let citizenErrors = 0
+  const citizenErrors = {}
   await inBatches(citizens, args.concurrency, async citizen => {
+    let current = 'registrar o entrar'
     try {
       citizenTokens[citizen.index] = await api.registerOrLogin({ ...citizen, password: DEMO_PASSWORD })
       if (citizen.emailEnabled) {
+        current = 'activar el correo'
         await api.request('PUT', '/api/v1/notification-preferences', {
           token: citizenTokens[citizen.index], body: { emailEnabled: true },
         })
       }
-    } catch {
-      citizenErrors++
+    } catch (failure) {
+      const key = `${current}: ${failure instanceof ApiError ? failure.code : failure.message}`
+      citizenErrors[key] = (citizenErrors[key] ?? 0) + 1
     }
   })
-  if (citizenErrors > 0) {
-    error(`${citizenErrors} ciudadanos no se han podido registrar ni entrar.`)
+  if (Object.keys(citizenErrors).length > 0) {
+    error('Algunos ciudadanos han fallado:')
+    for (const [key, count] of Object.entries(citizenErrors)) error(`  ${count} × ${key}`)
     return 1
   }
 
