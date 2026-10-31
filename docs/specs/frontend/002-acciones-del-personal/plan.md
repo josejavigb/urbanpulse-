@@ -11,7 +11,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 - `lifecycleApi.ts`: las llamadas a la API.
 - `availableActions.ts`: qué acciones se muestran por estado y rol.
 - `lifecycleMessages.ts`: los textos propios de los `code` de error.
-- `ReasonForm.tsx`, `AssignForm.tsx`, `PriorityForm.tsx` y `SelectField.tsx`: los formularios.
+- `ReasonForm.tsx`, `AssignForm.tsx`, `PriorityForm.tsx`, `ConfirmForm.tsx` (el "¿Seguro?" de "Empezar" y "Cerrar") y `SelectField.tsx`: los formularios.
 - `ReopenAction.tsx` y `StaffActionPanel.tsx`: los dos componentes del contrato.
 - `lifecycle.css`: la maqueta del panel, solo con variables `--up-*`.
 
@@ -19,7 +19,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 
 - Comprobar que el frontend pasa lo que ejecuta el CI.
 - Verificar: `npm ci && npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: lint y build en verde; 19 ficheros y 106 tests. En esta máquina, en paralelo, algunos tests de la base que montan la aplicación entera agotan los 5 s; en serie (`--no-file-parallelism`) pasan todos, y el CI de develop está en verde con el mismo commit.
 
 ### 1. Llamadas a la API de las acciones
 
@@ -32,7 +32,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
   - Cada llamada va a su ruta, con su método y su cuerpo: `:start` y `:close` sin cuerpo, `:assign` con `departmentId` y `reason`, `:set-priority` con `priority` y `reason`.
   - Un ProblemDetail llega como `ApiError` con su `code`.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 20 ficheros y 112 tests (6 nuevos).
 
 ### 2. Qué acciones se muestran por estado y rol
 
@@ -41,7 +41,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
   - Los 8 estados × `OPERATOR` y `TECHNICIAN` dan exactamente lo de la tabla.
   - `CITIZEN` y `ADMIN` no tienen ninguna acción en ningún estado.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 21 ficheros y 131 tests (19 nuevos).
 
 ### 3. Formulario de motivo y `ReopenAction`
 
@@ -61,12 +61,13 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
   - Al terminar bien llama a `onChanged` y la confirmación sale en `role="status"`.
   - Un 404 `INCIDENT_NOT_FOUND`, un 409 `INVALID_STATUS_TRANSITION` y un 422 con `errors[reason]` muestran su texto; un `code` desconocido, el genérico.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 22 ficheros y 140 tests (9 nuevos).
 
 ### 4. Asignar, prioridad y `StaffActionPanel`
 
 - Ficheros:
   - `features/lifecycle/SelectField.tsx`: `<select>` con etiqueta y error enlazado, con las clases `up-field` de la base.
+  - `features/lifecycle/ConfirmForm.tsx`: el "¿Seguro?" con "Confirmar" y "Cancelar" de "Empezar" y "Cerrar".
   - `features/lifecycle/AssignForm.tsx`: departamentos de `fetchActiveDepartments()` (cargando, error y lista vacía) y motivo.
   - `features/lifecycle/PriorityForm.tsx`: la prioridad actual con `PriorityBadge` (o "Sin prioridad"), el selector y el motivo.
   - `features/lifecycle/StaffActionPanel.tsx`:
@@ -85,7 +86,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
   - **Éxito y errores comunes:** al terminar bien llama a `onChanged` y la confirmación sale en `role="status"`; un 409 `INVALID_STATUS_TRANSITION` muestra el texto de recargar.
   - **Accesibilidad:** cada botón y campo tiene su nombre accesible (`getByRole`).
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 23 ficheros y 185 tests (45 nuevos).
 
 ### 5. Documentación
 
@@ -95,14 +96,14 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
   - `frontend/README.md`: en "Estructura de `src/`", `features/lifecycle/` y `renderWithSession`.
   - Esta spec pasa a `implementada` y este plan queda con los pasos marcados.
 - Verificar: `npm run lint && npm run build && npm test`; `docs/api/openapi.json` sin cambios (`git diff --quiet origin/develop -- docs/api/openapi.json`).
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint && npm run build && npm test` en verde (número de tests frente a la línea base).
-- [ ] `docs/api/openapi.json` sin cambios.
-- [ ] Subagente `spec-verifier` con la ruta de la spec, y `/code-review` del diff.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `npm run lint && npm run build && npm test` en verde: 23 ficheros y 188 tests (línea base 106).
+- [x] `docs/api/openapi.json` sin cambios.
+- [x] Subagente `spec-verifier` con la ruta de la spec: listo. Se corrigieron sus puntos menores: "Cancelar" mientras cargan los departamentos, tests del 422 en `departmentId` y `priority`, y exports sin uso. `/code-review` del diff.
+- [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
@@ -110,7 +111,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 | 2 | Motivo con contador, no envía vacío; departamento y prioridad obligatorios; "Empezar" y "Cerrar" con confirmación | `ReopenAction.test.tsx`, `StaffActionPanel.test.tsx` |
 | 3 | Éxito: `onChanged` y confirmación `aria-live` | `ReopenAction.test.tsx`, `StaffActionPanel.test.tsx` |
 | 4 | Errores por `code` (409, 403, 404, 422, desconocido) | `lifecycleApi.test.ts`, `ReopenAction.test.tsx`, `StaffActionPanel.test.tsx` |
-| 5 | 48 px, 360 px, estados con texto | Componentes de `ui/` (`Button` y `TextField` ya miden 48 px con `--up-tap`) y `lifecycle.css`; nombres accesibles en `StaffActionPanel.test.tsx`; revisión manual a 360 px |
+| 5 | 48 px, 360 px, estados con texto | Componentes de `ui/` (`Button`, `TextField` y `.up-field__control`, que también usa `SelectField`, miden 48 px con `--up-tap`) y `lifecycle.css` en una columna; rol y prioridad con texto en `StaffActionPanel.test.tsx`. La revisión manual a 360 px queda para cuando P5 monte el panel en el detalle |
 | 6 | Tests con MSW de matriz, motivo, éxito y errores | Los cuatro ficheros de test |
 | 7 | `ReopenAction` independiente | `ReopenAction.test.tsx` |
 

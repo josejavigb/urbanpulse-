@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: frontend        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF09, RF10, RF11, RF12]  # validar y rechazar, prioridad, asignación, y resolver, cerrar y reabrir
 autor: Jose Javier
