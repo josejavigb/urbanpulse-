@@ -57,6 +57,9 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class StatusChangeServiceTest {
 
+    // Corte de la seleccion del cierre automatico (spec 006): ahora menos N dias
+    private static final Instant CUTOFF = Instant.parse("2026-10-23T03:00:00Z");
+
     @Mock
     private IncidentService incidentService;
 
@@ -560,6 +563,115 @@ class StatusChangeServiceTest {
         verifyNoInteractions(incidentService, repository);
     }
 
+    @Test
+    void closeResolvedByDeadline_closesWithNullActorAndWithoutCurrentUser() {
+        // given (spec 006, decisiones 1 y 6): la tarea no tiene peticion ni token
+        givenStillResolvedBeforeTheCutoff();
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        boolean closed = service.closeResolvedByDeadline(42L, CUTOFF, 7);
+
+        // then
+        assertThat(closed).isTrue();
+        verify(incidentService).changeStatus(42L, IncidentStatus.CLOSED);
+        verifyNoInteractions(currentUserService);
+        assertThat(savedChange().getActorId()).isNull();
+    }
+
+    @Test
+    void closeResolvedByDeadline_savesTheDeadlineReasonAndPublishesEventWithNullActor() {
+        // given (criterio 1)
+        givenStillResolvedBeforeTheCutoff();
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.closeResolvedByDeadline(42L, CUTOFF, 7);
+
+        // then
+        StatusChange saved = savedChange();
+        assertThat(saved.getIncidentId()).isEqualTo(42L);
+        assertThat(saved.getFromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(saved.getReason()).isEqualTo("Cierre automático por plazo: 7 días resuelta sin reabrir");
+        IncidentStatusChanged event = publishedEvent();
+        assertThat(event.incidentId()).isEqualTo(42L);
+        assertThat(event.fromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(event.toStatus()).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(event.actorId()).isNull();
+        assertThat(event.occurredAt()).isEqualTo(saved.getCreatedAt());
+    }
+
+    @Test
+    void closeResolvedByDeadline_auditsIncidentClosedWithNullActorAfterSaving() {
+        // given (RF18): la accion del sistema queda en la auditoria sin actor
+        givenStillResolvedBeforeTheCutoff();
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.closeResolvedByDeadline(42L, CUTOFF, 3);
+
+        // then
+        InOrder order = inOrder(repository, eventPublisher);
+        order.verify(repository).save(any(StatusChange.class));
+        order.verify(eventPublisher).publishEvent(any(AuditableAction.class));
+        AuditableAction audit = published(AuditableAction.class);
+        assertThat(audit.action()).isEqualTo("INCIDENT_CLOSED");
+        assertThat(audit.resourceType()).isEqualTo("INCIDENT");
+        assertThat(audit.resourceId()).isEqualTo(42L);
+        assertThat(audit.actorId()).isNull();
+        assertThat(audit.detail())
+                .isEqualTo("RESOLVED → CLOSED. Motivo: Cierre automático por plazo: 3 días resuelta sin reabrir");
+    }
+
+    @Test
+    void closeResolvedByDeadline_whenChangeStatusFails_propagates409AndSavesNothing() {
+        // given (criterio 5): otro actor la cerro antes
+        givenStillResolvedBeforeTheCutoff();
+        when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.CLOSED, IncidentStatus.CLOSED));
+
+        // when
+        InvalidStatusTransitionException exception = catchThrowableOfType(
+                () -> service.closeResolvedByDeadline(42L, CUTOFF, 7), InvalidStatusTransitionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void closeResolvedByDeadline_locksTheIncidentBeforeRecheckingTheDeadline() {
+        // given (revision de la #124): la comprobacion va con la fila bloqueada, para que nadie la cambie hasta el cierre
+        givenStillResolvedBeforeTheCutoff();
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.closeResolvedByDeadline(42L, CUTOFF, 7);
+
+        // then
+        InOrder order = inOrder(incidentService, repository);
+        order.verify(incidentService).findByIdForUpdate(42L);
+        order.verify(repository).isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF);
+        order.verify(incidentService).changeStatus(42L, IncidentStatus.CLOSED);
+    }
+
+    @Test
+    void closeResolvedByDeadline_whenItNoLongerMeetsTheDeadline_returnsFalseAndChangesNothing() {
+        // given (revision de la #124): se reabrio y se volvio a resolver despues de la seleccion
+        when(repository.isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF)).thenReturn(false);
+
+        // when
+        boolean closed = service.closeResolvedByDeadline(42L, CUTOFF, 7);
+
+        // then
+        assertThat(closed).isFalse();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher, currentUserService);
+    }
+
     private void perform(LifecycleAction action) {
         switch (action) {
             case VALIDATE -> service.validate(42L, "motivo");
@@ -570,6 +682,12 @@ class StatusChangeServiceTest {
             case CLOSE -> service.close(42L);
             case REOPEN -> service.reopen(42L, "motivo");
         }
+    }
+
+    // El ultimo cambio de la incidencia 42 sigue siendo un RESOLVED anterior al corte de la seleccion (spec 006)
+    private void givenStillResolvedBeforeTheCutoff() {
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        when(repository.isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF)).thenReturn(true);
     }
 
     private void givenTransition(IncidentStatus from, IncidentStatus to) {

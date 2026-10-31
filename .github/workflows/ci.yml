@@ -1,5 +1,5 @@
 # Integración continua (ADR-0011): en cada PR y en cada push a develop y main, compila y ejecuta los tests
-# del backend (job build) y comprueba que el frontend pasa el lint y compila (job frontend).
+# del backend (job build) y comprueba que el frontend pasa el lint, compila y pasa sus tests (job frontend).
 # Entrega continua mínima: cada push a main deja el .jar como artefacto descargable en la pestaña Actions.
 name: CI
 
@@ -81,7 +81,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  # Frontend (frontend/): lint y compilación, en paralelo con build. Cuando haya tests, se añade aquí `npm test`.
+  # Frontend (frontend/): lint, compilación y tests (Vitest), en paralelo con build. build y test generan antes los
+  # tipos de la API desde docs/api/openapi.json (spec frontend/001).
   frontend:
     runs-on: ubuntu-latest
     defaults:
@@ -106,3 +107,6 @@ jobs:
 
       - name: Compilar
         run: npm run build
+
+      - name: Tests
+        run: npm test

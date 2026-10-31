@@ -17,7 +17,26 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+<<<<<<< HEAD
 - Detección automática de candidatos a incidencias duplicadas (RF16, spec `search/006`): tras crear una incidencia, un listener asíncrono busca incidencias abiertas a menos de 100 m y creadas en los últimos 30 días; crea candidatos `PENDING` idempotentes con score de proximidad. `GET /api/v1/search/duplicates/{incidentId}` permite al personal consultar los candidatos paginados de esa incidencia.
+=======
+- Documentación del repositorio para la primera entrega (issue #132):
+  - `README.md` reescrito: qué es UrbanPulse, sus características por RF y sus tecnologías, con el uso de cada una;
+  - `CONTRIBUTING.md`, con las normas del equipo para personas;
+  - `docs/architecture.md`, el resumen de la arquitectura con diagramas;
+  - `docs/development.md`, con el entorno local, los tests y los problemas frecuentes.
+
+  `docs/deployment.md` se centra en construir, configurar y desplegar, e incluye el frontend, los datos abiertos y el CI actual.
+- Base del cliente web (RF01, RF02, spec `frontend/001`): entrar, crear cuenta y perfil, con el token en `sessionStorage` y aviso cuando caduca. También trae:
+  - el cliente de la API, con los tipos generados desde `docs/api/openapi.json` en cada `dev`, `build` y `test`, los errores según el `code` del ProblemDetail y la descarga de fotos con el token;
+  - la navegación con `react-router`: todas las rutas de la v1 con su dueño y un hueco "En construcción", y la barra inferior según el rol;
+  - los componentes y estilos de la guía visual de José (`docs/frontend/guia-visual/`, con notas sobre lo que no encaja con el backend);
+  - `npm test` con Vitest, Testing Library y MSW, también en el CI, y el proxy de `/api` en `npm run dev`.
+
+  AGENTS.md añade a las dependencias permitidas P5 → P1, que ya existía (`CurrentUserService`), y P4 → P1, que trae la gestión de duplicados (PR #55).
+- Notificaciones por correo (RF14, ADR-0013, spec `lifecycle/005`): cada usuario elige si recibe también por correo sus notificaciones con `GET` y `PUT /api/v1/notification-preferences` (`{"emailEnabled": true|false}`, desactivado por defecto; `422` `VALIDATION_ERROR` sin `emailEnabled`). Con la preferencia activa, cada notificación nueva se envía en texto plano con el asunto "UrbanPulse: novedades en tu incidencia", en un listener asíncrono después del commit: un solo intento, con el estado de entrega `PENDING`, `SENT` o `FAILED`, y un evento repetido no manda dos correos. Un fallo de envío no revierte la acción ni la notificación en la app. SMTP por variables de entorno (`SPRING_MAIL_*` y `URBANPULSE_MAIL_FROM`), con tiempos de espera de 5 s, y Mailpit en `docker-compose` para desarrollo. Dependencia nueva `spring-boot-starter-mail`; migraciones nuevas `lifecycle_create_notification_preferences` y `lifecycle_add_notification_email_status`.
+- Cierre automático de las incidencias resueltas (RF12, spec `lifecycle/006`): una tarea diaria (`urbanpulse.lifecycle.auto-close-cron`, 03:00 por defecto) cierra las incidencias cuyo último cambio de estado es `RESOLVED` de hace más de `urbanpulse.lifecycle.auto-close-days` días (7 por defecto). Un comentario no reinicia el plazo. El cierre queda en el historial con `actorId` nulo ("Sistema") y un motivo, avisa al ciudadano y queda en la auditoría (`INCIDENT_CLOSED`, sin actor). Cada incidencia se cierra en su propia transacción: un 409 se ignora y otro fallo se registra sin detener las demás. Dentro de esa transacción, con la fila bloqueada, se vuelve a comprobar el plazo, así que una incidencia reabierta y resuelta otra vez mientras corre la tarea no se cierra antes de tiempo. Migración nueva `lifecycle_allow_system_actor` (`status_changes.actor_id` admite nulos).
+>>>>>>> origin/develop
 - Correo de un usuario para otros módulos (RF14, ADR-0013, spec `identity/009`): la fachada nueva `identity.UserDirectory.emailOf(userId)` devuelve el correo normalizado, o vacío si el usuario no existe o el id es `null`. No lee el usuario actual ni exige rol, así que `lifecycle` la puede usar desde sus listeners para enviar las notificaciones por correo (spec `lifecycle/005`).
 - Prioridad manual de una incidencia (RF10, spec `lifecycle/004`): `POST /api/v1/incidents/{id}:set-priority`, solo para el operador, con `priority` (`LOW`, `MEDIUM`, `HIGH` o `URGENT`) y `reason` obligatorios (`422` `VALIDATION_ERROR` si faltan; `400` `MALFORMED_REQUEST` con un valor que no existe). Se puede cambiar en cualquier estado salvo los finales (`409` `INCIDENT_NOT_ACCEPTING_PRIORITY`); fijar la misma prioridad responde `409` `PRIORITY_UNCHANGED`. Cada cambio queda en el historial `GET /api/v1/incidents/{id}/priority-changes`, solo para el personal, del más reciente al más antiguo y paginado por cursor, y en el registro de auditoría (`INCIDENT_PRIORITY_CHANGED`). `IncidentService.changePriority` lee la incidencia con el bloqueo de fila de `changeStatus`. Migraciones nuevas `incidents_priority_as_enum` y `lifecycle_create_priority_changes`.
 - P5: informe de cierre técnico con trazabilidad RF/Issues/PR/tests, dependencias verificadas y procedimiento de integración y aceptación conjunta, sin ampliar la v1.

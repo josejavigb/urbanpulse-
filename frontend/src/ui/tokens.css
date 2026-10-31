@@ -1,0 +1,61 @@
+/* Guía visual del MVP (docs/frontend/guia-visual/): una sola paleta y un solo componente de cada cosa.
+   Las variables --up-* se copian tal cual de la guía; los colores de estados y prioridades salen de su imagen. */
+@import '@fontsource/inter/400.css';
+@import '@fontsource/inter/500.css';
+@import '@fontsource/inter/600.css';
+@import '@fontsource/inter/700.css';
+
+:root {
+  --up-primary: #0F5C8C;  --up-primary-dark: #0A3F61;
+  --up-primary-tint: #E6F1F8;
+  --up-ink: #14202B;  --up-muted: #5B6B78;
+  --up-bg: #F3F6F9;  --up-surface: #FFFFFF;
+  --up-border: #D7DEE5;  --up-danger: #B42318;
+  --up-radius: 12px;  --up-radius-sm: 10px;
+  --up-tap: 48px;
+  --up-font: 'Inter', system-ui, sans-serif;
+
+  --up-danger-tint: #FBE3E3;
+  --up-danger-ink: #8E1A14;
+  --up-danger-border: #E8A6A6;
+  --up-field-border: #8C99A6;
+
+  --up-status-reported-bg: #E7EBEF;  --up-status-reported: #3D4A57;
+  --up-status-validated-bg: #E3EEFB; --up-status-validated: #0F4C8C;
+  --up-status-assigned-bg: #EEE7F9;  --up-status-assigned: #5B2D9E;
+  --up-status-in-progress-bg: #FDF1D7; --up-status-in-progress: #7A4A00;
+  --up-status-resolved-bg: #E1F3E6;  --up-status-resolved: #1E5E30;
+  --up-status-reopened-bg: #FDE6DA;  --up-status-reopened: #8A3A0B;
+  --up-status-closed-bg: #E8EAED;    --up-status-closed: #3A4049;
+  --up-status-rejected-bg: #FBE3E3;  --up-status-rejected: #8E1A14;
+
+  --up-priority-low: #5B6B78;
+  --up-priority-medium: #0F5C8C;
+  --up-priority-high: #8A3A0B;
+  --up-priority-urgent: #B42318;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html { -webkit-text-size-adjust: 100%; }
+
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--up-bg);
+  color: var(--up-ink);
+  font-family: var(--up-font);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+h1, h2, h3, p { margin: 0; }
+
+:focus-visible { outline: 3px solid var(--up-primary); outline-offset: 2px; }
+
+a { color: var(--up-primary); font-weight: 600; }
+
+.up-visually-hidden {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}

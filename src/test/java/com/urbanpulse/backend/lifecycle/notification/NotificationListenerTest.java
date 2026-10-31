@@ -7,16 +7,22 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
 import com.urbanpulse.backend.lifecycle.InformationRequested;
+import com.urbanpulse.backend.lifecycle.domain.EmailStatus;
 import com.urbanpulse.backend.lifecycle.domain.Notification;
+import com.urbanpulse.backend.lifecycle.domain.NotificationPreference;
+import com.urbanpulse.backend.lifecycle.domain.NotificationPreferenceRepository;
 import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.Instant;
 import java.util.List;
@@ -24,9 +30,11 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
@@ -49,11 +57,18 @@ class NotificationListenerTest {
     @Mock
     private NotificationRepository notificationRepository;
 
+    @Mock
+    private NotificationPreferenceRepository preferenceRepository;
+
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+
     private NotificationListener listener;
 
     @BeforeEach
     void setUp() {
-        listener = new NotificationListener(incidentService, statusChangeRepository, notificationRepository);
+        listener = new NotificationListener(incidentService, statusChangeRepository, notificationRepository,
+                preferenceRepository, eventPublisher);
     }
 
     @Test
@@ -86,6 +101,21 @@ class NotificationListenerTest {
 
         // then
         verify(notificationRepository, never()).insertIfAbsent(any());
+    }
+
+    @Test
+    void onStatusChanged_bySystem_notifiesTheReporter() {
+        // given (spec 006, decision 8): el cierre automatico no tiene actor, que nunca es el ciudadano
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, null,
+                OCCURRED_AT));
+
+        // then
+        Notification created = createdNotification();
+        assertThat(created.getRecipientId()).isEqualTo(CITIZEN);
+        assertThat(created.getEventKey()).isEqualTo("IncidentStatusChanged:42:CLOSED:2026-10-29T10:00:00.123456Z");
     }
 
     @Test
@@ -194,6 +224,93 @@ class NotificationListenerTest {
         List<Notification> created = captor.getAllValues();
         assertThat(created).extracting(Notification::getEventKey).containsOnly(created.get(0).getEventKey());
         assertThat(created).extracting(Notification::getRecipientId).containsOnly(CITIZEN);
+    }
+
+    @Test
+    void onStatusChanged_withEmailEnabled_storesPendingAndPublishesNotificationCreated() {
+        // given (spec lifecycle/005, decisiones 2 y 3): el ciudadano quiere tambien el correo
+        when(incidentService.findById(42L)).thenReturn(incident());
+        givenEmailPreference(CITIZEN, true);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
+        Notification stored = mock(Notification.class);
+        when(stored.getId()).thenReturn(55L);
+        when(notificationRepository.findByEventKeyAndRecipientId(
+                "IncidentStatusChanged:42:VALIDATED:2026-10-29T10:00:00.123456Z", CITIZEN)).thenReturn(Optional.of(stored));
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, OPERATOR,
+                OCCURRED_AT));
+
+        // then
+        assertThat(createdNotification().getEmailStatus()).isEqualTo(EmailStatus.PENDING);
+        verify(eventPublisher).publishEvent(new NotificationCreated(55L));
+    }
+
+    @Test
+    void onStatusChanged_withEmailEnabledButAlreadyStored_publishesNothing() {
+        // given (criterio 4): el mismo evento otra vez; insertIfAbsent no inserta
+        when(incidentService.findById(42L)).thenReturn(incident());
+        givenEmailPreference(CITIZEN, true);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(0);
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, OPERATOR,
+                OCCURRED_AT));
+
+        // then
+        verify(notificationRepository, never()).findByEventKeyAndRecipientId(any(), any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void onStatusChanged_withEmailDisabledOrNoPreference_storesNoEmailAndPublishesNothing(boolean hasRow) {
+        // given (criterio 2): desactivada, o sin fila guardada
+        when(incidentService.findById(42L)).thenReturn(incident());
+        if (hasRow) {
+            givenEmailPreference(CITIZEN, false);
+        } else {
+            when(preferenceRepository.findByUserId(CITIZEN)).thenReturn(Optional.empty());
+        }
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, OPERATOR,
+                OCCURRED_AT));
+
+        // then
+        assertThat(createdNotification().getEmailStatus()).isNull();
+        verify(notificationRepository, never()).findByEventKeyAndRecipientId(any(), any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void onCommentAdded_withOperatorEmailEnabled_storesPendingAndPublishes() {
+        // given: la preferencia vale para cualquier destinatario, tambien el operador que pidio informacion
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(42L,
+                OCCURRED_AT)).thenReturn(Optional.of(change(IncidentStatus.REPORTED, IncidentStatus.REPORTED)));
+        givenEmailPreference(OPERATOR, true);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
+        Notification stored = mock(Notification.class);
+        when(stored.getId()).thenReturn(56L);
+        when(notificationRepository.findByEventKeyAndRecipientId("CommentAdded:9", OPERATOR))
+                .thenReturn(Optional.of(stored));
+
+        // when
+        listener.on(new CommentAdded(42L, 9L, CITIZEN, OCCURRED_AT));
+
+        // then
+        Notification created = createdNotification();
+        assertThat(created.getRecipientId()).isEqualTo(OPERATOR);
+        assertThat(created.getEmailStatus()).isEqualTo(EmailStatus.PENDING);
+        verify(eventPublisher).publishEvent(new NotificationCreated(56L));
+    }
+
+    private void givenEmailPreference(long userId, boolean emailEnabled) {
+        NotificationPreference preference = mock(NotificationPreference.class);
+        when(preference.isEmailEnabled()).thenReturn(emailEnabled);
+        when(preferenceRepository.findByUserId(userId)).thenReturn(Optional.of(preference));
     }
 
     private Notification createdNotification() {
