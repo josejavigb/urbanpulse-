@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Documentación de `lifecycle` al día y ADR-0014 (issue #139): el ADR-0014 (propuesto) recoge la dependencia de `search` con `lifecycle` para el filtro por departamento de RF07, con su relación en `workspace.dsl` y su referencia en `AGENTS.md`. La tabla de deuda de `lifecycle` gana D-L17 (el cierre "después de verificación" es el cierre manual o por plazo, sin confirmación del ciudadano) y D-L18 (el rechazo por duplicado no se vincula con `search`), y las dos tablas de deuda usan la columna "Origen (spec)". Las specs `lifecycle/001` a `006`, `frontend/002` y `frontend/003` se ajustan al código: deudas de otros módulos ya cerradas, códigos de error y eventos que faltaban, y criterios y decisiones del plan que no estaban en la spec. Recupera tres entradas de este registro que se perdieron en un merge.
 - Detalle de incidencia de P5 (spec `frontend/004`, RF05, RF06, RF13, RF24): datos, historial y comentarios paginados, fotos/vídeos autenticados, contribuciones según permisos y contexto urbano integrado con la sesión común; montaje del panel de P3 y reapertura con confirmaciones conservadas al recargar.
 
 - Datos sintéticos para la demo (spec `identity/010`): `node scripts/demo-data/generate.mjs` llena la aplicación llamando a la API. Con los valores por defecto crea:
@@ -24,6 +25,15 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
   - 2.000 incidencias en todos los estados del ciclo de vida, con fotos, comentarios, prioridades, asignaciones, peticiones de información, reaperturas y un 5 % de casi repetidas.
 
   Tarda alrededor de un minuto. Se repite igual con la misma semilla, y sus tests se ejecutan en el CI. El perfil `dev` gana 3 operadores y 8 técnicos más. Todas las fechas son las del momento de generarlo (deuda D-I3).
+- Pantalla de avisos en el cliente web (RF14, spec `frontend/003`): `/notifications` lista los avisos del usuario en el orden de la API, con "Cargar más" por cursor, "Sin leer" con texto además del punto y fecha relativa. Al tocar uno se marca como leído y se va al detalle de su incidencia, aunque marcarlo falle. Estados de carga, vacío ("No tienes avisos") y error por `code`, en una región `aria-live`. Al final, el conmutador "Recibir también por correo" (`GET`/`PUT /api/v1/notification-preferences`), que vuelve a su valor si no se puede guardar. Sin contador de no leídos en la campana (deuda D-F2).
+- Panel de acciones del personal y reabrir en el cliente web (RF09–RF12, spec `frontend/002`): dos componentes en `frontend/src/features/lifecycle/` para el detalle de incidencia, que monta P5. `StaffActionPanel` muestra al `OPERATOR` y al `TECHNICIAN` solo las acciones válidas para el estado (validar, rechazar, pedir información, asignar a un departamento, cambiar la prioridad, empezar, resolver, cerrar y reabrir), con el motivo obligatorio y contador n/2000, y pide confirmación antes de empezar o cerrar. `ReopenAction` deja al ciudadano reabrir una incidencia resuelta con su motivo. Los errores se muestran por el `code` del ProblemDetail. Nuevo helper de test `renderWithSession` componente compartido `ui/SelectField` (desplegable con opción inicial y error enlazado, para otras pantallas) y `messageForError` en `lib/errors.ts` (el texto de cualquier error de la API); maquetas 11 y 12 en la guía visual. Deuda D-F1 (el botón "Resolver" se muestra a todo técnico).
+- Documentación del repositorio para la primera entrega (issue #132):
+  - `README.md` reescrito: qué es UrbanPulse, sus características por RF y sus tecnologías, con el uso de cada una;
+  - `CONTRIBUTING.md`, con las normas del equipo para personas;
+  - `docs/architecture.md`, el resumen de la arquitectura con diagramas;
+  - `docs/development.md`, con el entorno local, los tests y los problemas frecuentes.
+
+  `docs/deployment.md` se centra en construir, configurar y desplegar, e incluye el frontend, los datos abiertos y el CI actual.
 - Base del cliente web (RF01, RF02, spec `frontend/001`): entrar, crear cuenta y perfil, con el token en `sessionStorage` y aviso cuando caduca. También trae:
   - el cliente de la API, con los tipos generados desde `docs/api/openapi.json` en cada `dev`, `build` y `test`, los errores según el `code` del ProblemDetail y la descarga de fotos con el token;
   - la navegación con `react-router`: todas las rutas de la v1 con su dueño y un hueco "En construcción", y la barra inferior según el rol;
