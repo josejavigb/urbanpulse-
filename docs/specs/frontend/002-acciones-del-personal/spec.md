@@ -116,7 +116,11 @@ Ninguno.
 ## Impacto en otros módulos
 
 - **P5 (detalle, @juanjosolerg):** monta `StaffActionPanel` y `ReopenAction` según "Contrato con el detalle".
-- **Base del frontend (P1):** se añade `frontend/src/test/renderWithSession.tsx`, para probar un componente suelto con la sesión de un rol. No cambia nada de lo que ya hay.
+- **Base del frontend (P1):**
+  - se añade `frontend/src/test/renderWithSession.tsx`, para probar un componente suelto con la sesión de un rol;
+  - se añade `frontend/src/ui/SelectField.tsx`, el desplegable con etiqueta, opción inicial y error enlazado que usan "Asignar" y "Cambiar prioridad". Lo pidió Nacho en la revisión de la #131, para que otros bloques (la categoría de la nueva incidencia, de P2) lo reutilicen.
+
+  No cambia nada de lo que ya había.
 - **Backend:** ninguno.
 
 ## Supuestos

@@ -11,7 +11,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 - `lifecycleApi.ts`: las llamadas a la API.
 - `availableActions.ts`: qué acciones se muestran por estado y rol.
 - `lifecycleMessages.ts`: los textos propios de los `code` de error.
-- `ReasonForm.tsx`, `AssignForm.tsx`, `PriorityForm.tsx`, `ConfirmForm.tsx` (el "¿Seguro?" de "Empezar" y "Cerrar") y `SelectField.tsx`: los formularios.
+- `ReasonForm.tsx`, `AssignForm.tsx`, `PriorityForm.tsx` y `ConfirmForm.tsx` (el "¿Seguro?" de "Empezar" y "Cerrar"): los formularios. El desplegable es `frontend/src/ui/SelectField.tsx`, en la base (lo pidió Nacho en la revisión de la #131).
 - `ReopenAction.tsx` y `StaffActionPanel.tsx`: los dos componentes del contrato.
 - `lifecycle.css`: la maqueta del panel, solo con variables `--up-*`.
 
@@ -66,7 +66,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 ### 4. Asignar, prioridad y `StaffActionPanel`
 
 - Ficheros:
-  - `features/lifecycle/SelectField.tsx`: `<select>` con etiqueta y error enlazado, con las clases `up-field` de la base.
+  - `frontend/src/ui/SelectField.tsx` (empezó en `features/lifecycle/` y pasó a `ui/` en la revisión): `<select>` con etiqueta, opción inicial configurable y error enlazado, con las clases `up-field` de la base. Lo prueba `ui/SelectField.test.tsx`.
   - `features/lifecycle/ConfirmForm.tsx`: el "¿Seguro?" con "Confirmar" y "Cancelar" de "Empezar" y "Cerrar".
   - `features/lifecycle/AssignForm.tsx`: departamentos de `fetchActiveDepartments()` (cargando, error y lista vacía) y motivo.
   - `features/lifecycle/PriorityForm.tsx`: la prioridad actual con `PriorityBadge` (o "Sin prioridad"), el selector y el motivo.

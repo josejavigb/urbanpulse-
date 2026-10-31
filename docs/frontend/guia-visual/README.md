@@ -20,7 +20,7 @@ Maquetas de José para la primera versión: móvil primero, una sola paleta y un
 ## Cómo se usa en el código
 
 - **Colores, radios, alto mínimo y fuente:** las variables `--up-*` de `frontend/src/ui/tokens.css`. No escribas un color a mano.
-- **Componentes:** `frontend/src/ui/` (`Button`, `TextField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge`). Una pantalla con sesión va dentro de `Page` (`frontend/src/app/Page.tsx`), que pone la cabecera.
+- **Componentes:** `frontend/src/ui/` (`Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge`). Una pantalla con sesión va dentro de `Page` (`frontend/src/app/Page.tsx`), que pone la cabecera.
 - **Textos de error:** `messageFor(code)` de `frontend/src/lib/errors.ts`, con los textos de tus propios `code`.
 - **Quién hizo un cambio o un comentario:** `actorLabel(actorId, currentUserId)` de `frontend/src/lib/actor.ts` ("Tú", "Personal" o "Sistema").
 - **Fechas:** `relativeTime(instant)` de `frontend/src/lib/format.ts` ("hace 2 h", "ayer"), en hora de Madrid.
