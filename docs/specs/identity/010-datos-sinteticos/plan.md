@@ -27,7 +27,7 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
 
 - Ejecutar la suite y comprobar la versión de Node.
 - Verificar: `node --version` (22.x) y `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho: Node v22.22.0; 1323 tests, 0 fallos, BUILD SUCCESS.
 
 ### 1. Más personal en el seed de `dev`
 
@@ -36,7 +36,7 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
   - `src/test/java/.../identity/DevSeedIntegrationTest.java`: las 11 filas nuevas en el `@CsvSource` del test parametrizado, que comprueba el rol y que pueden entrar.
 - Test que lo demuestra: criterio 7, con `DevSeedIntegrationTest`. Su test de regresión sigue comprobando que el seed no deja nada en el historial de Flyway.
 - Verificar: `./mvnw -Dtest=DevSeedIntegrationTest test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho: `DevSeedIntegrationTest` pasa 16 de 16; `verify` da 1334 tests, 0 fallos, BUILD SUCCESS.
 
 ### 2. Lógica pura: parámetros, azar, lugares, textos y plan
 
