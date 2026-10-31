@@ -19,14 +19,11 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Detalle de incidencia de P5 (spec `frontend/004`, RF05, RF06, RF13, RF24): datos, historial y comentarios paginados, fotos/vídeos autenticados, contribuciones según permisos y contexto urbano integrado con la sesión común; montaje del panel de P3 y reapertura con confirmaciones conservadas al recargar.
 
-- Panel de acciones del personal y reabrir en el cliente web (RF09–RF12, spec `frontend/002`): dos componentes en `frontend/src/features/lifecycle/` para el detalle de incidencia, que monta P5. `StaffActionPanel` muestra al `OPERATOR` y al `TECHNICIAN` solo las acciones válidas para el estado (validar, rechazar, pedir información, asignar a un departamento, cambiar la prioridad, empezar, resolver, cerrar y reabrir), con el motivo obligatorio y contador n/2000, y pide confirmación antes de empezar o cerrar. `ReopenAction` deja al ciudadano reabrir una incidencia resuelta con su motivo. Los errores se muestran por el `code` del ProblemDetail. Nuevo helper de test `renderWithSession` componente compartido `ui/SelectField` (desplegable con opción inicial y error enlazado, para otras pantallas) y `messageForError` en `lib/errors.ts` (el texto de cualquier error de la API); maquetas 11 y 12 en la guía visual. Deuda D-F1 (el botón "Resolver" se muestra a todo técnico).
-- Documentación del repositorio para la primera entrega (issue #132):
-  - `README.md` reescrito: qué es UrbanPulse, sus características por RF y sus tecnologías, con el uso de cada una;
-  - `CONTRIBUTING.md`, con las normas del equipo para personas;
-  - `docs/architecture.md`, el resumen de la arquitectura con diagramas;
-  - `docs/development.md`, con el entorno local, los tests y los problemas frecuentes.
+- Datos sintéticos para la demo (spec `identity/010`): `node scripts/demo-data/generate.mjs` llena la aplicación llamando a la API. Con los valores por defecto crea:
+  - 300 ciudadanos;
+  - 2.000 incidencias en todos los estados del ciclo de vida, con fotos, comentarios, prioridades, asignaciones, peticiones de información, reaperturas y un 5 % de casi repetidas.
 
-  `docs/deployment.md` se centra en construir, configurar y desplegar, e incluye el frontend, los datos abiertos y el CI actual.
+  Tarda alrededor de un minuto. Se repite igual con la misma semilla, y sus tests se ejecutan en el CI. El perfil `dev` gana 3 operadores y 8 técnicos más. Todas las fechas son las del momento de generarlo (deuda D-I3).
 - Base del cliente web (RF01, RF02, spec `frontend/001`): entrar, crear cuenta y perfil, con el token en `sessionStorage` y aviso cuando caduca. También trae:
   - el cliente de la API, con los tipos generados desde `docs/api/openapi.json` en cada `dev`, `build` y `test`, los errores según el `code` del ProblemDetail y la descarga de fotos con el token;
   - la navegación con `react-router`: todas las rutas de la v1 con su dueño y un hueco "En construcción", y la barra inferior según el rol;
@@ -61,6 +58,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - `GET /api/v1/incidents?reporter=me`: listado de las incidencias del usuario actual, de la más reciente a la más antigua, paginado por cursor (`pageSize` de 1 a 100, 20 por defecto; `pageToken`/`nextPageToken` opacos), con el índice `(reporter_id, created_at desc, id desc)` (RF06).
 - Paginación por cursor reutilizable en el módulo `shared` (`CursorPage` y el códec `PageCursor`), para cualquier módulo que pagine por `(createdAt, id)`.
 - ADR-0012 (aceptado): el frontend es una aplicación web React + TypeScript + Vite, mobile-first, con mapas Leaflet. Sustituye a ADR-0009.
+- Gestión de candidatos a duplicados de incidencias en el módulo `search` (RF16): endpoints para listar, confirmar y rechazar candidatos con control de excepciones unificado mediante ProblemDetail.
 - Errores en ProblemDetail (ADR-0008, spec `identity/002`): todos los errores de la API llevan `code` y `requestId`, y la validación, `errors[]`. Las excepciones de dominio extienden `shared.DomainException`. Un error no previsto responde 500 `INTERNAL_ERROR` sin detalles internos.
 - Registro e inicio de sesión (RF01, spec `identity/003`): `POST /api/v1/auth/register` crea siempre una cuenta de ciudadano y `POST /api/v1/auth/login` devuelve un JWT de 1 h firmado con `JWT_SECRET` (ADR-0001). `GET /api/v1/users/me` devuelve el usuario del token. Contraseñas con BCrypt. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
 - Roles por acción (RF02, spec `identity/005`): `CurrentUserService.requireAnyRole(Role...)` exige un rol al empezar una acción del servicio y responde 403 `FORBIDDEN` (`identity.ForbiddenException`, el 403 común de todos los módulos) si el usuario no lo tiene; `ADMIN` no hereda los demás roles. Guía en las skills `backend-module` y `testing`.

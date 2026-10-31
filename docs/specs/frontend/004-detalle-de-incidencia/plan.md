@@ -88,3 +88,20 @@ desde develop; no se usa una rama mixta ni se hace merge de PR.
   360/390/1440 px, sin errores JS ni overflow; fotos/comentarios persistidos y
   asociación contextual auditada. Capturas actualizadas, fixtures sintéticas y
   teselas deliberadamente abortadas, sin certificar verificaciones externas.
+
+## Revisión de Fernando y actualización posterior
+
+- Permiso de aportar conforme a incidents/008: dueño con cualquier rol, o personal
+  OPERATOR/TECHNICIAN; CLOSED/REJECTED no admiten aportaciones. Regresión del dueño
+  ADMIN roja antes del arreglo y verde después; seis casos de roles/estados probados.
+- Se conserva features/incidents/detail/, useCursorList y la carga de categorías
+  en sus ubicaciones para la reutilización anunciada por P2.
+- Base actualizada a develop a14f0dc: conflictos en CHANGELOG y los imports de rutas.
+  Conservadas todas las entradas de develop más la propia, y ambas pantallas,
+  IncidentDetailPage y NotificationsPage. No se modifica código de otros bloques.
+- Descripción de #138 ajustada a .github/pull_request_template.md, con la evidencia
+  final y el checklist del repositorio; pendiente la nueva aprobación del equipo.
+- Suite frontend actualizada: 280 pruebas, 32 ficheros; runner aislado P5, 27;
+  script de datos de demo, 38. Lint y builds principal/aislado correctos.
+- Suite backend de la base actual: **1355 pruebas, 0 fallos, 0 errores, 0 omitidas;
+  BUILD SUCCESS**. Diff sin cambios propios de backend, API ni componentes ajenos.

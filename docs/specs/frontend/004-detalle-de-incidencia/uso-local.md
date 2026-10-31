@@ -30,10 +30,12 @@ Se pasa priority ?? undefined a P3 cuando todavía no está asignada.
 
 ## Evidencia
 
-- 247 pruebas UI completas, 28 ficheros; 46 propias nuevas sobre las 201 de la base P3.
+- 280 pruebas UI completas, 32 ficheros sobre develop a14f0dc; incluye seis casos
+  nuevos de dueño con cualquier rol y de restricciones en estados finales.
 - npm run lint, npm run build y npm run build:urban-context correctos.
 - npm run test:urban-context: 27 pruebas correctas, incluidas en la suite general.
-- Backend sin cambios: 1323 pruebas, 0 fallos/errores/omitidas; BUILD SUCCESS.
+- Backend de develop sin modificaciones propias: 1355 pruebas, 0 fallos/errores/
+  omitidas; BUILD SUCCESS. Script de demo: 38 pruebas correctas.
 - Regresión de prioridad nula roja antes y verde después del arreglo propio.
 - Chromium contra JAR y PostgreSQL desechable: login real P1, alta y consulta P2,
   historial real P3, comentario/subida de PNG y selección contextual P5 auditada;

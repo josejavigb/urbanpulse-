@@ -27,8 +27,9 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * Con el perfil dev hay un usuario de ejemplo por rol, y todos inician sesión con la contraseña documentada
- * (spec identity/003, criterio 14). Este contexto tiene su propio PostgreSQL: los demás tests no los ven.
+ * Con el perfil dev hay un usuario de ejemplo por rol, más el personal de la demo (spec identity/010), y todos inician
+ * sesión con la contraseña documentada (spec identity/003, criterio 14). Este contexto tiene su propio PostgreSQL: los
+ * demás tests no los ven.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -47,7 +48,19 @@ class DevSeedIntegrationTest {
             "ciudadano@urbanpulse.dev, CITIZEN",
             "operador@urbanpulse.dev, OPERATOR",
             "tecnico@urbanpulse.dev, TECHNICIAN",
-            "admin@urbanpulse.dev, ADMIN"})
+            "admin@urbanpulse.dev, ADMIN",
+            // Personal de la demo (spec identity/010, criterio 7)
+            "operador2@urbanpulse.dev, OPERATOR",
+            "operador3@urbanpulse.dev, OPERATOR",
+            "operador4@urbanpulse.dev, OPERATOR",
+            "tecnico2@urbanpulse.dev, TECHNICIAN",
+            "tecnico3@urbanpulse.dev, TECHNICIAN",
+            "tecnico4@urbanpulse.dev, TECHNICIAN",
+            "tecnico5@urbanpulse.dev, TECHNICIAN",
+            "tecnico6@urbanpulse.dev, TECHNICIAN",
+            "tecnico7@urbanpulse.dev, TECHNICIAN",
+            "tecnico8@urbanpulse.dev, TECHNICIAN",
+            "tecnico9@urbanpulse.dev, TECHNICIAN"})
     void devProfile_seedsOneUserPerRoleThatCanLogIn(String email, String role) throws Exception {
         // given
         Map<String, Object> row = jdbc.queryForMap("SELECT role FROM users WHERE email = ?", email);
