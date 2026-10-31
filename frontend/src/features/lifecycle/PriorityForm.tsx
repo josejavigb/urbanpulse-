@@ -2,9 +2,9 @@ import { useState } from 'react'
 import { priorityLabels } from '../../lib/labels'
 import type { IncidentPriority } from '../../lib/labels'
 import { PriorityBadge } from '../../ui/PriorityBadge'
+import { SelectField } from '../../ui/SelectField'
 import { setPriority } from './lifecycleApi'
 import { ReasonForm } from './ReasonForm'
-import { SelectField } from './SelectField'
 
 type Props = { title: string; incidentId: number; priority?: IncidentPriority; onCancel: () => void; onDone: () => void }
 
@@ -18,10 +18,7 @@ export function PriorityForm({ title, incidentId, priority, onCancel, onDone }: 
   const [chosen, setChosen] = useState('')
   const [chosenError, setChosenError] = useState<string>()
 
-  const options = [
-    { value: '', label: 'Elige la prioridad' },
-    ...PRIORITIES.map(value => ({ value, label: priorityLabels[value] })),
-  ]
+  const options = PRIORITIES.map(value => ({ value, label: priorityLabels[value] }))
 
   return (
     <ReasonForm
@@ -37,6 +34,7 @@ export function PriorityForm({ title, incidentId, priority, onCancel, onDone }: 
               setChosenError(undefined)
             }}
             options={options}
+            placeholder="Elige la prioridad"
             error={chosenError}
           />
         </>

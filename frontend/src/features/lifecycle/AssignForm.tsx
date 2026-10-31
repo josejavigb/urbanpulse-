@@ -4,10 +4,10 @@ import { messageFor } from '../../lib/errors'
 import type { UserMessage } from '../../lib/errors'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
+import { SelectField } from '../../ui/SelectField'
 import { assign, fetchActiveDepartments } from './lifecycleApi'
 import type { Department } from './lifecycleApi'
 import { ReasonForm } from './ReasonForm'
-import { SelectField } from './SelectField'
 
 type Props = { title: string; incidentId: number; onCancel: () => void; onDone: () => void }
 
@@ -49,10 +49,7 @@ export function AssignForm({ title, incidentId, onCancel, onDone }: Props) {
     )
   }
 
-  const options = [
-    { value: '', label: 'Elige un departamento' },
-    ...departments.map(department => ({ value: String(department.id), label: department.name ?? `Departamento ${department.id}` })),
-  ]
+  const options = departments.map(department => ({ value: String(department.id), label: department.name ?? `Departamento ${department.id}` }))
 
   return (
     <ReasonForm
@@ -66,6 +63,7 @@ export function AssignForm({ title, incidentId, onCancel, onDone }: Props) {
             setDepartmentError(undefined)
           }}
           options={options}
+          placeholder="Elige un departamento"
           error={departmentError}
         />
       )}
