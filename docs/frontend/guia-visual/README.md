@@ -4,21 +4,23 @@ Maquetas de José para la primera versión: móvil primero, una sola paleta y un
 
 | Imagen | Pantalla | Ruta | Dueño |
 |---|---|---|---|
-| [01-guia-de-estilo.webp](01-guia-de-estilo.webp) | Colores, estados, prioridad, tipografía, componentes y reglas | — | — |
+| [01-guia-de-estilo.png](01-guia-de-estilo.png) | Colores, estados, prioridad, tipografía, componentes y reglas | — | — |
 | [02-entrar.png](02-entrar.png) | Entrar | `/login` | P1 |
 | [03-crear-cuenta.png](03-crear-cuenta.png) | Crear cuenta | `/register` | P1 |
 | [04-mis-incidencias.png](04-mis-incidencias.png) | Mis incidencias | `/incidents` | P2 |
 | [05-nueva-incidencia.png](05-nueva-incidencia.png) | Nueva incidencia | `/incidents/new` | P2 |
-| [06-detalle-ciudadano.webp](06-detalle-ciudadano.webp) | Detalle, visto por el ciudadano | `/incidents/:id` | P5 |
-| [07-detalle-operador.webp](07-detalle-operador.webp) | Detalle, visto por el operador, con el panel de acciones | `/incidents/:id` | P5, y P3 el panel |
+| [06-detalle-ciudadano.png](06-detalle-ciudadano.png) | Detalle, visto por el ciudadano | `/incidents/:id` | P5 |
+| [07-detalle-operador.png](07-detalle-operador.png) | Detalle, visto por el operador, con el panel de acciones | `/incidents/:id` | P5, y P3 el panel |
 | [08-bandeja.png](08-bandeja.png) | Bandeja del personal | `/inbox` | P4 |
 | [09-mapa.png](09-mapa.png) | Mapa de incidencias | `/map` | P4 |
 | [10-avisos.png](10-avisos.png) | Avisos | `/notifications` | P3 |
+| [11-detalle-ciudadano-resuelta.png](11-detalle-ciudadano-resuelta.png) | Detalle, visto por el ciudadano, con la incidencia resuelta: "¿Sigue igual?" y reabrir | `/incidents/:id` | P5, que monta `ReopenAction` de P3 |
+| [12-detalle-operador-resuelta.png](12-detalle-operador-resuelta.png) | Detalle, visto por el operador, con la incidencia resuelta: cerrar o reabrir | `/incidents/:id` | P5, y P3 el panel |
 
 ## Cómo se usa en el código
 
 - **Colores, radios, alto mínimo y fuente:** las variables `--up-*` de `frontend/src/ui/tokens.css`. No escribas un color a mano.
-- **Componentes:** `frontend/src/ui/` (`Button`, `TextField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge`). Una pantalla con sesión va dentro de `Page` (`frontend/src/app/Page.tsx`), que pone la cabecera.
+- **Componentes:** `frontend/src/ui/` (`Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge`). Una pantalla con sesión va dentro de `Page` (`frontend/src/app/Page.tsx`), que pone la cabecera.
 - **Textos de error:** `messageFor(code)` de `frontend/src/lib/errors.ts`, con los textos de tus propios `code`.
 - **Quién hizo un cambio o un comentario:** `actorLabel(actorId, currentUserId)` de `frontend/src/lib/actor.ts` ("Tú", "Personal" o "Sistema").
 - **Fechas:** `relativeTime(instant)` de `frontend/src/lib/format.ts` ("hace 2 h", "ayer"), en hora de Madrid.
@@ -58,10 +60,12 @@ Los colores de cada estado y prioridad no vienen como variables en la guía: `to
 
 José corrigió las maquetas tras la primera revisión. Ya no muestran:
 - la dirección: no hay geocodificador en la v1;
-- los filtros ni el botón "Reabrir" de mis incidencias;
+- los filtros ni el botón "Reabrir" de mis incidencias (reabrir vive en el detalle: ver la nota de abajo);
 - el botón flotante "Nueva incidencia";
 - el recuento "sin leer";
 - el rol de quien hizo un cambio: ahora "Tú" o "Personal".
+
+**Reabrir** vive en el detalle de la incidencia, no en *mis incidencias*: lo construye P3 (`ReopenAction` para el ciudadano en `RESOLVED`, y la acción "Reabrir" del panel para el operador; spec `frontend/002`). El motivo es obligatorio, y el ciudadano solo puede reabrir las suyas.
 
 Quedan estas cosas que el código tiene que tener en cuenta. Revisa la fila de tu pantalla antes de empezar.
 

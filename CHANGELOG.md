@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Panel de acciones del personal y reabrir en el cliente web (RF09–RF12, spec `frontend/002`): dos componentes en `frontend/src/features/lifecycle/` para el detalle de incidencia, que monta P5. `StaffActionPanel` muestra al `OPERATOR` y al `TECHNICIAN` solo las acciones válidas para el estado (validar, rechazar, pedir información, asignar a un departamento, cambiar la prioridad, empezar, resolver, cerrar y reabrir), con el motivo obligatorio y contador n/2000, y pide confirmación antes de empezar o cerrar. `ReopenAction` deja al ciudadano reabrir una incidencia resuelta con su motivo. Los errores se muestran por el `code` del ProblemDetail. Nuevo helper de test `renderWithSession` componente compartido `ui/SelectField` (desplegable con opción inicial y error enlazado, para otras pantallas) y `messageForError` en `lib/errors.ts` (el texto de cualquier error de la API); maquetas 11 y 12 en la guía visual. Deuda D-F1 (el botón "Resolver" se muestra a todo técnico).
 - Documentación del repositorio para la primera entrega (issue #132):
   - `README.md` reescrito: qué es UrbanPulse, sus características por RF y sus tecnologías, con el uso de cada una;
   - `CONTRIBUTING.md`, con las normas del equipo para personas;

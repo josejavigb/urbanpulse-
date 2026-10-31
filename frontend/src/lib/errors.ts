@@ -1,3 +1,5 @@
+import { ApiError } from '../api/client'
+
 /** Lo que se enseña a la persona: una frase en negrita y, si hace falta, una explicación. */
 export type UserMessage = { title: string; detail?: string }
 
@@ -21,4 +23,12 @@ const common: Record<string, UserMessage> = {
  */
 export function messageFor(code: string, own: Record<string, UserMessage> = {}): UserMessage {
   return own[code] ?? common[code] ?? common.REQUEST_FAILED
+}
+
+/**
+ * El texto de cualquier error que llega de una llamada a la API: el de su code si es un ApiError, y el genérico
+ * (REQUEST_FAILED) si no lo es. Así cada pantalla no repite la comprobación.
+ */
+export function messageForError(error: unknown, own: Record<string, UserMessage> = {}): UserMessage {
+  return messageFor(error instanceof ApiError ? error.code : 'REQUEST_FAILED', own)
 }

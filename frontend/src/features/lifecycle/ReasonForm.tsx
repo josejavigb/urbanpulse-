@@ -1,0 +1,79 @@
+import { useState } from 'react'
+import type { FormEvent, ReactNode } from 'react'
+import { ApiError } from '../../api/client'
+import type { FieldViolation } from '../../api/client'
+import { messageForError } from '../../lib/errors'
+import type { UserMessage } from '../../lib/errors'
+import { Alert } from '../../ui/Alert'
+import { Button } from '../../ui/Button'
+import { TextField } from '../../ui/TextField'
+import { lifecycleMessages } from './lifecycleMessages'
+
+const MAX_REASON = 2000
+
+type Props = {
+  /** Título del formulario; sin él, el de la tarjeta que lo contiene */
+  title?: string
+  confirmLabel?: string
+  /** Textos de los code de error de esta acción */
+  messages?: Record<string, UserMessage>
+  /** Campos que van antes del motivo (departamento, prioridad) */
+  extraFields?: ReactNode
+  /** Valida esos campos antes de enviar; false si falta alguno (cada campo pinta su error) */
+  validateExtra?: () => boolean
+  /** Los errors[] de un 422 que no son del motivo; devuelve los que no ha podido pintar en ningún campo */
+  onFieldErrors?: (errors: FieldViolation[]) => FieldViolation[]
+  onSubmit: (reason: string) => Promise<unknown>
+  onCancel: () => void
+  onDone: () => void
+}
+
+/**
+ * El campo "Motivo" de una acción del ciclo de vida (spec frontend/002, criterios 2 y 4): obligatorio, hasta 2000
+ * caracteres con contador, y los errores por code, nunca por el texto del servidor.
+ */
+export function ReasonForm({
+  title, confirmLabel = 'Confirmar', messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onSubmit, onCancel, onDone,
+}: Props) {
+  const [reason, setReason] = useState('')
+  const [reasonError, setReasonError] = useState<string>()
+  const [error, setError] = useState<UserMessage | null>(null)
+  const [sending, setSending] = useState(false)
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const reasonOk = reason.trim() !== ''
+    const extraOk = validateExtra ? validateExtra() : true
+    setReasonError(reasonOk ? undefined : 'Escribe el motivo.')
+    if (!reasonOk || !extraOk) return
+    setSending(true)
+    setError(null)
+    try {
+      await onSubmit(reason.trim())
+      onDone()
+    } catch (caught) {
+      const errors = caught instanceof ApiError ? caught.errors : []
+      setReasonError(errors.find(violation => violation.field === 'reason')?.message)
+      const others = errors.filter(violation => violation.field !== 'reason')
+      // Los que no tienen un campo donde pintarse (field nulo o desconocido) van en el aviso
+      const leftover = onFieldErrors ? onFieldErrors(others) : others
+      const message = messageForError(caught, messages)
+      setError(leftover.length ? { ...message, detail: leftover.map(violation => violation.message).join(' ') } : message)
+    } finally {
+      setSending(false)
+    }
+  }
+
+  return (
+    <form className="up-lifecycle__form" onSubmit={submit} noValidate>
+      {title ? <h3 className="up-lifecycle__form-title">{title}</h3> : null}
+      {extraFields}
+      <TextField label="Motivo" value={reason} onChange={setReason} error={reasonError} multiline showCounter maxLength={MAX_REASON} />
+      {error ? <Alert message={error} /> : null}
+      <div className="up-lifecycle__buttons">
+        <Button variant="secondary" onClick={onCancel} disabled={sending}>Cancelar</Button>
+        <Button type="submit" loading={sending}>{confirmLabel}</Button>
+      </div>
+    </form>
+  )
+}
