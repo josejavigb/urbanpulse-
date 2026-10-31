@@ -9,8 +9,8 @@ PostgreSQL en Docker. En frontend: npm ci && npm run dev.
    Usuarios dev: ciudadano@urbanpulse.dev, operador@urbanpulse.dev,
    tecnico@urbanpulse.dev y admin@urbanpulse.dev; contraseña urbanpulse-dev.
 3. Revisar datos, categoría, estado, prioridad (puede no estar asignada), ubicación,
-   historial y comentarios. Los actores salen como Tú/Personal/Sistema, sin
-   inventar nombres ni roles que no están en el contrato.
+   historial y comentarios. Los actores salen como Tú/Persona que reportó/Personal/
+   Sistema, sin inventar nombres ni roles que no están en el contrato.
 4. Como dueño, operador o técnico, añadir comentario y evidencia JPEG/PNG/MP4 de
    hasta 20 MB. Recargar: ambos persisten. ADMIN y estados CLOSED/REJECTED solo leen.
 5. Como operador, revisar contexto urbano y elegir explícitamente un candidato.
@@ -24,9 +24,10 @@ PostgreSQL en Docker. En frontend: npm ci && npm run dev.
 #131 aporta StaffActionPanel y ReopenAction. Mientras no esté en develop no se
 importa su rama ni se muestran botones simulados de gestión. IncidentDetailPage
 admite renderActions(incident, reload); reload vuelve a pedir la incidencia y
-remonta sus secciones (incluido historial). Al montar P3, conservar la confirmación
-de reapertura en el contenedor o en un aviso que sobreviva a esa recarga, tal como
-advierte #131. Usar priority ?? undefined para una incidencia aún sin prioridad.
+remonta historial, comentarios y adjuntos, conservando montado el panel de acciones.
+Al montar P3, no retirar inmediatamente ReopenAction al salir de RESOLVED, o mantener
+un aviso propio: su confirmación debe seguir visible, tal como advierte #131.
+Usar priority ?? undefined para una incidencia aún sin prioridad.
 
 ## Evidencia
 

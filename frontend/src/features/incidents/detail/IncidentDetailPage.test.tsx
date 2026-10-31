@@ -1,15 +1,27 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
 import { server, startApiServer } from '../../../test/server'
+import { SessionProvider } from '../../../session/SessionProvider'
+import { saveSession } from '../../../session/storage'
+import { IncidentDetailPage } from './IncidentDetailPage'
 import { incident, installDetail, problem } from './testFixtures'
 
 vi.mock('./IncidentLocation', () => ({ IncidentLocation: () => <section aria-label="Ubicación de la incidencia">Ubicación</section> }))
 vi.mock('../../urbancontext/ContextMap', () => ({ ContextMap: () => <div>Mapa de Málaga</div> }))
 startApiServer()
 beforeEach(() => installDetail())
+
+/** Doble de la interfaz onChanged de P3, sin copiar sus acciones ni sus peticiones. */
+function ActionConfirmation({ onChanged }: { onChanged: () => void }) {
+  const [confirmed, setConfirmed] = useState(false)
+  return <div><button onClick={() => { setConfirmed(true); onChanged() }}>Confirmar cambio de prueba</button>
+    {confirmed && <p role="status">Incidencia reabierta.</p>}</div>
+}
 
 describe('Detalle integrado', () => {
   it('muestra datos, categoría, historial Sistema y alta, sin pedir contexto como ciudadano', async () => {
@@ -117,6 +129,62 @@ describe('Detalle integrado', () => {
     expect(await screen.findByText('Información solicitada')).toBeInTheDocument()
     expect(screen.getByText('Incidencia reportada')).toBeInTheDocument()
     expect(tokens).toEqual([null, 'hist +/='])
+  })
+  it('regression: ASSIGNED a ASSIGNED es reasignación y REPORTED a REPORTED es información', async () => {
+    server.use(http.get('*/api/v1/incidents/42/status-changes', () => HttpResponse.json({ items: [
+      { id: 4, fromStatus: 'ASSIGNED', toStatus: 'ASSIGNED', actorId: 2, reason: 'Otro departamento', createdAt: incident.updatedAt },
+      { id: 3, fromStatus: 'REPORTED', toStatus: 'REPORTED', actorId: 2, reason: 'Más datos', createdAt: incident.createdAt },
+    ] })))
+    renderApp('/incidents/42', 'CITIZEN')
+    expect(await screen.findByText('Reasignada')).toBeInTheDocument()
+    expect(screen.getAllByText('Información solicitada')).toHaveLength(1)
+  })
+  it('regression: recargar conserva el montaje y confirmación de renderActions y actualiza las secciones', async () => {
+    let changed = false
+    let historyCalls = 0, commentCalls = 0, attachmentCalls = 0
+    server.use(http.get('*/api/v1/incidents/42', async () => {
+      if (changed) await delay(60)
+      return HttpResponse.json({ ...incident, status: changed ? 'REOPENED' : 'RESOLVED' })
+    }), http.get('*/api/v1/incidents/42/status-changes', () => {
+      historyCalls++; return HttpResponse.json({ items: changed ? [{ id: 8, fromStatus: 'RESOLVED', toStatus: 'REOPENED', actorId: 1, reason: 'Sigue igual', createdAt: incident.updatedAt }] : [] })
+    }), http.get('*/api/v1/incidents/42/comments', () => { commentCalls++; return HttpResponse.json({ items: [] }) }),
+    http.get('*/api/v1/incidents/42/attachments', () => { attachmentCalls++; return HttpResponse.json({ items: [] }) }))
+    saveSession('token-1', 3600)
+    const router = createMemoryRouter([{ path: '/incidents/:id', element: <IncidentDetailPage renderActions={(_data, reload) =>
+      <ActionConfirmation onChanged={() => { changed = true; reload() }} />} /> }], { initialEntries: ['/incidents/42'] })
+    render(<SessionProvider><RouterProvider router={router} /></SessionProvider>)
+    await screen.findByRole('heading', { name: incident.title })
+    await waitFor(() => expect([historyCalls, commentCalls, attachmentCalls]).toEqual([1, 1, 1]))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar cambio de prueba' }))
+    expect(await screen.findByText('Incidencia reabierta.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: incident.title })).toBeInTheDocument()
+    expect(await screen.findByText('Reabierta', { selector: '.up-badge' })).toBeInTheDocument()
+    expect(await screen.findByText('Resuelta → Reabierta')).toBeInTheDocument()
+    await waitFor(() => expect([historyCalls, commentCalls, attachmentCalls]).toEqual([2, 2, 2]))
+    expect(screen.getByText('Incidencia reabierta.')).toBeInTheDocument()
+  })
+  it('identifica al reportante para el personal sin atribuirle un rol desconocido', async () => {
+    server.use(http.get('*/api/v1/incidents/42/comments', () => HttpResponse.json({ items: [
+      { id: 5, authorId: 1, body: 'Comentario del reportante', createdAt: incident.createdAt },
+      { id: 6, authorId: 3, body: 'Comentario de personal', createdAt: incident.updatedAt },
+    ] })))
+    renderApp('/incidents/42', 'TECHNICIAN')
+    const comments = await screen.findByRole('region', { name: 'Comentarios' })
+    expect(await within(comments).findByText('Persona que reportó')).toBeInTheDocument()
+    expect(within(comments).getByText('Tú')).toBeInTheDocument()
+    expect(await within(await screen.findByRole('region', { name: 'Historial' })).findByText(/Persona que reportó/)).toBeInTheDocument()
+  })
+  it.each([[500, 'INTERNAL_ERROR', true], [403, 'FORBIDDEN', false], [404, 'INCIDENT_NOT_FOUND', false]] as const)
+  ('recarga %s conserva datos solo si el fallo es temporal', async (status, code, retainsData) => {
+    let fail = false
+    server.use(http.get('*/api/v1/incidents/42', () => fail ? problem(status, code) : HttpResponse.json(incident)))
+    renderApp('/incidents/42', 'CITIZEN')
+    await screen.findByRole('heading', { name: incident.title })
+    fail = true
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
+    await screen.findByRole('button', { name: 'Reintentar incidencia' })
+    if (retainsData) expect(screen.getByRole('heading', { name: incident.title })).toBeInTheDocument()
+    else expect(screen.queryByRole('heading', { name: incident.title })).not.toBeInTheDocument()
   })
   it('comentario vacío no envía; éxito recarga lista y conserva confirmación', async () => {
     const post = vi.fn(async ({ request }: { request: Request }) => {

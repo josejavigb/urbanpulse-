@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ApiError } from '../../../api/client'
-import { actorLabel } from '../../../lib/actor'
+import { detailActorLabel } from './detailActorLabel'
 import { relativeTime } from '../../../lib/format'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
@@ -10,8 +10,8 @@ import { detailApi, errorMessage, type Comment } from './detailApi'
 import { ListStatus } from './ListStatus'
 import { useCursorList } from './useCursorList'
 
-export function IncidentComments({ incidentId, currentUserId, canContribute, onChanged }: {
-  incidentId: number; currentUserId: number; canContribute: boolean; onChanged: () => void
+export function IncidentComments({ incidentId, currentUserId, reporterId, canContribute, onChanged }: {
+  incidentId: number; currentUserId: number; reporterId: number; canContribute: boolean; onChanged: () => void
 }) {
   const list = useCursorList<Comment>(`/api/v1/incidents/${incidentId}/comments`)
   const [body, setBody] = useState('')
@@ -38,7 +38,7 @@ export function IncidentComments({ incidentId, currentUserId, canContribute, onC
   }
   return <Card aria-labelledby="incident-comments"><h2 id="incident-comments">Comentarios</h2>
     <ul className="id-comments">{list.items.map(comment => <li key={comment.id} className={comment.authorId === currentUserId ? 'id-comment-own' : ''}>
-      <strong>{actorLabel(comment.authorId, currentUserId)}</strong> · <small><time dateTime={comment.createdAt}>{relativeTime(comment.createdAt)}</time></small>
+      <strong>{detailActorLabel(comment.authorId, currentUserId, reporterId)}</strong> · <small><time dateTime={comment.createdAt}>{relativeTime(comment.createdAt)}</time></small>
       <p className="id-prose">{comment.body}</p>
     </li>)}</ul>
     <ListStatus {...list} empty={!list.items.length} label="comentarios" />

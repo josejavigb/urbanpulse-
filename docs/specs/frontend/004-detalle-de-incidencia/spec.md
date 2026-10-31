@@ -43,8 +43,10 @@ La adaptación de los componentes urbancontext es propia de P5.
    loading/error/404/403 hay mensajes por code y reintento; cambiar id/sesión no
    muestra respuestas antiguas. No se consultan secciones si falla el detalle.
 2. Dado un historial, al cargar más se conserva el orden y cursor de la API;
-   actorLabel distingue Tú/Personal/Sistema, los motivos son texto y la creación
-   se añade desde createdAt/reporterId, al final de todas las páginas.
+   actorLabel distingue Tú/Personal/Sistema; el detalle identifica además a la
+   Persona que reportó mediante reporterId, sin deducir su rol. Los motivos son
+   texto y la creación se añade desde createdAt/reporterId al final de las páginas.
+   REPORTED→REPORTED es información solicitada; ASSIGNED→ASSIGNED es reasignación.
 3. Dados comentarios, al paginar o enviar uno válido se actualiza la lista. Vacío,
    validación 422 por campo, cierre concurrente 409 y errores desconocidos tienen
    mensajes seguros; se evita doble envío. Sin permiso no hay formulario.
@@ -67,6 +69,9 @@ recarga para montar esos componentes cuando lleguen a develop. No se copian
 ni simulan acciones en producción. Esta primera entrega no afirma cerrar esa
 integración. Un éxito de P3 deberá recargar incidencia e historial y conservar
 la confirmación de reapertura (contrato de #131).
+La recarga mantiene montados el contenido y renderActions; solo historial,
+comentarios y adjuntos cambian de key. Un fallo temporal conserva el último
+detalle; una denegación 401/403/404 lo retira. Cambiar id/usuario remonta el detalle.
 
 ## Límites
 

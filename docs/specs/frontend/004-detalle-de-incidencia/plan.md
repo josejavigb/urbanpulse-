@@ -51,3 +51,14 @@ tipos generados. Solo la línea/import del detalle en routes.tsx y el caso de su
 ruta en navigation.test.tsx (antes esperaba el placeholder), changelog propio,
 componentes del detalle y urbancontext propios, y esta spec/plan. P3 se integra
 cuando su PR esté en develop; no se usa una rama mixta ni se hace merge de PR.
+
+## Revisión de José del 31/10
+
+- Regresiones antes del arreglo: etiqueta de reasignación, estado local y
+  confirmación de renderActions al recargar, identificación del reportante.
+- Recarga conserva el panel y cambia key solo en historial/comentarios/adjuntos.
+  Verificar también conservación ante 500 y retirada de datos ante 403/404.
+- Identificación del reportante propia de P5 sin cambiar lib/actor.ts: reporterId
+  no revela un rol (el personal también puede crear incidencias).
+- Actualizar con develop, conservar ambas entradas de CHANGELOG, ejecutar suites
+  y publicar actualización en la misma PR #138 para una nueva revisión.

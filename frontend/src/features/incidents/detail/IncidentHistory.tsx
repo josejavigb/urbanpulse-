@@ -1,4 +1,4 @@
-import { actorLabel } from '../../../lib/actor'
+import { detailActorLabel } from './detailActorLabel'
 import { relativeTime } from '../../../lib/format'
 import { statusLabels, type IncidentStatus } from '../../../lib/labels'
 import { Card } from '../../../ui/Card'
@@ -10,13 +10,14 @@ export function IncidentHistory({ incident, currentUserId }: { incident: Inciden
   const list = useCursorList<StatusChange>(`/api/v1/incidents/${incident.id}/status-changes`)
   return <Card aria-labelledby="incident-history"><h2 id="incident-history">Historial</h2>
     <ol className="id-timeline">{list.items.map(change => <li key={change.id}>
-      <strong>{change.fromStatus === change.toStatus ? 'Información solicitada'
+      <strong>{change.fromStatus === 'REPORTED' && change.toStatus === 'REPORTED' ? 'Información solicitada'
+        : change.fromStatus === 'ASSIGNED' && change.toStatus === 'ASSIGNED' ? 'Reasignada'
         : `${statusLabels[change.fromStatus as IncidentStatus] ?? change.fromStatus} → ${statusLabels[change.toStatus as IncidentStatus] ?? change.toStatus}`}</strong>
-      <small>{actorLabel(change.actorId, currentUserId)} · <time dateTime={change.createdAt}>{relativeTime(change.createdAt)}</time></small>
+      <small>{detailActorLabel(change.actorId, currentUserId, incident.reporterId)} · <time dateTime={change.createdAt}>{relativeTime(change.createdAt)}</time></small>
       {change.reason && <p className="id-prose">{change.reason}</p>}
     </li>)}
     {!list.loading && !list.error && !list.cursor && <li><strong>Incidencia reportada</strong>
-      <small>{actorLabel(incident.reporterId, currentUserId)} · <time dateTime={incident.createdAt}>{relativeTime(incident.createdAt)}</time></small>
+      <small>{detailActorLabel(incident.reporterId, currentUserId, incident.reporterId)} · <time dateTime={incident.createdAt}>{relativeTime(incident.createdAt)}</time></small>
     </li>}</ol>
     <ListStatus {...list} empty={false} label="cambios" />
   </Card>

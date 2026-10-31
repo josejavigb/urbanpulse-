@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router'
 import { Page } from '../../../app/Page'
+import { ApiError } from '../../../api/client'
 import { relativeTime } from '../../../lib/format'
 import { useSession, type User } from '../../../session/context'
 import { Alert } from '../../../ui/Alert'
@@ -33,22 +34,31 @@ function DetailQuery({ incidentId, user, renderActions }: { incidentId: number; 
   const [incident, setIncident] = useState<Incident>()
   const [error, setError] = useState<unknown>()
   const [revision, setRevision] = useState(0)
+  const [refreshing, setRefreshing] = useState(false)
   useEffect(() => {
     const request = new AbortController()
     detailApi.find(incidentId, request.signal)
       .then(result => { if (!request.signal.aborted) setIncident(result) })
-      .catch(failure => { if (!request.signal.aborted) setError(failure) })
+      .catch(failure => {
+        if (request.signal.aborted) return
+        setError(failure)
+        // Un fallo temporal permite conservar datos; una denegación retira el detalle.
+        if (failure instanceof ApiError && [401, 403, 404].includes(failure.status)) setIncident(undefined)
+      }).finally(() => { if (!request.signal.aborted) setRefreshing(false) })
     return () => request.abort()
   }, [incidentId, revision])
-  const reload = () => { setIncident(undefined); setError(undefined); setRevision(value => value + 1) }
+  const reload = () => { setRefreshing(true); setError(undefined); setRevision(value => value + 1) }
   return <Page title={`Incidencia ${incidentId}`} back><div className="id-detail">
     {!incident && !error && <p role="status">Cargando incidencia…</p>}
+    {incident && refreshing && <p role="status">Actualizando incidencia…</p>}
     {error ? <Alert message={errorMessage(error)}><Button variant="secondary" onClick={reload}>Reintentar incidencia</Button></Alert> : null}
-    {incident && <DetailContent key={revision} incident={incident} user={user} reload={reload} renderActions={renderActions} />}
+    {incident && <DetailContent incident={incident} user={user} reload={reload} revision={revision} refreshing={refreshing} renderActions={renderActions} />}
   </div></Page>
 }
 
-function DetailContent({ incident, user, reload, renderActions }: { incident: Incident; user: User; reload: () => void; renderActions?: DetailActions }) {
+function DetailContent({ incident, user, reload, revision, refreshing, renderActions }: {
+  incident: Incident; user: User; reload: () => void; revision: number; refreshing: boolean; renderActions?: DetailActions
+}) {
   const [category, setCategory] = useState<string>()
   const [categoryFailed, setCategoryFailed] = useState(false)
   useEffect(() => {
@@ -71,10 +81,10 @@ function DetailContent({ incident, user, reload, renderActions }: { incident: In
       {categoryFailed && <p className="id-muted" role="status">No se ha podido consultar el nombre de la categoría.</p>}
     </Card>
     {renderActions?.(incident, reload)}
-    <IncidentAttachments incidentId={incident.id} canContribute={canContribute} onChanged={reload} />
+    <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={canContribute} onChanged={reload} />
     {user.role === 'OPERATOR' ? <SessionUrbanContext incidentId={incident.id} /> : <IncidentLocation incident={incident} />}
-    <IncidentHistory incident={incident} currentUserId={user.id} />
-    <IncidentComments incidentId={incident.id} currentUserId={user.id} canContribute={canContribute} onChanged={reload} />
-    <Button variant="secondary" onClick={reload}>Actualizar incidencia</Button>
+    <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} />
+    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} canContribute={canContribute} onChanged={reload} />
+    <Button variant="secondary" disabled={refreshing} onClick={reload}>Actualizar incidencia</Button>
   </>
 }
