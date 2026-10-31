@@ -3,6 +3,7 @@ import { ApiError } from '../../../api/client'
 import { messageFor } from '../../../lib/errors'
 import type { UserMessage } from '../../../lib/errors'
 import { Alert } from '../../../ui/Alert'
+import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
 import { fetchEmailPreference, updateEmailPreference } from './notificationsApi'
 import './notifications.css'
@@ -20,6 +21,7 @@ export function EmailPreferenceToggle() {
   const [loadError, setLoadError] = useState<UserMessage | null>(null)
   const [error, setError] = useState<UserMessage | null>(null)
   const [sending, setSending] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const errorId = useId()
 
   useEffect(() => {
@@ -28,7 +30,12 @@ export function EmailPreferenceToggle() {
       .then(preference => { if (active) setEnabled(preference.emailEnabled ?? false) })
       .catch((caught: unknown) => { if (active) setLoadError(messageOf(caught)) })
     return () => { active = false }
-  }, [])
+  }, [attempt])
+
+  function retry() {
+    setLoadError(null)
+    setAttempt(value => value + 1)
+  }
 
   async function change(next: boolean) {
     const previous = enabled
@@ -55,6 +62,7 @@ export function EmailPreferenceToggle() {
             role="switch"
             checked={enabled ?? false}
             disabled={enabled === null || sending}
+            aria-busy={enabled === null || undefined}
             aria-describedby={error ? errorId : undefined}
             onChange={event => change(event.target.checked)}
           />
@@ -62,9 +70,11 @@ export function EmailPreferenceToggle() {
         </label>
       )}
       <div aria-live="polite">
-        {loadError ? <Alert message={loadError} /> : null}
-        {error ? <div id={errorId}><Alert message={error} /></div> : null}
+        {enabled === null && !loadError ? <p className="up-notices__hint">Cargando…</p> : null}
       </div>
+      {loadError ? <Alert message={loadError} /> : null}
+      {loadError ? <Button variant="secondary" onClick={retry}>Reintentar</Button> : null}
+      {error ? <div id={errorId}><Alert message={error} /></div> : null}
     </Card>
   )
 }

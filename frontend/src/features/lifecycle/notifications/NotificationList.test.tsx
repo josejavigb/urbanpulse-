@@ -104,15 +104,49 @@ describe('NotificationList (spec frontend/003)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it('si falla "Cargar más", conserva la lista y explica el error', async () => {
-    notificationsRespond({ '': { items: FIRST_PAGE, nextPageToken: 'cursor-roto' } })
+  it('si el cursor ya no vale (INVALID_PAGE_TOKEN), conserva la lista y ofrece volver a cargar desde el principio', async () => {
+    const tokens = notificationsRespond({ '': { items: FIRST_PAGE, nextPageToken: 'cursor-roto' } })
+    renderList()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Cargar más' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar más avisos.')
+    expect(rows()).toHaveLength(3)
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Volver a cargar' }))
+
+    expect(await screen.findByText(FIRST_PAGE[0].message)).toBeInTheDocument()
+    expect(tokens).toEqual(['', 'cursor-roto', ''])
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('si "Cargar más" falla por otra causa, conserva la lista y deja volver a intentarlo', async () => {
+    let calls = 0
+    server.use(http.get('*/api/v1/notifications', ({ request }) => {
+      calls += 1
+      return new URL(request.url).searchParams.get('pageToken')
+        ? HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR' }, { status: 500 })
+        : HttpResponse.json({ items: FIRST_PAGE, nextPageToken: 'cursor-2' })
+    }))
     renderList()
 
     await userEvent.setup().click(await screen.findByRole('button', { name: 'Cargar más' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('No se han podido cargar más avisos.')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
     expect(rows()).toHaveLength(3)
-    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeEnabled()
+    expect(calls).toBe(2)
+  })
+
+  it('cada aviso enlaza a su incidencia, y uno sin incidencia no es un enlace', async () => {
+    notificationsRespond({ '': { items: [...FIRST_PAGE, { id: 9, message: 'Aviso sin incidencia', read: true, createdAt: minutesAgo(5) }], nextPageToken: null } })
+    renderList()
+
+    await screen.findByText('Aviso sin incidencia')
+
+    expect(screen.getAllByRole('link').map(link => link.getAttribute('href'))).toEqual(['/incidents/42', '/incidents/43', '/incidents/44'])
   })
 
   it('un code desconocido da el texto genérico', async () => {

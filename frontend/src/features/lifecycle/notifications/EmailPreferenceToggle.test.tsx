@@ -31,8 +31,10 @@ describe('EmailPreferenceToggle (spec frontend/003, criterio 6)', () => {
     render(<EmailPreferenceToggle />)
 
     expect(toggle()).toBeDisabled()
+    expect(screen.getByText('Cargando…')).toBeInTheDocument()
     await waitFor(() => expect(toggle()).toBeEnabled())
     expect(toggle()).toHaveProperty('checked', saved)
+    expect(screen.queryByText('Cargando…')).not.toBeInTheDocument()
   })
 
   it('al activarlo manda PUT { emailEnabled: true } y queda activado', async () => {
@@ -83,11 +85,22 @@ describe('EmailPreferenceToggle (spec frontend/003, criterio 6)', () => {
     expect(toggle()).toHaveAccessibleDescription(expect.stringContaining(text))
   })
 
-  it('si no se puede leer la preferencia, muestra el error y no ofrece el interruptor', async () => {
-    server.use(http.get('*/api/v1/notification-preferences', () => HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR' }, { status: 500 })))
+  it('si no se puede leer la preferencia, muestra el error sin interruptor, y "Reintentar" la vuelve a pedir', async () => {
+    let calls = 0
+    server.use(http.get('*/api/v1/notification-preferences', () => {
+      calls += 1
+      return calls === 1
+        ? HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR' }, { status: 500 })
+        : HttpResponse.json({ emailEnabled: true })
+    }))
     render(<EmailPreferenceToggle />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
     expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    await waitFor(() => expect(toggle()).toBeChecked())
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 })
