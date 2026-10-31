@@ -92,7 +92,7 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
     - nunca hay más de N a la vez (criterio 3).
   - `generate.test.mjs`: sin backend (un puerto cerrado) termina con código 1 sin crear nada (criterio 9).
 - Verificar: `node --test 'scripts/demo-data/**/*.test.mjs'`.
-- [ ] Hecho
+- [x] Hecho: 7 ficheros de test y 29 tests en verde.
 
 ### 4. CI
 
