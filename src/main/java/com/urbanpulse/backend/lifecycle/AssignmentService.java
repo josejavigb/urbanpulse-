@@ -17,7 +17,6 @@ import com.urbanpulse.backend.shared.PageCursor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -102,13 +101,12 @@ public class AssignmentService {
     public CursorPage<AssignmentResponse> history(Long incidentId, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HISTORY_ROLES);
-        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        PageCursor cursor = CursorPages.decode(pageToken);
         incidentService.findById(incidentId);
-        Limit limit = Limit.of(pageSize + 1);
-        List<Assignment> fetched = cursor == null
-                ? assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(incidentId, limit)
-                : assignmentRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
-        return CursorPage.of(fetched, pageSize,
+        return CursorPages.fetch(cursor, pageSize,
+                limit -> assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(incidentId, limit),
+                (after, limit) -> assignmentRepository.findByIncidentIdAfter(incidentId, after.createdAt(), after.id(),
+                        limit),
                 assignment -> new PageCursor(assignment.getStartedAt(), assignment.getId()), AssignmentService::toResponse);
     }
 

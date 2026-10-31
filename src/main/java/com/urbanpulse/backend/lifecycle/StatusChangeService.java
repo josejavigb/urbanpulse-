@@ -14,12 +14,10 @@ import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Cada accion exige su rol al
@@ -175,17 +173,16 @@ public class StatusChangeService {
     public CursorPage<StatusChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HISTORY_ROLES);
-        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        PageCursor cursor = CursorPages.decode(pageToken);
         if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
             incidentService.findForCurrentUser(incidentId);
         } else {
             incidentService.findById(incidentId);
         }
-        Limit limit = Limit.of(pageSize + 1);
-        List<StatusChange> fetched = cursor == null
-                ? statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
-                : statusChangeRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
-        return CursorPage.of(fetched, pageSize,
+        return CursorPages.fetch(cursor, pageSize,
+                limit -> statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
+                (after, limit) -> statusChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(), after.id(),
+                        limit),
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), this::toResponse);
     }
 

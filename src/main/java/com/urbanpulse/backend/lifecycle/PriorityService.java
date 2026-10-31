@@ -12,12 +12,10 @@ import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Prioridad manual de una incidencia (spec lifecycle/004, RF10): fijarla con un motivo y consultar su historial. Las
@@ -72,13 +70,12 @@ public class PriorityService {
     public CursorPage<PriorityChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HISTORY_ROLES);
-        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        PageCursor cursor = CursorPages.decode(pageToken);
         incidentService.findById(incidentId);
-        Limit limit = Limit.of(pageSize + 1);
-        List<PriorityChange> fetched = cursor == null
-                ? priorityChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
-                : priorityChangeRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
-        return CursorPage.of(fetched, pageSize,
+        return CursorPages.fetch(cursor, pageSize,
+                limit -> priorityChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
+                (after, limit) -> priorityChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
+                        after.id(), limit),
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), PriorityService::toResponse);
     }
 
