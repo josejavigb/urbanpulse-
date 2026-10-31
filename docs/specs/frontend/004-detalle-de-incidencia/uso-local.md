@@ -1,6 +1,6 @@
 # Probar el detalle de P5
 
-Base P1 #126 integrada. Backend con perfil dev y JWT_SECRET según docs/deployment.md;
+Base P1 #126 integrada. Backend con perfil dev y JWT_SECRET según docs/development.md;
 PostgreSQL en Docker. En frontend: npm ci && npm run dev.
 
 1. Crear una incidencia mediante el formulario de P2 cuando esté integrado, o por
@@ -31,7 +31,7 @@ Usar priority ?? undefined para una incidencia aún sin prioridad.
 
 ## Evidencia
 
-- 141 pruebas UI completas, 22 ficheros; 35 pruebas nuevas sobre la base de 106.
+- 147 pruebas UI completas, 22 ficheros; 41 pruebas nuevas sobre la base de 106.
 - npm run lint, npm run build y npm run build:urban-context correctos.
 - npm run test:urban-context: 27 pruebas correctas, incluidas en la suite general.
 - Backend sin cambios: 1323 pruebas, 0 fallos/errores/omitidas; BUILD SUCCESS.
@@ -44,4 +44,6 @@ Usar priority ?? undefined para una incidencia aún sin prioridad.
 - Teselas abortadas deliberadamente: valida el fallback, no la descarga real de
   OSM. Datos municipales/teselas reales siguen pendientes; importación desactivada.
 
-Capturas de esta entrega: screenshots/citizen-mobile.png y operator-desktop.png.
+Capturas de preparación (063b590): screenshots/citizen-mobile.png y
+operator-desktop.png. Preceden a la revisión de etiquetas y recarga; las regresiones
+de esa revisión se verifican por separado en IncidentDetailPage.test.tsx.

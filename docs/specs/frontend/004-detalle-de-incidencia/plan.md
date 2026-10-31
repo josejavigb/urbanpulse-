@@ -19,7 +19,7 @@ confirmado por el usuario; decisiones rutinarias delegadas, revisión al final.
 6. npm test, npm run lint, npm run build, npm run build:urban-context; suite backend
    completa según AGENTS; revisar límites de diff y abrir PR contra develop.
 
-## Resultado de los pasos 1–6
+## Resultado inicial de los pasos 1–6 (063b590)
 
 Implementados y verificados en esta rama. Suite frontend: 141 pruebas completas
 (35 nuevas sobre 106 de base), 22 ficheros. Lint sin avisos, build principal y
@@ -62,3 +62,9 @@ cuando su PR esté en develop; no se usa una rama mixta ni se hace merge de PR.
   no revela un rol (el personal también puede crear incidencias).
 - Actualizar con develop, conservar ambas entradas de CHANGELOG, ejecutar suites
   y publicar actualización en la misma PR #138 para una nueva revisión.
+- Base actualizada: develop b1818b3 (#134). Solo conflicto en CHANGELOG, resuelto
+  conservando exactamente sus entradas y la propia. Ningún cambio en código de
+  otros responsables, helpers compartidos ni API.
+- Regresiones antes del arreglo: 3 casos fallidos. Después: 27 pruebas focalizadas
+  correctas y suite general de **147 pruebas**, con 27 del runner aislado también
+  en verde. Lint/builds completos correctos; ver resultado backend de esta base.
