@@ -4,18 +4,18 @@ Maquetas de José para la primera versión: móvil primero, una sola paleta y un
 
 | Imagen | Pantalla | Ruta | Dueño |
 |---|---|---|---|
-| [01-guia-de-estilo.webp](01-guia-de-estilo.webp) | Colores, estados, prioridad, tipografía, componentes y reglas | — | — |
+| [01-guia-de-estilo.png](01-guia-de-estilo.png) | Colores, estados, prioridad, tipografía, componentes y reglas | — | — |
 | [02-entrar.png](02-entrar.png) | Entrar | `/login` | P1 |
 | [03-crear-cuenta.png](03-crear-cuenta.png) | Crear cuenta | `/register` | P1 |
 | [04-mis-incidencias.png](04-mis-incidencias.png) | Mis incidencias | `/incidents` | P2 |
 | [05-nueva-incidencia.png](05-nueva-incidencia.png) | Nueva incidencia | `/incidents/new` | P2 |
-| [06-detalle-ciudadano.webp](06-detalle-ciudadano.webp) | Detalle, visto por el ciudadano | `/incidents/:id` | P5 |
-| [07-detalle-operador.webp](07-detalle-operador.webp) | Detalle, visto por el operador, con el panel de acciones | `/incidents/:id` | P5, y P3 el panel |
+| [06-detalle-ciudadano.png](06-detalle-ciudadano.png) | Detalle, visto por el ciudadano | `/incidents/:id` | P5 |
+| [07-detalle-operador.png](07-detalle-operador.png) | Detalle, visto por el operador, con el panel de acciones | `/incidents/:id` | P5, y P3 el panel |
 | [08-bandeja.png](08-bandeja.png) | Bandeja del personal | `/inbox` | P4 |
 | [09-mapa.png](09-mapa.png) | Mapa de incidencias | `/map` | P4 |
 | [10-avisos.png](10-avisos.png) | Avisos | `/notifications` | P3 |
-| [11-detalle-ciudadano-resuelta.webp](11-detalle-ciudadano-resuelta.webp) | Detalle, visto por el ciudadano, con la incidencia resuelta: "¿Sigue igual?" y reabrir | `/incidents/:id` | P5, que monta `ReopenAction` de P3 |
-| [12-detalle-operador-resuelta.webp](12-detalle-operador-resuelta.webp) | Detalle, visto por el operador, con la incidencia resuelta: cerrar o reabrir | `/incidents/:id` | P5, y P3 el panel |
+| [11-detalle-ciudadano-resuelta.png](11-detalle-ciudadano-resuelta.png) | Detalle, visto por el ciudadano, con la incidencia resuelta: "¿Sigue igual?" y reabrir | `/incidents/:id` | P5, que monta `ReopenAction` de P3 |
+| [12-detalle-operador-resuelta.png](12-detalle-operador-resuelta.png) | Detalle, visto por el operador, con la incidencia resuelta: cerrar o reabrir | `/incidents/:id` | P5, y P3 el panel |
 
 ## Cómo se usa en el código
 

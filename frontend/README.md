@@ -4,7 +4,7 @@ Aplicación web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-
 
 ## Arrancar en local
 
-1. Arranca el backend con el perfil `dev` (`docs/deployment.md`). Los usuarios de ejemplo son `ciudadano@urbanpulse.dev`, `operador@urbanpulse.dev`, `tecnico@urbanpulse.dev` y `admin@urbanpulse.dev`, todos con la contraseña `urbanpulse-dev`.
+1. Arranca el backend con el perfil `dev` (`docs/development.md`). Los usuarios de ejemplo son `ciudadano@urbanpulse.dev`, `operador@urbanpulse.dev`, `tecnico@urbanpulse.dev` y `admin@urbanpulse.dev`, todos con la contraseña `urbanpulse-dev`.
 2. En `frontend/`:
 
    ```bash

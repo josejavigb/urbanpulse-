@@ -19,6 +19,13 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Pantalla de avisos en el cliente web (RF14, spec `frontend/003`): `/notifications` lista los avisos del usuario en el orden de la API, con "Cargar más" por cursor, "Sin leer" con texto además del punto y fecha relativa. Al tocar uno se marca como leído y se va al detalle de su incidencia, aunque marcarlo falle. Estados de carga, vacío ("No tienes avisos") y error por `code`, en una región `aria-live`. Al final, el conmutador "Recibir también por correo" (`GET`/`PUT /api/v1/notification-preferences`), que vuelve a su valor si no se puede guardar. Sin contador de no leídos en la campana (deuda D-F2).
 - Panel de acciones del personal y reabrir en el cliente web (RF09–RF12, spec `frontend/002`): dos componentes en `frontend/src/features/lifecycle/` para el detalle de incidencia, que monta P5. `StaffActionPanel` muestra al `OPERATOR` y al `TECHNICIAN` solo las acciones válidas para el estado (validar, rechazar, pedir información, asignar a un departamento, cambiar la prioridad, empezar, resolver, cerrar y reabrir), con el motivo obligatorio y contador n/2000, y pide confirmación antes de empezar o cerrar. `ReopenAction` deja al ciudadano reabrir una incidencia resuelta con su motivo. Los errores se muestran por el `code` del ProblemDetail. Nuevo helper de test `renderWithSession` componente compartido `ui/SelectField` (desplegable con opción inicial y error enlazado, para otras pantallas) y `messageForError` en `lib/errors.ts` (el texto de cualquier error de la API); maquetas 11 y 12 en la guía visual. Deuda D-F1 (el botón "Resolver" se muestra a todo técnico).
+- Documentación del repositorio para la primera entrega (issue #132):
+  - `README.md` reescrito: qué es UrbanPulse, sus características por RF y sus tecnologías, con el uso de cada una;
+  - `CONTRIBUTING.md`, con las normas del equipo para personas;
+  - `docs/architecture.md`, el resumen de la arquitectura con diagramas;
+  - `docs/development.md`, con el entorno local, los tests y los problemas frecuentes.
+
+  `docs/deployment.md` se centra en construir, configurar y desplegar, e incluye el frontend, los datos abiertos y el CI actual.
 - Base del cliente web (RF01, RF02, spec `frontend/001`): entrar, crear cuenta y perfil, con el token en `sessionStorage` y aviso cuando caduca. También trae:
   - el cliente de la API, con los tipos generados desde `docs/api/openapi.json` en cada `dev`, `build` y `test`, los errores según el `code` del ProblemDetail y la descarga de fotos con el token;
   - la navegación con `react-router`: todas las rutas de la v1 con su dueño y un hueco "En construcción", y la barra inferior según el rol;
