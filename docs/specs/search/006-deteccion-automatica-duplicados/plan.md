@@ -7,6 +7,7 @@ Spec: [spec.md](spec.md)
 ### 1. Verificar la consulta geográfica y temporal en `incidents` (P2)
 - **Ficheros:** `IncidentService.java`, `IncidentRepository.java`, `IncidentProximityCandidate.java`, `IncidentServiceTest.java`, `DuplicateDetectionIntegrationTest.java`.
 - **Trabajo:** cubrir radio, ventana temporal, exclusión de la incidencia nueva y estados comparables, incluidos `CLOSED` y `REJECTED`.
+- **Justificación de arquitectura (P2):** Se modifican `IncidentService` e `IncidentRepository` fuera del módulo `search` para permitir la consulta geoespacial y temporal de incidencias activas necesarias al calcular el score de duplicados. *Requiere revisión explícita de Fernando.*
 - **Verificar:** `.\mvnw.cmd "-Dtest=IncidentServiceTest,DuplicateDetectionIntegrationTest" test`
 - [x] Hecho
 
@@ -17,8 +18,9 @@ Spec: [spec.md](spec.md)
 - [x] Hecho
 
 ### 3. Cerrar tests del detector y del listener
-- **Ficheros:** `DuplicateDetectionService.java`, `IncidentCreatedDuplicateListener.java`, `DuplicateDetectionServiceTest.java`, nuevo `IncidentCreatedDuplicateListenerTest.java`, `DuplicateDetectionIntegrationTest.java` y `IncidentCreatedListenerFailureIntegrationTest.java`.
+- **Ficheros:** `DuplicateDetectionService.java`, `IncidentCreatedDuplicateListener.java`, `DuplicateDetectionServiceTest.java`, nuevo `IncidentCreatedListenerFailureIntegrationTest.java`, `DuplicateDetectionIntegrationTest.java`, `UrbanContextRestartIntegrationTest.java`.
 - **Trabajo:** comprobar ventana y radio solicitados, fórmula del score, evento repetido, delegación del listener y que un fallo asíncrono no revierte el alta de la incidencia. Usar Testcontainers/Awaitility, sin `Thread.sleep`.
+- **Justificación de tests (P5):** Se actualiza `UrbanContextRestartIntegrationTest` para garantizar que los listeners asíncronos y beans de detección de duplicados levantan y se reconectan correctamente tras un reinicio del contexto de Spring.
 - **Verificar:** `.\mvnw.cmd "-Dtest=DuplicateDetectionServiceTest,IncidentCreatedDuplicateListenerTest,DuplicateDetectionIntegrationTest,IncidentCreatedListenerFailureIntegrationTest" test`
 - [x] Hecho
 
@@ -32,4 +34,4 @@ Spec: [spec.md](spec.md)
 - **Ficheros:** `docs/api/openapi.json`, `CHANGELOG.md`, esta spec y este plan.
 - **Trabajo:** regenerar el contrato, registrar el cambio y comprobar cada criterio de aceptación contra sus tests.
 - **Verificar:** `.\mvnw.cmd "-Dtest=OpenApiContractTest" "-DupdateSnapshot=true" test`; después `.\mvnw.cmd -B verify`.
-- [ ] Hecho
+- [x] Hecho

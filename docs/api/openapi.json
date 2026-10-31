@@ -400,18 +400,30 @@
             "format": "date-time",
             "type": "string"
           },
+<<<<<<< HEAD
+=======
+          "decisionReason": {
+            "type": "string"
+          },
+>>>>>>> origin/feature/search-duplicate-candidates
           "duplicateIncidentId": {
             "format": "int64",
             "type": "integer"
           },
           "id": {
+<<<<<<< HEAD
             "format": "int64",
             "type": "integer"
+=======
+            "format": "uuid",
+            "type": "string"
+>>>>>>> origin/feature/search-duplicate-candidates
           },
           "originalIncidentId": {
             "format": "int64",
             "type": "integer"
           },
+<<<<<<< HEAD
           "reviewedAt": {
             "format": "date-time",
             "type": "string"
@@ -421,6 +433,9 @@
             "type": "integer"
           },
           "score": {
+=======
+          "similarityScore": {
+>>>>>>> origin/feature/search-duplicate-candidates
             "format": "double",
             "type": "number"
           },
@@ -435,6 +450,19 @@
         },
         "type": "object"
       },
+<<<<<<< HEAD
+=======
+      "DuplicateDecisionRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+>>>>>>> origin/feature/search-duplicate-candidates
       "GeoPoint": {
         "properties": {
           "latitude": {
@@ -2851,9 +2879,97 @@
         ]
       }
     },
+<<<<<<< HEAD
     "/api/v1/search/duplicates/{incidentId}": {
       "get": {
         "operationId": "listForIncident",
+=======
+    "/api/v1/search/duplicates/{id}:confirm": {
+      "post": {
+        "operationId": "confirmDuplicate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateCandidateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "search-controller"
+        ]
+      }
+    },
+    "/api/v1/search/duplicates/{id}:reject": {
+      "post": {
+        "operationId": "rejectDuplicate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DuplicateDecisionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/DuplicateCandidateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "search-controller"
+        ]
+      }
+    },
+    "/api/v1/search/duplicates/{incidentId}": {
+      "get": {
+        "operationId": "getDuplicates",
+>>>>>>> origin/feature/search-duplicate-candidates
         "parameters": [
           {
             "in": "path",
@@ -2863,6 +2979,7 @@
               "format": "int64",
               "type": "integer"
             }
+<<<<<<< HEAD
           },
           {
             "in": "query",
@@ -2883,6 +3000,8 @@
               "minimum": 1,
               "type": "integer"
             }
+=======
+>>>>>>> origin/feature/search-duplicate-candidates
           }
         ],
         "responses": {
@@ -2890,13 +3009,21 @@
             "content": {
               "*/*": {
                 "schema": {
+<<<<<<< HEAD
                   "$ref": "#/components/schemas/CursorPageDuplicateCandidateResponse"
+=======
+                  "items": {
+                    "$ref": "#/components/schemas/DuplicateCandidateResponse"
+                  },
+                  "type": "array"
+>>>>>>> origin/feature/search-duplicate-candidates
                 }
               }
             },
             "description": "OK"
           }
         },
+<<<<<<< HEAD
         "security": [
           {
             "bearerAuth": [ ]
@@ -2904,6 +3031,10 @@
         ],
         "tags": [
           "incident-duplicate-controller"
+=======
+        "tags": [
+          "search-controller"
+>>>>>>> origin/feature/search-duplicate-candidates
         ]
       }
     },
