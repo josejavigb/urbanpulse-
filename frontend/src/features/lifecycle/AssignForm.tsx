@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ApiError } from '../../api/client'
-import { messageFor } from '../../lib/errors'
+import { messageForError } from '../../lib/errors'
 import type { UserMessage } from '../../lib/errors'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
@@ -26,7 +25,7 @@ export function AssignForm({ title, incidentId, onCancel, onDone }: Props) {
     fetchActiveDepartments()
       .then(list => { if (active) setDepartments(list) })
       .catch((error: unknown) => {
-        if (active) setLoadError(messageFor(error instanceof ApiError ? error.code : 'REQUEST_FAILED'))
+        if (active) setLoadError(messageForError(error))
       })
     return () => { active = false }
   }, [])

@@ -36,7 +36,7 @@ El CI ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test`.
 | `session/` | Sesión: `useSession()` da `user`, `login`, `register` y `logout`. El token va en `sessionStorage` |
 | `app/` | Rutas (`access.ts` y `routes.tsx`), guardas de rol, `Page` (cabecera) y la barra inferior |
 | `ui/` | Componentes y `tokens.css` de la guía visual: `Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge` y `UnderConstruction` |
-| `lib/` | `messageFor(code)`, `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
+| `lib/` | `messageFor(code)` y `messageForError(error)` (el texto de cualquier error de la API, sin repetir la comprobación de `ApiError`), `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
 | `features/<módulo>/` | Las pantallas de cada bloque. `features/lifecycle/`: el panel de acciones del personal y el botón de reabrir del detalle (spec `frontend/002`) |
 | `test/` | Setup de los tests, servidor MSW (`server.ts`), `renderApp` y `renderWithSession` |
 

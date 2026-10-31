@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError } from '../../api/client'
 import type { FieldViolation } from '../../api/client'
-import { messageFor } from '../../lib/errors'
+import { messageForError } from '../../lib/errors'
 import type { UserMessage } from '../../lib/errors'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
@@ -52,13 +52,12 @@ export function ReasonForm({
       await onSubmit(reason.trim())
       onDone()
     } catch (caught) {
-      const code = caught instanceof ApiError ? caught.code : 'REQUEST_FAILED'
       const errors = caught instanceof ApiError ? caught.errors : []
       setReasonError(errors.find(violation => violation.field === 'reason')?.message)
       const others = errors.filter(violation => violation.field !== 'reason')
       // Los que no tienen un campo donde pintarse (field nulo o desconocido) van en el aviso
       const leftover = onFieldErrors ? onFieldErrors(others) : others
-      const message = messageFor(code, messages)
+      const message = messageForError(caught, messages)
       setError(leftover.length ? { ...message, detail: leftover.map(violation => violation.message).join(' ') } : message)
     } finally {
       setSending(false)
