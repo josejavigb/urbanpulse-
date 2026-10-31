@@ -17,7 +17,8 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 
 - `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El equipo decidirá si pasa a `backend/` ahora que existe `frontend/`.
 - `frontend/`: cliente web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-0012). La guía visual, en `docs/frontend/guia-visual/`.
-- `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
+- `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales. Resumen en `docs/architecture.md`.
+- `docs/development.md` (entorno local y tests), `docs/deployment.md` (configuración, despliegue y CI) y `CONTRIBUTING.md` (normas del equipo para personas).
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
 - `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). La verifica `OpenApiContractTest`; cómo regenerarla y resolver conflictos, en `docs/api/README.md`.
 - `.agents/`: contexto bajo demanda y skills para IA. Las humanas y los humanos empiezan por `.agents/README.md`.
@@ -87,9 +88,9 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 
   `GET /api/v1/categories` y `GET /api/v1/departments` los listan sin token. Crearlos, editarlos y darlos de baja (baja lógica) es solo para `ADMIN`. Simula `CatalogService` en tus tests.
 - **Directorio de usuarios (`identity.UserDirectory`, spec `identity/009`):** `emailOf(userId)` da el correo de un usuario (normalizado), o vacío si no existe o el id es `null`. No lee el usuario actual ni exige rol, así que sirve desde un listener. Simúlalo en tus tests con `@MockitoBean`.
-- **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/deployment.md`).
+- **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/development.md`).
 - **Registro de auditoría (RF18, spec `identity/008`):** implantado. Para dejar constancia de un cambio relevante, publica `shared.AuditableAction` en tu servicio, dentro de la transacción y solo si la acción cambia algo; `identity` lo guarda en `audit_logs` (solo se añaden filas) y el `ADMIN` lo consulta en `GET /api/v1/audit-logs`. Guía en la skill `backend-module`.
-- **Correo (ADR-0013, spec `lifecycle/005`):** cada usuario elige si recibe también por correo sus notificaciones (`GET`/`PUT /api/v1/notification-preferences`, desactivado por defecto). Si lo tiene activo, la notificación nace en `PENDING` y `EmailNotificationListener` la envía con `JavaMailSender` después del commit, un solo intento (`SENT` o `FAILED`). En tus tests, simula `JavaMailSender` con `@MockitoBean`; en local, Mailpit (`docs/deployment.md`).
+- **Correo (ADR-0013, spec `lifecycle/005`):** cada usuario elige si recibe también por correo sus notificaciones (`GET`/`PUT /api/v1/notification-preferences`, desactivado por defecto). Si lo tiene activo, la notificación nace en `PENDING` y `EmailNotificationListener` la envía con `JavaMailSender` después del commit, un solo intento (`SENT` o `FAILED`). En tus tests, simula `JavaMailSender` con `@MockitoBean`; en local, Mailpit (`docs/development.md`).
 - **Acciones del sistema (spec `lifecycle/006`):** el cierre automático por plazo guarda `actorId` nulo ("Sistema") en `StatusChange`, `IncidentStatusChanged` y la auditoría; quien consuma esos eventos debe tolerar un actor nulo.
 - **Contrato OpenAPI (ADR-0008, spec `identity/007`):** implantado. `OpenApiContractTest` compara `/v3/api-docs` con `docs/api/openapi.json` y falla si no coinciden. Si tu PR cambia la API, regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y sube el fichero. Todos los endpoints piden el token en el contrato salvo los marcados con `@SecurityRequirements`.
 - Ningún bloque reorganiza código ajeno.
