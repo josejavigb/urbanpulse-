@@ -95,8 +95,9 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
         urbanPulse.api.incidentsModule -> urbanPulse.api.identityModule "Obtiene el usuario actual y las categorías" "Llamada Java"
         urbanPulse.api.lifecycleModule -> urbanPulse.api.incidentsModule "Consulta y cambia el estado de incidencias" "Llamada Java"
-        urbanPulse.api.lifecycleModule -> urbanPulse.api.identityModule "Comprueba técnicos y departamentos" "Llamada Java"
+        urbanPulse.api.lifecycleModule -> urbanPulse.api.identityModule "Obtiene el usuario actual, comprueba departamentos y lee correos" "Llamada Java"
         urbanPulse.api.searchModule -> urbanPulse.api.incidentsModule "Escucha IncidentCreated y lee incidencias" "Evento en proceso"
+        urbanPulse.api.searchModule -> urbanPulse.api.lifecycleModule "Filtra por departamento (solo AssignmentService.incidentIdsAssignedTo, ADR-0014)" "Llamada Java" "Futuro"
         urbanPulse.api.urbanContextModule -> urbanPulse.api.incidentsModule "Escucha IncidentCreated para enriquecerla" "Evento en proceso"
 
         urbanPulse.api.identityModule -> urbanPulse.db "Lee y escribe usuarios, catálogos y auditoría" "JDBC"
