@@ -35,17 +35,17 @@ El CI ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test`.
 | `api/` | `client.ts`: `apiFetch` (JSON con el token), `fetchBlob` (ficheros con el token) y `ApiError` con el `code` del ProblemDetail |
 | `session/` | Sesión: `useSession()` da `user`, `login`, `register` y `logout`. El token va en `sessionStorage` |
 | `app/` | Rutas (`access.ts` y `routes.tsx`), guardas de rol, `Page` (cabecera) y la barra inferior |
-| `ui/` | Componentes y `tokens.css` de la guía visual |
-| `lib/` | `messageFor(code)`, `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
-| `features/<módulo>/` | Las pantallas de cada bloque |
-| `test/` | Setup de los tests, servidor MSW (`server.ts`) y `renderApp` |
+| `ui/` | Componentes y `tokens.css` de la guía visual: `Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge` y `UnderConstruction` |
+| `lib/` | `messageFor(code)` y `messageForError(error)` (el texto de cualquier error de la API, sin repetir la comprobación de `ApiError`), `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
+| `features/<módulo>/` | Las pantallas de cada bloque. `features/lifecycle/`: el panel de acciones del personal y el botón de reabrir del detalle (spec `frontend/002`), y en `notifications/` la pantalla de avisos de `/notifications` (spec `frontend/003`) |
+| `test/` | Setup de los tests, servidor MSW (`server.ts`), `renderApp` y `renderWithSession` |
 
 ## Cómo montar tu pantalla
 
 1. Crea tu pantalla en `src/features/<tu módulo>/`, dentro de `<Page title="…">`. Usa los componentes de `src/ui/` y las variables de `tokens.css`.
 2. En `src/app/routes.tsx`, sustituye el `placeholder(...)` de tu ruta por tu pantalla. Las rutas, sus roles y sus dueños están en `src/app/access.ts`. Si necesitas una ruta nueva, añádela allí y en la tabla "Rutas" de la spec `frontend/001`, desde tu propia spec.
 3. Para llamar a la API, usa `apiFetch<T>(ruta, { method, body })`, con `T` tomado de `components['schemas']` de `src/api/generated/api`. Muestra los errores con `messageFor(error.code, tusTextos)`, nunca con el `message`.
-4. En los tests, `startApiServer()` arranca MSW con login y `users/me`. `renderApp(ruta, rol)` monta la aplicación con la sesión de un rol, y `server.use(...)` añade tus endpoints.
+4. En los tests, `startApiServer()` arranca MSW con login y `users/me`. `renderApp(ruta, rol)` monta la aplicación con la sesión de un rol; `renderWithSession(componente, rol)`, un componente suelto con esa sesión. `server.use(...)` añade tus endpoints.
 5. Antes de abrir el PR, revisa la fila de tu pantalla en "Lo que no encaja con el backend" (`docs/frontend/guia-visual/README.md`).
 
 El mapa de contexto de P5 sigue teniendo sus entradas propias (`urban-context.html` y `urban-context-live.html`), con sus scripts `*:urban-context` y su workflow.

@@ -17,14 +17,22 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+<<<<<<< HEAD
 - Detección automática de candidatos a incidencias duplicadas (RF16, spec `search/006`): tras crear una incidencia, un listener asíncrono busca incidencias abiertas a menos de 100 m y creadas en los últimos 30 días; crea candidatos `PENDING` idempotentes con score de proximidad. `GET /api/v1/search/duplicate-candidates/{incidentId}` permite al operador consultar los candidatos paginados de esa incidencia.
 - Documentación del repositorio para la primera entrega (issue #132):
   - `README.md` reescrito: qué es UrbanPulse, sus características por RF y sus tecnologías, con el uso de cada una;
   - `CONTRIBUTING.md`, con las normas del equipo para personas;
   - `docs/architecture.md`, el resumen de la arquitectura con diagramas;
   - `docs/development.md`, con el entorno local, los tests y los problemas frecuentes.
+=======
+- Detalle de incidencia de P5 (spec `frontend/004`, RF05, RF06, RF13, RF24): datos, historial y comentarios paginados, fotos/vídeos autenticados, contribuciones según permisos y contexto urbano integrado con la sesión común; montaje del panel de P3 y reapertura con confirmaciones conservadas al recargar.
+>>>>>>> origin/develop
 
-  `docs/deployment.md` se centra en construir, configurar y desplegar, e incluye el frontend, los datos abiertos y el CI actual.
+- Datos sintéticos para la demo (spec `identity/010`): `node scripts/demo-data/generate.mjs` llena la aplicación llamando a la API. Con los valores por defecto crea:
+  - 300 ciudadanos;
+  - 2.000 incidencias en todos los estados del ciclo de vida, con fotos, comentarios, prioridades, asignaciones, peticiones de información, reaperturas y un 5 % de casi repetidas.
+
+  Tarda alrededor de un minuto. Se repite igual con la misma semilla, y sus tests se ejecutan en el CI. El perfil `dev` gana 3 operadores y 8 técnicos más. Todas las fechas son las del momento de generarlo (deuda D-I3).
 - Base del cliente web (RF01, RF02, spec `frontend/001`): entrar, crear cuenta y perfil, con el token en `sessionStorage` y aviso cuando caduca. También trae:
   - el cliente de la API, con los tipos generados desde `docs/api/openapi.json` en cada `dev`, `build` y `test`, los errores según el `code` del ProblemDetail y la descarga de fotos con el token;
   - la navegación con `react-router`: todas las rutas de la v1 con su dueño y un hueco "En construcción", y la barra inferior según el rol;
