@@ -22,7 +22,7 @@ RF14 pide notificar por "canales configurables". Hoy solo existe el aviso en la 
 3. **`EmailNotificationListener` solo actúa sobre `PENDING`:** sin correo en `identity` → `FAILED` sin enviar; envío correcto → `SENT`; cualquier excepción del envío → `FAILED`, sin relanzarla (si saliera, la publicación se reenviaría al arrancar y sería un segundo intento).
 4. **Sin SMTP configurado la aplicación arranca:** `JavaMailSender` llega por `ObjectProvider`; sin él, la entrega queda en `FAILED`.
 5. **Logs con el id de la notificación**, nunca la dirección ni el mensaje de la excepción.
-6. **`PUT` como upsert nativo** (`on conflict (user_id) do update`): crea o cambia, idempotente y sin 500 si llegan dos a la vez.
+6. **`PUT` que crea o actualiza la fila en una sola sentencia** (`on conflict (user_id) do update`): es idempotente y no da 500 si llegan dos peticiones a la vez.
 7. **Configuración:** SMTP con `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_USERNAME` y `SPRING_MAIL_PASSWORD` (propiedades estándar de Spring, sin valor vacío en `application.yml`); remitente `URBANPULSE_MAIL_FROM` (`no-reply@urbanpulse.dev`); perfil `dev` con Mailpit en `localhost:1025`. Tiempos de espera del SMTP en `application.yml` (`spring.mail.properties.mail.smtp.connectiontimeout`, `timeout` y `writetimeout`, 5000 ms cada uno), sin crear `spring.mail.host`.
 8. **Tests:** `JavaMailSender` y `UserDirectory` con `@MockitoBean`, sin librerías nuevas. El envío real, con Mailpit en la prueba de humo.
 
@@ -42,7 +42,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
   - `DatabaseMigrationTest`:
     - `notification_preferences` sin FK, solo con columnas obligatorias, `user_id` único y `email_enabled` a `false` por defecto;
     - la `CHECK` de `notifications.email_status` admite los valores de `EmailStatus` y `null`, y rechaza otro.
-  - `lifecycle/domain/NotificationPreferenceRepositoryIntegrationTest`: el upsert crea la fila, la cambia y es idempotente; `findByUserId` vacío sin fila.
+  - `lifecycle/domain/NotificationPreferenceRepositoryIntegrationTest`: la sentencia de crear o actualizar crea la fila, la cambia y es idempotente; `findByUserId` vacío sin fila.
   - `lifecycle/domain/NotificationRepositoryIntegrationTest`: `insertIfAbsent` guarda `email_status` (nulo o `PENDING`); `findByEventKeyAndRecipientId`.
 - **Ficheros:** `db/migration/V202610301700__lifecycle_create_notification_preferences.sql`, `db/migration/V202610301710__lifecycle_add_notification_email_status.sql`, `lifecycle/domain/NotificationPreference.java`, `lifecycle/domain/NotificationPreferenceRepository.java`, `lifecycle/domain/EmailStatus.java`, `lifecycle/domain/Notification.java` y `lifecycle/domain/NotificationRepository.java`.
 - **Verificar:** `./mvnw -Dtest='NotificationTest,DatabaseMigrationTest,NotificationPreferenceRepositoryIntegrationTest,NotificationRepositoryIntegrationTest,BackendApplicationTest' test`
@@ -50,7 +50,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde, salvo `OpenApiCo
 
 ### 2. Preferencia y endpoints (primero el test)
 - **Tests:**
-  - `lifecycle/NotificationPreferenceServiceTest`: sin fila, `false`; con fila, su valor; el `PUT` hace el upsert del usuario actual y devuelve el valor; sin sesión, el 401 de `currentUserId()` sin tocar el repositorio.
+  - `lifecycle/NotificationPreferenceServiceTest`: sin fila, `false`; con fila, su valor; el `PUT` crea o actualiza la fila del usuario actual y devuelve el valor; sin sesión, el 401 de `currentUserId()` sin tocar el repositorio.
   - `lifecycle/web/NotificationPreferenceControllerTest` (`@WebMvcTest`): `GET` 200; `PUT` 200 con el mismo cuerpo; `PUT` con `{}` o `{"emailEnabled": null}` → 422 `VALIDATION_ERROR` sin llamar al servicio; JSON ilegible → 400 `MALFORMED_REQUEST`.
   - `lifecycle/web/NotificationPreferenceControllerAuthenticationTest` (`CurrentUserService` real): `GET` y `PUT` sin token → 401 `UNAUTHENTICATED`, y el `PUT` no guarda nada.
 - **Ficheros:** `lifecycle/NotificationPreferenceService.java`, `lifecycle/NotificationPreferenceResponse.java`, `lifecycle/web/NotificationPreferenceController.java` y `lifecycle/web/NotificationPreferenceRequest.java`.

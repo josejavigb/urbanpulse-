@@ -8,7 +8,7 @@ fecha: 2026-10-29
 
 # 006 · Cierre automático de incidencias resueltas
 
-Issue: #104 · Depende de la spec `lifecycle/001` (ya implementada) y de `lifecycle/003` para el aviso
+Issue: #104 · Depende de la spec `lifecycle/001` (ya implementada), de `lifecycle/002` (#119, por la asignación activa en `StatusChangeService`) y de `lifecycle/003` para el aviso
 
 ## Objetivo
 
@@ -40,7 +40,7 @@ La spec `lifecycle/001` deja el cierre en manos del operador (`:close`). Si el o
 2. **El plazo cuenta desde que la incidencia pasa a `RESOLVED`.** Los comentarios no lo reinician. Si el ciudadano no está conforme, usa `:reopen`.
 3. **N días, con la propiedad `urbanpulse.lifecycle.auto-close-days`, 7 por defecto.** La hora de la tarea, con `urbanpulse.lifecycle.auto-close-cron` (una vez al día, de madrugada, por defecto).
 4. **Cómo se encuentran las candidatas:** con la tabla `status_changes`, que es de `lifecycle`. Una incidencia es candidata si su **último** `StatusChange` lleva a `RESOLVED` y su `createdAt` es anterior a `ahora − N días`. Así no se lee `incidents` ni se toca a P2, y una incidencia reabierta o ya cerrada queda fuera sola, porque su último cambio ya no es `RESOLVED`.
-5. **Cada incidencia se cierra en su propia transacción**, a través de `IncidentService.changeStatus` (que valida la transición, no se duplica). Si responde 409 (por ejemplo, un operador la acaba de cerrar), se ignora y se sigue con las demás. Si una falla por otra causa, se registra en el log con el id de la incidencia y no impide cerrar las siguientes.
+5. **Cada incidencia se cierra en su propia transacción**, a través de `IncidentService.changeStatus` (que valida la transición, no se duplica). Si responde 409 (por ejemplo, un operador la acaba de cerrar), se ignora y se sigue con las demás. Si una falla por otra causa, se registra en el log con el id de la incidencia y no impide cerrar las siguientes. Dentro de esa transacción, con la fila bloqueada, se vuelve a comprobar que el último cambio sigue siendo un `RESOLVED` anterior al corte: si alguien la reabrió y la volvió a resolver mientras corría la tarea, su plazo empieza de nuevo y no se cierra (decisión 10 del plan).
 6. **La tarea no usa `CurrentUserService`:** no hay petición ni token, y `requireAnyRole` daría siempre 401. Hoy `StatusChangeService` no tiene ningún camino sin rol: el método privado `apply` lee `currentUserId()`. Se añade un método interno nuevo, `closeResolvedByDeadline` (package-private: solo lo ve la tarea, en el paquete raíz de `lifecycle`), sin rol y con el actor nulo, que solo llama la tarea, y `apply` pasa a recibir el actor (guía de `backend-module`).
 7. **El planificador es `@Scheduled` de Spring**, sin tecnología nueva. `@EnableScheduling` ya está activo en `develop`, en `urbancontext.config.UrbanContextConfiguration` (P5). `lifecycle` lo declara también en una configuración propia para no depender de P5 (repetirlo no hace daño). Se retirará de aquí si pasa a `shared`.
 8. **El aviso al ciudadano sale solo:** el cierre publica `IncidentStatusChanged` como cualquier otro, y el listener de la spec `lifecycle/003` avisa al ciudadano. Como el actor es `null`, no es el ciudadano y el aviso se crea.
@@ -60,6 +60,7 @@ Cada criterio se convertirá en al menos un test.
 8. Dado el historial de estados de una incidencia cerrada por el sistema, cuando lo consulta el personal o su dueño, entonces el último cambio tiene `actorId` nulo.
 9. Dado que la tarea se ejecuta dos veces seguidas, entonces la incidencia se cierra una sola vez.
 10. Con `urbanpulse.lifecycle.auto-close-days` cambiado, el plazo cambia en consecuencia.
+11. Dado una incidencia candidata que se reabre y se vuelve a resolver mientras se ejecuta la tarea, cuando la tarea intenta cerrarla, entonces no se cierra, porque su último `RESOLVED` ya no es anterior al corte.
 
 ## Contrato (ADR-0008)
 
@@ -92,7 +93,7 @@ Migración nueva `V<yyyyMMddHHmm>__lifecycle_allow_system_actor.sql`: `status_ch
 
 ## Deuda técnica que introduce esta spec
 
-Se registra en `docs/specs/lifecycle/deuda-tecnica.md` cuando se construya.
+Registrada en `docs/specs/lifecycle/deuda-tecnica.md` como D-L15 y D-L16.
 
 | ID | Decisión | Revisar cuando | Se resuelve con |
 |---|---|---|---|

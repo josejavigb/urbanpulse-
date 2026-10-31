@@ -59,7 +59,7 @@ Ya está en `frontend/src/app/access.ts` y en la barra inferior ("Avisos"). Esta
    - error al cargar: aviso por `code` con `messageFor` y "Reintentar";
    - error al cargar más: aviso por `code`, conservando la lista.
 
-   Todo en una región `aria-live` que está siempre en la página. Texto propio: `INVALID_PAGE_TOKEN` → "No se han podido cargar más avisos." Recarga la pantalla.
+   Los textos de estado (cargando y vacío) van en una región `aria-live` que está siempre en la página. Los errores se muestran con un aviso con `role="alert"`, que el lector de pantalla ya anuncia. Texto propio: `INVALID_PAGE_TOKEN` → "No se han podido cargar más avisos.", con el botón "Volver a cargar", que carga la lista otra vez desde el principio.
 5. **Sin contador de no leídos:** la campana no lleva insignia, porque la API no da el recuento (deuda D-F2).
 6. **Conmutador del correo**, mínimo y al final de la pantalla (RF14, ADR-0013):
    - es un interruptor (`role="switch"`) con la etiqueta "Recibir también por correo";
@@ -75,7 +75,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 1. La lista sale en el orden que devuelve la API, con el texto del aviso y `relativeTime(createdAt)`. Leída y no leída se distinguen con texto ("Sin leer") además del punto.
 2. Al tocar un aviso se marca como leído (`:read`) y se navega a `/incidents/{incidentId}`. Si marcar falla, se navega igualmente.
 3. "Cargar más" pide la página siguiente con `nextPageToken` hasta que no haya más.
-4. Estado vacío ("No tienes avisos") y de error por `code` con `messageFor`, en una región `aria-live`.
+4. Estado vacío ("No tienes avisos") en una región `aria-live`, y error por `code` con `messageFor` en un aviso con `role="alert"`. Si el backend rechaza el cursor, se ofrece "Volver a cargar".
 5. Sin contador global de no leídos: la campana de la barra inferior no lleva insignia.
 6. Un conmutador "Recibir también por correo" con `GET`/`PUT /api/v1/notification-preferences` (`emailEnabled`), mínimo y al final de la pantalla. Si el `PUT` falla, el conmutador vuelve a su valor y se muestra el error.
 7. Tests con Vitest + Testing Library + MSW de la lista, la paginación, marcar como leído, el vacío, el error y el conmutador.
