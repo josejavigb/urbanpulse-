@@ -17,6 +17,18 @@ describe('punto de entrada', () => {
     assert.match(io.out.join('\n'), /No responde el backend/)
   })
 
+  it('sin categorías activas, lo dice y termina con 1 sin crear nada', async () => {
+    const io = capture()
+    const calls = []
+    const fetchImpl = async (url, init) => {
+      calls.push(url)
+      return new Response('[]', { status: 200, headers: { 'Content-Type': 'application/json' } })
+    }
+    assert.equal(await main([], { ...io, fetchImpl }), 1)
+    assert.equal(calls.length, 1)
+    assert.match(io.out.join('\n'), /No hay categorías activas/)
+  })
+
   it('--help enseña la ayuda y no llama a la API (criterio 8)', async () => {
     const io = capture()
     const fetchImpl = async () => assert.fail('no debería llamar a la API')

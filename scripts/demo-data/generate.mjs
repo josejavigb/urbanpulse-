@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url'
 import { ArgsError, HELP, readArgs } from './lib/args.mjs'
 import { ApiError, createApi } from './lib/api.mjs'
 import { buildCitizens, buildPlan, DEMO_PASSWORD, FINAL_STATUS_SHARE } from './lib/plan.mjs'
-import { runPlans } from './lib/runner.mjs'
+import { forEachConcurrently, runPlans } from './lib/runner.mjs'
 
 // El personal del perfil dev: el de ejemplo y el de la demo (src/main/resources/db/seed/afterMigrate.sql)
 const DEV_PASSWORD = 'urbanpulse-dev'
@@ -36,16 +36,23 @@ export async function main(argv, { log = console.log, error = console.error, fet
   let categories
   try {
     categories = await api.activeCategories()
-  } catch {
-    error(`No responde el backend en ${args.baseUrl}. Arráncalo con el perfil dev y vuelve a intentarlo.`)
+  } catch (failure) {
+    error(failure instanceof ApiError && failure.code === 'NETWORK_ERROR'
+      ? `No responde el backend en ${args.baseUrl}. Arráncalo con el perfil dev y vuelve a intentarlo.`
+      : `El backend en ${args.baseUrl} no ha devuelto las categorías (${failure.code ?? failure.message}).`)
+    return 1
+  }
+  if (!Array.isArray(categories) || categories.length === 0) {
+    error('No hay categorías activas: sin ellas no se pueden crear incidencias.')
     return 1
   }
 
   let operators
   let technicians
   try {
-    operators = await Promise.all(OPERATORS.map(email => api.login(email, DEV_PASSWORD)))
-    technicians = await Promise.all(TECHNICIANS.map(email => api.login(email, DEV_PASSWORD)))
+    const staff = await Promise.all([...OPERATORS, ...TECHNICIANS].map(email => api.login(email, DEV_PASSWORD)))
+    operators = staff.slice(0, OPERATORS.length)
+    technicians = staff.slice(OPERATORS.length)
   } catch (failure) {
     const code = failure instanceof ApiError ? failure.code : failure.message
     error(`El personal de ejemplo no puede entrar (${code}). ¿Está el backend arrancado con el perfil dev?`)
@@ -56,7 +63,7 @@ export async function main(argv, { log = console.log, error = console.error, fet
   const citizens = buildCitizens(args.citizens, args.seed)
   const citizenTokens = new Array(citizens.length)
   const citizenErrors = {}
-  await inBatches(citizens, args.concurrency, async citizen => {
+  await forEachConcurrently(citizens, args.concurrency, async citizen => {
     let current = 'registrar o entrar'
     try {
       citizenTokens[citizen.index] = await api.registerOrLogin({ ...citizen, password: DEMO_PASSWORD })
@@ -94,13 +101,6 @@ export async function main(argv, { log = console.log, error = console.error, fet
   return Object.keys(summary.errors).length === 0 ? 0 : 1
 }
 
-async function inBatches(items, concurrency, task) {
-  let next = 0
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, async () => {
-    while (next < items.length) await task(items[next++])
-  }))
-}
-
 function printSummary(summary, total, seconds, log) {
   log('')
   log(`Incidencias creadas: ${summary.created} de ${total} (${summary.photos} con foto), en ${Math.round(seconds)} s`)
@@ -118,5 +118,11 @@ function printSummary(summary, total, seconds, log) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  process.exitCode = await main(process.argv.slice(2))
+  try {
+    process.exitCode = await main(process.argv.slice(2))
+  } catch (failure) {
+    // Algo que no se esperaba: se dice en una línea, sin la traza, y termina con 1
+    console.error(`Error inesperado: ${failure.message}`)
+    process.exitCode = 1
+  }
 }

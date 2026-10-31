@@ -5,11 +5,20 @@ import { photoPng } from './png.mjs'
 // pasos de cada una en orden y con el token de su rol. Un error se cuenta con su code y deja de lado el resto de esa
 // incidencia; las demás siguen.
 const PHOTO_COLORS = [[120, 130, 140], [70, 110, 160], [150, 120, 80], [90, 140, 90], [160, 90, 80]]
+// Solo hay 5 fotos distintas: se hacen una vez
+const PHOTOS = PHOTO_COLORS.map(color => photoPng(color))
+
+/** Aplica `task` a cada elemento, con `concurrency` a la vez como mucho. */
+export async function forEachConcurrently(items, concurrency, task) {
+  let next = 0
+  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (next < items.length) await task(items[next++])
+  }))
+}
 
 /** tokens: { CITIZEN: [...], OPERATOR: [...], TECHNICIAN: [...] }, por el índice de cada persona en el plan. */
 export async function runPlans(plans, { api, tokens, concurrency, onProgress = () => {} }) {
   const summary = { created: 0, completed: 0, photos: 0, byStatus: {}, errors: {} }
-  let next = 0
   let done = 0
 
   async function runOne(plan) {
@@ -31,7 +40,7 @@ export async function runPlans(plans, { api, tokens, concurrency, onProgress = (
       summary.created++
       if (plan.photo) {
         current = 'subir la foto'
-        await api.upload(owner, incident.id, photoPng(PHOTO_COLORS[plan.index % PHOTO_COLORS.length]))
+        await api.upload(owner, incident.id, PHOTOS[plan.index % PHOTOS.length])
         summary.photos++
       }
       for (const step of plan.steps) {
@@ -51,14 +60,13 @@ export async function runPlans(plans, { api, tokens, concurrency, onProgress = (
     }
   }
 
-  async function worker() {
-    while (next < plans.length) {
-      const plan = plans[next++]
-      await runOne(plan)
-      onProgress(++done, plans.length)
-    }
+  // Las casi repetidas van después de que existan todas sus originales: así la detección de duplicados de P4 las
+  // encuentra siempre, sin depender de qué petición llega antes
+  const run = async plan => {
+    await runOne(plan)
+    onProgress(++done, plans.length)
   }
-
-  await Promise.all(Array.from({ length: Math.min(concurrency, plans.length) }, worker))
+  await forEachConcurrently(plans.filter(plan => plan.duplicateOf === null), concurrency, run)
+  await forEachConcurrently(plans.filter(plan => plan.duplicateOf !== null), concurrency, run)
   return summary
 }

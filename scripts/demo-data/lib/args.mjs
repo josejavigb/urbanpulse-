@@ -20,6 +20,17 @@ Opciones:
 
 export class ArgsError extends Error {}
 
+// http(s), sin espacios ni consulta ni fragmento: el script le añade /api/v1/...
+function validBaseUrl(value) {
+  if (/\s/.test(value)) return false
+  try {
+    const url = new URL(value)
+    return (url.protocol === 'http:' || url.protocol === 'https:') && url.search === '' && url.hash === ''
+  } catch {
+    return false
+  }
+}
+
 function integer(name, value, min, max) {
   if (!/^-?\d+$/.test(value)) throw new ArgsError(`--${name} tiene que ser un número entero: "${value}"`)
   const number = Number(value)
@@ -48,11 +59,14 @@ export function readArgs(argv) {
     const option = /'(--?[^'\s]+)/.exec(error.message)?.[1] ?? ''
     if (error.code === 'ERR_PARSE_ARGS_UNKNOWN_OPTION') throw new ArgsError(`Parámetro desconocido: ${option}`)
     if (error.code === 'ERR_PARSE_ARGS_INVALID_OPTION_VALUE') throw new ArgsError(`Falta el valor de ${option}`)
+    if (error.code === 'ERR_PARSE_ARGS_UNEXPECTED_POSITIONAL') {
+      throw new ArgsError(`Sobra "${/'([^']*)'/.exec(error.message)?.[1] ?? ''}": cada valor va detrás de su parámetro, por ejemplo --incidents 200`)
+    }
     throw new ArgsError(error.message)
   }
   if (values.help) return { help: true }
   const baseUrl = values['base-url'] ?? DEFAULTS.baseUrl
-  if (!/^https?:\/\/[^\s/]+/.test(baseUrl)) throw new ArgsError(`--base-url tiene que ser una URL http(s): "${baseUrl}"`)
+  if (!validBaseUrl(baseUrl)) throw new ArgsError(`--base-url tiene que ser una URL http(s) sin consulta: "${baseUrl}"`)
   return {
     help: false,
     baseUrl: baseUrl.replace(/\/+$/, ''),

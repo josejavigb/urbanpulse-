@@ -28,6 +28,9 @@ describe('parámetros (criterio 8)', () => {
     [['--incidents', '0'], 'menos de 1'],
     [['--concurrency', '100'], 'más de 64'],
     [['--base-url', 'localhost:8080'], 'URL sin http'],
+    [['--base-url', 'http://localhost:8080 x'], 'URL con espacios'],
+    [['--base-url', 'http://host/api?x=1'], 'URL con consulta'],
+    [['200'], 'valor sin su parámetro'],
   ]) {
     it(`rechaza: ${why}`, () => assert.throws(() => readArgs(args), ArgsError))
   }

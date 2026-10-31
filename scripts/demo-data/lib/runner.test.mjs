@@ -60,6 +60,14 @@ describe('ejecución de los planes (criterio 3)', () => {
     assert.deepEqual(summary.byStatus, { REPORTED: 1 })
   })
 
+  it('las casi repetidas se crean después de todas las originales (criterio 5)', async () => {
+    const api = fakeApi()
+    const plans = [plan(0), plan(1, { duplicateOf: 0, title: 'duplicada' }), plan(2), plan(3)]
+    await runPlans(plans, { api, tokens, concurrency: 4 })
+    const created = api.calls.filter(call => call.path === '/api/v1/incidents').map(call => call.body.title)
+    assert.equal(created.at(-1), 'duplicada')
+  })
+
   it('nunca trabaja más incidencias a la vez que la concurrencia pedida', async () => {
     const api = fakeApi()
     await runPlans(Array.from({ length: 20 }, (_, i) => plan(i)), { api, tokens, concurrency: 3 })

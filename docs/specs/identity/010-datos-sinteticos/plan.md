@@ -142,12 +142,12 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
 - Preparar el texto del PR con `Closes #135`, el resumen de la ejecución real y unas notas breves para el equipo: cómo generar los datos el martes.
 
   Ignacio lo revisa y lo abre desde la web.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `node --test 'scripts/demo-data/**/*.test.mjs'` y `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test o su evidencia:
+- [x] `node --test 'scripts/demo-data/**/*.test.mjs'`: `tests 38, pass 38, fail 0`. `./mvnw -B verify`: `Tests run: 1334, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS` (2026-10-31). Ejecución final sobre una base de datos nueva: 2.000 de 2.000 incidencias en 58 s, sin errores y con 0 eventos pendientes
+- [x] Cada criterio de aceptación tiene su test o su evidencia (comprobado por `spec-verifier`):
   - Criterios 1 y 6 → la ejecución real del paso 5
   - Criterio 2 → `plan.test.mjs`
   - Criterio 3 → `plan.test.mjs` y `runner.test.mjs`, más 0 errores en la ejecución real
@@ -157,8 +157,8 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
   - Criterio 8 → `args.test.mjs`
   - Criterio 9 → `generate.test.mjs`
   - Criterio 10 → CI
-- [ ] `docs/api/openapi.json`: no cambia.
-- [ ] `workspace.dsl` y ADR: no cambian.
+- [x] `docs/api/openapi.json`: no cambia.
+- [x] `workspace.dsl` y ADR: no cambian.
 
 ## ¿Qué haría fallar esto?
 
@@ -173,3 +173,20 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
 - **Ejecutarlo dos veces duplica las incidencias.** Para empezar de cero: `docker compose down -v`.
 - **Cambios durante el build:** `node --test` en Node 22 no acepta una carpeta, solo patrones. El comando es `node --test 'scripts/demo-data/**/*.test.mjs'`, y así queda en la spec y el plan.
 - **Los mensajes de `parseArgs` vienen en inglés:** el parámetro desconocido y el valor que falta se dicen en español (test nuevo en `args.test.mjs`).
+- **Tras `spec-verifier`:**
+  - test de los textos (`texts.test.mjs`): cada una de las 8 categorías reales tiene su tema, y la casi repetida se parece a su original;
+  - los errores al registrar ciudadanos se informan con su paso y su `code`;
+  - la cabecera del seed menciona al personal de la demo;
+  - la tabla de usuarios de `dev` y el apartado de `docs/development.md` van en la PR del issue #132, que reorganiza esos documentos.
+- **Tras `/code-review`:**
+  - las casi repetidas se crean después de todas las originales, para que P4 las detecte siempre;
+  - un error inesperado o una lista de categorías vacía termina con un mensaje y código 1, sin traza;
+  - `--base-url` se valida con `URL` (sin espacios, consulta ni fragmento);
+  - un valor suelto sin su parámetro tiene su mensaje en español;
+  - un solo pool de concurrencia (`forEachConcurrently`);
+  - las 5 fotos se generan una vez;
+  - las casi repetidas eligen su original en O(1);
+  - el personal entra en paralelo.
+- **Se deja como está, del `/code-review`:**
+  - **Reintentar ante `409 INCIDENT_LOCKED`:** cada incidencia ejecuta sus pasos en orden y nadie más la toca mientras tanto (el cierre automático corre a las 03:00), así que no hay bloqueo con el que chocar. En las ejecuciones reales salieron 0 errores. Si alguna vez aparece, el resumen lo dice con su `code`.
+  - **El filtro `active !== false` de las categorías:** el endpoint ya devuelve solo las activas, y el filtro solo protege si eso cambia.

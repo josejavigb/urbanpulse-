@@ -54,10 +54,11 @@ export function buildPlan({ incidents, citizens, seed, categories, operators, te
   const statuses = random.shuffle(
     Object.entries(finalStatusQuotas(incidents)).flatMap(([status, count]) => Array(count).fill(status)))
   const plans = []
+  const originals = []
   for (let index = 0; index < incidents; index++) {
     // Unos pocos ciudadanos comunican muchas incidencias, y la mayoría, pocas
     const owner = Math.min(citizens - 1, Math.floor(citizens * random.next() ** 1.7))
-    const original = plans.length > 0 && random.chance(DUPLICATE_SHARE) ? random.pick(plans.filter(p => p.duplicateOf === null)) : null
+    const original = originals.length > 0 && random.chance(DUPLICATE_SHARE) ? random.pick(originals) : null
     const category = original ? categories.find(c => c.id === original.categoryId) : random.pick(categories)
     const text = incidentText(random, category.name)
     const place = original ? nearbyPlace(random, original) : randomPlace(random)
@@ -76,6 +77,7 @@ export function buildPlan({ incidents, citizens, seed, categories, operators, te
       steps: steps(random, statuses[index], owner, random.int(0, operators - 1), random.int(0, technicians - 1),
         category.departmentId),
     })
+    if (!original) originals.push(plans[index])
   }
   return plans
 }
