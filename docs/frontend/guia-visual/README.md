@@ -14,6 +14,8 @@ Maquetas de José para la primera versión: móvil primero, una sola paleta y un
 | [08-bandeja.png](08-bandeja.png) | Bandeja del personal | `/inbox` | P4 |
 | [09-mapa.png](09-mapa.png) | Mapa de incidencias | `/map` | P4 |
 | [10-avisos.png](10-avisos.png) | Avisos | `/notifications` | P3 |
+| [11-detalle-ciudadano-resuelta.webp](11-detalle-ciudadano-resuelta.webp) | Detalle, visto por el ciudadano, con la incidencia resuelta: "¿Sigue igual?" y reabrir | `/incidents/:id` | P5, que monta `ReopenAction` de P3 |
+| [12-detalle-operador-resuelta.webp](12-detalle-operador-resuelta.webp) | Detalle, visto por el operador, con la incidencia resuelta: cerrar o reabrir | `/incidents/:id` | P5, y P3 el panel |
 
 ## Cómo se usa en el código
 
@@ -58,10 +60,12 @@ Los colores de cada estado y prioridad no vienen como variables en la guía: `to
 
 José corrigió las maquetas tras la primera revisión. Ya no muestran:
 - la dirección: no hay geocodificador en la v1;
-- los filtros ni el botón "Reabrir" de mis incidencias;
+- los filtros ni el botón "Reabrir" de mis incidencias (reabrir vive en el detalle: ver la nota de abajo);
 - el botón flotante "Nueva incidencia";
 - el recuento "sin leer";
 - el rol de quien hizo un cambio: ahora "Tú" o "Personal".
+
+**Reabrir** vive en el detalle de la incidencia, no en *mis incidencias*: lo construye P3 (`ReopenAction` para el ciudadano en `RESOLVED`, y la acción "Reabrir" del panel para el operador; spec `frontend/002`). El motivo es obligatorio, y el ciudadano solo puede reabrir las suyas.
 
 Quedan estas cosas que el código tiene que tener en cuenta. Revisa la fila de tu pantalla antes de empezar.
 
