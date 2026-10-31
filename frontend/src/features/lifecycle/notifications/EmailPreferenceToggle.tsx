@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { ApiError } from '../../../api/client'
 import { messageFor } from '../../../lib/errors'
 import type { UserMessage } from '../../../lib/errors'
@@ -20,6 +20,7 @@ export function EmailPreferenceToggle() {
   const [loadError, setLoadError] = useState<UserMessage | null>(null)
   const [error, setError] = useState<UserMessage | null>(null)
   const [sending, setSending] = useState(false)
+  const errorId = useId()
 
   useEffect(() => {
     let active = true
@@ -54,15 +55,15 @@ export function EmailPreferenceToggle() {
             role="switch"
             checked={enabled ?? false}
             disabled={enabled === null || sending}
+            aria-describedby={error ? errorId : undefined}
             onChange={event => change(event.target.checked)}
           />
           <span>Recibir también por correo</span>
         </label>
       )}
-      <p className="up-notices__hint">Cada aviso nuevo te llegará también a tu correo.</p>
       <div aria-live="polite">
         {loadError ? <Alert message={loadError} /> : null}
-        {error ? <Alert message={error} /> : null}
+        {error ? <div id={errorId}><Alert message={error} /></div> : null}
       </div>
     </Card>
   )

@@ -103,7 +103,11 @@ export function NotificationList() {
           ))}
         </ul>
       ) : null}
-      {nextPageToken ? <Button variant="secondary" block loading={loadingMore} onClick={loadMore}>Cargar más</Button> : null}
+      {nextPageToken ? (
+        <Button variant="secondary" block disabled={loadingMore} aria-busy={loadingMore || undefined} onClick={loadMore}>
+          {loadingMore ? 'Cargando…' : 'Cargar más'}
+        </Button>
+      ) : null}
     </section>
   )
 }

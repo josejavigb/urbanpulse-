@@ -69,6 +69,15 @@ describe('NotificationList (spec frontend/003)', () => {
     expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
   })
 
+  it('mientras carga dice "Cargando avisos…"', async () => {
+    notificationsRespond({ '': { items: FIRST_PAGE, nextPageToken: null } })
+    renderList()
+
+    expect(screen.getByText('Cargando avisos…')).toBeInTheDocument()
+    expect(await screen.findByText(FIRST_PAGE[0].message)).toBeInTheDocument()
+    expect(screen.queryByText('Cargando avisos…')).not.toBeInTheDocument()
+  })
+
   it('sin avisos dice "No tienes avisos" (criterio 4)', async () => {
     notificationsRespond({ '': { items: [], nextPageToken: null } })
     renderList()

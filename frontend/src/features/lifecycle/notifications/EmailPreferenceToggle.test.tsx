@@ -48,6 +48,25 @@ describe('EmailPreferenceToggle (spec frontend/003, criterio 6)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('mientras se guarda queda deshabilitado', async () => {
+    let answer: () => void = () => undefined
+    server.use(
+      http.get('*/api/v1/notification-preferences', () => HttpResponse.json({ emailEnabled: false })),
+      http.put('*/api/v1/notification-preferences', () => new Promise<Response>(resolve => {
+        answer = () => resolve(HttpResponse.json({ emailEnabled: true }))
+      })),
+    )
+    render(<EmailPreferenceToggle />)
+    await waitFor(() => expect(toggle()).toBeEnabled())
+
+    await userEvent.setup().click(toggle())
+
+    await waitFor(() => expect(toggle()).toBeDisabled())
+    answer()
+    await waitFor(() => expect(toggle()).toBeEnabled())
+    expect(toggle()).toBeChecked()
+  })
+
   it.each([
     [500, 'INTERNAL_ERROR', 'Ha fallado algo en el servidor.'],
     [422, 'VALIDATION_ERROR', 'Revisa los campos marcados.'],
@@ -61,6 +80,7 @@ describe('EmailPreferenceToggle (spec frontend/003, criterio 6)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
     expect(toggle()).not.toBeChecked()
     expect(toggle()).toBeEnabled()
+    expect(toggle()).toHaveAccessibleDescription(expect.stringContaining(text))
   })
 
   it('si no se puede leer la preferencia, muestra el error y no ofrece el interruptor', async () => {

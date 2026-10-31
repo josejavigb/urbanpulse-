@@ -7,7 +7,7 @@
 .up-notice__row {
   display: flex; gap: 12px; align-items: flex-start;
   min-height: var(--up-tap); padding: 16px;
-  color: inherit; text-decoration: none;
+  color: inherit; font-weight: 400; text-decoration: none;
 }
 .up-notice__dot {
   flex: none; width: 12px; height: 12px; margin-top: 6px; border-radius: 50%;
