@@ -1,0 +1,15 @@
+/* Panel de acciones del personal y reabrir (spec frontend/002, maquetas 07, 11 y 12). Solo variables --up-*. */
+.up-lifecycle { display: grid; gap: 12px; border: 2px solid var(--up-primary); }
+.up-lifecycle__header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.up-lifecycle__title { margin: 0; font-size: 20px; font-weight: 700; }
+.up-lifecycle__role {
+  padding: 4px 10px; border-radius: 8px;
+  background: var(--up-primary-tint); color: var(--up-primary-dark);
+  font-weight: 600; font-size: 14px;
+}
+.up-lifecycle__hint { margin: 0; color: var(--up-muted); }
+.up-lifecycle__actions { display: grid; gap: 12px; }
+.up-lifecycle__form { display: grid; gap: 12px; padding-top: 16px; border-top: 1px solid var(--up-border); }
+.up-lifecycle__form-title { margin: 0; font-size: 18px; font-weight: 700; }
+.up-lifecycle__buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.up-lifecycle__current { display: flex; align-items: center; gap: 8px; color: var(--up-muted); }
