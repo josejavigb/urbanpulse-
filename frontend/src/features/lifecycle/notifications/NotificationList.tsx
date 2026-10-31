@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { relativeTime } from '../../../lib/format'
 import { messageFor } from '../../../lib/errors'
@@ -6,17 +7,23 @@ import type { UserMessage } from '../../../lib/errors'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { notificationMessages } from './notificationMessages'
-import { fetchNotifications } from './notificationsApi'
+import { fetchNotifications, markNotificationRead } from './notificationsApi'
 import type { Notification } from './notificationsApi'
 import './notifications.css'
+
+// Abrir un aviso lo marca como leído sin esperar: si :read falla, se navega igual (decisión 1). Es idempotente, y al
+// volver a la pantalla la lista se pide de nuevo
+function markRead(id?: number) {
+  if (id !== undefined) markNotificationRead(id).catch(() => undefined)
+}
 
 function messageOf(error: unknown): UserMessage {
   return messageFor(error instanceof ApiError ? error.code : 'REQUEST_FAILED', notificationMessages)
 }
 
 /**
- * Mis avisos, en el orden de la API, con "Cargar más" mientras haya cursor (spec frontend/003, criterios 1, 3 y 4).
- * Sin leer y leído se distinguen con texto, no solo con el punto.
+ * Mis avisos, en el orden de la API, con "Cargar más" mientras haya cursor (spec frontend/003, criterios 1 a 4). Sin
+ * leer y leído se distinguen con texto, no solo con el punto. Cada aviso lleva al detalle de su incidencia.
  */
 export function NotificationList() {
   const [items, setItems] = useState<Notification[]>([])
@@ -78,7 +85,11 @@ export function NotificationList() {
         <ul className="up-notices__list">
           {items.map((notification, index) => (
             <li key={notification.id ?? index} className={notification.read ? 'up-notice' : 'up-notice up-notice--unread'}>
-              <div className="up-notice__row">
+              <Link
+                className="up-notice__row"
+                to={`/incidents/${notification.incidentId}`}
+                onClick={() => markRead(notification.id)}
+              >
                 <span className="up-notice__dot" aria-hidden="true" />
                 <span className="up-notice__body">
                   <span className="up-notice__message">{notification.message}</span>
@@ -87,7 +98,7 @@ export function NotificationList() {
                     {notification.createdAt ? relativeTime(notification.createdAt) : null}
                   </span>
                 </span>
-              </div>
+              </Link>
             </li>
           ))}
         </ul>

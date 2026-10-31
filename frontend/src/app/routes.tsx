@@ -2,6 +2,7 @@ import type { RouteObject } from 'react-router'
 import { LoginPage } from '../features/identity/LoginPage'
 import { ProfilePage } from '../features/identity/ProfilePage'
 import { RegisterPage } from '../features/identity/RegisterPage'
+import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
 import { UnderConstruction } from '../ui/UnderConstruction'
 import { protectedRoutes } from './access'
 import { AnonymousOnly, GoHome, RequireRole, RequireSession } from './guards'
@@ -19,7 +20,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/incidents/:id': placeholder('Detalle de la incidencia'), // P5, y P3 el panel de acciones
   '/inbox': placeholder('Bandeja'), // P4
   '/map': placeholder('Mapa'), // P4
-  '/notifications': placeholder('Avisos'), // P3
+  '/notifications': <NotificationsPage />, // P3
   '/profile': <ProfilePage />, // P1
 }
 
