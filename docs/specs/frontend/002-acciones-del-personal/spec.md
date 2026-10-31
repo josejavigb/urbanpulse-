@@ -118,7 +118,8 @@ Ninguno.
 - **P5 (detalle, @juanjosolerg):** monta `StaffActionPanel` y `ReopenAction` según "Contrato con el detalle".
 - **Base del frontend (P1):**
   - se añade `frontend/src/test/renderWithSession.tsx`, para probar un componente suelto con la sesión de un rol;
-  - se añade `frontend/src/ui/SelectField.tsx`, el desplegable con etiqueta, opción inicial y error enlazado que usan "Asignar" y "Cambiar prioridad". Lo pidió Nacho en la revisión de la #131, para que otros bloques (la categoría de la nueva incidencia, de P2) lo reutilicen.
+  - se añade `frontend/src/ui/SelectField.tsx`, el desplegable con etiqueta, opción inicial y error enlazado que usan "Asignar" y "Cambiar prioridad". Lo pidió Nacho en la revisión de la #131, para que otros bloques (la categoría de la nueva incidencia, de P2) lo reutilicen;
+  - se añade `messageForError(error, textosPropios)` a `frontend/src/lib/errors.ts`: el texto de cualquier error de una llamada a la API (el de su `code` si es un `ApiError`, el genérico si no). También a petición de Nacho en la revisión: lo usan los formularios del panel, y `LoginPage` y `RegisterPage` pasarán a usarlo en su siguiente PR.
 
   No cambia nada de lo que ya había.
 - **Backend:** ninguno.

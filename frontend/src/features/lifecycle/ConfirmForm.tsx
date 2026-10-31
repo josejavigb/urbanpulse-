@@ -1,6 +1,5 @@
 import { useState } from 'react'
-import { ApiError } from '../../api/client'
-import { messageFor } from '../../lib/errors'
+import { messageForError } from '../../lib/errors'
 import type { UserMessage } from '../../lib/errors'
 import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
@@ -23,7 +22,7 @@ export function ConfirmForm({ title, onConfirm, onCancel, onDone }: Props) {
       await onConfirm()
       onDone()
     } catch (caught) {
-      setError(messageFor(caught instanceof ApiError ? caught.code : 'REQUEST_FAILED', lifecycleMessages))
+      setError(messageForError(caught, lifecycleMessages))
     } finally {
       setSending(false)
     }
