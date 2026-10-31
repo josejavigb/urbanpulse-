@@ -130,7 +130,7 @@ Estructura nueva en `frontend/src/` (resuelve el `[PENDIENTE]` de la skill `fron
 
 - Ficheros:
   - `docs/frontend/guia-visual/`:
-    - las 10 imágenes, con nombres que dicen la pantalla (`01-guia-de-estilo.webp`, `02-entrar.png`…);
+    - las 10 imágenes, con nombres que dicen la pantalla (`01-guia-de-estilo.png`, `02-entrar.png`…);
     - `README.md` con la regla de usar `tokens.css` y los componentes de `src/ui/`;
     - las notas de lo que no encaja con el backend:
       - la dirección;
