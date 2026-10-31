@@ -1,6 +1,6 @@
-import { apiFetch, ApiError } from '../../../api/client'
+import { apiFetch } from '../../../api/client'
 import type { components } from '../../../api/generated/api'
-import { messageFor } from '../../../lib/errors'
+import { messageForError } from '../../../lib/errors'
 
 // La prioridad es nula hasta que el operador la fija (spec lifecycle/004).
 export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority'>>
@@ -12,7 +12,7 @@ export type Category = components['schemas']['CategoryResponse']
 export type CursorResult<T> = Omit<components['schemas']['CursorPageCommentResponse'], 'items'> & { items?: T[] }
 
 export function errorMessage(error: unknown) {
-  return messageFor(error instanceof ApiError ? error.code : 'REQUEST_FAILED', {
+  return messageForError(error, {
     INCIDENT_NOT_FOUND: { title: 'No se ha encontrado la incidencia.', detail: 'Puede que no exista o que no puedas verla.' },
     ATTACHMENT_NOT_FOUND: { title: 'No se ha encontrado el archivo.' },
     INCIDENT_NOT_ACCEPTING_COMMENTS: { title: 'Esta incidencia ya no admite comentarios.', detail: 'Actualiza para ver su estado.' },

@@ -63,12 +63,11 @@ La adaptación de los componentes urbancontext es propia de P5.
 
 ## Integración con P3
 
-[CONFIRMADO] #131 aporta StaffActionPanel y ReopenAction con onChanged.
-No está integrada en la base de esta rama: el detalle expone su contenido y
-recarga para montar esos componentes cuando lleguen a develop. No se copian
-ni simulan acciones en producción. Esta primera entrega no afirma cerrar esa
-integración. Un éxito de P3 deberá recargar incidencia e historial y conservar
-la confirmación de reapertura (contrato de #131).
+[CONFIRMADO] #131 está integrada en develop 586f8eb. IncidentActions, propio de P5,
+monta StaffActionPanel para OPERATOR/TECHNICIAN y ReopenAction para el ciudadano
+dueño en RESOLVED. Sus acciones, permisos y peticiones siguen en P3; no se copian
+ni modifican. onChanged recarga incidencia e historial. Tras una reapertura propia,
+ReopenAction permanece montado con su confirmación hasta salir del detalle.
 La recarga mantiene montados el contenido y renderActions; solo historial,
 comentarios y adjuntos cambian de key. Un fallo temporal conserva el último
 detalle; una denegación 401/403/404 lo retira. Cambiar id/usuario remonta el detalle.

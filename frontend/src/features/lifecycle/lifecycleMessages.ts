@@ -1,0 +1,19 @@
+import type { UserMessage } from '../../lib/errors'
+
+/**
+ * Textos de los code de error de las acciones del ciclo de vida (spec frontend/002, decisión 4). Los comunes
+ * (INVALID_STATUS_TRANSITION, INCIDENT_LOCKED, FORBIDDEN, VALIDATION_ERROR…) ya están en messageFor.
+ */
+export const lifecycleMessages: Record<string, UserMessage> = {
+  ASSIGNMENT_CONFLICT: { title: 'No se ha podido asignar.', detail: 'Otra persona la está asignando a la vez. Recarga y vuelve a intentarlo.' },
+  PRIORITY_UNCHANGED: { title: 'La incidencia ya tiene esa prioridad.' },
+  INCIDENT_NOT_ACCEPTING_PRIORITY: { title: 'Esta incidencia ya no admite cambios de prioridad.', detail: 'Está rechazada o cerrada.' },
+  INVALID_DEPARTMENT: { title: 'Ese departamento ya no está disponible.', detail: 'Elige otro de la lista.' },
+  INCIDENT_NOT_FOUND: { title: 'No encontramos la incidencia.', detail: 'Puede que no exista o que no sea tuya.' },
+}
+
+/** Al resolver, el 403 es casi siempre que la empezó otro técnico (decisión 1, deuda D-F1). */
+export const resolveMessages: Record<string, UserMessage> = {
+  ...lifecycleMessages,
+  FORBIDDEN: { title: 'Solo el técnico que la empezó puede resolverla.' },
+}

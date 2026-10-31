@@ -19,19 +19,17 @@ PostgreSQL en Docker. En frontend: npm ci && npm run dev.
 6. Probar errores/reintentos, cursores, cambio de incidencia y cierre de sesión.
    Fotos descargadas con fetchBlob; nunca se pone el JWT en la URL.
 
-## P3: siguiente integración, sin copiar componentes
+## Acciones de P3 integradas
 
-#131 aporta StaffActionPanel y ReopenAction. Mientras no esté en develop no se
-importa su rama ni se muestran botones simulados de gestión. IncidentDetailPage
-admite renderActions(incident, reload); reload vuelve a pedir la incidencia y
-remonta historial, comentarios y adjuntos, conservando montado el panel de acciones.
-Al montar P3, no retirar inmediatamente ReopenAction al salir de RESOLVED, o mantener
-un aviso propio: su confirmación debe seguir visible, tal como advierte #131.
-Usar priority ?? undefined para una incidencia aún sin prioridad.
+#131 ya está en develop. IncidentActions monta StaffActionPanel para operador/técnico
+y ReopenAction para el ciudadano dueño en RESOLVED. Un éxito vuelve a cargar la
+incidencia, historial, comentarios y archivos sin desmontar el panel. Tras reabrir,
+el ciudadano conserva la confirmación hasta salir del detalle. ADMIN no tiene acciones.
+Se pasa priority ?? undefined a P3 cuando todavía no está asignada.
 
 ## Evidencia
 
-- 147 pruebas UI completas, 22 ficheros; 41 pruebas nuevas sobre la base de 106.
+- 247 pruebas UI completas, 28 ficheros; 46 propias nuevas sobre las 201 de la base P3.
 - npm run lint, npm run build y npm run build:urban-context correctos.
 - npm run test:urban-context: 27 pruebas correctas, incluidas en la suite general.
 - Backend sin cambios: 1323 pruebas, 0 fallos/errores/omitidas; BUILD SUCCESS.
@@ -39,11 +37,15 @@ Usar priority ?? undefined para una incidencia aún sin prioridad.
 - Chromium contra JAR y PostgreSQL desechable: login real P1, alta y consulta P2,
   historial real P3, comentario/subida de PNG y selección contextual P5 auditada;
   recarga conserva datos. Capturas 360/1440, sin errores JS ni overflow.
+- Integración P3/P5 real: operador valida y asigna, técnico empieza/resuelve y
+  ciudadano reabre; estado e historial se actualizan y la confirmación sobrevive
+  a otra recarga. Técnico también comprobado a 390 px.
 - Fotos decodificadas (naturalWidth > 0), object URLs; no mocks de la API en esa
   comprobación de navegador. Fixtures explícitamente sintéticas en BD de pruebas.
 - Teselas abortadas deliberadamente: valida el fallback, no la descarga real de
   OSM. Datos municipales/teselas reales siguen pendientes; importación desactivada.
 
-Capturas de preparación (063b590): screenshots/citizen-mobile.png y
-operator-desktop.png. Preceden a la revisión de etiquetas y recarga; las regresiones
-de esa revisión se verifican por separado en IncidentDetailPage.test.tsx.
+Capturas actualizadas tras integrar #131: screenshots/citizen-mobile.png y
+operator-desktop.png. Incluyen la confirmación de reapertura y el panel de acciones
+real. Las regresiones se verifican además en IncidentDetailPage.test.tsx e
+IncidentActions.test.tsx.

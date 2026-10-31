@@ -15,11 +15,15 @@ import { IncidentAttachments } from './IncidentAttachments'
 import { IncidentComments } from './IncidentComments'
 import { IncidentHistory } from './IncidentHistory'
 import { IncidentLocation } from './IncidentLocation'
+import { IncidentActions } from './IncidentActions'
 import './incident-detail.css'
 
-/** Punto de montaje para los componentes de P3 cuando #131 llegue a develop. */
+/** Contrato de montaje; por defecto usa los componentes de P3 integrados en #131. */
 export type DetailActions = (incident: Incident, reload: () => void) => ReactNode
-export function IncidentDetailPage({ renderActions }: { renderActions?: DetailActions }) {
+function lifecycleActions(incident: Incident, reload: () => void) {
+  return <IncidentActions incident={incident} onChanged={reload} />
+}
+export function IncidentDetailPage({ renderActions = lifecycleActions }: { renderActions?: DetailActions }) {
   const { id } = useParams()
   const { user } = useSession()
   const numericId = Number(id)

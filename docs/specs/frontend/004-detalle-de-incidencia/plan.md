@@ -1,6 +1,7 @@
 # Plan · 004 · Detalle de incidencia
 
-Issue #137. Rama feature/frontend-incident-detail desde develop 2859cdd.
+Issue #137. Rama feature/frontend-incident-detail desde develop 2859cdd,
+actualizada contra 586f8eb con #131 integrada.
 La base P1 #126 está integrada. Spec y plan corresponden al encargo frontend
 confirmado por el usuario; decisiones rutinarias delegadas, revisión al final.
 
@@ -15,7 +16,7 @@ confirmado por el usuario; decisiones rutinarias delegadas, revisión al final.
    aislada existente. Ubicación Leaflet para otros roles sin llamar a RF24.
    Tests de operador/otros roles, pending, error/conflicto y cambio de sesión.
 5. Sustituir solo la ruta asignada a P5, estilos propios con tokens comunes.
-   Verificar móvil/escritorio; documentar montaje del panel P3 pendiente de #131.
+   Verificar móvil/escritorio; montar componentes P3 desde #131 integrada.
 6. npm test, npm run lint, npm run build, npm run build:urban-context; suite backend
    completa según AGENTS; revisar límites de diff y abrir PR contra develop.
 
@@ -42,15 +43,13 @@ El test falló antes del arreglo y pasa con el texto "Sin prioridad asignada",
 sin tocar PriorityBadge compartido. Solo se adaptó el caso de detalle del test
 de navegación, que aún esperaba el antiguo placeholder. No se desactivó ningún test.
 
-P3 #131 sigue pendiente de develop: punto renderActions preparado; no se afirma
-que su montaje esté completo ni se copian componentes. La PR usa Refs #137 para
-mantener abierta la integración final bajo la misma Issue del reparto.
+Ese primer corte dejó pendiente #131. Su integración vigente se documenta abajo.
 
 No se modifican app/access.ts, sesión, API base, UI común, código backend ni
 tipos generados. Solo la línea/import del detalle en routes.tsx y el caso de su
 ruta en navigation.test.tsx (antes esperaba el placeholder), changelog propio,
-componentes del detalle y urbancontext propios, y esta spec/plan. P3 se integra
-cuando su PR esté en develop; no se usa una rama mixta ni se hace merge de PR.
+componentes del detalle y urbancontext propios, y esta spec/plan. P3 se consume
+desde develop; no se usa una rama mixta ni se hace merge de PR.
 
 ## Revisión de José del 31/10
 
@@ -68,3 +67,24 @@ cuando su PR esté en develop; no se usa una rama mixta ni se hace merge de PR.
 - Regresiones antes del arreglo: 3 casos fallidos. Después: 27 pruebas focalizadas
   correctas y suite general de **147 pruebas**, con 27 del runner aislado también
   en verde. Lint/builds completos correctos; ver resultado backend de esta base.
+
+## Integración final con P3
+
+- #131 llegó a develop durante esta revisión; actualizada la rama con 586f8eb.
+  Conflicto solo en CHANGELOG; conservadas las entradas de ambos lados.
+- IncidentActions monta los componentes originales de P3; mantiene ReopenAction
+  tras una reapertura exitosa y no lo muestra de nuevo como acción inválida.
+- Se consume messageForError compartido; no se modifica ningún helper de la base.
+- IncidentActions.test.tsx verifica validación OPERATOR, resolución TECHNICIAN,
+  reapertura del ciudadano, persistencia de confirmaciones/recargas y exclusión ADMIN.
+- 42 pruebas focalizadas del detalle/adjuntos/integración P3 correctas.
+- El código/backend/tests Java/pom son idénticos a la base previamente verificada:
+  1323 pruebas, sin fallos/errores/omitidas. No se regenera ni cambia el contrato.
+- Esta entrega pasa a Closes #137: no quedan montajes de P3 diferidos en esa Issue.
+- Suite frontend ampliada: **247 pruebas**, 28 ficheros (46 propias nuevas sobre
+  las 201 de la base P3). Runner aislado: 27 pruebas; lint y builds correctos.
+- Chromium con JWT/API/BD reales: operador valida y asigna, técnico empieza y
+  resuelve, ciudadano reabre y actualiza conservando confirmación e historial.
+  360/390/1440 px, sin errores JS ni overflow; fotos/comentarios persistidos y
+  asociación contextual auditada. Capturas actualizadas, fixtures sintéticas y
+  teselas deliberadamente abortadas, sin certificar verificaciones externas.
