@@ -37,7 +37,7 @@ El CI ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test`.
 | `app/` | Rutas (`access.ts` y `routes.tsx`), guardas de rol, `Page` (cabecera) y la barra inferior |
 | `ui/` | Componentes y `tokens.css` de la guía visual |
 | `lib/` | `messageFor(code)`, `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
-| `features/<módulo>/` | Las pantallas de cada bloque. `features/lifecycle/`: el panel de acciones del personal y el botón de reabrir del detalle (spec `frontend/002`) |
+| `features/<módulo>/` | Las pantallas de cada bloque. `features/lifecycle/`: el panel de acciones del personal y el botón de reabrir del detalle (spec `frontend/002`), y en `notifications/` la pantalla de avisos de `/notifications` (spec `frontend/003`) |
 | `test/` | Setup de los tests, servidor MSW (`server.ts`), `renderApp` y `renderWithSession` |
 
 ## Cómo montar tu pantalla

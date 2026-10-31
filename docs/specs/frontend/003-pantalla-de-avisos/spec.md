@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: frontend        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF14]              # notificaciones por canales configurables: la app y el correo
 autor: Jose Javier

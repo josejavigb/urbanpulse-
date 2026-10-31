@@ -19,7 +19,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
 
 - Comprobar que el frontend pasa lo que ejecuta el CI.
 - Verificar: `npm ci && npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: lint y build en verde; 23 ficheros y 190 tests (los de la base y los de la #131).
 
 ### 1. Llamadas a la API
 
@@ -33,7 +33,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - El `PUT` manda `{ emailEnabled }`.
   - Un ProblemDetail llega como `ApiError` con su `code`.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 24 ficheros y 194 tests (4 nuevos).
 
 ### 2. Lista con paginación, vacío y error
 
@@ -54,7 +54,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - Error al pedir más: se conserva la lista.
   - Un `code` desconocido da el texto genérico.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 25 ficheros y 200 tests (6 nuevos).
 
 ### 3. Marcar como leído, navegar y la ruta `/notifications`
 
@@ -68,7 +68,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - La pantalla se ve con `CITIZEN` y con `OPERATOR`, con el título "Avisos".
   - La campana de la barra inferior no lleva ningún número.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 26 ficheros y 206 tests (6 nuevos). Los tests de navegación de la base siguen pasando: `/notifications` mantiene el título "Avisos".
 
 ### 4. Conmutador "Recibir también por correo"
 
@@ -86,7 +86,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - Si el `GET` falla, se ve el error y no hay interruptor.
   - El interruptor tiene su nombre accesible.
 - Verificar: `npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: 27 ficheros y 213 tests (7 nuevos, con el que comprueba que el conmutador va después de la lista).
 
 ### 5. Documentación
 
@@ -96,14 +96,14 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - `frontend/README.md`: en "Estructura de `src/`", la pantalla de avisos.
   - Esta spec pasa a `implementada` y este plan queda con los pasos marcados.
 - Verificar: `npm run lint && npm run build && npm test`; `git diff --quiet origin/develop -- docs/api/openapi.json`.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint && npm run build && npm test` en verde (número de tests frente a la línea base).
-- [ ] `docs/api/openapi.json` sin cambios.
-- [ ] Subagente `spec-verifier` con la ruta de la spec, y `/code-review` del diff.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `npm run lint && npm run build && npm test` en verde: 27 ficheros y 217 tests (190 en la rama de la #131).
+- [x] `docs/api/openapi.json` sin cambios.
+- [x] Subagente `spec-verifier` con la ruta de la spec: listo. Se corrigieron sus puntos menores (peso del aviso leído, "Cargando…" en lugar de "Enviando…", tests de carga y del `PUT` en curso, error enlazado al interruptor y sin texto fijo). `/code-review` del diff: se corrigieron el cursor rechazado ("Volver a cargar"), el error de "Cargar más" junto al botón, los avisos sin incidencia, "Cargando…" y "Reintentar" en el conmutador y los errores fuera de la región `polite`. Quedan como notas la lectura sin esperar `:read` (decisión 1) y la duplicación de `messageOf`, que es de `lib/` (base).
+- [x] Cada criterio de aceptación tiene su test:
 
 | # | Criterio | Tests |
 |---|---|---|
