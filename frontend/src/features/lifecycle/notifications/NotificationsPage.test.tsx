@@ -12,11 +12,13 @@ const NOTIFICATION = {
   createdAt: new Date(Date.now() - 8 * 60_000).toISOString(),
 }
 
-// Mis avisos (un solo aviso) y :read con la respuesta que pida cada test; devuelve los ids marcados
+// Mis avisos (un solo aviso), la preferencia del correo y :read con la respuesta que pida cada test; devuelve los ids
+// marcados
 function apiResponds(readStatus = 200): number[] {
   const marked: number[] = []
   server.use(
     http.get('*/api/v1/notifications', () => HttpResponse.json({ items: [NOTIFICATION], nextPageToken: null })),
+    http.get('*/api/v1/notification-preferences', () => HttpResponse.json({ emailEnabled: false })),
     http.post('*/api/v1/notifications/:id', ({ params }) => {
       marked.push(Number(String(params.id).replace(':read', '')))
       return readStatus === 200
@@ -55,6 +57,16 @@ describe('NotificationsPage en /notifications (spec frontend/003)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Avisos' })).toBeInTheDocument()
     expect(await screen.findByText(NOTIFICATION.message)).toBeInTheDocument()
     expect(screen.queryByText('En construcción')).not.toBeInTheDocument()
+  })
+
+  it('el conmutador del correo va al final, después de la lista (criterio 6)', async () => {
+    apiResponds()
+    renderApp('/notifications', 'CITIZEN')
+
+    const list = await screen.findByRole('list')
+    const toggle = await screen.findByRole('switch', { name: 'Recibir también por correo' })
+
+    expect(list.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('la campana de la barra inferior no lleva ningún número de no leídos (criterio 5)', async () => {

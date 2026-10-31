@@ -19,3 +19,9 @@
 .up-notice--unread .up-notice__message { font-weight: 700; }
 .up-notice__meta { color: var(--up-muted); font-size: 14px; }
 .up-notice__unread { color: var(--up-primary); font-weight: 600; }
+.up-email-preference { display: grid; gap: 8px; }
+.up-email-preference__switch {
+  display: flex; align-items: center; gap: 12px;
+  min-height: var(--up-tap); font-weight: 600; cursor: pointer;
+}
+.up-email-preference__switch input { width: 24px; height: 24px; accent-color: var(--up-primary); cursor: pointer; }
