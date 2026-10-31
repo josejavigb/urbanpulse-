@@ -134,7 +134,7 @@ Los tests, junto a cada módulo: `*.test.mjs`, con `node:test` y `node:assert`.
   - `CHANGELOG.md`, en `[Unreleased]` → `Added`.
   - La spec pasa a `estado: implementada`.
 - Verificar: los enlaces de los ficheros cambiados, `node --test 'scripts/demo-data/**/*.test.mjs'` y `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho: README del script, D-I3, AGENTS.md ("Comandos"), CHANGELOG y spec implementada. Sin enlaces rotos; 30 tests del script y `verify` (1334 tests) en verde. `docs/development.md` todavía no está en `develop`, así que su apartado va en la PR del lunes del issue #132.
 
 ### 7. Revisión y PR
 

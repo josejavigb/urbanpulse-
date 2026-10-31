@@ -17,6 +17,11 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Datos sintéticos para la demo (spec `identity/010`): `node scripts/demo-data/generate.mjs` llena la aplicación llamando a la API. Con los valores por defecto crea:
+  - 300 ciudadanos;
+  - 2.000 incidencias en todos los estados del ciclo de vida, con fotos, comentarios, prioridades, asignaciones, peticiones de información, reaperturas y un 5 % de casi repetidas.
+
+  Tarda alrededor de un minuto. Se repite igual con la misma semilla, y sus tests se ejecutan en el CI. El perfil `dev` gana 3 operadores y 8 técnicos más. Todas las fechas son las del momento de generarlo (deuda D-I3).
 - Base del cliente web (RF01, RF02, spec `frontend/001`): entrar, crear cuenta y perfil, con el token en `sessionStorage` y aviso cuando caduca. También trae:
   - el cliente de la API, con los tipos generados desde `docs/api/openapi.json` en cada `dev`, `build` y `test`, los errores según el `code` del ProblemDetail y la descarga de fotos con el token;
   - la navegación con `react-router`: todas las rutas de la v1 con su dueño y un hueco "En construcción", y la barra inferior según el rol;
