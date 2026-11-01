@@ -3,7 +3,6 @@ package com.urbanpulse.backend.lifecycle;
 import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.InvalidDepartmentException;
-import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -17,7 +16,6 @@ import com.urbanpulse.backend.shared.PageCursor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,13 +23,12 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Asignacion de una incidencia a un departamento (spec lifecycle/002, RF11): asignar y reasignar, el historial de
+ * Asignación de una incidencia a un departamento (spec lifecycle/002, RF11): asignar y reasignar, el historial de
  * asignaciones y las incidencias activas de un departamento para search (P4).
  */
 @Service
 public class AssignmentService {
 
-    private static final Role[] HISTORY_ROLES = {Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
     static final String ACTIVE_INDEX = "assignments_incident_active_idx";
 
     private final IncidentService incidentService;
@@ -54,12 +51,12 @@ public class AssignmentService {
     }
 
     /**
-     * :assign del operador. Orden de errores (decision 8): rol (401, 403), departamento (422 INVALID_DEPARTMENT),
-     * incidencia (404) y estado (409). La incidencia se lee con bloqueo de fila (decision 13): en ASSIGNED es una
-     * reasignacion, que no pasa por changeStatus ni publica IncidentStatusChanged (decision 9); en otro estado,
-     * changeStatus decide si procede.
+     * Asigna o reasigna una incidencia a un departamento, con motivo. Los errores salen en este orden (decisión 8):
+     * rol (401, 403), departamento (422 INVALID_DEPARTMENT), incidencia (404) y estado (409). La incidencia se lee
+     * con bloqueo de fila (decisión 13). En ASSIGNED es una reasignación: no pasa por changeStatus ni publica
+     * IncidentStatusChanged (decisión 9).
      *
-     * @throws AssignmentConflictException si otra asignacion de la misma incidencia choca con el indice unico
+     * @throws AssignmentConflictException si otra asignación de la misma incidencia choca con el índice único
      */
     @Transactional
     public IncidentResponse assign(Long incidentId, Long departmentId, String reason) {
@@ -69,17 +66,31 @@ public class AssignmentService {
             throw new InvalidDepartmentException();
         }
         Long actorId = currentUserService.currentUserId();
+        AssignedIncident assigned = moveToAssigned(incidentId);
+        recordAssignment(incidentId, departmentId, actorId, assigned.fromStatus(), reason);
+        return assigned.incident();
+    }
+
+    /**
+     * Lee la incidencia con bloqueo y la pasa a ASSIGNED. Si ya está en ASSIGNED es una reasignación y el estado no
+     * cambia. Devuelve el estado de origen y la incidencia resultante.
+     */
+    private AssignedIncident moveToAssigned(Long incidentId) {
+
         IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
-        IncidentStatus fromStatus;
-        IncidentResponse result;
         if (incident.status() == IncidentStatus.ASSIGNED) {
-            fromStatus = IncidentStatus.ASSIGNED;
-            result = incident;
-        } else {
-            IncidentStatusTransition transition = incidentService.changeStatus(incidentId, IncidentStatus.ASSIGNED);
-            fromStatus = transition.fromStatus();
-            result = transition.incident();
+            return new AssignedIncident(IncidentStatus.ASSIGNED, incident);
         }
+        IncidentStatusTransition transition = incidentService.changeStatus(incidentId, IncidentStatus.ASSIGNED);
+        return new AssignedIncident(transition.fromStatus(), transition.incident());
+    }
+
+    /**
+     * Sustituye la asignación activa, guarda el StatusChange con el motivo y publica la auditoría.
+     * IncidentStatusChanged solo se publica si el estado cambia: una reasignación no lo publica.
+     */
+    private void recordAssignment(Long incidentId, Long departmentId, Long actorId, IncidentStatus fromStatus,
+                                  String reason) {
 
         Instant now = Instant.now();
         replaceActiveAssignment(incidentId, departmentId, actorId, now);
@@ -91,31 +102,29 @@ public class AssignmentService {
         }
         eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.ASSIGN, actorId, incidentId, fromStatus,
                 IncidentStatus.ASSIGNED, departmentId, reason, saved.getCreatedAt()));
-        return result;
     }
 
     /**
-     * Historial de asignaciones de una incidencia, de la mas reciente a la mas antigua, paginado por cursor (criterio
+     * Historial de asignaciones de una incidencia, de la más reciente a la más antigua, paginado por cursor (criterio
      * 15). Solo para el personal: el CITIZEN recibe 403 (criterio 16). El controlador valida pageSize (1-100).
      */
     @Transactional(readOnly = true)
     public CursorPage<AssignmentResponse> history(Long incidentId, int pageSize, String pageToken) {
 
-        currentUserService.requireAnyRole(HISTORY_ROLES);
-        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        currentUserService.requireAnyRole(HistoryRoles.staff());
+        PageCursor cursor = CursorPages.decode(pageToken);
         incidentService.findById(incidentId);
-        Limit limit = Limit.of(pageSize + 1);
-        List<Assignment> fetched = cursor == null
-                ? assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(incidentId, limit)
-                : assignmentRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
-        return CursorPage.of(fetched, pageSize,
+        return CursorPages.fetch(cursor, pageSize,
+                limit -> assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(incidentId, limit),
+                (after, limit) -> assignmentRepository.findByIncidentIdAfter(incidentId, after.createdAt(), after.id(),
+                        limit),
                 assignment -> new PageCursor(assignment.getStartedAt(), assignment.getId()), AssignmentService::toResponse);
     }
 
     /**
-     * Ids de las incidencias cuya asignacion activa es de ese departamento, en orden ascendente y sin paginar (decision
-     * 12, deuda D-L8). Para search (P4): sin endpoint y sin rol. "Activa" es "no sustituida": incluye incidencias ya
-     * cerradas o rechazadas.
+     * Ids de las incidencias cuya asignación activa es de ese departamento, en orden ascendente y sin paginar
+     * (decisión 12, deuda D-L8). Para search (P4): sin endpoint y sin rol. "Activa" es "no sustituida": incluye
+     * incidencias ya cerradas o rechazadas.
      */
     @Transactional(readOnly = true)
     public List<Long> incidentIdsAssignedTo(Long departmentId) {
@@ -126,8 +135,10 @@ public class AssignmentService {
         return assignmentRepository.findActiveIncidentIdsByDepartmentId(departmentId);
     }
 
-    // Cierra la activa y crea la nueva. Hibernate ejecuta los INSERT antes que los UPDATE en un mismo flush, asi que
-    // el cierre se envia antes con su propio flush para no chocar con el indice unico.
+    /**
+     * Cierra la asignación activa y crea la nueva. La activa se cierra primero para respetar el índice único
+     * (decisión 4).
+     */
     private void replaceActiveAssignment(Long incidentId, Long departmentId, Long actorId, Instant now) {
 
         assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).ifPresent(active -> active.end(now));
@@ -142,6 +153,7 @@ public class AssignmentService {
         }
     }
 
+    /** Indica si la excepción viene del índice único de asignaciones activas (ACTIVE_INDEX). */
     private static boolean violatesActiveIndex(Throwable e) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException violation
@@ -152,6 +164,7 @@ public class AssignmentService {
         return false;
     }
 
+    /** Convierte una Assignment en su respuesta del historial. */
     private static AssignmentResponse toResponse(Assignment assignment) {
 
         return new AssignmentResponse(
@@ -163,5 +176,9 @@ public class AssignmentService {
                 assignment.getStartedAt(),
                 assignment.getEndedAt()
         );
+    }
+
+    /** Estado de origen de la asignación y la incidencia que devuelve :assign. */
+    private record AssignedIncident(IncidentStatus fromStatus, IncidentResponse incident) {
     }
 }

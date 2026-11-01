@@ -16,8 +16,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Asignacion de una incidencia a un departamento e historial de asignaciones (spec lifecycle/002). El rol lo exige
- * AssignmentService; aqui solo se valida la peticion.
+ * Asignación de una incidencia a un departamento e historial de asignaciones (spec lifecycle/002). El rol lo exige
+ * AssignmentService; aquí solo se valida la petición.
  */
 @RestController
 @RequestMapping("/api/v1/incidents")
@@ -29,16 +29,17 @@ public class AssignmentController {
         this.assignments = assignments;
     }
 
+    /** Asigna la incidencia a un departamento, o la reasigna (OPERATOR); el motivo es obligatorio. */
     @PostMapping("/{id}:assign")
     public IncidentResponse assign(@PathVariable Long id, @Valid @RequestBody AssignRequest request) {
         return assignments.assign(id, request.departmentId(), request.reason());
     }
 
-    /** Historial de asignaciones, de la mas reciente a la mas antigua, paginado por cursor (criterio 15). */
+    /** Historial de asignaciones, de la más reciente a la más antigua, paginado por cursor (criterio 15). */
     @GetMapping("/{id}/assignments")
     public CursorPage<AssignmentResponse> history(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
+            @RequestParam(defaultValue = PageSizes.DEFAULT) @Min(PageSizes.MIN) @Max(PageSizes.MAX) int pageSize,
             @RequestParam(required = false) String pageToken) {
         return assignments.history(id, pageSize, pageToken);
     }

@@ -16,16 +16,13 @@ import org.springframework.stereotype.Component;
 import java.util.Optional;
 
 /**
- * Envia por correo las notificaciones cuyo destinatario lo ha pedido (spec lifecycle/005, ADR-0013). Va despues del
- * commit de la notificacion, en otro hilo y en su propia transaccion: un fallo de envio no revierte ni la accion ni el
- * aviso en la app. Un solo intento: solo actua sobre una notificacion en PENDING y la deja en SENT o FAILED, sin
- * relanzar nada; si el fallo saliera de aqui, el registro de eventos lo reenviaria al arrancar y seria un segundo
- * intento. No usa CurrentUserService: la direccion sale de UserDirectory. Los logs llevan el id de la notificacion,
- * nunca la direccion ni el mensaje de la excepcion, que puede llevarla.
+ * Envía por correo las notificaciones pendientes, con un solo intento (spec lifecycle/005, ADR-0013).
+ * Los logs llevan el id de la notificación, nunca la dirección.
  */
 @Component
 class EmailNotificationListener {
 
+    /** Asunto fijo de los correos. */
     static final String SUBJECT = "UrbanPulse: novedades en tu incidencia";
 
     private static final Logger log = LoggerFactory.getLogger(EmailNotificationListener.class);
@@ -35,7 +32,7 @@ class EmailNotificationListener {
     private final ObjectProvider<JavaMailSender> mailSender;
     private final String from;
 
-    // Spring Boot solo crea JavaMailSender con spring.mail.host: sin SMTP configurado la aplicacion arranca igual
+    /** El JavaMailSender es opcional: sin servidor de correo configurado, los envíos quedan en FAILED. */
     EmailNotificationListener(NotificationRepository notificationRepository, UserDirectory userDirectory,
                               ObjectProvider<JavaMailSender> mailSender,
                               @Value("${urbanpulse.mail.from}") String from) {
@@ -45,6 +42,10 @@ class EmailNotificationListener {
         this.from = from;
     }
 
+    /**
+     * Envía el correo de una notificación pendiente y deja la entrega en SENT o FAILED. Un evento repetido no la
+     * reenvía (criterios 4 y 6).
+     */
     @ApplicationModuleListener
     void on(NotificationCreated event) {
 
@@ -67,8 +68,14 @@ class EmailNotificationListener {
                     notification.getId());
             return;
         }
+        send(notification, sender, address.get());
+    }
+
+    /** Envía el correo y deja la entrega en SENT, o en FAILED si el envío falla, sin reintentar (decisión 4). */
+    private void send(Notification notification, JavaMailSender sender, String address) {
+
         try {
-            sender.send(message(address.get(), notification.getMessage()));
+            sender.send(mailMessage(address, notification.getMessage()));
             notification.markEmailSent();
             log.info("Correo de la notificacion {} enviado", notification.getId());
         } catch (RuntimeException e) {
@@ -78,8 +85,8 @@ class EmailNotificationListener {
         }
     }
 
-    // Texto plano, con el mismo mensaje de la notificacion (decision 5)
-    private SimpleMailMessage message(String to, String text) {
+    /** Mensaje de texto plano, con el mismo texto de la notificación (decisión 5). */
+    private SimpleMailMessage mailMessage(String to, String text) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(from);
         message.setTo(to);

@@ -1,8 +1,6 @@
 package com.urbanpulse.backend.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -10,16 +8,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
-import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -285,7 +280,7 @@ class StatusChangeIntegrationTest {
                         "reopen")
                 .map(action -> {
                     try {
-                        String reason = List.of("start", "close").contains(action) ? null : REASON;
+                        String reason = reasonFor(action);
                         return action(incidentId, action, reason).getResponse().getStatus();
                     } catch (Exception e) {
                         throw new IllegalStateException(e);
@@ -361,20 +356,9 @@ class StatusChangeIntegrationTest {
         return userId;
     }
 
-    // requireAnyRole se comporta como el real: ForbiddenException si ningún rol coincide. Sin esto, el mock dejaría
-    // pasar cualquier rol y los 403 no probarían nada.
+    // Simula al usuario actual (LifecycleTestUsers.asUser)
     private void asUser(long userId, Role role) {
-        when(currentUserService.currentUserId()).thenReturn(userId);
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        doAnswer(invocation -> {
-            boolean allowed = Arrays.stream(invocation.getArguments())
-                    .flatMap(argument -> argument instanceof Role[] roles ? Arrays.stream(roles) : Stream.of(argument))
-                    .anyMatch(argument -> argument == role);
-            if (!allowed) {
-                throw new ForbiddenException();
-            }
-            return null;
-        }).when(currentUserService).requireAnyRole(any(Role[].class));   // any() solo encaja con un único rol
+        LifecycleTestUsers.asUser(currentUserService, userId, role);
     }
 
     private long reportedIncident() {
@@ -401,11 +385,22 @@ class StatusChangeIntegrationTest {
                 values (?, 1, ?, 1, now())""", incidentId, technicianId);
     }
 
+    // :start y :close no llevan motivo; el resto de acciones, sí
+    private static String reasonFor(String action) {
+        if (List.of("start", "close").contains(action)) {
+            return null;
+        }
+        return REASON;
+    }
+
     private MvcResult action(long incidentId, String action, String reason) throws Exception {
         var request = post("/api/v1/incidents/" + incidentId + ":" + action);
         if (!List.of("start", "close").contains(action)) {
-            request.contentType(MediaType.APPLICATION_JSON)
-                    .content(reason == null ? "{}" : "{\"reason\":\"" + reason + "\"}");
+            String body = "{}";
+            if (reason != null) {
+                body = "{\"reason\":\"" + reason + "\"}";
+            }
+            request.contentType(MediaType.APPLICATION_JSON).content(body);
         }
         return mvc.perform(request).andReturn();
     }

@@ -12,24 +12,20 @@ import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 
 /**
  * Prioridad manual de una incidencia (spec lifecycle/004, RF10): fijarla con un motivo y consultar su historial. Las
- * reglas de la incidencia (estado final y prioridad repetida) las comprueba IncidentService.changePriority; aqui se
+ * reglas de la incidencia (estado final y prioridad repetida) las comprueba IncidentService.changePriority; aquí se
  * exige el rol, se guarda el PriorityChange y se audita.
  */
 @Service
 public class PriorityService {
 
     static final String AUDIT_ACTION = "INCIDENT_PRIORITY_CHANGED";
-    static final String AUDIT_RESOURCE = "INCIDENT";
-    private static final Role[] HISTORY_ROLES = {Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
 
     private final IncidentService incidentService;
     private final CurrentUserService currentUserService;
@@ -46,9 +42,9 @@ public class PriorityService {
     }
 
     /**
-     * :set-priority del operador. Cambio, historial y auditoria en una transaccion (decision 8): si falla el guardado
-     * del PriorityChange, la prioridad no cambia. Orden de errores (decision 10): rol (401, 403) y despues los de
-     * changePriority (404, 409).
+     * Fija la prioridad de una incidencia con motivo. El cambio, el historial y la auditoría van en una transacción
+     * (decisión 8): si falla el guardado del PriorityChange, la prioridad no cambia. Orden de errores (decisión 10):
+     * rol (401, 403) y después los de changePriority (404, 409).
      */
     @Transactional
     public IncidentResponse setPriority(Long incidentId, IncidentPriority priority, String reason) {
@@ -58,34 +54,38 @@ public class PriorityService {
         IncidentPriorityChange change = incidentService.changePriority(incidentId, priority);
         PriorityChange saved = priorityChangeRepository.save(PriorityChange.record(incidentId, actorId,
                 change.oldPriority(), priority, reason, Instant.now()));
-        // El motivo no va en el detalle: ya esta en priority_changes (decision 9)
-        eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, AUDIT_RESOURCE, incidentId,
-                describe(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
+        // El motivo no va en el detalle: ya está en priority_changes (decisión 9)
+        eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
+                priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
         return change.incident();
     }
 
     /**
-     * Historial de prioridad, del cambio mas reciente al mas antiguo, paginado por cursor (criterio 7). Solo para el
-     * personal: el CITIZEN recibe 403 (decision 6). El controlador valida pageSize (1-100).
+     * Historial de prioridad, del cambio más reciente al más antiguo, paginado por cursor (criterio 7). Solo para el
+     * personal: el CITIZEN recibe 403 (decisión 6). El controlador valida pageSize (1-100).
      */
     @Transactional(readOnly = true)
     public CursorPage<PriorityChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
 
-        currentUserService.requireAnyRole(HISTORY_ROLES);
-        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        currentUserService.requireAnyRole(HistoryRoles.staff());
+        PageCursor cursor = CursorPages.decode(pageToken);
         incidentService.findById(incidentId);
-        Limit limit = Limit.of(pageSize + 1);
-        List<PriorityChange> fetched = cursor == null
-                ? priorityChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
-                : priorityChangeRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
-        return CursorPage.of(fetched, pageSize,
+        return CursorPages.fetch(cursor, pageSize,
+                limit -> priorityChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
+                (after, limit) -> priorityChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
+                        after.id(), limit),
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), PriorityService::toResponse);
     }
 
-    private static String describe(IncidentPriority priority) {
-        return priority == null ? "sin prioridad" : priority.name();
+    /** Texto de la prioridad para la auditoría; "sin prioridad" si no tenía. */
+    private static String priorityLabel(IncidentPriority priority) {
+        if (priority == null) {
+            return "sin prioridad";
+        }
+        return priority.name();
     }
 
+    /** Convierte un PriorityChange en su respuesta del historial. */
     private static PriorityChangeResponse toResponse(PriorityChange change) {
 
         return new PriorityChangeResponse(

@@ -4,7 +4,7 @@ import com.urbanpulse.backend.shared.DomainException;
 import org.springframework.http.HttpStatus;
 
 /**
- * Se lanza cuando el usuario actual no tiene una notificacion con el id pedido: no existe o es de otra persona, igual
+ * Se lanza cuando el usuario actual no tiene una notificación con el id pedido: no existe o es de otra persona, igual
  * en los dos casos (spec lifecycle/003, criterio 7).
  */
 public class NotificationNotFoundException extends DomainException {

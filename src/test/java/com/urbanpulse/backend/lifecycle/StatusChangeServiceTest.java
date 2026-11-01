@@ -57,7 +57,7 @@ import static org.mockito.Mockito.when;
 @MockitoSettings(strictness = Strictness.LENIENT)
 class StatusChangeServiceTest {
 
-    // Corte de la seleccion del cierre automatico (spec 006): ahora menos N dias
+    // Corte de la selección del cierre automático (spec 006): ahora menos N días
     private static final Instant CUTOFF = Instant.parse("2026-10-23T03:00:00Z");
 
     @Mock
@@ -565,7 +565,7 @@ class StatusChangeServiceTest {
 
     @Test
     void closeResolvedByDeadline_closesWithNullActorAndWithoutCurrentUser() {
-        // given (spec 006, decisiones 1 y 6): la tarea no tiene peticion ni token
+        // given (spec 006, decisiones 1 y 6): la tarea no tiene petición ni token
         givenStillResolvedBeforeTheCutoff();
         givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
 
@@ -604,7 +604,7 @@ class StatusChangeServiceTest {
 
     @Test
     void closeResolvedByDeadline_auditsIncidentClosedWithNullActorAfterSaving() {
-        // given (RF18): la accion del sistema queda en la auditoria sin actor
+        // given (RF18): la acción del sistema queda en la auditoría sin actor
         givenStillResolvedBeforeTheCutoff();
         givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
 
@@ -643,7 +643,7 @@ class StatusChangeServiceTest {
 
     @Test
     void closeResolvedByDeadline_locksTheIncidentBeforeRecheckingTheDeadline() {
-        // given (revision de la #124): la comprobacion va con la fila bloqueada, para que nadie la cambie hasta el cierre
+        // given (revisión de la #124): la comprobación va con la fila bloqueada, para que nadie la cambie hasta el cierre
         givenStillResolvedBeforeTheCutoff();
         givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
 
@@ -659,7 +659,7 @@ class StatusChangeServiceTest {
 
     @Test
     void closeResolvedByDeadline_whenItNoLongerMeetsTheDeadline_returnsFalseAndChangesNothing() {
-        // given (revision de la #124): se reabrio y se volvio a resolver despues de la seleccion
+        // given (revisión de la #124): se reabrió y se volvió a resolver después de la selección
         when(repository.isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF)).thenReturn(false);
 
         // when
@@ -684,7 +684,7 @@ class StatusChangeServiceTest {
         }
     }
 
-    // El ultimo cambio de la incidencia 42 sigue siendo un RESOLVED anterior al corte de la seleccion (spec 006)
+    // El último cambio de la incidencia 42 sigue siendo un RESOLVED anterior al corte de la selección (spec 006)
     private void givenStillResolvedBeforeTheCutoff() {
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
         when(repository.isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF)).thenReturn(true);

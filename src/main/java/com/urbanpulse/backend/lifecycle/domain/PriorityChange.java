@@ -17,8 +17,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Cambio de prioridad de una incidencia con su justificacion (spec lifecycle/004, RF10). Solo se anaden filas.
- * incidentId y actorId son ids de otros modulos, sin relacion JPA (ADR-0003).
+ * Cambio de prioridad de una incidencia con su justificación (spec lifecycle/004, RF10). Solo se añaden filas.
+ * incidentId y actorId son ids de otros módulos, sin relación JPA (ADR-0003).
  */
 @Entity
 @Table(name = "priority_changes")
@@ -36,7 +36,7 @@ public class PriorityChange {
     @Column(nullable = false)
     private Long actorId;
 
-    // Nula si la incidencia no tenia prioridad (spec 004, decision 2)
+    // Nula si la incidencia no tenía prioridad (spec 004, decisión 2)
     @Enumerated(EnumType.STRING)
     @Column(length = 20)
     private IncidentPriority oldPriority;
@@ -45,14 +45,15 @@ public class PriorityChange {
     @Column(nullable = false, length = 20)
     private IncidentPriority newPriority;
 
-    @Column(nullable = false, length = 2000)
+    @Column(nullable = false, length = ReasonLimits.MAX_REASON_LENGTH)
     private String reason;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     /**
-     * Unica forma de crear un cambio de prioridad. createdAt se trunca a microsegundos, como en StatusChange.
+     * Única forma de crear un cambio de prioridad. createdAt se trunca a microsegundos para que coincida con la
+     * precisión de PostgreSQL.
      */
     public static PriorityChange record(Long incidentId, Long actorId, IncidentPriority oldPriority,
                                         IncidentPriority newPriority, String reason, Instant createdAt) {

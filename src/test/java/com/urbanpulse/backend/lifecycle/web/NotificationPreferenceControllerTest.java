@@ -22,7 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 /**
  * Contrato web de la preferencia de correo (spec lifecycle/005, criterio 5): ruta, cuerpo, respuestas y ProblemDetail.
- * El servicio esta simulado, asi que el 401 solo prueba como se traduce UnauthenticatedException; el 401 real lo
+ * El servicio está simulado, así que el 401 solo prueba cómo se traduce UnauthenticatedException; el 401 real lo
  * prueba NotificationPreferenceControllerAuthenticationTest.
  */
 @WebMvcTest(NotificationPreferenceController.class)

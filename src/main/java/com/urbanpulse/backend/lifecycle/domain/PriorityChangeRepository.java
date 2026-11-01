@@ -8,11 +8,20 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.util.List;
 
+/**
+ * Persistencia de los cambios de prioridad (priority_changes); solo se añaden filas.
+ */
 public interface PriorityChangeRepository extends JpaRepository<PriorityChange, Long> {
 
-    // Primera pagina y siguientes del historial de prioridad (spec 004, criterio 7), como en StatusChangeRepository
+    /**
+     * Primera página del historial de prioridad, del más reciente al más antiguo (spec 004, criterio 7), como en
+     * StatusChangeRepository.
+     */
     List<PriorityChange> findByIncidentIdOrderByCreatedAtDescIdDesc(Long incidentId, Limit limit);
 
+    /**
+     * Página siguiente del historial de prioridad, a partir del cursor (createdAt, id) de la última fila vista.
+     */
     @Query("""
             select p from PriorityChange p
             where p.incidentId = :incidentId

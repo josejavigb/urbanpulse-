@@ -4,10 +4,9 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 
 /**
- * Acciones del ciclo de vida (spec lifecycle/001, "Transiciones permitidas"): lo que IncidentStatus no sabe, es
- * decir, qué roles pueden hacer cada una y si el motivo es obligatorio. No lleva el estado de origen: qué transición
- * es válida lo decide IncidentStatus.canTransitionTo, para no repetir la tabla. ADMIN no está en ninguna. Cada acción
- * lleva además su código del registro de auditoría (RF18, spec lifecycle/002, decisión 14).
+ * Acciones del ciclo de vida (spec lifecycle/001, "Transiciones permitidas"): qué roles pueden hacer cada una y si el
+ * motivo es obligatorio. El estado de origen no va aquí: lo valida IncidentStatus.canTransitionTo. ADMIN no está en
+ * ninguna. Cada acción lleva su código de auditoría (RF18, spec lifecycle/002, decisión 14).
  */
 public enum LifecycleAction {
 
@@ -48,9 +47,7 @@ public enum LifecycleAction {
         return auditAction;
     }
 
-    /**
-     * Los roles que se pasan a CurrentUserService.requireAnyRole. Devuelve una copia: el enum no se modifica.
-     */
+    /** Roles que pueden hacer la acción, para CurrentUserService.requireAnyRole. */
     public Role[] allowedRoles() {
         return allowedRoles.clone();
     }

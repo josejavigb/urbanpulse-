@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
-import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.AddCommentCommand;
 import com.urbanpulse.backend.incidents.CommentService;
@@ -22,14 +21,11 @@ import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import java.time.Duration;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,10 +47,10 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Cierre automatico por plazo de punta a punta contra PostgreSQL real (spec lifecycle/006): tarea, servicio, base de
- * datos, evento, aviso y auditoria. La tarea se llama directamente, sin esperar al cron (decision 9); la resolucion se
- * fecha en el pasado insertando su StatusChange. Otros tests dejan candidatas en la misma base de datos, asi que
- * cada test comprueba solo sus incidencias. El aviso y la auditoria se guardan en otro hilo despues del commit: se
+ * Cierre automático por plazo de punta a punta contra PostgreSQL real (spec lifecycle/006): tarea, servicio, base de
+ * datos, evento, aviso y auditoría. La tarea se llama directamente, sin esperar al cron (decisión 9); la resolución se
+ * fecha en el pasado insertando su StatusChange. Otros tests dejan candidatas en la misma base de datos, así que
+ * cada test comprueba solo sus incidencias. El aviso y la auditoría se guardan en otro hilo después del commit: se
  * esperan con Awaitility.
  */
 @SpringBootTest
@@ -95,7 +91,7 @@ class AutoCloseIntegrationTest {
     @MockitoBean
     private CurrentUserService currentUserService;
 
-    // Espia real: solo se simula la seleccion en los criterios 5 y 6, para meter una candidata que ya no lo es
+    // El espía es real: solo se simula la selección en los criterios 5 y 6, para meter una candidata que ya no lo es.
     @MockitoSpyBean
     private StatusChangeRepository statusChangeRepository;
 
@@ -168,8 +164,8 @@ class AutoCloseIntegrationTest {
 
     @Test
     void closeExpired_whenAnOperatorClosedItFirst_skipsItAndClosesTheRest(CapturedOutput output) {
-        // given (criterio 5): la seleccion la devuelve, pero un operador la cierra antes de que la tarea llegue a ella.
-        // La comprobacion dentro de la transaccion ve que su ultimo cambio ya es CLOSED y no llega a changeStatus
+        // given (criterio 5): la selección la devuelve, pero un operador la cierra antes de que la tarea llegue a ella.
+        // La comprobación dentro de la transacción ve que su último cambio ya es CLOSED y no llega a changeStatus
         long closedByOperator = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long operator = asUser(Role.OPERATOR);
         statusChangeService.close(closedByOperator);
@@ -191,7 +187,7 @@ class AutoCloseIntegrationTest {
     @Test
     void closeExpired_whenAnotherTransactionHoldsTheIncident_ignoresThe409AndClosesTheRest(CapturedOutput output)
             throws Exception {
-        // given (criterio 5): otra transaccion tiene la fila bloqueada mas de los 3 s de espera (spec incidents/007)
+        // given (criterio 5): otra transacción tiene la fila bloqueada más de los 3 s de espera (spec incidents/007)
         long locked = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         doReturn(List.of(locked, other)).when(statusChangeRepository).findIncidentIdsWhoseLastChangeIs(any(), any());
@@ -285,9 +281,9 @@ class AutoCloseIntegrationTest {
     @Test
     @Tag("regression")
     void closeExpired_whenReopenedAndResolvedAgainDuringTheRun_doesNotCloseIt(CapturedOutput output) {
-        // given (revision de la #124): la seleccion la da como candidata, pero antes de cerrarla alguien la reabre y
-        // la vuelve a resolver, asi que su plazo empieza otra vez. El repositorio es un proxy de Spring Data: se
-        // delega en el bean real con la respuesta por defecto del espia, no con callRealMethod
+        // given (revisión de la #124): la selección la da como candidata, pero antes de cerrarla alguien la reabre y
+        // la vuelve a resolver, así que su plazo empieza otra vez. El repositorio es un proxy de Spring Data: se
+        // delega en el bean real con la respuesta por defecto del espía, no con callRealMethod
         long incidentId = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         Answer<?> delegateToRealBean = mockingDetails(statusChangeRepository).getMockCreationSettings().getDefaultAnswer();
         doAnswer(invocation -> {
@@ -349,7 +345,7 @@ class AutoCloseIntegrationTest {
             jdbc.execute("ALTER TABLE status_changes DROP CONSTRAINT status_changes_test_block_check");
         }
 
-        // then: nada de la transaccion queda, ni el evento en el registro de publicaciones ni la auditoria
+        // then: nada de la transacción queda, ni el evento en el registro de publicaciones ni la auditoría
         assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.RESOLVED);
         assertThat(changesTo(incidentId, IncidentStatus.CLOSED)).isEmpty();
         assertThat(output).contains("fallo al cerrar la incidencia " + incidentId);
@@ -367,22 +363,12 @@ class AutoCloseIntegrationTest {
         return userId;
     }
 
-    // requireAnyRole se comporta como el real, como en StatusChangeIntegrationTest
+    // Simula al usuario actual (LifecycleTestUsers.asUser)
     private void asUser(long userId, Role role) {
-        when(currentUserService.currentUserId()).thenReturn(userId);
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        doAnswer(invocation -> {
-            boolean allowed = Arrays.stream(invocation.getArguments())
-                    .flatMap(argument -> argument instanceof Role[] roles ? Arrays.stream(roles) : Stream.of(argument))
-                    .anyMatch(argument -> argument == role);
-            if (!allowed) {
-                throw new ForbiddenException();
-            }
-            return null;
-        }).when(currentUserService).requireAnyRole(any(Role[].class));
+        LifecycleTestUsers.asUser(currentUserService, userId, role);
     }
 
-    // Otro usuario la reabre y otro tecnico la vuelve a resolver ahora: el ultimo cambio es un RESOLVED reciente
+    // Otro usuario la reabre y otro técnico la vuelve a resolver ahora: el último cambio es un RESOLVED reciente
     private void reopenAndResolveAgainNow(long incidentId) {
         jdbc.update("""
                 insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
@@ -390,7 +376,7 @@ class AutoCloseIntegrationTest {
                        (?, 1, 'IN_PROGRESS', 'RESOLVED', 'Cambiada otra vez', now())""", incidentId, incidentId);
     }
 
-    // Incidencia del ciudadano en RESOLVED, con su StatusChange IN_PROGRESS -> RESOLVED de hace days dias
+    // Incidencia del ciudadano en RESOLVED, con su StatusChange IN_PROGRESS -> RESOLVED de hace days días
     private long resolvedDaysAgo(long reporterId, int days) {
         when(currentUserService.currentUserId()).thenReturn(reporterId);
         long incidentId = incidentService.create(new ReportIncidentCommand(

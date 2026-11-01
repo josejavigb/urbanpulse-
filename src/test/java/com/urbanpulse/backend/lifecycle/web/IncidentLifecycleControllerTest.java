@@ -276,7 +276,7 @@ class IncidentLifecycleControllerTest {
         return call(target, action, REASON);
     }
 
-    // Llama al método del servicio que corresponde a cada acción; sirve para configurar el mock y para verify
+    // Llama al método del servicio que corresponde a cada acción; sirve para configurar el mock y para verificar
     private static IncidentResponse call(StatusChangeService target, String action, String reason) {
         return switch (action) {
             case "validate" -> target.validate(eq(42L), eq(reason));

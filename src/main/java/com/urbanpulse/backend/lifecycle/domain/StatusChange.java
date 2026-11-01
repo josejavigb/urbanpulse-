@@ -17,8 +17,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Cambio de estado auditado de una incidencia (spec lifecycle/001, RF09 y RF12). Append-only: no se edita ni se
- * borra. incidentId y actorId son ids de otros modulos, sin relacion JPA (ADR-0003).
+ * Cambio de estado auditado de una incidencia (spec lifecycle/001, RF09 y RF12). Solo se añaden filas: no se edita
+ * ni se borra. incidentId y actorId son ids de otros módulos, sin relación JPA (ADR-0003).
  */
 @Entity
 @Table(name = "status_changes")
@@ -33,7 +33,7 @@ public class StatusChange {
     @Column(nullable = false)
     private Long incidentId;
 
-    // Nulo en el cierre automatico por plazo, que hace el sistema (spec 006)
+    // Nulo en el cierre automático por plazo, que hace el sistema (spec 006)
     private Long actorId;
 
     @Enumerated(EnumType.STRING)
@@ -45,14 +45,15 @@ public class StatusChange {
     private IncidentStatus toStatus;
 
     // Nulo en las acciones sin motivo (:start y :close)
-    @Column(length = 2000)
+    @Column(length = ReasonLimits.MAX_REASON_LENGTH)
     private String reason;
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
     /**
-     * Unica forma de crear un cambio de estado. createdAt se trunca a microsegundos, como en Comment.
+     * Única forma de crear un cambio de estado. createdAt se trunca a microsegundos para que coincida con la
+     * precisión de PostgreSQL.
      */
     public static StatusChange record(Long incidentId, Long actorId, IncidentStatus fromStatus,
                                       IncidentStatus toStatus, String reason, Instant createdAt) {

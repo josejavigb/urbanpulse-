@@ -3,26 +3,29 @@ package com.urbanpulse.backend.lifecycle.notification;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 
 /**
- * Plantillas fijas en espanol de los avisos (spec lifecycle/003, decision 4): el mensaje se guarda ya redactado y el
- * frontend solo lo muestra. Con un titulo de hasta 200 caracteres y un motivo de hasta 2000, cabe en message (2400).
+ * Textos de los avisos, en español y ya redactados al guardarse (spec lifecycle/003, decisión 4).
  */
 final class NotificationMessages {
 
     private NotificationMessages() {
     }
 
+    /** Texto del aviso de un cambio de estado. */
     static String statusChanged(String title, IncidentStatus status) {
         return "Tu incidencia «" + title + "» está " + label(status) + ".";
     }
 
+    /** Texto del aviso de una solicitud de información, con el motivo. */
     static String informationRequested(String title, String reason) {
         return "Te piden más información sobre tu incidencia «" + title + "»: " + reason;
     }
 
+    /** Texto del aviso de la respuesta del ciudadano a una solicitud de información. */
     static String citizenReplied(String title) {
         return "El ciudadano ha respondido a tu solicitud de información sobre la incidencia «" + title + "».";
     }
 
+    /** Nombre en español del estado, para el texto del aviso. */
     private static String label(IncidentStatus status) {
         return switch (status) {
             case REPORTED -> "registrada";
