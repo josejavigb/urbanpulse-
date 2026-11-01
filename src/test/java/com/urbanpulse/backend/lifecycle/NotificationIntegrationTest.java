@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
-import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -22,13 +21,10 @@ import com.urbanpulse.backend.lifecycle.domain.Notification;
 import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.stubbing.Answer;
@@ -301,19 +297,9 @@ class NotificationIntegrationTest {
                 .isFalse();
     }
 
-    // requireAnyRole se comporta como el real; any(Role[].class) encaja con cualquier número de roles
+    // Simula al usuario actual (LifecycleTestUsers.asUser)
     private void asUser(long userId, Role role) {
-        when(currentUserService.currentUserId()).thenReturn(userId);
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        doAnswer(invocation -> {
-            boolean allowed = Arrays.stream(invocation.getArguments())
-                    .flatMap(argument -> argument instanceof Role[] roles ? Arrays.stream(roles) : Stream.of(argument))
-                    .anyMatch(argument -> argument == role);
-            if (!allowed) {
-                throw new ForbiddenException();
-            }
-            return null;
-        }).when(currentUserService).requireAnyRole(any(Role[].class));
+        LifecycleTestUsers.asUser(currentUserService, userId, role);
     }
 
     private long incidentOf(long reporterId) {

@@ -105,7 +105,7 @@ class NotificationListenerTest {
 
     @Test
     void onStatusChanged_bySystem_notifiesTheReporter() {
-        // given (spec 006, decision 8): el cierre automatico no tiene actor, que nunca es el ciudadano
+        // given (spec 006, decisión 8): el cierre automático no tiene actor, que nunca es el ciudadano
         when(incidentService.findById(42L)).thenReturn(incident());
 
         // when
@@ -228,7 +228,7 @@ class NotificationListenerTest {
 
     @Test
     void onStatusChanged_withEmailEnabled_storesPendingAndPublishesNotificationCreated() {
-        // given (spec lifecycle/005, decisiones 2 y 3): el ciudadano quiere tambien el correo
+        // given (spec lifecycle/005, decisiones 2 y 3): el ciudadano quiere también el correo
         when(incidentService.findById(42L)).thenReturn(incident());
         givenEmailPreference(CITIZEN, true);
         when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
@@ -286,7 +286,7 @@ class NotificationListenerTest {
 
     @Test
     void onCommentAdded_withOperatorEmailEnabled_storesPendingAndPublishes() {
-        // given: la preferencia vale para cualquier destinatario, tambien el operador que pidio informacion
+        // given: la preferencia vale para cualquier destinatario, también el operador que pidió información
         when(incidentService.findById(42L)).thenReturn(incident());
         when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.of(change(IncidentStatus.REPORTED, IncidentStatus.REPORTED)));

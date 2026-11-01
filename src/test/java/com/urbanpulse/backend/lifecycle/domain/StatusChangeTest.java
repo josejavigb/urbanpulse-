@@ -44,7 +44,7 @@ class StatusChangeTest {
 
     @Test
     void record_withNullActor_keepsTheOtherFields() {
-        // given: el cierre automatico por plazo lo hace el sistema, sin usuario (spec 006, decision 1)
+        // given: el cierre automático por plazo lo hace el sistema, sin usuario (spec 006, decisión 1)
         Instant createdAt = Instant.parse("2026-10-30T03:00:00Z");
 
         // when

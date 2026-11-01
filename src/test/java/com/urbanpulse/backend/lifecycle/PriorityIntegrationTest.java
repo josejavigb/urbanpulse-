@@ -2,7 +2,6 @@ package com.urbanpulse.backend.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,7 +10,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
-import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentService;
@@ -19,12 +17,9 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.shared.AuditableAction;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -288,19 +283,9 @@ class PriorityIntegrationTest {
         return userId;
     }
 
-    // requireAnyRole se comporta como el real: 403 si ninguno de los roles pedidos es el del usuario
+    // Simula al usuario actual (LifecycleTestUsers.asUser)
     private void asUser(long userId, Role role) {
-        when(currentUserService.currentUserId()).thenReturn(userId);
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        doAnswer(invocation -> {
-            boolean allowed = Arrays.stream(invocation.getArguments())
-                    .flatMap(argument -> argument instanceof Role[] roles ? Arrays.stream(roles) : Stream.of(argument))
-                    .anyMatch(argument -> argument == role);
-            if (!allowed) {
-                throw new ForbiddenException();
-            }
-            return null;
-        }).when(currentUserService).requireAnyRole(any(Role[].class));
+        LifecycleTestUsers.asUser(currentUserService, userId, role);
     }
 
     private long reportedIncident() {

@@ -27,8 +27,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * El listener de notificaciones contra PostgreSQL real (spec lifecycle/003): recibe el evento después del commit, en
  * otro hilo, y un evento repetido deja una sola notificación. Es asíncrono, así que se espera con Awaitility, como en
- * AuditLogListenerIntegrationTest. Sin @Transactional: el listener solo recibe el evento cuando la transacción se
- * confirma. Los flujos completos por HTTP llegan con NotificationIntegrationTest (paso 7).
+ * identity.audit.AuditLogListenerIntegrationTest. Sin @Transactional: el listener solo recibe el evento cuando la transacción se
+ * confirma. Los flujos completos por HTTP llegan con NotificationIntegrationTest (paso 7 del plan de la spec lifecycle/003).
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)

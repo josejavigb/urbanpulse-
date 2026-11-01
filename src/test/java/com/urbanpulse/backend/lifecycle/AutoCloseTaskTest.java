@@ -30,7 +30,7 @@ import static org.mockito.Mockito.when;
 class AutoCloseTaskTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-30T03:00:00Z"), ZoneOffset.UTC);
-    // Ahora menos 7 dias: el corte de la seleccion, que se pasa tal cual al cierre de cada candidata
+    // Ahora menos 7 días: el corte de la selección, que se pasa tal cual al cierre de cada candidata
     private static final Instant CUTOFF = Instant.parse("2026-10-23T03:00:00Z");
 
     @Mock
@@ -41,7 +41,7 @@ class AutoCloseTaskTest {
 
     @Test
     void closeExpired_asksForIncidentsResolvedBeforeNowMinusTheDeadline() {
-        // given (spec 006, decision 4)
+        // given (spec 006, decisión 4)
         AutoCloseTask task = task(7);
 
         // when
@@ -97,7 +97,7 @@ class AutoCloseTaskTest {
 
     @Test
     void closeExpired_withLockedIncident_ignoresItAndGoesOn(CapturedOutput output) {
-        // given (criterio 5): otra operacion la tiene bloqueada mas de 3 s (spec incidents/007)
+        // given (criterio 5): otra operación la tiene bloqueada más de 3 s (spec incidents/007)
         givenCandidates(1L, 2L);
         when(service.closeResolvedByDeadline(1L, CUTOFF, 7)).thenThrow(new IncidentLockedException(1L));
 
@@ -130,7 +130,7 @@ class AutoCloseTaskTest {
 
     @Test
     void closeExpired_whenTheCandidateNoLongerMeetsTheDeadline_logsItAndDoesNotCountIt(CapturedOutput output) {
-        // given (revision de la #124): se reabrio y se volvio a resolver despues de la seleccion
+        // given (revisión de la #124): se reabrió y se volvió a resolver después de la selección
         givenCandidates(1L, 2L);
         when(service.closeResolvedByDeadline(1L, CUTOFF, 7)).thenReturn(false);
 
