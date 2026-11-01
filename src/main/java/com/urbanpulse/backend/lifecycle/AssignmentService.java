@@ -23,7 +23,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Asignacion de una incidencia a un departamento (spec lifecycle/002, RF11): asignar y reasignar, el historial de
+ * Asignación de una incidencia a un departamento (spec lifecycle/002, RF11): asignar y reasignar, el historial de
  * asignaciones y las incidencias activas de un departamento para search (P4).
  */
 @Service
@@ -51,12 +51,12 @@ public class AssignmentService {
     }
 
     /**
-     * :assign del operador. Orden de errores (decision 8): rol (401, 403), departamento (422 INVALID_DEPARTMENT),
-     * incidencia (404) y estado (409). La incidencia se lee con bloqueo de fila (decision 13): en ASSIGNED es una
-     * reasignacion, que no pasa por changeStatus ni publica IncidentStatusChanged (decision 9); en otro estado,
-     * changeStatus decide si procede.
+     * Asigna o reasigna una incidencia a un departamento, con motivo. Los errores salen en este orden (decisión 8):
+     * rol (401, 403), departamento (422 INVALID_DEPARTMENT), incidencia (404) y estado (409). La incidencia se lee
+     * con bloqueo de fila (decisión 13). En ASSIGNED es una reasignación: no pasa por changeStatus ni publica
+     * IncidentStatusChanged (decisión 9).
      *
-     * @throws AssignmentConflictException si otra asignacion de la misma incidencia choca con el indice unico
+     * @throws AssignmentConflictException si otra asignación de la misma incidencia choca con el índice único
      */
     @Transactional
     public IncidentResponse assign(Long incidentId, Long departmentId, String reason) {
@@ -105,7 +105,7 @@ public class AssignmentService {
     }
 
     /**
-     * Historial de asignaciones de una incidencia, de la mas reciente a la mas antigua, paginado por cursor (criterio
+     * Historial de asignaciones de una incidencia, de la más reciente a la más antigua, paginado por cursor (criterio
      * 15). Solo para el personal: el CITIZEN recibe 403 (criterio 16). El controlador valida pageSize (1-100).
      */
     @Transactional(readOnly = true)
@@ -122,9 +122,9 @@ public class AssignmentService {
     }
 
     /**
-     * Ids de las incidencias cuya asignacion activa es de ese departamento, en orden ascendente y sin paginar (decision
-     * 12, deuda D-L8). Para search (P4): sin endpoint y sin rol. "Activa" es "no sustituida": incluye incidencias ya
-     * cerradas o rechazadas.
+     * Ids de las incidencias cuya asignación activa es de ese departamento, en orden ascendente y sin paginar
+     * (decisión 12, deuda D-L8). Para search (P4): sin endpoint y sin rol. "Activa" es "no sustituida": incluye
+     * incidencias ya cerradas o rechazadas.
      */
     @Transactional(readOnly = true)
     public List<Long> incidentIdsAssignedTo(Long departmentId) {
@@ -135,8 +135,10 @@ public class AssignmentService {
         return assignmentRepository.findActiveIncidentIdsByDepartmentId(departmentId);
     }
 
-    // Cierra la activa y crea la nueva. Hibernate ejecuta los INSERT antes que los UPDATE en un mismo flush, asi que
-    // el cierre se envia antes con su propio flush para no chocar con el indice unico.
+    /**
+     * Cierra la asignación activa y crea la nueva. La activa se cierra primero para respetar el índice único
+     * (decisión 4).
+     */
     private void replaceActiveAssignment(Long incidentId, Long departmentId, Long actorId, Instant now) {
 
         assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).ifPresent(active -> active.end(now));
@@ -151,6 +153,7 @@ public class AssignmentService {
         }
     }
 
+    /** Indica si la excepción viene del índice único de asignaciones activas (ACTIVE_INDEX). */
     private static boolean violatesActiveIndex(Throwable e) {
         for (Throwable cause = e; cause != null; cause = cause.getCause()) {
             if (cause instanceof ConstraintViolationException violation
@@ -161,6 +164,7 @@ public class AssignmentService {
         return false;
     }
 
+    /** Convierte una Assignment en su respuesta del historial. */
     private static AssignmentResponse toResponse(Assignment assignment) {
 
         return new AssignmentResponse(

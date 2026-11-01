@@ -19,7 +19,7 @@ import java.time.Instant;
 
 /**
  * Prioridad manual de una incidencia (spec lifecycle/004, RF10): fijarla con un motivo y consultar su historial. Las
- * reglas de la incidencia (estado final y prioridad repetida) las comprueba IncidentService.changePriority; aqui se
+ * reglas de la incidencia (estado final y prioridad repetida) las comprueba IncidentService.changePriority; aquí se
  * exige el rol, se guarda el PriorityChange y se audita.
  */
 @Service
@@ -42,9 +42,9 @@ public class PriorityService {
     }
 
     /**
-     * :set-priority del operador. Cambio, historial y auditoria en una transaccion (decision 8): si falla el guardado
-     * del PriorityChange, la prioridad no cambia. Orden de errores (decision 10): rol (401, 403) y despues los de
-     * changePriority (404, 409).
+     * Fija la prioridad de una incidencia con motivo. El cambio, el historial y la auditoría van en una transacción
+     * (decisión 8): si falla el guardado del PriorityChange, la prioridad no cambia. Orden de errores (decisión 10):
+     * rol (401, 403) y después los de changePriority (404, 409).
      */
     @Transactional
     public IncidentResponse setPriority(Long incidentId, IncidentPriority priority, String reason) {
@@ -54,15 +54,15 @@ public class PriorityService {
         IncidentPriorityChange change = incidentService.changePriority(incidentId, priority);
         PriorityChange saved = priorityChangeRepository.save(PriorityChange.record(incidentId, actorId,
                 change.oldPriority(), priority, reason, Instant.now()));
-        // El motivo no va en el detalle: ya esta en priority_changes (decision 9)
+        // El motivo no va en el detalle: ya está en priority_changes (decisión 9)
         eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
                 priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
         return change.incident();
     }
 
     /**
-     * Historial de prioridad, del cambio mas reciente al mas antiguo, paginado por cursor (criterio 7). Solo para el
-     * personal: el CITIZEN recibe 403 (decision 6). El controlador valida pageSize (1-100).
+     * Historial de prioridad, del cambio más reciente al más antiguo, paginado por cursor (criterio 7). Solo para el
+     * personal: el CITIZEN recibe 403 (decisión 6). El controlador valida pageSize (1-100).
      */
     @Transactional(readOnly = true)
     public CursorPage<PriorityChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
@@ -77,6 +77,7 @@ public class PriorityService {
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), PriorityService::toResponse);
     }
 
+    /** Texto de la prioridad para la auditoría; "sin prioridad" si no tenía. */
     private static String priorityLabel(IncidentPriority priority) {
         if (priority == null) {
             return "sin prioridad";
@@ -84,6 +85,7 @@ public class PriorityService {
         return priority.name();
     }
 
+    /** Convierte un PriorityChange en su respuesta del historial. */
     private static PriorityChangeResponse toResponse(PriorityChange change) {
 
         return new PriorityChangeResponse(

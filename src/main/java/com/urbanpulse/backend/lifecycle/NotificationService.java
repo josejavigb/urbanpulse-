@@ -9,8 +9,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Fachada de las notificaciones del usuario actual (spec lifecycle/003): listarlas y marcar una como leida. No pide
- * ningun rol: cualquier usuario autenticado ve solo las suyas. Sin sesion, currentUserId() da 401. Los avisos los
+ * Fachada de las notificaciones del usuario actual (spec lifecycle/003): listarlas y marcar una como leída. No pide
+ * ningún rol: cualquier usuario autenticado ve solo las suyas. Sin sesión, currentUserId() da 401. Los avisos los
  * crea NotificationListener a partir de los eventos.
  */
 @Service
@@ -25,7 +25,7 @@ public class NotificationService {
     }
 
     /**
-     * Notificaciones del usuario actual, de la mas reciente a la mas antigua, paginadas por cursor (criterio 6). El
+     * Notificaciones del usuario actual, de la más reciente a la más antigua, paginadas por cursor (criterio 6). El
      * controlador valida pageSize (1-100).
      */
     @Transactional(readOnly = true)
@@ -41,7 +41,7 @@ public class NotificationService {
     }
 
     /**
-     * Marca como leida una notificacion del usuario actual. Es idempotente: si ya lo estaba, responde igual
+     * Marca como leída una notificación del usuario actual. Es idempotente: si ya lo estaba, responde igual
      * (criterio 7).
      *
      * @throws NotificationNotFoundException si no existe o es de otra persona
@@ -56,6 +56,7 @@ public class NotificationService {
         return toResponse(notification);
     }
 
+    /** Convierte una Notification en su respuesta. */
     private NotificationResponse toResponse(Notification notification) {
 
         return new NotificationResponse(

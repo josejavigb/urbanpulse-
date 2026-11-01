@@ -13,8 +13,8 @@ import lombok.NoArgsConstructor;
 import java.time.Instant;
 
 /**
- * Preferencia de un usuario para recibir tambien por correo sus notificaciones (spec lifecycle/005, decision 1). Sin
- * fila, esta desactivada. userId es un id de identity, sin relacion JPA (ADR-0003). Solo se escribe con
+ * Preferencia de un usuario para recibir también por correo sus notificaciones (spec lifecycle/005, decisión 1). Sin
+ * fila, está desactivada. userId es un id de identity, sin relación JPA (ADR-0003). Solo se escribe con
  * NotificationPreferenceRepository.upsert.
  */
 @Entity

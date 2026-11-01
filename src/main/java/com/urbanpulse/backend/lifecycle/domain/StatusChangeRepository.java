@@ -10,10 +10,15 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Persistencia de los cambios de estado (status_changes); solo se añaden filas.
+ */
 public interface StatusChangeRepository extends JpaRepository<StatusChange, Long> {
 
-    // Primera pagina y siguientes del historial de una incidencia (spec 001, criterio 6): dos metodos en vez de uno
-    // con parametros nulos porque PostgreSQL no infiere el tipo de un parametro nulo, como en CommentRepository.
+    /**
+     * Primera página del historial de una incidencia, del más reciente al más antiguo. La siguiente la da
+     * findByIncidentIdAfter (spec 001, criterio 6).
+     */
     List<StatusChange> findByIncidentIdOrderByCreatedAtDescIdDesc(Long incidentId, Limit limit);
 
     @Query("""
@@ -25,14 +30,16 @@ public interface StatusChangeRepository extends JpaRepository<StatusChange, Long
                                              @Param("createdAt") Instant createdAt,
                                              @Param("id") Long id, Limit limit);
 
-    // Ultimo cambio de una incidencia estrictamente anterior a un instante: si es una solicitud de informacion, el
-    // comentario que llega despues responde a ella (spec 003, decision 3).
+    /**
+     * Último cambio de una incidencia estrictamente anterior a un instante. Si es una solicitud de información, el
+     * comentario que llega después responde a ella (spec 003, decisión 3).
+     */
     Optional<StatusChange> findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(Long incidentId,
                                                                                             Instant createdAt);
 
-    // El cambio s es el ultimo de su incidencia, lleva a status y es estrictamente anterior a before: el criterio del
-    // cierre automatico (spec 006, decision 4). Lo comparten la seleccion de candidatas y la comprobacion de una sola
-    // incidencia dentro de la transaccion del cierre. El not exists usa status_changes_incident_created_idx.
+    // El cambio s es el último de su incidencia, lleva a status y es anterior a before: el criterio del cierre
+    // automático (spec 006, decisión 4). Lo comparten la selección de candidatas y la comprobación de una sola
+    // incidencia dentro de la transacción del cierre. La subconsulta not exists busca un cambio posterior.
     String LAST_CHANGE_IS_BEFORE = """
             s.toStatus = :status and s.createdAt < :before
               and not exists (select 1 from StatusChange later
@@ -40,12 +47,18 @@ public interface StatusChangeRepository extends JpaRepository<StatusChange, Long
                                 and (later.createdAt > s.createdAt
                                      or (later.createdAt = s.createdAt and later.id > s.id)))""";
 
-    // Las candidatas al cierre automatico: solo los ids, de la resuelta hace mas tiempo a la mas reciente
+    /**
+     * Ids de las incidencias cuyo último cambio lleva a ese estado antes del corte (spec 006, decisión 4). Son las
+     * candidatas al cierre automático, de la resuelta hace más tiempo a la más reciente.
+     */
     @Query("select s.incidentId from StatusChange s where " + LAST_CHANGE_IS_BEFORE + " order by s.createdAt, s.id")
     List<Long> findIncidentIdsWhoseLastChangeIs(@Param("status") IncidentStatus status,
                                                 @Param("before") Instant before);
 
-    // La misma condicion para una sola incidencia
+    /**
+     * Si el último cambio de la incidencia lleva a ese estado antes del corte: la misma condición que
+     * findIncidentIdsWhoseLastChangeIs, para una sola incidencia (spec 006, decisión 4).
+     */
     @Query("select count(s) > 0 from StatusChange s where s.incidentId = :incidentId and " + LAST_CHANGE_IS_BEFORE)
     boolean isLastChangeOf(@Param("incidentId") Long incidentId, @Param("status") IncidentStatus status,
                            @Param("before") Instant before);

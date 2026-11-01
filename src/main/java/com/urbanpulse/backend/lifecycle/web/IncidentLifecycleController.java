@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Acciones del ciclo de vida de una incidencia e historial de sus cambios de estado (spec lifecycle/001). El rol de
- * cada accion lo exige StatusChangeService; aqui solo se valida la peticion.
+ * cada acción lo exige StatusChangeService; aquí solo se valida la petición.
  */
 @RestController
 @RequestMapping("/api/v1/incidents")
@@ -29,43 +29,49 @@ public class IncidentLifecycleController {
         this.statusChanges = statusChanges;
     }
 
+    /** Valida la incidencia (OPERATOR); el motivo es obligatorio. */
     @PostMapping("/{id}:validate")
     public IncidentResponse validate(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return statusChanges.validate(id, request.reason());
     }
 
+    /** Rechaza la incidencia (OPERATOR); el motivo es obligatorio. */
     @PostMapping("/{id}:reject")
     public IncidentResponse reject(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return statusChanges.reject(id, request.reason());
     }
 
+    /** Solicita más información al ciudadano (OPERATOR); el motivo es obligatorio. */
     @PostMapping("/{id}:request-info")
     public IncidentResponse requestInfo(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return statusChanges.requestInfo(id, request.reason());
     }
 
+    /** Acepta el trabajo (TECHNICIAN); queda como técnico de la asignación activa. */
     @PostMapping("/{id}:start")
     public IncidentResponse start(@PathVariable Long id) {
         return statusChanges.start(id);
     }
 
-    /** El motivo es la nota de resolucion, obligatoria (spec 001, decision 7). */
+    /** Resuelve la incidencia (TECHNICIAN que la aceptó); el motivo es la nota de resolución (decisión 7). */
     @PostMapping("/{id}:resolve")
     public IncidentResponse resolve(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return statusChanges.resolve(id, request.reason());
     }
 
+    /** Cierra la incidencia (OPERATOR); no lleva motivo. */
     @PostMapping("/{id}:close")
     public IncidentResponse close(@PathVariable Long id) {
         return statusChanges.close(id);
     }
 
+    /** Reabre la incidencia (CITIZEN solo las suyas, u OPERATOR); el motivo es obligatorio. */
     @PostMapping("/{id}:reopen")
     public IncidentResponse reopen(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return statusChanges.reopen(id, request.reason());
     }
 
-    /** Historial de cambios de estado, del mas reciente al mas antiguo, paginado por cursor (criterio 6). */
+    /** Historial de cambios de estado, del más reciente al más antiguo, paginado por cursor (criterio 6). */
     @GetMapping("/{id}/status-changes")
     public CursorPage<StatusChangeResponse> history(
             @PathVariable Long id,

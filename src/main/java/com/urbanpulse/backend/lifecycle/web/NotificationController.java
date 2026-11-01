@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Notificaciones del usuario actual (spec lifecycle/003): listarlas y marcar una como leida. El usuario lo pide
- * NotificationService a CurrentUserService; aqui solo se validan los parametros.
+ * Notificaciones del usuario actual (spec lifecycle/003): listarlas y marcar una como leída. El usuario lo pide
+ * NotificationService a CurrentUserService; aquí solo se validan los parámetros.
  */
 @RestController
 @RequestMapping("/api/v1/notifications")
@@ -26,7 +26,7 @@ public class NotificationController {
         this.notifications = notifications;
     }
 
-    /** Mis notificaciones, de la mas reciente a la mas antigua, paginadas por cursor (criterio 6). */
+    /** Mis notificaciones, de la más reciente a la más antigua, paginadas por cursor (criterio 6). */
     @GetMapping
     public CursorPage<NotificationResponse> listMine(
             @RequestParam(defaultValue = PageSizes.DEFAULT) @Min(PageSizes.MIN) @Max(PageSizes.MAX) int pageSize,
@@ -34,7 +34,7 @@ public class NotificationController {
         return notifications.findMine(pageSize, pageToken);
     }
 
-    /** Marca una notificacion propia como leida; si ya lo estaba, responde igual (criterio 7). */
+    /** Marca una notificación propia como leída; si ya lo estaba, responde igual (criterio 7). */
     @PostMapping("/{id}:read")
     public NotificationResponse markRead(@PathVariable Long id) {
         return notifications.markRead(id);

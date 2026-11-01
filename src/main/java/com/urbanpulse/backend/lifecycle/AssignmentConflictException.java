@@ -4,8 +4,7 @@ import com.urbanpulse.backend.shared.DomainException;
 import org.springframework.http.HttpStatus;
 
 /**
- * Dos asignaciones de la misma incidencia han chocado con el indice unico de asignaciones activas (spec
- * lifecycle/002): se responde 409 en vez de 500.
+ * Dos asignaciones activas a la vez para la misma incidencia: 409 ASSIGNMENT_CONFLICT (spec lifecycle/002).
  */
 public class AssignmentConflictException extends DomainException {
 

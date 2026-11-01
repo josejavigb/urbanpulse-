@@ -6,8 +6,8 @@ import com.urbanpulse.backend.shared.AuditableAction;
 import java.time.Instant;
 
 /**
- * Entrada del registro de auditoria de una accion del ciclo de vida (RF18, spec lifecycle/002, decision 14). El
- * detalle se recorta a lo que admite AuditableAction: un motivo de 2000 caracteres mas el prefijo no cabria.
+ * Entrada del registro de auditoría de una acción del ciclo de vida (RF18, spec lifecycle/002, decisión 14). El
+ * detalle se recorta a lo que admite AuditableAction: un motivo de 2000 caracteres más el prefijo no cabría.
  */
 final class LifecycleAudit {
 
@@ -18,6 +18,9 @@ final class LifecycleAudit {
     }
 
     /**
+     * Crea el evento de auditoría de una acción del ciclo de vida, con el detalle de estado de origen y destino y,
+     * si los hay, el departamento y el motivo.
+     *
      * @param departmentId solo en :assign; nulo en el resto
      * @param reason       nulo en las acciones sin motivo (:start y :close)
      */
@@ -34,6 +37,7 @@ final class LifecycleAudit {
                 occurredAt);
     }
 
+    /** Recorta el detalle al máximo que admite la auditoría (MAX_DETAIL), terminando en puntos suspensivos. */
     private static String truncate(CharSequence detail) {
         if (detail.length() <= MAX_DETAIL) {
             return detail.toString();

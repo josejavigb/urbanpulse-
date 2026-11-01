@@ -10,9 +10,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Preferencia de correo del usuario actual (spec lifecycle/005). El usuario lo pide NotificationPreferenceService a
- * CurrentUserService; aqui solo se valida el cuerpo. Los metodos no se llaman findMine/updateMine para no quitarle
- * su operationId a GET /api/v1/incidents en el contrato OpenAPI.
+ * Preferencia de correo del usuario actual (spec lifecycle/005).
+ * Los métodos no se llaman findMine ni updateMine porque de ellos sale el operationId del contrato OpenAPI, y esos
+ * nombres ya los usa GET /api/v1/incidents.
  */
 @RestController
 @RequestMapping("/api/v1/notification-preferences")
