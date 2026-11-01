@@ -24,7 +24,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 ### 1. Llamadas a la API de las acciones
 
 - Ficheros: `features/lifecycle/lifecycleApi.ts`, con los tipos generados de `src/api/generated/api`:
-  - `runAction(incidentId, action, reason?)`: `validate`, `reject`, `request-info`, `start`, `resolve`, `close` y `reopen`; sin cuerpo para `start` y `close`;
+  - `runAction`, con dos sobrecargas: `runAction(incidentId, action, reason)` para `validate`, `reject`, `request-info`, `resolve` y `reopen`, con el motivo obligatorio, y `runAction(incidentId, action)` sin cuerpo para `start` y `close`;
   - `assign(incidentId, departmentId, reason)`;
   - `setPriority(incidentId, priority, reason)`;
   - `fetchActiveDepartments()`.

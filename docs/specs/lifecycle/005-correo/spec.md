@@ -19,7 +19,7 @@ Que el ciudadano pueda recibir también por correo los mismos avisos que ya ve e
 RF14 pide notificar "mediante canales configurables". Con la spec 003 hay un solo canal, y quedan dos huecos:
 
 1. **"Canales configurables" se cumple a medias:** hay un canal y no hay nada que configurar. El usuario no puede elegir cómo le llegan los avisos.
-2. **El aviso solo llega si el usuario abre la app:** el frontend consulta el listado (spec 003, sin tiempo real). Un ciudadano al que le piden información no se entera hasta que entra, y la incidencia se queda parada en `REPORTED`.
+2. **El aviso solo llega si el usuario abre la app:** el frontend consulta el listado (spec 003, sin tiempo real). Un ciudadano al que le piden información no se entera hasta que abre la app, y mientras tanto la incidencia sigue en `REPORTED` sin avanzar.
 
 Esta spec cubre los dos con lo mínimo: un segundo canal y una sola preferencia, sí o no. Es un **cambio de alcance**, porque `AGENTS.md` deja hoy el correo fuera de la v1. Por eso necesita que el equipo acepte el ADR-0013 antes del plan.
 
@@ -59,7 +59,7 @@ Esta spec cubre los dos con lo mínimo: un segundo canal y una sola preferencia,
 1. **La preferencia vive en `lifecycle`**, en su propia tabla `notification_preferences` (`user_id` único, `email_enabled`), no en `users`. Así no se toca el esquema de `identity`. Sin fila, la preferencia está desactivada.
 2. **El envío no bloquea ni revierte nada.** El listener de la spec 003 crea la notificación y, si el destinatario tiene el correo activado, la guarda con la entrega en `PENDING` y publica el evento interno `NotificationCreated`. Un segundo listener (`@ApplicationModuleListener`, asíncrono y después del commit) envía el correo y deja la entrega en `SENT` o `FAILED`. Si el envío falla, la notificación en la app y la acción ya confirmada se mantienen.
 3. **"Leída" y "entregada" son cosas distintas.** `read` sigue como en la spec 003. La columna nueva `email_status` es nula si no se pidió correo, y `PENDING`, `SENT` o `FAILED` si se pidió. La preferencia se mira al crear la notificación: cambiarla después no afecta a las que ya existen.
-4. **Un solo intento, idempotente.** Si el envío falla, queda en `FAILED` y no se reintenta. Un evento repetido no manda dos correos: si `insertIfAbsent` no inserta (misma `event_key` y destinatario, spec 003, decisión 6), no se publica `NotificationCreated`. El listener de envío solo actúa sobre una notificación en `PENDING`.
+4. **Un solo intento, idempotente.** Si el envío falla, queda en `FAILED` y no se reintenta. Un evento repetido no envía dos correos: si `insertIfAbsent` no inserta (misma `event_key` y destinatario, spec 003, decisión 6), no se publica `NotificationCreated`. El listener de envío solo actúa sobre una notificación en `PENDING`.
 5. **El texto es el de la notificación.** El cuerpo es el `message` ya redactado, en texto plano. El asunto es fijo: "UrbanPulse: novedades en tu incidencia".
 
 ### Permisos
@@ -130,7 +130,7 @@ Dos migraciones nuevas de `lifecycle`:
 ## Impacto en otros módulos
 
 - **P1 (identity):** ninguno. `UserDirectory.emailOf(Long userId)` ya existe (spec `identity/009`, #123): vacío si el usuario no existe o el id es `null`, y no lee el usuario actual, así que sirve desde un listener.
-- **lifecycle (spec 003, #107):** el listener que crea las notificaciones mira la preferencia y publica `NotificationCreated`. `NotificationResponse` no cambia.
+- **lifecycle (spec 003, #107):** el listener que crea las notificaciones consulta la preferencia y publica `NotificationCreated`. `NotificationResponse` no cambia.
 - **Infraestructura:** `spring-boot-starter-mail` en `pom.xml` y Mailpit en `docker-compose.yml` (ADR-0013).
 - **Frontend:** el contrato de arriba, para un interruptor "Recibir también por correo".
 
@@ -144,7 +144,7 @@ Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con a
 
 1. `[CONFIRMADO]` RF14 pide "canales configurables", y hoy solo existe la app (spec 003).
 2. `[CONFIRMADO]` `AGENTS.md` deja hoy el correo fuera de la v1: esta spec es un cambio de alcance.
-3. `[CONFIRMADO]` La fachada de `identity` no tiene ningún método que dé el correo de un usuario. Solo lo tienen clases internas (`identity.domain.User`).
+3. `[CONFIRMADO]` Antes de esta spec, la fachada de `identity` no tenía ningún método que diera el correo de un usuario: solo lo tenían clases internas (`identity.domain.User`). Ahora lo da `identity.UserDirectory.emailOf` (spec `identity/009`).
 4. `[INFERIDO]` Con la preferencia desactivada por defecto, nadie recibe correos que no ha pedido.
 5. `[INFERIDO]` "Estado de entrega" de RF14 es, para el correo, `PENDING`, `SENT` o `FAILED`. En la app sigue siendo leída o no leída (spec 003).
 6. `[CONFIRMADO]` El equipo aceptó el cambio de alcance y el ADR-0013 en la reunión del 30-oct (issue #12, PR #122).
@@ -152,7 +152,7 @@ Marca cada uno como `[INFERIDO]`, `[CONFIRMADO]` o `[PENDIENTE]`. Una spec con a
 
 ## Deuda técnica que introduce esta spec
 
-Se registra en `docs/specs/lifecycle/deuda-tecnica.md` cuando se construya.
+Registrada en `docs/specs/lifecycle/deuda-tecnica.md` como D-L12 y D-L13.
 
 | ID | Decisión | Revisar cuando | Se resuelve con |
 |---|---|---|---|
@@ -161,9 +161,4 @@ Se registra en `docs/specs/lifecycle/deuda-tecnica.md` cuando se construya.
 
 ## Preguntas abiertas
 
-Ninguna. Resueltas:
-
-- **(a)** Alcance y ADR-0013: aceptados (supuesto 6).
-- **(b)** Método de `identity`: `UserDirectory.emailOf` (supuesto 7).
-- **(c)** La preferencia vive en `lifecycle` (decisión 1), sin tocar `users`.
-- **(d)** `NotificationResponse` no expone el estado de entrega: el contrato de la spec 003 no cambia.
+Ninguna.

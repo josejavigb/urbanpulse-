@@ -29,8 +29,8 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - `fetchEmailPreference()` y `updateEmailPreference(emailEnabled)`.
 - Test que lo demuestra: `notificationsApi.test.ts` (MSW).
   - Cada llamada va a su ruta y con su método.
-  - La primera página no manda `pageToken` y la siguiente sí.
-  - El `PUT` manda `{ emailEnabled }`.
+  - La primera página no envía `pageToken` y la siguiente sí.
+  - El `PUT` envía `{ emailEnabled }`.
   - Un ProblemDetail llega como `ApiError` con su `code`.
 - Verificar: `npm run lint && npm run build && npm test`.
 - [x] Hecho: 24 ficheros y 194 tests (4 nuevos).
@@ -48,7 +48,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - `notifications/notifications.css`.
 - Test que lo demuestra (criterios 1, 3 y 4): `NotificationList.test.tsx` (MSW).
   - Orden de la API, texto, fecha relativa, y "Sin leer" solo en los no leídos.
-  - "Cargar más" manda el `pageToken` y añade la página al final; sin cursor desaparece.
+  - "Cargar más" envía el `pageToken` y añade la página al final; sin cursor desaparece.
   - Vacío: "No tienes avisos".
   - Error al cargar: el texto por `code` en `role="alert"`, y "Reintentar" vuelve a pedir.
   - Error al pedir más: se conserva la lista.
@@ -81,7 +81,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - `notifications/NotificationsPage.tsx`: lo añade debajo de la lista.
 - Test que lo demuestra (criterio 6): `EmailPreferenceToggle.test.tsx` (MSW).
   - Arranca con el valor de la API (`false` y `true`).
-  - Al activarlo manda `PUT { emailEnabled: true }` y queda activado.
+  - Al activarlo envía `PUT { emailEnabled: true }` y queda activado.
   - Si el `PUT` falla (500 o 422), vuelve a desactivado y el error sale en `role="alert"`.
   - Si el `GET` falla, se ve el error y no hay interruptor.
   - El interruptor tiene su nombre accesible.
@@ -124,5 +124,5 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
 
 ## Riesgos y notas
 
-- **Depende de la #131** (`renderWithSession` y `features/lifecycle/`). La PR va en borrador hasta que se fusione.
+- **Depende de la #131** (`renderWithSession` y `features/lifecycle/`). La PR estuvo en borrador hasta que se fusionó.
 - **D-F2:** sin contador de no leídos ni tiempo real; la lista se actualiza al abrir la pantalla.

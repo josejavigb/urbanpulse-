@@ -106,7 +106,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 ### 3. Servicio y evento (primero el test)
 - **Test:** `lifecycle/StatusChangeServiceTest`, con Mockito: `IncidentService`, `CurrentUserService`, `StatusChangeRepository` y `ApplicationEventPublisher`.
   - **Validar desde `REPORTED`** (criterio 1): llama a `changeStatus(id, VALIDATED)`, guarda un `StatusChange` con el actor del token y el motivo, y publica `IncidentStatusChanged`.
-  - **Validar o rechazar sin motivo** (criterio 2): lo para la API con `@Valid` (paso 4), con el 422 `VALIDATION_ERROR` de `shared`. El servicio no lo vuelve a comprobar.
+  - **Validar o rechazar sin motivo** (criterio 2): lo rechaza la API con `@Valid` (paso 4), con el 422 `VALIDATION_ERROR` de `shared`. El servicio no lo vuelve a comprobar.
   - **Rechazar desde `VALIDATED` con motivo** (criterio 3): guarda el motivo y publica el evento.
   - **Resolver con nota** (criterio 7): llama a `changeStatus(id, RESOLVED)` y guarda la nota en `reason`.
   - **Transición no permitida** (criterio 4): si `changeStatus` lanza 409, se propaga y no se guarda ni se publica nada.
@@ -144,7 +144,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 
 ### 5. Integración de punta a punta
 - **Test:** `lifecycle/StatusChangeIntegrationTest`, con `@SpringBootTest`, `@AutoConfigureMockMvc` y Testcontainers. Las incidencias se crean con `IncidentService` o `JdbcTemplate`.
-  - **Usuario y rol:** `@MockitoBean CurrentUserService` con un helper del test, `asUser(id, Role)`, que configura `currentUserId()` y `currentUserRoles()`, y `requireAnyRole` con un `doAnswer` que se comporta como el real: `ForbiddenException` si ningún rol coincide. Sin el helper, el mock dejaría pasar cualquier rol y los 403 no probarían nada. `lifecycle` no puede generar tokens (`JwtTokenService` es interno de `identity`); el mecanismo real del JWT ya lo prueba `RequireRoleIntegrationTest` en `identity`.
+  - **Usuario y rol:** `@MockitoBean CurrentUserService` con una función auxiliar del test, `asUser(id, Role)`, que configura `currentUserId()` y `currentUserRoles()`, y `requireAnyRole` con un `doAnswer` que se comporta como el real: `ForbiddenException` si ningún rol coincide. Sin esa función, el mock dejaría pasar cualquier rol y los 403 no probarían nada. `lifecycle` no puede generar tokens (`JwtTokenService` es interno de `identity`); el mecanismo real del JWT ya lo prueba `RequireRoleIntegrationTest` en `identity`.
   - Los 7 criterios de la spec, pasando por HTTP, el servicio y la base de datos.
   - El evento se publica en las transiciones reales y no en "solicitar información" (con `@RecordApplicationEvents`).
   - Si falla el guardado del `StatusChange`, el estado de la incidencia no cambia (decisión 9).
@@ -163,7 +163,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 - [x] `./mvnw -B verify` en verde: 860 tests, 0 fallos, `BUILD SUCCESS` (línea base de `develop`: 776; `ModularityTests` y `OpenApiContractTest` en verde).
 - [x] Prueba manual con el perfil `dev`:
   - Iniciar sesión como `operador@urbanpulse.dev` y como `ciudadano@urbanpulse.dev`.
-  - Validar con motivo (200), rechazar sin motivo (422 `VALIDATION_ERROR`), validar como ciudadano (403 `FORBIDDEN`) y ver el historial como ciudadano dueño (200, una fila `REPORTED → VALIDATED` con el operador como actor). Sin token, 401. Hecho con curl contra el perfil `dev` y una base de datos PostgreSQL desechable.
+  - Validar con motivo (200), rechazar sin motivo (422 `VALIDATION_ERROR`), validar como ciudadano (403 `FORBIDDEN`) y ver el historial como ciudadano dueño (200, una fila `REPORTED → VALIDATED` con el operador como actor). Sin token, 401. Hecho con curl contra el perfil `dev` y una base de datos PostgreSQL de prueba.
 - [x] Subagente `spec-verifier` con la ruta de la spec.
 - [x] Cada criterio de aceptación tiene su test:
 
@@ -178,7 +178,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
 | 7 | Resolver sin nota → 422; con nota, queda en `reason` | `StatusChangeServiceTest`, `IncidentLifecycleControllerTest`, `StatusChangeIntegrationTest` |
 
 - [x] `docs/api/openapi.json`: existe desde la #101 y se ha regenerado en esta PR con los 8 endpoints.
-- [ ] `workspace.dsl`: ya tiene el componente `lifecycle`, y el modelo no dibuja entidades; no aplica.
+- [x] `workspace.dsl` (no aplica): ya tiene el componente `lifecycle`, y el modelo no dibuja entidades.
 - [x] La spec pasa a `estado: implementada`.
 
 ## ¿Qué haría fallar esto?
