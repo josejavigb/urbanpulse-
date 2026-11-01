@@ -10,5 +10,7 @@ import jakarta.validation.constraints.Size;
  * Cuerpo de :set-priority (spec lifecycle/004): prioridad y motivo obligatorios, el motivo hasta 2000 caracteres como
  * el resto de motivos. Un valor de prioridad que no existe se rechaza con 400 MALFORMED_REQUEST.
  */
-public record SetPriorityRequest(@NotNull IncidentPriority priority, @NotBlank @Size(max = ReasonLimits.MAX_REASON_LENGTH) String reason) {
+public record SetPriorityRequest(
+        @NotNull IncidentPriority priority,
+        @NotBlank @Size(max = ReasonLimits.MAX_REASON_LENGTH) String reason) {
 }

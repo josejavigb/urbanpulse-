@@ -9,5 +9,7 @@ import jakarta.validation.constraints.Size;
  * Cuerpo de :assign (spec lifecycle/002, decisión 2): departamento y motivo obligatorios, el motivo hasta 2000
  * caracteres como el resto de motivos.
  */
-public record AssignRequest(@NotNull Long departmentId, @NotBlank @Size(max = ReasonLimits.MAX_REASON_LENGTH) String reason) {
+public record AssignRequest(
+        @NotNull Long departmentId,
+        @NotBlank @Size(max = ReasonLimits.MAX_REASON_LENGTH) String reason) {
 }

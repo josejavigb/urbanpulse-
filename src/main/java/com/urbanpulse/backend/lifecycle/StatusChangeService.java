@@ -181,8 +181,8 @@ public class StatusChangeService {
         }
         return CursorPages.fetch(cursor, pageSize,
                 limit -> statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
-                (after, limit) -> statusChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(), after.id(),
-                        limit),
+                (after, limit) -> statusChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
+                        after.id(), limit),
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), this::toResponse);
     }
 
