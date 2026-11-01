@@ -70,6 +70,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Limpieza del backend de `lifecycle` (issue #141), sin cambio funcional ni de contrato: comentarios en todos los métodos no triviales, con tildes y centrados en qué hace cada uno y por qué; sin operadores ternarios; una sola paginación por cursor (`CursorPages`) en lugar de cuatro copias; constantes compartidas para los roles del historial, el límite de 2000 caracteres del motivo y los tamaños de página; los tres métodos más largos divididos en partes con nombre; y un apoyo común (`LifecycleTestUsers`) para simular al usuario en los tests de integración, con los mismos tests y aserciones.
 - `IncidentResponse.priority` pasa de texto libre a los cuatro valores de `IncidentPriority`: en el JSON sigue siendo un texto o `null`, pero en el contrato OpenAPI es un enum. La columna `incidents.priority` pasa a `varchar(20)` con `CHECK`.
 - Estado de los ADR (issue #12): 0004 (eventos), 0006 (geo), 0010 (adjuntos) y 0013 (correo) pasan a `accepted`, y 0007 (Spring Security) a `rejected` para la v1, porque manda el JWT manual de 0001. Con el 0013, el correo entra en el alcance de la v1: `AGENTS.md`, `.agents/context/domain.md` (RF14) y `workspace.dsl` (sin el tag `Futuro` en el servicio de correo) se actualizan.
 - Instrucciones de `.agents` alineadas con la spec `lifecycle/001` (ejemplos de `:validate` y decisiones del ciclo de vida) y con el estado del frontend (`npm test` solo cuando se configure Vitest).
