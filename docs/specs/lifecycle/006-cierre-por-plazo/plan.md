@@ -20,7 +20,7 @@ RF12: una incidencia resuelta se cierra sola si nadie la reabre en N días, y el
 ## Decisiones de este plan (a aprobar junto con él)
 
 1. **`apply` recibe el actor** en lugar de leerlo. Las acciones manuales le pasan `currentUserId()` en el mismo punto que hoy, así que su comportamiento no cambia.
-2. **`closeResolvedByDeadline(incidentId, deadlineDays)`** en `StatusChangeService`: sin rol ni usuario actual, actor `null` y el motivo `Cierre automático por plazo: N días resuelta sin reabrir`. Solo lo llama la tarea: `AutoCloseTask` está en el paquete raíz de `lifecycle` y el método es package-private, así que ningún otro módulo puede cerrar incidencias sin rol (sugerencia de revisión de la #124).
+2. **`closeResolvedByDeadline(incidentId, resolvedBefore, deadlineDays)`** en `StatusChangeService` (el instante de corte `resolvedBefore` se añadió con la decisión 10): sin rol ni usuario actual, actor `null` y el motivo `Cierre automático por plazo: N días resuelta sin reabrir`. Solo lo llama la tarea: `AutoCloseTask` está en el paquete raíz de `lifecycle` y el método es package-private, así que ningún otro módulo puede cerrar incidencias sin rol (sugerencia de revisión de la #124).
 3. **La auditoría reutiliza `LifecycleAudit`:** `INCIDENT_CLOSED`, actor `null` y el detalle `RESOLVED → CLOSED. Motivo: Cierre automático por plazo: …`.
 4. **Una transacción por incidencia:** la tarea `AutoCloseTask` no es transaccional y llama al servicio a través del proxy de Spring, una vez por candidata. El evento y la auditoría se publican dentro de esa transacción.
 5. **Errores:** un 409 (`INVALID_STATUS_TRANSITION` o `INCIDENT_LOCKED`) se registra y se ignora; cualquier otro fallo se registra con el id de la incidencia, y la tarea sigue con las demás.
@@ -138,6 +138,6 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. En Windows, `mvn
 
 ## Riesgos y notas
 
-- **Depende de la #119:** hasta que se fusione, este PR muestra también sus cambios y queda en borrador.
+- **Dependía de la #119:** hasta que se fusionó, este PR mostraba también sus cambios y quedó en borrador.
 - **Ficheros compartidos con la #119 y la #120:** `CHANGELOG.md` y `DatabaseMigrationTest.java`. Conflictos triviales.
 - **Una sola instancia (D-L15):** con varias, la tarea correría en cada una; el 409 evita el doble cierre.

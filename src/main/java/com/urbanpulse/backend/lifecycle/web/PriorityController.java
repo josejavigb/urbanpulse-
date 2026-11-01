@@ -17,7 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Prioridad manual de una incidencia e historial de sus cambios (spec lifecycle/004). El rol lo exige
- * PriorityService; aqui solo se valida la peticion.
+ * PriorityService; aquí solo se valida la petición.
  */
 @RestController
 @RequestMapping("/api/v1/incidents")
@@ -29,16 +29,17 @@ public class PriorityController {
         this.priorities = priorities;
     }
 
+    /** Fija la prioridad de la incidencia (OPERATOR); el motivo es obligatorio. */
     @PostMapping("/{id}:set-priority")
     public IncidentResponse setPriority(@PathVariable Long id, @Valid @RequestBody SetPriorityRequest request) {
         return priorities.setPriority(id, request.priority(), request.reason());
     }
 
-    /** Historial de prioridad, del cambio mas reciente al mas antiguo, paginado por cursor (criterio 7). */
+    /** Historial de prioridad, del cambio más reciente al más antiguo, paginado por cursor (criterio 7). */
     @GetMapping("/{id}/priority-changes")
     public CursorPage<PriorityChangeResponse> history(
             @PathVariable Long id,
-            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
+            @RequestParam(defaultValue = PageSizes.DEFAULT) @Min(PageSizes.MIN) @Max(PageSizes.MAX) int pageSize,
             @RequestParam(required = false) String pageToken) {
         return priorities.history(id, pageSize, pageToken);
     }

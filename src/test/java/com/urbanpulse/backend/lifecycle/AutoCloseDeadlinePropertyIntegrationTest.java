@@ -20,9 +20,9 @@ import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
- * El plazo sale de urbanpulse.lifecycle.auto-close-days (spec lifecycle/006, criterio 10): con 2 dias, una incidencia
- * resuelta hace 3 se cierra y una resuelta hace 1 no. Aqui el cron no esta desactivado, para comprobar que Spring
- * registra la tarea (package-private, en el paquete raiz): solo saltaria un 29 de febrero a las 03:00.
+ * El plazo sale de urbanpulse.lifecycle.auto-close-days (spec lifecycle/006, criterio 10): con 2 días, una incidencia
+ * resuelta hace 3 se cierra y una resuelta hace 1 no. Aquí el cron no está desactivado, para comprobar que Spring
+ * registra la tarea (package-private, en el paquete raíz): solo saltaría un 29 de febrero a las 03:00.
  */
 @SpringBootTest(properties = {"urbanpulse.lifecycle.auto-close-days=2",
         "urbanpulse.lifecycle.auto-close-cron=" + AutoCloseDeadlinePropertyIntegrationTest.CRON})

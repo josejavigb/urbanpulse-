@@ -8,13 +8,18 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.util.Optional;
 
+/**
+ * Persistencia de las preferencias de notificación por correo (notification_preferences).
+ */
 public interface NotificationPreferenceRepository extends JpaRepository<NotificationPreference, Long> {
 
+    /**
+     * Preferencia del usuario, o vacío si nunca la cambió; entonces el correo está desactivado (spec lifecycle/005).
+     */
     Optional<NotificationPreference> findByUserId(Long userId);
 
     /**
-     * Crea la preferencia del usuario o la cambia si ya existe (spec lifecycle/005, contrato): repetirlo con el mismo
-     * valor deja la misma fila, y dos llamadas a la vez no chocan con la clave unica de user_id.
+     * Crea o actualiza la preferencia del usuario en una sola sentencia; es idempotente (spec 005).
      */
     @Modifying
     @Query(value = """

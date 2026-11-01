@@ -18,7 +18,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Notificaciones contra PostgreSQL real (spec lifecycle/003): inserción idempotente (decisión 6, criterio 5) y
  * listado por destinatario (criterio 6). insertIfAbsent modifica datos, así que va dentro de una transacción, como
- * en AuditLogListenerIntegrationTest.
+ * en identity.audit.AuditLogListenerIntegrationTest.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)

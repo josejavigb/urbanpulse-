@@ -14,9 +14,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Asignacion de una incidencia a un departamento (spec lifecycle/002, RF11). Una incidencia tiene varias a lo largo
+ * Asignación de una incidencia a un departamento (spec lifecycle/002, RF11). Una incidencia tiene varias a lo largo
  * del tiempo y solo una activa (endedAt nulo); no se borran. incidentId, departmentId, technicianId y assignedBy son
- * ids de otros modulos, sin relacion JPA (ADR-0003).
+ * ids de otros módulos, sin relación JPA (ADR-0003).
  */
 @Entity
 @Table(name = "assignments")
@@ -34,7 +34,7 @@ public class Assignment {
     @Column(nullable = false, updatable = false)
     private Long departmentId;
 
-    // Nulo hasta que un tecnico acepta el trabajo con :start (decision 6)
+    // Nulo hasta que un técnico acepta el trabajo con :start (decisión 6)
     private Long technicianId;
 
     @Column(nullable = false, updatable = false)
@@ -43,12 +43,12 @@ public class Assignment {
     @Column(nullable = false, updatable = false)
     private Instant startedAt;
 
-    // Nulo mientras la asignacion esta activa (decision 4)
+    // Nulo mientras la asignación está activa (decisión 4)
     private Instant endedAt;
 
     /**
-     * Unica forma de crear una asignacion: empieza activa y sin tecnico. startedAt se trunca a microsegundos, como en
-     * StatusChange.
+     * Única forma de crear una asignación: empieza activa y sin técnico. startedAt se trunca a microsegundos para
+     * que coincida con la precisión de PostgreSQL.
      */
     public static Assignment start(Long incidentId, Long departmentId, Long assignedBy, Instant startedAt) {
         Assignment assignment = new Assignment();
@@ -59,16 +59,17 @@ public class Assignment {
         return assignment;
     }
 
-    /** Cierra la asignacion al crear la siguiente. */
+    /** Cierra la asignación al crearse la siguiente. */
     public void end(Instant endedAt) {
         this.endedAt = endedAt.truncatedTo(ChronoUnit.MICROS);
     }
 
-    /** Guarda al tecnico que acepta el trabajo (:start). */
+    /** Guarda al técnico que acepta el trabajo (:start). */
     public void acceptBy(Long technicianId) {
         this.technicianId = technicianId;
     }
 
+    /** Si la asignación sigue activa, es decir, no se ha cerrado. */
     public boolean isActive() {
         return endedAt == null;
     }

@@ -17,9 +17,10 @@ import java.time.temporal.ChronoUnit;
 
 /**
  * Aviso dentro de la app para un usuario (spec lifecycle/003, RF14). Se crea desde un evento y solo cambia al
- * marcarla como leida. recipientId e incidentId son ids de otros modulos, sin relacion JPA (ADR-0003). eventKey
- * identifica el evento de origen: con recipientId, hace que un evento repetido no duplique el aviso (decision 6).
- * emailStatus es la entrega por correo (spec lifecycle/005): nula si no se pidio, y PENDING, SENT o FAILED si se pidio.
+ * marcarlo como leído. recipientId e incidentId son ids de otros módulos, sin relación JPA (ADR-0003). eventKey
+ * identifica el evento de origen: con recipientId, hace que un evento repetido no duplique el aviso (decisión 6).
+ * emailStatus es la entrega por correo (spec lifecycle/005): nula si no se pidió correo, y PENDING, SENT o FAILED
+ * si se pidió.
  */
 @Entity
 @Table(name = "notifications")
@@ -54,7 +55,8 @@ public class Notification {
     private EmailStatus emailStatus;
 
     /**
-     * Unica forma de crear un aviso: empieza sin leer. createdAt se trunca a microsegundos, como en StatusChange.
+     * Única forma de crear un aviso: empieza sin leer. createdAt se trunca a microsegundos para que coincida con la
+     * precisión de PostgreSQL.
      */
     public static Notification create(Long recipientId, Long incidentId, String message, String eventKey,
                                       Instant createdAt) {
@@ -68,31 +70,33 @@ public class Notification {
     }
 
     /**
-     * Idempotente: marcar dos veces deja el aviso leido (criterio 7).
+     * Idempotente: marcar dos veces deja el aviso leído (criterio 7).
      */
     public void markRead() {
         this.read = true;
     }
 
     /**
-     * El destinatario quiere tambien el correo (spec lifecycle/005, decision 3): se pide antes de guardar el aviso.
+     * Marca la entrega por correo como pendiente: el destinatario quiere también el correo (spec lifecycle/005,
+     * decisión 3).
      */
     public void requestEmail() {
         this.emailStatus = EmailStatus.PENDING;
     }
 
-    /** El correo se ha enviado. Solo desde PENDING: hay un solo intento (decision 4). */
+    /** Marca el correo como enviado. Solo desde PENDING: hay un solo intento (decisión 4). */
     public void markEmailSent() {
         requirePending();
         this.emailStatus = EmailStatus.SENT;
     }
 
-    /** El correo no se ha podido enviar. Solo desde PENDING: no se reintenta (decision 4). */
+    /** Marca el envío del correo como fallido. Solo desde PENDING: no se reintenta (decisión 4). */
     public void markEmailFailed() {
         requirePending();
         this.emailStatus = EmailStatus.FAILED;
     }
 
+    /** Comprueba que la entrega por correo esté pendiente antes de marcarla. */
     private void requirePending() {
         if (emailStatus != EmailStatus.PENDING) {
             throw new IllegalStateException("La entrega por correo de la notificacion " + id + " no esta pendiente: "

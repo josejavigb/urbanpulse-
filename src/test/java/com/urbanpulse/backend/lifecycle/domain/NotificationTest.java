@@ -61,7 +61,7 @@ class NotificationTest {
 
     @Test
     void create_startsWithoutEmailDelivery() {
-        // when (spec lifecycle/005, decision 3): sin correo pedido, email_status es nulo
+        // when (spec lifecycle/005, decisión 3): sin correo pedido, email_status es nulo
         Notification notification = notification();
 
         // then
@@ -109,7 +109,7 @@ class NotificationTest {
     @ParameterizedTest
     @EnumSource(value = EmailStatus.class, names = {"SENT", "FAILED"})
     void markEmailSentOrFailed_outsidePending_throwsAndKeepsTheStatus(EmailStatus status) {
-        // given (decision 4): un solo intento, la entrega no cambia una vez decidida
+        // given (decisión 4): un solo intento, la entrega no cambia una vez decidida
         Notification notification = notification();
         notification.requestEmail();
         if (status == EmailStatus.SENT) {

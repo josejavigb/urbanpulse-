@@ -129,7 +129,7 @@ class StatusChangeRepositoryIntegrationTest {
                 NEXT_INCIDENT.incrementAndGet(), Instant.parse("2026-10-28T11:00:00Z"))).isEmpty();
     }
 
-    // Los tests de candidatas al cierre automatico (spec 006, decision 4) se deshacen al terminar: sus incidencias no
+    // Los tests de candidatas al cierre automático (spec 006, decisión 4) se deshacen al terminar: sus incidencias no
     // existen, y la tarea de otros tests las veria como candidatas
     @Test
     @Transactional
@@ -149,7 +149,7 @@ class StatusChangeRepositoryIntegrationTest {
     @Test
     @Transactional
     void findIncidentIdsWhoseLastChangeIs_resolvedAtOrAfterTheInstant_skipsIt() {
-        // given: el plazo es estricto, como en la spec ("anterior a ahora - N dias")
+        // given: el plazo es estricto, como en la spec ("anterior a ahora - N días")
         long atTheInstant = NEXT_INCIDENT.incrementAndGet();
         long after = NEXT_INCIDENT.incrementAndGet();
         save(atTheInstant, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-23T03:00:00Z");
@@ -166,7 +166,7 @@ class StatusChangeRepositoryIntegrationTest {
     @Test
     @Transactional
     void findIncidentIdsWhoseLastChangeIs_reopenedOrClosedAfterResolving_skipsIt() {
-        // given (criterio 3): su ultimo cambio ya no es RESOLVED
+        // given (criterio 3): su último cambio ya no es RESOLVED
         long reopened = NEXT_INCIDENT.incrementAndGet();
         save(reopened, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-10T10:00:00Z");
         save(reopened, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-11T10:00:00Z");
@@ -185,7 +185,7 @@ class StatusChangeRepositoryIntegrationTest {
     @Test
     @Transactional
     void findIncidentIdsWhoseLastChangeIs_resolvedAgainAfterReopening_usesTheLastResolution() {
-        // given: reabierta y resuelta otra vez; el plazo cuenta desde la ultima resolucion
+        // given: reabierta y resuelta otra vez; el plazo cuenta desde la última resolución
         long recent = NEXT_INCIDENT.incrementAndGet();
         save(recent, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-01T10:00:00Z");
         save(recent, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-02T10:00:00Z");
@@ -202,7 +202,7 @@ class StatusChangeRepositoryIntegrationTest {
     @Test
     @Transactional
     void findIncidentIdsWhoseLastChangeIs_twoChangesAtTheSameInstant_usesTheHigherId() {
-        // given: mismo createdAt; el ultimo es el de id mayor, como en el historial
+        // given: mismo createdAt; el último es el de id mayor, como en el historial
         long closedLast = NEXT_INCIDENT.incrementAndGet();
         save(closedLast, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-10T10:00:00Z");
         save(closedLast, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, "2026-10-10T10:00:00Z");
@@ -221,7 +221,7 @@ class StatusChangeRepositoryIntegrationTest {
     @Test
     @Transactional
     void isLastChangeOf_withTheSameCriterionAsTheSelection_answersForOneIncident() {
-        // given (revision de la #124): la comprobacion de una sola incidencia dentro de la transaccion del cierre
+        // given (revisión de la #124): la comprobación de una sola incidencia dentro de la transacción del cierre
         Instant cutoff = Instant.parse("2026-10-23T03:00:00Z");
         long resolvedLongAgo = NEXT_INCIDENT.incrementAndGet();
         save(resolvedLongAgo, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-20T10:00:00Z");
@@ -233,7 +233,7 @@ class StatusChangeRepositoryIntegrationTest {
         save(reopened, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-20T10:00:00Z");
         save(reopened, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-21T10:00:00Z");
 
-        // when / then: coincide con lo que devuelve la seleccion para cada una
+        // when / then: coincide con lo que devuelve la selección para cada una
         assertThat(repository.isLastChangeOf(resolvedLongAgo, IncidentStatus.RESOLVED, cutoff)).isTrue();
         assertThat(repository.isLastChangeOf(resolvedAgain, IncidentStatus.RESOLVED, cutoff)).isFalse();
         assertThat(repository.isLastChangeOf(reopened, IncidentStatus.RESOLVED, cutoff)).isFalse();

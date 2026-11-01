@@ -1,6 +1,6 @@
 # Plan · lifecycle/004 · Prioridad manual de una incidencia
 
-Spec: [spec.md](spec.md) · Issue: **#58** (una sola PR con plan, código, tests y documentación, `Closes #58`) · Toca `incidents` (P2): lo revisa @fernan92005
+Spec: [spec.md](spec.md) · Issue: **#58** (una sola PR con plan, código, tests y documentación, `Closes #58`) · Toca `incidents` (P2): lo revisa `@fernan92005`
 
 ## Contexto
 
@@ -21,7 +21,7 @@ No hay dependencias nuevas en `pom.xml`.
   - Todos los tests que construyen `IncidentResponse` pasan `null` como prioridad, y ninguno comprueba `$.priority`.
 - **`shared`:** `AuditableAction.of(actorId, action, resourceType, resourceId, detail, occurredAt)`. Un valor de enum inexistente en el JSON da 400 `MALFORMED_REQUEST`, y `@Valid` da 422 `VALIDATION_ERROR`.
 - **`identity`:** `requireAnyRole`, `currentUserId()` y `ForbiddenException`, como en las specs 001 y 002.
-- **Frontend:** no genera tipos desde `openapi.json`, así que el cambio de esquema no le afecta.
+- **Frontend:** cuando se escribió este plan no generaba tipos desde `openapi.json`, así que el cambio de esquema no le afectó. Hoy sí los genera (`npm run generate:api`, antes de cada `dev`, `build` y `test`).
 - **Migraciones:** la última de `develop` es `V202610292254`; la #119, sin fusionar, añade `V202610301000`. Las de este plan van después de las dos.
 
 ## Decisiones de este plan (a aprobar junto con él)
@@ -169,6 +169,6 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde, salvo `OpenApi
 
 ## Riesgos y notas
 
-- **Cambios en `incidents` (P2), los revisa @fernan92005:** el enum, las dos excepciones, `Incident.changePriority`, `IncidentService.changePriority`, `IncidentPriorityChange`, el tipo de `IncidentResponse.priority`, la migración y los tests de `IncidentTest`, `IncidentServiceTest`, `IncidentLockIntegrationTest` y `DatabaseMigrationTest`. Ningún test existente cambia: todos pasaban `null` como prioridad.
+- **Cambios en `incidents` (P2), los revisa `@fernan92005`:** el enum, las dos excepciones, `Incident.changePriority`, `IncidentService.changePriority`, `IncidentPriorityChange`, el tipo de `IncidentResponse.priority`, la migración y los tests de `IncidentTest`, `IncidentServiceTest`, `IncidentLockIntegrationTest` y `DatabaseMigrationTest`. Ningún test existente cambia: todos pasaban `null` como prioridad.
 - **Contrato:** `IncidentResponse.priority` pasa a un enum en OpenAPI. El JSON sigue siendo un texto o `null`.
 - **La #119 no está en `develop`:** si entra antes, los conflictos son triviales (`CHANGELOG.md`, `openapi.json` y el final de `DatabaseMigrationTest`).

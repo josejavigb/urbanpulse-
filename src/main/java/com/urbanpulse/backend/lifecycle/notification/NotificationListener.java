@@ -19,12 +19,11 @@ import org.springframework.stereotype.Component;
 import java.util.Objects;
 
 /**
- * Crea los avisos dentro de la app a partir de los eventos (spec lifecycle/003, RF14). Cada metodo va despues del
- * commit de la accion, en otro hilo y en su propia transaccion: la accion no espera al aviso y, si el aviso falla, la
- * accion ya esta hecha. Fuera de una peticion no hay usuario actual: quien hizo el cambio es el actorId del evento, y
- * el titulo y el reporterId salen de IncidentService.findById. Un evento repetido no duplica el aviso (decision 6).
- * Si el destinatario quiere tambien el correo (spec lifecycle/005), el aviso nace en PENDING y se publica
- * NotificationCreated, que envia EmailNotificationListener despues del commit.
+ * Crea los avisos dentro de la app a partir de los eventos del ciclo de vida y de los comentarios
+ * (spec lifecycle/003, RF14). Se ejecuta después de la acción: si el aviso falla, la acción no se revierte.
+ * Un evento repetido no duplica el aviso (decisión 6). Si el destinatario quiere también el correo
+ * (spec lifecycle/005), el aviso nace en PENDING y se publica NotificationCreated, que envía
+ * EmailNotificationListener después del commit.
  */
 @Component
 class NotificationListener {
@@ -53,27 +52,28 @@ class NotificationListener {
         if (Objects.equals(event.actorId(), incident.reporterId())) {
             return;
         }
-        save(Notification.create(incident.reporterId(), event.incidentId(),
+        insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
                 NotificationMessages.statusChanged(incident.title(), event.toStatus()), EventKeys.of(event),
                 event.occurredAt()));
     }
 
-    /** Avisa al ciudadano de que le piden informacion, con el motivo (criterio 3). */
+    /** Avisa al ciudadano de que le piden información, con el motivo (criterio 3). */
     @ApplicationModuleListener
     void on(InformationRequested event) {
         IncidentResponse incident = incidentService.findById(event.incidentId());
         if (Objects.equals(event.actorId(), incident.reporterId())) {
             return;
         }
-        save(Notification.create(incident.reporterId(), event.incidentId(),
+        insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
                 NotificationMessages.informationRequested(incident.title(), event.reason()), EventKeys.of(event),
                 event.occurredAt()));
     }
 
     /**
-     * Avisa al operador que pidio informacion cuando el dueno responde (criterio 4). La solicitud esta pendiente si
-     * el ultimo StatusChange anterior al comentario es REPORTED -> REPORTED (decision 3): se mira el instante del
-     * comentario, no el de ahora, porque el listener es asincrono. Solo avisan los comentarios del dueno (D-18).
+     * Avisa al operador que pidió información cuando el dueño responde (criterio 4).
+     * Solo si el último cambio anterior al comentario es una solicitud de información (REPORTED -> REPORTED,
+     * decisión 3). Los comentarios del personal no avisan, aunque el personal también puede comentar desde que se
+     * cerró la D-18 de incidents.
      */
     @ApplicationModuleListener
     void on(CommentAdded event) {
@@ -84,17 +84,16 @@ class NotificationListener {
         statusChangeRepository
                 .findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(event.incidentId(), event.createdAt())
                 .filter(NotificationListener::isInformationRequest)
-                .ifPresent(request -> save(Notification.create(request.getActorId(),
+                .ifPresent(request -> insertAndQueueEmail(Notification.create(request.getActorId(),
                         event.incidentId(), NotificationMessages.citizenReplied(incident.title()),
                         EventKeys.of(event), event.createdAt())));
     }
 
     /**
-     * La preferencia se mira al crear el aviso (spec 005, decision 3). NotificationCreated solo se publica si el aviso
-     * se acaba de insertar: un evento repetido no manda dos correos (decision 4). insertIfAbsent no devuelve el id, asi
-     * que se lee por su clave unica. Se publica en esta transaccion, asi que queda en el registro de eventos.
+     * Inserta el aviso si es nuevo y, si el destinatario recibe correo, lo deja pendiente de envío y publica
+     * NotificationCreated (spec lifecycle/005, decisiones 1, 3 y 4).
      */
-    private void save(Notification notification) {
+    private void insertAndQueueEmail(Notification notification) {
 
         boolean emailEnabled = preferenceRepository.findByUserId(notification.getRecipientId())
                 .map(NotificationPreference::isEmailEnabled)
@@ -111,6 +110,7 @@ class NotificationListener {
         }
     }
 
+    /** Si el cambio es una solicitud de información: REPORTED -> REPORTED. */
     private static boolean isInformationRequest(StatusChange change) {
         return change.getFromStatus() == IncidentStatus.REPORTED && change.getToStatus() == IncidentStatus.REPORTED;
     }

@@ -8,16 +8,17 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import java.time.Clock;
 
 /**
- * Configuracion propia de lifecycle (spec 006, decision 7). @EnableScheduling y @EnableAsync ya estan en urbancontext;
- * se repiten aqui para no depender de P5 (Spring importa una sola vez la misma configuracion). El reloj tiene nombre
- * propio y solo se inyecta con @Qualifier("lifecycleClock"): quien pide un Clock sin calificador (el registro de
- * publicaciones de Spring Modulith) sigue recibiendo el de urbancontext.
+ * Configuración propia de lifecycle: activa la planificación y los listeners asíncronos y declara su reloj sin
+ * depender de urbancontext (spec 006, decisión 7). El reloj solo se inyecta con @Qualifier("lifecycleClock"): con
+ * dos relojes sin calificador, el registro de eventos de Spring Modulith no sabría cuál usar y la aplicación no
+ * arrancaría.
  */
 @Configuration(proxyBeanMethods = false)
 @EnableScheduling
 @EnableAsync
 public class LifecycleConfiguration {
 
+    /** Reloj de lifecycle para el cierre automático por plazo. */
     @Bean(name = "lifecycleClock", defaultCandidate = false)
     public Clock lifecycleClock() {
         return Clock.systemUTC();

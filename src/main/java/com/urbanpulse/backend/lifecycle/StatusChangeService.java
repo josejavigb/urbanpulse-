@@ -14,18 +14,16 @@ import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.List;
 
 /**
- * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Cada accion exige su rol al
- * empezar (LifecycleAction) y deja un StatusChange. Que la transicion sea valida lo decide
- * IncidentService.changeStatus: aqui no se repite la tabla. El motivo obligatorio lo valida el controlador. Cada
- * accion que guarda un StatusChange queda en el registro de auditoria (shared.AuditableAction).
+ * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Cada acción exige su rol al
+ * empezar (LifecycleAction) y deja un StatusChange. Qué transición es válida lo decide
+ * IncidentService.changeStatus: aquí no se repite la tabla. El motivo obligatorio lo valida el controlador. Cada
+ * acción que guarda un StatusChange queda en el registro de auditoría (shared.AuditableAction).
  */
 @Service
 public class StatusChangeService {
@@ -49,23 +47,25 @@ public class StatusChangeService {
         this.eventPublisher = eventPublisher;
     }
 
+    /** Valida una incidencia en REPORTED (OPERATOR, con motivo; RF09). */
     @Transactional
     public IncidentResponse validate(Long incidentId, String reason) {
-        return transition(LifecycleAction.VALIDATE, incidentId, reason);
+        return applyAsCurrentUser(LifecycleAction.VALIDATE, incidentId, reason);
     }
 
+    /** Rechaza una incidencia en REPORTED o VALIDATED (OPERATOR, con motivo; RF09). */
     @Transactional
     public IncidentResponse reject(Long incidentId, String reason) {
-        return transition(LifecycleAction.REJECT, incidentId, reason);
+        return applyAsCurrentUser(LifecycleAction.REJECT, incidentId, reason);
     }
 
     /**
-     * "Solicitar informacion" (decision 2): un StatusChange REPORTED -> REPORTED con el motivo. No llama a
-     * changeStatus, que rechaza el mismo estado. Publica InformationRequested, no IncidentStatusChanged, porque el
-     * estado no cambia (spec 003, decision 1). Lee el estado con bloqueo de fila, para no coincidir con un
-     * :validate simultaneo (spec 002, cierra D-L9).
+     * Registra una solicitud de información sin cambiar el estado: un StatusChange REPORTED -> REPORTED
+     * con el motivo (decisión 2). No llama a changeStatus, que rechaza el mismo estado. Publica
+     * InformationRequested y no IncidentStatusChanged, porque el estado no cambia (spec 003, decisión 1).
+     * Lee el estado con bloqueo de fila para no coincidir con un :validate simultáneo (spec 002, cierra D-L9).
      *
-     * @throws InvalidStatusTransitionException si la incidencia no esta en REPORTED
+     * @throws InvalidStatusTransitionException si la incidencia no está en REPORTED
      */
     @Transactional
     public IncidentResponse requestInfo(Long incidentId, String reason) {
@@ -84,13 +84,13 @@ public class StatusChangeService {
     }
 
     /**
-     * Cualquier TECHNICIAN acepta el trabajo, y queda guardado como tecnico de la asignacion activa (spec 002,
-     * decision 6). Toda incidencia en ASSIGNED tiene una asignacion activa: si falta, es un fallo y nada se confirma.
+     * Cualquier TECHNICIAN acepta el trabajo y queda guardado como técnico de la asignación activa (spec 002,
+     * decisión 6). Toda incidencia en ASSIGNED tiene una asignación activa: si falta, es un fallo y nada se confirma.
      */
     @Transactional
     public IncidentResponse start(Long incidentId) {
 
-        IncidentResponse incident = transition(LifecycleAction.START, incidentId, null);
+        IncidentResponse incident = applyAsCurrentUser(LifecycleAction.START, incidentId, null);
         Long technicianId = currentUserService.currentUserId();
         assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
                 .orElseThrow(() -> new IllegalStateException("La incidencia " + incidentId + " no tiene asignacion activa"))
@@ -99,9 +99,9 @@ public class StatusChangeService {
     }
 
     /**
-     * Solo resuelve el TECHNICIAN de la asignacion activa (spec 002, decision 6): otro recibe 403. La incidencia se lee
-     * con bloqueo primero, para que una que no existe de 404 y una que no esta en IN_PROGRESS de el 409 de
-     * changeStatus, no un 403.
+     * Resuelve la incidencia; solo la resuelve el técnico que la aceptó (spec 002, decisión 6). Se lee con bloqueo
+     * antes de comprobar el técnico, para que una incidencia inexistente dé 404 y una que no esté en IN_PROGRESS dé
+     * el 409 de changeStatus, no un 403.
      */
     @Transactional
     public IncidentResponse resolve(Long incidentId, String resolutionNote) {
@@ -117,28 +117,26 @@ public class StatusChangeService {
                 throw new ForbiddenException();
             }
         }
-        return apply(LifecycleAction.RESOLVE, currentUserService.currentUserId(), incidentId, resolutionNote);
+        return applyTransition(LifecycleAction.RESOLVE, currentUserService.currentUserId(), incidentId, resolutionNote);
     }
 
+    /** Cierra una incidencia RESOLVED (OPERATOR, sin motivo). */
     @Transactional
     public IncidentResponse close(Long incidentId) {
-        return transition(LifecycleAction.CLOSE, incidentId, null);
+        return applyAsCurrentUser(LifecycleAction.CLOSE, incidentId, null);
     }
 
     /**
-     * Cierre automatico por plazo (spec 006): solo lo llama AutoCloseTask, sin peticion ni token, asi que no exige rol
-     * ni lee el usuario actual. Es package-private para que ningun otro modulo pueda cerrar incidencias sin rol; Spring
-     * aplica @Transactional igual, porque el proxy de la clase esta en el mismo paquete. El actor es nulo ("Sistema") y
-     * el motivo dice el plazo. Cada llamada es su propia transaccion.
+     * Cierra una resuelta solo si sigue cumpliendo el plazo; devuelve false si no. Solo lo usa AutoCloseTask
+     * (spec 006). No exige rol ni lee el usuario actual, porque no hay petición. El actor es nulo ("Sistema")
+     * y el motivo dice el plazo. Es package-private para que ningún otro módulo pueda cerrar incidencias sin rol.
      * <p>
      * La tarea elige las candidatas antes de cerrarlas: si mientras tanto alguien la reabre y la vuelve a resolver, su
-     * plazo empieza de nuevo. Por eso se comprueba otra vez, dentro de esta transaccion y con el mismo criterio que la
-     * seleccion, que el ultimo cambio sigue siendo un RESOLVED anterior a resolvedBefore. Primero se toma el bloqueo
-     * de fila de la incidencia, por el que pasan todos los cambios de estado: nadie la cambia entre la comprobacion y
-     * el cierre, y changeStatus ya no espera, porque el bloqueo es de esta misma transaccion.
+     * plazo empieza de nuevo. Por eso se comprueba otra vez, con el mismo criterio que la selección, que el último
+     * cambio sigue siendo un RESOLVED anterior a resolvedBefore.
      *
      * @return false si ya no cumple el plazo y no se ha cerrado
-     * @throws InvalidStatusTransitionException si la incidencia ya no esta en RESOLVED
+     * @throws InvalidStatusTransitionException si la incidencia ya no está en RESOLVED
      */
     @Transactional
     boolean closeResolvedByDeadline(Long incidentId, Instant resolvedBefore, int deadlineDays) {
@@ -147,14 +145,14 @@ public class StatusChangeService {
         if (!statusChangeRepository.isLastChangeOf(incidentId, IncidentStatus.RESOLVED, resolvedBefore)) {
             return false;
         }
-        apply(LifecycleAction.CLOSE, null, incidentId,
+        applyTransition(LifecycleAction.CLOSE, null, incidentId,
                 "Cierre automático por plazo: " + deadlineDays + " días resuelta sin reabrir");
         return true;
     }
 
     /**
-     * Primero el rol y despues la propiedad: un CITIZEN solo reabre las suyas (404 si es ajena, como en
-     * incidents); el OPERATOR, cualquiera.
+     * Reabre una incidencia. Primero se comprueba el rol y después la propiedad: el ciudadano solo reabre las suyas
+     * (404 si es ajena, como en incidents); el operador, cualquiera.
      */
     @Transactional
     public IncidentResponse reopen(Long incidentId, String reason) {
@@ -163,11 +161,11 @@ public class StatusChangeService {
         if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
             incidentService.findForCurrentUser(incidentId);
         }
-        return apply(LifecycleAction.REOPEN, currentUserService.currentUserId(), incidentId, reason);
+        return applyTransition(LifecycleAction.REOPEN, currentUserService.currentUserId(), incidentId, reason);
     }
 
     /**
-     * Historial de una incidencia, del cambio mas reciente al mas antiguo, paginado por cursor (criterio 6). Lo ven
+     * Historial de una incidencia, del cambio más reciente al más antiguo, paginado por cursor (criterio 6). Lo ven
      * OPERATOR, TECHNICIAN y ADMIN en cualquier incidencia y el CITIZEN solo en las suyas. El controlador valida
      * pageSize (1-100).
      */
@@ -175,29 +173,31 @@ public class StatusChangeService {
     public CursorPage<StatusChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HISTORY_ROLES);
-        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        PageCursor cursor = CursorPages.decode(pageToken);
         if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
             incidentService.findForCurrentUser(incidentId);
         } else {
             incidentService.findById(incidentId);
         }
-        Limit limit = Limit.of(pageSize + 1);
-        List<StatusChange> fetched = cursor == null
-                ? statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
-                : statusChangeRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
-        return CursorPage.of(fetched, pageSize,
+        return CursorPages.fetch(cursor, pageSize,
+                limit -> statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
+                (after, limit) -> statusChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
+                        after.id(), limit),
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), this::toResponse);
     }
 
-    private IncidentResponse transition(LifecycleAction action, Long incidentId, String reason) {
+    /** Exige el rol de la acción y aplica la transición con el usuario actual como actor. */
+    private IncidentResponse applyAsCurrentUser(LifecycleAction action, Long incidentId, String reason) {
 
         currentUserService.requireAnyRole(action.allowedRoles());
-        return apply(action, currentUserService.currentUserId(), incidentId, reason);
+        return applyTransition(action, currentUserService.currentUserId(), incidentId, reason);
     }
 
-    // Cambio de estado, auditoria y evento en la misma transaccion (decision 9). actorId es nulo solo en el cierre
-    // automatico (spec 006)
-    private IncidentResponse apply(LifecycleAction action, Long actorId, Long incidentId, String reason) {
+    /**
+     * Cambia el estado, guarda el StatusChange, publica IncidentStatusChanged y la auditoría en la misma transacción
+     * (decisión 9). El actor es nulo solo en el cierre automático por plazo (spec 006).
+     */
+    private IncidentResponse applyTransition(LifecycleAction action, Long actorId, Long incidentId, String reason) {
 
         IncidentStatusTransition transition = incidentService.changeStatus(incidentId, action.targetStatus());
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
@@ -208,12 +208,16 @@ public class StatusChangeService {
         return transition.incident();
     }
 
-    // Registro de auditoria (RF18, spec 002, decision 14): despues de guardar el StatusChange y en la transaccion
+    /**
+     * Publica el registro de auditoría de la acción (RF18, spec 002, decisión 14), después de guardar el
+     * StatusChange y en la misma transacción.
+     */
     private void audit(LifecycleAction action, Long actorId, StatusChange saved) {
         eventPublisher.publishEvent(LifecycleAudit.of(action, actorId, saved.getIncidentId(), saved.getFromStatus(),
                 saved.getToStatus(), null, saved.getReason(), saved.getCreatedAt()));
     }
 
+    /** Convierte un StatusChange en su respuesta de historial. */
     private StatusChangeResponse toResponse(StatusChange change) {
 
         return new StatusChangeResponse(

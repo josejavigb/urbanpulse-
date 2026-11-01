@@ -12,7 +12,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
-import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentService;
@@ -22,14 +21,12 @@ import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.lifecycle.notification.NotificationCreated;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -244,19 +241,9 @@ class EmailNotificationIntegrationTest {
                 .isEqualTo("FAILED");
     }
 
-    // requireAnyRole se comporta como el real; any(Role[].class) encaja con cualquier número de roles
+    // Simula al usuario actual (LifecycleTestUsers.asUser)
     private void asUser(long userId, Role role) {
-        when(currentUserService.currentUserId()).thenReturn(userId);
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        doAnswer(invocation -> {
-            boolean allowed = Arrays.stream(invocation.getArguments())
-                    .flatMap(argument -> argument instanceof Role[] roles ? Arrays.stream(roles) : Stream.of(argument))
-                    .anyMatch(argument -> argument == role);
-            if (!allowed) {
-                throw new ForbiddenException();
-            }
-            return null;
-        }).when(currentUserService).requireAnyRole(any(Role[].class));
+        LifecycleTestUsers.asUser(currentUserService, userId, role);
     }
 
     private long incidentOf(long reporterId) {
@@ -309,7 +296,10 @@ class EmailNotificationIntegrationTest {
     private String emailStatusOf(long recipient) {
         List<String> statuses = jdbc.queryForList(
                 "select email_status from notifications where recipient_id = ? order by id desc", String.class, recipient);
-        return statuses.isEmpty() ? null : statuses.get(0);
+        if (statuses.isEmpty()) {
+            return null;
+        }
+        return statuses.get(0);
     }
 
     private String messageOf(long recipient) {

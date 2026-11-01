@@ -10,13 +10,14 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Persistencia de los avisos de los usuarios (notifications).
+ */
 public interface NotificationRepository extends JpaRepository<Notification, Long> {
 
     /**
-     * Guarda el aviso si su evento no se habia guardado ya para ese destinatario: el mismo evento entregado dos veces
-     * deja una sola fila y no falla (decision 6). Devuelve 1 si lo inserta y 0 si ya estaba. email_status lleva el cast
-     * porque un parametro nulo sin tipo no lo infiere PostgreSQL (spec 005). Como
-     * AuditLogRepository.insertIfAbsent.
+     * Inserta el aviso si no existe ya para ese evento y destinatario; devuelve 1 si lo inserta y 0 si ya existía
+     * (decisión 6).
      */
     @Modifying
     @Query(value = """
@@ -27,10 +28,15 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             on conflict (event_key, recipient_id) do nothing""", nativeQuery = true)
     int insertIfAbsent(@Param("notification") Notification notification);
 
-    // Primera pagina y siguientes de las notificaciones de un usuario (criterio 6): dos metodos en vez de uno con
-    // parametros nulos porque PostgreSQL no infiere el tipo de un parametro nulo, como en CommentRepository.
+    /**
+     * Primera página de los avisos de un usuario, del más reciente al más antiguo (criterio 6). La siguiente la da
+     * findByRecipientIdAfter.
+     */
     List<Notification> findByRecipientIdOrderByCreatedAtDescIdDesc(Long recipientId, Limit limit);
 
+    /**
+     * Página siguiente de los avisos de un usuario, a partir del cursor (createdAt, id) de la última fila vista.
+     */
     @Query("""
             select n from Notification n
             where n.recipientId = :recipientId
@@ -40,8 +46,14 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
                                               @Param("createdAt") Instant createdAt,
                                               @Param("id") Long id, Limit limit);
 
+    /**
+     * El aviso solo si es del destinatario; si es de otro usuario, no lo devuelve.
+     */
     Optional<Notification> findByIdAndRecipientId(Long id, Long recipientId);
 
-    // La notificacion recien insertada por su clave unica: insertIfAbsent no devuelve el id (spec 005, decision 1)
+    /**
+     * Aviso de un evento para un destinatario. Sirve para recuperar el recién insertado por su clave única, porque
+     * insertIfAbsent no devuelve el id (spec 005, decisión 1).
+     */
     Optional<Notification> findByEventKeyAndRecipientId(String eventKey, Long recipientId);
 }

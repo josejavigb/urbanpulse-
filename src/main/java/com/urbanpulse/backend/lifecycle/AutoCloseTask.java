@@ -17,9 +17,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 
 /**
- * Cierre automatico de las incidencias resueltas (spec lifecycle/006, RF12). Cierra las que llevan mas de N dias con
- * RESOLVED como ultimo cambio de estado. No es transaccional: cada incidencia se cierra en su propia transaccion, a
- * traves del proxy de StatusChangeService, y un fallo en una no impide cerrar las demas (decision 5).
+ * Cierre automático de las incidencias resueltas (spec lifecycle/006, RF12). Cierra las que llevan más de N días con
+ * RESOLVED como último cambio de estado. No es transaccional: cada incidencia se cierra en su propia transacción,
+ * para que un fallo en una no detenga las demás (decisión 5).
  */
 @Component
 class AutoCloseTask {
@@ -45,7 +45,9 @@ class AutoCloseTask {
     }
 
     /**
-     * @return cuantas incidencias se han cerrado
+     * Cierra las incidencias resueltas que superan el plazo.
+     *
+     * @return cuántas incidencias se han cerrado
      */
     @Scheduled(cron = "${urbanpulse.lifecycle.auto-close-cron}")
     public int closeExpired() {
@@ -55,27 +57,38 @@ class AutoCloseTask {
                 resolvedBefore);
         int closed = 0;
         for (Long incidentId : candidates) {
-            try {
-                // El mismo instante de corte que la seleccion: el servicio lo vuelve a comprobar en su transaccion
-                if (statusChangeService.closeResolvedByDeadline(incidentId, resolvedBefore, deadlineDays)) {
-                    closed++;
-                } else {
-                    // Se reabrio y se volvio a resolver despues de la seleccion: su plazo empieza de nuevo
-                    log.info("Cierre automatico: la incidencia {} ya no cumple el plazo", incidentId);
-                }
-            } catch (DomainException e) {
-                if (e.status() == HttpStatus.CONFLICT) {
-                    // Otro actor la cambio o la tiene bloqueada: ya no es asunto de la tarea (criterio 5)
-                    log.info("Cierre automatico: la incidencia {} no se cierra ({})", incidentId, e.code());
-                } else {
-                    log.warn("Cierre automatico: fallo al cerrar la incidencia {} ({})", incidentId, e.code(), e);
-                }
-            } catch (RuntimeException e) {
-                log.warn("Cierre automatico: fallo al cerrar la incidencia {}", incidentId, e);
+            if (closeOne(incidentId, resolvedBefore)) {
+                closed++;
             }
         }
         log.info("Cierre automatico por plazo ({} dias): {} de {} candidatas cerradas", deadlineDays, closed,
                 candidates.size());
         return closed;
+    }
+
+    /**
+     * Cierra una incidencia candidata y devuelve si se ha cerrado. Un fallo no detiene la tarea: se registra en el log
+     * con el id de la incidencia y se sigue con las demás (decisión 5).
+     */
+    private boolean closeOne(Long incidentId, Instant resolvedBefore) {
+
+        try {
+            // Mismo instante de corte que la selección: el servicio lo vuelve a comprobar en su transacción
+            if (statusChangeService.closeResolvedByDeadline(incidentId, resolvedBefore, deadlineDays)) {
+                return true;
+            }
+            // Se reabrió y se volvió a resolver después de la selección: su plazo empieza de nuevo
+            log.info("Cierre automatico: la incidencia {} ya no cumple el plazo", incidentId);
+        } catch (DomainException e) {
+            if (e.status() == HttpStatus.CONFLICT) {
+                // Otro actor la cambió o la tiene bloqueada: ya no es asunto de la tarea (criterio 5)
+                log.info("Cierre automatico: la incidencia {} no se cierra ({})", incidentId, e.code());
+            } else {
+                log.warn("Cierre automatico: fallo al cerrar la incidencia {} ({})", incidentId, e.code(), e);
+            }
+        } catch (RuntimeException e) {
+            log.warn("Cierre automatico: fallo al cerrar la incidencia {}", incidentId, e);
+        }
+        return false;
     }
 }

@@ -16,7 +16,7 @@ import org.springframework.data.domain.Limit;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Asignaciones contra PostgreSQL real (spec lifecycle/002, criterios 4 y 15, y decision 12).
+ * Asignaciones contra PostgreSQL real (spec lifecycle/002, criterios 4 y 15, y decisión 12).
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -64,7 +64,7 @@ class AssignmentRepositoryIntegrationTest {
 
     @Test
     void save_afterClosingTheActiveOneAndFlushing_keepsOneActive() {
-        // given (decision 4): cerrar la activa, flush y crear la nueva, en una transaccion
+        // given (decisión 4): cerrar la activa, flush y crear la nueva, en una transacción
         long incidentId = NEXT_ID.incrementAndGet();
         Assignment first = repository.save(Assignment.start(incidentId, 3L, 7L, Instant.parse("2026-10-30T10:00:00Z")));
         Instant now = Instant.parse("2026-10-30T11:00:00Z");
@@ -133,7 +133,7 @@ class AssignmentRepositoryIntegrationTest {
 
     @Test
     void findActiveIncidentIdsByDepartmentId_returnsOnlyActiveOnesOfThatDepartment() {
-        // given (decision 12)
+        // given (decisión 12)
         long department = NEXT_ID.incrementAndGet();
         long otherDepartment = NEXT_ID.incrementAndGet();
         long activeHere = NEXT_ID.incrementAndGet();
@@ -149,7 +149,7 @@ class AssignmentRepositoryIntegrationTest {
         assertThat(repository.findActiveIncidentIdsByDepartmentId(department)).containsExactly(activeHere);
     }
 
-    // Cerradas, para poder guardar varias de la misma incidencia sin chocar con el indice unico
+    // Cerradas, para poder guardar varias de la misma incidencia sin chocar con el índice único
     private Assignment closed(long incidentId, String startedAt) {
         Assignment assignment = Assignment.start(incidentId, 3L, 7L, Instant.parse(startedAt));
         assignment.end(Instant.parse(startedAt));
