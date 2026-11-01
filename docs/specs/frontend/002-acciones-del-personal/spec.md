@@ -35,7 +35,7 @@ Esta spec añade dos componentes para el detalle de incidencia (`/incidents/:id`
 | `ReopenAction` | `{ incidentId: number, onChanged: () => void }` | El detalle del ciudadano, cuando el estado es `RESOLVED` |
 
 - `onChanged` se llama después de cada acción que sale bien. El detalle vuelve a cargar sus datos (estado, prioridad e historial).
-- El panel lee el rol de `useSession()`. Con un rol sin acciones (`CITIZEN` o `ADMIN`), o mientras se carga la sesión, no pinta nada.
+- El panel lee el rol de `useSession()`. Con un rol sin acciones (`CITIZEN` o `ADMIN`), o mientras se carga la sesión, no muestra nada.
 
 ## Acciones (comprobadas en el backend)
 
@@ -115,11 +115,11 @@ Ninguno.
 
 ## Impacto en otros módulos
 
-- **P5 (detalle, @juanjosolerg):** monta `StaffActionPanel` y `ReopenAction` según "Contrato con el detalle".
+- **P5 (detalle, `@juanjosolerg`):** monta `StaffActionPanel` y `ReopenAction` según "Contrato con el detalle".
 - **Base del frontend (P1):**
   - se añade `frontend/src/test/renderWithSession.tsx`, para probar un componente suelto con la sesión de un rol;
   - se añade `frontend/src/ui/SelectField.tsx`, el desplegable con etiqueta, opción inicial y error enlazado que usan "Asignar" y "Cambiar prioridad". Lo pidió Nacho en la revisión de la #131, para que otros bloques (la categoría de la nueva incidencia, de P2) lo reutilicen;
-  - se añade `messageForError(error, textosPropios)` a `frontend/src/lib/errors.ts`: el texto de cualquier error de una llamada a la API (el de su `code` si es un `ApiError`, el genérico si no). También a petición de Nacho en la revisión: lo usan los formularios del panel, y `LoginPage` y `RegisterPage` pasarán a usarlo en su siguiente PR.
+  - se añade `messageForError(error, textosPropios)` a `frontend/src/lib/errors.ts`: el texto de cualquier error de una llamada a la API (el de su `code` si es un `ApiError`, el genérico si no). También a petición de Nacho en la revisión: lo usan los formularios del panel. `LoginPage` y `RegisterPage` todavía no lo usan: cambiarlas queda pendiente de Nacho.
 
   No cambia nada de lo que ya había.
 - **Backend:** ninguno.

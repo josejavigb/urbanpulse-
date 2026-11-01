@@ -8,8 +8,6 @@ fecha: 2026-10-28
 
 # 002 · Asignación de una incidencia a un departamento
 
-Issue: #30
-
 ## Objetivo
 
 Que el operador asigne una incidencia validada a un departamento, y la reasigne si hace falta, dejando constancia de quién lo hizo, cuándo y por qué (RF11). El técnico que acepta el trabajo queda guardado en la asignación, y solo él puede resolverla.
@@ -32,7 +30,7 @@ Esta spec añade al módulo `lifecycle`:
 - Fuera de alcance:
   - Reasignar una incidencia en `IN_PROGRESS`: límite de la v1 (deuda D-L7).
   - Equipos (deuda D-L4) y departamento de los técnicos (deuda D-L5).
-  - Asignar por defecto según la categoría (`departmentOf`): la categoría de la incidencia sigue en texto libre (D-04 de `incidents`). El operador indica siempre el departamento.
+  - Asignar por defecto según la categoría (`departmentOf`): cuando se escribió esta spec, la categoría de la incidencia seguía en texto libre (D-04 de `incidents`, ya cerrada en la spec `incidents/009`). El operador indica siempre el departamento.
   - Un evento de asignación: no tiene consumidor (ver "Eventos"). Avisar de la asignación es de la spec 003 (#32).
   - Acciones del sistema: la asignación es siempre manual.
   - Una cola de trabajo del personal: el listado filtrado por estado es RF07 y lo ofrece `search` (P4) (decisión 10).
@@ -43,9 +41,9 @@ Esta spec añade al módulo `lifecycle`:
 2. **Departamento y motivo obligatorios.** `departmentId` y `reason` (hasta 2000 caracteres, como el resto de motivos) van siempre en el cuerpo. El departamento se comprueba con `CatalogService.departmentExists`: si no existe o está inactivo, `lifecycle` lanza `identity.InvalidDepartmentException` (422 `INVALID_DEPARTMENT`, spec `identity/006`, criterio 10). Es la excepción pública de `identity` para un departamento no válido: `lifecycle` no crea una propia con el mismo `code`.
 3. **La tabla de transiciones no se repite.** `VALIDATED → ASSIGNED` y `REOPENED → ASSIGNED` pasan por `IncidentService.changeStatus`, que decide el 404 y el 409. La reasignación en `ASSIGNED` no pasa por `changeStatus`, que rechaza el mismo estado, igual que "solicitar información" (spec 001, decisión 2 y plan, decisión 4): ver la decisión 9.
 4. **Una sola asignación activa por incidencia.** Crear una asignación cierra la que estaba activa (`ended_at`). No se cierra al resolver, al cerrar ni al reabrir: la última asignación sigue indicando qué departamento llevó la incidencia. Al reabrir, el operador vuelve a asignar y la nueva asignación empieza sin técnico.
-5. **Cada asignación deja su `StatusChange`.** `VALIDATED → ASSIGNED`, `REOPENED → ASSIGNED` o `ASSIGNED → ASSIGNED`, con el operador como actor (`actor_id` obligatorio) y el motivo en `reason`. El motivo vive en `StatusChange`, no en `Assignment`.
+5. **Cada asignación deja su `StatusChange`.** `VALIDATED → ASSIGNED`, `REOPENED → ASSIGNED` o `ASSIGNED → ASSIGNED`, con el operador como actor y el motivo en `reason`. `actor_id` solo es nulo en las acciones del sistema (cierre por plazo, spec 006, migración `V202610301600__lifecycle_allow_system_actor.sql`). El motivo vive en `StatusChange`, no en `Assignment`.
 6. **El técnico que acepta queda guardado.** `:start` (`ASSIGNED → IN_PROGRESS`) lo puede hacer cualquier `TECHNICIAN`, como en la spec 001, y guarda al usuario actual como técnico de la asignación activa. Desde esta spec, `:resolve` solo lo permite a ese técnico: otro `TECHNICIAN` recibe 403 `FORBIDDEN`. Sustituye el "hasta entonces, `:resolve` admite cualquier `TECHNICIAN`" de la spec 001 (decisión 5).
-7. **Reasignar al mismo departamento se permite.** Deja constancia del motivo, igual que cualquier otra reasignación.
+7. **Reasignar al mismo departamento se permite.** Deja constancia del motivo, igual que cualquier otra reasignación, aunque no cambie nada: cierra la asignación activa, abre otra con el mismo departamento y queda en el historial y en la auditoría.
 8. **Orden de las comprobaciones de `:assign`.** Un cuerpo no válido da 422 `VALIDATION_ERROR` antes que el 401 o el 403, como en el resto de la API (spec `identity/005`). Después, en el servicio: el rol (401, 403), el departamento (422 `INVALID_DEPARTMENT`), la incidencia (404) y el estado (409).
 9. **Cómo distingue `:assign` una reasignación.** `ASSIGNED → ASSIGNED` no pasa por `IncidentService.changeStatus`, y `canTransitionTo` no lo permite. Por eso `lifecycle` lee el estado actual con `IncidentService.findByIdForUpdate`, con bloqueo de fila (#114, spec `incidents/007`), como primera lectura de la incidencia en la transacción:
    - si está en `ASSIGNED`, es una reasignación: guarda el `StatusChange` `ASSIGNED → ASSIGNED`, cierra la asignación activa y crea la nueva, sin llamar a `changeStatus` y sin publicar ningún evento;
@@ -163,7 +161,7 @@ Tabla nueva `assignments`, en una migración nueva de `lifecycle`, `V<yyyyMMddHH
 - **P2 (incidents):**
   - `IncidentStatus.canTransitionTo` ya permite `VALIDATED → ASSIGNED` y `REOPENED → ASSIGNED`, y no cambia: la reasignación no pasa por `changeStatus`.
   - `IncidentService.findByIdForUpdate` existe desde la #114 (decisión 13): no hace falta deuda. También la usa `requestInfo` (cierra D-L9).
-  - El acceso del personal al detalle de una incidencia ajena (D-10, D-11 y D-18 de `incidents`): P2 lo está resolviendo.
+  - El acceso del personal al detalle de una incidencia ajena (D-10, D-11 y D-18 de `incidents`): P2 ya lo resolvió.
 - **lifecycle (spec 001, #27):** `StatusChangeService.start` y `resolve` cambian según la decisión 6. `LifecycleAction` gana el valor `ASSIGN` (`OPERATOR`, motivo obligatorio).
 - **P4 (search):** el listado del personal filtrado por estado es suyo (RF07, decisión 10). Para filtrar por departamento puede usar `AssignmentService.incidentIdsAssignedTo` (decisión 12), y `AGENTS.md` permite P4 → P3 solo para ese método desde la PR de esta spec.
 
@@ -175,8 +173,8 @@ Nueva, en `docs/specs/lifecycle/deuda-tecnica.md`: D-L8 (`incidentIdsAssignedTo`
 
 - `[CONFIRMADO]` `CatalogService.departmentOf` y `departmentExists` son reales desde la #94, fusionada en `develop` (`e1e4ec9`).
 - `[CONFIRMADO]` `IncidentStatus.canTransitionTo` permite `VALIDATED → ASSIGNED` y `REOPENED → ASSIGNED`, y rechaza `ASSIGNED → ASSIGNED` e `IN_PROGRESS → ASSIGNED`.
-- `[CONFIRMADO]` Hoy ninguna incidencia está en `ASSIGNED`: sin `:assign`, no se puede llegar a ese estado. Toda incidencia en `ASSIGNED` o en `IN_PROGRESS` tendrá una asignación activa.
-- `[INFERIDO]` El build de la spec 001 (#27) estará terminado cuando se construya esta spec, porque `:start` y `:resolve` cambian sobre `StatusChangeService`.
+- `[CONFIRMADO]` Antes de esta spec ninguna incidencia estaba en `ASSIGNED`: sin `:assign`, no se podía llegar a ese estado. Toda incidencia en `ASSIGNED` o en `IN_PROGRESS` tiene una asignación activa.
+- `[CONFIRMADO]` La spec 001 (#27) ya estaba implementada cuando se construyó esta, como hacía falta, porque `:start` y `:resolve` cambian sobre `StatusChangeService`.
 
 ## Preguntas abiertas
 
