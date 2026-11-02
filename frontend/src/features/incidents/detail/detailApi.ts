@@ -11,6 +11,9 @@ export type StatusChange = Required<components['schemas']['StatusChangeResponse'
 export type Category = components['schemas']['CategoryResponse']
 export type CursorResult<T> = Omit<components['schemas']['CursorPageCommentResponse'], 'items'> & { items?: T[] }
 
+// Tipos que admite el backend (JPEG, PNG, MP4); los comparten el detalle y el alta (spec frontend/006).
+export const ALLOWED_ATTACHMENT_TYPES = ['image/jpeg', 'image/png', 'video/mp4']
+
 export function errorMessage(error: unknown) {
   return messageForError(error, {
     INCIDENT_NOT_FOUND: { title: 'No se ha encontrado la incidencia.', detail: 'Puede que no exista o que no puedas verla.' },

@@ -4,11 +4,10 @@ import { relativeTime } from '../../../lib/format'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
-import { detailApi, errorMessage, type Attachment } from './detailApi'
+import { ALLOWED_ATTACHMENT_TYPES, detailApi, errorMessage, type Attachment } from './detailApi'
 import { ListStatus } from './ListStatus'
 import { useCursorList } from './useCursorList'
 
-const ALLOWED = ['image/jpeg', 'image/png', 'video/mp4']
 export function AttachmentMedia({ attachment }: { attachment: Attachment }) {
   return <MediaContent key={`${attachment.id}:${attachment.contentType}`} attachment={attachment} />
 }
@@ -19,7 +18,7 @@ function MediaContent({ attachment }: { attachment: Attachment }) {
   useEffect(() => {
     const request = new AbortController()
     let objectUrl: string | undefined
-    if (ALLOWED.includes(attachment.contentType)) {
+    if (ALLOWED_ATTACHMENT_TYPES.includes(attachment.contentType)) {
       fetchBlob(`/api/v1/attachments/${attachment.id}/content`, request.signal)
         .then(blob => {
           if (request.signal.aborted) return
@@ -29,7 +28,7 @@ function MediaContent({ attachment }: { attachment: Attachment }) {
     }
     return () => { request.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl) }
   }, [attachment.id, attachment.contentType, revision])
-  if (!ALLOWED.includes(attachment.contentType)) return <p>Formato de archivo no disponible.</p>
+  if (!ALLOWED_ATTACHMENT_TYPES.includes(attachment.contentType)) return <p>Formato de archivo no disponible.</p>
   return <figure className="id-media">
     {url ? attachment.contentType === 'video/mp4'
       ? <video src={url} controls preload="metadata" aria-label={`Vídeo adjunto ${attachment.id}`} />
@@ -58,7 +57,7 @@ export function IncidentAttachments({ incidentId, canContribute, onChanged }: {
     if (sending.current) return
     setSuccess(false); setError(undefined)
     if (!file) { setValidation('Selecciona una foto o un vídeo.'); return }
-    if (!ALLOWED.includes(file.type)) { setValidation('Solo se admiten JPEG, PNG o MP4.'); return }
+    if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) { setValidation('Solo se admiten JPEG, PNG o MP4.'); return }
     if (!file.size || file.size > 20 * 1024 * 1024) { setValidation('El archivo debe tener contenido y ocupar como máximo 20 MB.'); return }
     setValidation(undefined); sending.current = true; setSaving(true)
     try {

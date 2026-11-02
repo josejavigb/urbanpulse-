@@ -4,6 +4,7 @@ import { ProfilePage } from '../features/identity/ProfilePage'
 import { RegisterPage } from '../features/identity/RegisterPage'
 import { IncidentDetailPage } from '../features/incidents/detail/IncidentDetailPage'
 import { MyIncidentsPage } from '../features/incidents/list/MyIncidentsPage'
+import { NewIncidentPage } from '../features/incidents/new/NewIncidentPage'
 import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
 import { UnderConstruction } from '../ui/UnderConstruction'
 import { protectedRoutes } from './access'
@@ -18,7 +19,7 @@ function placeholder(screen: string) {
 /** La pantalla de cada ruta con sesión (protectedRoutes, en access.ts). */
 const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode> = {
   '/incidents': <MyIncidentsPage />, // P2
-  '/incidents/new': placeholder('Nueva incidencia'), // P2
+  '/incidents/new': <NewIncidentPage />, // P2
   '/incidents/:id': <IncidentDetailPage />, // P5, y P3 el panel de acciones
   '/inbox': placeholder('Bandeja'), // P4
   '/map': placeholder('Mapa'), // P4
