@@ -1,4 +1,4 @@
-# Plan · frontend/003 · Pantalla de avisos
+# Plan · 003 · Pantalla de avisos
 
 Spec: [spec.md](spec.md) · Issue: #130 (`Closes #130`) · Rama: `feature/frontend-notifications` (sale de `feature/frontend-staff-actions`, #131)
 
@@ -17,6 +17,8 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
 
 ### 0. Línea base
 
+- Ficheros: ninguno.
+- Test que lo demuestra: ninguno (línea base).
 - Comprobar que el frontend pasa lo que ejecuta el CI.
 - Verificar: `npm ci && npm run lint && npm run build && npm test`.
 - [x] Hecho: lint y build en verde; 23 ficheros y 190 tests (los de la base y los de la #131).
@@ -95,6 +97,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
   - `CHANGELOG.md`: `[Unreleased]`, `Added`.
   - `frontend/README.md`: en "Estructura de `src/`", la pantalla de avisos.
   - Esta spec pasa a `implementada` y este plan queda con los pasos marcados.
+- Test que lo demuestra: ninguno (solo documentación).
 - Verificar: `npm run lint && npm run build && npm test`; `git diff --quiet origin/develop -- docs/api/openapi.json`.
 - [x] Hecho
 
@@ -104,23 +107,21 @@ Ficheros nuevos en `frontend/src/features/lifecycle/notifications/`:
 - [x] `docs/api/openapi.json` sin cambios.
 - [x] Subagente `spec-verifier` con la ruta de la spec: listo. Se corrigieron sus puntos menores (peso del aviso leído, "Cargando…" en lugar de "Enviando…", tests de carga y del `PUT` en curso, error enlazado al interruptor y sin texto fijo). `/code-review` del diff: se corrigieron el cursor rechazado ("Volver a cargar"), el error de "Cargar más" junto al botón, los avisos sin incidencia, "Cargando…" y "Reintentar" en el conmutador y los errores fuera de la región `polite`. Quedan como notas la lectura sin esperar `:read` (decisión 1) y la duplicación de `messageOf`, que es de `lib/` (base).
 - [x] Cada criterio de aceptación tiene su test:
-
-| # | Criterio | Tests |
-|---|---|---|
-| 1 | Orden de la API, texto, fecha relativa, "Sin leer" con texto | `NotificationList.test.tsx` |
-| 2 | Tocar un aviso: `:read` y navegar, aunque falle | `NotificationsPage.test.tsx` |
-| 3 | "Cargar más" con el cursor hasta el final | `NotificationList.test.tsx`, `notificationsApi.test.ts` |
-| 4 | Vacío y error por `code`, en `aria-live` | `NotificationList.test.tsx` |
-| 5 | Sin contador de no leídos | `NotificationsPage.test.tsx` |
-| 6 | Conmutador del correo con `GET`/`PUT` y vuelta atrás si falla | `EmailPreferenceToggle.test.tsx`, `notificationsApi.test.ts` |
-| 7 | Tests con MSW de todo lo anterior | Los cuatro ficheros de test |
+  - Criterio 1 (orden de la API, texto, fecha relativa, "Sin leer" con texto) → `NotificationList.test.tsx` › "lista los avisos en el orden de la API, con su texto, su fecha relativa y \"Sin leer\" en los no leídos (criterio 1)"
+  - Criterio 2 (tocar un aviso: `:read` y navegar, aunque falle) → `NotificationsPage.test.tsx` › "al tocar un aviso lo marca como leído y va al detalle de su incidencia (criterio 2)" y "si :read responde %i, navega igualmente (criterio 2)"
+  - Criterio 3 ("Cargar más" con el cursor hasta el final) → `NotificationList.test.tsx` › "\"Cargar más\" pide la página siguiente con el cursor, la añade al final y desaparece en la última (criterio 3)"; `notificationsApi.test.ts` › "la primera página no manda pageToken y la siguiente sí, con el token de la sesión"
+  - Criterio 4 (vacío y error por `code`, en `aria-live`) → `NotificationList.test.tsx` › "sin avisos dice \"No tienes avisos\" (criterio 4)", "si falla la primera carga, muestra el error por su code y \"Reintentar\" vuelve a pedir (criterio 4)" y "si el cursor ya no vale (INVALID_PAGE_TOKEN), conserva la lista y ofrece volver a cargar desde el principio"
+  - Criterio 5 (sin contador de no leídos) → `NotificationsPage.test.tsx` › "la campana de la barra inferior no lleva ningún número de no leídos (criterio 5)"
+  - Criterio 6 (conmutador del correo con `GET`/`PUT` y vuelta atrás si falla) → `EmailPreferenceToggle.test.tsx` › "al activarlo manda PUT { emailEnabled: true } y queda activado" y "si el PUT responde %i, vuelve a su valor y muestra el error por su code"; `notificationsApi.test.ts` › "lee la preferencia del correo y la cambia con PUT { emailEnabled }"; `NotificationsPage.test.tsx` › "el conmutador del correo va al final, después de la lista (criterio 6)"
+  - Criterio 7 (tests con MSW de todo lo anterior) → los cuatro ficheros de test anteriores
+- [x] `workspace.dsl` y ADR: sin cambios de estructura; no aplica.
 
 ## ¿Qué haría fallar esto?
 
-- **Un aviso que no se puede abrir porque `:read` falla:** la navegación no espera a `:read` (criterio 2).
-- **Un aviso repetido o perdido al pedir más:** se añade la página siguiente tal cual, con el cursor de la API.
-- **El conmutador dice "activado" sin estarlo:** si el `PUT` falla, vuelve a su valor (criterio 6).
-- **Un color escrito a mano:** `notifications.css` solo usa `--up-*`.
+- Riesgo 1: un aviso no se puede abrir porque `:read` falla (la navegación no espera a `:read`) → se detecta con el criterio 2.
+- Riesgo 2: un aviso se repite o se pierde al pedir más (se añade la página siguiente tal cual, con el cursor de la API) → se detecta con el test de "Cargar más" del criterio 3.
+- Riesgo 3: el conmutador dice "activado" sin estarlo (si el `PUT` falla, vuelve a su valor) → se detecta con el criterio 6.
+- Riesgo 4: un color escrito a mano → se detecta revisando `notifications.css`, que solo usa `--up-*`.
 
 ## Riesgos y notas
 

@@ -1,0 +1,196 @@
+# Módulo `lifecycle` (P3)
+
+Ciclo de vida de una incidencia después de crearla: validarla o rechazarla, asignarla a un departamento, fijar su prioridad, que un técnico la resuelva, cerrarla (a mano o por plazo) y avisar a las personas afectadas, en la app y por correo. Cubre RF09, RF10, RF11, RF12 y RF14.
+
+- Código: `src/main/java/com/urbanpulse/backend/lifecycle/`. La API pública es el paquete raíz; `domain`, `notification`, `web` y `config` son internos (ADR-0003).
+- Tests: `src/test/java/com/urbanpulse/backend/lifecycle/`.
+- Cliente web: `frontend/src/features/lifecycle/`.
+
+Este documento resume lo que ya está implementado. El detalle y las decisiones están en cada spec; si este resumen y el código discrepan, manda el código.
+
+## Specs
+
+| Spec | Qué añade | RF | Issue |
+|---|---|---|---|
+| [001 · Cambios de estado](001-cambios-de-estado/spec.md) | Validar, rechazar, pedir información, empezar, resolver, cerrar, reabrir y el historial de estados | RF09, RF12 | #27 |
+| [002 · Asignación](002-asignacion/spec.md) | Asignar y reasignar a un departamento, el técnico que acepta y el historial de asignaciones | RF11 | #30 |
+| [003 · Notificaciones](003-notificaciones/spec.md) | Avisos en la app | RF14 | #32 |
+| [004 · Prioridad](004-prioridad/spec.md) | Prioridad manual con motivo y su historial | RF10 | #58 |
+| [005 · Correo](005-correo/spec.md) | El correo como segundo canal de avisos (ADR-0013) | RF14 | #105 |
+| [006 · Cierre por plazo](006-cierre-por-plazo/spec.md) | Cierre automático de las incidencias resueltas | RF12 | #104 |
+| [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
+| [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
+
+Todas están en `estado: implementada`.
+
+## Trazabilidad
+
+Cada spec tiene su `plan.md` en la misma carpeta; su «Verificación final» enlaza cada criterio con el test que lo cubre. Los issues están en la tabla de specs.
+
+| RF | Qué cubre | Specs | PR de código | Clases principales |
+|---|---|---|---|---|
+| RF09 | Validar, rechazar y pedir información, siempre con motivo | [001](001-cambios-de-estado/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106; cliente #131 | `StatusChangeService`, `LifecycleAction`, `IncidentLifecycleController`; `StaffActionPanel` |
+| RF10 | Prioridad manual con su motivo | [004](004-prioridad/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #120; cliente #131 | `PriorityService`, `PriorityController`, `PriorityChange`; `PriorityForm` |
+| RF11 | Asignar y reasignar a un departamento | [002](002-asignacion/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #119; cliente #131 | `AssignmentService`, `AssignmentController`, `Assignment`; `AssignForm` |
+| RF12 | Empezar, resolver, cerrar (a mano o por plazo) y reabrir, con historial | [001](001-cambios-de-estado/spec.md), [006](006-cierre-por-plazo/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106, #124; cliente #131 | `StatusChangeService`, `AutoCloseTask`; `StaffActionPanel`, `ReopenAction` |
+| RF14 | Avisos en la app y, si el usuario lo activa, por correo | [003](003-notificaciones/spec.md), [005](005-correo/spec.md), [frontend/003](../frontend/003-pantalla-de-avisos/spec.md) | #107, #127; cliente #133 | `NotificationListener`, `NotificationService`, `NotificationPreferenceService`, `EmailNotificationListener`; `NotificationsPage` |
+
+## Ciclo de vida
+
+```mermaid
+stateDiagram-v2
+    [*] --> REPORTED: el ciudadano la crea
+    REPORTED --> VALIDATED: validar
+    REPORTED --> REJECTED: rechazar
+    REPORTED --> REPORTED: pedir información
+    VALIDATED --> ASSIGNED: asignar a un departamento
+    VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> ASSIGNED: reasignar a otro departamento
+    ASSIGNED --> IN_PROGRESS: el técnico empieza
+    IN_PROGRESS --> RESOLVED: el técnico resuelve
+    RESOLVED --> CLOSED: cerrar, o pasa el plazo
+    RESOLVED --> REOPENED: reabrir
+    REOPENED --> ASSIGNED: reasignar
+    REJECTED --> [*]
+    CLOSED --> [*]
+```
+
+Transiciones:
+
+1. Creación → `REPORTED`: un usuario con sesión, normalmente el ciudadano, crea la incidencia.
+2. `REPORTED` → `VALIDATED`: el operador la valida (`:validate`).
+3. `REPORTED` → `REJECTED`: el operador la rechaza (`:reject`).
+4. `REPORTED` → `REPORTED`: el operador pide información al ciudadano (`:request-info`); no cambia el estado.
+5. `VALIDATED` → `ASSIGNED`: el operador la asigna a un departamento (`:assign`).
+6. `VALIDATED` → `REJECTED`: el operador la rechaza.
+7. `ASSIGNED` → `ASSIGNED`: el operador la reasigna a otro departamento (`:assign`); no cambia el estado.
+8. `ASSIGNED` → `IN_PROGRESS`: el técnico empieza (`:start`).
+9. `IN_PROGRESS` → `RESOLVED`: el técnico resuelve (`:resolve`).
+10. `RESOLVED` → `CLOSED`: el operador la cierra (`:close`) o la cierra el sistema pasado el plazo.
+11. `RESOLVED` → `REOPENED`: el ciudadano (o un operador) la reabre (`:reopen`).
+12. `REOPENED` → `ASSIGNED`: el operador la asigna de nuevo (`:assign`).
+
+`REJECTED` y `CLOSED` son estados finales.
+
+- Qué transición es válida lo decide `incidents` (`IncidentStatus.canTransitionTo`); `lifecycle` no repite la tabla. Una transición no permitida responde 409 `INVALID_STATUS_TRANSITION`.
+- "Pedir información" no es un estado: es un `StatusChange` `REPORTED → REPORTED` con su motivo, y la incidencia sigue en `REPORTED`.
+- Reasignar no cambia el estado: deja un `StatusChange` `ASSIGNED → ASSIGNED` con su motivo, y la incidencia sigue en `ASSIGNED`.
+- Una incidencia en `IN_PROGRESS` no se puede reasignar (deuda D-L7).
+
+## Acciones y rutas
+
+Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la incidencia. El motivo (`reason`) es obligatorio salvo en `:start` y `:close`, y admite hasta 2000 caracteres. `ADMIN` no hace ninguna transición. Cada acción exige su rol en el servicio con `CurrentUserService.requireAnyRole`: 401 sin sesión y 403 `FORBIDDEN` sin el rol.
+
+| Método | Ruta | Quién | Cuerpo | Efecto | Spec |
+|---|---|---|---|---|---|
+| POST | `:validate` | `OPERATOR` | `reason` | `REPORTED → VALIDATED` | 001 |
+| POST | `:reject` | `OPERATOR` | `reason` | `REPORTED` o `VALIDATED` → `REJECTED` | 001 |
+| POST | `:request-info` | `OPERATOR` | `reason` | `REPORTED → REPORTED`, sin cambiar el estado | 001 |
+| POST | `:assign` | `OPERATOR` | `departmentId` y `reason` | `VALIDATED` o `REOPENED` → `ASSIGNED`; en `ASSIGNED`, reasigna | 002 |
+| POST | `:set-priority` | `OPERATOR` | `priority` y `reason` | Fija la prioridad en cualquier estado salvo `REJECTED` y `CLOSED` | 004 |
+| POST | `:start` | `TECHNICIAN` | — | `ASSIGNED → IN_PROGRESS`; queda como técnico de la asignación activa | 001, 002 |
+| POST | `:resolve` | `TECHNICIAN` que la empezó | `reason` (nota de resolución) | `IN_PROGRESS → RESOLVED` | 001, 002 |
+| POST | `:close` | `OPERATOR` | — | `RESOLVED → CLOSED` | 001 |
+| POST | `:reopen` | `CITIZEN` (solo las suyas) u `OPERATOR` | `reason` | `RESOLVED → REOPENED` | 001 |
+| GET | `/api/v1/incidents/{id}/status-changes` | `CITIZEN` (solo las suyas), `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de estados | 001 |
+| GET | `/api/v1/incidents/{id}/assignments` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de asignaciones | 002 |
+| GET | `/api/v1/incidents/{id}/priority-changes` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de prioridad | 004 |
+| GET | `/api/v1/notifications` | Cualquier usuario con sesión (solo los suyos) | — | Mis avisos | 003 |
+| POST | `/api/v1/notifications/{id}:read` | Cualquier usuario con sesión (solo los suyos) | — | Marca un aviso como leído (idempotente) | 003 |
+| GET, PUT | `/api/v1/notification-preferences` | Cualquier usuario con sesión (solo la suya) | `emailEnabled` (en `PUT`) | Recibir también por correo, desactivado por defecto | 005 |
+
+Los historiales y los avisos van del más reciente al más antiguo, paginados por cursor (`pageSize` de 1 a 100, 20 por defecto; `pageToken`).
+
+En qué orden comprueba `:assign` la petición, y qué error da cada paso, está en la [spec 002](002-asignacion/spec.md) (decisión 8 y contrato).
+
+## Una acción por dentro: `:validate`
+
+Cómo leerlo: cada columna es una pieza (una persona o una clase); las flechas van de arriba abajo en el orden en que ocurren; el recuadro gris es una sola transacción (se guarda todo o nada); lo de debajo ocurre después, fuera de la petición.
+
+```mermaid
+sequenceDiagram
+    actor O as Operador
+    participant C as IncidentLifecycleController
+    participant S as StatusChangeService
+    participant I as IncidentService (incidents)
+    participant R as StatusChangeRepository
+    participant N as NotificationListener
+    participant E as EmailNotificationListener
+    O->>C: POST /api/v1/incidents/{id}:validate con reason
+    C->>C: @Valid (422 VALIDATION_ERROR)
+    C->>S: validate(id, reason)
+    rect rgba(127, 127, 127, 0.12)
+        Note over S,R: Una sola transacción
+        S->>S: requireAnyRole(OPERATOR) (401 o 403)
+        S->>I: changeStatus(id, VALIDATED), con bloqueo de fila (404 o 409)
+        S->>R: save(StatusChange REPORTED → VALIDATED, con el motivo)
+        S->>S: publica IncidentStatusChanged y AuditableAction
+    end
+    S-->>C: IncidentResponse
+    C-->>O: 200
+    Note over N,E: Después del commit, en otro hilo
+    N->>N: crea el aviso del ciudadano, salvo si lo validó él
+    N-->>E: NotificationCreated, si el ciudadano quiere correo
+    E->>E: envía el correo (SENT o FAILED)
+```
+
+1. El operador envía `POST :validate` con el motivo.
+2. El controlador valida el cuerpo (sin motivo, 422) y llama al servicio.
+3. El servicio comprueba que es `OPERATOR` (401 o 403).
+4. Pide a `incidents` cambiar el estado a `VALIDATED`, con la fila bloqueada (404 si no existe, 409 si la transición no es válida).
+5. Guarda el `StatusChange` `REPORTED → VALIDATED` con el motivo.
+6. Publica `IncidentStatusChanged` y `AuditableAction`. Hasta aquí es una sola transacción: si algo falla, no queda nada.
+7. Responde 200 con la incidencia y la petición termina.
+8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo envía (un intento, `SENT` o `FAILED`); `identity` guarda la auditoría.
+
+Los avisos van después del commit para que un fallo al avisar o al enviar el correo no deshaga la acción, y para que no exista un aviso de algo que no llegó a ocurrir.
+
+## Relación con otros módulos
+
+- **Usa `incidents` (P2):** `IncidentService.changeStatus`, `findById`, `findByIdForUpdate`, `findForCurrentUser` y `changePriority`, y escucha su evento `CommentAdded`.
+- **Usa `identity` (P1):** `CurrentUserService` (usuario actual y roles), `CatalogService.departmentExists` y `UserDirectory.emailOf`.
+- **Lo usa `search` (P4):** solo `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, para filtrar por departamento (RF07, ADR-0014). Devuelve los ids, en orden ascendente, de las incidencias cuya asignación activa es de ese departamento, incluidas las cerradas o rechazadas. No pagina (deuda D-L8), no tiene endpoint ni exige rol, y con `null` devuelve una lista vacía.
+
+### Eventos (ADR-0004)
+
+Los módulos se comunican con eventos en proceso (ADR-0004): así los avisos no bloquean la petición y `lifecycle` no depende de quien los consume.
+
+| Evento | Lo publica | Lo consume |
+|---|---|---|
+| `IncidentStatusChanged` | Cada cambio real de estado (no "pedir información" ni la reasignación). Con `actorId` nulo en el cierre automático | `NotificationListener` |
+| `InformationRequested` | "Pedir información" | `NotificationListener` |
+| `incidents.CommentAdded` | `incidents`, al comentar | `NotificationListener` |
+| `NotificationCreated` (interno) | `NotificationListener`, si el destinatario quiere correo | `EmailNotificationListener` |
+| `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría) |
+
+Los listeners son asíncronos, corren después del commit y son idempotentes: un evento repetido no duplica el aviso.
+
+## Procesos automáticos
+
+Hasta aquí cada acción empieza con una petición. Estas cosas ocurren por su cuenta, después de una acción o por horario, y no tienen endpoint: los avisos, el correo y el cierre por plazo.
+
+### Avisos y correo
+
+| Cuando | A quién avisa |
+|---|---|
+| Cambia el estado de una incidencia | Al ciudadano que la reportó, salvo si el cambio lo hizo él |
+| Un operador pide información | Al ciudadano que la reportó |
+| El ciudadano comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
+
+Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit, con un solo intento: queda en `SENT` o en `FAILED` (deuda D-L12).
+
+### Cierre automático
+
+`AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "Sistema" (`actorLabel`, `frontend/src/lib/actor.ts`).
+
+El plazo, el horario de la tarea y el correo se configuran con variables de entorno: ver la tabla de configuración de [`docs/deployment.md`](../../deployment.md).
+
+## Datos (ADR-0005)
+
+Cinco tablas: `status_changes`, `notifications`, `assignments`, `priority_changes` y `notification_preferences`, con sus migraciones en [`src/main/resources/db/migration/`](../../../src/main/resources/db/migration/) (las de nombre `*__lifecycle_*`). El esquema lo crean migraciones de Flyway, no Hibernate (ADR-0005); una migración integrada no se edita nunca.
+
+Sin claves ajenas a otros módulos: se referencian por id (ADR-0003). Los historiales solo añaden filas.
+
+## Deuda técnica
+
+Ver [`deuda-tecnica.md`](deuda-tecnica.md).

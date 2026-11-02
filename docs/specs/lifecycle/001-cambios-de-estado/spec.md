@@ -34,8 +34,8 @@ Gestionar las transiciones del ciclo de vida de una `Incident` (validar, rechaza
    - `ASSIGNED → IN_PROGRESS` (`:start`): cualquier `TECHNICIAN`. Quien la acepta queda guardado como técnico de la asignación activa (spec 002). `IN_PROGRESS → RESOLVED` (`:resolve`): solo ese técnico; otro `TECHNICIAN` recibe 403 `FORBIDDEN`. La comprobación llegó con la spec 002, porque necesita `Assignment`. En la v1 los técnicos no tienen departamento, así que cualquiera acepta cualquier trabajo (deuda D-L5).
 6. **Validar lleva motivo, como rechazar y solicitar información:** RF09 pide "dejando motivo" en las tres acciones.
 7. **Resolver lleva una nota de resolución obligatoria:** es el dato asociado de esa transición (RF12) y documenta la actuación. Se guarda en `reason`, sin columna nueva. Cierra la D-19 de `incidents`.
-8. **El progreso del técnico se documenta con comentarios (RF13, de P2):** entre `:start` y `:resolve` no hay estados ni acciones intermedias.
-8. **Reasignar solo desde `ASSIGNED`:** el `OPERATOR` puede hacer `:assign` sobre una incidencia en `ASSIGNED`. Queda un `StatusChange` `ASSIGNED → ASSIGNED`, que no pasa por `changeStatus`, igual que "solicitar información". Crear una asignación cierra la que estaba activa. Una incidencia en `IN_PROGRESS` no se puede reasignar (deuda D-L7). El detalle va en la spec 002.
+8a. **El progreso del técnico se documenta con comentarios (RF13, de P2):** entre `:start` y `:resolve` no hay estados ni acciones intermedias.
+8b. **Reasignar solo desde `ASSIGNED`:** el `OPERATOR` puede hacer `:assign` sobre una incidencia en `ASSIGNED`. Queda un `StatusChange` `ASSIGNED → ASSIGNED`, que no pasa por `changeStatus`, igual que "solicitar información". Crear una asignación cierra la que estaba activa. Una incidencia en `IN_PROGRESS` no se puede reasignar (deuda D-L7). El detalle va en la spec 002.
 
 ## Transiciones permitidas
 
@@ -98,7 +98,7 @@ record StatusChangeResponse(Long id, Long incidentId, Long actorId, String fromS
 
 Tabla nueva `status_changes`: `id`, `incident_id` (FK lógica, sin `@ManyToOne` a `Incident` — referencia por id según la regla de propiedad entre bloques), `actor_id` (sin FK: entre módulos se referencia por id, ADR-0003; nulo solo en las acciones del sistema, desde la spec 006 y la migración `V202610301600__lifecycle_allow_system_actor.sql`), `from_status`, `to_status`, `reason` (nullable, hasta 2000 caracteres, el mismo límite que los comentarios de `incidents`), `created_at`. Sin `updated_at`: la tabla es append-only. `StatusChange` no guarda departamento, técnico ni prioridad: están en `Assignment` (spec 002), `PriorityChange` (spec 004) y en el detalle de la auditoría.
 
-La tabla se crea con una migración Flyway nueva, `V<yyyyMMddHHmm>__lifecycle_create_status_changes.sql` (ADR-0005, implantado en la spec `identity/001`): con `ddl-auto: validate`, sin ella la aplicación no arranca.
+La tabla se crea con una migración Flyway nueva, `V202610281700__lifecycle_create_status_changes.sql` (ADR-0005, implantado en la spec `identity/001`): con `ddl-auto: validate`, sin ella la aplicación no arranca.
 
 ## Impacto en otros módulos
 

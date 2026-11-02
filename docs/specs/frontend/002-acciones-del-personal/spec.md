@@ -18,7 +18,7 @@ Esta spec añade dos componentes para el detalle de incidencia (`/incidents/:id`
 
 ## Alcance
 
-- Incluye, en `frontend/src/features/lifecycle/`:
+- Incluye: en `frontend/src/features/lifecycle/`,
   - **`StaffActionPanel`**, con las acciones válidas para el estado de la incidencia y el rol del usuario: validar, rechazar, pedir información, asignar a un departamento, cambiar la prioridad, empezar, resolver, cerrar y reabrir.
   - **`ReopenAction`**, el botón "Reabrir incidencia" del ciudadano, con su motivo.
   - Las llamadas a la API de esas acciones y la regla que decide qué acciones se muestran.
@@ -93,13 +93,13 @@ Con "—", el panel muestra "No hay acciones para este estado."
 
 Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con la API simulada con MSW).
 
-1. El panel solo muestra las acciones válidas para el estado y el rol (la tabla de "Lo que muestra el panel").
-2. Las acciones con motivo piden el campo "Motivo", con contador n/2000, y no envían si está vacío. "Asignar" pide además el departamento, y "Cambiar prioridad", la prioridad. "Empezar" y "Cerrar" no llaman a la API hasta que se confirma el "¿Seguro?" (decisión 5).
-3. Al terminar bien se llama a `onChanged` y se muestra una confirmación en una región `aria-live`.
-4. Los errores se muestran según el `code` del ProblemDetail con `messageFor(code)` (409 por cambio concurrente: mensaje de recargar; 403; 404; 422 con los errores de campo), nunca según el texto. Un `code` desconocido da un mensaje genérico.
-5. Botones de 48 px, mobile-first a 360 px, y los estados con texto, no solo con color.
-6. Tests con Vitest + Testing Library + MSW de la matriz por rol y estado, la validación del motivo, el éxito y los errores.
-7. `ReopenAction` funciona de forma independiente: se prueba solo con MSW (con el motivo vacío no envía, el éxito llama a `onChanged`, y el 404 y el 409 muestran su mensaje por `code`).
+1. Dado una incidencia en un estado y un usuario con un rol, cuando se muestra el panel, entonces solo ofrece las acciones válidas para ese estado y ese rol (la tabla de "Lo que muestra el panel").
+2. Dado una acción con motivo, cuando el usuario la elige, entonces pide el campo "Motivo", con contador n/2000, y no envía si está vacío; "Asignar" pide además el departamento, y "Cambiar prioridad", la prioridad. Dado "Empezar" o "Cerrar", cuando el usuario las pulsa, entonces no llaman a la API hasta que se confirma el "¿Seguro?" (decisión 5).
+3. Dado una acción que termina bien, cuando responde la API, entonces se llama a `onChanged` y se muestra una confirmación en una región `aria-live`.
+4. Dado un error de la API (409 por cambio concurrente: mensaje de recargar; 403; 404; 422 con los errores de campo), cuando llega, entonces se muestra según el `code` del ProblemDetail con `messageFor(code)`, nunca según el texto. Dado un `code` desconocido, cuando llega, entonces se muestra un mensaje genérico.
+5. Dado una pantalla de 360 px (mobile-first), cuando se muestran el panel y `ReopenAction`, entonces los botones miden 48 px y los estados van con texto, no solo con color.
+6. Dado los componentes de esta spec, cuando se ejecutan sus tests de Vitest + Testing Library + MSW, entonces cubren la matriz por rol y estado, la validación del motivo, el éxito y los errores.
+7. Dado `ReopenAction` montado solo, sin el panel, cuando se prueba con MSW, entonces funciona de forma independiente: con el motivo vacío no envía, el éxito llama a `onChanged`, y el 404 y el 409 muestran su mensaje por `code`.
 
 ## Contrato (ADR-0008)
 
@@ -107,7 +107,8 @@ Sin cambios en la API: usa los endpoints de arriba y `GET /api/v1/departments`. 
 
 ## Eventos (ADR-0004)
 
-Ninguno en el cliente. Cada acción publica en el backend lo que ya publicaba.
+- Publica: ninguno en el cliente. Cada acción publica en el backend lo que ya publicaba.
+- Consume: ninguno.
 
 ## Datos (ADR-0005)
 

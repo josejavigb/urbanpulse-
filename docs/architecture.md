@@ -53,7 +53,7 @@ El código del backend se organiza por dominio, no por capas (ADR-0003). Cada m�
 |---|---|---|---|---|
 | `identity` | P1 | Usuarios, registro y login con JWT, roles, categorías, departamentos y registro de auditoría | RF01, RF02, RF18, RF19 | `CurrentUserService`, `CatalogService`, `UserDirectory`, `Role` |
 | `incidents` | P2 | Incidencias, localización, adjuntos y comentarios | RF03–RF06, RF13 | `IncidentService`, `AttachmentService`, `CommentService`; eventos `IncidentCreated` y `CommentAdded` |
-| `lifecycle` | P3 | Cambios de estado, asignación, prioridad, avisos en la app y por correo, y cierre automático por plazo | RF09–RF12, RF14 | `StatusChangeService`, `AssignmentService`, `PriorityService`, `NotificationService`; eventos `IncidentStatusChanged` e `InformationRequested` |
+| `lifecycle` | P3 | Cambios de estado, asignación, prioridad, avisos en la app y por correo, y cierre automático por plazo ([mapa del módulo](specs/lifecycle/README.md)) | RF09–RF12, RF14 | `StatusChangeService`, `AssignmentService`, `PriorityService`, `NotificationService`; eventos `IncidentStatusChanged` e `InformationRequested` |
 | `search` | P4 | Búsqueda y filtros del personal, mapa, duplicados, estadísticas y análisis zonal | RF07, RF08, RF15–RF17 | En desarrollo |
 | `urbancontext` | P5 | Barrio, distrito y activos cercanos de cada incidencia, a partir de los datos abiertos, con degradación controlada | RF21–RF24, RF26 | `UrbanContextService`, `UrbanContextOperatorService` |
 | `shared` | P1 | Lo común: errores (`DomainException` y ProblemDetail), paginación por cursor, utilidades geo y el evento `AuditableAction` | — | — |
@@ -107,6 +107,7 @@ stateDiagram-v2
     REPORTED --> REPORTED: pedir información
     VALIDATED --> ASSIGNED: asignar a un departamento
     VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> ASSIGNED: reasignar a otro departamento
     ASSIGNED --> IN_PROGRESS: el técnico empieza
     IN_PROGRESS --> RESOLVED: el técnico resuelve
     RESOLVED --> CLOSED: cerrar, o pasa el plazo
@@ -193,3 +194,4 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0011 | Estrategia de pruebas e integración continua |
 | 0012 | Cliente web React + TypeScript con Leaflet |
 | 0013 | Correo como segundo canal de notificaciones |
+| 0014 | `search` consulta las asignaciones de `lifecycle` para filtrar por departamento |

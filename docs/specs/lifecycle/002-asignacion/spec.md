@@ -95,17 +95,17 @@ Cada criterio se convertirá en al menos un test.
 6. Dado una petición sin `departmentId`, sin motivo, con un motivo en blanco o de más de 2000 caracteres, cuando se envía, entonces responde **422** `VALIDATION_ERROR` y no cambia nada.
 7. Dado una incidencia en `REPORTED`, `IN_PROGRESS`, `RESOLVED`, `REJECTED` o `CLOSED`, cuando un `OPERATOR` la asigna, entonces responde **409** `INVALID_STATUS_TRANSITION` y no cambia nada.
 8. Dado una incidencia que no existe, cuando un `OPERATOR` la asigna a un departamento activo, entonces responde **404** `INCIDENT_NOT_FOUND`.
-9. Dado un usuario sin sesión, cuando asigna, entonces responde 401. Dado un `CITIZEN`, un `TECHNICIAN` o un `ADMIN`, responde 403 `FORBIDDEN`. En los dos casos nada cambia.
+9. Dado un usuario sin sesión, cuando asigna, entonces responde 401. Dado un `CITIZEN`, un `TECHNICIAN` o un `ADMIN`, cuando asigna, entonces responde 403 `FORBIDDEN`. En los dos casos nada cambia.
 
 ### Técnico responsable
 
 10. Dado una incidencia en `ASSIGNED`, cuando un `TECHNICIAN` hace `:start`, entonces pasa a `IN_PROGRESS` y su id queda como técnico de la asignación activa.
-11. Dado una incidencia en `IN_PROGRESS` aceptada por un técnico, cuando otro `TECHNICIAN` hace `:resolve`, entonces responde **403** `FORBIDDEN` y no cambia nada. Cuando lo hace el técnico que la aceptó, con nota de resolución, pasa a `RESOLVED`.
+11. Dado una incidencia en `IN_PROGRESS` aceptada por un técnico, cuando otro `TECHNICIAN` hace `:resolve`, entonces responde **403** `FORBIDDEN` y no cambia nada. Dado la misma incidencia, cuando hace `:resolve` el técnico que la aceptó, con nota de resolución, entonces pasa a `RESOLVED`.
 
 ### Historial y evento
 
 12. Dado una incidencia asignada y reasignada, cuando se consulta su historial (`GET /api/v1/incidents/{id}/status-changes`, spec 001), entonces aparece un `StatusChange` por cada asignación, con su motivo y su actor, y ninguna `Assignment` se borra.
-13. Dado una asignación desde `VALIDATED` o `REOPENED`, cuando se confirma, entonces se publica `IncidentStatusChanged`. Dado una reasignación en `ASSIGNED`, no se publica ningún evento, porque el estado no cambia.
+13. Dado una asignación desde `VALIDATED` o `REOPENED`, cuando se confirma, entonces se publica `IncidentStatusChanged`. Dado una reasignación en `ASSIGNED`, cuando se confirma, entonces no se publica ningún evento, porque el estado no cambia.
 14. Dado que falla el guardado de la `Assignment` o del `StatusChange`, cuando ocurre, entonces la incidencia no cambia de estado y la asignación anterior sigue activa.
 
 ### Historial de asignaciones
@@ -144,7 +144,7 @@ List<Long> incidentIdsAssignedTo(Long departmentId);   // AssignmentService: ids
 
 ## Datos (ADR-0005)
 
-Tabla nueva `assignments`, en una migración nueva de `lifecycle`, `V<yyyyMMddHHmm>__lifecycle_create_assignments.sql`:
+Tabla nueva `assignments`, en una migración nueva de `lifecycle`, `V202610301000__lifecycle_create_assignments.sql`:
 
 - `id`.
 - `incident_id`, `department_id`, `technician_id` y `assigned_by`: sin FK, porque son de otros módulos (ADR-0003). `technician_id` es nullable: vacío hasta que un técnico acepta.
