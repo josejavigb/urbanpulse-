@@ -2,8 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiFetch, ApiError } from '../../../api/client'
 import type { CursorResult } from './detailApi'
 
-/** Orden/cursor del servidor; cambiar la lista cancela y descarta respuestas anteriores. */
-export function useCursorList<T extends { id?: number }>(path: string) {
+/** Orden/cursor del servidor; cambiar la lista cancela y descarta respuestas anteriores. pageSize opcional (6 por defecto); la ruta puede traer ya su query (spec frontend/005). */
+export function useCursorList<T extends { id?: number }>(path: string, pageSize = 6) {
   const [items, setItems] = useState<T[]>([])
   const [cursor, setCursor] = useState<string>()
   const [loading, setLoading] = useState(true)
@@ -14,10 +14,10 @@ export function useCursorList<T extends { id?: number }>(path: string) {
     active.current?.abort()
     const request = new AbortController()
     active.current = request
-    const query = new URLSearchParams({ pageSize: '6' })
+    const query = new URLSearchParams({ pageSize: String(pageSize) })
     if (pageToken) query.set('pageToken', pageToken)
     try {
-      const result = await apiFetch<CursorResult<T>>(`${path}?${query}`, { signal: request.signal })
+      const result = await apiFetch<CursorResult<T>>(`${path}${path.includes('?') ? '&' : '?'}${query}`, { signal: request.signal })
       if (request.signal.aborted) return
       setItems(previous => {
         const combined = pageToken ? [...previous, ...result.items ?? []] : result.items ?? []
@@ -29,7 +29,7 @@ export function useCursorList<T extends { id?: number }>(path: string) {
     } finally {
       if (!request.signal.aborted) setLoading(false)
     }
-  }, [path])
+  }, [path, pageSize])
   useEffect(() => {
     let disposed = false
     // No iniciar una petición si el montaje ya se ha cancelado (incluido StrictMode).
