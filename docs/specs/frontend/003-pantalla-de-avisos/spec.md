@@ -18,7 +18,7 @@ Esta spec sustituye el hueco "En construcción" de `/notifications` (de P3, spec
 
 ## Alcance
 
-- Incluye, en `frontend/src/features/lifecycle/notifications/`:
+- Incluye: en `frontend/src/features/lifecycle/notifications/`,
   - La lista de avisos del usuario, en el orden de la API, con paginación por cursor ("Cargar más").
   - Abrir un aviso: se marca como leído y se va al detalle de su incidencia.
   - Estados cargando, vacío y error.
@@ -37,14 +37,26 @@ Esta spec sustituye el hueco "En construcción" de `/notifications` (de P3, spec
 
 Ya está en `frontend/src/app/access.ts` y en la barra inferior ("Avisos"). Esta spec solo cambia su pantalla en `routes.tsx`.
 
+## Criterios de aceptación
+
+Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con la API simulada con MSW).
+
+1. Dado un usuario con avisos, cuando abre la pantalla, entonces la lista sale en el orden que devuelve la API, con el texto del aviso y `relativeTime(createdAt)`, y leída y no leída se distinguen con texto ("Sin leer") además del punto.
+2. Dado un aviso de la lista, cuando el usuario lo toca, entonces se marca como leído (`:read`) y se navega a `/incidents/{incidentId}`. Dado que marcar falla, cuando lo toca, entonces se navega igualmente.
+3. Dado una lista con más páginas, cuando el usuario pulsa "Cargar más", entonces se pide la página siguiente con `nextPageToken`, hasta que no haya más.
+4. Dado un usuario sin avisos, cuando abre la pantalla, entonces sale el estado vacío ("No tienes avisos") en una región `aria-live`. Dado un error de la API, cuando se cargan los avisos, entonces se muestra por `code` con `messageFor` en un aviso con `role="alert"`. Dado que el backend rechaza el cursor, cuando se piden más, entonces se ofrece "Volver a cargar".
+5. Dado un usuario con avisos sin leer, cuando mira la barra inferior, entonces la campana no lleva insignia: no hay contador global de no leídos.
+6. Dado la pantalla de avisos, cuando el usuario la abre, entonces al final tiene un conmutador mínimo "Recibir también por correo" que lee y guarda `emailEnabled` con `GET`/`PUT /api/v1/notification-preferences`. Dado que el `PUT` falla, cuando el usuario cambia el conmutador, entonces vuelve a su valor y se muestra el error.
+7. Dado los componentes de esta spec, cuando se ejecutan sus tests de Vitest + Testing Library + MSW, entonces cubren la lista, la paginación, marcar como leído, el vacío, el error y el conmutador.
+
 ## Contrato (ADR-0008)
 
-| Método | Ruta | Uso | Errores |
-|---|---|---|---|
-| GET | `/api/v1/notifications?pageSize=&pageToken=` | Mis avisos: `{ items: NotificationResponse[], nextPageToken }`, del más reciente al más antiguo; `nextPageToken` nulo en la última página. `pageSize` de 1 a 100, 20 por defecto | 401; 422 `VALIDATION_ERROR` (`pageSize` fuera de rango); 400 `INVALID_PAGE_TOKEN` |
-| POST | `/api/v1/notifications/{id}:read` | Marca uno como leído. Es idempotente | 401; 404 `NOTIFICATION_NOT_FOUND` (ajeno o inexistente) |
-| GET | `/api/v1/notification-preferences` | `{ emailEnabled }`, `false` si nunca se cambió | 401 |
-| PUT | `/api/v1/notification-preferences` | `{ emailEnabled }` obligatorio; responde con el mismo cuerpo | 401; 422 `VALIDATION_ERROR` |
+| Método | Ruta | Rol | Petición | Respuesta | Errores |
+|---|---|---|---|---|---|
+| GET | `/api/v1/notifications?pageSize=&pageToken=` | Cualquier usuario autenticado (solo los suyos) | `pageSize` de 1 a 100, 20 por defecto; `pageToken` opcional | 200 `{ items: NotificationResponse[], nextPageToken }`: mis avisos, del más reciente al más antiguo; `nextPageToken` nulo en la última página | 401; 422 `VALIDATION_ERROR` (`pageSize` fuera de rango); 400 `INVALID_PAGE_TOKEN` |
+| POST | `/api/v1/notifications/{id}:read` | Cualquier usuario autenticado (solo los suyos) | Sin cuerpo | 200 `NotificationResponse`: marca uno como leído. Es idempotente | 401; 404 `NOTIFICATION_NOT_FOUND` (ajeno o inexistente) |
+| GET | `/api/v1/notification-preferences` | Cualquier usuario autenticado (solo la suya) | Sin cuerpo | 200 `{ emailEnabled }`, `false` si nunca se cambió | 401 |
+| PUT | `/api/v1/notification-preferences` | Cualquier usuario autenticado (solo la suya) | `{ emailEnabled }` obligatorio | 200 con el mismo cuerpo | 401; 422 `VALIDATION_ERROR` |
 
 `NotificationResponse` es `{ id, incidentId, message, read, createdAt }`, y `message` ya viene redactado. Ninguno de estos endpoints pide rol: cada usuario ve solo lo suyo. Sin cambios en `docs/api/openapi.json`.
 
@@ -68,21 +80,10 @@ Ya está en `frontend/src/app/access.ts` y en la barra inferior ("Avisos"). Esta
    - si el `PUT` falla, vuelve a su valor y se muestra el error;
    - si no se puede leer la preferencia, se muestra el error en su lugar.
 
-## Criterios de aceptación
-
-Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con la API simulada con MSW).
-
-1. La lista sale en el orden que devuelve la API, con el texto del aviso y `relativeTime(createdAt)`. Leída y no leída se distinguen con texto ("Sin leer") además del punto.
-2. Al tocar un aviso se marca como leído (`:read`) y se navega a `/incidents/{incidentId}`. Si marcar falla, se navega igualmente.
-3. "Cargar más" pide la página siguiente con `nextPageToken` hasta que no haya más.
-4. Estado vacío ("No tienes avisos") en una región `aria-live`, y error por `code` con `messageFor` en un aviso con `role="alert"`. Si el backend rechaza el cursor, se ofrece "Volver a cargar".
-5. Sin contador global de no leídos: la campana de la barra inferior no lleva insignia.
-6. Un conmutador "Recibir también por correo" con `GET`/`PUT /api/v1/notification-preferences` (`emailEnabled`), mínimo y al final de la pantalla. Si el `PUT` falla, el conmutador vuelve a su valor y se muestra el error.
-7. Tests con Vitest + Testing Library + MSW de la lista, la paginación, marcar como leído, el vacío, el error y el conmutador.
-
 ## Eventos (ADR-0004)
 
-Ninguno en el cliente.
+- Publica: ninguno en el cliente.
+- Consume: ninguno.
 
 ## Datos (ADR-0005)
 

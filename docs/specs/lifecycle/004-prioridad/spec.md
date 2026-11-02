@@ -62,7 +62,7 @@ Cada criterio se convertirá en al menos un test.
 3. Dado una petición sin motivo, con un motivo en blanco, con más de 2000 caracteres o sin prioridad, cuando se envía, entonces responde 422 `VALIDATION_ERROR` y nada cambia. Con un valor de prioridad que no existe, responde 400 `MALFORMED_REQUEST`.
 4. Dado una incidencia con `HIGH`, cuando un `OPERATOR` intenta fijar `HIGH` otra vez, entonces responde 409 `PRIORITY_UNCHANGED` y no se guarda nada.
 5. Dado una incidencia en `REJECTED` o `CLOSED`, cuando un `OPERATOR` intenta fijar la prioridad, entonces responde 409 `INCIDENT_NOT_ACCEPTING_PRIORITY` y no se guarda nada, aunque la prioridad pedida sea la misma que ya tiene.
-6. Dado un usuario sin sesión, entonces responde 401. Dado un `CITIZEN`, un `TECHNICIAN` o un `ADMIN`, responde 403 `FORBIDDEN`. En los dos casos nada cambia. Una incidencia que no existe responde 404.
+6. Dado un usuario sin sesión, cuando fija la prioridad, entonces responde 401. Dado un `CITIZEN`, un `TECHNICIAN` o un `ADMIN`, cuando fija la prioridad, entonces responde 403 `FORBIDDEN`. En los dos casos nada cambia. Dado una incidencia que no existe, cuando un `OPERATOR` fija su prioridad, entonces responde 404.
 7. Dado el historial de prioridad de una incidencia, cuando lo consulta un `OPERATOR`, un `TECHNICIAN` o un `ADMIN`, entonces lo recibe del cambio más reciente al más antiguo, paginado por cursor. Un `CITIZEN` recibe 403, y una incidencia que no existe, 404.
 8. Dado que falla el guardado del `PriorityChange`, cuando ocurre, entonces la prioridad de la incidencia no cambia.
 9. Dado un cambio de prioridad, cuando se confirma, entonces se publica una `AuditableAction` `INCIDENT_PRIORITY_CHANGED` con el actor y el detalle del cambio. Si el cambio se rechaza (409, 422), no se publica nada.
@@ -98,7 +98,7 @@ public record PriorityChangeResponse(Long id, Long incidentId, Long actorId, Inc
 
 ## Datos (ADR-0005)
 
-- **`lifecycle`**, migración nueva `V<yyyyMMddHHmm>__lifecycle_create_priority_changes.sql`, tabla `priority_changes`:
+- **`lifecycle`**, migración nueva `V202610301510__lifecycle_create_priority_changes.sql`, tabla `priority_changes`:
 
 | Columna | Tipo | Restricciones |
 |---|---|---|
@@ -111,7 +111,7 @@ public record PriorityChangeResponse(Long id, Long incidentId, Long actorId, Inc
 | `created_at` | `timestamp(6) with time zone` | no nula |
 
   Índice `(incident_id, created_at desc, id desc)`. Solo se añaden filas.
-- **`incidents`**, migración nueva `V<yyyyMMddHHmm>__incidents_priority_as_enum.sql`: la columna `priority` pasa de `varchar(255)` libre a `varchar(20)` con el `CHECK` `incidents_priority_check` de los cuatro valores. Antes del cambio, se pone a `null` cualquier valor que no sea uno de los cuatro (hoy ninguna incidencia tiene prioridad). En la entidad, `@Enumerated(EnumType.STRING)` y `@Column(length = 20)`.
+- **`incidents`**, migración nueva `V202610301500__incidents_priority_as_enum.sql`: la columna `priority` pasa de `varchar(255)` libre a `varchar(20)` con el `CHECK` `incidents_priority_check` de los cuatro valores. Antes del cambio, se pone a `null` cualquier valor que no sea uno de los cuatro (hoy ninguna incidencia tiene prioridad). En la entidad, `@Enumerated(EnumType.STRING)` y `@Column(length = 20)`.
 
 ## Impacto en otros módulos
 

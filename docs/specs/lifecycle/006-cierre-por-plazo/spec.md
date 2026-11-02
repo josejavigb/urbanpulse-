@@ -58,8 +58,8 @@ Cada criterio se convertirá en al menos un test.
 6. Dado que cerrar una incidencia falla por otra causa, cuando se ejecuta la tarea, entonces las demás candidatas se cierran igualmente y el fallo queda en el log con el id de la incidencia.
 7. Dado el cierre automático, cuando el ciudadano consulta sus notificaciones, entonces tiene el aviso del cambio de estado (spec `lifecycle/003`).
 8. Dado el historial de estados de una incidencia cerrada por el sistema, cuando lo consulta el personal o su dueño, entonces el último cambio tiene `actorId` nulo.
-9. Dado que la tarea se ejecuta dos veces seguidas, entonces la incidencia se cierra una sola vez.
-10. Con `urbanpulse.lifecycle.auto-close-days` cambiado, el plazo cambia en consecuencia.
+9. Dado una incidencia resuelta hace más de N días, cuando la tarea se ejecuta dos veces seguidas, entonces la incidencia se cierra una sola vez.
+10. Dado `urbanpulse.lifecycle.auto-close-days` con otro valor, cuando se ejecuta la tarea, entonces el plazo cambia en consecuencia.
 11. Dado una incidencia candidata que se reabre y se vuelve a resolver mientras se ejecuta la tarea, cuando la tarea intenta cerrarla, entonces no se cierra, porque su último `RESOLVED` ya no es anterior al corte.
 
 ## Contrato (ADR-0008)
@@ -76,7 +76,7 @@ Sin endpoints nuevos. Cambian dos contratos existentes (hay que regenerar `docs/
 
 ## Datos (ADR-0005)
 
-Migración nueva `V<yyyyMMddHHmm>__lifecycle_allow_system_actor.sql`: `status_changes.actor_id` pasa a admitir `null`. No se edita la migración ya integrada. En la entidad `StatusChange`, `actorId` deja de llevar `@Column(nullable = false)`, para que `ddl-auto: validate` coincida. El índice `status_changes_incident_created_idx (incident_id, created_at desc, id desc)` ya existe y sirve para localizar el último cambio de cada incidencia; si la consulta de candidatas necesita otro, el plan lo decide mirando las consultas.
+Migración nueva `V202610301600__lifecycle_allow_system_actor.sql`: `status_changes.actor_id` pasa a admitir `null`. No se edita la migración ya integrada. En la entidad `StatusChange`, `actorId` deja de llevar `@Column(nullable = false)`, para que `ddl-auto: validate` coincida. El índice `status_changes_incident_created_idx (incident_id, created_at desc, id desc)` ya existe y sirve para localizar el último cambio de cada incidencia; si la consulta de candidatas necesita otro, el plan lo decide mirando las consultas.
 
 ## Impacto en otros módulos
 

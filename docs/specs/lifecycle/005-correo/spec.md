@@ -86,7 +86,7 @@ Cada criterio se convertirá en al menos un test.
 4. Dado que el mismo evento llega dos veces, cuando se procesa, entonces el correo se envía una sola vez.
 5. Dado un usuario autenticado, cuando consulta `GET /api/v1/notification-preferences`, entonces recibe `{ "emailEnabled": false }` si nunca la ha cambiado. Cuando hace `PUT` con `{ "emailEnabled": true }`, recibe 200 con el mismo cuerpo, y el `GET` siguiente lo devuelve. Solo ve y cambia la suya. Sin token, 401. Sin `emailEnabled`, 422 `VALIDATION_ERROR`.
 6. Dado un correo en `FAILED`, cuando llega otro evento de la misma incidencia o se reinicia la aplicación, entonces no se vuelve a intentar: el envío de esa notificación se ha intentado una sola vez y sigue en `FAILED`.
-7. `ModularityTests` sigue en verde: `lifecycle` solo usa la raíz de `identity`.
+7. Dado el código de esta spec, cuando se ejecuta `ModularityTests`, entonces sigue en verde: `lifecycle` solo usa la raíz de `identity`.
 
 ## Contrato (ADR-0008)
 
@@ -116,7 +116,7 @@ public record NotificationPreferenceResponse(boolean emailEnabled) {}
 
 Dos migraciones nuevas de `lifecycle`:
 
-- `V<yyyyMMddHHmm>__lifecycle_create_notification_preferences.sql`:
+- `V202610301700__lifecycle_create_notification_preferences.sql`:
 
 | Columna | Tipo | Restricciones |
 |---|---|---|
@@ -125,7 +125,7 @@ Dos migraciones nuevas de `lifecycle`:
 | `email_enabled` | `boolean` | no nula, `false` por defecto |
 | `updated_at` | `timestamp(6) with time zone` | no nula |
 
-- `V<yyyyMMddHHmm>__lifecycle_add_notification_email_status.sql`: columna `email_status varchar(10)` en `notifications`, nula, con `check (email_status in ('PENDING', 'SENT', 'FAILED'))`. Las notificaciones que ya existen quedan con `null`.
+- `V202610301710__lifecycle_add_notification_email_status.sql`: columna `email_status varchar(10)` en `notifications`, nula, con `check (email_status in ('PENDING', 'SENT', 'FAILED'))`. Las notificaciones que ya existen quedan con `null`.
 
 ## Impacto en otros módulos
 

@@ -1,4 +1,4 @@
-# Plan · lifecycle/001 · Cambios de estado de una incidencia
+# Plan · 001 · Cambios de estado de una incidencia
 
 Spec: [spec.md](spec.md) · Issue: **#27** (la PR de este plan lleva `Refs #27`; la última PR del build, `Closes #27`)
 
@@ -68,13 +68,22 @@ No se toca el código de otros módulos. No hay dependencias nuevas en `pom.xml`
 Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `mvnw.cmd`.
 
 ### 0. Preparación
+- Ficheros: ninguno.
+- Test que lo demuestra: ninguno (preparación).
 - Comprobar que #65, #66 y #89 están en `develop`.
-- `./mvnw -B verify` como línea base: anotar el número de tests.
 - Guardar este plan en `docs/specs/lifecycle/001-cambios-de-estado/plan.md`.
+- Verificar: `./mvnw -B verify` como línea base: anotar el número de tests.
 - [x] Hecho
 
 ### 1. Migración, entidad y repositorio (primero el test)
-- **Tests primero:**
+- Ficheros:
+  - **`db/migration/V202610281700__lifecycle_create_status_changes.sql`:**
+    - `id`, `incident_id`, `actor_id`, `from_status`, `to_status`, `reason varchar(2000)` nullable y `created_at`. Sin `updated_at`.
+    - Las `CHECK` de los estados y el índice `status_changes_incident_created_idx (incident_id, created_at desc, id desc)`.
+    - Una cabecera que explique por qué no hay FK (ADR-0003).
+  - **`lifecycle/domain/StatusChange.java`:** entidad sin setters, con la fábrica `StatusChange.record(incidentId, actorId, from, to, reason, createdAt)`.
+  - **`lifecycle/domain/StatusChangeRepository.java`:** primera página y página siguiente por keyset descendente con `Limit`, copiados de `CommentRepository`. Sin métodos de borrar ni actualizar propios.
+- Test que lo demuestra:
   - **`lifecycle/domain/StatusChangeTest`:** la fábrica guarda todos los campos, trunca `createdAt` a micros, no tiene setters y acepta `reason` nulo.
   - **En `DatabaseMigrationTest`:**
     - `status_changes` sin FK.
@@ -85,26 +94,23 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
     - La primera página y la página después de un cursor vuelven del más reciente al más antiguo.
     - Con el mismo `created_at`, desempata por `id`.
     - La consulta aplica `Limit`.
-- **Ficheros:**
-  - **`db/migration/V<yyyyMMddHHmm>__lifecycle_create_status_changes.sql`:**
-    - `id`, `incident_id`, `actor_id`, `from_status`, `to_status`, `reason varchar(2000)` nullable y `created_at`. Sin `updated_at`.
-    - Las `CHECK` de los estados y el índice `status_changes_incident_created_idx (incident_id, created_at desc, id desc)`.
-    - Una cabecera que explique por qué no hay FK (ADR-0003).
-  - **`lifecycle/domain/StatusChange.java`:** entidad sin setters, con la fábrica `StatusChange.record(incidentId, actorId, from, to, reason, createdAt)`.
-  - **`lifecycle/domain/StatusChangeRepository.java`:** primera página y página siguiente por keyset descendente con `Limit`, copiados de `CommentRepository`. Sin métodos de borrar ni actualizar propios.
-- **Verificar:** `./mvnw -Dtest='StatusChangeTest,StatusChangeRepositoryIntegrationTest,DatabaseMigrationTest,BackendApplicationTest' test`
+- Verificar: `./mvnw -Dtest='StatusChangeTest,StatusChangeRepositoryIntegrationTest,DatabaseMigrationTest,BackendApplicationTest' test`
 - [x] Hecho
 
 ### 2. Reglas propias de `lifecycle`: rol y motivo (primero el test)
-- **Test:** `lifecycle/LifecycleActionTest`, unitario:
+- Ficheros: `lifecycle/LifecycleAction.java`, un enum con `VALIDATE`, `REJECT`, `REQUEST_INFO`, `START`, `RESOLVE`, `CLOSE` y `REOPEN`. Cada valor lleva su estado destino, sus roles permitidos (los que se pasan a `requireAnyRole`) y si el motivo es obligatorio. **No** lleva el estado de origen: eso lo decide `IncidentStatus`.
+- Test que lo demuestra: `lifecycle/LifecycleActionTest`, unitario:
   - Para cada una de las 7 acciones: qué roles la permiten, si el motivo es obligatorio y el estado destino. Debe coincidir con la tabla de la spec.
   - `ADMIN` no tiene ninguna.
-- **Ficheros:** `lifecycle/LifecycleAction.java`, un enum con `VALIDATE`, `REJECT`, `REQUEST_INFO`, `START`, `RESOLVE`, `CLOSE` y `REOPEN`. Cada valor lleva su estado destino, sus roles permitidos (los que se pasan a `requireAnyRole`) y si el motivo es obligatorio. **No** lleva el estado de origen: eso lo decide `IncidentStatus`.
-- **Verificar:** `./mvnw -Dtest=LifecycleActionTest test`
+- Verificar: `./mvnw -Dtest=LifecycleActionTest test`
 - [x] Hecho
 
 ### 3. Servicio y evento (primero el test)
-- **Test:** `lifecycle/StatusChangeServiceTest`, con Mockito: `IncidentService`, `CurrentUserService`, `StatusChangeRepository` y `ApplicationEventPublisher`.
+- Ficheros (raíz de `lifecycle`, API pública):
+  - `IncidentStatusChanged.java`: `record(Long incidentId, IncidentStatus fromStatus, IncidentStatus toStatus, Long actorId, Instant occurredAt)`.
+  - `StatusChangeResponse.java`: el record de la spec.
+  - `StatusChangeService.java`: una operación por acción más `history(incidentId, pageSize, pageToken)`. Todas empiezan con `requireAnyRole` (decisión 2) y son `@Transactional`; el historial, `readOnly`.
+- Test que lo demuestra: `lifecycle/StatusChangeServiceTest`, con Mockito: `IncidentService`, `CurrentUserService`, `StatusChangeRepository` y `ApplicationEventPublisher`.
   - **Validar desde `REPORTED`** (criterio 1): llama a `changeStatus(id, VALIDATED)`, guarda un `StatusChange` con el actor del token y el motivo, y publica `IncidentStatusChanged`.
   - **Validar o rechazar sin motivo** (criterio 2): lo rechaza la API con `@Valid` (paso 4), con el 422 `VALIDATION_ERROR` de `shared`. El servicio no lo vuelve a comprobar.
   - **Rechazar desde `VALIDATED` con motivo** (criterio 3): guarda el motivo y publica el evento.
@@ -119,15 +125,14 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
     - 401: el mock lanza `UnauthenticatedException` → se propaga sin tocar nada.
   - **Reabrir:** con `currentUserRoles()` configurado. Como `CITIZEN`, pasa por `findForCurrentUser` después de `requireAnyRole` (404 si no es suya). Como `OPERATOR`, sin esa comprobación.
   - **Historial:** primera página y página con token (criterio 6, en la unidad), con `currentUserRoles()` configurado. El `CITIZEN` pasa por `findForCurrentUser`; `OPERATOR`, `TECHNICIAN` y `ADMIN`, no. Un token que no se puede leer da 400.
-- **Ficheros (raíz de `lifecycle`, API pública):**
-  - `IncidentStatusChanged.java`: `record(Long incidentId, IncidentStatus fromStatus, IncidentStatus toStatus, Long actorId, Instant occurredAt)`.
-  - `StatusChangeResponse.java`: el record de la spec.
-  - `StatusChangeService.java`: una operación por acción más `history(incidentId, pageSize, pageToken)`. Todas empiezan con `requireAnyRole` (decisión 2) y son `@Transactional`; el historial, `readOnly`.
-- **Verificar:** `./mvnw -Dtest='StatusChangeServiceTest,ModularityTests' test`
+- Verificar: `./mvnw -Dtest='StatusChangeServiceTest,ModularityTests' test`
 - [x] Hecho
 
 ### 4. Controlador (primero el test)
-- **Test:** `lifecycle/web/IncidentLifecycleControllerTest`, con `@WebMvcTest` y `@MockitoBean StatusChangeService`:
+- Ficheros:
+  - `lifecycle/web/StatusChangeRequest.java`: `record(@NotBlank @Size(max = 2000) String reason)`.
+  - `lifecycle/web/IncidentLifecycleController.java`: los 8 endpoints de la spec. `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`.
+- Test que lo demuestra: `lifecycle/web/IncidentLifecycleControllerTest`, con `@WebMvcTest` y `@MockitoBean StatusChangeService`:
   - Parametrizado por los 8 endpoints, los tres casos de la guía:
     - 2xx con el rol correcto: las 7 acciones devuelven 200 con `IncidentResponse`, y el historial, 200 con `CursorPage`.
     - 401: el servicio lanza `UnauthenticatedException` → 401 `UNAUTHENTICATED` en ProblemDetail.
@@ -136,26 +141,26 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - El servicio lanza 404 o 409 → el código y el `code` correctos en ProblemDetail.
   - El historial con `pageSize` 0 o 101 → 422 `VALIDATION_ERROR`, sin llamar al servicio. Por defecto pasa 20 y `null`.
   - `PUT` y `DELETE` sobre `/status-changes` → 405 (criterio 6: el historial no se edita).
-- **Ficheros:**
-  - `lifecycle/web/StatusChangeRequest.java`: `record(@NotBlank @Size(max = 2000) String reason)`.
-  - `lifecycle/web/IncidentLifecycleController.java`: los 8 endpoints de la spec. `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`.
-- **Verificar:** `./mvnw -Dtest=IncidentLifecycleControllerTest test`
+- Verificar: `./mvnw -Dtest=IncidentLifecycleControllerTest test`
 - [x] Hecho
 
 ### 5. Integración de punta a punta
-- **Test:** `lifecycle/StatusChangeIntegrationTest`, con `@SpringBootTest`, `@AutoConfigureMockMvc` y Testcontainers. Las incidencias se crean con `IncidentService` o `JdbcTemplate`.
+- Ficheros: solo los tests de este paso.
+- Test que lo demuestra: `lifecycle/StatusChangeIntegrationTest`, con `@SpringBootTest`, `@AutoConfigureMockMvc` y Testcontainers. Las incidencias se crean con `IncidentService` o `JdbcTemplate`.
   - **Usuario y rol:** `@MockitoBean CurrentUserService` con una función auxiliar del test, `asUser(id, Role)`, que configura `currentUserId()` y `currentUserRoles()`, y `requireAnyRole` con un `doAnswer` que se comporta como el real: `ForbiddenException` si ningún rol coincide. Sin esa función, el mock dejaría pasar cualquier rol y los 403 no probarían nada. `lifecycle` no puede generar tokens (`JwtTokenService` es interno de `identity`); el mecanismo real del JWT ya lo prueba `RequireRoleIntegrationTest` en `identity`.
   - Los 7 criterios de la spec, pasando por HTTP, el servicio y la base de datos.
   - El evento se publica en las transiciones reales y no en "solicitar información" (con `@RecordApplicationEvents`).
   - Si falla el guardado del `StatusChange`, el estado de la incidencia no cambia (decisión 9).
   - El `CITIZEN` no ve el historial de una incidencia ajena (404); el `ADMIN` lo ve y no puede hacer ninguna transición (403 `FORBIDDEN`), y el estado no cambia.
-- **Verificar:** `./mvnw -Dtest=StatusChangeIntegrationTest test`
+- Verificar: `./mvnw -Dtest=StatusChangeIntegrationTest test`
 - [x] Hecho
 
 ### 6. Deuda y CHANGELOG
-- **`docs/specs/lifecycle/deuda-tecnica.md`:** ver ese fichero: D-L1 y D-L2 cerradas, y D-L4 a D-L7 nuevas (#95).
-- **`CHANGELOG.md`, en `[Unreleased]` → `Added`:** las 7 acciones y el historial de cambios de estado (RF09, RF12), con el evento `IncidentStatusChanged` y la migración `status_changes`.
-- **Verificar:** `./mvnw -B verify`
+- Ficheros:
+  - `docs/specs/lifecycle/deuda-tecnica.md`: ver ese fichero: D-L1 y D-L2 cerradas, y D-L4 a D-L7 nuevas (#95).
+  - `CHANGELOG.md`, en `[Unreleased]` → `Added`: las 7 acciones y el historial de cambios de estado (RF09, RF12), con el evento `IncidentStatusChanged` y la migración `status_changes`.
+- Test que lo demuestra: ninguno (solo documentación).
+- Verificar: `./mvnw -B verify`
 - [x] Hecho
 
 ## Verificación final
@@ -166,31 +171,27 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En Windows, `m
   - Validar con motivo (200), rechazar sin motivo (422 `VALIDATION_ERROR`), validar como ciudadano (403 `FORBIDDEN`) y ver el historial como ciudadano dueño (200, una fila `REPORTED → VALIDATED` con el operador como actor). Sin token, 401. Hecho con curl contra el perfil `dev` y una base de datos PostgreSQL de prueba.
 - [x] Subagente `spec-verifier` con la ruta de la spec.
 - [x] Cada criterio de aceptación tiene su test:
-
-| # | Criterio | Tests |
-|---|---|---|
-| 1 | Validar desde `REPORTED` | `StatusChangeServiceTest`, `IncidentLifecycleControllerTest`, `StatusChangeIntegrationTest` |
-| 2 | Validar o rechazar sin motivo → 422, sin `StatusChange` | `IncidentLifecycleControllerTest`, `StatusChangeIntegrationTest` |
-| 3 | Rechazar desde `VALIDATED` con motivo | `StatusChangeServiceTest`, `StatusChangeIntegrationTest` |
-| 4 | `RESOLVED → IN_PROGRESS` → 409 | `StatusChangeServiceTest`, `StatusChangeIntegrationTest` |
-| 5 | Solicitar información sin cambiar el estado | `StatusChangeServiceTest`, `StatusChangeIntegrationTest` |
-| 6 | Historial del más reciente al más antiguo y sin editar | `StatusChangeRepositoryIntegrationTest`, `IncidentLifecycleControllerTest` (405), `StatusChangeIntegrationTest` |
-| 7 | Resolver sin nota → 422; con nota, queda en `reason` | `StatusChangeServiceTest`, `IncidentLifecycleControllerTest`, `StatusChangeIntegrationTest` |
-
+  - Criterio 1 (validar desde `REPORTED`) → `StatusChangeServiceTest.validate_fromReported_changesStatusSavesChangeAndPublishesEvent`, `IncidentLifecycleControllerTest.action_withValidRequest_returns200WithIncident`, `StatusChangeIntegrationTest.validate_fromReportedWithReason_changesStatusAndRecordsChange`
+  - Criterio 2 (validar o rechazar sin motivo → 422, sin `StatusChange`) → `IncidentLifecycleControllerTest.actionWithReason_withInvalidReason_returns422WithoutCallingService`, `StatusChangeIntegrationTest.validateOrReject_withoutReason_returns422AndRecordsNothing`
+  - Criterio 3 (rechazar desde `VALIDATED` con motivo) → `StatusChangeServiceTest.reject_fromValidatedWithReason_savesReasonAndPublishesEvent`, `StatusChangeIntegrationTest.reject_fromValidatedWithReason_changesStatusAndRecordsReason`
+  - Criterio 4 (`RESOLVED → IN_PROGRESS` → 409) → `StatusChangeServiceTest.transition_notAllowed_propagates409AndSavesAndPublishesNothing`, `StatusChangeIntegrationTest.start_fromResolved_returns409AndKeepsStatus`
+  - Criterio 5 (solicitar información sin cambiar el estado) → `StatusChangeServiceTest.requestInfo_inReported_savesSameStatusAndPublishesOnlyInformationRequested`, `StatusChangeIntegrationTest.requestInfo_inReported_recordsSameStatusWithoutChangingIt`
+  - Criterio 6 (historial del más reciente al más antiguo y sin editar) → `StatusChangeRepositoryIntegrationTest.findFirstPageAndAfter_withSeveralChanges_returnNewestFirst`, `IncidentLifecycleControllerTest.history_withPutOrDelete_returns405`, `StatusChangeIntegrationTest.history_afterSeveralChanges_returnsNewestFirstAcrossPages`
+  - Criterio 7 (resolver sin nota → 422; con nota, queda en `reason`) → `StatusChangeServiceTest.resolve_withNote_savesNoteAsReason`, `IncidentLifecycleControllerTest.actionWithReason_withInvalidReason_returns422WithoutCallingService`, `StatusChangeIntegrationTest.resolve_withoutNote_returns422AndWithNoteRecordsIt`
 - [x] `docs/api/openapi.json`: existe desde la #101 y se ha regenerado en esta PR con los 8 endpoints.
-- [x] `workspace.dsl` (no aplica): ya tiene el componente `lifecycle`, y el modelo no dibuja entidades.
+- [x] `workspace.dsl` y ADR (no aplica): `workspace.dsl` ya tiene el componente `lifecycle`, el modelo no dibuja entidades y ningún ADR cambia.
 - [x] La spec pasa a `estado: implementada`.
 
 ## ¿Qué haría fallar esto?
 
-- **Se repite la tabla de transiciones y se desincroniza con la de `incidents`:** `LifecycleAction` no tiene estado de origen, y el 409 lo prueba el criterio 4 contra el `changeStatus` real.
-- **Cambia el estado pero no queda auditado, o al revés:** todo va en una transacción (test de integración con fallo forzado).
-- **"Solicitar información" cambia el estado o publica el evento:** criterio 5 y `@RecordApplicationEvents`.
-- **Un ciudadano valida o ve historiales ajenos, o una acción se olvida de `requireAnyRole`:** tests de 403 y de 404, y `verify(...).requireAnyRole(...)` en el test del servicio.
-- **Una acción del sistema llama a `requireAnyRole` o a `currentUserId()` desde una tarea programada:** daría siempre 401. Lo probará el test de la spec 006.
-- **`lifecycle` usa clases internas de `incidents` o de `identity`:** `ModularityTests`.
-- **La migración no pasa `validate`:** `BackendApplicationTest` en el paso 1.
-- **#65, #66 o #89 no se han fusionado:** el paso 0 lo comprueba antes de empezar.
+- Riesgo 1: se repite la tabla de transiciones y se desincroniza con la de `incidents` (`LifecycleAction` no tiene estado de origen) → se detecta con el criterio 4, que prueba el 409 contra el `changeStatus` real.
+- Riesgo 2: cambia el estado pero no queda auditado, o al revés (todo va en una transacción) → se detecta con el test de integración con fallo forzado.
+- Riesgo 3: "solicitar información" cambia el estado o publica el evento → se detecta con el criterio 5 y `@RecordApplicationEvents`.
+- Riesgo 4: un ciudadano valida o ve historiales ajenos, o una acción se olvida de `requireAnyRole` → se detecta con los tests de 403 y de 404, y con `verify(...).requireAnyRole(...)` en el test del servicio.
+- Riesgo 5: una acción del sistema llama a `requireAnyRole` o a `currentUserId()` desde una tarea programada, y daría siempre 401 → se detecta con el test de la spec 006.
+- Riesgo 6: `lifecycle` usa clases internas de `incidents` o de `identity` → se detecta con `ModularityTests`.
+- Riesgo 7: la migración no pasa `validate` → se detecta con `BackendApplicationTest` en el paso 1.
+- Riesgo 8: #65, #66 o #89 no se han fusionado → se detecta en el paso 0, antes de empezar.
 
 ## Riesgos y notas
 

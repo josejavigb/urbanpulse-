@@ -1,4 +1,4 @@
-# Plan · frontend/002 · Panel de acciones del personal y reabrir
+# Plan · 002 · Panel de acciones del personal y reabrir
 
 Spec: [spec.md](spec.md) · Issue: #129 (`Closes #129`) · Rama: `feature/frontend-staff-actions`
 
@@ -17,6 +17,8 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 
 ### 0. Línea base
 
+- Ficheros: ninguno.
+- Test que lo demuestra: ninguno (línea base).
 - Comprobar que el frontend pasa lo que ejecuta el CI.
 - Verificar: `npm ci && npm run lint && npm run build && npm test`.
 - [x] Hecho: lint y build en verde; 19 ficheros y 106 tests. En esta máquina, en paralelo, algunos tests de la base que montan la aplicación entera agotan los 5 s; en serie (`--no-file-parallelism`) pasan todos, y el CI de develop está en verde con el mismo commit.
@@ -95,6 +97,7 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
   - `CHANGELOG.md`: `[Unreleased]`, `Added`.
   - `frontend/README.md`: en "Estructura de `src/`", `features/lifecycle/` y `renderWithSession`.
   - Esta spec pasa a `implementada` y este plan queda con los pasos marcados.
+- Test que lo demuestra: ninguno (solo documentación).
 - Verificar: `npm run lint && npm run build && npm test`; `docs/api/openapi.json` sin cambios (`git diff --quiet origin/develop -- docs/api/openapi.json`).
 - [x] Hecho
 
@@ -104,24 +107,22 @@ Ficheros nuevos en `frontend/src/features/lifecycle/` (el módulo de P3 en el cl
 - [x] `docs/api/openapi.json` sin cambios.
 - [x] Subagente `spec-verifier` con la ruta de la spec: listo. Se corrigieron sus puntos menores: "Cancelar" mientras cargan los departamentos, tests del 422 en `departmentId` y `priority`, y exports sin uso. `/code-review` del diff: se corrigieron la región `aria-live` siempre presente, los `errors[]` sin campo en el aviso, que la acción elegida se cierre al cambiar el estado, el motivo obligatorio en la firma de `runAction` y los títulos en un solo sitio.
 - [x] Cada criterio de aceptación tiene su test:
-
-| # | Criterio | Tests |
-|---|---|---|
-| 1 | Solo las acciones válidas para estado y rol | `availableActions.test.ts`, `StaffActionPanel.test.tsx` |
-| 2 | Motivo con contador, no envía vacío; departamento y prioridad obligatorios; "Empezar" y "Cerrar" con confirmación | `ReopenAction.test.tsx`, `StaffActionPanel.test.tsx` |
-| 3 | Éxito: `onChanged` y confirmación `aria-live` | `ReopenAction.test.tsx`, `StaffActionPanel.test.tsx` |
-| 4 | Errores por `code` (409, 403, 404, 422, desconocido) | `lifecycleApi.test.ts`, `ReopenAction.test.tsx`, `StaffActionPanel.test.tsx` |
-| 5 | 48 px, 360 px, estados con texto | Componentes de `ui/` (`Button`, `TextField` y `.up-field__control`, que también usa `SelectField`, miden 48 px con `--up-tap`) y `lifecycle.css` en una columna; rol y prioridad con texto en `StaffActionPanel.test.tsx`. La revisión manual a 360 px queda para cuando P5 monte el panel en el detalle |
-| 6 | Tests con MSW de matriz, motivo, éxito y errores | Los cuatro ficheros de test |
-| 7 | `ReopenAction` independiente | `ReopenAction.test.tsx` |
+  - Criterio 1 (solo las acciones válidas para estado y rol) → `availableActions.test.ts` › "OPERATOR en %s", "TECHNICIAN en %s" y "%s no tiene ninguna acción en ningún estado"; `StaffActionPanel.test.tsx` › "%s en %s" y "%s no ve el panel"
+  - Criterio 2 (motivo con contador, no envía vacío; departamento y prioridad obligatorios; "Empezar" y "Cerrar" con confirmación) → `ReopenAction.test.tsx` › "con el motivo vacío no envía y pide el motivo" y "el motivo lleva contador y se limita a 2000 caracteres"; `StaffActionPanel.test.tsx` › "%s en %s: \"%s\" no envía sin motivo y con motivo llama a :%s", "lista los departamentos, exige uno y manda departmentId y reason", "muestra la actual con texto, exige una y manda priority y reason" y "%s en %s: \"%s\" no llama a la API sin confirmar; al confirmar llama a :%s sin cuerpo"
+  - Criterio 3 (éxito: `onChanged` y confirmación `aria-live`) → `ReopenAction.test.tsx` › "al reabrir bien manda el motivo con el token, llama a onChanged y lo confirma en una región aria-live"; `StaffActionPanel.test.tsx` › "al validar bien lo confirma en una región aria-live"
+  - Criterio 4 (errores por `code`: 409, 403, 404, 422 y desconocido) → `lifecycleApi.test.ts` › "un ProblemDetail llega como ApiError con su code"; `ReopenAction.test.tsx` › "un %i %s muestra su texto por el code, sin llamar a onChanged" y "un 422 pone el error del motivo debajo del campo"; `StaffActionPanel.test.tsx` › ":%s con %i %s muestra su texto por el code" y "un 422 pone el error del motivo debajo de su campo"
+  - Criterio 5 (48 px, 360 px, estados con texto) → componentes de `ui/` (`Button`, `TextField` y `.up-field__control`, que también usa `SelectField`, miden 48 px con `--up-tap`) y `lifecycle.css` en una columna; rol y prioridad con texto en `StaffActionPanel.test.tsx` › "muestra el rol con texto y la línea de ayuda" y "sin prioridad lo dice con texto". La revisión manual a 360 px queda para cuando P5 monte el panel en el detalle
+  - Criterio 6 (tests con MSW de matriz, motivo, éxito y errores) → los cuatro ficheros de test anteriores
+  - Criterio 7 (`ReopenAction` independiente) → `ReopenAction.test.tsx`, todo el bloque "ReopenAction (spec frontend/002, criterio 7)"
+- [x] `workspace.dsl` y ADR: sin cambios de estructura; no aplica.
 
 ## ¿Qué haría fallar esto?
 
-- **Una acción que el backend rechaza aparece en el panel:** la tabla de `availableActions` está copiada del backend y la prueba entera `availableActions.test.ts`.
-- **Un texto de error sale del `message` del servidor:** todos pasan por `messageFor(code, lifecycleMessages)`.
-- **Se envía un motivo vacío:** `ReasonForm` lo valida antes de enviar (criterio 2).
-- **Un toque por error empieza o cierra una incidencia:** "Empezar" y "Cerrar" piden confirmación (decisión 5).
-- **Un color escrito a mano:** `lifecycle.css` solo usa `--up-*`.
+- Riesgo 1: una acción que el backend rechaza aparece en el panel (la tabla de `availableActions` está copiada del backend) → se detecta con `availableActions.test.ts`, que la prueba entera.
+- Riesgo 2: un texto de error sale del `message` del servidor → se detecta porque todos pasan por `messageFor(code, lifecycleMessages)` y los tests comprueban el texto por `code`.
+- Riesgo 3: se envía un motivo vacío (`ReasonForm` lo valida antes de enviar) → se detecta con el criterio 2.
+- Riesgo 4: un toque por error empieza o cierra una incidencia ("Empezar" y "Cerrar" piden confirmación, decisión 5) → se detecta con el test de confirmación de `StaffActionPanel.test.tsx`.
+- Riesgo 5: un color escrito a mano → se detecta revisando `lifecycle.css`, que solo usa `--up-*`.
 
 ## Riesgos y notas
 

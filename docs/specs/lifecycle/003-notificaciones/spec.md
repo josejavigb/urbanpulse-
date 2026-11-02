@@ -68,14 +68,14 @@ record NotificationResponse(Long id, Long incidentId, String message, boolean re
 
 - Publica:
   - `lifecycle.InformationRequested(Long incidentId, Long actorId, String reason, Instant occurredAt)`, desde la acción de solicitar información de la spec 001.
-- Consume, con `@ApplicationModuleListener` (asíncrono y después del commit):
+- Consume: con `@ApplicationModuleListener` (asíncrono y después del commit):
   - `lifecycle.IncidentStatusChanged` (spec 001).
   - `lifecycle.InformationRequested`.
   - `incidents.CommentAdded(Long incidentId, Long commentId, Long authorId, Instant createdAt)`, nuevo en `incidents`.
 
 ## Datos (ADR-0005)
 
-Tabla nueva `notifications`: `id`, `recipient_id` e `incident_id` (sin FK: entre módulos se referencia por id, ADR-0003), `message` (el texto ya redactado, hasta 2400 caracteres: el título, de hasta 200, el motivo, de hasta 2000, y el texto de la plantilla), `read` (boolean, `false` por defecto), `event_key` (hasta 120 caracteres; identifica el evento de origen, ver la decisión 6) y `created_at`. Restricción `unique (event_key, recipient_id)` para que un evento repetido no duplique la notificación (decisión 6). Índice `(recipient_id, created_at desc, id desc)` para el listado.
+Tabla nueva `notifications`, en la migración `V202610291000__lifecycle_create_notifications.sql`: `id`, `recipient_id` e `incident_id` (sin FK: entre módulos se referencia por id, ADR-0003), `message` (el texto ya redactado, hasta 2400 caracteres: el título, de hasta 200, el motivo, de hasta 2000, y el texto de la plantilla), `read` (boolean, `false` por defecto), `event_key` (hasta 120 caracteres; identifica el evento de origen, ver la decisión 6) y `created_at`. Restricción `unique (event_key, recipient_id)` para que un evento repetido no duplique la notificación (decisión 6). Índice `(recipient_id, created_at desc, id desc)` para el listado.
 
 ## Impacto en otros módulos
 
