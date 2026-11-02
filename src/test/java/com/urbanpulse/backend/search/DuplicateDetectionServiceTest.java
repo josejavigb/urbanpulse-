@@ -6,6 +6,7 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.search.model.DuplicateCandidate;
 import com.urbanpulse.backend.search.repository.DuplicateCandidateRepository;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -112,5 +113,23 @@ class DuplicateDetectionServiceTest {
         // then
         verify(repository, never()).save(any());
         verify(repository, never()).existsByOriginalIncidentIdAndDuplicateIncidentId(anyLong(), anyLong());
+    }
+
+    @Test
+    @Tag("regression")
+    void processIncidentCreated_candidateCreatedAfterEvent_doesNotCreateReversePair() {
+        // given: la incidencia devuelta se creó después del evento que se está procesando
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW);
+        IncidentProximityCandidate newerIncident = new IncidentProximityCandidate(
+                43L, 36.71987, -4.4214, NOW.plusSeconds(1), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(newerIncident));
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then
+        verify(repository, never()).existsByOriginalIncidentIdAndDuplicateIncidentId(43L, 42L);
+        verify(repository, never()).save(any());
     }
 }

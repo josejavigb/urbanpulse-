@@ -19,14 +19,14 @@ Spec: [spec.md](spec.md)
 
 ### 3. Cerrar tests del detector y del listener
 - **Ficheros:** `DuplicateDetectionService.java`, `IncidentCreatedDuplicateListener.java`, `DuplicateDetectionServiceTest.java`, nuevo `IncidentCreatedListenerFailureIntegrationTest.java`, `DuplicateDetectionIntegrationTest.java`, `UrbanContextRestartIntegrationTest.java`.
-- **Trabajo:** comprobar ventana y radio solicitados, fórmula del score, evento repetido, delegación del listener y que un fallo asíncrono no revierte el alta de la incidencia. Usar Testcontainers/Awaitility, sin `Thread.sleep`.
+- **Trabajo:** comprobar ventana y radio solicitados, fórmula del score, que solo se consideran incidencias anteriores, evento repetido, delegación del listener y que un fallo asíncrono no revierte el alta. Usar Testcontainers/Awaitility, sin `Thread.sleep`.
 - **Justificación de tests (P5):** Se actualiza `UrbanContextRestartIntegrationTest` para garantizar que los listeners asíncronos y beans de detección de duplicados levantan y se reconectan correctamente tras un reinicio del contexto de Spring.
 - **Verificar:** `.\mvnw.cmd "-Dtest=DuplicateDetectionServiceTest,IncidentCreatedDuplicateListenerTest,DuplicateDetectionIntegrationTest,IncidentCreatedListenerFailureIntegrationTest" test`
 - [x] Hecho
 
 ### 4. Consultar candidatos por incidencia
-- **Ficheros:** `DuplicateCandidateRepository.java`, `DuplicateSearchService.java`, nuevo controlador en `search/web/`, `DuplicateCandidateTest.java` y tests de servicio y web.
-- **Trabajo:** implementar `GET /api/v1/search/duplicate-candidates/{incidentId}` con cursor, orden descendente por `similarityScore` e ID, filtro por `duplicateIncidentId`, rol `OPERATOR`, página vacía y `404 INCIDENT_NOT_FOUND`; mantener separado el listado por `originalIncidentId` de search/005.
+- **Ficheros:** `DuplicateCandidateRepository.java`, `DuplicateSearchService.java`, `IncidentDuplicateController.java`, `DuplicateCandidateTest.java` y tests de servicio y web.
+- **Trabajo:** implementar `GET /api/v1/search/duplicate-candidates/{incidentId}` con cursor, orden descendente por `similarityScore` e ID, filtro por `duplicateIncidentId`, rol `OPERATOR`, página vacía y `404 INCIDENT_NOT_FOUND`; mantener separados los endpoints manuales de search/005 y no duplicarlos en otra ruta.
 - **Verificar:** `.\mvnw.cmd "-Dtest=DuplicateCandidateTest,DuplicateSearchServiceTest,IncidentDuplicateControllerTest" test`
 - [x] Hecho
 

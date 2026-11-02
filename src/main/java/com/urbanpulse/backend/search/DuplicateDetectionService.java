@@ -57,6 +57,9 @@ public class DuplicateDetectionService {
 
         int created = 0;
         for (IncidentProximityCandidate candidate : candidates) {
+            if (!candidate.createdAt().isBefore(event.createdAt())) {
+                continue;
+            }
             // Idempotencia: el par (original, duplicado) solo se crea una vez (spec 006).
             if (repository.existsByOriginalIncidentIdAndDuplicateIncidentId(
                     candidate.id(), event.incidentId())) {

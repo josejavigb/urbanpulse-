@@ -15,21 +15,6 @@ public interface DuplicateCandidateRepository extends JpaRepository<DuplicateCan
     boolean existsByOriginalIncidentIdAndDuplicateIncidentId(
             Long originalIncidentId, Long duplicateIncidentId);
 
-    List<DuplicateCandidate> findByStatusOrderBySimilarityScoreDescIdDesc(
-            CandidateStatus status, Limit limit);
-
-    @Query("""
-            select d from DuplicateCandidate d
-            where d.status = :status
-              and (d.similarityScore < :score
-                   or (d.similarityScore = :score and d.id < :id))
-            order by d.similarityScore desc, d.id desc""")
-    List<DuplicateCandidate> findByStatusAfterCursor(
-            @Param("status") CandidateStatus status,
-            @Param("score") double score,
-            @Param("id") UUID id,
-            Limit limit);
-
     List<DuplicateCandidate> findByDuplicateIncidentIdAndStatusOrderBySimilarityScoreDescIdDesc(
             Long duplicateIncidentId, CandidateStatus status, Limit limit);
 

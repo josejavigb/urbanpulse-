@@ -18,11 +18,6 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Added
 
 - Detección automática de candidatos a incidencias duplicadas (RF16, spec `search/006`): tras crear una incidencia, un listener asíncrono busca incidencias abiertas a menos de 100 m y creadas en los últimos 30 días; crea candidatos `PENDING` idempotentes con score de proximidad. `GET /api/v1/search/duplicate-candidates/{incidentId}` permite al operador consultar los candidatos paginados de esa incidencia.
-- Documentación del repositorio para la primera entrega (issue #132):
-  - `README.md` reescrito: qué es UrbanPulse, sus características por RF y sus tecnologías, con el uso de cada una;
-  - `CONTRIBUTING.md`, con las normas del equipo para personas;
-  - `docs/architecture.md`, el resumen de la arquitectura con diagramas;
-  - `docs/development.md`, con el entorno local, los tests y los problemas frecuentes.
 - Documentación de `lifecycle` al día y ADR-0014 (issue #139): el ADR-0014 (propuesto) recoge la dependencia de `search` con `lifecycle` para el filtro por departamento de RF07, con su relación en `workspace.dsl` y su referencia en `AGENTS.md`. La tabla de deuda de `lifecycle` gana D-L17 (el cierre "después de verificación" es el cierre manual o por plazo, sin confirmación del ciudadano) y D-L18 (el rechazo por duplicado no se vincula con `search`), y las dos tablas de deuda usan la columna "Origen (spec)". Las specs `lifecycle/001` a `006`, `frontend/002` y `frontend/003` se ajustan al código: deudas de otros módulos ya cerradas, códigos de error y eventos que faltaban, y criterios y decisiones del plan que no estaban en la spec. Recupera tres entradas de este registro que se perdieron en un merge.
 - Detalle de incidencia de P5 (spec `frontend/004`, RF05, RF06, RF13, RF24): datos, historial y comentarios paginados, fotos/vídeos autenticados, contribuciones según permisos y contexto urbano integrado con la sesión común; montaje del panel de P3 y reapertura con confirmaciones conservadas al recargar.
 

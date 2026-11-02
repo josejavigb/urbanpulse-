@@ -46,6 +46,7 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
    - Radio máximo: **100 metros**.
    - Ventana temporal: **30 días**.
    - Estados comparables: incidencias no resueltas ni rechazadas.
+   - La incidencia candidata debe haberse creado estrictamente antes que la incidencia del evento; así el par siempre va de la incidencia más antigua a la más nueva.
 4. **Cálculo de `similarityScore`:**
    - La puntuación refleja la cercanía:
      $$\text{score} = \max(0.5, 1.0 - (\text{distanciaMetros} / 100.0) \times 0.5)$$
@@ -60,6 +61,7 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
 4. **Dado** un evento `IncidentCreated` que se procesa por segunda vez, **cuando** el candidato ya existía, **entonces** no se duplica la fila en `duplicate_candidates`.
 5. **Dado** que se produce un error durante la detección de duplicados, **cuando** el listener falla, **entonces** la incidencia original permanece creada y registrada correctamente.
 6. **Dado** una incidencia existente con candidatos y otra incidencia que solo aparece como `originalIncidentId`, **cuando** el operador consulta `/api/v1/search/duplicate-candidates/{incidentId}`, **entonces** recibe solo los candidatos cuyo `duplicateIncidentId` coincide, paginados y ordenados; si no hay candidatos, recibe una página vacía.
+7. **Dado** un evento cuya incidencia tiene una hora de creación y un candidato cercano creado a la misma hora o después, **cuando** se procesa el evento, **entonces** no se crea el par inverso y solo se consideran candidatas las incidencias creadas antes del evento.
 
 ## Impacto en otros módulos
 
