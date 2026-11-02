@@ -107,6 +107,7 @@ stateDiagram-v2
     REPORTED --> REPORTED: pedir información
     VALIDATED --> ASSIGNED: asignar a un departamento
     VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> ASSIGNED: reasignar a otro departamento
     ASSIGNED --> IN_PROGRESS: el técnico empieza
     IN_PROGRESS --> RESOLVED: el técnico resuelve
     RESOLVED --> CLOSED: cerrar, o pasa el plazo

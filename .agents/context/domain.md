@@ -21,10 +21,22 @@ Fuente: enunciado del proyecto y propuesta de reparto v12. **La lista oficial de
 
 ## Ciclo de vida de `Incident` (RF12)
 
-```
-REPORTED ──▶ VALIDATED ──▶ ASSIGNED ──▶ IN_PROGRESS ──▶ RESOLVED ──▶ CLOSED
-   │                                                       │
-   └──▶ REJECTED                                           └──▶ REOPENED
+```mermaid
+stateDiagram-v2
+    [*] --> REPORTED: el ciudadano la crea
+    REPORTED --> VALIDATED: validar
+    REPORTED --> REJECTED: rechazar
+    REPORTED --> REPORTED: pedir información
+    VALIDATED --> ASSIGNED: asignar a un departamento
+    VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> ASSIGNED: reasignar a otro departamento
+    ASSIGNED --> IN_PROGRESS: el técnico empieza
+    IN_PROGRESS --> RESOLVED: el técnico resuelve
+    RESOLVED --> CLOSED: cerrar, o pasa el plazo
+    RESOLVED --> REOPENED: reabrir
+    REOPENED --> ASSIGNED: reasignar
+    REJECTED --> [*]
+    CLOSED --> [*]
 ```
 
 Transiciones que define el enunciado: REPORTED→VALIDATED, REPORTED→REJECTED, VALIDATED→ASSIGNED, ASSIGNED→IN_PROGRESS, IN_PROGRESS→RESOLVED, RESOLVED→CLOSED, RESOLVED→REOPENED.
@@ -35,6 +47,7 @@ Transiciones que define el enunciado: REPORTED→VALIDATED, REPORTED→REJECTED,
 2. "Solicitar información" no es un estado: es un `StatusChange` de `REPORTED` a `REPORTED`, con motivo.
 3. Se puede rechazar tras VALIDATED (VALIDATED→REJECTED), como dice `docs/rf.md`.
 4. El cierre por plazo va en su propia spec (`lifecycle/006`). El operador también cierra a mano (`:close`).
+5. ASSIGNED→ASSIGNED: reasignar a otro departamento no es un estado nuevo, es un `StatusChange` de `ASSIGNED` a `ASSIGNED` con motivo. Una incidencia en `IN_PROGRESS` no se reasigna (deuda D-L7).
 
 Toda transición no listada devuelve **409** con `code: INVALID_STATUS_TRANSITION`.
 
