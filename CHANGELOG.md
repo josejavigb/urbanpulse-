@@ -104,7 +104,6 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
-- Merge de `search`: gestión manual y detección automática comparten el modelo UUID de search/005; la consulta automática tiene ruta propia, el OpenAPI queda sin marcadores de conflicto y una restricción única garantiza la idempotencia del par de incidencias.
 - `:request-info` lee la incidencia con bloqueo de fila (`IncidentService.findByIdForUpdate`), así que ya no puede coincidir con un `:validate` simultáneo (deuda D-L9). Puede responder `409` `INCIDENT_LOCKED`, igual que `:assign` y `:resolve`.
 - P5: los conflictos simultáneos al seleccionar un activo se traducen a 409 `URBAN_CONTEXT_CONFLICT`; pruebas de eventos duplicados concurrentes sin duplicar fotografías ni observaciones.
 
