@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.search.model;
+package com.urbanpulse.backend.search.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

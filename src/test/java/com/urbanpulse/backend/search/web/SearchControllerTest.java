@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.search.controller;
+package com.urbanpulse.backend.search.web;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -14,9 +14,9 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.search.DuplicateCandidateResponse;
 import com.urbanpulse.backend.search.DuplicateSearchService;
-import com.urbanpulse.backend.search.model.CandidateAlreadyDecidedException;
-import com.urbanpulse.backend.search.model.CandidateNotFoundException;
-import com.urbanpulse.backend.search.model.CandidateStatus;
+import com.urbanpulse.backend.search.domain.CandidateAlreadyDecidedException;
+import com.urbanpulse.backend.search.domain.CandidateNotFoundException;
+import com.urbanpulse.backend.search.domain.CandidateStatus;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Tag;

@@ -5,7 +5,7 @@ import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.search.DuplicateCandidateResponse;
 import com.urbanpulse.backend.search.DuplicateSearchService;
-import com.urbanpulse.backend.search.model.CandidateStatus;
+import com.urbanpulse.backend.search.domain.CandidateStatus;
 import com.urbanpulse.backend.shared.CursorPage;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

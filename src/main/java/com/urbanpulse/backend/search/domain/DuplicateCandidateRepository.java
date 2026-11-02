@@ -1,7 +1,5 @@
-package com.urbanpulse.backend.search.repository;
+package com.urbanpulse.backend.search.domain;
 
-import com.urbanpulse.backend.search.model.DuplicateCandidate;
-import com.urbanpulse.backend.search.model.CandidateStatus;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.domain.Limit;

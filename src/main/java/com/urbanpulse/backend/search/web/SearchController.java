@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.search.controller;
+package com.urbanpulse.backend.search.web;
 
 import com.urbanpulse.backend.search.DuplicateCandidateResponse;
 import com.urbanpulse.backend.search.DuplicateSearchService;

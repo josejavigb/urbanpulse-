@@ -1,6 +1,6 @@
 package com.urbanpulse.backend.search;
 
-import com.urbanpulse.backend.search.model.CandidateStatus;
+import com.urbanpulse.backend.search.domain.CandidateStatus;
 
 import java.time.Instant;
 import java.util.UUID;

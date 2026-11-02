@@ -1,75 +1,75 @@
 package com.urbanpulse.backend.search.domain;
 
-import com.urbanpulse.backend.TestcontainersConfiguration;
-import com.urbanpulse.backend.search.model.CandidateStatus;
-import com.urbanpulse.backend.search.model.DuplicateCandidate;
-import com.urbanpulse.backend.search.repository.DuplicateCandidateRepository;
-import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.context.annotation.Import;
-import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.data.domain.Limit;
-
-import java.util.List;
-import java.util.concurrent.atomic.AtomicLong;
-
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest
-@Import(TestcontainersConfiguration.class)
+import org.junit.jupiter.api.Test;
+
 class DuplicateCandidateTest {
 
-    private static final AtomicLong NEXT_INCIDENT = new AtomicLong(100_000);
-
-    @Autowired
-    private DuplicateCandidateRepository repository;
-
     @Test
-    void save_newCandidate_startsPendingAndCanBeFoundByPair() {
-        long originalId = NEXT_INCIDENT.incrementAndGet();
-        long duplicateId = NEXT_INCIDENT.incrementAndGet();
+    void create_withValidData_startsPending() {
+        // given / when
+        DuplicateCandidate candidate = new DuplicateCandidate(11L, 12L, 0.85);
 
-        DuplicateCandidate saved = repository.saveAndFlush(new DuplicateCandidate(originalId, duplicateId, 0.9));
-
-        assertThat(saved.getStatus()).isEqualTo(CandidateStatus.PENDING);
-        assertThat(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(originalId, duplicateId)).isTrue();
-        assertThat(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(duplicateId, originalId)).isFalse();
+        // then
+        assertThat(candidate.getOriginalIncidentId()).isEqualTo(11L);
+        assertThat(candidate.getDuplicateIncidentId()).isEqualTo(12L);
+        assertThat(candidate.getSimilarityScore()).isEqualTo(0.85);
+        assertThat(candidate.getStatus()).isEqualTo(CandidateStatus.PENDING);
+        assertThat(candidate.getCreatedAt()).isNotNull();
     }
 
     @Test
-    void save_samePairTwice_isRejectedByUniqueConstraint() {
-        long originalId = NEXT_INCIDENT.incrementAndGet();
-        long duplicateId = NEXT_INCIDENT.incrementAndGet();
-        repository.saveAndFlush(new DuplicateCandidate(originalId, duplicateId, 0.9));
+    void confirm_pendingCandidate_setsStatusAndReason() {
+        // given
+        DuplicateCandidate candidate = new DuplicateCandidate(11L, 12L, 0.85);
 
-        assertThatThrownBy(() -> repository.saveAndFlush(new DuplicateCandidate(originalId, duplicateId, 0.8)))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        // when
+        candidate.decide(CandidateStatus.CONFIRMED, "Misma incidencia");
+
+        // then
+        assertThat(candidate.getStatus()).isEqualTo(CandidateStatus.CONFIRMED);
+        assertThat(candidate.getDecisionReason()).isEqualTo("Misma incidencia");
     }
 
     @Test
-    void findForIncident_filtersPendingCandidatesAndPaginatesByScoreAndId() {
-        long incidentId = NEXT_INCIDENT.incrementAndGet();
-        DuplicateCandidate low = new DuplicateCandidate(NEXT_INCIDENT.incrementAndGet(), incidentId, 0.7);
-        DuplicateCandidate middle = new DuplicateCandidate(NEXT_INCIDENT.incrementAndGet(), incidentId, 0.8);
-        DuplicateCandidate high = new DuplicateCandidate(NEXT_INCIDENT.incrementAndGet(), incidentId, 0.9);
-        DuplicateCandidate otherIncident = new DuplicateCandidate(
-                NEXT_INCIDENT.incrementAndGet(), NEXT_INCIDENT.incrementAndGet(), 1.0);
-        DuplicateCandidate reviewed = new DuplicateCandidate(
-                NEXT_INCIDENT.incrementAndGet(), incidentId, 0.95);
-        reviewed.decide(CandidateStatus.CONFIRMED, null);
-        repository.saveAllAndFlush(List.of(low, middle, high, otherIncident, reviewed));
+    void reject_pendingCandidate_setsStatusAndReason() {
+        // given
+        DuplicateCandidate candidate = new DuplicateCandidate(11L, 12L, 0.85);
 
-        List<DuplicateCandidate> firstPage = repository
-                .findByDuplicateIncidentIdAndStatusOrderBySimilarityScoreDescIdDesc(
-                        incidentId, CandidateStatus.PENDING, Limit.of(2));
-        DuplicateCandidate last = firstPage.get(1);
-        List<DuplicateCandidate> nextPage = repository.findByDuplicateIncidentIdAndStatusAfterCursor(
-                incidentId, CandidateStatus.PENDING, last.getSimilarityScore(), last.getId(), Limit.of(2));
+        // when
+        candidate.decide(CandidateStatus.REJECTED, null);
 
-        assertThat(firstPage).extracting(DuplicateCandidate::getId)
-                .containsExactly(high.getId(), middle.getId());
-        assertThat(nextPage).extracting(DuplicateCandidate::getId).containsExactly(low.getId());
+        // then
+        assertThat(candidate.getStatus()).isEqualTo(CandidateStatus.REJECTED);
+        assertThat(candidate.getDecisionReason()).isNull();
+    }
+
+    @Test
+    void decide_alreadyDecidedCandidate_throwsConflictException() {
+        // given
+        DuplicateCandidate candidate = new DuplicateCandidate(11L, 12L, 0.85);
+        candidate.decide(CandidateStatus.CONFIRMED, null);
+
+        // when / then
+        assertThatThrownBy(() -> candidate.decide(CandidateStatus.REJECTED, null))
+                .isInstanceOf(CandidateAlreadyDecidedException.class);
+    }
+
+    @Test
+    void decide_withPendingStatus_throwsIllegalArgumentException() {
+        // given
+        DuplicateCandidate candidate = new DuplicateCandidate(11L, 12L, 0.85);
+
+        // when / then
+        assertThatIllegalArgumentException().isThrownBy(() -> candidate.decide(CandidateStatus.PENDING, null));
+    }
+
+    @Test
+    void create_withScoreOutsideRange_throwsIllegalArgumentException() {
+        // when / then
+        assertThatIllegalArgumentException().isThrownBy(() -> new DuplicateCandidate(11L, 12L, 1.01));
     }
 }

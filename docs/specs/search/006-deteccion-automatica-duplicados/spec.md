@@ -36,22 +36,23 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
 ## Decisiones de diseño
 
 1. **Consumo asíncrono tras el commit (ADR-0004):** `search` escucha `IncidentCreated` con `@ApplicationModuleListener`. Si la búsqueda de duplicados tarda o falla, la creación de la incidencia ya ha respondido `201 Created` al ciudadano (RF26).
-2. **Método en `incidents` (P2):** Para respetar las fronteras modulares (ADR-0003), `search` no accede a la tabla `incidents`. Se añade a `IncidentService`:
+2. **Estructura del módulo (ADR-0003):** `DuplicateCandidate`, su enum, repositorio y excepciones viven en `search.domain`; los controladores y DTO HTTP, en `search.web`; las fachadas públicas y DTO compartidos, en el paquete raíz.
+3. **Método en `incidents` (P2):** Para respetar las fronteras modulares (ADR-0003), `search` no accede a la tabla `incidents`. Se añade a `IncidentService`:
    ```java
    public List<IncidentProximityCandidate> findOpenWithinDistance(
        double latitude, double longitude, double radiusMeters, Instant since, Long excludeIncidentId);
    ```
    Filtra incidencias en estado activo (`REPORTED`, `VALIDATED`, `ASSIGNED`, `IN_PROGRESS`, `REOPENED`), creadas en los últimos 30 días y dentro del radio usando `GeoDistance.distanceMeters` (`shared.geo`).
-3. **Criterio de proximidad y tiempo (v1 para la beta):**
+4. **Criterio de proximidad y tiempo (v1 para la beta):**
    - Radio máximo: **100 metros**.
    - Ventana temporal: **30 días**.
    - Estados comparables: incidencias no resueltas ni rechazadas.
    - La incidencia candidata debe haberse creado estrictamente antes que la incidencia del evento; así el par siempre va de la incidencia más antigua a la más nueva.
-4. **Cálculo de `similarityScore`:**
+5. **Cálculo de `similarityScore`:**
    - La puntuación refleja la cercanía:
      $$\text{score} = \max(0.5, 1.0 - (\text{distanciaMetros} / 100.0) \times 0.5)$$
      Si la distancia es 0 m, score = 1.0. Si la distancia es 100 m, score = 0.5.
-5. **Idempotencia:** Si el evento `IncidentCreated` se reenvía (reentrega por fallo de red o rearranque del registro JDBC), no se crea un duplicado del candidato si el par `(originalIncidentId, duplicateIncidentId)` ya existe en `duplicate_candidates`; la base de datos impone unicidad para el par.
+6. **Idempotencia:** Si el evento `IncidentCreated` se reenvía (reentrega por fallo de red o rearranque del registro JDBC), no se crea un duplicado del candidato si el par `(originalIncidentId, duplicateIncidentId)` ya existe en `duplicate_candidates`; la base de datos impone unicidad para el par.
 
 ## Criterios de aceptación (Dado / Cuando / Entonces)
 
