@@ -1,0 +1,17 @@
+.up-new { display: grid; gap: 16px; min-width: 0; }
+.up-new__location { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
+.up-new__location legend { padding: 0; font-weight: 600; }
+.up-new__map { height: 220px; isolation: isolate; border-radius: var(--up-radius); }
+.up-new__origin { margin: 0; font-size: 14px; color: var(--up-muted); }
+.up-new__coordinates { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.up-new__files { display: grid; gap: 8px; min-width: 0; }
+.up-new__file-input { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.up-new__file-button { display: flex; align-items: center; justify-content: center; min-height: var(--up-tap); padding: 0 16px; border: 1px dashed var(--up-field-border); border-radius: var(--up-radius); font-weight: 600; color: var(--up-primary); cursor: pointer; }
+.up-new__file-input:focus-visible + .up-new__file-button { outline: 3px solid var(--up-primary); outline-offset: 2px; }
+.up-new__rejected { color: var(--up-danger); font-size: 14px; }
+.up-new__rejected p { margin: 0; font-weight: 600; }
+.up-new__rejected ul { margin: 0; padding-left: 20px; }
+.up-new__file-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.up-new__file-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 0; }
+.up-new__file-list span { min-width: 0; overflow-wrap: anywhere; }
+.up-new__group { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 16px; }
