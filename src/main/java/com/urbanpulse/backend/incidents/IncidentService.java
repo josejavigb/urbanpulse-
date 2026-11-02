@@ -8,6 +8,9 @@ import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
+import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
+import com.urbanpulse.backend.shared.geo.GeoDistance;
+import com.urbanpulse.backend.shared.geo.GeoPoint;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.LockTimeoutException;
@@ -176,6 +179,30 @@ public class IncidentService {
     @Transactional(propagation = Propagation.MANDATORY)
     public IncidentResponse findByIdForUpdate(Long id) {
         return toResponse(lockForUpdate(id));
+    }
+
+    /**
+     * Devuelve incidencias abiertas en un radio geográfico creadas a partir de una fecha (spec search/006).
+     * Se usa para la detección automática de duplicados de P4.
+     */
+    @Transactional(readOnly = true)
+    public List<IncidentProximityCandidate> findOpenWithinDistance(
+            double latitude, double longitude, double radiusMeters, Instant since, Long excludeIncidentId) {
+        GeoPoint center = new GeoPoint(latitude, longitude);
+        GeoBoundingBox box = GeoBoundingBox.around(center, radiusMeters);
+        return incidentRepository.findOpenInBoundingBox(
+                excludeIncidentId, since, box.minLatitude(), box.maxLatitude(), box.minLongitude(), box.maxLongitude())
+                .stream()
+                .filter(i -> GeoDistance.distanceMeters(center, new GeoPoint(i.getLatitude(), i.getLongitude())) <= radiusMeters)
+                .map(i -> new IncidentProximityCandidate(
+                        i.getId(),
+                        i.getLatitude(),
+                        i.getLongitude(),
+                        i.getCreatedAt(),
+                        i.getStatus(),
+                        i.getCategoryId()
+                ))
+                .toList();
     }
 
     // Unica regla de acceso (spec 008, decision 3): el dueño entra siempre; el resto, solo con un rol de personal

@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: search
 rf: [RF16]
 autor: Javi

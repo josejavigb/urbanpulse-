@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.search.controller;
+package com.urbanpulse.backend.search.web;
 
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
@@ -12,13 +12,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
-import com.urbanpulse.backend.search.model.CandidateAlreadyDecidedException;
-import com.urbanpulse.backend.search.model.CandidateNotFoundException;
-import com.urbanpulse.backend.search.model.CandidateStatus;
-import com.urbanpulse.backend.search.model.DuplicateCandidate;
-import com.urbanpulse.backend.search.service.DuplicateSearchService;
+import com.urbanpulse.backend.search.DuplicateCandidateResponse;
+import com.urbanpulse.backend.search.DuplicateSearchService;
+import com.urbanpulse.backend.search.domain.CandidateAlreadyDecidedException;
+import com.urbanpulse.backend.search.domain.CandidateNotFoundException;
+import com.urbanpulse.backend.search.domain.CandidateStatus;
 import java.util.List;
 import java.util.UUID;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -38,10 +39,11 @@ class SearchControllerTest {
     private DuplicateSearchService service;
 
     @Test
+    @Tag("regression")
     void getDuplicates_withIncidentLongId_returnsCandidateDtos() throws Exception {
         // given
         when(service.getCandidatesForIncident(42L))
-                .thenReturn(List.of(new DuplicateCandidate(42L, 43L, 0.8)));
+                .thenReturn(List.of(response(CandidateStatus.PENDING, null)));
 
         // when / then
         mvc.perform(get("/api/v1/search/duplicates/42"))
@@ -152,9 +154,12 @@ class SearchControllerTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
-    private static DuplicateCandidate candidate(CandidateStatus status, String reason) {
-        DuplicateCandidate candidate = new DuplicateCandidate(42L, 43L, 0.8);
-        candidate.decide(status, reason);
-        return candidate;
+    private static DuplicateCandidateResponse candidate(CandidateStatus status, String reason) {
+        return response(status, reason);
+    }
+
+    private static DuplicateCandidateResponse response(CandidateStatus status, String reason) {
+        return new DuplicateCandidateResponse(CANDIDATE_ID, 42L, 43L, 0.8, status,
+                java.time.Instant.parse("2026-10-30T10:00:00Z"), reason);
     }
 }

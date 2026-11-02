@@ -1,0 +1,81 @@
+package com.urbanpulse.backend.search;
+
+import com.urbanpulse.backend.incidents.IncidentCreated;
+import com.urbanpulse.backend.incidents.IncidentProximityCandidate;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.search.domain.DuplicateCandidate;
+import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
+import com.urbanpulse.backend.shared.geo.GeoDistance;
+import com.urbanpulse.backend.shared.geo.GeoPoint;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+
+/**
+ * Detecta automáticamente candidatos a duplicado cuando se crea una incidencia (spec search/006, RF16).
+ * Radio: 100 m. Ventana temporal: 30 días. Solo estados abiertos.
+ * No requiere rol: lo invoca el listener de eventos, no una petición HTTP.
+ */
+@Service
+public class DuplicateDetectionService {
+
+    private static final Logger log = LoggerFactory.getLogger(DuplicateDetectionService.class);
+
+    /** Radio de búsqueda en metros (spec search/006). */
+    static final double RADIUS_METERS = 100.0;
+
+    /** Ventana temporal en días (spec search/006). */
+    static final long WINDOW_DAYS = 30;
+
+    private final IncidentService incidentService;
+    private final DuplicateCandidateRepository repository;
+
+    public DuplicateDetectionService(IncidentService incidentService,
+                                     DuplicateCandidateRepository repository) {
+        this.incidentService = incidentService;
+        this.repository = repository;
+    }
+
+    /**
+     * Procesa el evento de nueva incidencia: busca incidencias cercanas abiertas y crea candidatos
+     * a duplicado si no existen ya (idempotente). Se llama desde el listener asíncrono tras el commit.
+     */
+    @Transactional
+    public void processIncidentCreated(IncidentCreated event) {
+        GeoPoint center = new GeoPoint(event.latitude(), event.longitude());
+        List<IncidentProximityCandidate> candidates = incidentService.findOpenWithinDistance(
+                event.latitude(),
+                event.longitude(),
+                RADIUS_METERS,
+                event.createdAt().minus(WINDOW_DAYS, ChronoUnit.DAYS),
+                event.incidentId()
+        );
+
+        int created = 0;
+        for (IncidentProximityCandidate candidate : candidates) {
+            if (!candidate.createdAt().isBefore(event.createdAt())) {
+                continue;
+            }
+            // Idempotencia: el par (original, duplicado) solo se crea una vez (spec 006).
+            if (repository.existsByOriginalIncidentIdAndDuplicateIncidentId(
+                    candidate.id(), event.incidentId())) {
+                continue;
+            }
+            double distanceMeters = GeoDistance.distanceMeters(
+                    center, new GeoPoint(candidate.latitude(), candidate.longitude()));
+            // score: 1.0 en 0 m, 0.5 en 100 m (spec 006).
+            double score = Math.max(0.5, 1.0 - (distanceMeters / RADIUS_METERS) * 0.5);
+            repository.save(new DuplicateCandidate(candidate.id(), event.incidentId(), score));
+            created++;
+        }
+
+        if (created > 0) {
+            log.info("Detección de duplicados: {} candidatos creados para la incidencia {}",
+                    created, event.incidentId());
+        }
+    }
+}

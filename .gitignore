@@ -33,5 +33,7 @@ CLAUDE.local.md
 .claude/agent-memory-local/
 graphify-out/
 .metals/
+.bloop/
+*.mv.db
 
 .bloop/

@@ -1,4 +1,4 @@
-package com.urbanpulse.backend.search.controller;
+package com.urbanpulse.backend.search.web;
 
 import jakarta.validation.constraints.Size;
 

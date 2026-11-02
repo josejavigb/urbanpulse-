@@ -7,6 +7,8 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
+import com.urbanpulse.backend.shared.geo.GeoPoint;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.LockTimeoutException;
@@ -688,6 +690,37 @@ class IncidentServiceTest {
         // then
         assertThat(exception).isNotNull();
         verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findOpenWithinDistance_returnsOnlyCandidatesWithinRadius() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);
+        double lat = 36.7196, lon = -4.4214;
+        Instant now = Instant.parse("2026-10-30T10:00:00Z");
+        // closeIncident: ~14 m al norte — debe aparecer
+        Incident closeIncident = Incident.report(
+                new ReportIncidentCommand("Farola rota", null, 1L, lat + 0.0001, lon + 0.0001, LocationSource.MAP, null),
+                1L, now);
+        ReflectionTestUtils.setField(closeIncident, "id", 101L);
+        // farIncident: ~600 m al norte — fuera del radio, no debe aparecer
+        Incident farIncident = Incident.report(
+                new ReportIncidentCommand("Banco roto", null, 2L, lat + 0.005, lon + 0.005, LocationSource.MAP, null),
+                2L, now);
+        ReflectionTestUtils.setField(farIncident, "id", 102L);
+        when(repository.findOpenInBoundingBox(any(), any(), any(), any(), any(), any()))
+                .thenReturn(List.of(closeIncident, farIncident));
+
+        // when
+        Instant since = now.minusSeconds(86400);
+        List<IncidentProximityCandidate> results = service.findOpenWithinDistance(lat, lon, 100.0, since, 999L);
+
+        // then
+        assertThat(results).hasSize(1);
+        assertThat(results.get(0).id()).isEqualTo(101L);
+        GeoBoundingBox box = GeoBoundingBox.around(new GeoPoint(lat, lon), 100.0);
+        verify(repository).findOpenInBoundingBox(999L, since,
+                box.minLatitude(), box.maxLatitude(), box.minLongitude(), box.maxLongitude());
     }
 
     private static Incident incidentOf(Long reporterId) {

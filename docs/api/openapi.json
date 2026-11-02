@@ -309,6 +309,20 @@
         },
         "type": "object"
       },
+      "CursorPageDuplicateCandidateResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/DuplicateCandidateResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CursorPageIncidentSummary": {
         "properties": {
           "items": {
@@ -2723,6 +2737,62 @@
         ]
       }
     },
+    "/api/v1/search/duplicate-candidates/{incidentId}": {
+      "get": {
+        "operationId": "listForIncident",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "incidentId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageDuplicateCandidateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "incident-duplicate-controller"
+        ]
+      }
+    },
     "/api/v1/search/duplicates/{id}:confirm": {
       "post": {
         "operationId": "confirmDuplicate",
@@ -2759,6 +2829,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
         "tags": [
           "search-controller"
         ]
@@ -2800,6 +2875,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
         "tags": [
           "search-controller"
         ]
@@ -2834,6 +2914,11 @@
             "description": "OK"
           }
         },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
         "tags": [
           "search-controller"
         ]
