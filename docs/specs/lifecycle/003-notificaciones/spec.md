@@ -60,6 +60,8 @@ Avisar dentro de la app de los cambios relevantes de una incidencia (RF14) sin q
 
 `pageSize` de 1 a 100, 20 por defecto, como el resto de listados.
 
+Las dos rutas responden además 400 `MALFORMED_REQUEST` (ADR-0008) si `pageSize` o el `{id}` no es un número.
+
 ```java
 record NotificationResponse(Long id, Long incidentId, String message, boolean read, Instant createdAt) {}
 ```
