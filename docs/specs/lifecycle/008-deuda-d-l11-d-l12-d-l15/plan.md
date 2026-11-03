@@ -31,11 +31,11 @@ Spec: [spec.md](spec.md)
   - migración: `V202611031200__lifecycle_add_sending_email_status.sql`;
   - configuración: `application.yml`;
   - tests: `EmailNotificationListenerTest` (el constructor recibe las dependencias nuevas, y se añaden los criterios 5 a 8), `NotificationTest` (transiciones desde `SENDING`) y `EmailNotificationIntegrationTest` (criterios 5 y 8 con la base real);
-  - docs: `AGENTS.md`, `docs/deployment.md`, `README.md` de lifecycle, ADR-0013 (nota), nota en la spec 005 y `deuda-tecnica.md` (se cierra D-L12 y se abre D-L20).
+  - docs: `AGENTS.md`, `docs/deployment.md`, `README.md` de lifecycle, nota en la spec 005 (ADR-0013 no se toca, ver "Impacto" en la spec) y `deuda-tecnica.md` (se cierra D-L12 y se abre D-L20).
 - Test que lo demuestra: criterios 5 a 8. `criterion6_failedIsNotRetriedOnAnotherEventOrRepublication` y el resto siguen en verde.
 - Verificar: `./mvnw -Dtest='EmailNotificationListenerTest,EmailNotificationIntegrationTest,NotificationTest,NotificationRepositoryIntegrationTest,DatabaseMigrationTest' test`
 - Commit: `fix(lifecycle): retry failed mail connections without sending twice`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
@@ -47,7 +47,7 @@ Spec: [spec.md](spec.md)
 
 ## ¿Qué haría fallar esto?
 
-- Un reintento tras un fallo ambiguo duplica el correo → solo se reintenta `MailConnectException`/`ConnectException` (criterio 7).
+- Un reintento tras un fallo ambiguo duplica el correo → solo se reintenta si la cadena de causas lleva `ConnectException` (criterio 7).
 - Un reenvío del evento durante el envío duplica el correo → reserva `SENDING` confirmada antes de enviar (criterio 8).
 - El listener de comentarios se bloquea demasiado → espera máxima de 3 s (`urbanpulse.incidents.lock-timeout`); tras ella, 409 y reenvío al arrancar (criterio 3).
 - Spring Boot 4 ignora la propiedad del pool → criterio 4.

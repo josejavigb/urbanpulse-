@@ -84,22 +84,22 @@ public class Notification {
         this.emailStatus = EmailStatus.PENDING;
     }
 
-    /** Marca el correo como enviado. Solo desde PENDING: hay un solo intento (decisión 4). */
+    /** Marca el correo como enviado. Solo si la entrega no está decidida (PENDING o SENDING, spec 008). */
     public void markEmailSent() {
-        requirePending();
+        requireUndecided();
         this.emailStatus = EmailStatus.SENT;
     }
 
-    /** Marca el envío del correo como fallido. Solo desde PENDING: no se reintenta (decisión 4). */
+    /** Marca el envío del correo como fallido, tras sus intentos. Solo si la entrega no está decidida (spec 008). */
     public void markEmailFailed() {
-        requirePending();
+        requireUndecided();
         this.emailStatus = EmailStatus.FAILED;
     }
 
-    /** Comprueba que la entrega por correo esté pendiente antes de marcarla. */
-    private void requirePending() {
-        if (emailStatus != EmailStatus.PENDING) {
-            throw new IllegalStateException("La entrega por correo de la notificacion " + id + " no esta pendiente: "
+    /** Comprueba que la entrega por correo esté pendiente o reservada antes de marcarla: una vez decidida, no cambia. */
+    private void requireUndecided() {
+        if (emailStatus != EmailStatus.PENDING && emailStatus != EmailStatus.SENDING) {
+            throw new IllegalStateException("La entrega por correo de la notificacion " + id + " ya esta decidida: "
                     + emailStatus);
         }
     }

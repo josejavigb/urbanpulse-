@@ -47,7 +47,7 @@ Cerrar tres deudas de `lifecycle` (`deuda-tecnica.md`):
    - Con varias instancias, la tarea sigue corriendo en cada una. Esto ya era inocuo (los cierres simultáneos dan 409, que se ignoran sin duplicar nada), y un bloqueo entre instancias sería infraestructura nueva. Queda anotado al cerrar la D-L15.
 3. **D-L12: reintentos con límite, sin cola y sin duplicados.**
    - **Reserva antes de enviar.** Un `UPDATE ... SET email_status = 'SENDING' WHERE id = ? AND email_status = 'PENDING'` se confirma en su propia transacción (`REQUIRES_NEW`) antes de enviar. Si no actualiza ninguna fila, otro proceso ya lo tiene o ya está decidido, y no se envía. Un reenvío del evento, o un envío concurrente, nunca envía dos veces.
-   - **Solo se reintentan los fallos de conexión.** Se reintenta cuando la cadena de causas contiene `org.eclipse.angus.mail.util.MailConnectException` o `java.net.ConnectException`, porque el mensaje no llegó al servidor. Cualquier otro fallo (un timeout de lectura, un rechazo o un error tras el `DATA`) va a `FAILED` sin reintentar, porque el correo podría haber llegado.
+   - **Solo se reintentan los fallos de conexión.** Se reintenta cuando la cadena de causas contiene `java.net.ConnectException` (el servidor rechazó la conexión; Angus Mail lo envuelve en `MailConnectException`), porque el mensaje no llegó al servidor. Se mira solo esa clase del JDK para no depender en compilación de `angus-mail`, que es una dependencia de ejecución. Un timeout al conectar no se reintenta, por prudencia. Cualquier otro fallo (un timeout de lectura, un rechazo o un error tras el `DATA`) va a `FAILED` sin reintentar, porque el correo podría haber llegado.
    - **Límite y espera:** `urbanpulse.mail.max-attempts` (3) y `urbanpulse.mail.retry-delay` (2 s), en el mismo hilo asíncrono del listener. Sin cola ni tabla nueva (ADR-0013).
    - **Sin transacción ni conexión durante los intentos.** El listener del correo deja `@ApplicationModuleListener`, que abre una transacción para todo el método, y pasa a `@Async` + `@TransactionalEventListener` sin transacción propia. El registro de publicaciones sigue marcando el evento como completado. Solo hay dos transacciones cortas: la reserva (con la lectura de la notificación) y el resultado (`SENT` o `FAILED`). El bucle de intentos y las esperas van fuera de ellas.
    - Las transiciones `markEmailSent`/`markEmailFailed` de `Notification` se aceptan desde `PENDING` o `SENDING`. Una entrega ya decidida no cambia.
@@ -63,7 +63,7 @@ Cerrar tres deudas de `lifecycle` (`deuda-tecnica.md`):
 - **Docs:**
   - `docs/deployment.md`;
   - `docs/specs/lifecycle/README.md`;
-  - una nota "Actualización (spec 008)" en ADR-0013, que ya preveía "reintentos antes de plantear una cola";
+  - ADR-0013 **no se toca**: un ADR `accepted` no se reescribe (skill `adr`), y este ya dice que los reintentos son deuda de `lifecycle` y que se añaden antes de plantear una cola. La decisión de fondo (SMTP sin cola) no cambia;
   - `deuda-tecnica.md`: se cierran D-L11, D-L12 y D-L15 y se abre D-L20;
   - nota "Actualizada por la spec 008" en las specs `lifecycle/003` (comparación del comentario y lectura con bloqueo), `lifecycle/005` (reintentos y `SENDING`) y `lifecycle/006` (hilo único del planificador, línea 100).
 - Sin cambios en la API, en `docs/api/openapi.json` ni en el frontend.
@@ -71,7 +71,7 @@ Cerrar tres deudas de `lifecycle` (`deuda-tecnica.md`):
 ## Supuestos
 
 - `[CONFIRMADO]` `@ApplicationModuleListener` abre una transacción nueva, asíncrona y tras el commit, así que `findByIdForUpdate` (`MANDATORY`) funciona dentro.
-- `[CONFIRMADO]` `angus-mail` 2.0.5 está en el classpath, con `MailConnectException`.
+- `[CONFIRMADO]` `angus-mail` 2.0.5 está en el classpath de ejecución (no en el de compilación). Su `MailConnectException` lleva el `ConnectException` en la cadena de causas, y el test lo prueba con la clase real.
 - `[INFERIDO]` Con `@Async` + `@TransactionalEventListener`, el registro de Spring Modulith sigue marcando el evento como completado. Lo verifican `criterion4_sameEventTwice_sendsOnce` y `criterion6_failedIsNotRetriedOnAnotherEventOrRepublication`.
 - `[INFERIDO]` Spring Boot 4.0.5 mantiene `spring.task.scheduling.pool.size`. Lo verifica el test del criterio 4.
 

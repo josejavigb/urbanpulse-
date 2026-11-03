@@ -3,6 +3,7 @@ package com.urbanpulse.backend.lifecycle.domain;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -108,8 +109,27 @@ class NotificationTest {
 
     @ParameterizedTest
     @EnumSource(value = EmailStatus.class, names = {"SENT", "FAILED"})
+    void markEmailSentOrFailed_fromSending_decidesTheDelivery(EmailStatus result) {
+        // given (spec 008, decisión 3): la reserva SENDING la confirma claimEmail en la base antes de enviar
+        Notification notification = notification();
+        notification.requestEmail();
+        ReflectionTestUtils.setField(notification, "emailStatus", EmailStatus.SENDING);
+
+        // when
+        if (result == EmailStatus.SENT) {
+            notification.markEmailSent();
+        } else {
+            notification.markEmailFailed();
+        }
+
+        // then
+        assertThat(notification.getEmailStatus()).isEqualTo(result);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = EmailStatus.class, names = {"SENT", "FAILED"})
     void markEmailSentOrFailed_outsidePending_throwsAndKeepsTheStatus(EmailStatus status) {
-        // given (decisión 4): un solo intento, la entrega no cambia una vez decidida
+        // given (spec 005, decisión 4; spec 008): la entrega no cambia una vez decidida
         Notification notification = notification();
         notification.requestEmail();
         if (status == EmailStatus.SENT) {
