@@ -14,7 +14,7 @@ Spec: [spec.md](spec.md)
 - Test que lo demuestra: criterios 1 a 3 en `NotificationListenerTest`, `StatusChangeRepositoryIntegrationTest` y `NotificationIntegrationTest` (criterio 4 de la spec 003, sin cambios).
 - Verificar: `./mvnw -Dtest='NotificationListenerTest,StatusChangeRepositoryIntegrationTest,NotificationIntegrationTest' test`
 - Commit: `fix(lifecycle): read the incident with a row lock when a comment arrives`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. D-L15: planificador con 2 hilos
 
