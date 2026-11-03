@@ -33,7 +33,6 @@ public class StaffIncidentInboxService {
     private static final ZoneId MALAGA_ZONE = ZoneId.of("Europe/Madrid");
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
-    private static final Set<Role> STAFF_ROLES = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
 
     private final CurrentUserService currentUserService;
     private final CatalogService catalogService;

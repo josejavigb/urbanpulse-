@@ -64,6 +64,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0010: adjuntos en disco detrás del puerto `AttachmentStorage`.
   - 0013: correo como segundo canal de notificaciones, con Spring Mail por SMTP y Mailpit en local.
   - 0014: `search` solo puede usar `lifecycle.AssignmentService.incidentIdsAssignedTo` para filtrar por departamento (RF07).
+  - 0015: `search` puede listar distritos y filtrar lotes acotados de incidencias mediante `urbancontext.UrbanContextService` (RF07).
 - **Rechazadas (`rejected`):**
   - **0007 (Spring Security): no la apliques.** No añadas Spring Security: manda el JWT manual de 0001. Se puede retomar con un ADR nuevo al desplegar en AWS.
 

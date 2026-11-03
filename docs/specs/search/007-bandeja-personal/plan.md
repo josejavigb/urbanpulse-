@@ -73,4 +73,3 @@ Spec: [spec.md](spec.md)
 - P2 debe ofrecer el filtro por prioridad, porque es propietaria de `Incident.priority`; P3 solo aporta el departamento mediante `AssignmentService.incidentIdsAssignedTo`, conforme a ADR-0014.
 - El filtro de departamento conserva la deuda D-L8 (lista completa de IDs). El método nuevo de P5 limita cada consulta a los IDs candidatos de una página, nunca devuelve el total de incidencias del distrito.
 - La página puede tener menos resultados o estar vacía y tener token de continuación cuando P5 descarta candidatos; la pantalla debe permitir avanzar en ese caso.
-- La issue #148 sigue pendiente de añadirse al Project UrbanPulse porque la credencial disponible no permite editar Projects.

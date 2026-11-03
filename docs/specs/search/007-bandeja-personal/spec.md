@@ -63,7 +63,9 @@ Sin tablas ni columnas nuevas. `search` no persiste copias de incidencias, asign
 
 - **P2 `incidents`:** debe ofrecer a P4 una consulta paginada por estado, categoría, fecha de creación y prioridad, ordenada según esta spec. La prioridad es propiedad de `Incident`; lifecycle solo conserva su historial. Fernando, dueño de P2, debe revisar y acordar la fachada pública.
 - **P3 `lifecycle`:** para departamento se usa exclusivamente `AssignmentService.incidentIdsAssignedTo`, conforme a ADR-0014; dueño P3 revisa la integración. Ese método devuelve todos los IDs sin paginar (deuda D-L8), limitación existente que no se amplía al filtro de distrito.
-- **P5 `urbancontext`:** se proponen dos métodos en `UrbanContextService`: listar el catálogo pequeño de distritos y filtrar un lote acotado de IDs candidatos por distrito. El segundo método solo devuelve coincidencias dentro del lote recibido, no todos los IDs del distrito. No se exponen repositorios ni entidades. Juanjo, dueño de P5, debe revisar y acordar ambos métodos.
+- **P5 `urbancontext`:** se usan dos métodos públicos de `UrbanContextService`: listar el catálogo pequeño de distritos y filtrar un lote acotado de IDs candidatos por distrito. El segundo método solo devuelve coincidencias dentro del lote recibido, no todos los IDs del distrito. No se exponen repositorios ni entidades. Juanjo, dueño de P5, revisa ambos métodos y el ADR-0015 en esta PR.
+- **P1 `shared`:** se añade `ValidationDomainException` para conservar el formato `422 VALIDATION_ERROR` con `errors[]` en errores semánticos de filtros, y se actualiza `ApiExceptionHandler` para incluir el campo en la respuesta ProblemDetail.
+- **Frontend de P2:** `MyIncidentsPage.test.tsx` se actualiza para comprobar que el personal navega a `/inbox` y carga la bandeja, en lugar del listado ciudadano.
 - Se mantiene la comprobación de rol en el servicio de `search`. No hay cambios en entidades ajenas, ciclos ni dependencias inversas.
 
 ## Supuestos
