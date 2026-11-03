@@ -18,11 +18,11 @@ Spec: [spec.md](spec.md)
 
 ### 2. D-L15: planificador con 2 hilos
 
-- Ficheros: `application.yml`; `AutoCloseDeadlinePropertyIntegrationTest` (nuevo método `scheduler_hasTwoThreads`); fila D-L15; `README.md` de lifecycle y nota en la spec 006.
+- Ficheros: `application.yml`; `AutoCloseDeadlinePropertyIntegrationTest` (nuevo método `scheduler_hasTwoThreads`); fila D-L15 y nota en la spec 006 (el `README.md` de lifecycle no menciona el planificador).
 - Test que lo demuestra: criterio 4.
 - Verificar: `./mvnw -Dtest=AutoCloseDeadlinePropertyIntegrationTest test`
 - Commit: `fix(lifecycle): run scheduled tasks on a two-thread pool`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. D-L12: reintentos con límite y sin duplicados
 

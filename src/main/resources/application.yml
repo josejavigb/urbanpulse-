@@ -9,6 +9,12 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
+  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle y urbancontext: con 2 hilos, una
+  # importacion larga no retrasa el cierre automatico (spec lifecycle/008, D-L15)
+  task:
+    scheduling:
+      pool:
+        size: 2
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/urbanpulse}
     username: ${DB_USER:urbanpulse}
