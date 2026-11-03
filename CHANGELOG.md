@@ -107,6 +107,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- Deudas técnicas de `lifecycle` D-L11, D-L12 y D-L15 (spec `lifecycle/008`, issue #153):
+  - el aviso de respuesta del ciudadano lee la incidencia con bloqueo y casa también una solicitud del mismo instante;
+  - el planificador tiene 2 hilos (`spring.task.scheduling.pool.size`), y una importación de `urbancontext` ya no retrasa el cierre automático;
+  - el correo se reserva (`SENDING`) antes de enviarse y se reintenta hasta 3 veces solo si el servidor rechaza la conexión (`URBANPULSE_MAIL_MAX_ATTEMPTS`, `URBANPULSE_MAIL_RETRY_DELAY`), sin enviarlo nunca dos veces. Queda la deuda D-L20.
 - `:request-info` lee la incidencia con bloqueo de fila (`IncidentService.findByIdForUpdate`), así que ya no puede coincidir con un `:validate` simultáneo (deuda D-L9). Puede responder `409` `INCIDENT_LOCKED`, igual que `:assign` y `:resolve`.
 - P5: los conflictos simultáneos al seleccionar un activo se traducen a 409 `URBAN_CONTEXT_CONFLICT`; pruebas de eventos duplicados concurrentes sin duplicar fotografías ni observaciones.
 
