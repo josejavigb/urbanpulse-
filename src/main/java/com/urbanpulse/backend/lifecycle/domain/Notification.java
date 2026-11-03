@@ -19,8 +19,8 @@ import java.time.temporal.ChronoUnit;
  * Aviso dentro de la app para un usuario (spec lifecycle/003, RF14). Se crea desde un evento y solo cambia al
  * marcarlo como leído. recipientId e incidentId son ids de otros módulos, sin relación JPA (ADR-0003). eventKey
  * identifica el evento de origen: con recipientId, hace que un evento repetido no duplique el aviso (decisión 6).
- * emailStatus es la entrega por correo (spec lifecycle/005): nula si no se pidió correo, y PENDING, SENT o FAILED
- * si se pidió.
+ * emailStatus es la entrega por correo (spec lifecycle/005): nula si no se pidió correo, y PENDING, SENDING (reserva
+ * antes de enviar, spec lifecycle/008), SENT o FAILED si se pidió.
  */
 @Entity
 @Table(name = "notifications")
