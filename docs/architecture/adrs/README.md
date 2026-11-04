@@ -22,6 +22,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0012](0012-frontend-web-react-typescript-con-leaflet.md) | Cliente web React + TS mobile-first con mapas Leaflet. **Sustituye a 0009 y a la parte de cliente de 0011** | accepted | Frontend |
 | [0013](0013-canal-de-correo-para-notificaciones.md) | Correo como segundo canal de notificaciones: Spring Mail por SMTP configurable y Mailpit en local | accepted | P3, P1 |
 | [0014](0014-permitir-que-search-consulte-las-asignaciones-de-lifecycle.md) | `search` usa solo `lifecycle.AssignmentService.incidentIdsAssignedTo` para filtrar por departamento (RF07) | accepted (2026-11-02) | P4, P3 |
+| [0015](0015-permitir-que-search-consulte-el-contexto-urbano.md) | `search` lista distritos y filtra lotes acotados mediante `UrbanContextService` (RF07) | accepted (2026-11-02) | P4, P5 |
 
 **Estado:** 0003 y 0005 están aceptados y sustituyen partes de 0001 (organización del código y esquema de base de datos). 0004, 0006, 0010 y 0013 se aceptaron el 2026-10-30 (issue #12), con lo que ya estaba implantado. 0007 está rechazado para la v1: manda el JWT manual de 0001, y se puede retomar con un ADR nuevo al desplegar en AWS. 0014 se aceptó el 2026-11-02.
 

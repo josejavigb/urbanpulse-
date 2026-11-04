@@ -1,0 +1,188 @@
+package com.urbanpulse.backend.search;
+
+import com.urbanpulse.backend.identity.CatalogService;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentSearchCandidate;
+import com.urbanpulse.backend.incidents.IncidentSearchCandidatePage;
+import com.urbanpulse.backend.incidents.IncidentSearchCriteria;
+import com.urbanpulse.backend.incidents.IncidentSearchCursor;
+import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.lifecycle.AssignmentService;
+import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.PageCursor;
+import com.urbanpulse.backend.urbancontext.DistrictOption;
+import com.urbanpulse.backend.urbancontext.UrbanContextService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.nio.charset.StandardCharsets;
+import java.time.DateTimeException;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.Base64;
+import java.util.EnumSet;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class StaffIncidentInboxService {
+
+    private static final ZoneId MALAGA_ZONE = ZoneId.of("Europe/Madrid");
+    private static final int DEFAULT_PAGE_SIZE = 20;
+    private static final int MAX_PAGE_SIZE = 100;
+
+    private final CurrentUserService currentUserService;
+    private final CatalogService catalogService;
+    private final IncidentService incidentService;
+    private final AssignmentService assignmentService;
+    private final UrbanContextService urbanContextService;
+
+    public StaffIncidentInboxService(CurrentUserService currentUserService, CatalogService catalogService,
+                                     IncidentService incidentService, AssignmentService assignmentService,
+                                     UrbanContextService urbanContextService) {
+        this.currentUserService = currentUserService;
+        this.catalogService = catalogService;
+        this.incidentService = incidentService;
+        this.assignmentService = assignmentService;
+        this.urbanContextService = urbanContextService;
+    }
+
+    @Transactional(readOnly = true)
+    public CursorPage<StaffIncidentSummary> search(StaffIncidentInboxFilters filters,
+                                                    Integer requestedPageSize,
+                                                    String pageToken) {
+        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        int pageSize = requestedPageSize == null ? DEFAULT_PAGE_SIZE : requestedPageSize;
+        if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
+            throw new InvalidStaffInboxFilterException("pageSize");
+        }
+
+        validateFilters(filters);
+        Set<IncidentStatus> statuses = statusesFor(filters.statuses());
+        IncidentSearchCriteria incidentCriteria = new IncidentSearchCriteria(
+                statuses,
+                filters.categoryId(),
+                startOfDay(filters.createdFrom()),
+                startOfFollowingDay(filters.createdTo()),
+                filters.priority());
+        IncidentSearchCursor cursor = pageToken == null || pageToken.isBlank() ? null : decodeCursor(pageToken);
+
+        Set<Long> assignedIncidentIds = filters.departmentId() == null
+                ? null
+                : new HashSet<>(assignmentService.incidentIdsAssignedTo(filters.departmentId()));
+        if (assignedIncidentIds != null && assignedIncidentIds.isEmpty()) {
+            return new CursorPage<>(List.of(), null);
+        }
+
+        IncidentSearchCandidatePage candidates = incidentService.searchForStaff(
+                incidentCriteria, cursor, pageSize);
+        List<IncidentSearchCandidate> matched = candidates.items();
+        if (assignedIncidentIds != null) {
+            matched = matched.stream().filter(candidate -> assignedIncidentIds.contains(candidate.id())).toList();
+        }
+        if (filters.districtId() != null) {
+            List<Long> candidateIds = matched.stream().map(IncidentSearchCandidate::id).toList();
+            Set<Long> districtMatches = new HashSet<>(
+                    urbanContextService.filterIncidentIdsByDistrict(candidateIds, filters.districtId()));
+            matched = matched.stream().filter(candidate -> districtMatches.contains(candidate.id())).toList();
+        }
+
+        String nextPageToken = null;
+        if (candidates.hasMore() && !candidates.items().isEmpty()) {
+            nextPageToken = encodeCursor(candidates.items().get(candidates.items().size() - 1).cursor());
+        }
+        return new CursorPage<>(matched.stream().map(StaffIncidentInboxService::toSummary).toList(), nextPageToken);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DistrictOption> listDistricts() {
+        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        return urbanContextService.listDistricts();
+    }
+
+    private void validateFilters(StaffIncidentInboxFilters filters) {
+        if (filters == null) {
+            throw new InvalidStaffInboxFilterException("filters");
+        }
+        if (filters.categoryId() != null && !catalogService.categoryExists(filters.categoryId())) {
+            throw new InvalidStaffInboxFilterException("categoryId");
+        }
+        if (filters.departmentId() != null && !catalogService.departmentExists(filters.departmentId())) {
+            throw new InvalidStaffInboxFilterException("departmentId");
+        }
+        if (filters.createdFrom() != null && filters.createdTo() != null
+                && filters.createdFrom().isAfter(filters.createdTo())) {
+            throw new InvalidStaffInboxFilterException("createdFrom");
+        }
+        if (filters.districtId() != null && filters.districtId().isBlank()) {
+            throw new InvalidStaffInboxFilterException("districtId");
+        }
+    }
+
+    private Set<IncidentStatus> statusesFor(Set<IncidentStatus> requested) {
+        if (requested != null) {
+            if (requested.isEmpty()) {
+                throw new InvalidStaffInboxFilterException("statuses");
+            }
+            return requested;
+        }
+
+        Set<Role> roles = currentUserService.currentUserRoles();
+        if (roles.contains(Role.ADMIN)) {
+            return EnumSet.allOf(IncidentStatus.class);
+        }
+        EnumSet<IncidentStatus> defaults = EnumSet.noneOf(IncidentStatus.class);
+        if (roles.contains(Role.OPERATOR)) {
+            defaults.addAll(EnumSet.of(IncidentStatus.REPORTED, IncidentStatus.VALIDATED));
+        }
+        if (roles.contains(Role.TECHNICIAN)) {
+            defaults.add(IncidentStatus.ASSIGNED);
+        }
+        return defaults;
+    }
+
+    private static java.time.Instant startOfDay(LocalDate date) {
+        return date == null ? null : date.atStartOfDay(MALAGA_ZONE).toInstant();
+    }
+
+    private static java.time.Instant startOfFollowingDay(LocalDate date) {
+        if (date == null) {
+            return null;
+        }
+        try {
+            return date.plusDays(1).atStartOfDay(MALAGA_ZONE).toInstant();
+        } catch (DateTimeException exception) {
+            throw new InvalidStaffInboxFilterException("createdTo");
+        }
+    }
+
+    private static StaffIncidentSummary toSummary(IncidentSearchCandidate candidate) {
+        return new StaffIncidentSummary(candidate.id(), candidate.title(), candidate.status(), candidate.categoryId(),
+                candidate.priority(), candidate.createdAt(), candidate.updatedAt());
+    }
+
+    private static String encodeCursor(IncidentSearchCursor cursor) {
+        String priority = cursor.priority() == null ? "-" : cursor.priority().name();
+        String payload = priority + "|" + cursor.createdAt() + "|" + cursor.id();
+        return Base64.getUrlEncoder().withoutPadding()
+                .encodeToString(payload.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static IncidentSearchCursor decodeCursor(String token) {
+        try {
+            String payload = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
+            String[] parts = payload.split("\\|", -1);
+            if (parts.length != 3) {
+                throw new IllegalArgumentException("Invalid cursor");
+            }
+            var priority = "-".equals(parts[0]) ? null
+                    : com.urbanpulse.backend.incidents.IncidentPriority.valueOf(parts[0]);
+            return new IncidentSearchCursor(priority, java.time.Instant.parse(parts[1]), Long.valueOf(parts[2]));
+        } catch (IllegalArgumentException | java.time.DateTimeException exception) {
+            throw new PageCursor.InvalidPageTokenException(token);
+        }
+    }
+}
