@@ -4,6 +4,8 @@ import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.lifecycle.domain.EmailStatus;
 import com.urbanpulse.backend.lifecycle.domain.Notification;
 import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
+import org.eclipse.angus.mail.util.MailConnectException;
+import org.eclipse.angus.mail.util.SocketConnectException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -19,7 +21,11 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 
+import java.net.ConnectException;
+import java.net.SocketTimeoutException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 
@@ -27,13 +33,19 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /**
- * Envío del correo de una notificación (spec lifecycle/005, criterios 1, 3, 4 y 6). JavaMailSender y UserDirectory
- * están simulados; el envío de verdad se prueba con Mailpit en local.
+ * Envío del correo de una notificación (spec lifecycle/005, criterios 1, 3, 4 y 6; spec lifecycle/008, criterios 5 a
+ * 8). JavaMailSender y UserDirectory están simulados; el envío de verdad se prueba con Mailpit en local. La reserva
+ * (claimEmail) se simula como en la base: solo reserva una entrega en PENDING.
  */
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class EmailNotificationListenerTest {
@@ -41,6 +53,7 @@ class EmailNotificationListenerTest {
     private static final String FROM = "no-reply@urbanpulse.dev";
     private static final String ADDRESS = "ciudadano@urbanpulse.dev";
     private static final String MESSAGE = "Tu incidencia «Farola apagada» está validada.";
+    private static final int MAX_ATTEMPTS = 3;
 
     @Mock
     private NotificationRepository notificationRepository;
@@ -121,10 +134,11 @@ class EmailNotificationListenerTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = EmailStatus.class, names = {"SENT", "FAILED"})
+    @EnumSource(value = EmailStatus.class, names = {"SENDING", "SENT", "FAILED"})
     @NullSource
     void on_notPending_doesNothing(EmailStatus status) {
-        // given (criterios 4 y 6): ya enviada, ya fallida o sin correo pedido; un evento repetido no la reintenta
+        // given (spec 005, criterios 4 y 6; spec 008, criterio 8): reservada por otro proceso (o por uno que cayó
+        // durante el envío), ya enviada, ya fallida o sin correo pedido; un evento repetido no la reintenta
         Notification notification = withStatus(status);
         givenStored(notification);
 
@@ -138,8 +152,8 @@ class EmailNotificationListenerTest {
 
     @Test
     void on_missingNotification_doesNothing() {
-        // given
-        when(notificationRepository.findById(55L)).thenReturn(Optional.empty());
+        // given: no hay fila que reservar
+        when(notificationRepository.claimEmail(55L)).thenReturn(0);
 
         // when
         listener().on(new NotificationCreated(55L));
@@ -154,8 +168,8 @@ class EmailNotificationListenerTest {
         Notification sentOne = pending();
         Notification failedOne = pending();
         ReflectionTestUtils.setField(failedOne, "id", 56L);
-        when(notificationRepository.findById(55L)).thenReturn(Optional.of(sentOne));
-        when(notificationRepository.findById(56L)).thenReturn(Optional.of(failedOne));
+        givenStored(sentOne);
+        givenStored(failedOne);
         when(userDirectory.emailOf(8L)).thenReturn(Optional.of(ADDRESS));
         when(mailSenderProvider.getIfAvailable()).thenReturn(mailSender);
 
@@ -170,12 +184,86 @@ class EmailNotificationListenerTest {
                 .doesNotContain(ADDRESS);
     }
 
-    private EmailNotificationListener listener() {
-        return new EmailNotificationListener(notificationRepository, userDirectory, mailSenderProvider, FROM);
+    @Test
+    void on_claimsTheDeliveryBeforeSending() {
+        // given (spec 008, decisión 3): la reserva se confirma antes del primer intento
+        Notification notification = pending();
+        givenStored(notification);
+        when(userDirectory.emailOf(8L)).thenReturn(Optional.of(ADDRESS));
+        when(mailSenderProvider.getIfAvailable()).thenReturn(mailSender);
+
+        // when
+        listener().on(new NotificationCreated(55L));
+
+        // then
+        var order = inOrder(notificationRepository, mailSender);
+        order.verify(notificationRepository).claimEmail(55L);
+        order.verify(mailSender).send(any(SimpleMailMessage.class));
     }
 
+    @ParameterizedTest
+    @EnumSource(ConnectionFailure.class)
+    void on_connectionRefusedThenAccepted_sendsOnceAndMarksSent(ConnectionFailure failure) {
+        // given (spec 008, criterio 5): el servidor rechaza la conexión dos veces y la acepta en el tercer intento
+        Notification notification = pending();
+        givenStored(notification);
+        when(userDirectory.emailOf(8L)).thenReturn(Optional.of(ADDRESS));
+        when(mailSenderProvider.getIfAvailable()).thenReturn(mailSender);
+        doThrow(failure.exception()).doThrow(failure.exception()).doNothing()
+                .when(mailSender).send(any(SimpleMailMessage.class));
+
+        // when
+        listener().on(new NotificationCreated(55L));
+
+        // then
+        verify(mailSender, times(3)).send(any(SimpleMailMessage.class));
+        assertThat(notification.getEmailStatus()).isEqualTo(EmailStatus.SENT);
+    }
+
+    @Test
+    void on_connectionFailsEveryAttempt_marksFailedAfterMaxAttempts() {
+        // given (spec 008, criterio 6)
+        Notification notification = pending();
+        givenStored(notification);
+        when(userDirectory.emailOf(8L)).thenReturn(Optional.of(ADDRESS));
+        when(mailSenderProvider.getIfAvailable()).thenReturn(mailSender);
+        doThrow(ConnectionFailure.REFUSED.exception()).when(mailSender).send(any(SimpleMailMessage.class));
+
+        // when / then
+        assertThatNoException().isThrownBy(() -> listener().on(new NotificationCreated(55L)));
+        verify(mailSender, times(MAX_ATTEMPTS)).send(any(SimpleMailMessage.class));
+        assertThat(notification.getEmailStatus()).isEqualTo(EmailStatus.FAILED);
+    }
+
+    @Test
+    void on_failureThatIsNotAConnection_isNotRetried() {
+        // given (spec 008, criterio 7): un timeout de lectura tras conectar; el servidor pudo recibir el mensaje
+        Notification notification = pending();
+        givenStored(notification);
+        when(userDirectory.emailOf(8L)).thenReturn(Optional.of(ADDRESS));
+        when(mailSenderProvider.getIfAvailable()).thenReturn(mailSender);
+        doThrow(new MailSendException("Fallo al enviar", new SocketTimeoutException("Read timed out")))
+                .when(mailSender).send(any(SimpleMailMessage.class));
+
+        // when
+        listener().on(new NotificationCreated(55L));
+
+        // then
+        verify(mailSender, times(1)).send(any(SimpleMailMessage.class));
+        assertThat(notification.getEmailStatus()).isEqualTo(EmailStatus.FAILED);
+    }
+
+    private EmailNotificationListener listener() {
+        return new EmailNotificationListener(notificationRepository, userDirectory, mailSenderProvider,
+                mock(PlatformTransactionManager.class), FROM, MAX_ATTEMPTS, Duration.ZERO);
+    }
+
+    // Reserva como la base: solo si la entrega está en PENDING; findById sirve a la reserva y al resultado
     private void givenStored(Notification notification) {
-        when(notificationRepository.findById(55L)).thenReturn(Optional.of(notification));
+        Long id = notification.getId();
+        lenient().when(notificationRepository.findById(id)).thenReturn(Optional.of(notification));
+        when(notificationRepository.claimEmail(id))
+                .thenAnswer(invocation -> notification.getEmailStatus() == EmailStatus.PENDING ? 1 : 0);
     }
 
     private static Notification pending() {
@@ -189,12 +277,33 @@ class EmailNotificationListenerTest {
         ReflectionTestUtils.setField(notification, "id", 55L);
         if (status != null) {
             notification.requestEmail();
-            if (status == EmailStatus.SENT) {
+            if (status == EmailStatus.SENDING) {
+                ReflectionTestUtils.setField(notification, "emailStatus", EmailStatus.SENDING);
+            } else if (status == EmailStatus.SENT) {
                 notification.markEmailSent();
             } else if (status == EmailStatus.FAILED) {
                 notification.markEmailFailed();
             }
         }
         return notification;
+    }
+
+    /** Fallos de conexión que se reintentan: el de Angus Mail y un ConnectException envuelto. */
+    enum ConnectionFailure {
+        ANGUS {
+            @Override
+            RuntimeException exception() {
+                return new MailSendException("Mail server connection failed", new MailConnectException(
+                        new SocketConnectException("Connection refused", new ConnectException(), "smtp", 25, 5000)));
+            }
+        },
+        REFUSED {
+            @Override
+            RuntimeException exception() {
+                return new MailSendException("Mail server connection failed", new ConnectException("Connection refused"));
+            }
+        };
+
+        abstract RuntimeException exception();
     }
 }

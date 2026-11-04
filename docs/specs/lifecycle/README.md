@@ -141,7 +141,7 @@ sequenceDiagram
 5. Guarda el `StatusChange` `REPORTED → VALIDATED` con el motivo.
 6. Publica `IncidentStatusChanged` y `AuditableAction`. Hasta aquí es una sola transacción: si algo falla, no queda nada.
 7. Responde 200 con la incidencia y la petición termina.
-8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo envía (un intento, `SENT` o `FAILED`); `identity` guarda la auditoría.
+8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo reserva y lo envía (`SENT` o `FAILED`, con reintentos solo si no puede conectar); `identity` guarda la auditoría.
 
 Los avisos van después del commit para que un fallo al avisar o al enviar el correo no deshaga la acción, y para que no exista un aviso de algo que no llegó a ocurrir.
 
@@ -177,7 +177,7 @@ Hasta aquí cada acción empieza con una petición. Estas cosas ocurren por su c
 | Un operador pide información | Al ciudadano que la reportó |
 | El ciudadano comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
 
-Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit, con un solo intento: queda en `SENT` o en `FAILED` (deuda D-L12).
+Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008; si la aplicación cae durante el envío, queda en `SENDING`, deuda D-L20).
 
 ### Cierre automático
 

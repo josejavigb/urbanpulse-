@@ -19,11 +19,14 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.lifecycle.notification.NotificationCreated;
+import java.net.ConnectException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicLong;
@@ -50,9 +53,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * acción, aviso en la app, evento NotificationCreated, envío y estado de entrega. JavaMailSender y UserDirectory están
  * simulados: cada usuario tiene su propia dirección, y los envíos se anotan por dirección para que un listener
  * asíncrono de otro test que llegue tarde no cuente. El envío va en otro hilo después del commit: se espera con
- * Awaitility.
+ * Awaitility. Los reintentos de la spec lifecycle/008 esperan 100 ms entre intentos, en lugar de 2 s.
  */
-@SpringBootTest
+@SpringBootTest(properties = "urbanpulse.mail.retry-delay=100ms")
 @AutoConfigureMockMvc
 @Import(TestcontainersConfiguration.class)
 class EmailNotificationIntegrationTest {
@@ -88,15 +91,22 @@ class EmailNotificationIntegrationTest {
     // Cada intento de envío, con el resultado; los tests filtran por la dirección de su usuario
     private final List<SimpleMailMessage> attempts = new CopyOnWriteArrayList<>();
     private final Set<String> failingAddresses = new CopyOnWriteArraySet<>();
+    // Cuántas conexiones más se rechazan para cada dirección (spec lifecycle/008)
+    private final Map<String, Integer> refusedConnections = new ConcurrentHashMap<>();
 
     @BeforeEach
     void recordSends() {
         attempts.clear();
         failingAddresses.clear();
+        refusedConnections.clear();
         when(userDirectory.emailOf(any())).thenAnswer(invocation -> Optional.of(addressOf(invocation.getArgument(0))));
         doAnswer(invocation -> {
             SimpleMailMessage message = invocation.getArgument(0);
             attempts.add(message);
+            if (refusedConnections.computeIfPresent(message.getTo()[0], (address, left) -> left - 1) != null
+                    && refusedConnections.get(message.getTo()[0]) >= 0) {
+                throw new MailSendException("Mail server connection failed", new ConnectException("Connection refused"));
+            }
             if (failingAddresses.contains(message.getTo()[0])) {
                 throw new MailSendException("SMTP caído");
             }
@@ -239,6 +249,42 @@ class EmailNotificationIntegrationTest {
                 .until(() -> attemptsTo(citizen).stream().filter(mail -> failedMessage.equals(mail.getText())).count() == 1);
         assertThat(jdbc.queryForObject("select email_status from notifications where id = ?", String.class, failedId))
                 .isEqualTo("FAILED");
+    }
+
+    @Test
+    void spec008criterion5_connectionRefusedTwice_retriesAndSendsOnce() throws Exception {
+        // given: el servidor rechaza las dos primeras conexiones
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        enableEmail(citizen);
+        refusedConnections.put(addressOf(citizen), 2);
+        asUser(NEXT_USER.incrementAndGet(), Role.OPERATOR);
+
+        // when
+        action(incidentId, "request-info", "Falta una foto");
+
+        // then: tres intentos, uno entregado, y la entrega en SENT
+        await().atMost(MAX_WAIT).until(() -> "SENT".equals(emailStatusOf(citizen)));
+        assertThat(attemptsTo(citizen)).hasSize(3);
+    }
+
+    @Test
+    void spec008criterion8_sendingAfterACrash_isNotSentAgain() {
+        // given: un correo reservado (SENDING) por un proceso que cayó durante el envío
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        jdbc.update("""
+                insert into notifications (recipient_id, incident_id, message, read, event_key, created_at, email_status)
+                values (?, ?, 'Aviso', false, ?, now(), 'SENDING')""", citizen, incidentId, "spec008:" + citizen);
+        long sendingId = jdbc.queryForObject("select id from notifications where recipient_id = ?", Long.class, citizen);
+
+        // when: el registro de eventos reenvía NotificationCreated al arrancar
+        new TransactionTemplate(transactionManager)
+                .executeWithoutResult(status -> events.publishEvent(new NotificationCreated(sendingId)));
+
+        // then
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3)).until(() -> attemptsTo(citizen).isEmpty());
+        assertThat(emailStatusOf(citizen)).isEqualTo("SENDING");
     }
 
     // Simula al usuario actual (LifecycleTestUsers.asUser)
