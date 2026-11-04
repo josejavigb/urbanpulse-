@@ -74,15 +74,18 @@ class NotificationListener {
      * Solo si el último cambio anterior al comentario es una solicitud de información (REPORTED -> REPORTED,
      * decisión 3). Los comentarios del personal no avisan, aunque el personal también puede comentar desde que se
      * cerró la D-18 de incidents.
+     * Lee la incidencia con bloqueo, antes que nada, para esperar a que confirme cualquier cambio de estado en curso
+     * (spec 008, decisión 1). Si se agota la espera, el 409 se propaga y el evento se reenvía al arrancar.
      */
     @ApplicationModuleListener
     void on(CommentAdded event) {
-        IncidentResponse incident = incidentService.findById(event.incidentId());
+        IncidentResponse incident = incidentService.findByIdForUpdate(event.incidentId());
         if (!Objects.equals(event.authorId(), incident.reporterId())) {
             return;
         }
         statusChangeRepository
-                .findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(event.incidentId(), event.createdAt())
+                .findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(event.incidentId(),
+                        event.createdAt())
                 .filter(NotificationListener::isInformationRequest)
                 .ifPresent(request -> insertAndQueueEmail(Notification.create(request.getActorId(),
                         event.incidentId(), NotificationMessages.citizenReplied(incident.title()),

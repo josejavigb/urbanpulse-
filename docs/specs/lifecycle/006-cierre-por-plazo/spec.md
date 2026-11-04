@@ -100,6 +100,8 @@ Registrada en `docs/specs/lifecycle/deuda-tecnica.md` como D-L15 y D-L16.
 | D-L15 | El planificador de Spring tiene un hilo único, compartido con otras tareas (por ejemplo, el importador de `urbancontext`); y con varias instancias la tarea correría dos veces (lo cubre el 409) | Haya más de una instancia o más tareas programadas | Un planificador con su propio pool o un bloqueo entre instancias |
 | D-L16 | Plazo único para todas las incidencias y sin aviso al ciudadano antes del cierre | El personal pida plazos por categoría o aviso previo | Plazo configurable por categoría y un aviso antes del cierre |
 
+> Actualizada por la spec 008 (D-L15): el planificador tiene ahora 2 hilos (`spring.task.scheduling.pool.size`), así que el importador de `urbancontext` no retrasa el cierre. Con varias instancias, la tarea sigue corriendo en cada una, sin efecto duplicado (lo cubre el 409).
+
 ## Preguntas abiertas
 
 Ninguna.

@@ -16,6 +16,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.config.CronTask;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -44,6 +45,9 @@ class AutoCloseDeadlinePropertyIntegrationTest {
     @Autowired
     private ScheduledTaskHolder scheduledTasks;
 
+    @Autowired
+    private ThreadPoolTaskScheduler scheduler;
+
     @MockitoBean
     private CurrentUserService currentUserService;
 
@@ -55,6 +59,12 @@ class AutoCloseDeadlinePropertyIntegrationTest {
                 .filteredOn(task -> task.toString().contains("AutoCloseTask.closeExpired"))
                 .singleElement()
                 .isInstanceOfSatisfying(CronTask.class, cron -> assertThat(cron.getExpression()).isEqualTo(CRON));
+    }
+
+    @Test
+    void scheduler_hasTwoThreads() {
+        // when / then (spec lifecycle/008, criterio 4): las tareas de lifecycle y urbancontext no compiten por un hilo
+        assertThat(scheduler.getScheduledThreadPoolExecutor().getCorePoolSize()).isEqualTo(2);
     }
 
     @Test
