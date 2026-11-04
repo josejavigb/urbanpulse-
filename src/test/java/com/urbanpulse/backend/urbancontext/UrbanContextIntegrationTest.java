@@ -12,6 +12,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 import java.time.*;
 import java.util.*;
@@ -32,6 +33,7 @@ class UrbanContextIntegrationTest {
     void authenticatedUser() { when(users.currentUserId()).thenReturn(1L); }
     @Autowired UrbanContextService context;
     @Autowired UrbanContextRepository contexts;
+    @Autowired UrbanAreaRepository areas;
     @Autowired ExternalObservationRepository observations;
     @Autowired UrbanAssetRepository assets;
     @Autowired MockMvc mvc;
@@ -48,6 +50,36 @@ class UrbanContextIntegrationTest {
         assertThat(context.findByIncidentId(event.incidentId())).isEqualTo(original);
         assertThat(observations.findByIncidentId(event.incidentId())).hasSize(3);
         verifyNoInteractions(client);
+    }
+    @Test
+    @Transactional
+    void listDistricts_returnsCatalogSortedByExternalId() {
+        areas.saveAll(List.of(
+                new UrbanArea("DISTRICTS", "rf07-district-z", "Distrito Z", "{}"),
+                new UrbanArea("DISTRICTS", "rf07-district-a", "Distrito A", "{}"),
+                new UrbanArea("NEIGHBORHOODS", "rf07-neighborhood", "Barrio", "{}")));
+
+        assertThat(context.listDistricts()).filteredOn(option -> option.externalId().startsWith("rf07-"))
+                .extracting(option -> option.externalId())
+                .containsExactly("rf07-district-a", "rf07-district-z");
+    }
+    @Test
+    @Transactional
+    void filterIncidentIdsByDistrict_returnsOnlyExactMatchesInCandidateOrder() {
+        saveContextWithDistrict(910001L, "district-a");
+        saveContextWithDistrict(910002L, "district-ab");
+        List<Long> candidates = List.of(910002L, 910003L, 910001L);
+
+        assertThat(context.filterIncidentIdsByDistrict(candidates, "district-a")).containsExactly(910001L);
+    }
+    @Test
+    @Transactional
+    void filterIncidentIdsByDistrict_rejectsBatchesOverLimit() {
+        List<Long> candidates = java.util.stream.LongStream.rangeClosed(920001L, 920102L).boxed().toList();
+
+        assertThatThrownBy(() -> context.filterIncidentIdsByDistrict(candidates, "district-a"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(context.filterIncidentIdsByDistrict(candidates.subList(0, 101), "district-a")).isEmpty();
     }
     @Test
     void selectAsset_candidateOnly_keepsSnapshotAfterCatalogChanges() {
@@ -80,5 +112,15 @@ class UrbanContextIntegrationTest {
             status.setRollbackOnly();
         });
         assertThat(contexts.existsById(ids.get(0))).isFalse();
+    }
+
+    private void saveContextWithDistrict(Long incidentId, String districtExternalId) {
+        var now = Instant.parse("2026-11-02T12:00:00Z");
+        var district = new UrbanContextResponse.TerritoryMatch(
+                districtExternalId, "Distrito " + districtExternalId, UrbanSource.DISTRICTS);
+        var snapshot = new UrbanContextResponse(incidentId, new com.urbanpulse.backend.shared.geo.GeoPoint(36.72, -4.42),
+                now, now, ContextQuality.UNAVAILABLE, List.of(), List.of(district), List.of(), List.of(), null, 100);
+        var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
+        assertThat(contexts.insertIfAbsent(incidentId, mapper.writeValueAsString(snapshot))).isEqualTo(1);
     }
 }

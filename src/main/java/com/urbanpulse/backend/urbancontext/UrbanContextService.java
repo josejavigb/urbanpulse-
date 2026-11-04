@@ -15,6 +15,7 @@ import java.util.*;
 
 @Service
 public class UrbanContextService {
+    private static final int MAX_DISTRICT_CANDIDATES = 101;
     private final UrbanContextRepository contexts;
     private final ExternalObservationRepository observations;
     private final UrbanAreaRepository areas;
@@ -56,6 +57,35 @@ public class UrbanContextService {
                 : new AssetSelection(context.getSelectedAssetExternalId(), UrbanSource.valueOf(context.getSelectedAssetSource()));
         return new UrbanContextResponse(snapshot.incidentId(), snapshot.location(), snapshot.reportedAt(), snapshot.enrichedAt(),
                 snapshot.quality(), snapshot.neighborhoods(), snapshot.districts(), snapshot.nearbyAssets(), snapshot.sources(), selected, snapshot.radiusMeters());
+    }
+    @Transactional(readOnly = true)
+    public List<DistrictOption> listDistricts() {
+        return areas.findBySourceOrderByExternalIdAsc(UrbanSource.DISTRICTS.name()).stream()
+                .map(area -> new DistrictOption(area.getExternalId(), area.getName()))
+                .toList();
+    }
+    @Transactional(readOnly = true)
+    public List<Long> filterIncidentIdsByDistrict(List<Long> candidateIncidentIds, String districtExternalId) {
+        List<Long> candidates = List.copyOf(candidateIncidentIds);
+        if (candidates.size() > MAX_DISTRICT_CANDIDATES) {
+            throw new IllegalArgumentException("No se pueden filtrar más de 101 incidencias por lote");
+        }
+        if (candidates.isEmpty()) {
+            return List.of();
+        }
+        Objects.requireNonNull(districtExternalId, "districtExternalId no puede ser null");
+
+        Set<Long> matches = new HashSet<>();
+        for (UrbanContext context : contexts.findAllById(new LinkedHashSet<>(candidates))) {
+            UrbanContextResponse snapshot = mapper.readValue(context.getSnapshotJson(), UrbanContextResponse.class);
+            boolean matchesDistrict = snapshot.districts().stream()
+                    .anyMatch(district -> district.source() == UrbanSource.DISTRICTS
+                            && district.externalId().equals(districtExternalId));
+            if (matchesDistrict) {
+                matches.add(context.getIncidentId());
+            }
+        }
+        return candidates.stream().distinct().filter(matches::contains).toList();
     }
     @Transactional
     public UrbanContextResponse selectAsset(Long incidentId, AssetSelection selection) {

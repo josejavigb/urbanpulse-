@@ -6,6 +6,7 @@ import { IncidentDetailPage } from '../features/incidents/detail/IncidentDetailP
 import { MyIncidentsPage } from '../features/incidents/list/MyIncidentsPage'
 import { NewIncidentPage } from '../features/incidents/new/NewIncidentPage'
 import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
+import { InboxPage } from '../features/search/inbox/InboxPage'
 import { UnderConstruction } from '../ui/UnderConstruction'
 import { protectedRoutes } from './access'
 import { AnonymousOnly, GoHome, RequireRole, RequireSession } from './guards'
@@ -21,7 +22,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/incidents': <MyIncidentsPage />, // P2
   '/incidents/new': <NewIncidentPage />, // P2
   '/incidents/:id': <IncidentDetailPage />, // P5, y P3 el panel de acciones
-  '/inbox': placeholder('Bandeja'), // P4
+  '/inbox': <InboxPage />, // P4
   '/map': placeholder('Mapa'), // P4
   '/notifications': <NotificationsPage />, // P3
   '/profile': <ProfilePage />, // P1
