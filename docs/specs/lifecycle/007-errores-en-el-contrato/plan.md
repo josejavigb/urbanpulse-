@@ -40,7 +40,7 @@ Spec: [spec.md](spec.md)
 ### 5. Revisar el esquema `ProblemDetail` generado
 
 - Ficheros: ninguno, salvo que haga falta corregir algo.
-- Qué se mira: el componente que genera springdoc a partir de `org.springframework.http.ProblemDetail` (`type`, `title`, `status`, `detail`, `instance` y cómo sale `properties`). Si sale vacío o engañoso, **paro y lo consulto**, porque el supuesto `[INFERIDO]` de la spec no se cumpliría.
+- Qué se mira: el componente que genera springdoc a partir de `org.springframework.http.ProblemDetail` (`type`, `title`, `status`, `detail`, `instance` y cómo sale `properties`). Si sale vacío o engañoso, **paro y lo consulto**, porque el supuesto `[CONFIRMADO]` de la spec no se cumpliría.
 - Verificar: `./mvnw -Dtest=OpenApiContractTest test` en rojo con el diff esperado; reviso la parte de `components.schemas.ProblemDetail`.
 - [x] Hecho
 
@@ -58,20 +58,20 @@ Spec: [spec.md](spec.md)
 - Comandos: `git fetch origin`, `git merge origin/develop` (merge, nunca rebase) y `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
 - Test que lo demuestra: `OpenApiContractTest` en verde, y en el diff de `openapi.json` solo cambian las respuestas de `lifecycle` y aparece `ProblemDetail` (criterio 3).
 - Verificar: `./mvnw -Dtest=OpenApiContractTest test`.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Frontend: `cd frontend && npm ci && npm run lint && npm run build && npm test` en verde (regenera los tipos de `src/api/generated`, que no se suben); `src/features/urbancontext/generated/api.d.ts` sin cambios tras `npm run generate:urban-context`
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1413, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`. Tras integrar la #154: `OpenApiContractTest`, `ModularityTests` y los tests de `lifecycle`, `Tests run: 500, Failures: 0, Errors: 0`
+- [x] Frontend: `cd frontend && npm ci && npm run lint && npm run build && npm test` en verde (regenera los tipos de `src/api/generated`, que no se suben); `src/features/urbancontext/generated/api.d.ts` sin cambios tras `npm run generate:urban-context`: verificado en el CI
+- [x] Cada criterio de aceptación tiene su test:
   - Criterio 1 → `LifecycleOpenApiErrorsIntegrationTest`
   - Criterio 2 → los tests existentes de `lifecycle.web` y `lifecycle`, sin cambios y en verde (`./mvnw -B verify`)
   - Criterio 3 → `OpenApiContractTest`
   - Criterio 4 → revisión de las frases cambiadas en las specs 001 a 005 (`spec-verifier`)
-- [ ] `docs/api/openapi.json` regenerado, si cambió el contrato (paso 7)
-- [ ] `workspace.dsl` y ADR actualizados, si cambió la estructura: no aplica
-- [ ] `CHANGELOG.md` `[Unreleased]`, spec en `estado: implementada` y fila 007 en `docs/specs/lifecycle/README.md`
+- [x] `docs/api/openapi.json` regenerado, si cambió el contrato (paso 7)
+- [x] `workspace.dsl` y ADR actualizados, si cambió la estructura: no aplica
+- [x] `CHANGELOG.md` `[Unreleased]`, spec en `estado: implementada` y fila 007 en `docs/specs/lifecycle/README.md`
 
 ## ¿Qué haría fallar esto?
 
