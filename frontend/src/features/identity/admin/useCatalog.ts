@@ -10,6 +10,8 @@ export function useCatalog<T extends Department | Category>(kind: CatalogKind) {
 
   useEffect(() => {
     const controller = new AbortController()
+    // Al reintentar se ve "Cargando…", no el error anterior
+    setError(undefined)
     listCatalog<T>(kind, controller.signal)
       .then(loaded => { setItems(loaded); setError(undefined) })
       .catch(failure => { if (!controller.signal.aborted) setError(failure) })

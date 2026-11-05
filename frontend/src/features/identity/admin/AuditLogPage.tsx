@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router'
 import { Page } from '../../../app/Page'
@@ -49,8 +49,11 @@ export function AuditLogPage() {
   const [nextPageToken, setNextPageToken] = useState<string>()
   const [loadingMore, setLoadingMore] = useState(false)
   const [moreError, setMoreError] = useState<unknown>()
+  // Cambia con cada lista nueva: una página de "Cargar más" que llega tarde no se mezcla con otros filtros
+  const listGeneration = useRef(0)
 
   useEffect(() => {
+    listGeneration.current++
     const controller = new AbortController()
     setItems(undefined)
     setLoadError(undefined)
@@ -63,14 +66,16 @@ export function AuditLogPage() {
 
   async function loadMore() {
     if (!nextPageToken) return
+    const generation = listGeneration.current
     setLoadingMore(true)
     setMoreError(undefined)
     try {
       const page = await searchAuditLogs(toFilters(applied, actor), nextPageToken)
+      if (generation !== listGeneration.current) return
       setItems(current => [...(current ?? []), ...(page.items ?? [])])
       setNextPageToken(page.nextPageToken ?? undefined)
     } catch (failure) {
-      setMoreError(failure)
+      if (generation === listGeneration.current) setMoreError(failure)
     } finally {
       setLoadingMore(false)
     }

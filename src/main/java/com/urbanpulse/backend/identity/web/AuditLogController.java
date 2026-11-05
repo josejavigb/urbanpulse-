@@ -30,7 +30,9 @@ class AuditLogController {
                 query.resourceId(), query.actorId(), query.from(), query.to(), query.pageSize(), query.pageToken());
         Map<Long, String> names = auditLog.actorNames(page.items().stream().map(AuditLog::getActorId).toList());
         return new CursorPage<>(page.items().stream()
-                .map(entry -> AuditLogEntryResponse.from(entry, names.get(entry.getActorId())))
+                // Con el sistema como actor (null) no hay nombre, y un Map.of() no admite get(null)
+                .map(entry -> AuditLogEntryResponse.from(entry,
+                        entry.getActorId() == null ? null : names.get(entry.getActorId())))
                 .toList(), page.nextPageToken());
     }
 }

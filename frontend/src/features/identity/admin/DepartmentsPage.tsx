@@ -31,6 +31,8 @@ export function DepartmentsPage() {
         }} />
       </Card>
       <div aria-live="polite">{notice && <Alert tone="info" message={{ title: notice }} />}</div>
+      {/* Si falla la recarga después de un cambio, la lista anterior se queda, con el error y "Reintentar" */}
+      {items && error ? <LoadState error={error} onRetry={reload} /> : null}
       {!items ? <LoadState error={error} onRetry={reload} /> : (
         <ul className="up-admin__list" aria-label="Departamentos">
           {items.map(department => (

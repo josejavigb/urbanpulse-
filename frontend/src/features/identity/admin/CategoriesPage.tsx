@@ -57,6 +57,8 @@ export function CategoriesPage() {
           }} />
         </Card>
         <div aria-live="polite">{notice && <Alert tone="info" message={{ title: notice }} />}</div>
+        {/* Si falla la recarga después de un cambio, la lista anterior se queda, con el error y "Reintentar" */}
+        {error ? <LoadState error={error} onRetry={retry} /> : null}
         <ul className="up-admin__list" aria-label="Categorías">
           {categories.items.map(category => (
             <CatalogItem key={category.id} kind="categories" item={category} onChanged={changed}

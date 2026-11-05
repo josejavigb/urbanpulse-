@@ -14,8 +14,9 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
   - `identity/web/AuditLogController.java`: rellena `actorName` con los nombres de la página;
   - `docs/api/openapi.json`, regenerado.
 - Test que lo demuestra:
-  - `AuditLogQueryIntegrationTest`: un actor que existe trae su nombre; un id inexistente y un actor nulo, ninguno;
-  - `AuditLogControllerTest`: la respuesta lleva `actorName`, y nulo con actor nulo.
+  - `AuditLogQueryIntegrationTest`: un actor que existe trae su nombre; un id inexistente y un actor nulo, ninguno; y una página solo con acciones del sistema responde 200 sin nombres (regresión: daba 500 por `Map.of().get(null)`, lo encontró la revisión con `spec-verifier`);
+  - `AuditLogQueryServiceTest`: los nombres de una página se leen en una sola consulta, sin ids repetidos ni nulos, y sin consulta si no hay ningún actor;
+  - `AuditLogControllerTest`: la respuesta lleva `actorName`.
 - Verificar: `./mvnw -Dtest='AuditLog*Test' test` y `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
 - [x] Hecho: 23 tests de auditoría en verde; el contrato solo gana `actorName`
 
@@ -26,7 +27,7 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
   - `app/BottomNav.tsx`: menú del `ADMIN` (Administración, Bandeja, Mapa, Avisos y Perfil);
   - `app/routes.tsx` y `features/identity/admin/AdminHomePage.tsx`, con accesos a las tres pantallas;
   - la nueva ruta en la tabla de la spec `frontend/001`.
-- Test que lo demuestra: `navigation.test.tsx` (menú e inicio de cada rol) y `AdminHomePage.test.tsx` (accesos, y redirección de `CITIZEN`, `OPERATOR` y `TECHNICIAN` desde `/admin…`).
+- Test que lo demuestra: `navigation.test.tsx` (menú e inicio de cada rol, y redirección de `CITIZEN`, `OPERATOR` y `TECHNICIAN` desde `/admin…`) y `AdminHomePage.test.tsx` (accesos a las tres pantallas).
 - Verificar: `npx vitest run src/app src/features/identity/admin`.
 - [x] Hecho: tres tests existentes esperaban que el `ADMIN` empezara en `/inbox` (`navigation`, `LoginPage` y `MyIncidentsPage`); se ajustan al inicio nuevo de la spec
 
@@ -73,9 +74,9 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
   - Criterios 3 a 6 → `DepartmentsPage.test.tsx`
   - Criterios 7 a 9 → `CategoriesPage.test.tsx`
   - Criterios 10 a 12 → `AuditLogPage.test.tsx`
-  - Criterio 13 → `AuditLogQueryIntegrationTest`, `AuditLogControllerTest`
+  - Criterio 13 → `AuditLogQueryIntegrationTest`, `AuditLogQueryServiceTest`, `AuditLogControllerTest`
   - Criterio 14 → prueba manual con el backend real y Chromium a 360 px: el `ADMIN` entra en `/admin`; en las cuatro pantallas no hay desplazamiento horizontal (`scrollWidth` 360) ni botones de menos de 48 px; un departamento creado sale en la auditoría como "Departamento creado · Tú"
-  - Criterio 15 → un test de error de carga en cada pantalla
+  - Criterio 15 → un test de error de carga con "Reintentar" en cada pantalla, y `AdminHomePage.test.tsx` (un 401 al cargar cualquiera de las tres cierra la sesión)
 - [x] `docs/api/openapi.json` regenerado: solo añade `actorName`
 
 ## ¿Qué haría fallar esto?
