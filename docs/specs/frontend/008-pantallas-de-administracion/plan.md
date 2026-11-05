@@ -1,0 +1,88 @@
+# Plan · 008 · Pantallas del administrador
+
+Spec: [spec.md](spec.md)
+
+Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, porque el menú del `ADMIN` usa su navegación (`isNavigationAvailable` y el menú de 5 entradas).
+
+## Pasos
+
+### 1. Backend: nombre del actor en la auditoría (criterio 13)
+
+- Ficheros:
+  - `identity/audit/AuditLogQueryService.java`: `actorNames(Collection<Long> actorIds)` devuelve el nombre de cada id que existe, con una sola consulta a `UserRepository` (mismo módulo);
+  - `identity/web/AuditLogEntryResponse.java`: gana `actorName`;
+  - `identity/web/AuditLogController.java`: rellena `actorName` con los nombres de la página;
+  - `docs/api/openapi.json`, regenerado.
+- Test que lo demuestra:
+  - `AuditLogQueryIntegrationTest`: un actor que existe trae su nombre; un id inexistente y un actor nulo, ninguno;
+  - `AuditLogControllerTest`: la respuesta lleva `actorName`, y nulo con actor nulo.
+- Verificar: `./mvnw -Dtest='AuditLog*Test' test` y `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
+- [ ] Hecho
+
+### 2. Rutas, menú e inicio del `ADMIN` (criterios 1 y 2)
+
+- Ficheros:
+  - `app/access.ts`: rutas `/admin`, `/admin/departments`, `/admin/categories` y `/admin/audit-logs` (solo `ADMIN`, dueño P1); `homeOf('ADMIN')` pasa a `/admin`;
+  - `app/BottomNav.tsx`: menú del `ADMIN` (Administración, Bandeja, Mapa, Avisos y Perfil);
+  - `app/routes.tsx` y `features/identity/admin/AdminHomePage.tsx`, con accesos a las tres pantallas;
+  - la nueva ruta en la tabla de la spec `frontend/001`.
+- Test que lo demuestra: `navigation.test.tsx` (menú e inicio de cada rol) y `AdminHomePage.test.tsx` (accesos, y redirección de `CITIZEN`, `OPERATOR` y `TECHNICIAN` desde `/admin…`).
+- Verificar: `npx vitest run src/app src/features/identity/admin`.
+- [ ] Hecho
+
+### 3. Departamentos (criterios 3 a 6 y 15)
+
+- Ficheros: `features/identity/admin/DepartmentsPage.tsx`, `adminApi.ts` (llamadas con `apiFetch` y los tipos generados), `adminMessages.ts` (textos de los `code`) y `admin.css`.
+- Test que lo demuestra: `DepartmentsPage.test.tsx`, con MSW: lista con activos e inactivos, crear, renombrar, 409 `DEPARTMENT_NAME_TAKEN` conservando lo escrito, dar de baja con confirmación, 409 `DEPARTMENT_IN_USE`, reactivar sin confirmación, y error de carga con "Reintentar".
+- Verificar: `npx vitest run src/features/identity/admin`.
+- [ ] Hecho
+
+### 4. Categorías (criterios 7 a 9 y 15)
+
+- Ficheros: `features/identity/admin/CategoriesPage.tsx` y lo que haga falta en `adminApi.ts` y `adminMessages.ts`.
+- Test que lo demuestra: `CategoriesPage.test.tsx`: lista con el nombre del departamento, desplegable solo con departamentos activos, crear, 409 `CATEGORY_NAME_TAKEN`, 422 `INVALID_DEPARTMENT`, cambiar nombre y departamento, dar de baja y reactivar.
+- Verificar: `npx vitest run src/features/identity/admin`.
+- [ ] Hecho
+
+### 5. Auditoría (criterios 10 a 12 y 15)
+
+- Ficheros: `features/identity/admin/AuditLogPage.tsx` y las acciones en texto en `adminMessages.ts`.
+- Test que lo demuestra: `AuditLogPage.test.tsx`:
+  - entradas con la acción en texto (y el código si no se conoce), el recurso con enlace si es una incidencia, el nombre, "Tú" y "Sistema";
+  - "Cargar más" con `pageToken`;
+  - "Ver solo sus acciones" con `actorId` y "Quitar";
+  - filtros con `resourceType`, `resourceId`, `from` y `to` en la hora de España, y "desde" posterior a "hasta" sin llamar a la API;
+  - vacío y error.
+- Verificar: `npx vitest run src/features/identity/admin`.
+- [ ] Hecho
+
+### 6. Cierre
+
+- Ficheros: `CHANGELOG.md`, `frontend/README.md` (rutas), README (el administrador en "Características"), la spec a `implementada`.
+- Prueba manual (criterio 14): las tres pantallas a 360 px con el backend real y el usuario `admin@urbanpulse.dev`, con capturas.
+- Verificar: `./mvnw -B verify` y `cd frontend && npm run lint && npm run build && npm test`.
+- [ ] Hecho
+
+## Verificación final
+
+- [ ] `./mvnw -B verify` en verde
+- [ ] `npm run lint`, `npm run build` y `npm test` en verde
+- [ ] Cada criterio de aceptación tiene su test:
+  - Criterios 1 y 2 → `navigation.test.tsx`, `AdminHomePage.test.tsx`
+  - Criterios 3 a 6 → `DepartmentsPage.test.tsx`
+  - Criterios 7 a 9 → `CategoriesPage.test.tsx`
+  - Criterios 10 a 12 → `AuditLogPage.test.tsx`
+  - Criterio 13 → `AuditLogQueryIntegrationTest`, `AuditLogControllerTest`
+  - Criterio 14 → prueba manual con capturas
+  - Criterio 15 → un test de error de carga en cada pantalla
+- [ ] `docs/api/openapi.json` regenerado
+
+## ¿Qué haría fallar esto?
+
+- Que la PR #159 no esté fusionada al empezar el paso 2 → el menú se apoya en su `BottomNav`. Si no ha entrado, el paso 2 espera o se rehace sobre la navegación actual.
+- Que otra PR cambie `openapi.json` a la vez → conflicto en el contrato. Se resuelve regenerando (`docs/api/README.md`).
+- Que el cambio de inicio del `ADMIN` rompa tests que esperan `/inbox` → se ven en `npm test` del paso 2 y se actualizan, porque es el comportamiento nuevo que pide la spec.
+
+## Riesgos y notas
+
+- Calendario: todo esta noche para la entrega de mañana. Si no da tiempo, lo que esté hecho se queda en la rama y entra en la siguiente entrega. No se fusiona a medias.

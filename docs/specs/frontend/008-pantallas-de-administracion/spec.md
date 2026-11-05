@@ -23,20 +23,19 @@ Sustituye el punto "Administración" que la spec `frontend/001` dejaba fuera de 
   - **Departamentos** (`/admin/departments`): lista con los inactivos, crear, renombrar, dar de baja y reactivar.
   - **Categorías** (`/admin/categories`): lista con las inactivas y su departamento, crear, cambiar el nombre o el departamento, dar de baja y reactivar.
   - **Auditoría** (`/admin/audit-logs`): las entradas de la más reciente a la más antigua, con "Cargar más" por cursor y filtros por tipo de recurso, id del recurso y fechas.
-  - Las cuatro rutas, solo para `ADMIN`, en `app/access.ts` y `app/routes.tsx`, y la entrada "Administración" en la navegación del `ADMIN`.
+  - Las cuatro rutas, solo para `ADMIN`, en `app/access.ts` y `app/routes.tsx`, y un menú propio del `ADMIN`: Administración, Bandeja, Mapa, Avisos y Perfil. Su inicio pasa a ser `/admin`.
+  - **Un cambio pequeño en el backend, dentro de `identity`:** cada entrada de `GET /api/v1/audit-logs` trae también `actorName`, el nombre de quien hizo la acción. Los usuarios y la auditoría son del mismo módulo, así que no cruza ninguna frontera.
 - Fuera de alcance:
-  - Cambios en el backend: se usa la API que ya existe.
   - Gestionar usuarios del personal (crear operadores y técnicos, cambiar roles): no hay API.
-  - Mostrar el nombre de quien hizo cada acción de la auditoría: la API solo da su id y no hay forma de consultar el nombre de otro usuario.
   - Borrar de verdad o reordenar a mano: la API solo tiene baja lógica y ordena por nombre.
 
 ## Criterios de aceptación
 
-Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la API simulada con MSW), salvo el 12, que es manual.
+Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la API simulada con MSW), salvo el 14, que es manual. El 13 es un test de integración del backend.
 
 ### Acceso
 
-1. Dado un `ADMIN`, cuando entra, entonces su navegación muestra "Administración", que lleva a `/admin`. Desde ahí llega a "Departamentos", "Categorías" y "Auditoría".
+1. Dado un `ADMIN`, cuando entra, entonces llega a `/admin` y su navegación muestra, en este orden, Administración, Bandeja, Mapa ("En preparación", como para el resto del personal, spec `frontend/007`), Avisos y Perfil. Desde `/admin` llega a "Departamentos", "Categorías" y "Auditoría".
 2. Dado un `CITIZEN`, `OPERATOR` o `TECHNICIAN`, cuando abre cualquier ruta `/admin…`, entonces no la ve: el guardia de rutas lo lleva a su inicio, como con cualquier ruta que no puede abrir (spec `frontend/001`). Su navegación no muestra "Administración".
 
 ### Departamentos
@@ -57,16 +56,21 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 10. Dado un `ADMIN` en `/admin/audit-logs`, cuando carga, entonces ve las 20 entradas más recientes (`GET /api/v1/audit-logs?pageSize=20`), cada una con:
     - la acción en texto ("Categoría creada", "Incidencia validada"…, con el código tal cual si no se conoce);
     - el recurso ("Categoría 3", "Incidencia 120"), con enlace al detalle si es una incidencia;
-    - quién la hizo ("Usuario 5", "Tú" si es el propio administrador, o "Sistema" si el actor es nulo, como el cierre automático);
+    - quién la hizo: su nombre (`actorName`), "Tú" si es el propio administrador, o "Sistema" si el actor es nulo, como el cierre automático. Si el usuario ya no existe, "Usuario 5";
     - el detalle, si lo hay, y la fecha relativa con la fecha exacta al lado.
 
     "Cargar más" pide la página siguiente con `pageToken`, y desaparece cuando no hay más.
-11. Dados los filtros tipo de recurso (Incidencia, Categoría o Departamento), id del recurso y fechas "desde" y "hasta" (días completos en la hora de España), cuando los aplica, entonces la lista se vuelve a pedir desde el principio con `resourceType`, `resourceId`, `from` (inicio del día "desde") y `to` (inicio del día siguiente a "hasta"). El id solo se puede escribir con un tipo elegido, y un "desde" posterior al "hasta" se avisa sin llamar a la API. Sin resultados, ve "No hay entradas con estos filtros."
+11. Dada una entrada hecha por una persona, cuando el `ADMIN` pulsa "Ver solo sus acciones", entonces la lista se vuelve a pedir con `actorId` y un aviso dice "Acciones de {nombre}", con "Quitar" para volver a ver todas. Con el actor "Sistema" no se ofrece.
+12. Dados los filtros tipo de recurso (Incidencia, Categoría o Departamento), id del recurso y fechas "desde" y "hasta" (días completos en la hora de España), cuando los aplica, entonces la lista se vuelve a pedir desde el principio con `resourceType`, `resourceId`, `from` (inicio del día "desde") y `to` (inicio del día siguiente a "hasta"). El id solo se puede escribir con un tipo elegido, y un "desde" posterior al "hasta" se avisa sin llamar a la API. Sin resultados, ve "No hay entradas con estos filtros."
+
+### Backend (`identity`)
+
+13. Dadas entradas de auditoría de usuarios que existen, cuando se consultan, entonces cada una trae `actorName` con el nombre completo de su actor. Con actor nulo, o de un usuario que ya no existe, `actorName` es nulo. Los nombres de una página se leen en una sola consulta.
 
 ### Comunes
 
-12. **Manual:** las tres pantallas se usan en un móvil de 360 px sin desplazamiento horizontal, con botones de al menos 48 px y textos de la guía visual.
-13. Dados los errores de carga (sin conexión, 401, 500), cuando ocurren, entonces cada pantalla muestra el mensaje común de `messageForError` con "Reintentar", sin datos a medias. Un 401 cierra la sesión como en el resto de la aplicación.
+14. **Manual:** las tres pantallas se usan en un móvil de 360 px sin desplazamiento horizontal, con botones de al menos 48 px y textos de la guía visual.
+15. Dados los errores de carga (sin conexión, 401, 500), cuando ocurren, entonces cada pantalla muestra el mensaje común de `messageForError` con "Reintentar", sin datos a medias. Un 401 cierra la sesión como en el resto de la aplicación.
 
 ## Contrato (ADR-0008)
 
@@ -82,9 +86,16 @@ Solo se usan endpoints que ya existen (specs `identity/006` y `identity/008`), t
 | POST | `/api/v1/categories` | Crear (`{ name, departmentId }`) |
 | PATCH | `/api/v1/categories/{id}` | Cambiar nombre o departamento |
 | POST | `/api/v1/categories/{id}:deactivate` / `:activate` | Dar de baja / reactivar |
-| GET | `/api/v1/audit-logs` | `resourceType`, `resourceId`, `from`, `to`, `pageSize`, `pageToken` |
+| GET | `/api/v1/audit-logs` | `resourceType`, `resourceId`, `actorId`, `from`, `to`, `pageSize`, `pageToken` |
 
-Los tipos salen de `src/api/generated/` (ADR-0012), sin escribir tipos a mano.
+Único cambio de contrato, compatible con lo anterior (se añade un campo):
+
+```java
+record AuditLogEntryResponse(Long id, Instant occurredAt, Long actorId, String actorName, String action,
+                             String resourceType, Long resourceId, String detail) {}
+```
+
+`docs/api/openapi.json` se regenera. Los tipos del frontend salen de `src/api/generated/` (ADR-0012), sin escribir tipos a mano.
 
 ## Eventos (ADR-0004)
 
@@ -96,7 +107,8 @@ Ninguno.
 
 ## Impacto en otros módulos
 
-- **Navegación común (`app/BottomNav.tsx`, P1):** el `ADMIN` tiene su propia lista de entradas: Bandeja, Administración, Avisos y Perfil. "Mapa" no se le muestra porque todavía no existe (RF08). La PR #159 de Juanjo también cambia `BottomNav.tsx`: la que entre después resuelve el conflicto conservando las dos cosas.
+- **Navegación común (`app/BottomNav.tsx` y `app/access.ts`, P1):** el `ADMIN` tiene su propio menú y su inicio pasa de `/inbox` a `/admin`, lo que actualiza la spec `frontend/001` en ese punto. Se construye sobre la navegación de la spec `frontend/007` (PR #159).
+- **`identity` (P1):** `AuditLogEntryResponse` gana `actorName`. La spec `identity/008` no cambia en lo demás.
 - **Resto de bloques:** ninguno. Las acciones de la auditoría de `lifecycle` y `urbancontext` solo se traducen a texto.
 
 ## Supuestos
@@ -106,8 +118,12 @@ Ninguno.
 - `[INFERIDO]` No hay maquetas del administrador en la guía visual: se usan los componentes y estilos que ya existen (`Card`, `Button`, `TextField`, `SelectField`, `Alert`).
 - `[INFERIDO]` "Dar de baja" pide confirmación porque deja de ofrecer el elemento a todo el mundo; "Reactivar" no, porque es fácil de deshacer.
 
+## Decisiones
+
+1. **Menú propio del `ADMIN`** (Ignacio, 2026-11-05): Administración, Bandeja, Mapa, Avisos y Perfil, con `/admin` como inicio. No tiene "Nueva": comunicar incidencias no es su trabajo, aunque la ruta le sigue permitida.
+2. **Nombre de quien hizo cada acción** (Ignacio, 2026-11-05): se muestra, con `actorName` en la respuesta de la auditoría. Filtrar por persona se hace desde una entrada ("Ver solo sus acciones"), no con un campo para escribir un número.
+3. **Calendario:** entra en la primera entrega (2026-11-06).
+
 ## Preguntas abiertas
 
-1. **Navegación:** ¿el `ADMIN` tiene "Administración" en el menú, en lugar de "Mapa" (propuesta), o basta con un acceso desde su Perfil, que no choca con la PR #159?
-2. **Filtro por quién lo hizo:** ¿lo dejamos fuera, como propone la spec? La API lo admite (`actorId`), pero sin nombres solo se podría filtrar por un número.
-3. **Calendario:** ¿esto entra en la entrega de mañana, o va a la siguiente? Son tres pantallas con sus tests: si entra mañana, el resto de PRs abiertas tienen prioridad para revisar y fusionar.
+Ninguna.
