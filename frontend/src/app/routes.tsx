@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router'
 import { AdminHomePage } from '../features/identity/admin/AdminHomePage'
+import { AuditLogPage } from '../features/identity/admin/AuditLogPage'
 import { CategoriesPage } from '../features/identity/admin/CategoriesPage'
 import { DepartmentsPage } from '../features/identity/admin/DepartmentsPage'
 import { LoginPage } from '../features/identity/LoginPage'
@@ -32,7 +33,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/admin': <AdminHomePage />, // P1
   '/admin/departments': <DepartmentsPage />, // P1
   '/admin/categories': <CategoriesPage />, // P1
-  '/admin/audit-logs': placeholder('Auditoría'), // P1
+  '/admin/audit-logs': <AuditLogPage />, // P1
 }
 
 export const routes: RouteObject[] = [

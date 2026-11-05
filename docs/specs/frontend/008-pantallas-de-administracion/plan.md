@@ -55,7 +55,7 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
   - filtros con `resourceType`, `resourceId`, `from` y `to` en la hora de España, y "desde" posterior a "hasta" sin llamar a la API;
   - vacío y error.
 - Verificar: `npx vitest run src/features/identity/admin`.
-- [ ] Hecho
+- [x] Hecho: los días se pasan a instantes con `auditDates.ts` (con su test, también en el cambio de hora)
 
 ### 6. Cierre
 
