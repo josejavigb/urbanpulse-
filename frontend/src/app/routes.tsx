@@ -1,5 +1,6 @@
 import type { RouteObject } from 'react-router'
 import { AdminHomePage } from '../features/identity/admin/AdminHomePage'
+import { CategoriesPage } from '../features/identity/admin/CategoriesPage'
 import { DepartmentsPage } from '../features/identity/admin/DepartmentsPage'
 import { LoginPage } from '../features/identity/LoginPage'
 import { ProfilePage } from '../features/identity/ProfilePage'
@@ -30,7 +31,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/profile': <ProfilePage />, // P1
   '/admin': <AdminHomePage />, // P1
   '/admin/departments': <DepartmentsPage />, // P1
-  '/admin/categories': placeholder('Categorías'), // P1
+  '/admin/categories': <CategoriesPage />, // P1
   '/admin/audit-logs': placeholder('Auditoría'), // P1
 }
 

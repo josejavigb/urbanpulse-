@@ -43,7 +43,7 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
 - Ficheros: `features/identity/admin/CategoriesPage.tsx` y lo que haga falta en `adminApi.ts` y `adminMessages.ts`.
 - Test que lo demuestra: `CategoriesPage.test.tsx`: lista con el nombre del departamento, desplegable solo con departamentos activos, crear, 409 `CATEGORY_NAME_TAKEN`, 422 `INVALID_DEPARTMENT`, cambiar nombre y departamento, dar de baja y reactivar.
 - Verificar: `npx vitest run src/features/identity/admin`.
-- [ ] Hecho
+- [x] Hecho: al editar, el desplegable ofrece también el departamento actual aunque esté inactivo, marcado "(inactivo)", para que se vea cuál tiene
 
 ### 5. Auditoría (criterios 10 a 12 y 15)
 
