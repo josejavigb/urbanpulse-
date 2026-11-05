@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Estructura visual común y navegación por rol (frontend/007, #158): acceso a Nueva para el personal, marca y salto al contenido, barra inferior móvil y menú lateral en escritorio; Mapa se identifica como pendiente hasta la entrega de RF08. Se conservan las pantallas y contratos existentes.
 - Presentación del detalle de P5 alineada con la guía (frontend/004, #160): historial como línea temporal accesible, evidencias enmarcadas y espaciado uniforme de comentarios, conservando orden, cursores, textos y permisos.
 
 - Bandeja del personal para RF07 (spec `search/007`): `/inbox` permite filtrar incidencias por estados, categoría, fecha, prioridad, distrito y departamento, respetando los permisos y la paginación del backend. Los estados iniciales dependen del rol, y las páginas parciales o vacías con cursor permiten continuar la búsqueda.
