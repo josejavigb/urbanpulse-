@@ -9,7 +9,7 @@ import { useCursorList } from './useCursorList'
 export function IncidentHistory({ incident, currentUserId }: { incident: Incident; currentUserId: number }) {
   const list = useCursorList<StatusChange>(`/api/v1/incidents/${incident.id}/status-changes`)
   return <Card aria-labelledby="incident-history"><h2 id="incident-history">Historial</h2>
-    <ol className="id-timeline">{list.items.map(change => <li key={change.id}>
+    <ol className="id-timeline" role="list" aria-label="Historial de la incidencia">{list.items.map(change => <li key={change.id}>
       <strong>{change.fromStatus === 'REPORTED' && change.toStatus === 'REPORTED' ? 'Información solicitada'
         : change.fromStatus === 'ASSIGNED' && change.toStatus === 'ASSIGNED' ? 'Reasignada'
         : `${statusLabels[change.fromStatus as IncidentStatus] ?? change.fromStatus} → ${statusLabels[change.toStatus as IncidentStatus] ?? change.toStatus}`}</strong>
