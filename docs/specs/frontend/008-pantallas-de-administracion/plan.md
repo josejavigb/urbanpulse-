@@ -17,7 +17,7 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
   - `AuditLogQueryIntegrationTest`: un actor que existe trae su nombre; un id inexistente y un actor nulo, ninguno;
   - `AuditLogControllerTest`: la respuesta lleva `actorName`, y nulo con actor nulo.
 - Verificar: `./mvnw -Dtest='AuditLog*Test' test` y `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
-- [ ] Hecho
+- [x] Hecho: 23 tests de auditoría en verde; el contrato solo gana `actorName`
 
 ### 2. Rutas, menú e inicio del `ADMIN` (criterios 1 y 2)
 

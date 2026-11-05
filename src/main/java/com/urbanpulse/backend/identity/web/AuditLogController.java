@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/v1/audit-logs")
 class AuditLogController {
@@ -26,7 +28,9 @@ class AuditLogController {
     CursorPage<AuditLogEntryResponse> find(@Valid @ModelAttribute @ParameterObject AuditLogQuery query) {
         CursorPage<AuditLog> page = auditLog.find(query.resourceType(),
                 query.resourceId(), query.actorId(), query.from(), query.to(), query.pageSize(), query.pageToken());
-        return new CursorPage<>(page.items().stream().map(AuditLogEntryResponse::from).toList(),
-                page.nextPageToken());
+        Map<Long, String> names = auditLog.actorNames(page.items().stream().map(AuditLog::getActorId).toList());
+        return new CursorPage<>(page.items().stream()
+                .map(entry -> AuditLogEntryResponse.from(entry, names.get(entry.getActorId())))
+                .toList(), page.nextPageToken());
     }
 }

@@ -2,6 +2,8 @@ package com.urbanpulse.backend.identity.audit;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.domain.User;
+import com.urbanpulse.backend.identity.domain.UserRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.data.domain.Sort;
@@ -11,8 +13,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Consulta del registro de auditoría, solo para ADMIN (spec identity/008): de la entrada más reciente a la más
@@ -24,10 +30,13 @@ public class AuditLogQueryService {
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("occurredAt"), Sort.Order.desc("id"));
 
     private final AuditLogRepository repository;
+    private final UserRepository userRepository;
     private final CurrentUserService currentUserService;
 
-    AuditLogQueryService(AuditLogRepository repository, CurrentUserService currentUserService) {
+    AuditLogQueryService(AuditLogRepository repository, UserRepository userRepository,
+                         CurrentUserService currentUserService) {
         this.repository = repository;
+        this.userRepository = userRepository;
         this.currentUserService = currentUserService;
     }
 
@@ -71,5 +80,20 @@ public class AuditLogQueryService {
                 query -> query.sortBy(NEWEST_FIRST).limit(pageSize + 1).all());
         return CursorPage.of(fetched, pageSize, entry -> new PageCursor(entry.getOccurredAt(), entry.getId()),
                 Function.identity());
+    }
+
+    /**
+     * El nombre de cada actor de una página de find, en una sola consulta (spec frontend/008, criterio 13). Los ids
+     * nulos (el sistema) y los de usuarios que ya no existen no salen en el mapa. No exige rol: solo se usa después de
+     * find, que ya lo ha exigido.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, String> actorNames(Collection<Long> actorIds) {
+        List<Long> ids = actorIds.stream().filter(Objects::nonNull).distinct().toList();
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return userRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(User::getId, User::getFullName));
     }
 }
