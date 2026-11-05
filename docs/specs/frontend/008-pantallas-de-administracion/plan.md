@@ -28,7 +28,7 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
   - la nueva ruta en la tabla de la spec `frontend/001`.
 - Test que lo demuestra: `navigation.test.tsx` (menú e inicio de cada rol) y `AdminHomePage.test.tsx` (accesos, y redirección de `CITIZEN`, `OPERATOR` y `TECHNICIAN` desde `/admin…`).
 - Verificar: `npx vitest run src/app src/features/identity/admin`.
-- [ ] Hecho
+- [x] Hecho: tres tests existentes esperaban que el `ADMIN` empezara en `/inbox` (`navigation`, `LoginPage` y `MyIncidentsPage`); se ajustan al inicio nuevo de la spec
 
 ### 3. Departamentos (criterios 3 a 6 y 15)
 

@@ -1,0 +1,6 @@
+/* Pantallas del administrador (spec frontend/008). Solo usa los tokens de la guía visual */
+.up-admin__sections { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.up-admin__section { display: block; color: inherit; text-decoration: none; border-radius: var(--up-radius); }
+.up-admin__section h2 { margin: 0 0 4px; font-size: 1.1rem; color: var(--up-primary); }
+.up-admin__section p { margin: 0; color: var(--up-muted); }
+.up-admin__section:hover h2, .up-admin__section:focus-visible h2 { text-decoration: underline; }
