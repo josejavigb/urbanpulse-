@@ -2,8 +2,10 @@ package com.urbanpulse.backend.search;
 
 import com.urbanpulse.backend.incidents.IncidentCreated;
 import com.urbanpulse.backend.incidents.IncidentProximityCandidate;
+import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.search.domain.DuplicateCandidate;
 import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
 import org.junit.jupiter.api.Tag;
@@ -49,6 +51,7 @@ class DuplicateDetectionServiceTest {
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
                 .thenReturn(List.of(nearby));
         when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(10L, 42L)).thenReturn(false);
+        givenNewIncidentOfCategory(42L, 1L);
 
         // when
         service.processIncidentCreated(event);
@@ -72,6 +75,7 @@ class DuplicateDetectionServiceTest {
                 10L, 36.7196, -4.4214, NOW.minusSeconds(60), IncidentStatus.REPORTED, 1L);
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
                 .thenReturn(List.of(samePoint));
+        givenNewIncidentOfCategory(42L, 1L);
         when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(any(), any())).thenReturn(false);
 
         // when
@@ -92,6 +96,7 @@ class DuplicateDetectionServiceTest {
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
                 .thenReturn(List.of(nearby));
         when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(10L, 42L)).thenReturn(true);
+        givenNewIncidentOfCategory(42L, 1L);
 
         // when
         service.processIncidentCreated(event);
@@ -124,6 +129,7 @@ class DuplicateDetectionServiceTest {
                 43L, 36.71987, -4.4214, NOW.plusSeconds(1), IncidentStatus.REPORTED, 1L);
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
                 .thenReturn(List.of(newerIncident));
+        givenNewIncidentOfCategory(42L, 1L);
 
         // when
         service.processIncidentCreated(event);
@@ -131,5 +137,30 @@ class DuplicateDetectionServiceTest {
         // then
         verify(repository, never()).existsByOriginalIncidentIdAndDuplicateIncidentId(43L, 42L);
         verify(repository, never()).save(any());
+    }
+
+    @Test
+    @Tag("regression")
+    void processIncidentCreated_nearbyIncidentOfAnotherCategory_isNotACandidate() {
+        // given: una farola apagada y, a 30 m, un contenedor lleno (otra categoría): no son la misma incidencia
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW);
+        IncidentProximityCandidate otherCategory = new IncidentProximityCandidate(
+                10L, 36.71987, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 2L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(otherCategory));
+        givenNewIncidentOfCategory(42L, 1L);
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then
+        verify(repository, never()).save(any());
+    }
+
+    // La incidencia nueva del evento, con su categoría: el evento no la trae y el servicio la lee de incidents
+    private void givenNewIncidentOfCategory(Long incidentId, Long categoryId) {
+        when(incidentService.findById(incidentId)).thenReturn(new IncidentResponse(incidentId, 1L, "Farola apagada",
+                null, categoryId, 36.7196, -4.4214, LocationSource.GPS, 10.0, null, IncidentStatus.REPORTED, null,
+                NOW, NOW));
     }
 }

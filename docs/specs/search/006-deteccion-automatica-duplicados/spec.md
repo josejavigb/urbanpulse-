@@ -10,6 +10,8 @@ fecha: 2026-10-30
 
 Issue: #56
 
+> Actualizada el 2026-11-05: solo son candidatas las incidencias de la misma categoría (decisión 4 y criterio 8).
+
 ## Objetivo
 
 Completar el requisito RF16 para que el sistema sugiera automáticamente incidencias similares cada vez que se registra una nueva incidencia (`IncidentCreated`), analizando proximidad geográfica y temporal con incidencias abiertas existentes, de modo que los operadores dispongan de candidatos en `/api/v1/search/duplicate-candidates/{incidentId}` sin necesidad de inserciones manuales.
@@ -19,7 +21,7 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
 - **Incluye:**
   - Listener asíncrono `@ApplicationModuleListener` en `search` que consume `IncidentCreated`.
   - Método público en `IncidentService` (`incidents`) para consultar incidencias abiertas en un radio geográfico y ventana temporal (se declara en el plan para revisión de Fernando).
-  - Algoritmo v1 de similitud (radio 100 metros, ventana de 30 días, estados no finales).
+  - Algoritmo v1 de similitud (radio 100 metros, ventana de 30 días, estados no finales y misma categoría).
   - Cálculo de `similarityScore` normalizado entre 0.0 y 1.0.
   - Creación idempotente de registros `DuplicateCandidate` en estado `PENDING`.
 - **Fuera de alcance:**
@@ -47,6 +49,7 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
    - Radio máximo: **100 metros**.
    - Ventana temporal: **30 días**.
    - Estados comparables: incidencias no resueltas ni rechazadas.
+   - Misma categoría que la incidencia nueva: una farola apagada y un contenedor lleno a pocos metros no son la misma incidencia. `IncidentCreated` no trae la categoría, así que `search` la lee con `IncidentService.findById`, solo si hay incidencias cercanas. Dos incidencias sin categoría sí se comparan.
    - La incidencia candidata debe haberse creado estrictamente antes que la incidencia del evento; así el par siempre va de la incidencia más antigua a la más nueva.
 5. **Cálculo de `similarityScore`:**
    - La puntuación refleja la cercanía:
@@ -63,6 +66,7 @@ Completar el requisito RF16 para que el sistema sugiera automáticamente inciden
 5. **Dado** que se produce un error durante la detección de duplicados, **cuando** el listener falla, **entonces** la incidencia original permanece creada y registrada correctamente.
 6. **Dado** una incidencia existente con candidatos y otra incidencia que solo aparece como `originalIncidentId`, **cuando** el operador consulta `/api/v1/search/duplicate-candidates/{incidentId}`, **entonces** recibe solo los candidatos cuyo `duplicateIncidentId` coincide, paginados y ordenados; si no hay candidatos, recibe una página vacía.
 7. **Dado** un evento cuya incidencia tiene una hora de creación y un candidato cercano creado a la misma hora o después, **cuando** se procesa el evento, **entonces** no se crea el par inverso y solo se consideran candidatas las incidencias creadas antes del evento.
+8. **Dado** una incidencia abierta a 30 metros de otra categoría, **cuando** se procesa el evento de la nueva, **entonces** no se genera candidato a duplicado.
 
 ## Impacto en otros módulos
 
