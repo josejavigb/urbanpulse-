@@ -77,6 +77,8 @@ Cada criterio se convertirá en al menos un test.
 
 `pageSize` de 1 a 100, 20 por defecto, como el resto de listados.
 
+Las dos rutas responden 400 `MALFORMED_REQUEST` (ADR-0008) si el `{id}` o `pageSize` no es un número, o si el cuerpo de `:set-priority` falta, no es JSON válido o trae una prioridad que no existe.
+
 409 `INCIDENT_LOCKED` responde si otra operación tiene la incidencia bloqueada más de 3 s (spec `incidents/007`).
 
 ```java

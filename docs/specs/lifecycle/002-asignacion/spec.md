@@ -123,6 +123,8 @@ Cada criterio se convertirá en al menos un test.
 
 `pageSize` de 1 a 100, 20 por defecto, como el resto de listados.
 
+Las dos rutas responden además 400 `MALFORMED_REQUEST` (ADR-0008) si el `{id}` o `pageSize` no es un número, o si el cuerpo de `:assign` falta, no es JSON válido o trae un `departmentId` que no es un número.
+
 `:start` y `:resolve` mantienen el contrato de la spec 001. `:resolve` puede responder además 403 `FORBIDDEN` a un `TECHNICIAN` que no es el de la asignación activa. `:resolve` y `:request-info` pueden responder además 409 `INCIDENT_LOCKED`, porque leen la incidencia con bloqueo. `ASSIGNMENT_CONFLICT` responde cuando dos asignaciones de la misma incidencia chocan con el índice único de `assignments`.
 
 ```java

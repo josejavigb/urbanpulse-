@@ -14,10 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Objects;
 
 /**
  * Detecta automáticamente candidatos a duplicado cuando se crea una incidencia (spec search/006, RF16).
- * Radio: 100 m. Ventana temporal: 30 días. Solo estados abiertos.
+ * Radio: 100 m. Ventana temporal: 30 días. Solo estados abiertos y de la misma categoría.
  * No requiere rol: lo invoca el listener de eventos, no una petición HTTP.
  */
 @Service
@@ -54,10 +55,19 @@ public class DuplicateDetectionService {
                 event.createdAt().minus(WINDOW_DAYS, ChronoUnit.DAYS),
                 event.incidentId()
         );
+        if (candidates.isEmpty()) {
+            return;
+        }
+        // El evento no trae la categoría: se lee la de la incidencia nueva (spec 006, decisión 4)
+        Long categoryId = incidentService.findById(event.incidentId()).categoryId();
 
         int created = 0;
         for (IncidentProximityCandidate candidate : candidates) {
             if (!candidate.createdAt().isBefore(event.createdAt())) {
+                continue;
+            }
+            // Una farola y un contenedor a pocos metros no son la misma incidencia
+            if (!Objects.equals(candidate.categoryId(), categoryId)) {
                 continue;
             }
             // Idempotencia: el par (original, duplicado) solo se crea una vez (spec 006).

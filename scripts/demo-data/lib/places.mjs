@@ -31,10 +31,13 @@ export function offset(point, meters, bearing) {
   }
 }
 
-/** Un punto de un distrito al azar, a menos de 700 m de su centro y más concentrado cerca del centro. */
+/**
+ * Un punto de un distrito al azar, a menos de 700 m de su centro y repartido por igual en todo ese círculo. Concentrarlo
+ * en el centro amontonaba las incidencias y la detección de duplicados (100 m) las emparejaba casi todas.
+ */
 export function randomPlace(random) {
   const district = random.pick(DISTRICTS)
-  const meters = MAX_DISTRICT_RADIUS_METERS * Math.sqrt(random.next()) * random.next()
+  const meters = MAX_DISTRICT_RADIUS_METERS * Math.sqrt(random.next())
   return { district: district.name, ...offset(district, meters, random.next() * 2 * Math.PI) }
 }
 

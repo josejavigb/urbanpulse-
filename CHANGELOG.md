@@ -18,6 +18,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Added
 
 - Estructura visual común y navegación por rol (frontend/007, #158): acceso a Nueva para el personal, marca y salto al contenido, barra inferior móvil y menú lateral en escritorio; Mapa se identifica como pendiente hasta la entrega de RF08. Se conservan las pantallas y contratos existentes.
+- Presentación del detalle de P5 alineada con la guía (frontend/004, #160): historial como línea temporal accesible, evidencias enmarcadas y espaciado uniforme de comentarios, conservando orden, cursores, textos y permisos.
 
 - Bandeja del personal para RF07 (spec `search/007`): `/inbox` permite filtrar incidencias por estados, categoría, fecha, prioridad, distrito y departamento, respetando los permisos y la paginación del backend. Los estados iniciales dependen del rol, y las páginas parciales o vacías con cursor permiten continuar la búsqueda.
 - Detección automática de candidatos a incidencias duplicadas (RF16, spec `search/006`): tras crear una incidencia, un listener asíncrono busca incidencias abiertas a menos de 100 m y creadas en los últimos 30 días; crea candidatos `PENDING` idempotentes con score de proximidad. `GET /api/v1/search/duplicate-candidates/{incidentId}` permite al operador consultar los candidatos paginados de esa incidencia.
@@ -86,6 +87,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Errores de `lifecycle` en el contrato OpenAPI (issue #150, spec `lifecycle/007`): las 16 operaciones de `lifecycle` documentan en `docs/api/openapi.json` sus respuestas de error (400, 401, 403, 404, 409 y 422 según la spec de cada una) como `application/problem+json` con el nuevo esquema `ProblemDetail`, y cada descripción nombra sus `code`. El 200 y el comportamiento de los endpoints no cambian. Las specs `lifecycle/001` a `005` corrigen su párrafo de errores comunes, y la deuda gana D-L19 (el esquema `ProblemDetail` no nombra `code`, `requestId` ni `errors[]` hasta que `shared` publique uno común).
 - Documentación de `lifecycle` revisada (issue #149): mapa del módulo en `docs/specs/lifecycle/README.md`; specs y planes de `lifecycle/001` a `006`, `frontend/002` y `frontend/003` alineados con la plantilla (nombre real de cada migración, criterios en "Dado, cuando, entonces" y cada criterio con sus métodos de test); deuda de `lifecycle` revisada (D-L7, D-L10, D-L11 y los huecos D-L3 y D-L14); el ADR-0014 pasa a `accepted`, y los diagramas de estados de `docs/architecture.md` y `.agents/context/domain.md` dibujan todas las transiciones, también la reasignación `ASSIGNED → ASSIGNED`.
 - Limpieza del backend de `lifecycle` (issue #141), sin cambio funcional ni de contrato.
 - `IncidentResponse.priority` pasa de texto libre a los cuatro valores de `IncidentPriority`: en el JSON sigue siendo un texto o `null`, pero en el contrato OpenAPI es un enum. La columna `incidents.priority` pasa a `varchar(20)` con `CHECK`.
@@ -110,6 +112,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- La detección de duplicados (spec `search/006`) solo empareja incidencias de la misma categoría: una farola y un contenedor a pocos metros ya no son candidatos. El script de datos de la demo reparte las incidencias por igual en cada distrito, en lugar de amontonarlas en el centro. Con 2.000 incidencias salían 9.852 candidatos.
 - Deudas técnicas de `lifecycle` D-L11, D-L12 y D-L15 (spec `lifecycle/008`, issue #153):
   - el aviso de respuesta del ciudadano lee la incidencia con bloqueo y casa también una solicitud del mismo instante;
   - el planificador tiene 2 hilos (`spring.task.scheduling.pool.size`), y una importación de `urbancontext` ya no retrasa el cierre automático;

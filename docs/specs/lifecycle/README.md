@@ -18,6 +18,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [004 · Prioridad](004-prioridad/spec.md) | Prioridad manual con motivo y su historial | RF10 | #58 |
 | [005 · Correo](005-correo/spec.md) | El correo como segundo canal de avisos (ADR-0013) | RF14 | #105 |
 | [006 · Cierre por plazo](006-cierre-por-plazo/spec.md) | Cierre automático de las incidencias resueltas | RF12 | #104 |
+| [007 · Errores en el contrato](007-errores-en-el-contrato/spec.md) | Respuestas de error de `lifecycle` en el contrato OpenAPI (ADR-0008) | RF09–RF12, RF14 | #150 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 

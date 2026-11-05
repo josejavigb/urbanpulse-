@@ -98,7 +98,7 @@ Cada criterio se convertirá en al menos un test.
 | GET | `/api/v1/notification-preferences` | Cualquier usuario autenticado (solo la suya) | — | 200 `NotificationPreferenceResponse` | 401 |
 | PUT | `/api/v1/notification-preferences` | Cualquier usuario autenticado (solo la suya) | `NotificationPreferenceRequest` | 200 `NotificationPreferenceResponse` | 401, 422 `VALIDATION_ERROR` |
 
-El `PUT` crea la fila si no existe y la cambia si existe. Repetirlo con el mismo valor responde igual.
+El `PUT` crea la fila si no existe y la cambia si existe. Repetirlo con el mismo valor responde igual. Responde además 400 `MALFORMED_REQUEST` (ADR-0008) si el cuerpo falta o no es JSON válido.
 
 ```java
 // lifecycle.web
