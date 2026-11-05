@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: frontend
 rf: [RF02, RF18]
 autor: Ignacio

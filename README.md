@@ -20,7 +20,7 @@ Proyecto de la asignatura en la Universidad de Málaga, desarrollado por un equi
 | | Asignar la incidencia a un departamento | RF11 |
 | | Ver el contexto urbano de una incidencia: barrio, distrito y activos cercanos | RF21, RF22, RF24 |
 | Técnico | Empezar y resolver las incidencias asignadas, con comentarios y evidencias | RF12, RF13 |
-| Administración | Gestionar categorías y departamentos, y consultar el registro de auditoría | RF02, RF18 |
+| Administración | Gestionar categorías y departamentos, y consultar el registro de auditoría con quién hizo cada cambio, desde sus propias pantallas | RF02, RF18 |
 | Todos | Permisos según el rol (ciudadano, operador, técnico y administrador) | RF02 |
 
 **Además:**

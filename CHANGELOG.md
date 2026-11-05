@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Pantallas del administrador (spec `frontend/008`, RF02, RF18): el `ADMIN` empieza en `/admin` y tiene su propio menú (Administración, Bandeja, Mapa, Avisos y Perfil). Desde ahí gestiona los departamentos y las categorías, también los inactivos (crear, editar, dar de baja con confirmación y reactivar), y consulta la auditoría con filtros por recurso, fechas y persona. Cada entrada de `GET /api/v1/audit-logs` trae ahora `actorName`, el nombre de quien hizo la acción (cambio compatible del contrato).
 - Estructura visual común y navegación por rol (frontend/007, #158): acceso a Nueva para el personal, marca y salto al contenido, barra inferior móvil y menú lateral en escritorio; Mapa se identifica como pendiente hasta la entrega de RF08. Se conservan las pantallas y contratos existentes.
 - Presentación del detalle de P5 alineada con la guía (frontend/004, #160): historial como línea temporal accesible, evidencias enmarcadas y espaciado uniforme de comentarios, conservando orden, cursores, textos y permisos.
 
