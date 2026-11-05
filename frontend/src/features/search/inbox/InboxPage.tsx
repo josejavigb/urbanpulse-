@@ -13,6 +13,7 @@ import { PriorityBadge } from '../../../ui/PriorityBadge'
 import { SelectField } from '../../../ui/SelectField'
 import { StatusBadge } from '../../../ui/StatusBadge'
 import type { UserMessage } from '../../../lib/errors'
+import { useSession } from '../../../session/context'
 import {
   loadInboxCategories, loadInboxDepartments, loadInboxDistricts, searchInbox,
 } from './inboxApi'
@@ -34,12 +35,20 @@ const STATUSES: IncidentStatus[] = [
 ]
 const PRIORITIES: IncidentPriority[] = ['URGENT', 'HIGH', 'MEDIUM', 'LOW']
 
+// Lo que ve cada rol sin marcar estados: la bandeja inicial del backend (spec search/007, criterio 1)
+const initialStatusesHint: Record<string, string> = {
+  OPERATOR: 'Si no marcas ninguno, ves las reportadas y las validadas.',
+  TECHNICIAN: 'Si no marcas ninguno, ves las asignadas.',
+  ADMIN: 'Si no marcas ninguno, ves todos los estados.',
+}
+
 const inboxErrors: Record<string, UserMessage> = {
   INVALID_PAGE_TOKEN: { title: 'La lista ha cambiado.', detail: 'Vuelve a cargarla desde el principio.' },
   VALIDATION_ERROR: { title: 'Revisa los filtros y vuelve a intentarlo.' },
 }
 
 export function InboxPage() {
+  const { user } = useSession()
   const [filters, setFilters] = useState<InboxFilters>({ ...EMPTY_FILTERS })
   const [appliedFilters, setAppliedFilters] = useState<InboxFilters>({ ...EMPTY_FILTERS })
   const [categories, setCategories] = useState<InboxCategory[]>([])
@@ -207,7 +216,7 @@ export function InboxPage() {
           <form className="up-inbox__filters" onSubmit={applyFilters}>
             <fieldset className="up-inbox__statuses">
               <legend>Estado</legend>
-              <p>Si no marcas ninguno, se usan los estados iniciales de tu rol.</p>
+              {user && initialStatusesHint[user.role] && <p>{initialStatusesHint[user.role]}</p>}
               <div className="up-inbox__status-options">
                 {STATUSES.map(status => (
                   <label key={status} className="up-inbox__check">

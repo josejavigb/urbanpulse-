@@ -65,6 +65,18 @@ describe('InboxPage (spec search/007)', () => {
     },
   )
 
+  it.each<[Role, string]>([
+    ['OPERATOR', 'Si no marcas ninguno, ves las reportadas y las validadas.'],
+    ['TECHNICIAN', 'Si no marcas ninguno, ves las asignadas.'],
+    ['ADMIN', 'Si no marcas ninguno, ves todos los estados.'],
+  ])('explica qué estados ve %s si no marca ninguno', async (role, hint) => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+    renderApp('/inbox', role)
+
+    expect(await screen.findByText(hint)).toBeInTheDocument()
+  })
+
   it('aplica los filtros seleccionados en la consulta del inbox', async () => {
     optionsRespond()
     const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))

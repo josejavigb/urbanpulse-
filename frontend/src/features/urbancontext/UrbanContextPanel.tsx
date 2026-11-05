@@ -63,9 +63,9 @@ export function UrbanContextPanel({ snapshot, loading = false, errorCode, onRetr
     <div className="uc-grid">
       <ContextMap snapshot={snapshot} />
       <section className="uc-candidates" aria-label="Activos próximos">
-        <h3>Activos próximos</h3><p className="uc-muted">Hasta {snapshot.radiusMeters} m · candidatos por distancia</p>
+        <h3>Activos próximos</h3><p className="uc-muted">Elementos municipales cercanos, como las paradas de autobús, hasta {snapshot.radiusMeters} m y ordenados por distancia.</p>
         <p>La proximidad no confirma qué activo está afectado. Revisa y elige uno.</p>
-        {snapshot.nearbyAssets.length === 0 ? <p>No hay candidatos en esta fotografía.</p> : <ul>
+        {snapshot.nearbyAssets.length === 0 ? <p>No hay activos urbanos a menos de {snapshot.radiusMeters} m.</p> : <ul>
           {snapshot.nearbyAssets.map(asset => {
             const selected = snapshot.selectedAsset?.externalId === asset.externalId && snapshot.selectedAsset.source === asset.source
             return <li key={`${asset.source}:${asset.externalId}`}>
@@ -88,7 +88,7 @@ export function UrbanContextPanel({ snapshot, loading = false, errorCode, onRetr
       </section>
     </div>
     <section className="uc-sources" aria-label="Procedencia de los datos">
-      <h3>Fuentes y vigencia</h3><p className="uc-muted">Ayuntamiento de Málaga · calidad en el momento de generar la fotografía.</p>
+      <h3>Fuentes y vigencia</h3><p className="uc-muted">Ayuntamiento de Málaga · estado de los datos cuando se calculó el contexto.</p>
       <ul>{snapshot.sources.map(source => <li key={source.source}>
         <a href={source.sourceUrl} target="_blank" rel="noreferrer">{sourceLabels[source.source]}</a>
         <span>{qualityLabels[source.quality]}</span>
