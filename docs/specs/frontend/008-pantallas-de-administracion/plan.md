@@ -62,21 +62,21 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
 - Ficheros: `CHANGELOG.md`, `frontend/README.md` (rutas), README (el administrador en "Características"), la spec a `implementada`.
 - Prueba manual (criterio 14): las tres pantallas a 360 px con el backend real y el usuario `admin@urbanpulse.dev`, con capturas.
 - Verificar: `./mvnw -B verify` y `cd frontend && npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho: la prueba manual encontró que la cabecera común partía "Departamentos" a mitad de palabra a 360 px (`overflow-wrap: anywhere`). Se corrige en `ui/ui.css`: solo parte una palabra que no cabe sola y baja el título a 19 px hasta 389 px. Todos los títulos caben en una línea a 320, 360 y 390 px
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde
-- [ ] `npm run lint`, `npm run build` y `npm test` en verde
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1428, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] `npm run lint`, `npm run build` y `npm test` en verde: 46 ficheros y 414 tests
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 y 2 → `navigation.test.tsx`, `AdminHomePage.test.tsx`
   - Criterios 3 a 6 → `DepartmentsPage.test.tsx`
   - Criterios 7 a 9 → `CategoriesPage.test.tsx`
   - Criterios 10 a 12 → `AuditLogPage.test.tsx`
   - Criterio 13 → `AuditLogQueryIntegrationTest`, `AuditLogControllerTest`
-  - Criterio 14 → prueba manual con capturas
+  - Criterio 14 → prueba manual con el backend real y Chromium a 360 px: el `ADMIN` entra en `/admin`; en las cuatro pantallas no hay desplazamiento horizontal (`scrollWidth` 360) ni botones de menos de 48 px; un departamento creado sale en la auditoría como "Departamento creado · Tú"
   - Criterio 15 → un test de error de carga en cada pantalla
-- [ ] `docs/api/openapi.json` regenerado
+- [x] `docs/api/openapi.json` regenerado: solo añade `actorName`
 
 ## ¿Qué haría fallar esto?
 
