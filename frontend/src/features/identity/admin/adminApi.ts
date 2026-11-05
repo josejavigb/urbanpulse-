@@ -1,0 +1,42 @@
+import { apiFetch } from '../../../api/client'
+import type { components } from '../../../api/generated/api'
+
+// Llamadas de las pantallas del administrador (spec frontend/008), con los tipos generados del contrato (ADR-0012)
+type Schemas = components['schemas']
+export type Department = Required<Schemas['DepartmentResponse']>
+export type Category = Required<Schemas['CategoryResponse']>
+export type AuditEntry = Schemas['AuditLogEntryResponse'] & { id: number; occurredAt: string; action: string; resourceType: string }
+export type AuditPage = { items?: AuditEntry[]; nextPageToken?: string | null }
+
+export type CatalogKind = 'departments' | 'categories'
+export type CatalogValues = { name: string; departmentId?: number }
+
+export function listCatalog<T extends Department | Category>(kind: CatalogKind, signal?: AbortSignal): Promise<T[]> {
+  return apiFetch<T[]>(`/api/v1/${kind}?includeInactive=true`, { signal })
+}
+
+export function createCatalogItem(kind: CatalogKind, values: CatalogValues): Promise<unknown> {
+  return apiFetch(`/api/v1/${kind}`, { method: 'POST', body: values })
+}
+
+/** Solo manda lo que cambia: en un PATCH, un campo que no se envía no cambia (spec identity/006, criterio 8). */
+export function updateCatalogItem(kind: CatalogKind, id: number, changes: Partial<CatalogValues>): Promise<unknown> {
+  return apiFetch(`/api/v1/${kind}/${id}`, { method: 'PATCH', body: changes })
+}
+
+export function setCatalogItemActive(kind: CatalogKind, id: number, active: boolean): Promise<unknown> {
+  return apiFetch(`/api/v1/${kind}/${id}:${active ? 'activate' : 'deactivate'}`, { method: 'POST' })
+}
+
+export type AuditFilters = { resourceType: string; resourceId: string; actorId: string; from: string; to: string }
+export const AUDIT_PAGE_SIZE = 20
+
+/** from y to ya son instantes ISO: from incluido y to excluido (spec identity/008, criterio 9). */
+export function searchAuditLogs(filters: AuditFilters, pageToken?: string, signal?: AbortSignal): Promise<AuditPage> {
+  const query = new URLSearchParams({ pageSize: String(AUDIT_PAGE_SIZE) })
+  for (const key of ['resourceType', 'resourceId', 'actorId', 'from', 'to'] as const) {
+    if (filters[key]) query.set(key, filters[key])
+  }
+  if (pageToken) query.set('pageToken', pageToken)
+  return apiFetch<AuditPage>(`/api/v1/audit-logs?${query}`, { signal })
+}

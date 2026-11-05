@@ -33,9 +33,10 @@ Se construye sobre `develop` con la PR #159 (spec `frontend/007`) ya fusionada, 
 ### 3. Departamentos (criterios 3 a 6 y 15)
 
 - Ficheros: `features/identity/admin/DepartmentsPage.tsx`, `adminApi.ts` (llamadas con `apiFetch` y los tipos generados), `adminMessages.ts` (textos de los `code`) y `admin.css`.
+  - Comparten con Categorías: `CatalogForm.tsx` (alta y edición), `CatalogItem.tsx` (fila con sus acciones), `useCatalog.ts`, `CatalogPageState.tsx` (carga y error) y `catalogText.ts` (textos en masculino y femenino). En los tests, `catalogTestApi.ts` simula la API con estado.
 - Test que lo demuestra: `DepartmentsPage.test.tsx`, con MSW: lista con activos e inactivos, crear, renombrar, 409 `DEPARTMENT_NAME_TAKEN` conservando lo escrito, dar de baja con confirmación, 409 `DEPARTMENT_IN_USE`, reactivar sin confirmación, y error de carga con "Reintentar".
 - Verificar: `npx vitest run src/features/identity/admin`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Categorías (criterios 7 a 9 y 15)
 
