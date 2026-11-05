@@ -8,7 +8,7 @@ fecha: 2026-11-05
 
 # 008 · Pantallas del administrador
 
-Issue: #N
+Issue: #167
 
 ## Objetivo
 
