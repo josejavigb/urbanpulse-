@@ -111,6 +111,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- La detección de duplicados (spec `search/006`) solo empareja incidencias de la misma categoría: una farola y un contenedor a pocos metros ya no son candidatos. El script de datos de la demo reparte las incidencias por igual en cada distrito, en lugar de amontonarlas en el centro. Con 2.000 incidencias salían 9.852 candidatos.
 - Deudas técnicas de `lifecycle` D-L11, D-L12 y D-L15 (spec `lifecycle/008`, issue #153):
   - el aviso de respuesta del ciudadano lee la incidencia con bloqueo y casa también una solicitud del mismo instante;
   - el planificador tiene 2 hilos (`spring.task.scheduling.pool.size`), y una importación de `urbancontext` ya no retrasa el cierre automático;
