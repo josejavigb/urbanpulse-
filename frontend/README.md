@@ -26,6 +26,16 @@ Aplicación web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-
 
 El CI ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test`.
 
+## Navegación y distribución
+
+La estructura común (spec `frontend/007`) conserva una sola instancia de cada pantalla: barra inferior en móvil y navegación lateral desde 1024 px. La cabecera muestra UrbanPulse, el título y el rol del personal; el primer enlace de teclado permite saltar al contenido. Redimensionar no reinicia los formularios.
+
+- Ciudadano: Mis incidencias, Nueva, Avisos y Perfil.
+- Personal: Bandeja, Nueva, Mapa, Avisos y Perfil. Nueva está disponible para todos los roles autorizados, usando el formulario existente de P2.
+- Mapa aparece deshabilitado como «En preparación» mientras P4 no entregue RF08. Su URL directa conserva el placeholder y sus permisos. Al sustituirlo por una pantalla funcional, actualizar `available` en la ruta `/map` de `src/app/access.ts` y sus pruebas de navegación.
+
+La disponibilidad de un enlace es presentación; no sustituye las guardas de sesión y rol ni los permisos del backend. Las pantallas de negocio, la sesión y los contratos de API conservan sus responsables originales.
+
 **Tipos de la API:** se generan en `src/api/generated/` antes de cada `dev`, `build` y `test`, y no se suben al repositorio. Si alguien cambia `docs/api/openapi.json`, vuelve a lanzar `npm run dev` (o `npm run generate:api`). Si tu código ya no encaja con el contrato, `npm run build` falla.
 
 ## Estructura de `src/`
