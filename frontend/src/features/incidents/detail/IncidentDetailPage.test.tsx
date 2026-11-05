@@ -152,6 +152,10 @@ describe('Detalle integrado', () => {
     await userEvent.click(button)
     expect(await screen.findByText('Información solicitada')).toBeInTheDocument()
     expect(screen.getByText('Incidencia reportada')).toBeInTheDocument()
+    const timeline = screen.getByRole('list', { name: 'Historial de la incidencia' })
+    expect(timeline.tagName).toBe('OL')
+    expect(timeline.querySelectorAll('li')).toHaveLength(3)
+    expect(timeline.textContent).toMatch(/Resuelta → Cerrada.*Información solicitada.*Incidencia reportada/)
     expect(tokens).toEqual([null, 'hist +/='])
   })
   it('regression: ASSIGNED a ASSIGNED es reasignación y REPORTED a REPORTED es información', async () => {
