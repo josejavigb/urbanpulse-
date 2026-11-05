@@ -19,6 +19,8 @@ Maquetas de José para la primera versión: móvil primero, una sola paleta y un
 
 ## Cómo se usa en el código
 
+La spec `frontend/007` adapta la estructura compartida: la navegación inferior móvil pasa a lateral desde 1024px, y la cabecera mantiene marca, título y rol. Se conserva esta paleta y los componentes de la guía. El personal tiene acceso a Nueva; Mapa se identifica como En preparación hasta la entrega de RF08. El cambio de distribución no duplica ni remonta las pantallas.
+
 - **Colores, radios, alto mínimo y fuente:** las variables `--up-*` de `frontend/src/ui/tokens.css`. No escribas un color a mano.
 - **Componentes:** `frontend/src/ui/` (`Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge`). Una pantalla con sesión va dentro de `Page` (`frontend/src/app/Page.tsx`), que pone la cabecera.
 - **Textos de error:** `messageFor(code)` de `frontend/src/lib/errors.ts`, con los textos de tus propios `code`.
