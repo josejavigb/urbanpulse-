@@ -19,16 +19,18 @@ Proyecto de la asignatura en la Universidad de Málaga, desarrollado por un equi
 | | Fijar la prioridad con su justificación | RF10 |
 | | Asignar la incidencia a un departamento | RF11 |
 | | Ver el contexto urbano de una incidencia: barrio, distrito y activos cercanos | RF21, RF22, RF24 |
+| Personal | Buscar y filtrar en su bandeja por estado, categoría, fecha, prioridad, distrito y departamento | RF07 |
 | Técnico | Empezar y resolver las incidencias asignadas, con comentarios y evidencias | RF12, RF13 |
 | Administración | Gestionar categorías y departamentos, y consultar el registro de auditoría | RF02, RF18 |
 | Todos | Permisos según el rol (ciudadano, operador, técnico y administrador) | RF02 |
 
 **Además:**
 - **Ciclo de vida controlado:** solo se permiten las transiciones válidas, cada cambio queda en el historial y en la auditoría, y las incidencias resueltas se cierran solas si nadie las reabre en un plazo (RF12, RF18).
+- **Posibles duplicados:** al crear una incidencia, el sistema propone las incidencias abiertas de la misma categoría a menos de 100 m y de los últimos 30 días. El operador las confirma o las descarta desde la API (RF16).
 - **Degradación controlada:** si los datos abiertos no responden, la incidencia se crea igual y el contexto se calcula después (RF26).
 - **Datos externos:** solo los catálogos municipales de Málaga, sin otros servicios (RF23).
 
-**En desarrollo para esta versión:** búsqueda y filtros del personal, mapa de incidencias, detección de duplicados, estadísticas y análisis por zona (RF07, RF08, RF15–RF17), y las pantallas de la aplicación web de cada bloque.
+**Para la siguiente versión:** el mapa de incidencias (RF08), las estadísticas (RF15), la pantalla de duplicados y la similitud por texto (RF16) y el análisis por zona (RF17).
 
 **Fuera de la v1:** la meteorología, el geocodificador (las incidencias no tienen dirección normalizada) y cualquier predicción o modelo (RF20, RF25). Los informes exportables (RF19) quedan para una versión posterior.
 
@@ -63,7 +65,7 @@ cd frontend && npm ci && npm run dev                      # aplicación web, en 
 
 Abre http://localhost:5173 y entra, por ejemplo, con `ciudadano@urbanpulse.dev` u `operador@urbanpulse.dev` y la contraseña `urbanpulse-dev`. La API está en http://localhost:8080/swagger-ui.html.
 
-Los pasos completos, con Windows y PowerShell, están en [docs/development.md](docs/development.md).
+Los pasos completos, con Windows y PowerShell, y cómo llenar la aplicación con datos de demostración, están en [docs/development.md](docs/development.md).
 
 ## Documentación
 
