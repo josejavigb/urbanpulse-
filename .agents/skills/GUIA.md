@@ -37,15 +37,15 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 
 ### `backend-module`: convenciones Java/Spring
 
-- **Para qué:** se activa sola al tocar `src/main/java`. Recuerda la estructura vigente (capas, ADR-0001), la propiedad por bloque, los DTO `record`, ProblemDetail, los eventos y el control de rol.
+- **Para qué:** se activa sola al tocar `src/main/java`. Recuerda la estructura por módulos (ADR-0003), la propiedad por bloque, los DTO `record`, ProblemDetail, los eventos y el control de rol.
 - **Cómo:** suele bastar con que se active sola. Para una revisión explícita: `/backend-module revisa IncidentService contra nuestras convenciones`.
-- **Ojo:** lo marcado **[si 0003/0005/0007]** no se aplica hasta que el equipo acepte esos ADR.
+- **Ojo:** ADR-0007 (Spring Security) está rechazado: lo que lo menciona en las skills no se aplica. Flyway, Spring Modulith, los eventos y Testcontainers ya están disponibles (`AGENTS.md`, "Estado de implantación").
 
-### `frontend-feature`: React + TS móvil
+### `frontend-feature`: cliente web React + TS
 
-- **Para qué:** pantallas en `frontend/`: estructura por funcionalidad, tipos generados del OpenAPI, GPS, cámara y tests con MSW.
+- **Para qué:** pantallas en `frontend/` (web mobile-first): tipos generados del OpenAPI, mapa Leaflet, geolocalización del navegador, adjuntos y tests con Vitest + Testing Library + MSW.
 - **Cómo:** `/frontend-feature pantalla "Reportar incidencia": GPS con accuracyMeters, foto opcional, envío al endpoint de P2`.
-- **Ojo:** crear `frontend/` desde cero es una spec propia (le toca a P1), no algo de pasada.
+- **Ojo:** `frontend/` ya existe (React 19 + Vite); Vitest, MSW y `react-leaflet` se instalan con la primera spec del frontend que los necesite.
 
 ### `testing`: qué test escribir y cómo
 
@@ -56,7 +56,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
   /testing Bug: al paginar se repite una incidencia. Escribe primero el test de regresión y enséñame que falla.
   ```
 
-- Tiene ejemplos de los tipos de test (tabla de transiciones, geo, web con 401/403/422, integración con Testcontainers, instantánea OpenAPI y MSW) en `reference.md`.
+- Tiene ejemplos de los tipos de test (tabla de transiciones, geo, web con 401/403/422, integración con Testcontainers, instantánea OpenAPI y pantalla con Vitest + Testing Library y MSW) en `reference.md`.
 
 ### `adr`: decisiones de arquitectura
 
@@ -65,7 +65,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 
 ### Subagente `spec-verifier` (solo Claude)
 
-- **Para qué:** revisión independiente al terminar el build. Lee la spec y el diff, busca un test por cada criterio, comprueba la propiedad entre bloques y ejecuta `mvn -B verify`. No modifica nada.
+- **Para qué:** revisión independiente al terminar el build. Lee la spec y el diff, busca un test por cada criterio, comprueba la propiedad entre bloques y ejecuta `./mvnw -B verify`. No modifica nada.
 - **Cómo:** `Usa el subagente spec-verifier con docs/specs/incidents/001-registrar-incidencia/spec.md`, o `@"spec-verifier (agent)"`.
 
 ---
@@ -116,7 +116,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 ### LSP: `typescript-lsp` (y `jdtls-lsp`, opcional)
 
 - **Qué hace:** después de cada edición, Claude ve los errores de compilación y de tipos (`Found N new diagnostic issues`) y navega por símbolos. No se invoca: funciona solo.
-- **`jdtls-lsp` en Windows** exige instalar el binario de Eclipse JDT.LS a mano. Si te da guerra, sáltatelo: `mvn -B verify` y tu IDE ya cubren los errores de Java.
+- **`jdtls-lsp` en Windows** exige instalar el binario de Eclipse JDT.LS a mano. Si te da guerra, sáltatelo: `./mvnw -B verify` y tu IDE ya cubren los errores de Java.
 
 ### `frontend-design` (opcional, quien haga pantallas)
 

@@ -6,7 +6,7 @@
  * fichero, el ADR correspondiente y las pruebas (pauta del enunciado).
  *
  * Convención de alcance:
- *   - Sin tag "Futuro"  -> entra en la versión preliminar (v0.1, app móvil).
+ *   - Sin tag "Futuro"  -> entra en la versión preliminar (v0.1, web mobile-first).
  *   - Tag "Futuro"      -> previsto por el enunciado, aún no implementado.
  *     Se dibuja con borde discontinuo y semitransparente.
  */
@@ -33,17 +33,17 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         # ------------------------------------------------------------------
         urbanPulse = softwareSystem "UrbanPulse" "Registra, valida, asigna y hace seguimiento de incidencias urbanas, enriquecidas con contexto territorial." {
 
-            app = container "Aplicación móvil" "Interfaz mobile-first para todos los roles: reportar, validar, asignar y resolver incidencias." "React + TypeScript" "App"
+            app = container "Aplicación web" "Interfaz mobile-first para todos los roles: reportar, validar, asignar y resolver incidencias." "React + TypeScript (Vite, Leaflet)" "App"
 
             api = container "Backend API" "Expone la API REST, aplica reglas de negocio, máquina de estados y permisos (JWT)." "Spring Boot (Java 17)" {
-                // Un componente por bloque funcional (P1–P5). Con ADR-0001 (vigente) son agrupaciones lógicas
-                // de controller/service/repository; si se acepta ADR-0003 serán paquetes-módulo verificados.
+                // Un componente por bloque funcional (P1–P5): cada uno es un paquete-módulo de dominio
+                // (ADR-0003), cuyas fronteras verifica Spring Modulith.
                 // El paquete transversal "shared" (errores, X-Request-ID, geo) no se dibuja: lo usan todos.
-                identityModule = component "identity" "Usuarios, roles y autenticación; categorías, departamentos y auditoría (P1)." "Spring (controller + service + repository)"
-                incidentsModule = component "incidents" "Crea y consulta incidencias, localización y adjuntos; publica IncidentCreated (P2)." "Spring (controller + service + repository)"
-                lifecycleModule = component "lifecycle" "Valida, rechaza, prioriza y asigna; historial de estados y notificaciones (P3)." "Spring (controller + service + repository)"
-                searchModule = component "search" "Filtros, mapa, estadísticas, duplicados y análisis zonal (P4)." "Spring (controller + service + repository)"
-                urbanContextModule = component "urbancontext" "Barrio/distrito, activo urbano probable y contexto externo con degradación controlada (P5)." "Spring (controller + service + repository)"
+                identityModule = component "identity" "Usuarios, roles y autenticación; categorías, departamentos y auditoría (P1)." "Spring (módulo de dominio)"
+                incidentsModule = component "incidents" "Crea y consulta incidencias, localización y adjuntos; publica IncidentCreated (P2)." "Spring (módulo de dominio)"
+                lifecycleModule = component "lifecycle" "Valida, rechaza, prioriza y asigna; historial de estados y notificaciones (P3)." "Spring (módulo de dominio)"
+                searchModule = component "search" "Filtros, estadísticas, duplicados y análisis zonal (P4)." "Spring (módulo de dominio)"
+                urbanContextModule = component "urbancontext" "Barrio/distrito, activo urbano probable y contexto externo con degradación controlada (P5)." "Spring (módulo de dominio)"
             }
 
             db = container "Base de datos" "Incidencias, usuarios, historial de estados, activos urbanos y contexto." "PostgreSQL 16" "Database"
@@ -60,7 +60,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
         geocodificador = softwareSystem "Servicio de geocodificación" "Convierte coordenadas en dirección normalizada (RF04)." "Externo,Futuro"
 
-        correo = softwareSystem "Servicio de correo" "Entrega notificaciones a los usuarios (RF14)." "Externo,Futuro"
+        correo = softwareSystem "Servicio de correo" "Entrega notificaciones a los usuarios (RF14). En local, Mailpit (ADR-0013)." "Externo"
 
         // TODO: tráfico/movilidad y eventos, cuando el equipo elija fuentes concretas.
 
@@ -81,8 +81,8 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api -> meteo "Obtiene contexto meteorológico" "HTTPS/JSON" "Futuro"
         urbanPulse.api -> geocodificador "Normaliza la dirección de la incidencia" "HTTPS/JSON" "Futuro"
-        urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP" "Futuro"
-        correo -> ciudadano "Entrega avisos de cambio de estado" "Email" "Futuro"
+        urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP"
+        correo -> ciudadano "Entrega avisos de cambio de estado" "Email"
 
         # Relaciones entre bloques del backend (propiedad por bloque en AGENTS.md; eventos en ADR-0004).
         # Se declaran DESPUÉS de las de contenedor para que el diagrama de contenedores
@@ -95,8 +95,10 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
         urbanPulse.api.incidentsModule -> urbanPulse.api.identityModule "Obtiene el usuario actual y las categorías" "Llamada Java"
         urbanPulse.api.lifecycleModule -> urbanPulse.api.incidentsModule "Consulta y cambia el estado de incidencias" "Llamada Java"
-        urbanPulse.api.lifecycleModule -> urbanPulse.api.identityModule "Comprueba técnicos y departamentos" "Llamada Java"
+        urbanPulse.api.lifecycleModule -> urbanPulse.api.identityModule "Obtiene el usuario actual, comprueba departamentos y lee correos" "Llamada Java"
         urbanPulse.api.searchModule -> urbanPulse.api.incidentsModule "Escucha IncidentCreated y lee incidencias" "Evento en proceso"
+        urbanPulse.api.searchModule -> urbanPulse.api.lifecycleModule "Filtra por departamento (solo AssignmentService.incidentIdsAssignedTo, ADR-0014)" "Llamada Java"
+        urbanPulse.api.searchModule -> urbanPulse.api.urbanContextModule "Lista distritos y filtra lotes acotados por distrito (ADR-0015)" "Llamada Java"
         urbanPulse.api.urbanContextModule -> urbanPulse.api.incidentsModule "Escucha IncidentCreated para enriquecerla" "Evento en proceso"
 
         urbanPulse.api.identityModule -> urbanPulse.db "Lee y escribe usuarios, catálogos y auditoría" "JDBC"
@@ -109,7 +111,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api.urbanContextModule -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api.urbanContextModule -> meteo "Obtiene contexto meteorológico" "HTTPS/JSON" "Futuro"
         urbanPulse.api.incidentsModule -> geocodificador "Normaliza la dirección de la incidencia" "HTTPS/JSON" "Futuro"
-        urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP" "Futuro"
+        urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
     }
 
     views {
@@ -170,7 +172,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
                 color #000000
             }
             element "App" {
-                shape MobileDevicePortrait
+                shape WebBrowser
             }
             element "Database" {
                 shape Cylinder

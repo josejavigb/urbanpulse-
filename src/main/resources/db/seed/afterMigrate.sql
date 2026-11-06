@@ -1,0 +1,46 @@
+-- Usuarios de ejemplo, UNO POR ROL, SOLO PARA DESARROLLO (spec identity/003, ADR-0005). Al final, el personal de la
+-- demo (spec identity/010).
+-- Es un callback de Flyway (afterMigrate), no una migracion con version: se ejecuta despues de cada migrate, solo
+-- con el perfil dev (application-dev.yml anade db/seed a las locations), y no queda en el historial de Flyway.
+-- Asi se puede arrancar con y sin dev sobre la misma base de datos. "on conflict do nothing" lo hace repetible.
+-- Contrasena de todos: urbanpulse-dev (documentada en docs/deployment.md). El hash es BCrypt.
+-- El ciudadano va primero: en una base de datos nueva recibe el id 1, al que se atribuyen las incidencias
+-- anteriores a la migracion incidents_add_reporter_and_location (deuda D-09).
+
+insert into users (email, password_hash, full_name, role, created_at)
+values ('ciudadano@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Ciudadana de ejemplo', 'CITIZEN', now()),
+       ('operador@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Operador de ejemplo', 'OPERATOR', now()),
+       ('tecnico@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Tecnica de ejemplo', 'TECHNICIAN', now()),
+       ('admin@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Administrador de ejemplo', 'ADMIN', now())
+on conflict (email) do nothing;
+
+-- Mas personal de ejemplo para los datos sinteticos de la demo (spec identity/010): 3 operadores y 8 tecnicos, con la
+-- misma contrasena de desarrollo. Asi el historial y los comentarios vienen de varias personas.
+insert into users (email, password_hash, full_name, role, created_at)
+values ('operador2@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Lucia Moreno Ruiz', 'OPERATOR', now()),
+       ('operador3@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Javier Ortega Castillo', 'OPERATOR', now()),
+       ('operador4@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Carmen Delgado Vega', 'OPERATOR', now()),
+       ('tecnico2@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Antonio Navarro Gil', 'TECHNICIAN', now()),
+       ('tecnico3@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Elena Romero Diaz', 'TECHNICIAN', now()),
+       ('tecnico4@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Francisco Torres Molina', 'TECHNICIAN', now()),
+       ('tecnico5@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Isabel Jimenez Ramos', 'TECHNICIAN', now()),
+       ('tecnico6@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Manuel Serrano Blanco', 'TECHNICIAN', now()),
+       ('tecnico7@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Rocio Medina Suarez', 'TECHNICIAN', now()),
+       ('tecnico8@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'David Castro Ortiz', 'TECHNICIAN', now()),
+       ('tecnico9@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Pilar Rubio Marin', 'TECHNICIAN', now())
+on conflict (email) do nothing;

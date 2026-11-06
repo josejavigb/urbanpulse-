@@ -18,6 +18,9 @@ target/
 .env
 *.log
 
+### Adjuntos en local (spec incidents/005) ###
+/data/
+
 ### SO ###
 .DS_Store
 
@@ -29,3 +32,8 @@ CLAUDE.local.md
 .claude/settings.local.json
 .claude/agent-memory-local/
 graphify-out/
+.metals/
+.bloop/
+*.mv.db
+
+.bloop/

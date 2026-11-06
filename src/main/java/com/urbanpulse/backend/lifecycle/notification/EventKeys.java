@@ -1,0 +1,32 @@
+package com.urbanpulse.backend.lifecycle.notification;
+
+import com.urbanpulse.backend.incidents.CommentAdded;
+import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
+import com.urbanpulse.backend.lifecycle.InformationRequested;
+
+/**
+ * Clave de idempotencia de cada evento (spec lifecycle/003, decisión 6): identifica el evento para no duplicar avisos.
+ * Sale solo de campos del evento, así que un evento reenviado da siempre la misma clave. IncidentStatusChanged e
+ * InformationRequested no traen identificador propio: la clave se deriva de la incidencia, el estado nuevo y el
+ * instante (occurredAt).
+ */
+final class EventKeys {
+
+    private EventKeys() {
+    }
+
+    /** Clave única del aviso de un cambio de estado. */
+    static String of(IncidentStatusChanged event) {
+        return "IncidentStatusChanged:" + event.incidentId() + ":" + event.toStatus() + ":" + event.occurredAt();
+    }
+
+    /** Clave única del aviso de una solicitud de información. */
+    static String of(InformationRequested event) {
+        return "InformationRequested:" + event.incidentId() + ":" + event.occurredAt();
+    }
+
+    /** Clave única del aviso de un comentario. */
+    static String of(CommentAdded event) {
+        return "CommentAdded:" + event.commentId();
+    }
+}

@@ -7,28 +7,30 @@ Este fichero es la **fuente única**: `CLAUDE.md` y `GEMINI.md` solo lo importan
 
 Plataforma de gestión de incidencias urbanas de Málaga: proyecto de la asignatura en la UMA, desarrollado por 5 personas. Ahora construimos la **primera versión, preliminar y móvil**.
 
-Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React + TypeScript en `frontend/` (pendiente de crear) · Docker Compose. AWS llegará más adelante.
+Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React + TypeScript + Vite en `frontend/`, con mapas Leaflet (ADR-0012) · Docker Compose. AWS llegará más adelante.
 
-**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** mapas (RF08), servicio meteorológico, correo, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl` llevan el tag `Futuro`.
+**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, geocodificador externo, cualquier predicción o modelo (RF20, RF25, RAG) y los informes exportables (RF19, issue #45). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología y geocodificador llevan el tag `Futuro`; los modelos no se dibujan. El correo entra en la v1 como segundo canal de notificaciones (ADR-0013, decisión del equipo del 2026-10-30).
 
 Principio del enunciado: **la solución más sencilla que cumpla los atributos de calidad medidos.** No añadas tecnologías (colas, cachés, servicios nuevos, librerías grandes) sin un ADR aprobado.
 
 ## Mapa del repositorio
 
-- `src/main/java/com/urbanpulse/backend/`: backend, hoy organizado por capas (`controller/`, `service/`, `repository/`, `dto/`, `model/`), según ADR-0001. El equipo decidirá si pasa a `backend/` cuando exista `frontend/`.
-- `frontend/`: SPA móvil (ADR-0009), todavía sin crear.
-- `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales.
+- `src/main/java/com/urbanpulse/backend/`: backend, organizado por módulos de dominio (ADR-0003): `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` y `shared`. El equipo decidirá si pasa a `backend/` ahora que existe `frontend/`.
+- `frontend/`: cliente web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-0012). La guía visual, en `docs/frontend/guia-visual/`.
+- `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales. Resumen en `docs/architecture.md`.
+- `docs/development.md` (entorno local y tests), `docs/deployment.md` (configuración, despliegue y CI) y `CONTRIBUTING.md` (normas del equipo para personas).
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
-- `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008).
+- `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). La verifica `OpenApiContractTest`; cómo regenerarla y resolver conflictos, en `docs/api/README.md`.
 - `.agents/`: contexto bajo demanda y skills para IA. Las humanas y los humanos empiezan por `.agents/README.md`.
 
 ## Comandos
 
 - Base de datos local: `docker compose up -d`
-- Todos los tests del backend: `mvn -B verify` (con `./mvnw` o `mvnw.cmd` cuando exista el wrapper)
-- Un solo test: `mvn -Dtest=NombreDelTest test`
-- Arrancar el backend: `mvn spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
-- Frontend (cuando exista): `cd frontend && npm ci && npm test && npm run build`
+- Todos los tests del backend: `./mvnw -B verify` (en Windows, `mvnw.cmd -B verify`)
+- Un solo test: `./mvnw -Dtest=NombreDelTest test`
+- Arrancar el backend: `./mvnw spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
+- Frontend: `cd frontend && npm ci && npm run lint && npm run build && npm test` (lo que ejecuta el CI). `npm run dev` para desarrollar, con el backend arrancado.
+- Datos de la demo: `node scripts/demo-data/generate.mjs`, con el backend arrancado con el perfil `dev` (`scripts/demo-data/README.md`). Sus tests: `node --test 'scripts/demo-data/**/*.test.mjs'`.
 
 ## Forma de trabajar: spec → plan → build → test
 
@@ -46,25 +48,58 @@ Excepciones:
 
 Procedimiento completo y plantillas: `.agents/skills/feature-workflow/`.
 
-## Decisiones: vigentes y en revisión
+## Decisiones: vigentes y rechazadas
 
-Índice completo en `docs/architecture/adrs/README.md`.
+Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adrs/README.md`.
 
-- **Vigente: ADR-0001.** Monolito Spring Boot + PostgreSQL, código **por capas**, JWT manual con JJWT, `ddl-auto: update`.
-- **En revisión, contradicen a 0001: ADR-0003** (módulos por dominio), **ADR-0005** (Flyway) y **ADR-0007** (Spring Security).
-  - **No las apliques por tu cuenta:** no reorganices paquetes, no añadas Flyway ni Spring Security.
-  - Solo se implementan cuando el equipo las acepte y tu tarea sea precisamente esa.
-- **En revisión, compatibles con 0001.** Se siguen ya como convenciones:
-  - 0004: eventos.
-  - 0006: geo.
-  - 0008: API.
-  - 0009: frontend.
-  - 0010: adjuntos.
-  - 0011: tests.
+- **Vigentes (`accepted`):**
+  - 0001: monolito Spring Boot + PostgreSQL local con Docker. Seguridad mínima: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security. Su organización por capas queda sustituida por 0003, y su `ddl-auto: update` por 0005.
+  - 0003: módulos por dominio, verificados con Spring Modulith.
+  - 0005: esquema con Flyway y `ddl-auto: validate`.
+  - 0008: convenciones de la API y contrato OpenAPI.
+  - 0011: pruebas incrementales e integración continua con GitHub Actions.
+  - 0012: frontend web React + TypeScript + Vite con mapas Leaflet. Sustituye a 0009 y a la parte de cliente de 0011.
+  - 0004: eventos de dominio en proceso, con el registro JDBC de Spring Modulith.
+  - 0006: cálculo geoespacial en la aplicación (`shared.geo`), sin PostGIS.
+  - 0010: adjuntos en disco detrás del puerto `AttachmentStorage`.
+  - 0013: correo como segundo canal de notificaciones, con Spring Mail por SMTP y Mailpit en local.
+  - 0014: `search` solo puede usar `lifecycle.AssignmentService.incidentIdsAssignedTo` para filtrar por departamento (RF07).
+  - 0015: `search` puede listar distritos y filtrar lotes acotados de incidencias mediante `urbancontext.UrbanContextService` (RF07).
+- **Rechazadas (`rejected`):**
+  - **0007 (Spring Security): no la apliques.** No añadas Spring Security: manda el JWT manual de 0001. Se puede retomar con un ADR nuevo al desplegar en AWS.
+
+### Estado de implantación
+
+0003 y 0005 están implantados (spec `identity/001`):
+
+- **Esquema con Flyway:** cada tabla o columna nueva llega en una migración nueva de tu módulo, en `src/main/resources/db/migration/` (convención en "Convenciones → Base de datos"). Con `ddl-auto: validate`, si una entidad no coincide con las migraciones, la aplicación no arranca.
+- **Base de datos local anterior a Flyway:** recréala una vez con `docker compose down -v` y `docker compose up -d`.
+- **Fronteras entre módulos:** `ModularityTests` (Spring Modulith) falla en el CI si un módulo usa clases internas de otro o si hay ciclos.
+- **Eventos entre módulos:** `@ApplicationModuleListener` es asíncrono con `@EnableAsync` (#77). El registro JDBC de publicaciones (#82, ADR-0004) usa Flyway y las propiedades compartidas de `application.yml`; las publicaciones incompletas se reenvían al arrancar. La entrega es al menos una vez: todos los consumidores, incluidos los de P3/P4/P5, deben ser idempotentes.
+- **Errores ProblemDetail (ADR-0008, spec `identity/002`):** implantados. Cada excepción de dominio extiende `shared.DomainException` (estado HTTP, `code` y mensaje), sin `@ResponseStatus`. El manejador de `shared` responde siempre ProblemDetail con `code` y `requestId`:
+  - validación (cuerpo o parámetros): 422 `VALIDATION_ERROR` con `errors[]`;
+  - petición que no se puede interpretar: 400 `MALFORMED_REQUEST`;
+  - error no previsto: 500 `INTERNAL_ERROR`, sin detalles en el cuerpo.
+
+  Cada respuesta lleva la cabecera `X-Request-ID`, y cada línea de log, su identificador.
+- **Autenticación (ADR-0001, spec `identity/003`):** implantada. `POST /api/v1/auth/register` (siempre ciudadano) y `POST /api/v1/auth/login` (JWT de 1 h). `CurrentUserService.currentUserId()` lee el token de la cabecera `Authorization: Bearer`; sin token, o con uno no válido, responde 401. `currentUserRoles()` devuelve los roles del token. En tus tests, simula `CurrentUserService` con `@MockitoBean`. Cada acción protegida exige su rol en el servicio con `requireAnyRole(Role...)`, que da 401 sin token y 403 `FORBIDDEN` (`identity.ForbiddenException`) sin el rol; `ADMIN` no hereda los demás roles (spec `identity/005`, guía en la skill `backend-module`). Con `@MockitoBean`, `requireAnyRole` pasa sin configurar nada.
+- **Catálogo (`identity.CatalogService`, specs `identity/004` e `identity/006`):** categorías y departamentos son reales, y cada categoría tiene su departamento. Para otros módulos:
+  - `categoryExists(categoryId)`: la categoría existe y está activa (solo se puede elegir una activa en una incidencia nueva);
+  - `departmentOf(categoryId)`: el departamento de la categoría, activa o no;
+  - `departmentExists(departmentId)`: el departamento existe y está activo.
+
+  `GET /api/v1/categories` y `GET /api/v1/departments` los listan sin token. Crearlos, editarlos y darlos de baja (baja lógica) es solo para `ADMIN`. Simula `CatalogService` en tus tests.
+- **Directorio de usuarios (`identity.UserDirectory`, spec `identity/009`):** `emailOf(userId)` da el correo de un usuario (normalizado), o vacío si no existe o el id es `null`. No lee el usuario actual ni exige rol, así que sirve desde un listener. Simúlalo en tus tests con `@MockitoBean`.
+- **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/development.md`).
+- **Registro de auditoría (RF18, spec `identity/008`):** implantado. Para dejar constancia de un cambio relevante, publica `shared.AuditableAction` en tu servicio, dentro de la transacción y solo si la acción cambia algo; `identity` lo guarda en `audit_logs` (solo se añaden filas) y el `ADMIN` lo consulta en `GET /api/v1/audit-logs`. Guía en la skill `backend-module`.
+- **Correo (ADR-0013, spec `lifecycle/005`):** cada usuario elige si recibe también por correo sus notificaciones (`GET`/`PUT /api/v1/notification-preferences`, desactivado por defecto). Si lo tiene activo, la notificación nace en `PENDING` y `EmailNotificationListener` la envía con `JavaMailSender` después del commit: reserva el envío (`SENDING`) y lo intenta hasta 3 veces solo si el servidor rechaza la conexión, sin duplicar nunca el correo (`SENT` o `FAILED`, spec `lifecycle/008`). En tus tests, simula `JavaMailSender` con `@MockitoBean`; en local, Mailpit (`docs/development.md`).
+- **Acciones del sistema (spec `lifecycle/006`):** el cierre automático por plazo guarda `actorId` nulo ("Sistema") en `StatusChange`, `IncidentStatusChanged` y la auditoría; quien consuma esos eventos debe tolerar un actor nulo.
+- **Contrato OpenAPI (ADR-0008, spec `identity/007`):** implantado. `OpenApiContractTest` compara `/v3/api-docs` con `docs/api/openapi.json` y falla si no coinciden. Si tu PR cambia la API, regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y sube el fichero. Todos los endpoints piden el token en el contrato salvo los marcados con `@SecurityRequirements`.
+- Ningún bloque reorganiza código ajeno.
 
 ## Bloques y propiedad
 
-| Bloque | Entidades | RF | Paquete objetivo (si se acepta ADR-0003) |
+| Bloque | Entidades | RF | Módulo (ADR-0003) |
 |---|---|---|---|
 | P1 | User, Category, Department, AuditLog + errores y seguridad | RF01, RF02, RF18, RF19 | `identity`, `shared` |
 | P2 | Incident, Attachment | RF03–RF06, RF13 | `incidents` |
@@ -72,39 +107,60 @@ Procedimiento completo y plantillas: `.agents/skills/feature-workflow/`.
 | P4 | DuplicateCandidate | RF07, RF08, RF15–RF17 | `search` |
 | P5 | UrbanAsset, UrbanContext, ExternalObservation + utilidades geo | RF21–RF24, RF26 | `urbancontext`, `shared.geo` |
 
-Reglas, con la estructura actual o con la futura:
+Reglas de módulos (ADR-0003):
 
-- Cada bloque es **dueño de sus entidades**. Otro bloque las usa solo a través del `Service` del dueño: **nunca** con su `Repository` ni modificando su entidad. Se referencia por id.
+- La **API pública** de un módulo es su paquete raíz (servicio de fachada, eventos y DTO que intercambia con otros módulos). Los subpaquetes son internos.
+- Cada bloque es **dueño de sus entidades**. Otro bloque las usa solo a través del `Service` del dueño: **nunca** con su `Repository` ni modificando su entidad. Se referencia por id, sin `@ManyToOne` entre módulos.
 - Sin ciclos entre bloques. Dependencias permitidas:
   - P2 → P1
   - P3 → P2, P1
-  - P4 → P2
-  - P5 → P2 (solo sus eventos)
+  - P4 → P2, P1, y P3 solo para `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`, ADR-0014).
+  - P4 → P5 solo mediante `urbancontext.UrbanContextService` para listar el catálogo de distritos y filtrar lotes acotados de IDs candidatos, según ADR-0015. No devolver listas completas de incidencias por distrito.
+  - P5 → P2 (solo sus eventos), P1
 - Lo que no debe bloquear una petición (RF26, RF14, RF16) se comunica con eventos (ADR-0004).
 - Distancias y geometría con **una sola implementación** compartida (ADR-0006, la mantiene P5). No reimplementes Haversine.
 - Trabaja dentro de tu bloque. Si necesitas cambiar el de otro, decláralo en el plan para que su dueño lo revise.
 
 ## Convenciones
 
-- **API REST:** ADR-0008. Rutas `/api/v1`, acciones `POST /incidents/{id}:validate`, paginación por cursor, errores ProblemDetail, fechas `Instant` en UTC y la unidad en el nombre del campo.
-- **Base de datos:** hoy, `ddl-auto: update` (ADR-0001). Define bien las entidades (nombres, nulos, longitudes) y no cambies la estrategia de esquema por tu cuenta.
+- **API REST:** ADR-0008. Rutas `/api/v1`, acciones `POST /incidents/{id}:validate`, paginación por cursor, creación con `201` + `Location`, errores ProblemDetail, fechas `Instant` en UTC y la unidad en el nombre del campo.
+- **Base de datos:** ADR-0005. Esquema con Flyway y `ddl-auto: validate`; migraciones `V<yyyyMMddHHmm>__<modulo>_<desc>.sql` en `src/main/resources/db/migration/`; una migración ya integrada no se edita nunca; tablas en plural y snake_case. Define bien las entidades (nombres, nulos, longitudes).
 - **Idioma:** código en inglés (clases, campos, JSON) y mensajes de commit en inglés (es lo único en inglés fuera del código); comentarios, docs, specs y ADR en español.
 - **DTO:** siempre `record`, con Bean Validation en la entrada. Nunca expongas entidades.
-- **Seguridad:** usa el mecanismo vigente (ADR-0001). Comprueba el rol en cada endpoint protegido. Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
+- **Seguridad:** ADR-0001: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security (0007 está rechazada). Cada acción protegida exige su rol en el servicio con `CurrentUserService.requireAnyRole(...)` (spec `identity/005`). Los secretos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Sin duplicar:** antes de crear algo, busca si ya existe en el proyecto. No dejes código muerto ni comentado.
+
+## Deuda técnica
+
+Cuando una spec toma una decisión a conciencia que puede dar problemas más adelante (una dependencia simulada, un alcance recortado, una limitación conocida), se registra en `docs/specs/<modulo>/deuda-tecnica.md` del módulo que la toma, en una tabla con las columnas ID, Decisión, Por qué, Riesgo si no se revisa, Revisar cuando, Se resuelve con, Origen (spec) y Estado. El ID es único dentro del módulo: `D-<N>` o `D-<letra del módulo><N>` (p. ej. `D-01` en `incidents`, `D-L1` en `lifecycle`). Cada PR que añade o resuelve una entrada actualiza la tabla en el mismo PR. No hace falta crear el fichero si el módulo todavía no tiene ninguna decisión así.
 
 ## Tests (ADR-0011)
 
-- Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers.
+- Lógica nueva → test unitario. Endpoint → test web (códigos, ProblemDetail, 401/403). Persistencia y flujos del bloque → test de integración con Testcontainers (`postgres:16`, sin H2; ADR-0005).
+- Fronteras entre módulos → `ModularityTests` con Spring Modulith (ADR-0003), que ya se ejecuta en el CI. Contrato de la API → `OpenApiContractTest` (ADR-0008), que ya se ejecuta en el CI. Testcontainers ya está disponible (`TestcontainersConfiguration`).
+- Frontend: Vitest + Testing Library, con la API simulada con MSW y la geolocalización simulada (ADR-0012). Los E2E no son obligatorios.
 - **Nunca** borres, desactives (`@Disabled`) ni debilites un test para que pase. Si crees que el test está mal, explícalo y pregunta.
 - No digas "funciona" sin haber ejecutado los tests. Muestra la salida como evidencia.
 - Guía práctica: `.agents/skills/testing/`.
 
 ## Git
 
-- Ramas cortas: `feat/<modulo>-<slug>`, `fix/<modulo>-<slug>`. Mensajes con Conventional Commits: `feat(incidents): create incident`.
-- PR pequeño, con la spec enlazada. Para integrar hace falta el CI en verde y 1 revisión. Nunca hagas push directo a `main`.
+- Ramas cortas: `<tipo>/<descripcion-en-kebab-case>`, en inglés. Tipos: `feature/`, `fix/`, `docs/`, `refactor/`, `test/` y `hotfix/`. Ejemplo: `feature/create-incident`.
+- `feature/`, `fix/`, `docs/`, `refactor/` y `test/` salen de `develop` y van por PR contra `develop`. `develop → main` también va por PR. `develop` acumula el trabajo ya revisado; `main` recibe `develop` en cada entrega o hito estable.
+- `hotfix/` sale de `main`, va por PR a `main` y después se lleva a `develop` con otro PR (`main → develop`).
+- Cero pushes directos a `develop` y a `main`. Para integrar hace falta el CI en verde y 1 revisión.
+- Mensajes con Conventional Commits, en inglés: `feat(incidents): create incident`. El tipo del commit (`feat`, `fix`, `docs`, `refactor`, `test`…) no tiene que coincidir con el prefijo de la rama.
+- PR pequeño, con la spec enlazada si la hay y con el Issue (`Closes`/`Refs`).
+- Cada PR no trivial añade una entrada en `[Unreleased]` de `CHANGELOG.md` (funcionalidad, arreglo, contrato o proceso del equipo).
 - No hagas commit ni push si la persona no lo pide.
+
+## Issues y Project
+
+- **Cuándo:** toda PR necesita un Issue previo, salvo que sea un cambio trivial (una línea, una errata, un renombrado local — la misma excepción que ya se aplica a spec y plan). Un cambio trivial sigue llevando PR, pero no Issue.
+- **Cómo:** antes de abrir la rama, crea el Issue en GitHub con la plantilla que toque (**bug** si algo no funciona, **funcionalidad** si es un RF o algo visible para el usuario, **tarea técnica** para refactorizaciones, migraciones, configuración, tests o docs), título `tipo(modulo): descripción` en minúsculas y sin corchetes, como el commit (p. ej. `feat(incidents): create incident`), label `block: <módulo>` (identity, incidents, lifecycle, search, urbancontext, frontend) o `documentation` si no es de un módulo concreto, label de tipo (`bug`, `enhancement`, `refactor`, `dependencies`…), prioridad (`priority: low/medium/high`), asignado a quien lo va a hacer, y añadido al Project **UrbanPulse**.
+- **Milestone:** solo si el Issue implementa algo dentro del alcance de esa versión (un RF de la v1, por ejemplo). Cambios de proceso, documentación interna o tareas que no sean funcionalidad del producto no llevan milestone.
+- **Enlace con la PR:** la PR que termina el Issue lo referencia con `Closes #N` en la descripción, para que se cierre solo al fusionarla; las PR anteriores del mismo Issue (p. ej. la de la spec) usan `Refs #N`.
+- **Tablero:** mueve el Issue por las columnas del Project (Backlog → Ready → In Progress → In Review) según avanza el trabajo; al mergear la PR se mueve solo a `Done`.
 
 ## Cuándo parar y preguntar
 

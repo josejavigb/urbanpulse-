@@ -1,0 +1,45 @@
+import { matchPath } from 'react-router'
+import type { Role } from '../lib/labels'
+
+export const ALL_ROLES: Role[] = ['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN']
+export const STAFF: Role[] = ['OPERATOR', 'TECHNICIAN', 'ADMIN']
+
+/**
+ * Las rutas con sesión de la v1, con sus roles y su dueño (spec frontend/001, "Rutas"). Cada dueño sustituye el hueco
+ * "En construcción" de su ruta en routes.tsx; una ruta nueva se añade aquí y en la tabla de la spec.
+ */
+export const protectedRoutes = [
+  { path: '/incidents', screen: 'Mis incidencias', roles: ['CITIZEN'], owner: 'P2' },
+  { path: '/incidents/new', screen: 'Nueva incidencia', roles: ALL_ROLES, owner: 'P2' },
+  { path: '/incidents/:id', screen: 'Detalle de la incidencia', roles: ALL_ROLES, owner: 'P5, y P3 el panel de acciones' },
+  { path: '/inbox', screen: 'Bandeja', roles: STAFF, owner: 'P4' },
+  { path: '/map', screen: 'Mapa', roles: STAFF, owner: 'P4', available: false },
+  { path: '/notifications', screen: 'Avisos', roles: ALL_ROLES, owner: 'P3' },
+  { path: '/profile', screen: 'Perfil', roles: ALL_ROLES, owner: 'P1' },
+  { path: '/admin', screen: 'Administración', roles: ['ADMIN'], owner: 'P1' },
+  { path: '/admin/departments', screen: 'Departamentos', roles: ['ADMIN'], owner: 'P1' },
+  { path: '/admin/categories', screen: 'Categorías', roles: ['ADMIN'], owner: 'P1' },
+  { path: '/admin/audit-logs', screen: 'Auditoría', roles: ['ADMIN'], owner: 'P1' },
+] as const satisfies readonly { path: string; screen: string; roles: readonly Role[]; owner: string; available?: boolean }[]
+
+/** Disponibilidad en la navegación; no cambia los permisos ni el acceso directo a una ruta. */
+export function isNavigationAvailable(path: string): boolean {
+  const route = protectedRoutes.find(candidate => candidate.path === path)
+  return route !== undefined && (!('available' in route) || route.available)
+}
+
+/** El inicio de cada rol: el ciudadano, sus incidencias; el administrador, la administración (spec frontend/008); el resto del personal, la bandeja. */
+export function homeOf(role: Role): string {
+  if (role === 'CITIZEN') return '/incidents'
+  if (role === 'ADMIN') return '/admin'
+  return '/inbox'
+}
+
+/** Si un rol puede abrir una ruta con sesión (con o sin query y hash). Las rutas que no existen no se pueden abrir. */
+export function canAccess(path: string, role: Role): boolean {
+  const pathname = path.split(/[?#]/)[0]
+  // Las rutas fijas antes que las de parámetro: /incidents/new no es el detalle de "new"
+  const route = protectedRoutes.find(candidate => !candidate.path.includes(':') && matchPath(candidate.path, pathname))
+    ?? protectedRoutes.find(candidate => matchPath(candidate.path, pathname))
+  return route !== undefined && (route.roles as readonly Role[]).includes(role)
+}

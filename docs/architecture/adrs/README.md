@@ -10,17 +10,21 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 |---|---|---|---|
 | [0001](0001-arquitectura-base-y-stack-tecnologico.md) | Monolito Spring Boot + PostgreSQL; código por capas; JWT manual; `ddl-auto: update` | accepted | Todos |
 | [0002](0002-documentar-arquitectura-como-codigo.md) | C4 en Structurizr + ADR en Markdown (MADR) en esta carpeta | accepted | Todos |
-| [0003](0003-monolito-modular-por-dominio.md) | Monolito modular por dominio, verificado con Spring Modulith. **Sustituiría la organización por capas de 0001** | accepted | Backend (P1–P5) |
-| [0004](0004-eventos-de-dominio-en-proceso.md) | Eventos de dominio en proceso entre módulos | proposed | P2, P3, P4, P5 |
-| [0005](0005-postgresql-con-migraciones-flyway.md) | Migraciones Flyway. **Sustituiría `ddl-auto: update` de 0001** | accepted | Todos los módulos |
-| [0006](0006-calculo-geoespacial-en-la-aplicacion.md) | Haversine y punto-en-polígono en Java (sin PostGIS en v1) | proposed | P4, P5 |
-| [0007](0007-autenticacion-jwt-con-spring-security.md) | JWT con Spring Security. **Sustituiría el JWT manual de 0001** | proposed | P1 (y permisos en todos) |
+| [0003](0003-monolito-modular-por-dominio.md) | Monolito modular por dominio, verificado con Spring Modulith. **Sustituye la organización por capas de 0001** | accepted | Backend (P1–P5) |
+| [0004](0004-eventos-de-dominio-en-proceso.md) | Eventos de dominio en proceso entre módulos | accepted | P2, P3, P4, P5 |
+| [0005](0005-postgresql-con-migraciones-flyway.md) | Migraciones Flyway. **Sustituye `ddl-auto: update` de 0001** | accepted | Todos los módulos |
+| [0006](0006-calculo-geoespacial-en-la-aplicacion.md) | Haversine y punto-en-polígono en Java (sin PostGIS en v1) | accepted | P4, P5 |
+| [0007](0007-autenticacion-jwt-con-spring-security.md) | JWT con Spring Security. **Rechazado: se queda el JWT manual de 0001** | rejected | P1 (y permisos en todos) |
 | [0008](0008-convenciones-api-rest-y-contrato-openapi.md) | Convenciones REST + snapshot OpenAPI | accepted | Backend y frontend |
-| [0009](0009-frontend-spa-react-typescript-movil.md) | SPA mobile-first React + TS (PWA) | accepted | Frontend |
-| [0010](0010-almacenamiento-de-adjuntos-tras-un-puerto.md) | Adjuntos en disco detrás de un puerto (S3 después) | proposed | P2 |
+| [0009](0009-frontend-spa-react-typescript-movil.md) | Cliente móvil React Native | superseded by 0012 | Frontend |
+| [0010](0010-almacenamiento-de-adjuntos-tras-un-puerto.md) | Adjuntos en disco detrás de un puerto (S3 después) | accepted | P2 |
 | [0011](0011-estrategia-de-pruebas-y-ci.md) | Pirámide de pruebas + CI obligatoria | accepted | Todos |
+| [0012](0012-frontend-web-react-typescript-con-leaflet.md) | Cliente web React + TS mobile-first con mapas Leaflet. **Sustituye a 0009 y a la parte de cliente de 0011** | accepted | Frontend |
+| [0013](0013-canal-de-correo-para-notificaciones.md) | Correo como segundo canal de notificaciones: Spring Mail por SMTP configurable y Mailpit en local | accepted | P3, P1 |
+| [0014](0014-permitir-que-search-consulte-las-asignaciones-de-lifecycle.md) | `search` usa solo `lifecycle.AssignmentService.incidentIdsAssignedTo` para filtrar por departamento (RF07) | accepted (2026-11-02) | P4, P3 |
+| [0015](0015-permitir-que-search-consulte-el-contexto-urbano.md) | `search` lista distritos y filtra lotes acotados mediante `UrbanContextService` (RF07) | accepted (2026-11-02) | P4, P5 |
 
-**Pendiente de decidir en equipo:** 0003, 0005 y 0007 contradicen partes de 0001, que está aceptado. Mientras no se acepten, manda 0001 (así lo indica `AGENTS.md` a las IAs). El resto de propuestas no chocan con 0001.
+**Estado:** 0003 y 0005 están aceptados y sustituyen partes de 0001 (organización del código y esquema de base de datos). 0004, 0006, 0010 y 0013 se aceptaron el 2026-10-30 (issue #12), con lo que ya estaba implantado. 0007 está rechazado para la v1: manda el JWT manual de 0001, y se puede retomar con un ADR nuevo al desplegar en AWS. 0014 se aceptó el 2026-11-02.
 
 ## Proceso
 

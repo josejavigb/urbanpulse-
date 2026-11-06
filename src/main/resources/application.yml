@@ -1,21 +1,89 @@
 spring:
+  ssl:
+    bundle:
+      pem:
+        municipal:
+          truststore:
+            certificate: classpath:certificates/municipal-fnmt.pem
   application:
     name: urbanpulse-backend
+  # ADR-0004: registro compartido para todos los listeners; Flyway gestiona el esquema.
+  # La entrega puede repetirse al reiniciar: los consumidores deben ser idempotentes.
+  modulith:
+    events:
+      jdbc:
+        schema-initialization:
+          enabled: false
+      republish-outstanding-events-on-restart: true
+  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle y urbancontext: con 2 hilos, una
+  # importacion larga no retrasa el cierre automatico (spec lifecycle/008, D-L15)
+  task:
+    scheduling:
+      pool:
+        size: 2
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/urbanpulse}
     username: ${DB_USER:urbanpulse}
     password: ${DB_PASSWORD:urbanpulse}
+  flyway:
+    # Las migraciones se nombran por fecha (V<yyyyMMddHHmm>) en ramas paralelas: una rama puede traer una
+    # version anterior a la ultima ya aplicada en una base de datos local. Sin esto, Flyway no arrancaria.
+    out-of-order: true
+  servlet:
+    multipart:
+      # Adjuntos (spec incidents/005): 20 MB por fichero; la peticion admite un poco mas por las cabeceras del multipart
+      max-file-size: 20MB
+      max-request-size: 21MB
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate # el esquema lo crea Flyway (ADR-0005); Hibernate solo comprueba que coincide
     show-sql: true
     properties:
       hibernate:
         format_sql: true
+  # Correo de las notificaciones (ADR-0013, spec lifecycle/005). El SMTP se configura solo con variables de entorno:
+  # SPRING_MAIL_HOST, SPRING_MAIL_PORT, SPRING_MAIL_USERNAME y SPRING_MAIL_PASSWORD. Aqui no se define el host: sin
+  # SPRING_MAIL_HOST no hay JavaMailSender y la entrega queda en FAILED.
+  mail:
+    properties:
+      # Sin tiempos de espera, un SMTP que no responde dejaria colgado el hilo del listener
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 server:
   port: ${SERVER_PORT:8080}
+  tomcat:
+    # Tomcat solo descarta 2 MB de cuerpo sobrante por defecto: con subidas mayores cortaria la conexion antes de
+    # responder 413. Con 100 MB, una subida de hasta ~120 MB recibe el 413; por encima, se corta (sin leer sin limite).
+    max-swallow-size: 100MB
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]" # cada linea de log lleva el X-Request-ID de su peticion (spec identity/002)
 
 springdoc:
   swagger-ui:
     path: /swagger-ui.html
+
+urbanpulse:
+  jwt:
+    # Secreto de firma del token (ADR-0001). Sin valor por defecto: sin JWT_SECRET la aplicacion no arranca.
+    secret: ${JWT_SECRET:}
+  storage:
+    # Directorio de los ficheros de los adjuntos (ADR-0010). Se crea al arrancar si no existe.
+    path: ${URBANPULSE_STORAGE_PATH:./data/attachments}
+  incidents:
+    # Espera maxima del bloqueo de fila en los cambios de estado (spec incidents/007, decision 3). Al agotarse: 409 INCIDENT_LOCKED.
+    lock-timeout: 3s
+  lifecycle:
+    # Cierre automatico de las incidencias resueltas (spec lifecycle/006): dias en RESOLVED sin reabrir antes de cerrarlas
+    auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}
+    # Cuando corre la tarea: cron de Spring (segundo minuto hora dia mes dia-semana) en la zona horaria del servidor; "-" la desactiva
+    auto-close-cron: ${URBANPULSE_AUTO_CLOSE_CRON:0 0 3 * * *}
+  mail:
+    # Remitente de los correos de las notificaciones (spec lifecycle/005)
+    from: ${URBANPULSE_MAIL_FROM:no-reply@urbanpulse.dev}
+    # Intentos por correo y espera entre ellos; solo se reintenta si no se pudo conectar con el servidor (spec lifecycle/008)
+    max-attempts: ${URBANPULSE_MAIL_MAX_ATTEMPTS:3}
+    retry-delay: ${URBANPULSE_MAIL_RETRY_DELAY:2s}

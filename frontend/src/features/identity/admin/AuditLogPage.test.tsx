@@ -1,0 +1,133 @@
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { renderApp } from '../../../test/renderApp'
+import { server, startApiServer, users } from '../../../test/server'
+import type { AuditEntry } from './adminApi'
+
+startApiServer()
+
+const entry = (id: number, fields: Partial<AuditEntry>): AuditEntry => ({
+  id, occurredAt: '2026-11-05T10:00:00Z', action: 'CATEGORY_CREATED', resourceType: 'CATEGORY', resourceId: 3, ...fields,
+})
+const CREATED = entry(1, { actorId: 7, actorName: 'Ana Admin', detail: 'Nombre: Baches' })
+const VALIDATED = entry(2, { action: 'INCIDENT_VALIDATED', resourceType: 'INCIDENT', resourceId: 120, actorId: users.ADMIN.id, actorName: 'Administrador de ejemplo' })
+const CLOSED = entry(3, { action: 'INCIDENT_CLOSED', resourceType: 'INCIDENT', resourceId: 121, actorId: undefined })
+const UNKNOWN = entry(4, { action: 'SOMETHING_NEW', resourceType: 'OTHER', resourceId: 5, actorId: 99 })
+
+// Responde con la página que diga `pages` según los parámetros, y guarda cada consulta
+function auditRespond(pages: (params: URLSearchParams) => { items: AuditEntry[]; nextPageToken?: string | null }) {
+  const requests: URLSearchParams[] = []
+  server.use(http.get('*/api/v1/audit-logs', ({ request }) => {
+    const params = new URL(request.url).searchParams
+    requests.push(params)
+    return HttpResponse.json(pages(params))
+  }))
+  return requests
+}
+
+const entries = () => within(screen.getByRole('list', { name: 'Entradas de la auditoría' })).getAllByRole('listitem')
+
+async function open() {
+  renderApp('/admin/audit-logs', 'ADMIN')
+  await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+}
+
+describe('Auditoría (spec frontend/008)', () => {
+  it('muestra cada entrada con su acción, recurso, quién y detalle (criterio 10)', async () => {
+    const requests = auditRespond(() => ({ items: [CREATED, VALIDATED, CLOSED, UNKNOWN] }))
+    await open()
+
+    expect(requests[0].toString()).toBe('pageSize=20')
+    const [created, validated, closed, unknown] = entries()
+    expect(created).toHaveTextContent('Categoría creada')
+    expect(created).toHaveTextContent('Categoría 3 · Ana Admin')
+    expect(created).toHaveTextContent('Nombre: Baches')
+    expect(validated).toHaveTextContent('Incidencia validada')
+    expect(validated).toHaveTextContent('Incidencia 120 · Tú')
+    expect(within(validated).getByRole('link', { name: 'Incidencia 120' })).toHaveAttribute('href', '/incidents/120')
+    expect(closed).toHaveTextContent('Incidencia 121 · Sistema')
+    expect(unknown).toHaveTextContent('SOMETHING_NEW')
+    expect(unknown).toHaveTextContent('OTHER 5 · Usuario 99')
+    expect(within(created).getByText(/5 nov 2026/)).toBeInTheDocument()
+  })
+
+  it('"Cargar más" pide la página siguiente y desaparece al final (criterio 10)', async () => {
+    const requests = auditRespond(params => params.get('pageToken')
+      ? { items: [CLOSED], nextPageToken: null }
+      : { items: [CREATED], nextPageToken: 'cursor-1' })
+    await open()
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cargar más' }))
+
+    await waitFor(() => expect(entries()).toHaveLength(2))
+    expect(requests[1].get('pageToken')).toBe('cursor-1')
+    expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
+  })
+
+  it('"Ver solo sus acciones" filtra por esa persona y "Quitar" vuelve a todas (criterio 11)', async () => {
+    const requests = auditRespond(() => ({ items: [CREATED, CLOSED] }))
+    await open()
+    const user = userEvent.setup()
+
+    expect(within(entries()[1]).queryByRole('button', { name: /Ver solo/ })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Ver solo las acciones de Ana Admin' }))
+
+    expect(await screen.findByText('Acciones de Ana Admin')).toBeInTheDocument()
+    await waitFor(() => expect(requests.at(-1)?.get('actorId')).toBe('7'))
+    await user.click(screen.getByRole('button', { name: 'Quitar' }))
+    await waitFor(() => expect(requests.at(-1)?.has('actorId')).toBe(false))
+  })
+
+  it('aplica los filtros con las fechas en la hora de España (criterio 12)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    await open()
+    const user = userEvent.setup()
+
+    expect(screen.getByLabelText('Id del recurso')).toBeDisabled()
+    await user.selectOptions(screen.getByLabelText('Tipo de recurso'), 'Incidencia')
+    await user.type(screen.getByLabelText('Id del recurso'), '120')
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } })
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-05' } })
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(Object.fromEntries(requests[1])).toEqual({
+      pageSize: '20', resourceType: 'INCIDENT', resourceId: '120',
+      from: '2026-10-31T23:00:00.000Z', to: '2026-11-05T23:00:00.000Z',
+    })
+  })
+
+  it('avisa si "desde" es posterior a "hasta" sin llamar a la API (criterio 12)', async () => {
+    const requests = auditRespond(() => ({ items: [CREATED] }))
+    await open()
+
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-05' } })
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-01' } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    expect(await screen.findByText('La fecha "desde" no puede ser posterior a "hasta".')).toBeInTheDocument()
+    expect(requests).toHaveLength(1)
+  })
+
+  it('sin resultados lo dice (criterio 12)', async () => {
+    auditRespond(() => ({ items: [] }))
+    renderApp('/admin/audit-logs', 'ADMIN')
+
+    expect(await screen.findByText('No hay entradas con estos filtros.')).toBeInTheDocument()
+  })
+
+  it('si no carga, lo dice y deja reintentar (criterio 15)', async () => {
+    let calls = 0
+    server.use(http.get('*/api/v1/audit-logs', () => {
+      calls++
+      return calls === 1 ? HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR' }, { status: 500 }) : HttpResponse.json({ items: [CREATED] })
+    }))
+    renderApp('/admin/audit-logs', 'ADMIN')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('list', { name: 'Entradas de la auditoría' })).toBeInTheDocument()
+  })
+})

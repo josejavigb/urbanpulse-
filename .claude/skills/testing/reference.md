@@ -52,16 +52,28 @@ class GeoDistanceTest {
 
 ## Web: códigos HTTP, ProblemDetail y seguridad
 
+**Cómo se prueba hoy (ADR-0001, specs `identity/003` e `identity/005`):**
+
+- **Usuario actual:** simula `CurrentUserService` con `@MockitoBean` y `when(currentUserService.currentUserId()).thenReturn(...)`. Así lo hacen los tests de `incidents`.
+- **401:** haz que el mock lance `new UnauthenticatedException()` y comprueba `status().isUnauthorized()` y `jsonPath("$.code").value("UNAUTHENTICATED")`. Un test de punta a punta puede iniciar sesión con `POST /api/v1/auth/login` y enviar `Authorization: Bearer <token>`.
+- **403:** con el mock, `doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR)`, y comprueba `status().isForbidden()` y `jsonPath("$.code").value("FORBIDDEN")`. Sin configurar, el mock deja pasar `requireAnyRole`, así que los tests que no prueban permisos no cambian. De punta a punta, envía el token de un usuario con un rol que no vale.
+- **Que no se olvide la comprobación:** como el mock deja pasar `requireAnyRole`, un servicio que se olvide de llamarlo seguiría en verde. En el test del servicio, comprueba que lo llama: `verify(currentUserService).requireAnyRole(Role.OPERATOR)`.
+- **Si tu servicio decide según `currentUserRoles()`** (por ejemplo, mirar la propiedad solo si es `CITIZEN`), configúralo en el test: sin configurar, el mock devuelve un conjunto vacío.
+- **Cada acción protegida** tiene al menos tres tests: sin token (401), con un rol que no vale (403) y con el rol correcto (2xx).
+
+> El ejemplo de abajo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está rechazado. Copia solo la forma: códigos, ProblemDetail y `code`; los permisos se prueban como dice la lista de arriba.
+
 ```java
 @WebMvcTest(IncidentLifecycleController.class)
 class IncidentLifecycleControllerTest {
 
     @Autowired MockMvc mvc;
-    @MockitoBean LifecycleService lifecycle;
+    @MockitoBean StatusChangeService statusChanges;
 
     @Test
     void validate_withoutToken_returns401() throws Exception {
-        mvc.perform(post("/api/v1/incidents/7:validate").contentType(APPLICATION_JSON).content("{\"reason\":\"ok\"}"))
+        mvc.perform(post("/api/v1/incidents/7:validate")
+                .contentType(APPLICATION_JSON).content("{\"reason\":\"Datos completos\"}"))
            .andExpect(status().isUnauthorized());
     }
 
@@ -69,13 +81,13 @@ class IncidentLifecycleControllerTest {
     void validate_asCitizen_returns403() throws Exception {
         mvc.perform(post("/api/v1/incidents/7:validate")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
-                .contentType(APPLICATION_JSON).content("{\"reason\":\"ok\"}"))
+                .contentType(APPLICATION_JSON).content("{\"reason\":\"Datos completos\"}"))
            .andExpect(status().isForbidden());
     }
 
     @Test
-    void validate_withBlankReason_returns422WithCode() throws Exception {
-        mvc.perform(post("/api/v1/incidents/7:validate")
+    void reject_withBlankReason_returns422WithCode() throws Exception {
+        mvc.perform(post("/api/v1/incidents/7:reject")
                 .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR")))
                 .contentType(APPLICATION_JSON).content("{\"reason\":\"\"}"))
            .andExpect(status().is(422))
@@ -87,9 +99,11 @@ class IncidentLifecycleControllerTest {
 
 La configuración de seguridad tiene que estar presente en el slice, con `@Import(SecurityConfig.class)` si no la carga sola.
 
+El manejador de errores de `shared` y el filtro de `X-Request-ID` sí los carga `@WebMvcTest` sin configurar nada (spec `identity/002`): cualquier test web ya ve el ProblemDetail definitivo, con `code` y `requestId`.
+
 ## Integración: base de datos real y eventos
 
-Con la estructura vigente (ADR-0001), usa `@SpringBootTest` + el mismo contenedor. `@ApplicationModuleTest` y `Scenario` requieren Spring Modulith (ADR-0003).
+Se usa `@ApplicationModuleTest` y `Scenario` de Spring Modulith (ADR-0003), con un PostgreSQL de Testcontainers. Para no levantar un contenedor por clase, reutiliza el de `TestcontainersConfiguration` con `@Import(TestcontainersConfiguration.class)` en lugar de declarar uno propio como en este ejemplo.
 
 ```java
 @ApplicationModuleTest            // arranca solo el módulo incidents (y sus dependencias)
@@ -99,7 +113,7 @@ class IncidentsModuleIntegrationTest {   // sufijo *Test: lo ejecuta Surefire si
     @Container @ServiceConnection
     static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16");
 
-    @Autowired IncidentsService incidents;
+    @Autowired IncidentService incidents;
 
     @Test
     void create_publishesIncidentCreated(Scenario scenario) {
@@ -112,44 +126,39 @@ class IncidentsModuleIntegrationTest {   // sufijo *Test: lo ejecuta Surefire si
 
 En Testcontainers 2.x, `PostgreSQLContainer` está en `org.testcontainers.postgresql` y ya no es genérica, por eso aquí se usa sin `<?>`. Si todos los tests de integración comparten contenedor, extráelo a una clase base o a un `@TestConfiguration`, para no repetirlo en cada test.
 
-## Arquitectura: fronteras de módulos [si ADR-0003]
+## Arquitectura: fronteras de módulos (ADR-0003)
+
+Ya existe en `src/test/java/com/urbanpulse/backend/ModularityTests.java` y se ejecuta en el CI: no hace falta escribir otro. Es así:
 
 ```java
 class ModularityTests {
 
-    ApplicationModules modules = ApplicationModules.of(BackendApplication.class);
+    private final ApplicationModules modules = ApplicationModules.of(BackendApplication.class);
 
     @Test
-    void modulesRespectBoundaries() {
-        modules.verify();   // falla si un módulo importa internos de otro o hay ciclos
+    void modules_currentStructure_respectBoundaries() {
+        modules.verify();   // falla si un módulo usa internos de otro o hay ciclos
+    }
+
+    @Test
+    void modules_currentStructure_includeIncidents() {
+        assertThat(modules.getModuleByName("incidents")).isPresent();
     }
 }
 ```
 
 ## Contrato: instantánea OpenAPI (ADR-0008)
 
+Ya existe: `OpenApiContractTest`, en el paquete raíz de los tests (spec `identity/007`). No escribas otro. Compara `/v3/api-docs` con `docs/api/openapi.json` usando `OpenApiSnapshot`:
+
 ```java
-@SpringBootTest
-@AutoConfigureMockMvc
-@Testcontainers
-class OpenApiContractTest {
-
-    @Container @ServiceConnection
-    static PostgreSQLContainer postgres = new PostgreSQLContainer("postgres:16");
-
-    @Autowired MockMvc mvc;
-
-    @Test
-    void openApi_matchesSnapshot() throws Exception {
-        String actual = mvc.perform(get("/v3/api-docs")).andReturn().getResponse().getContentAsString();
-        Path snapshot = Path.of("docs/api/openapi.json");
-        if (Boolean.getBoolean("updateSnapshot") || Files.notExists(snapshot)) {
-            Files.writeString(snapshot, actual);   // cambio intencionado: revisa el diff en el PR
-        }
-        JSONAssert.assertEquals(Files.readString(snapshot), actual, JSONCompareMode.STRICT);
-    }
-}
+OpenApiSnapshot.verify(Path.of("docs/api/openapi.json"), actual, Boolean.getBoolean("updateSnapshot"));
 ```
+
+- Compara por contenido con JSONAssert (`STRICT`): el formato del fichero no importa, y el mensaje dice la ruta JSON de cada diferencia.
+- Sin el fichero, **falla**: no lo crea por su cuenta, para que el CI no quede en verde sin comprobar nada.
+- Con `-DupdateSnapshot=true`, lo reescribe con las claves ordenadas, sangría de 2 espacios y LF.
+- Si tu PR cambia la API, regenera y sube el fichero. Si choca con otro PR, trae `develop` y regenera: no lo resuelvas a mano (`docs/api/README.md`).
 
 ## Regresión
 
@@ -159,20 +168,29 @@ class OpenApiContractTest {
 void list_withSameCreatedAt_doesNotRepeatItemsAcrossPages() { ... }   // bug: el cursor repetía elementos
 ```
 
-## Frontend: pantalla con la API simulada (MSW)
+## Frontend: pantalla con la API simulada (Vitest + Testing Library + MSW)
+
+Esqueleto de la **forma**. La ruta del fichero y los nombres de los componentes son **[PENDIENTE]**. Vitest, Testing Library y MSW los fija ADR-0012, pero aún no están instalados.
 
 ```tsx
-// src/features/incidents/ReportIncidentPage.test.tsx
+// <pantalla>.test.tsx
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { setupServer } from 'msw/node';
+import { it, expect, beforeAll, afterAll } from 'vitest';
+
 const server = setupServer(
-  http.post('/api/v1/incidents', () => HttpResponse.json({ id: 1, status: 'REPORTED' }, { status: 201 })),
+  http.post('/api/v1/incidents', () =>
+    HttpResponse.json({ id: 1, status: 'REPORTED' }, { status: 201 })),
 );
 beforeAll(() => server.listen());
 afterAll(() => server.close());
 
 it('muestra confirmación tras enviar el reporte', async () => {
-  render(<ReportIncidentPage />);
-  await userEvent.type(screen.getByLabelText(/título/i), 'Farola rota');
-  await userEvent.click(screen.getByRole('button', { name: /enviar/i }));
-  expect(await screen.findByText(/incidencia registrada/i)).toBeInTheDocument();
+  render(<ReportIncidentForm />);
+  await userEvent.type(screen.getByLabelText('Título'), 'Farola rota');
+  await userEvent.click(screen.getByText('Enviar'));
+  expect(await screen.findByText('Incidencia registrada')).toBeTruthy();
 });
 ```

@@ -1,0 +1,66 @@
+package com.urbanpulse.backend.lifecycle;
+
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.shared.AuditableAction;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class LifecycleAuditTest {
+
+    private static final Instant NOW = Instant.parse("2026-10-30T10:00:00Z");
+
+    @Test
+    void of_withReason_keepsCodeResourceActorAndDetail() {
+        // when
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.VALIDATE, 7L, 42L, IncidentStatus.REPORTED,
+                IncidentStatus.VALIDATED, null, "Datos completos", NOW);
+
+        // then
+        assertThat(audit.action()).isEqualTo("INCIDENT_VALIDATED");
+        assertThat(audit.resourceType()).isEqualTo("INCIDENT");
+        assertThat(audit.resourceId()).isEqualTo(42L);
+        assertThat(audit.actorId()).isEqualTo(7L);
+        assertThat(audit.occurredAt()).isEqualTo(NOW);
+        assertThat(audit.detail()).isEqualTo("REPORTED → VALIDATED. Motivo: Datos completos");
+    }
+
+    @Test
+    void of_withoutReason_leavesOnlyTheTransition() {
+        // when: :start y :close no llevan motivo
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.START, 9L, 42L, IncidentStatus.ASSIGNED,
+                IncidentStatus.IN_PROGRESS, null, null, NOW);
+
+        // then
+        assertThat(audit.action()).isEqualTo("INCIDENT_STARTED");
+        assertThat(audit.detail()).isEqualTo("ASSIGNED → IN_PROGRESS");
+    }
+
+    @Test
+    void of_withDepartment_includesItBeforeTheReason() {
+        // when
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.ASSIGNED,
+                IncidentStatus.ASSIGNED, 3L, "Es de parques", NOW);
+
+        // then
+        assertThat(audit.action()).isEqualTo("INCIDENT_ASSIGNED");
+        assertThat(audit.detail()).isEqualTo("ASSIGNED → ASSIGNED. Departamento: 3. Motivo: Es de parques");
+    }
+
+    @Test
+    void of_withLongestReason_truncatesDetailToTheLimitInsteadOfThrowing() {
+        // given: un motivo de 2000 caracteres, el máximo de la API, más el prefijo no cabe en AuditableAction
+        String reason = "x".repeat(2000);
+
+        // when
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
+                IncidentStatus.ASSIGNED, 3L, reason, NOW);
+
+        // then
+        assertThat(audit.detail()).hasSize(2000)
+                .startsWith("VALIDATED → ASSIGNED. Departamento: 3. Motivo: xxx")
+                .endsWith("x…");
+    }
+}

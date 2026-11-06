@@ -1,0 +1,135 @@
+package com.urbanpulse.backend.incidents.domain;
+
+import com.urbanpulse.backend.incidents.IncidentNotAcceptingPriorityException;
+import com.urbanpulse.backend.incidents.IncidentPriority;
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.incidents.PriorityUnchangedException;
+import com.urbanpulse.backend.incidents.ReportIncidentCommand;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+
+/**
+ * Entidad central del dominio (seccion 4 del documento del proyecto).
+ * Campos minimos para arrancar: localizacion, categoria, estado y auditoria de fechas.
+ * Es de P2: otros bloques no la modifican y solo la usan a traves de IncidentService (AGENTS.md).
+ */
+@Entity
+@Table(name = "incidents")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
+public class Incident {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private Long reporterId;
+
+    @Column(nullable = false, length = 200)
+    private String title;
+
+    @Column(length = 5000)
+    private String description;
+
+    @Column(name = "category_id")
+    private Long categoryId;
+
+    @Column(nullable = false)
+    private Double latitude;
+
+    @Column(nullable = false)
+    private Double longitude;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private LocationSource locationSource;
+
+    private Double accuracyMeters;
+
+    private String normalizedAddress;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private IncidentStatus status;
+
+    // Nula hasta que un operador la fija (spec lifecycle/004, decision 2)
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private IncidentPriority priority;
+
+    @Column(nullable = false, updatable = false)
+    private Instant createdAt;
+
+    private Instant updatedAt;
+
+    /**
+     * Unica forma de crear una incidencia: nace en estado REPORTED.
+     * La precision debe ser coherente con el origen de la ubicacion (LocationSource.accepts).
+     * Las fechas se truncan a microsegundos porque PostgreSQL no guarda mas precision;
+     * asi la respuesta del alta y una lectura posterior devuelven el mismo instante.
+     */
+    public static Incident report(ReportIncidentCommand command, Long reporterId, Instant reportedAt) {
+        if (command.locationSource() == null || !command.locationSource().accepts(command.accuracyMeters())) {
+            throw new IllegalArgumentException(
+                    "Precision no valida para " + command.locationSource() + ": " + command.accuracyMeters());
+        }
+        Incident incident = new Incident();
+        incident.reporterId = reporterId;
+        incident.title = command.title();
+        incident.description = command.description();
+        incident.categoryId = command.categoryId();
+        incident.latitude = command.latitude();
+        incident.longitude = command.longitude();
+        incident.locationSource = command.locationSource();
+        incident.accuracyMeters = command.accuracyMeters();
+        incident.status = IncidentStatus.REPORTED;
+        incident.createdAt = reportedAt.truncatedTo(ChronoUnit.MICROS);
+        incident.updatedAt = incident.createdAt;
+        return incident;
+    }
+
+    /**
+     * Cambia el estado si la tabla de transiciones lo permite y actualiza updatedAt
+     * (truncado a microsegundos, como en report). Si no lo permite, lanza la excepcion
+     * sin modificar nada.
+     */
+    public void changeStatus(IncidentStatus target, Instant changedAt) {
+        if (!status.canTransitionTo(target)) {
+            throw new InvalidStatusTransitionException(status, target);
+        }
+        Instant truncatedChangedAt = changedAt.truncatedTo(ChronoUnit.MICROS);
+        status = target;
+        updatedAt = truncatedChangedAt;
+    }
+
+    /**
+     * Cambia la prioridad y actualiza updatedAt, como changeStatus (spec lifecycle/004). Primero el estado final y
+     * despues la prioridad repetida (decision 10): en REJECTED o CLOSED se rechaza aunque la prioridad sea la misma.
+     * Si se rechaza, no modifica nada.
+     */
+    public void changePriority(IncidentPriority newPriority, Instant changedAt) {
+        if (status.isFinal()) {
+            throw new IncidentNotAcceptingPriorityException(id, status);
+        }
+        if (newPriority == priority) {
+            throw new PriorityUnchangedException(newPriority);
+        }
+        priority = newPriority;
+        updatedAt = changedAt.truncatedTo(ChronoUnit.MICROS);
+    }
+}

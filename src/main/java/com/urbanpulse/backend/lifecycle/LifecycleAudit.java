@@ -1,0 +1,47 @@
+package com.urbanpulse.backend.lifecycle;
+
+import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.shared.AuditableAction;
+
+import java.time.Instant;
+
+/**
+ * Entrada del registro de auditoría de una acción del ciclo de vida (RF18, spec lifecycle/002, decisión 14). El
+ * detalle se recorta a lo que admite AuditableAction: un motivo de 2000 caracteres más el prefijo no cabría.
+ */
+final class LifecycleAudit {
+
+    static final String RESOURCE_TYPE = "INCIDENT";
+    static final int MAX_DETAIL = 2000;
+
+    private LifecycleAudit() {
+    }
+
+    /**
+     * Crea el evento de auditoría de una acción del ciclo de vida, con el detalle de estado de origen y destino y,
+     * si los hay, el departamento y el motivo.
+     *
+     * @param departmentId solo en :assign; nulo en el resto
+     * @param reason       nulo en las acciones sin motivo (:start y :close)
+     */
+    static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, IncidentStatus from,
+                              IncidentStatus to, Long departmentId, String reason, Instant occurredAt) {
+        StringBuilder detail = new StringBuilder().append(from).append(" → ").append(to);
+        if (departmentId != null) {
+            detail.append(". Departamento: ").append(departmentId);
+        }
+        if (reason != null) {
+            detail.append(". Motivo: ").append(reason);
+        }
+        return AuditableAction.of(actorId, action.auditAction(), RESOURCE_TYPE, incidentId, truncate(detail),
+                occurredAt);
+    }
+
+    /** Recorta el detalle al máximo que admite la auditoría (MAX_DETAIL), terminando en puntos suspensivos. */
+    private static String truncate(CharSequence detail) {
+        if (detail.length() <= MAX_DETAIL) {
+            return detail.toString();
+        }
+        return detail.subSequence(0, MAX_DETAIL - 1) + "…";
+    }
+}

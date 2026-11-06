@@ -1,0 +1,94 @@
+package com.urbanpulse.backend.identity;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.urbanpulse.backend.TestcontainersConfiguration;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Import;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * Con el perfil dev hay un usuario de ejemplo por rol, más el personal de la demo (spec identity/010), y todos inician
+ * sesión con la contraseña documentada (spec identity/003, criterio 14). Este contexto tiene su propio PostgreSQL: los
+ * demás tests no los ven.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("dev")
+@Import(TestcontainersConfiguration.class)
+class DevSeedIntegrationTest {
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @ParameterizedTest
+    @CsvSource({
+            "ciudadano@urbanpulse.dev, CITIZEN",
+            "operador@urbanpulse.dev, OPERATOR",
+            "tecnico@urbanpulse.dev, TECHNICIAN",
+            "admin@urbanpulse.dev, ADMIN",
+            // Personal de la demo (spec identity/010, criterio 7)
+            "operador2@urbanpulse.dev, OPERATOR",
+            "operador3@urbanpulse.dev, OPERATOR",
+            "operador4@urbanpulse.dev, OPERATOR",
+            "tecnico2@urbanpulse.dev, TECHNICIAN",
+            "tecnico3@urbanpulse.dev, TECHNICIAN",
+            "tecnico4@urbanpulse.dev, TECHNICIAN",
+            "tecnico5@urbanpulse.dev, TECHNICIAN",
+            "tecnico6@urbanpulse.dev, TECHNICIAN",
+            "tecnico7@urbanpulse.dev, TECHNICIAN",
+            "tecnico8@urbanpulse.dev, TECHNICIAN",
+            "tecnico9@urbanpulse.dev, TECHNICIAN"})
+    void devProfile_seedsOneUserPerRoleThatCanLogIn(String email, String role) throws Exception {
+        // given
+        Map<String, Object> row = jdbc.queryForMap("SELECT role FROM users WHERE email = ?", email);
+        assertThat(row).containsEntry("role", role);
+
+        // when / then
+        mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"urbanpulse-dev\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+    }
+
+    @Test
+    @Tag("regression")
+    void devProfile_leavesOnlySchemaMigrationsInFlywayHistory() throws Exception {
+        // Si los usuarios de ejemplo fueran una migración con versión, quedarían en el historial de Flyway, y al
+        // arrancar después sin dev, con alguna migración posterior, Flyway no arrancaría (revisión del PR #65)
+        Set<String> schemaScripts = Arrays.stream(
+                        new PathMatchingResourcePatternResolver().getResources("classpath:db/migration/*.sql"))
+                .map(Resource::getFilename)
+                .collect(Collectors.toSet());
+
+        // when
+        List<String> applied = jdbc.queryForList(
+                "SELECT script FROM flyway_schema_history WHERE version IS NOT NULL", String.class);
+
+        // then
+        assertThat(applied).isNotEmpty().allSatisfy(script -> assertThat(schemaScripts).contains(script));
+    }
+}

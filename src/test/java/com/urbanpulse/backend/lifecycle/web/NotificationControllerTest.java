@@ -1,0 +1,147 @@
+package com.urbanpulse.backend.lifecycle.web;
+
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.lifecycle.NotificationNotFoundException;
+import com.urbanpulse.backend.lifecycle.NotificationResponse;
+import com.urbanpulse.backend.lifecycle.NotificationService;
+import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.PageCursor;
+import java.time.Instant;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+/**
+ * Contrato web de las notificaciones (spec lifecycle/003): rutas, parámetros, respuestas y ProblemDetail. Aquí el
+ * servicio está simulado, así que el 401 solo prueba cómo se traduce UnauthenticatedException. El 401 real, con el
+ * CurrentUserService de verdad y sin token, lo prueba NotificationControllerAuthenticationTest.
+ */
+@WebMvcTest(NotificationController.class)
+class NotificationControllerTest {
+
+    private static final Instant NOW = Instant.parse("2026-10-29T10:00:00Z");
+
+    @Autowired
+    private MockMvc mvc;
+
+    @MockitoBean
+    private NotificationService notificationService;
+
+    @Test
+    void listMine_withDefaults_passesPageSize20AndNullToken() throws Exception {
+        // given (criterio 6)
+        when(notificationService.findMine(20, null)).thenReturn(new CursorPage<>(List.of(notification(false)), null));
+
+        // when / then
+        mvc.perform(get("/api/v1/notifications"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(5))
+                .andExpect(jsonPath("$.items[0].incidentId").value(42))
+                .andExpect(jsonPath("$.items[0].message").value("Tu incidencia «Farola apagada» está validada."))
+                .andExpect(jsonPath("$.items[0].read").value(false))
+                .andExpect(jsonPath("$.items[0].createdAt").value("2026-10-29T10:00:00Z"))
+                .andExpect(jsonPath("$.nextPageToken").doesNotExist());
+
+        verify(notificationService).findMine(20, null);
+    }
+
+    @Test
+    void listMine_withPageSizeAndToken_passesThem() throws Exception {
+        // given
+        when(notificationService.findMine(5, "abc")).thenReturn(new CursorPage<>(List.of(notification(false)), "def"));
+
+        // when / then
+        mvc.perform(get("/api/v1/notifications?pageSize=5&pageToken=abc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nextPageToken").value("def"));
+
+        verify(notificationService).findMine(5, "abc");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"pageSize=0", "pageSize=101"})
+    void listMine_withInvalidPageSize_returns422WithoutCallingService(String query) throws Exception {
+        // when / then
+        mvc.perform(get("/api/v1/notifications?" + query))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("pageSize"));
+
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void listMine_withUndecodableToken_returns400() throws Exception {
+        // given
+        when(notificationService.findMine(20, "%%%")).thenThrow(new PageCursor.InvalidPageTokenException("%%%"));
+
+        // when / then
+        mvc.perform(get("/api/v1/notifications").param("pageToken", "%%%"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_PAGE_TOKEN"));
+    }
+
+    @Test
+    void listMine_whenServiceSaysUnauthenticated_returns401() throws Exception {
+        // given
+        when(notificationService.findMine(20, null)).thenThrow(new UnauthenticatedException());
+
+        // when / then
+        mvc.perform(get("/api/v1/notifications"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void markRead_ownNotification_returns200WithIt() throws Exception {
+        // given (criterio 7)
+        when(notificationService.markRead(5L)).thenReturn(notification(true));
+
+        // when / then
+        mvc.perform(post("/api/v1/notifications/5:read"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(5))
+                .andExpect(jsonPath("$.read").value(true));
+
+        verify(notificationService).markRead(5L);
+    }
+
+    @Test
+    void markRead_missingOrOthersNotification_returns404() throws Exception {
+        // given
+        when(notificationService.markRead(5L)).thenThrow(new NotificationNotFoundException(5L));
+
+        // when / then
+        mvc.perform(post("/api/v1/notifications/5:read"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("NOTIFICATION_NOT_FOUND"));
+    }
+
+    @Test
+    void markRead_whenServiceSaysUnauthenticated_returns401() throws Exception {
+        // given
+        when(notificationService.markRead(5L)).thenThrow(new UnauthenticatedException());
+
+        // when / then
+        mvc.perform(post("/api/v1/notifications/5:read"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    private static NotificationResponse notification(boolean read) {
+        return new NotificationResponse(5L, 42L, "Tu incidencia «Farola apagada» está validada.", read, NOW);
+    }
+}

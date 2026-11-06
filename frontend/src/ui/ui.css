@@ -1,0 +1,91 @@
+/* Componentes base de la guía visual (spec frontend/001). Todo lo que se toca mide al menos --up-tap. */
+
+.up-button {
+  min-height: var(--up-tap);
+  padding: 0 20px;
+  border-radius: var(--up-radius-sm);
+  border: 1.5px solid var(--up-primary);
+  font: 600 16px/1.2 var(--up-font);
+  cursor: pointer;
+}
+.up-button--primary { background: var(--up-primary); color: #fff; }
+.up-button--primary:hover:not(:disabled) { background: var(--up-primary-dark); border-color: var(--up-primary-dark); }
+.up-button--secondary { background: var(--up-surface); color: var(--up-primary); }
+.up-button--secondary:hover:not(:disabled) { background: var(--up-primary-tint); }
+.up-button--danger { background: var(--up-surface); color: var(--up-danger); border-color: var(--up-danger); }
+.up-button--danger:hover:not(:disabled) { background: var(--up-danger-tint); }
+.up-button:disabled { background: #E3E7EB; border-color: #E3E7EB; color: var(--up-muted); cursor: default; }
+.up-button--block { width: 100%; }
+
+.up-field { display: grid; gap: 6px; }
+.up-field__label { font-weight: 600; }
+.up-field__control {
+  min-height: var(--up-tap);
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--up-field-border);
+  border-radius: var(--up-radius-sm);
+  background: var(--up-surface);
+  color: var(--up-ink);
+  font: 400 16px/1.4 var(--up-font);
+}
+textarea.up-field__control { min-height: 96px; resize: vertical; }
+select.up-field__control { cursor: pointer; }
+.up-field__control[aria-invalid='true'] { border: 2px solid var(--up-danger); }
+.up-field__error { color: var(--up-danger); font-weight: 600; font-size: 14px; }
+.up-field__counter { color: var(--up-muted); font-size: 13px; }
+
+.up-alert { padding: 12px 16px; border-radius: var(--up-radius-sm); border: 1px solid; }
+.up-alert--error { background: var(--up-danger-tint); border-color: var(--up-danger-border); color: var(--up-danger-ink); }
+.up-alert--info { background: var(--up-primary-tint); border-color: #B9D6EA; color: var(--up-primary-dark); }
+.up-alert__title { font-weight: 700; }
+
+.up-card {
+  background: var(--up-surface);
+  border: 1px solid var(--up-border);
+  border-radius: var(--up-radius);
+  padding: 20px;
+}
+
+.up-header {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
+  min-height: 96px; padding: 12px 20px;
+  background: var(--up-primary); color: #fff;
+}
+.up-header__brand { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
+.up-header__screen { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--up-tap); }
+.up-header__title { font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; }
+/* Hasta 389 px, un título largo ("Departamentos") cabe entero junto a la etiqueta del rol, sin partirse a mitad de palabra */
+@media (max-width: 389px) { .up-header__title { font-size: 19px; } }
+.up-header__back {
+  display: grid; place-items: center; flex-shrink: 0;
+  width: var(--up-tap); height: var(--up-tap); margin-left: -12px;
+  background: none; border: 0; color: inherit; cursor: pointer;
+}
+.up-header__role { padding: 6px 10px; border-radius: var(--up-radius-sm); background: rgba(255, 255, 255, 0.18); font-weight: 600; font-size: 12px; }
+
+.up-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 12px; border-radius: 999px;
+  font-weight: 600; font-size: 14px; white-space: nowrap;
+}
+.up-badge::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+.up-badge--reported { background: var(--up-status-reported-bg); color: var(--up-status-reported); }
+.up-badge--validated { background: var(--up-status-validated-bg); color: var(--up-status-validated); }
+.up-badge--assigned { background: var(--up-status-assigned-bg); color: var(--up-status-assigned); }
+.up-badge--in-progress { background: var(--up-status-in-progress-bg); color: var(--up-status-in-progress); }
+.up-badge--resolved { background: var(--up-status-resolved-bg); color: var(--up-status-resolved); }
+.up-badge--reopened { background: var(--up-status-reopened-bg); color: var(--up-status-reopened); }
+.up-badge--closed { background: var(--up-status-closed-bg); color: var(--up-status-closed); }
+.up-badge--rejected { background: var(--up-status-rejected-bg); color: var(--up-status-rejected); }
+
+.up-priority {
+  display: inline-block; padding: 1px 10px; border-radius: 6px; border: 1.5px solid;
+  font-weight: 600; font-size: 14px; white-space: nowrap; background: var(--up-surface);
+}
+.up-priority--low { color: var(--up-priority-low); }
+.up-priority--medium { color: var(--up-priority-medium); }
+.up-priority--high { color: var(--up-priority-high); }
+.up-priority--urgent { color: #fff; background: var(--up-priority-urgent); border-color: var(--up-priority-urgent); }
+
+.up-under-construction { display: grid; gap: 8px; text-align: center; }

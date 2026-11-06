@@ -1,0 +1,11 @@
+/* Mis incidencias (spec frontend/005, maqueta 04-mis-incidencias). Colores, radios y alto táctil con variables --up-*. */
+.up-incident-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.up-incident-card {
+  display: block; min-height: var(--up-tap);
+  border-radius: var(--up-radius);
+  color: inherit; font-weight: 400; text-decoration: none;
+}
+.up-incident-card__header { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-start; justify-content: space-between; }
+.up-incident-card__title { flex: 1 1 12ch; min-width: 0; font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.up-incident-card__meta { margin-top: 6px; color: var(--up-muted); font-size: 14px; }
+.up-incident-empty__action { display: inline-flex; align-items: center; justify-content: center; margin-top: 12px; text-decoration: none; }

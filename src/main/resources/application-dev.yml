@@ -1,0 +1,9 @@
+# Perfil de desarrollo local: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+spring:
+  flyway:
+    # Ademas del esquema, los usuarios de ejemplo de db/seed (ADR-0005, spec identity/003)
+    locations: classpath:db/migration,classpath:db/seed
+  # Correo contra Mailpit, de docker-compose (ADR-0013): no envia nada real. Las variables SPRING_MAIL_* mandan sobre esto
+  mail:
+    host: localhost
+    port: 1025

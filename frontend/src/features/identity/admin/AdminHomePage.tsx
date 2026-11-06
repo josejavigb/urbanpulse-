@@ -1,0 +1,30 @@
+import { Link } from 'react-router'
+import { Page } from '../../../app/Page'
+import { Card } from '../../../ui/Card'
+import './admin.css'
+
+const sections = [
+  { to: '/admin/departments', title: 'Departamentos', detail: 'Crear, renombrar, dar de baja y reactivar.' },
+  { to: '/admin/categories', title: 'Categorías', detail: 'Crear, cambiar su nombre o su departamento, dar de baja y reactivar.' },
+  { to: '/admin/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
+]
+
+/** El inicio del administrador (spec frontend/008, criterio 1): accesos a sus tres pantallas. */
+export function AdminHomePage() {
+  return (
+    <Page title="Administración">
+      <ul className="up-admin__sections">
+        {sections.map(section => (
+          <li key={section.to}>
+            <Link to={section.to} className="up-admin__section">
+              <Card>
+                <h2>{section.title}</h2>
+                <p>{section.detail}</p>
+              </Card>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </Page>
+  )
+}

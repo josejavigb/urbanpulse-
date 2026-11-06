@@ -1,54 +1,125 @@
 # Despliegue
 
+Cómo se construye UrbanPulse, qué necesita para ejecutarse y cómo se configura. Para arrancarlo en tu máquina y desarrollar, mira [development.md](development.md).
+
 ## Estado actual
 
-Hoy UrbanPulse **solo se ejecuta en local**: la base de datos PostgreSQL 16 en Docker Compose y el backend Spring Boot en la máquina de cada persona. No hay entorno desplegado.
+Hoy UrbanPulse **solo se ejecuta en local**: PostgreSQL 16 y Mailpit con Docker Compose, y el backend y el frontend en la máquina de cada persona (también pueden ir en contenedores con `docker compose --profile app up -d --build`, como se explica en [development.md](development.md#toda-la-aplicación-con-docker)). No hay ningún entorno desplegado.
 
-> **Pendiente de confirmar con el profesor:** el despliegue en un servidor público o en AWS. El stack menciona que AWS "llegará más adelante", pero no es una decisión tomada ni un hecho; no debe asumirse hasta confirmarlo.
+> **Pendiente:** el despliegue en un servidor público o en AWS. El proyecto dice que AWS "llegará más adelante", pero no hay nada decidido. Cuando se decida, irá en un ADR y en este documento.
 
-## Requisitos
+## Qué se despliega
 
-- Java 17
-- Maven (o el wrapper, cuando exista)
-- Docker con Docker Compose
+| Pieza | Qué es | Necesita |
+|---|---|---|
+| Backend | Un `.jar` de Spring Boot (Java 17) | PostgreSQL 16, un directorio para los adjuntos y, para el correo, un servidor SMTP |
+| Frontend | Ficheros estáticos (`frontend/dist/`) | Un servidor web que los sirva y reenvíe `/api` al backend |
+| Base de datos | PostgreSQL 16 | Nada más: el backend crea y actualiza el esquema al arrancar (Flyway) |
 
-## Arranque en local
+### Construir el backend
 
-1. (Opcional) Copia `.env.example` a `.env` para cambiar la configuración. Sin él se usan los valores por defecto de desarrollo.
-2. Levanta la base de datos:
+```bash
+./mvnw -B verify          # compila, ejecuta todos los tests y deja el .jar en target/
+java -jar target/*.jar    # con las variables de entorno de "Configuración"
+```
 
-   ```bash
-   docker compose up -d
-   ```
+El CI deja el `.jar` de cada push a `main` como artefacto (ver "Integración y entrega continuas").
 
-3. Arranca el backend:
+### Construir el frontend
 
-   ```bash
-   mvn spring-boot:run
-   ```
+```bash
+cd frontend
+npm ci
+npm run build             # genera los tipos de la API, comprueba los tipos y deja la web en frontend/dist/
+```
 
-4. Swagger UI: http://localhost:8080/swagger-ui.html
+Para servirlo hacen falta tres cosas:
 
-Para parar la base de datos: `docker compose down` (añade `-v` para borrar también los datos).
+- **El mismo origen para la web y la API.** El backend no tiene CORS configurado, así que el servidor web debe reenviar `/api` al backend (en desarrollo lo hace el proxy de Vite).
+- **Volver a `index.html` en cualquier ruta.** La navegación es del lado del cliente (`react-router`), y una recarga en `/incidents/42` tiene que servir `index.html`.
+- **HTTPS.** El navegador solo da la posición del GPS en HTTPS (o en `localhost`).
 
-## Configuración (Twelve-Factor)
+## Configuración
 
-La configuración se lee de variables de entorno; `application.yml` define valores por defecto **solo para desarrollo**.
+La configuración se lee de variables de entorno (Twelve-Factor). `application.yml` solo trae valores por defecto pensados para desarrollo.
 
 | Variable | Por defecto | Uso |
 |---|---|---|
 | `DB_URL` | `jdbc:postgresql://localhost:5432/urbanpulse` | URL JDBC del backend |
 | `DB_USER` | `urbanpulse` | Usuario de PostgreSQL (backend y contenedor) |
-| `DB_PASSWORD` | `urbanpulse` | Contraseña de PostgreSQL (backend y contenedor) |
-| `DB_NAME` | `urbanpulse` | Nombre de la base de datos del contenedor |
+| `DB_PASSWORD` | `urbanpulse` | Contraseña de PostgreSQL (backend y contenedor). Es un secreto fuera de local |
+| `DB_NAME` | `urbanpulse` | Nombre de la base de datos del contenedor. Si lo cambias, cambia también `DB_URL` |
 | `SERVER_PORT` | `8080` | Puerto HTTP del backend |
+| `JWT_SECRET` | **ninguno: obligatorio** | Secreto de firma de los tokens, de al menos 32 bytes. Sin él, el backend no arranca. Los tests usan su propio valor, así que el CI no lo necesita |
+| `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos (se crea al arrancar). Fuera de local, en un volumen persistente (deuda D-13) |
+| `URBANPULSE_AUTO_CLOSE_DAYS` | `7` | Días que una incidencia sigue en `RESOLVED` sin reabrir antes de cerrarse sola (spec `lifecycle/006`) |
+| `URBANPULSE_AUTO_CLOSE_CRON` | `0 0 3 * * *` | Cuándo corre el cierre automático: cron de Spring (segundo, minuto, hora, día, mes, día de la semana) en la zona horaria del servidor; `-` lo desactiva |
+| `URBANPULSE_CONTEXT_IMPORT_ENABLED` | `false` | Descarga diaria de los catálogos de datos abiertos de Málaga (ver "Datos abiertos") |
+| `SPRING_MAIL_HOST` | ninguno (en `dev`, `localhost`) | Servidor SMTP del correo de las notificaciones (ADR-0013). Sin él no se envía nada |
+| `SPRING_MAIL_PORT` | `25` de Spring (en `dev`, `1025`) | Puerto del servidor SMTP |
+| `SPRING_MAIL_USERNAME` | vacío | Usuario del SMTP. Es un secreto: solo en variables de entorno |
+| `SPRING_MAIL_PASSWORD` | vacío | Contraseña del SMTP. Es un secreto: solo en variables de entorno, nunca en el repositorio ni en los logs |
+| `URBANPULSE_MAIL_FROM` | `no-reply@urbanpulse.dev` | Remitente de los correos |
+| `URBANPULSE_MAIL_MAX_ATTEMPTS` | `3` | Intentos por correo cuando el servidor SMTP rechaza la conexión (spec `lifecycle/008`) |
+| `URBANPULSE_MAIL_RETRY_DELAY` | `2s` | Espera entre esos intentos |
 
-Docker Compose lee automáticamente un `.env` en la raíz; para el backend, exporta las variables en tu shell o configúralas en el IDE.
+Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_SECRET`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le fija el perfil `dev`. Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
 
-Si cambias `DB_NAME`, actualiza también `DB_URL` para que coincidan.
+### Perfiles
 
-## Tests e integración continua
+- **Sin perfil:** la configuración de la tabla anterior. No hay usuarios de ejemplo, y sin `SPRING_MAIL_HOST` no se envía correo.
+- **`dev`:** solo para desarrollo.
+  - Crea un usuario de ejemplo por rol, con la contraseña `urbanpulse-dev`. Están en `src/main/resources/db/seed/`, un callback de Flyway que no queda en el historial de migraciones.
+  - Envía el correo a Mailpit (`localhost:1025`).
+  - **No lo uses fuera de local.**
 
-- Local: `mvn -B verify`
-- CI: `.github/workflows/ci.yml` ejecuta `mvn -B verify` en cada push y PR a `main`.
-- Los tests de integración con Testcontainers (ADR-0011) necesitan Docker disponible.
+### Correo
+
+Las notificaciones se envían también por correo a quien lo activa (ADR-0013, spec `lifecycle/005`).
+
+- **En local**, van a Mailpit, que no envía nada real: lo muestra en http://localhost:8025, y su API está en http://localhost:8025/api/v1/messages.
+- **Sin `SPRING_MAIL_HOST`** (y fuera del perfil `dev`), la entrega de esas notificaciones queda en `FAILED` y la aplicación arranca igual.
+- **Hasta 3 intentos por correo, solo si el servidor rechaza la conexión** (`URBANPULSE_MAIL_MAX_ATTEMPTS`). Cualquier otro fallo queda en `FAILED` sin reintentar, porque el correo podría haber llegado. El envío se reserva (`SENDING`) antes de intentarlo, así que un reenvío del evento no lo duplica (spec `lifecycle/008`).
+- **Tiempos de espera del SMTP:** 5 s para conectar, leer y escribir (`spring.mail.properties.mail.smtp.*` en `application.yml`). Sin ellos, un servidor que no responde dejaría colgado el hilo del envío.
+
+### Datos abiertos
+
+El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, distritos y paradas de la EMT, con licencia CC BY 4.0 y atribución al Ayuntamiento.
+
+- **La descarga está desactivada por defecto.** Se activa con `URBANPULSE_CONTEXT_IMPORT_ENABLED=true`: empieza 10 s después de arrancar y se repite cada día.
+- **Si una fuente falla**, se conserva la última versión válida y las incidencias se crean igual (RF26).
+- **Detalles y propiedades configurables:** [docs/specs/urbancontext/fuentes-municipales.md](specs/urbancontext/fuentes-municipales.md).
+
+### Antes de desplegar fuera de local
+
+- **`JWT_SECRET`:** uno propio y fuerte, guardado como secreto del entorno.
+- **Base de datos:** credenciales propias, y backups de PostgreSQL.
+- **Adjuntos:** `URBANPULSE_STORAGE_PATH` en un volumen que sobreviva a los reinicios.
+- **Correo:** las variables `SPRING_MAIL_*` de un SMTP real, o asumir que no se envía correo.
+- **Web:** HTTPS, y el proxy de `/api` en el servidor web.
+- **Mapas:** las teselas públicas de OpenStreetMap valen para la v1 y las demos, no para tráfico real (ADR-0012).
+- **Perfil:** nunca el perfil `dev`.
+
+## Integración y entrega continuas
+
+El CI está en `.github/workflows/ci.yml` (ADR-0011).
+
+- **Cuándo:** en cada PR contra `develop` o `main`, y en cada push a esas ramas.
+- **Jobs en paralelo:**
+  - **`build`:** `./mvnw -B verify`, con PostgreSQL real gracias a Testcontainers. Comprueba también que `.claude/` está sincronizado con `.agents/`.
+  - **`frontend`:** con Node 22, ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test` en `frontend/`.
+  - **`urbancontext-ui`** (`.github/workflows/urbancontext-ui.yml`): las comprobaciones propias del mapa de contexto de P5. Solo se ejecuta cuando cambian sus ficheros.
+- **Resultados:** el informe de tests sale en la pestaña *Checks* del PR. Si falla, los informes se descargan de la ejecución, en *Actions*, como artefacto `test-reports`.
+- **Entrega:** cada push a `main` deja el `.jar` como artefacto `urbanpulse-backend-<commit>` durante 30 días. Todavía no hay despliegue automático.
+
+Las ramas, los PR y los commits se describen en [CONTRIBUTING.md](../CONTRIBUTING.md).
+
+### Checks obligatorios en las ramas protegidas
+
+Para que un PR en rojo no se pueda fusionar, los checks `build` y `frontend` tienen que ser obligatorios en `develop` y en `main`. Lo configura alguien con permisos de administración del repositorio:
+
+1. Abre *Settings → Branches* (o *Settings → Rules → Rulesets*) y edita la regla de la rama.
+2. Activa *Require a pull request before merging*, con 1 aprobación.
+3. Activa *Require status checks to pass* y añade `build` y `frontend`.
+
+GitHub solo ofrece checks que ya se han ejecutado alguna vez en el repositorio. Si el workflow cambia el id de un job, hay que actualizar la regla.

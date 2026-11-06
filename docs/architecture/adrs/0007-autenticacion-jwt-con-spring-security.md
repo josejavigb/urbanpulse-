@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: rejected
 date: 2026-10-03
 ---
 
@@ -42,3 +42,15 @@ Opción 2.
 ## Verificación
 
 Por cada endpoint protegido, hay un test web sin token (401), con un rol incorrecto (403) y con el rol correcto (2xx).
+
+## Rechazo
+
+Rechazado para la v1 el 2026-10-30 (issue #12). Manda el JWT manual de ADR-0001, que ya está implantado y cubre lo que se esperaba de este ADR:
+
+- Login con un JWT de 1 h, con `sub` y `roles` (spec `identity/003`), y contraseñas con BCrypt de `spring-security-crypto`.
+- Un rol por acción con `CurrentUserService.requireAnyRole(...)` en el servicio, con el 401 y el 403 `FORBIDDEN` comunes en ProblemDetail (spec `identity/005`). Los permisos sobre recursos concretos (por ejemplo, "solo su dueño") se comprueban después del rol, en el mismo servicio.
+- Cada acción protegida tiene sus tests de 401, 403 y éxito.
+
+Cambiar ahora a Spring Security obligaría a rehacer la autenticación y los tests de todos los módulos justo antes de la entrega, sin un problema medido que lo justifique.
+
+Se puede retomar con un ADR nuevo al desplegar en AWS (por ejemplo, para usar Cognito como emisor del token) o si los permisos dejan de caber en un rol por acción.
