@@ -15,6 +15,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-06
+
 ### Added
 
 - Toda la aplicación en Docker (issue #175): `docker compose --profile app up -d --build` levanta PostgreSQL, Mailpit, el backend (perfil `dev`) y el frontend en http://localhost:5173, con `JWT_SECRET` desde `.env`. `docker compose up -d` sigue levantando solo PostgreSQL y Mailpit, así que no choca con `./mvnw spring-boot:run` ni con `npm run dev`. El proxy de `/api` de Vite admite `API_PROXY_TARGET` (por defecto `http://localhost:8080`). Sin recarga en caliente: cada cambio de código necesita `--build`.
