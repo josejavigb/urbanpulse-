@@ -42,6 +42,8 @@ Spec: [spec.md](spec.md)
 - [ ] `git fetch origin` y `git merge origin/develop`; si hay conflictos en `CHANGELOG.md` o `deuda-tecnica.md`, se conservan las dos partes
 - [ ] `./mvnw -B verify` en verde, una sola vez (pega aquí el resumen)
 - [ ] Cada criterio tiene su test: 1 y 3 → `NotificationListenerTest`; 2 → `StatusChangeRepositoryIntegrationTest` y `NotificationListenerTest`; 4 → `AutoCloseDeadlinePropertyIntegrationTest`; 5 a 8 → `EmailNotificationListenerTest` y `EmailNotificationIntegrationTest`
+  - Criterio 1: sin test de extremo a extremo; el test comprueba con mocks que se lee con bloqueo de fila.
+  - Criterio 3: el mecanismo de reenvío (`UrbanContextRestartIntegrationTest`) y la idempotencia (`insertIfAbsent`) se prueban por separado; sin test de extremo a extremo.
 - [ ] `docs/api/openapi.json` sin cambios (`OpenApiContractTest` en verde)
 - [ ] `CHANGELOG.md` `[Unreleased]`, spec en `estado: implementada`
 

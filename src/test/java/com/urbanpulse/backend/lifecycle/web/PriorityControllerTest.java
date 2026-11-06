@@ -156,6 +156,7 @@ class PriorityControllerTest {
     static Stream<Arguments> historyErrors() {
         return Stream.of(
                 Arguments.of(new PageCursor.InvalidPageTokenException("%%%"), 400, "INVALID_PAGE_TOKEN"),
+                Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
                 Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
                 Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"));
     }
