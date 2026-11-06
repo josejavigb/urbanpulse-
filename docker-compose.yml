@@ -32,6 +32,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-urbanpulse}
       SPRING_MAIL_HOST: mailpit
       URBANPULSE_STORAGE_PATH: /data/attachments
+      URBANPULSE_CONTEXT_IMPORT_ENABLED: ${URBANPULSE_CONTEXT_IMPORT_ENABLED:-false}
     volumes:
       - urbanpulse_attachments:/data/attachments
     ports:
