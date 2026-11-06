@@ -56,7 +56,9 @@ describe('vista contextual P5', () => {
   it('distingue no disponible y sin candidatos de un fallo HTTP', () => {
     render(<UrbanContextPanel snapshot={{ ...previewSnapshot, quality: 'UNAVAILABLE', nearbyAssets: [], neighborhoods: [], districts: [] }} />)
     expect(screen.getByRole('status')).toHaveTextContent('No hay una copia válida')
-    expect(screen.getByText('No hay candidatos en esta fotografía.')).toBeInTheDocument()
+    expect(screen.getByText(`No hay activos urbanos a menos de ${previewSnapshot.radiusMeters} m.`)).toBeInTheDocument()
+    expect(screen.getByText(/Elementos municipales cercanos, como las paradas de autobús/)).toBeInTheDocument()
+    expect(screen.queryByText(/fotografía/)).not.toBeInTheDocument()
     expect(screen.getAllByText('Sin identificar')).toHaveLength(2)
   })
   it.each([

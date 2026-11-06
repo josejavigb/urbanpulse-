@@ -111,7 +111,6 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
         <h2 className="up-lifecycle__title">Acciones del personal</h2>
         <span className="up-lifecycle__role">{roleLabels[user.role]}</span>
       </div>
-      <p className="up-lifecycle__hint">Solo aparece lo que puedes hacer con este estado.</p>
       {/* La región aria-live está siempre: un lector de pantalla anuncia el texto cuando aparece dentro */}
       <div aria-live="polite">{done ? <Alert tone="info" message={done} /> : null}</div>
       {actions.length === 0
