@@ -46,9 +46,9 @@ por fuente e identificador externo. Sin FK o entidades de otro módulo.
 
 - [CONFIRMADO] Fuentes de Málaga y geometría en aplicación (ADR-0003/0005/0006).
 - [CONFIRMADO] No se integra meteorología ni geocodificador.
-- [CONFIRMADO] La prueba real aplazada inicialmente ha sido completada por el equipo en #170; el entorno del asistente sigue sin repetir esa descarga.
+- [CONFIRMADO] La prueba real aplazada inicialmente ha sido completada por el equipo en #170.
 - [INFERIDO] Caducidad 48 h y actualización diaria para esta práctica; se explican
   en la documentación para que la calidad nunca se presente como tiempo real.
-- [CONFIRMADO POR EL EQUIPO, 2026-11-06] Barrios ID_BARRIO/NOMBARRIO y distritos ID_DISMUNI/NOMBRE; EMT es JSON de líneas/paradas. #169/#170 incorporan estos valores, formato y confianza FNMT; la importación real queda validada por IgnacioUMA, sin requerir que el entorno del asistente repita su descarga bloqueada.
+- [CONFIRMADO POR EL EQUIPO, 2026-11-06] Barrios ID_BARRIO/NOMBARRIO y distritos ID_DISMUNI/NOMBRE; EMT es JSON de líneas/paradas. #169/#170 incorporan estos valores, formato y confianza FNMT; la importación real queda validada por IgnacioUMA.
 
 Las pruebas locales no sustituyen la descarga real; la confirmación del esquema y de la importación procede de la revisión externa citada.

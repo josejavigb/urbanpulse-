@@ -45,7 +45,7 @@ la de EMT usa `recursos/transporte/EMT/EMTLineasYParadas/`.
 
 **Importación real verificada por el equipo el 2026-11-06.** IgnacioUMA confirma en la [revisión aprobatoria de #170](https://github.com/josejavigb/urbanpulse-/pull/170#pullrequestreview-5794345702) que ha probado los ficheros reales del Ayuntamiento sin el ajuste manual del certificado ni overrides de campos: se importan las tres fuentes, con **430 áreas (419 barrios y 11 distritos)** y las paradas de la EMT. La revisión no publica un recuento de paradas; no se deduce de las 48 líneas. #170 está integrada y su CI general está en verde ([ejecución 42138395234](https://github.com/josejavigb/urbanpulse-/actions/runs/42138395234)). Esta evidencia permite cerrar D-UC3.
 
-La prueba real corresponde a IgnacioUMA. Las pruebas del asistente son las regresiones locales documentadas en #170; su entorno continúa restringido para el dominio municipal. No se atribuye al asistente una descarga no realizada, ni se incorporan fixtures sintéticas como datos de producción. En una instalación sin primera importación válida, las fuentes siguen mostrándose como no disponibles.
+La prueba real corresponde a IgnacioUMA y complementa las regresiones locales documentadas en #170. No se incorporan fixtures sintéticas como datos de producción. En una instalación sin primera importación válida, las fuentes siguen mostrándose como no disponibles.
 
 Esta confirmación acredita la importación real; no equivale a certificar cada límite cartográfico, una ejecución de Docker ni las teselas OpenStreetMap. La verificación de teselas continúa separada.
 
