@@ -48,7 +48,7 @@ class ContextResolverTest {
     }
     @Test
     void resolve_matchingTerritory_preservesBoundaryAmbiguity() {
-        var entry = new GeoJsonCatalogParser().parse(UrbanCatalogIntegrationTest.area(), UrbanSource.DISTRICTS, "FID", "NOMBRE").get(0);
+        var entry = new GeoJsonCatalogParser().parse(UrbanCatalogIntegrationTest.area(), UrbanSource.DISTRICTS, "ID_DISMUNI", "NOMBRE").get(0);
         var areas = List.of(new UrbanArea("DISTRICTS", "1", "Uno", entry.geometryJson()),
                 new UrbanArea("DISTRICTS", "2", "Dos", entry.geometryJson()));
         var result = resolver.resolve(event, NOW, 100, areas, List.of(), freshStates());

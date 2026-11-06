@@ -16,7 +16,7 @@ class GeoJsonCatalogParserTest {
     }
     @Test
     void parse_territory_buildsUsablePolygon() {
-        var entry = parser.parse(UrbanCatalogIntegrationTest.area(), UrbanSource.DISTRICTS, "FID", "NOMBRE").get(0);
+        var entry = parser.parse(UrbanCatalogIntegrationTest.area(), UrbanSource.DISTRICTS, "ID_DISMUNI", "NOMBRE").get(0);
         assertThat(parser.polygons(entry.geometryJson()).get(0).contains(new GeoPoint(36.72, -4.42))).isTrue();
     }
     @Test
@@ -28,7 +28,7 @@ class GeoJsonCatalogParserTest {
     void parse_projectedCrs_rejects() {
         String input = new String(UrbanCatalogIntegrationTest.area(), StandardCharsets.UTF_8)
                 .replace("\"type\":\"FeatureCollection\"", "\"type\":\"FeatureCollection\",\"crs\":{\"name\":\"EPSG:25830\"}");
-        assertThatThrownBy(() -> parser.parse(input.getBytes(StandardCharsets.UTF_8), UrbanSource.DISTRICTS, "FID", "NOMBRE"))
+        assertThatThrownBy(() -> parser.parse(input.getBytes(StandardCharsets.UTF_8), UrbanSource.DISTRICTS, "ID_DISMUNI", "NOMBRE"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
     @Test

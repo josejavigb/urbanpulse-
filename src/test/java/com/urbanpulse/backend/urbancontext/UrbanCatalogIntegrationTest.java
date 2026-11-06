@@ -4,6 +4,7 @@ import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.urbancontext.domain.*;
 import com.urbanpulse.backend.urbancontext.importing.*;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -23,6 +24,24 @@ class UrbanCatalogIntegrationTest {
     @Autowired UrbanAreaRepository areas;
     @Autowired UrbanSourceStateRepository states;
     @MockitoBean UrbanSourceClient client;
+
+    @Test
+    @Tag("regression")
+    void refresh_emtLinesThenInvalidStop_keepsPreviousCatalogAndImportDate() throws Exception {
+        byte[] emt = """
+                [{"paradas":[{"parada":{"codParada":"fixture-1","nombreParada":"Parada EMT sintética","latitud":36.72,"longitud":-4.42}}]},
+                 {"paradas":[{"parada":{"codParada":"fixture-1","nombreParada":"Otra línea","latitud":36.72,"longitud":-4.42}}]}]
+                """.getBytes(StandardCharsets.UTF_8);
+        when(client.download(UrbanSource.BUS_STOPS)).thenReturn(emt);
+        assertThat(importer.refresh(UrbanSource.BUS_STOPS)).isTrue();
+        assertThat(assets.findAll()).hasSize(1).first().extracting(UrbanAsset::getName).isEqualTo("Parada EMT sintética");
+        var importedAt = states.findById("BUS_STOPS").orElseThrow().getImportedAt();
+        when(client.download(UrbanSource.BUS_STOPS)).thenReturn(new String(emt, StandardCharsets.UTF_8)
+                .replace("36.72", "400").getBytes(StandardCharsets.UTF_8));
+        assertThat(importer.refresh(UrbanSource.BUS_STOPS)).isFalse();
+        assertThat(assets.findAll()).hasSize(1).first().extracting(UrbanAsset::getName).isEqualTo("Parada EMT sintética");
+        assertThat(states.findById("BUS_STOPS").orElseThrow().getImportedAt()).isEqualTo(importedAt);
+    }
 
     @Test
     void refresh_repeatedThenUnavailable_keepsLastValidCatalog() throws Exception {
@@ -81,7 +100,7 @@ class UrbanCatalogIntegrationTest {
     static byte[] area() {
         return """
                 {"type":"FeatureCollection","features":[
-                  {"type":"Feature","properties":{"FID":"fixture-1","NOMBRE":"Distrito sintético"},
+                  {"type":"Feature","properties":{"ID_DISMUNI":"fixture-1","NOMBRE":"Distrito sintético"},
                    "geometry":{"type":"Polygon","coordinates":[[[-4.43,36.71],[-4.41,36.71],[-4.41,36.73],[-4.43,36.73],[-4.43,36.71]]]}}
                 ]}
                 """.getBytes(StandardCharsets.UTF_8);

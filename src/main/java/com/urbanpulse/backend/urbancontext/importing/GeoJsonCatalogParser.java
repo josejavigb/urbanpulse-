@@ -14,6 +14,9 @@ public class GeoJsonCatalogParser {
 
     public List<Entry> parse(byte[] bytes, UrbanSource source, String idProperty, String nameProperty) {
         JsonNode root = mapper.readTree(bytes);
+        if (source == UrbanSource.BUS_STOPS && root.isArray()) {
+            return emtStops(root, idProperty, nameProperty);
+        }
         if (!"FeatureCollection".equals(root.path("type").asText()) || !root.path("features").isArray()
                 || root.has("crs") && !Set.of("EPSG:4326", "OGC:CRS84",
                        "urn:ogc:def:crs:EPSG::4326", "urn:ogc:def:crs:OGC:1.3:CRS84")
@@ -40,13 +43,42 @@ public class GeoJsonCatalogParser {
             }
             Entry entry = new Entry(id, name, geometry.toString(), point);
             Entry previous = entries.putIfAbsent(id, entry);
-            // EMT repite una parada por línea; solo se colapsan duplicados idénticos.
+            // En GeoJSON solo se colapsan duplicados idénticos; el JSON real de líneas EMT se procesa aparte.
             if (previous != null && !previous.equals(entry)) {
                 throw new IllegalArgumentException("Identificador repetido con datos distintos");
             }
         }
         if (entries.isEmpty()) { throw new IllegalArgumentException("El catálogo no puede estar vacío"); }
         return List.copyOf(entries.values());
+    }
+
+    /** EMT publica líneas con paradas anidadas; el código identifica una parada compartida por varias líneas. */
+    private List<Entry> emtStops(JsonNode lines, String idProperty, String nameProperty) {
+        Map<String, Entry> entries = new LinkedHashMap<>();
+        for (JsonNode line : lines) {
+            if (!line.isObject() || !line.path("paradas").isArray()) {
+                throw new IllegalArgumentException("La línea EMT requiere una lista de paradas");
+            }
+            for (JsonNode wrapper : line.path("paradas")) {
+                JsonNode stop = wrapper.path("parada");
+                String id = required(stop, idProperty, 200, true);
+                String name = required(stop, nameProperty, 300, false);
+                GeoPoint point = new GeoPoint(decimal(stop.path("latitud")), decimal(stop.path("longitud")));
+                String geometry = mapper.writeValueAsString(Map.of("type", "Point",
+                        "coordinates", List.of(point.longitude(), point.latitude())));
+                // Primera aparición por código, en el orden de la fuente. No son 48 paradas: son líneas.
+                entries.putIfAbsent(id, new Entry(id, name, geometry, point));
+            }
+        }
+        if (entries.isEmpty()) { throw new IllegalArgumentException("El catálogo no puede estar vacío"); }
+        return List.copyOf(entries.values());
+    }
+    private double decimal(JsonNode node) {
+        if (!node.isNumber() && !node.isTextual()) {
+            throw new IllegalArgumentException("Coordenada EMT inválida");
+        }
+        try { return Double.parseDouble(node.asText().trim()); }
+        catch (NumberFormatException failure) { throw new IllegalArgumentException("Coordenada EMT inválida", failure); }
     }
 
     public List<GeoPolygon> polygons(String geometryJson) { return polygons(mapper.readTree(geometryJson)); }

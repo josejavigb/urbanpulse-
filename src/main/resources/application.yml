@@ -1,4 +1,10 @@
 spring:
+  ssl:
+    bundle:
+      pem:
+        municipal:
+          truststore:
+            certificate: classpath:certificates/municipal-fnmt.pem
   application:
     name: urbanpulse-backend
   # ADR-0004: registro compartido para todos los listeners; Flyway gestiona el esquema.
