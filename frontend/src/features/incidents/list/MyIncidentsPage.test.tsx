@@ -169,7 +169,8 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it.each<Role>(['OPERATOR', 'TECHNICIAN', 'ADMIN'])(
+  // El ADMIN empieza en /admin (spec frontend/008): lo prueba navigation.test.tsx
+  it.each<Role>(['OPERATOR', 'TECHNICIAN'])(
     'el personal (%s) acaba en /inbox y consulta la bandeja, no el listado ciudadano (criterio 7)',
     async role => {
       const incidents = incidentsRespond({ items: [FAROLA], nextPageToken: null })

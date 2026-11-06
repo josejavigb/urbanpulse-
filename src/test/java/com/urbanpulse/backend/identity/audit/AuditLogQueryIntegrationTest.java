@@ -11,6 +11,7 @@ import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.auth.JwtTokenService;
 import com.urbanpulse.backend.identity.domain.User;
+import com.urbanpulse.backend.identity.domain.UserRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import org.hamcrest.Matcher;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,6 +53,9 @@ class AuditLogQueryIntegrationTest {
 
     @Autowired
     private JwtTokenService tokenService;
+
+    @Autowired
+    private UserRepository userRepository;
 
     @Test
     void find_returnsNewestFirstAndTieBreaksById() throws Exception {
@@ -130,6 +135,41 @@ class AuditLogQueryIntegrationTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
         mvc.perform(get(PATH).header("Authorization", bearer(Role.ADMIN)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void find_includesTheActorNameWhenTheUserExists() throws Exception {
+        // given: un actor que existe, uno que ya no existe y el sistema (actor nulo)
+        String type = uniqueType();
+        Long actor = userRepository.saveAndFlush(User.register("auditada@ejemplo.es", "hash", "Ana Auditada",
+                Role.OPERATOR, T0)).getId();
+        Long byUser = save(type, 1L, actor, T0.plusSeconds(3));
+        Long byMissingUser = save(type, 2L, Long.MAX_VALUE, T0.plusSeconds(2));
+        Long bySystem = save(type, 3L, null, T0.plusSeconds(1));
+
+        // when / then: spec frontend/008, criterio 13
+        mvc.perform(asAdmin(get(PATH).param("resourceType", type)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id").value(ids(byUser, byMissingUser, bySystem)))
+                .andExpect(jsonPath("$.items[0].actorName").value("Ana Auditada"))
+                .andExpect(jsonPath("$.items[1].actorName").doesNotExist())
+                .andExpect(jsonPath("$.items[2].actorName").doesNotExist());
+    }
+
+    @Test
+    @Tag("regression")
+    void find_whenEveryEntryIsBySystem_returnsThemWithoutActorName() throws Exception {
+        // given: una página solo con acciones del sistema, como un lote de cierres automáticos (spec lifecycle/006)
+        String type = uniqueType();
+        Long first = save(type, 1L, null, T0.plusSeconds(2));
+        Long second = save(type, 2L, null, T0.plusSeconds(1));
+
+        // when / then: spec frontend/008, criterio 13. No hay ningún nombre que buscar y no debe fallar
+        mvc.perform(asAdmin(get(PATH).param("resourceType", type)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id").value(ids(first, second)))
+                .andExpect(jsonPath("$.items[0].actorName").doesNotExist())
+                .andExpect(jsonPath("$.items[1].actorName").doesNotExist());
     }
 
     @Test

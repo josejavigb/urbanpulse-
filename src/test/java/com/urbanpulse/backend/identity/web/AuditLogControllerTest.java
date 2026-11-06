@@ -18,6 +18,7 @@ import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
@@ -43,6 +44,7 @@ class AuditLogControllerTest {
         // given
         when(auditLog.find(null, null, null, null, null, 20, null))
                 .thenReturn(new CursorPage<>(List.of(entry(9L)), "siguiente"));
+        when(auditLog.actorNames(List.of(7L))).thenReturn(Map.of(7L, "Ana Admin"));
 
         // when / then
         mvc.perform(get(PATH))
@@ -50,6 +52,7 @@ class AuditLogControllerTest {
                 .andExpect(jsonPath("$.items[0].id").value(9))
                 .andExpect(jsonPath("$.items[0].occurredAt").value("2026-10-28T10:00:00Z"))
                 .andExpect(jsonPath("$.items[0].actorId").value(7))
+                .andExpect(jsonPath("$.items[0].actorName").value("Ana Admin"))
                 .andExpect(jsonPath("$.items[0].action").value("CATEGORY_UPDATED"))
                 .andExpect(jsonPath("$.items[0].resourceType").value("CATEGORY"))
                 .andExpect(jsonPath("$.items[0].resourceId").value(3))

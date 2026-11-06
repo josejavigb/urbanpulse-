@@ -1,0 +1,32 @@
+import { act, screen } from '@testing-library/react'
+import { http, HttpResponse } from 'msw'
+import { describe, expect, it } from 'vitest'
+import { renderApp } from '../../../test/renderApp'
+import { server, startApiServer } from '../../../test/server'
+
+startApiServer()
+
+describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
+  it('lleva a Departamentos, Categorías y Auditoría', async () => {
+    const router = renderApp('/admin', 'ADMIN')
+    await screen.findByRole('heading', { level: 1, name: 'Administración' })
+
+    const links = ['Departamentos', 'Categorías', 'Auditoría'].map(name => screen.getByRole('link', { name: new RegExp(`^${name}`) }))
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/admin/departments', '/admin/categories', '/admin/audit-logs'])
+
+    await act(() => links[0].click())
+    expect(router.state.location.pathname).toBe('/admin/departments')
+  })
+
+  it.each([
+    ['/admin/departments', '*/api/v1/departments'],
+    ['/admin/categories', '*/api/v1/categories'],
+    ['/admin/audit-logs', '*/api/v1/audit-logs'],
+  ])('%s con un 401 al cargar cierra la sesión y lleva a entrar (criterio 15)', async (path, endpoint) => {
+    server.use(http.get(endpoint, () => HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })))
+    const router = renderApp(path, 'ADMIN')
+
+    expect(await screen.findByText(/Tu sesión ha caducado/)).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+  })
+})

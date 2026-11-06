@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react'
 import { NavLink } from 'react-router'
 import type { Role } from '../lib/labels'
-import { BellIcon, ListIcon, MapIcon, PlusIcon, UserIcon } from '../ui/icons'
+import { BellIcon, ListIcon, MapIcon, PlusIcon, SettingsIcon, UserIcon } from '../ui/icons'
 import { isNavigationAvailable } from './access'
 import './app.css'
 
@@ -22,8 +22,19 @@ const staffItems: Item[] = [
   { to: '/profile', label: 'Perfil', Icon: UserIcon },
 ]
 
+// El administrador no comunica incidencias: en lugar de "Nueva", su administración (spec frontend/008)
+const adminItems: Item[] = [
+  { to: '/admin', label: 'Administración', Icon: SettingsIcon },
+  { to: '/inbox', label: 'Bandeja', Icon: ListIcon },
+  { to: '/map', label: 'Mapa', Icon: MapIcon },
+  { to: '/notifications', label: 'Avisos', Icon: BellIcon },
+  { to: '/profile', label: 'Perfil', Icon: UserIcon },
+]
+
+const itemsOf: Record<Role, Item[]> = { CITIZEN: citizenItems, OPERATOR: staffItems, TECHNICIAN: staffItems, ADMIN: adminItems }
+
 export function BottomNav({ role }: { role: Role }) {
-  const items = role === 'CITIZEN' ? citizenItems : staffItems
+  const items = itemsOf[role]
   return (
     <nav className={`up-nav${role === 'CITIZEN' ? '' : ' up-nav--staff'}`} aria-label="Navegación principal">
       {items.map(({ to, label, Icon }) => isNavigationAvailable(to) ? (

@@ -54,7 +54,9 @@ select.up-field__control { cursor: pointer; }
 }
 .up-header__brand { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
 .up-header__screen { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--up-tap); }
-.up-header__title { font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: anywhere; }
+.up-header__title { font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; }
+/* Hasta 389 px, un título largo ("Departamentos") cabe entero junto a la etiqueta del rol, sin partirse a mitad de palabra */
+@media (max-width: 389px) { .up-header__title { font-size: 19px; } }
 .up-header__back {
   display: grid; place-items: center; flex-shrink: 0;
   width: var(--up-tap); height: var(--up-tap); margin-left: -12px;

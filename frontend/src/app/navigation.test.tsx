@@ -29,7 +29,7 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['Mis incidencias', 'Nueva', 'Avisos', 'Perfil'])
   })
 
-  it.each<Role>(['OPERATOR', 'TECHNICIAN', 'ADMIN'])('%s ve Bandeja, Nueva, Avisos y Perfil y el mapa pendiente', async role => {
+  it.each<Role>(['OPERATOR', 'TECHNICIAN'])('%s ve Bandeja, Nueva, Avisos y Perfil y el mapa pendiente', async role => {
     const router = renderAt('/', role)
 
     expect(await heading('Bandeja')).toBeInTheDocument()
@@ -39,7 +39,24 @@ describe('navegación según el rol', () => {
     expect(screen.queryByRole('link', { name: /Mapa/ })).not.toBeInTheDocument()
   })
 
-  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN'])('%s llega a Nueva desde la navegación y solo marca esa sección', async role => {
+  it('el administrador ve Administración, Bandeja, Avisos y Perfil, el mapa pendiente, y empieza en Administración (spec frontend/008)', async () => {
+    const router = renderAt('/', 'ADMIN')
+
+    expect(await heading('Administración')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin')
+    expect(tabs()).toEqual(['Administración', 'Bandeja', 'Avisos', 'Perfil'])
+    expect(screen.getByRole('button', { name: 'Mapa: en preparación' })).toBeDisabled()
+  })
+
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s no ve Administración y vuelve a su inicio desde /admin', async role => {
+    const router = renderAt('/admin/categories', role)
+
+    expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
+    expect(tabs()).not.toContain('Administración')
+  })
+
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s llega a Nueva desde la navegación y solo marca esa sección', async role => {
     const router = renderAt('/', role)
     await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
