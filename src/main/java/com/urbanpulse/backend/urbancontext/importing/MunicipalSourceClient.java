@@ -2,6 +2,9 @@ package com.urbanpulse.backend.urbancontext.importing;
 
 import com.urbanpulse.backend.urbancontext.UrbanSource;
 import org.springframework.stereotype.Component;
+import org.springframework.boot.ssl.SslBundles;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.HttpsURLConnection;
 import java.io.IOException;
 import java.net.HttpURLConnection;
 import java.net.URI;
@@ -9,9 +12,19 @@ import java.net.URI;
 @Component
 public class MunicipalSourceClient implements UrbanSourceClient {
     private static final int MAX_BYTES = 16 * 1024 * 1024;
+    private final SSLSocketFactory socketFactory;
+    public MunicipalSourceClient(SslBundles bundles) {
+        this.socketFactory = bundles.getBundle("municipal").createSslContext().getSocketFactory();
+    }
     @Override
     public byte[] download(UrbanSource source) throws IOException {
-        HttpURLConnection connection = (HttpURLConnection) URI.create(source.url()).toURL().openConnection();
+        return download(URI.create(source.url()));
+    }
+    byte[] download(URI uri) throws IOException {
+        HttpURLConnection connection = (HttpURLConnection) uri.toURL().openConnection();
+        if (connection instanceof HttpsURLConnection https) {
+            https.setSSLSocketFactory(socketFactory);
+        }
         connection.setConnectTimeout(3000);
         connection.setReadTimeout(5000);
         connection.setInstanceFollowRedirects(false);

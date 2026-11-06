@@ -9,8 +9,7 @@ fecha: 2026-10-27
 # 003 · Catálogos municipales trazables
 
 Issue #72; depende de #71. Revisión final delegada por el usuario, con PR
-encadenadas sin merges. Verificación real de datos municipales pendiente por
-instrucción expresa del usuario; las fixtures son sintéticas.
+encadenadas sin merges. La verificación real, inicialmente pendiente por instrucción del usuario, queda confirmada por IgnacioUMA el 2026-11-06 en la [revisión de #170](https://github.com/josejavigb/urbanpulse-/pull/170#pullrequestreview-5794345702): tres fuentes importadas, 419 barrios, 11 distritos y paradas EMT. D-UC3 cerrada. Las fixtures locales siguen siendo sintéticas y se distinguen de esa prueba externa.
 
 ## Alcance y contrato
 
@@ -24,7 +23,7 @@ P5); no se toca otro bloque. Sin endpoints ni contrato HTTP nuevo.
    identificador externo, nombre, geometría y fuente; Point para activos y
    Polygon/MultiPolygon para límites; orden de ejes GeoJSON longitud/latitud.
 2. Al repetir una importación de la misma fuente, no se duplican registros.
-   Duplicados EMT idénticos por línea se colapsan; conflictos se rechazan.
+   En GeoJSON los duplicados idénticos se colapsan y los conflictos se rechazan. En el JSON real de líneas EMT se conserva la primera aparición válida de cada codParada (#169), tras validar todos los registros.
 3. Fichero vacío, propiedades ausentes, coordenadas fuera de rango o CRS
    proyectado se rechazan; nunca se inventan nombres ni límites.
 4. Una descarga fallida o inválida conserva el último catálogo válido y marca
@@ -47,11 +46,9 @@ por fuente e identificador externo. Sin FK o entidades de otro módulo.
 
 - [CONFIRMADO] Fuentes de Málaga y geometría en aplicación (ADR-0003/0005/0006).
 - [CONFIRMADO] No se integra meteorología ni geocodificador.
-- [CONFIRMADO] El usuario deja pendiente la prueba real de las descargas.
+- [CONFIRMADO] La prueba real aplazada inicialmente ha sido completada por el equipo en #170.
 - [INFERIDO] Caducidad 48 h y actualización diaria para esta práctica; se explican
   en la documentación para que la calidad nunca se presente como tiempo real.
-- [PENDIENTE EXTERNO] Confirmar los nombres de propiedades de los ficheros
-  territoriales antes de activar importación real. Son configurables y el
-  importador falla de forma controlada si no coinciden.
+- [CONFIRMADO POR EL EQUIPO, 2026-11-06] Barrios ID_BARRIO/NOMBARRIO y distritos ID_DISMUNI/NOMBRE; EMT es JSON de líneas/paradas. #169/#170 incorporan estos valores, formato y confianza FNMT; la importación real queda validada por IgnacioUMA.
 
-Las pruebas locales no certifican que el esquema municipal actual coincida.
+Las pruebas locales no sustituyen la descarga real; la confirmación del esquema y de la importación procede de la revisión externa citada.

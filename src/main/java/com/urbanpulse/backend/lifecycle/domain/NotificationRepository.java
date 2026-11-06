@@ -29,6 +29,15 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     int insertIfAbsent(@Param("notification") Notification notification);
 
     /**
+     * Reserva el envío del correo: pasa de PENDING a SENDING y devuelve 1, o 0 si ya estaba reservado o decidido
+     * (spec lifecycle/008, D-L12). Solo un proceso puede reservarlo.
+     */
+    @Modifying
+    @Query(value = "update notifications set email_status = 'SENDING' where id = :id and email_status = 'PENDING'",
+            nativeQuery = true)
+    int claimEmail(@Param("id") Long id);
+
+    /**
      * Primera página de los avisos de un usuario, del más reciente al más antiguo (criterio 6). La siguiente la da
      * findByRecipientIdAfter.
      */

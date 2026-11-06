@@ -25,8 +25,9 @@ del arreglo, marcadas con @Tag("regression").
    null, objeto o lista. El nombre debe ser texto, sin coerción de otros tipos.
 3. MultiPolygon conserva partes desconectadas y huecos. La detección excluye
    interior de huecos y espacio entre polígonos.
-4. Duplicados idénticos de una parada por distintas líneas se colapsan;
+4. En GeoJSON, duplicados idénticos de una parada se colapsan;
    el mismo identificador con coordenadas distintas se rechaza.
+   El JSON de líneas EMT comunicado por el equipo se procesa aparte desde #169: primera aparición por codParada, validando todos los registros y manteniendo atomicidad.
 5. Si falla guardar después de borrar/flush del catálogo anterior, la transacción
    revierte y conserva filas originales (incluidos sus ids) e importedAt;
    el intento se marca fallido de forma separada.

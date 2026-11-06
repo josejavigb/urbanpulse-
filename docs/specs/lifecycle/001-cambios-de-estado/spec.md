@@ -78,7 +78,7 @@ Cualquier transición no listada arriba devuelve **409** con `code: INVALID_STAT
 | POST | `/api/v1/incidents/{id}:reopen` | CITIZEN, OPERATOR | `StatusChangeRequest` (`reason` obligatorio, hasta 2000 caracteres) | 200 `IncidentResponse` | 404, 409, 422 |
 | GET | `/api/v1/incidents/{id}/status-changes` | OPERATOR, TECHNICIAN, ADMIN, CITIZEN (solo el suyo) | — | 200 `CursorPage<StatusChangeResponse>` | 404 |
 
-Todas las rutas responden 401 sin sesión y 403 `FORBIDDEN` si el rol no corresponde. Las acciones (`POST`) responden 409 `INVALID_STATUS_TRANSITION` si la transición no está permitida y 409 `INCIDENT_LOCKED` si se agota la espera del bloqueo de la incidencia; el historial, además, 400 `INVALID_PAGE_TOKEN` y 422 si `pageSize` no está entre 1 y 100.
+Todas las rutas responden 401 sin sesión, y las que restringen el rol, 403 `FORBIDDEN` si el rol no corresponde; el historial lo pueden consultar los cuatro roles, así que no responde 403 (a un `CITIZEN` que no es dueño de la incidencia le responde 404). Todas responden 400 `MALFORMED_REQUEST` (ADR-0008) si el `{id}` o `pageSize` no es un número, o si el cuerpo de las que lo llevan falta o no es JSON válido. Las acciones (`POST`) responden 409 `INVALID_STATUS_TRANSITION` si la transición no está permitida y 409 `INCIDENT_LOCKED` si se agota la espera del bloqueo de la incidencia; el historial, además, 400 `INVALID_PAGE_TOKEN` y 422 si `pageSize` no está entre 1 y 100.
 
 `POST /api/v1/incidents/{id}:assign` (`OPERATOR`, con `departmentId` y `reason` obligatorios) lo define la spec 002 (#30), con sus errores.
 

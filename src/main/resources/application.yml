@@ -1,4 +1,10 @@
 spring:
+  ssl:
+    bundle:
+      pem:
+        municipal:
+          truststore:
+            certificate: classpath:certificates/municipal-fnmt.pem
   application:
     name: urbanpulse-backend
   # ADR-0004: registro compartido para todos los listeners; Flyway gestiona el esquema.
@@ -9,6 +15,12 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
+  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle y urbancontext: con 2 hilos, una
+  # importacion larga no retrasa el cierre automatico (spec lifecycle/008, D-L15)
+  task:
+    scheduling:
+      pool:
+        size: 2
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/urbanpulse}
     username: ${DB_USER:urbanpulse}
@@ -34,7 +46,7 @@ spring:
   # SPRING_MAIL_HOST no hay JavaMailSender y la entrega queda en FAILED.
   mail:
     properties:
-      # Sin tiempos de espera, un SMTP que no responde dejaria colgado el hilo del listener con su transaccion abierta
+      # Sin tiempos de espera, un SMTP que no responde dejaria colgado el hilo del listener
       mail.smtp.connectiontimeout: 5000
       mail.smtp.timeout: 5000
       mail.smtp.writetimeout: 5000
@@ -72,3 +84,6 @@ urbanpulse:
   mail:
     # Remitente de los correos de las notificaciones (spec lifecycle/005)
     from: ${URBANPULSE_MAIL_FROM:no-reply@urbanpulse.dev}
+    # Intentos por correo y espera entre ellos; solo se reintenta si no se pudo conectar con el servidor (spec lifecycle/008)
+    max-attempts: ${URBANPULSE_MAIL_MAX_ATTEMPTS:3}
+    retry-delay: ${URBANPULSE_MAIL_RETRY_DELAY:2s}

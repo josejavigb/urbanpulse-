@@ -14,8 +14,9 @@ export function Page({ title, back = false, children }: Props) {
   const roleLabel = user && user.role !== 'CITIZEN' ? roleLabels[user.role] : undefined
   return (
     <>
+      <a className="up-skip-link" href="#main-content">Saltar al contenido</a>
       <AppHeader title={title} onBack={back ? () => navigate(-1) : undefined} roleLabel={roleLabel} />
-      <main className="up-page">{children}</main>
+      <main id="main-content" className="up-page" tabIndex={-1}>{children}</main>
     </>
   )
 }

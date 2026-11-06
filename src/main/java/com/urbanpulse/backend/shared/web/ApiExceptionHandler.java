@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.shared.web;
 
 import com.urbanpulse.backend.shared.DomainException;
+import com.urbanpulse.backend.shared.ValidationDomainException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -47,6 +48,9 @@ class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ResponseEntity<Object> handleDomainException(DomainException ex, WebRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
         problem.setProperty("code", ex.code());
+        if (ex instanceof ValidationDomainException validation) {
+            problem.setProperty("errors", List.of(new FieldViolation(validation.field(), validation.getMessage())));
+        }
         return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
     }
 

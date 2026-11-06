@@ -9,7 +9,7 @@ Plataforma de gestión de incidencias urbanas de Málaga: proyecto de la asignat
 
 Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React + TypeScript + Vite en `frontend/`, con mapas Leaflet (ADR-0012) · Docker Compose. AWS llegará más adelante.
 
-**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología y geocodificador llevan el tag `Futuro`; los modelos no se dibujan. El correo entra en la v1 como segundo canal de notificaciones (ADR-0013, decisión del equipo del 2026-10-30).
+**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, geocodificador externo, cualquier predicción o modelo (RF20, RF25, RAG) y los informes exportables (RF19, issue #45). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología y geocodificador llevan el tag `Futuro`; los modelos no se dibujan. El correo entra en la v1 como segundo canal de notificaciones (ADR-0013, decisión del equipo del 2026-10-30).
 
 Principio del enunciado: **la solución más sencilla que cumpla los atributos de calidad medidos.** No añadas tecnologías (colas, cachés, servicios nuevos, librerías grandes) sin un ADR aprobado.
 
@@ -64,6 +64,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0010: adjuntos en disco detrás del puerto `AttachmentStorage`.
   - 0013: correo como segundo canal de notificaciones, con Spring Mail por SMTP y Mailpit en local.
   - 0014: `search` solo puede usar `lifecycle.AssignmentService.incidentIdsAssignedTo` para filtrar por departamento (RF07).
+  - 0015: `search` puede listar distritos y filtrar lotes acotados de incidencias mediante `urbancontext.UrbanContextService` (RF07).
 - **Rechazadas (`rejected`):**
   - **0007 (Spring Security): no la apliques.** No añadas Spring Security: manda el JWT manual de 0001. Se puede retomar con un ADR nuevo al desplegar en AWS.
 
@@ -91,7 +92,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 - **Directorio de usuarios (`identity.UserDirectory`, spec `identity/009`):** `emailOf(userId)` da el correo de un usuario (normalizado), o vacío si no existe o el id es `null`. No lee el usuario actual ni exige rol, así que sirve desde un listener. Simúlalo en tus tests con `@MockitoBean`.
 - **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/development.md`).
 - **Registro de auditoría (RF18, spec `identity/008`):** implantado. Para dejar constancia de un cambio relevante, publica `shared.AuditableAction` en tu servicio, dentro de la transacción y solo si la acción cambia algo; `identity` lo guarda en `audit_logs` (solo se añaden filas) y el `ADMIN` lo consulta en `GET /api/v1/audit-logs`. Guía en la skill `backend-module`.
-- **Correo (ADR-0013, spec `lifecycle/005`):** cada usuario elige si recibe también por correo sus notificaciones (`GET`/`PUT /api/v1/notification-preferences`, desactivado por defecto). Si lo tiene activo, la notificación nace en `PENDING` y `EmailNotificationListener` la envía con `JavaMailSender` después del commit, un solo intento (`SENT` o `FAILED`). En tus tests, simula `JavaMailSender` con `@MockitoBean`; en local, Mailpit (`docs/development.md`).
+- **Correo (ADR-0013, spec `lifecycle/005`):** cada usuario elige si recibe también por correo sus notificaciones (`GET`/`PUT /api/v1/notification-preferences`, desactivado por defecto). Si lo tiene activo, la notificación nace en `PENDING` y `EmailNotificationListener` la envía con `JavaMailSender` después del commit: reserva el envío (`SENDING`) y lo intenta hasta 3 veces solo si el servidor rechaza la conexión, sin duplicar nunca el correo (`SENT` o `FAILED`, spec `lifecycle/008`). En tus tests, simula `JavaMailSender` con `@MockitoBean`; en local, Mailpit (`docs/development.md`).
 - **Acciones del sistema (spec `lifecycle/006`):** el cierre automático por plazo guarda `actorId` nulo ("Sistema") en `StatusChange`, `IncidentStatusChanged` y la auditoría; quien consuma esos eventos debe tolerar un actor nulo.
 - **Contrato OpenAPI (ADR-0008, spec `identity/007`):** implantado. `OpenApiContractTest` compara `/v3/api-docs` con `docs/api/openapi.json` y falla si no coinciden. Si tu PR cambia la API, regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y sube el fichero. Todos los endpoints piden el token en el contrato salvo los marcados con `@SecurityRequirements`.
 - Ningún bloque reorganiza código ajeno.
@@ -113,7 +114,8 @@ Reglas de módulos (ADR-0003):
 - Sin ciclos entre bloques. Dependencias permitidas:
   - P2 → P1
   - P3 → P2, P1
-  - P4 → P2, P1, y P3 solo para `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`, ADR-0014)
+  - P4 → P2, P1, y P3 solo para `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`, ADR-0014).
+  - P4 → P5 solo mediante `urbancontext.UrbanContextService` para listar el catálogo de distritos y filtrar lotes acotados de IDs candidatos, según ADR-0015. No devolver listas completas de incidencias por distrito.
   - P5 → P2 (solo sus eventos), P1
 - Lo que no debe bloquear una petición (RF26, RF14, RF16) se comunica con eventos (ADR-0004).
 - Distancias y geometría con **una sola implementación** compartida (ADR-0006, la mantiene P5). No reimplementes Haversine.

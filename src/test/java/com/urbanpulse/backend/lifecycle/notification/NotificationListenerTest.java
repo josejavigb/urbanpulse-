@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import com.urbanpulse.backend.incidents.CommentAdded;
+import com.urbanpulse.backend.incidents.IncidentLockedException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -29,6 +30,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -149,8 +151,8 @@ class NotificationListenerTest {
     @Test
     void onCommentAdded_byOwnerWithPendingRequest_notifiesTheOperatorWhoAsked() {
         // given (criterio 4): el último cambio anterior al comentario es una solicitud de información
-        when(incidentService.findById(42L)).thenReturn(incident());
-        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(42L,
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.of(change(IncidentStatus.REPORTED, IncidentStatus.REPORTED)));
 
         // when
@@ -168,8 +170,8 @@ class NotificationListenerTest {
     @Test
     void onCommentAdded_whenLastChangeIsNotARequest_notifiesNobody() {
         // given
-        when(incidentService.findById(42L)).thenReturn(incident());
-        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(42L,
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.of(change(IncidentStatus.REPORTED, IncidentStatus.VALIDATED)));
 
         // when
@@ -182,8 +184,8 @@ class NotificationListenerTest {
     @Test
     void onCommentAdded_withoutAnyPreviousChange_notifiesNobody() {
         // given
-        when(incidentService.findById(42L)).thenReturn(incident());
-        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(42L,
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.empty());
 
         // when
@@ -196,7 +198,7 @@ class NotificationListenerTest {
     @Test
     void onCommentAdded_byAnyoneButTheOwner_notifiesNobody() {
         // given (decisión 3): solo avisan los comentarios del dueño
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
 
         // when
         listener.on(new CommentAdded(42L, 9L, OPERATOR, OCCURRED_AT));
@@ -204,7 +206,31 @@ class NotificationListenerTest {
         // then
         verify(notificationRepository, never()).insertIfAbsent(any());
         verify(statusChangeRepository, never())
-                .findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(any(), any());
+                .findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(any(), any());
+    }
+
+    @Test
+    void onCommentAdded_readsIncidentWithRowLock() {
+        // given (spec 008, criterio 1): la lectura con bloqueo espera a los cambios de estado en curso
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new CommentAdded(42L, 9L, OPERATOR, OCCURRED_AT));
+
+        // then
+        verify(incidentService).findByIdForUpdate(42L);
+        verify(incidentService, never()).findById(any());
+    }
+
+    @Test
+    void onCommentAdded_whenIncidentLocked_propagatesAndNotifiesNobody() {
+        // given (spec 008, criterio 3): se agota la espera del bloqueo
+        when(incidentService.findByIdForUpdate(42L)).thenThrow(new IncidentLockedException(42L));
+
+        // when / then: la publicación queda incompleta y se reenvía al arrancar
+        assertThatThrownBy(() -> listener.on(new CommentAdded(42L, 9L, CITIZEN, OCCURRED_AT)))
+                .isInstanceOf(IncidentLockedException.class);
+        verifyNoInteractions(statusChangeRepository, notificationRepository);
     }
 
     @Test
@@ -287,8 +313,8 @@ class NotificationListenerTest {
     @Test
     void onCommentAdded_withOperatorEmailEnabled_storesPendingAndPublishes() {
         // given: la preferencia vale para cualquier destinatario, también el operador que pidió información
-        when(incidentService.findById(42L)).thenReturn(incident());
-        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(42L,
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.of(change(IncidentStatus.REPORTED, IncidentStatus.REPORTED)));
         givenEmailPreference(OPERATOR, true);
         when(notificationRepository.insertIfAbsent(any())).thenReturn(1);

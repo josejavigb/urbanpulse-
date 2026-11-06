@@ -169,16 +169,32 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  it.each<Role>(['OPERATOR', 'TECHNICIAN', 'ADMIN'])('el personal (%s) acaba en /inbox y no se pide el listado (criterio 7)', async role => {
-    const incidents = incidentsRespond({ items: [FAROLA], nextPageToken: null })
-    const categories = categoriesRespond()
-    const router = renderApp('/incidents', role)
+  // El ADMIN empieza en /admin (spec frontend/008): lo prueba navigation.test.tsx
+  it.each<Role>(['OPERATOR', 'TECHNICIAN'])(
+    'el personal (%s) acaba en /inbox y consulta la bandeja, no el listado ciudadano (criterio 7)',
+    async role => {
+      const incidents = incidentsRespond({ items: [FAROLA], nextPageToken: null })
+      const categories = categoriesRespond()
+      const inboxRequests: URLSearchParams[] = []
+      server.use(
+        http.get('*/api/v1/departments', () => HttpResponse.json([])),
+        http.get('*/api/v1/search/districts', () => HttpResponse.json([])),
+        http.get('*/api/v1/search/incidents', ({ request }) => {
+          inboxRequests.push(new URL(request.url).searchParams)
+          return HttpResponse.json({ items: [], nextPageToken: null })
+        }),
+      )
+      const router = renderApp('/incidents', role)
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja' })).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/inbox')
-    expect(incidents.requests).toHaveLength(0)
-    expect(categories.calls).toBe(0)
-  })
+      expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja' })).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/inbox')
+      expect(incidents.requests).toHaveLength(0)
+      await waitFor(() => {
+        expect(categories.calls).toBe(1)
+        expect(inboxRequests).toHaveLength(1)
+      })
+    },
+  )
 
   it('la carga y el error se anuncian en una región aria-live, y la pantalla ya no es un hueco (criterio 8)', async () => {
     let release!: () => void

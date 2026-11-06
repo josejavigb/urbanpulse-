@@ -21,7 +21,7 @@ describe('Entrar', () => {
     ['CITIZEN', '/incidents', 'Mis incidencias'],
     ['OPERATOR', '/inbox', 'Bandeja'],
     ['TECHNICIAN', '/inbox', 'Bandeja'],
-    ['ADMIN', '/inbox', 'Bandeja'],
+    ['ADMIN', '/admin', 'Administración'],
   ])('%s entra, guarda el token y va a %s', async (role, path, screenName) => {
     const router = renderApp('/login')
     await screen.findByRole('heading', { name: 'Entrar' })

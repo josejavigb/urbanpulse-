@@ -73,6 +73,12 @@ La recarga mantiene montados el contenido y renderActions; solo historial,
 comentarios y adjuntos cambian de key. Un fallo temporal conserva el último
 detalle; una denegación 401/403/404 lo retira. Cambiar id/usuario remonta el detalle.
 
+## Ajuste de presentación del criterio 6 · issue #160
+
+El usuario autoriza mejoras visuales conforme a las maquetas y tokens existentes, con decisiones rutinarias delegadas y sin nuevas funciones. El historial se presenta como línea temporal con puntos y conectores, conservando una lista ordenada accesible, la misma secuencia y todos los motivos/actores. Las evidencias conservan fotos y vídeos autenticados, con marco/foco y espaciado coherentes. Los comentarios mantienen los mismos textos y autores con mejor separación visual. Estos cambios no modifican permisos, cursores, formularios ni lógica de contexto. Son independientes de la estructura común de frontend/007 (#159) y afectan solo a P5.
+
+Verificación: tests existentes de orden/cursor/actores, comprobación de lista accesible y aceptación visual a 360/390/1024/1440px con API real. No se representan territorios, usuarios ni funcionalidades que la API no entregue.
+
 ## Límites
 
 Sin nuevos endpoints, geocodificación ni identidad paralela. Las verificaciones

@@ -104,7 +104,7 @@ class StatusChangeRepositoryIntegrationTest {
         save(incidentId, "2026-10-28T12:00:00Z");
 
         // when
-        var found = repository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(
+        var found = repository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(
                 incidentId, Instant.parse("2026-10-28T11:30:00Z"));
 
         // then
@@ -112,20 +112,21 @@ class StatusChangeRepositoryIntegrationTest {
     }
 
     @Test
-    void findLastBefore_withChangeAtTheSameInstant_doesNotIncludeIt() {
-        // given: "anterior al comentario" es estrictamente anterior
+    void findLastBefore_withChangeAtTheSameInstant_includesIt() {
+        // given (spec 008, decisión 1, que sustituye a la decisión 3 de la spec 003): una solicitud y una respuesta en
+        // el mismo instante casan
         long incidentId = NEXT_INCIDENT.incrementAndGet();
-        save(incidentId, "2026-10-28T11:00:00Z");
+        StatusChange sameInstant = save(incidentId, "2026-10-28T11:00:00Z");
 
         // when / then
-        assertThat(repository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(
-                incidentId, Instant.parse("2026-10-28T11:00:00Z"))).isEmpty();
+        assertThat(repository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(
+                incidentId, Instant.parse("2026-10-28T11:00:00Z"))).map(StatusChange::getId).contains(sameInstant.getId());
     }
 
     @Test
     void findLastBefore_withoutChanges_returnsEmpty() {
         // when / then
-        assertThat(repository.findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(
+        assertThat(repository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(
                 NEXT_INCIDENT.incrementAndGet(), Instant.parse("2026-10-28T11:00:00Z"))).isEmpty();
     }
 

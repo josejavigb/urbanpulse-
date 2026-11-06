@@ -10,6 +10,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.Map;
+
 @RestController
 @RequestMapping("/api/v1/audit-logs")
 class AuditLogController {
@@ -26,7 +28,11 @@ class AuditLogController {
     CursorPage<AuditLogEntryResponse> find(@Valid @ModelAttribute @ParameterObject AuditLogQuery query) {
         CursorPage<AuditLog> page = auditLog.find(query.resourceType(),
                 query.resourceId(), query.actorId(), query.from(), query.to(), query.pageSize(), query.pageToken());
-        return new CursorPage<>(page.items().stream().map(AuditLogEntryResponse::from).toList(),
-                page.nextPageToken());
+        Map<Long, String> names = auditLog.actorNames(page.items().stream().map(AuditLog::getActorId).toList());
+        return new CursorPage<>(page.items().stream()
+                // Con el sistema como actor (null) no hay nombre, y un Map.of() no admite get(null)
+                .map(entry -> AuditLogEntryResponse.from(entry,
+                        entry.getActorId() == null ? null : names.get(entry.getActorId())))
+                .toList(), page.nextPageToken());
     }
 }

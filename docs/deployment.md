@@ -60,6 +60,8 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `SPRING_MAIL_USERNAME` | vacío | Usuario del SMTP. Es un secreto: solo en variables de entorno |
 | `SPRING_MAIL_PASSWORD` | vacío | Contraseña del SMTP. Es un secreto: solo en variables de entorno, nunca en el repositorio ni en los logs |
 | `URBANPULSE_MAIL_FROM` | `no-reply@urbanpulse.dev` | Remitente de los correos |
+| `URBANPULSE_MAIL_MAX_ATTEMPTS` | `3` | Intentos por correo cuando el servidor SMTP rechaza la conexión (spec `lifecycle/008`) |
+| `URBANPULSE_MAIL_RETRY_DELAY` | `2s` | Espera entre esos intentos |
 
 Docker Compose lee automáticamente un `.env` en la raíz. Para el backend, exporta las variables en tu terminal o configúralas en el IDE.
 
@@ -77,7 +79,7 @@ Las notificaciones se envían también por correo a quien lo activa (ADR-0013, s
 
 - **En local**, van a Mailpit, que no envía nada real: lo muestra en http://localhost:8025, y su API está en http://localhost:8025/api/v1/messages.
 - **Sin `SPRING_MAIL_HOST`** (y fuera del perfil `dev`), la entrega de esas notificaciones queda en `FAILED` y la aplicación arranca igual.
-- **Un solo intento por correo**, sin reintentos (deuda D-L12).
+- **Hasta 3 intentos por correo, solo si el servidor rechaza la conexión** (`URBANPULSE_MAIL_MAX_ATTEMPTS`). Cualquier otro fallo queda en `FAILED` sin reintentar, porque el correo podría haber llegado. El envío se reserva (`SENDING`) antes de intentarlo, así que un reenvío del evento no lo duplica (spec `lifecycle/008`).
 - **Tiempos de espera del SMTP:** 5 s para conectar, leer y escribir (`spring.mail.properties.mail.smtp.*` en `application.yml`). Sin ellos, un servidor que no responde dejaría colgado el hilo del envío.
 
 ### Datos abiertos

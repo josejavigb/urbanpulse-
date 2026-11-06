@@ -234,7 +234,7 @@ class NotificationIntegrationTest {
 
     @Test
     void criterion5_sameEventTwice_leavesOneNotification() {
-        // given: como si el evento se entregara dos veces (el reenvío tras reiniciar llega con la #82, D-L10)
+        // given: como si el evento se entregara dos veces (el reenvío al arrancar lo da el registro de publicaciones de Spring Modulith, #82, D-L10)
         long citizen = NEXT_USER.incrementAndGet();
         long incidentId = incidentOf(citizen);
         IncidentStatusChanged event = new IncidentStatusChanged(incidentId, IncidentStatus.REPORTED,

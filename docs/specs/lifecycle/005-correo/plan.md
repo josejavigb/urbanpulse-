@@ -1,5 +1,7 @@
 # Plan · 005 · Notificaciones por correo
 
+Nota: el envío descrito aquí es el de la primera versión; el actual (reserva `SENDING`, hasta 3 intentos) está en la [spec 008](../008-deuda-d-l11-d-l12-d-l15/spec.md).
+
 Spec: [spec.md](spec.md) · Issue: **#105** (una sola PR con plan, código, tests y documentación, `Closes #105`) · ADR-0013
 
 ## Contexto

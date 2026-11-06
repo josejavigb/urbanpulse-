@@ -31,11 +31,11 @@ public interface StatusChangeRepository extends JpaRepository<StatusChange, Long
                                              @Param("id") Long id, Limit limit);
 
     /**
-     * Último cambio de una incidencia estrictamente anterior a un instante. Si es una solicitud de información, el
-     * comentario que llega después responde a ella (spec 003, decisión 3).
+     * Último cambio de una incidencia anterior o igual a un instante; con empate, el de id mayor. Si es una solicitud
+     * de información, el comentario de ese instante o posterior responde a ella (spec 008, decisión 1).
      */
-    Optional<StatusChange> findFirstByIncidentIdAndCreatedAtBeforeOrderByCreatedAtDescIdDesc(Long incidentId,
-                                                                                            Instant createdAt);
+    Optional<StatusChange> findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(Long incidentId,
+                                                                                               Instant createdAt);
 
     // El cambio s es el último de su incidencia, lleva a status y es anterior a before: el criterio del cierre
     // automático (spec 006, decisión 4). Lo comparten la selección de candidatas y la comprobación de una sola

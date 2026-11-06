@@ -70,11 +70,11 @@ describe('StaffActionPanel: acciones por estado y rol (criterio 1)', () => {
     if (expected.length === 0) expect(screen.getByText('No hay acciones para este estado.')).toBeInTheDocument()
   })
 
-  it('muestra el rol con texto y la línea de ayuda', async () => {
+  it('muestra el rol con texto, sin una línea de ayuda que no aporta', async () => {
     renderPanel('TECHNICIAN', 'ASSIGNED')
 
     expect(await screen.findByText('Técnico')).toBeInTheDocument()
-    expect(screen.getByText('Solo aparece lo que puedes hacer con este estado.')).toBeInTheDocument()
+    expect(screen.queryByText('Solo aparece lo que puedes hacer con este estado.')).not.toBeInTheDocument()
   })
 
   it.each(['CITIZEN', 'ADMIN'] as const)('%s no ve el panel', async role => {

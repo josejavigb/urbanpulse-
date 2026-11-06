@@ -32,7 +32,7 @@ Esta spec cubre los dos con lo mínimo: un segundo canal y una sola preferencia,
   - El estado de entrega del correo de cada notificación (`PENDING`, `SENT` o `FAILED`).
   - Mailpit en `docker-compose` para desarrollo y pruebas locales (ADR-0013).
 - Fuera de alcance:
-  - Reintentos y cola de envío: un solo intento, y si falla queda en `FAILED` (deuda D-L12).
+  - Reintentos y cola de envío: un solo intento, y si falla queda en `FAILED` (deuda D-L12). (Actualizado por la spec 008: hasta 3 intentos, solo si el servidor rechaza la conexión, y sin cola.)
   - Plantillas HTML: el correo es texto plano, con el mismo mensaje de la notificación.
   - Otros canales (push, SMS): ninguno lo pide la v1, y cada uno sería tecnología nueva.
   - Preferencias por tipo de aviso: con una sola preferencia basta para que el canal sea configurable.
@@ -57,9 +57,12 @@ Esta spec cubre los dos con lo mínimo: un segundo canal y una sola preferencia,
 ### Decisiones de diseño
 
 1. **La preferencia vive en `lifecycle`**, en su propia tabla `notification_preferences` (`user_id` único, `email_enabled`), no en `users`. Así no se toca el esquema de `identity`. Sin fila, la preferencia está desactivada.
-2. **El envío no bloquea ni revierte nada.** El listener de la spec 003 crea la notificación y, si el destinatario tiene el correo activado, la guarda con la entrega en `PENDING` y publica el evento interno `NotificationCreated`. Un segundo listener (`@ApplicationModuleListener`, asíncrono y después del commit) envía el correo y deja la entrega en `SENT` o `FAILED`. Si el envío falla, la notificación en la app y la acción ya confirmada se mantienen.
+2. **El envío no bloquea ni revierte nada.** El listener de la spec 003 crea la notificación y, si el destinatario tiene el correo activado, la guarda con la entrega en `PENDING` y publica el evento interno `NotificationCreated`. Un segundo listener (`@ApplicationModuleListener`, asíncrono y después del commit) envía el correo y deja la entrega en `SENT` o `FAILED`. Si el envío falla, la notificación en la app y la acción ya confirmada se mantienen. (Actualizado por la spec 008: el listener de envío es `@Async` con `@TransactionalEventListener`, sin transacción propia, y pasa por `SENDING` antes de enviar.)
 3. **"Leída" y "entregada" son cosas distintas.** `read` sigue como en la spec 003. La columna nueva `email_status` es nula si no se pidió correo, y `PENDING`, `SENT` o `FAILED` si se pidió. La preferencia se mira al crear la notificación: cambiarla después no afecta a las que ya existen.
-4. **Un solo intento, idempotente.** Si el envío falla, queda en `FAILED` y no se reintenta. Un evento repetido no envía dos correos: si `insertIfAbsent` no inserta (misma `event_key` y destinatario, spec 003, decisión 6), no se publica `NotificationCreated`. El listener de envío solo actúa sobre una notificación en `PENDING`.
+4. **Un solo intento, idempotente.** Si el envío falla, queda en `FAILED` y no se reintenta. Un evento repetido no envía dos correos: si `insertIfAbsent` no inserta (misma `event_key` y destinatario, spec 003, decisión 6), no se publica `NotificationCreated`. El listener de envío solo actúa sobre una notificación en `PENDING`. (Actualizado por la spec 008: hasta 3 intentos; ver la nota siguiente.)
+
+   > Actualizada por la spec 008 (D-L12): antes de enviar, la entrega se reserva en `SENDING` en su propia transacción, y se reintenta hasta `urbanpulse.mail.max-attempts` veces solo si el servidor rechaza la conexión. Cualquier otro fallo queda en `FAILED` sin reintentar.
+
 5. **El texto es el de la notificación.** El cuerpo es el `message` ya redactado, en texto plano. El asunto es fijo: "UrbanPulse: novedades en tu incidencia".
 
 ### Permisos
@@ -95,7 +98,7 @@ Cada criterio se convertirá en al menos un test.
 | GET | `/api/v1/notification-preferences` | Cualquier usuario autenticado (solo la suya) | — | 200 `NotificationPreferenceResponse` | 401 |
 | PUT | `/api/v1/notification-preferences` | Cualquier usuario autenticado (solo la suya) | `NotificationPreferenceRequest` | 200 `NotificationPreferenceResponse` | 401, 422 `VALIDATION_ERROR` |
 
-El `PUT` crea la fila si no existe y la cambia si existe. Repetirlo con el mismo valor responde igual.
+El `PUT` crea la fila si no existe y la cambia si existe. Repetirlo con el mismo valor responde igual. Responde además 400 `MALFORMED_REQUEST` (ADR-0008) si el cuerpo falta o no es JSON válido.
 
 ```java
 // lifecycle.web
@@ -109,7 +112,7 @@ public record NotificationPreferenceResponse(boolean emailEnabled) {}
 
 - Publica: `NotificationCreated(Long notificationId)`, interno de `lifecycle` (`lifecycle.notification`). Solo cuando se inserta una notificación con la entrega en `PENDING`.
 - Consume:
-  - `NotificationCreated`, con `@ApplicationModuleListener` (asíncrono y después del commit).
+  - `NotificationCreated`, con `@ApplicationModuleListener` (asíncrono y después del commit). (Actualizado por la spec 008: `@Async` con `@TransactionalEventListener`, sin transacción propia.)
   - Los eventos de la spec 003 siguen igual: `IncidentStatusChanged`, `InformationRequested` y `CommentAdded`.
 
 ## Datos (ADR-0005)
@@ -125,7 +128,7 @@ Dos migraciones nuevas de `lifecycle`:
 | `email_enabled` | `boolean` | no nula, `false` por defecto |
 | `updated_at` | `timestamp(6) with time zone` | no nula |
 
-- `V202610301710__lifecycle_add_notification_email_status.sql`: columna `email_status varchar(10)` en `notifications`, nula, con `check (email_status in ('PENDING', 'SENT', 'FAILED'))`. Las notificaciones que ya existen quedan con `null`.
+- `V202610301710__lifecycle_add_notification_email_status.sql`: columna `email_status varchar(10)` en `notifications`, nula, con `check (email_status in ('PENDING', 'SENT', 'FAILED'))`. Las notificaciones que ya existen quedan con `null`. (Actualizado por la spec 008: `V202611031200__lifecycle_add_sending_email_status.sql` añade `SENDING` al `check`.)
 
 ## Impacto en otros módulos
 
@@ -156,7 +159,7 @@ Registrada en `docs/specs/lifecycle/deuda-tecnica.md` como D-L12 y D-L13.
 
 | ID | Decisión | Revisar cuando | Se resuelve con |
 |---|---|---|---|
-| D-L12 | Un solo intento de envío, sin reintentos ni cola: un correo en `FAILED` no se reenvía | Los correos en `FAILED` dejen de ser casos aislados | Reintentos con un límite, sin cola (ADR-0013) |
+| D-L12 | Un solo intento de envío, sin reintentos ni cola: un correo en `FAILED` no se reenvía | Los correos en `FAILED` dejen de ser casos aislados | Reintentos con un límite, sin cola (ADR-0013). (Actualizado por la spec 008: cerrada; queda D-L20.) |
 | D-L13 | Se envía a la dirección del registro sin verificarla | P1 verifique el correo al registrar | Un método de `identity` que diga si el correo está verificado |
 
 ## Preguntas abiertas

@@ -19,8 +19,8 @@ import java.time.temporal.ChronoUnit;
  * Aviso dentro de la app para un usuario (spec lifecycle/003, RF14). Se crea desde un evento y solo cambia al
  * marcarlo como leído. recipientId e incidentId son ids de otros módulos, sin relación JPA (ADR-0003). eventKey
  * identifica el evento de origen: con recipientId, hace que un evento repetido no duplique el aviso (decisión 6).
- * emailStatus es la entrega por correo (spec lifecycle/005): nula si no se pidió correo, y PENDING, SENT o FAILED
- * si se pidió.
+ * emailStatus es la entrega por correo (spec lifecycle/005): nula si no se pidió correo, y PENDING, SENDING (reserva
+ * antes de enviar, spec lifecycle/008), SENT o FAILED si se pidió.
  */
 @Entity
 @Table(name = "notifications")
@@ -84,22 +84,22 @@ public class Notification {
         this.emailStatus = EmailStatus.PENDING;
     }
 
-    /** Marca el correo como enviado. Solo desde PENDING: hay un solo intento (decisión 4). */
+    /** Marca el correo como enviado. Solo si la entrega no está decidida (PENDING o SENDING, spec 008). */
     public void markEmailSent() {
-        requirePending();
+        requireUndecided();
         this.emailStatus = EmailStatus.SENT;
     }
 
-    /** Marca el envío del correo como fallido. Solo desde PENDING: no se reintenta (decisión 4). */
+    /** Marca el envío del correo como fallido, tras sus intentos. Solo si la entrega no está decidida (spec 008). */
     public void markEmailFailed() {
-        requirePending();
+        requireUndecided();
         this.emailStatus = EmailStatus.FAILED;
     }
 
-    /** Comprueba que la entrega por correo esté pendiente antes de marcarla. */
-    private void requirePending() {
-        if (emailStatus != EmailStatus.PENDING) {
-            throw new IllegalStateException("La entrega por correo de la notificacion " + id + " no esta pendiente: "
+    /** Comprueba que la entrega por correo esté pendiente o reservada antes de marcarla: una vez decidida, no cambia. */
+    private void requireUndecided() {
+        if (emailStatus != EmailStatus.PENDING && emailStatus != EmailStatus.SENDING) {
+            throw new IllegalStateException("La entrega por correo de la notificacion " + id + " ya esta decidida: "
                     + emailStatus);
         }
     }

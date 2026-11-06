@@ -29,12 +29,52 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['Mis incidencias', 'Nueva', 'Avisos', 'Perfil'])
   })
 
-  it.each<Role>(['OPERATOR', 'TECHNICIAN', 'ADMIN'])('%s ve Bandeja, Mapa, Avisos y Perfil, y empieza en la bandeja', async role => {
+  it.each<Role>(['OPERATOR', 'TECHNICIAN'])('%s ve Bandeja, Nueva, Avisos y Perfil y el mapa pendiente', async role => {
     const router = renderAt('/', role)
 
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
-    expect(tabs()).toEqual(['Bandeja', 'Mapa', 'Avisos', 'Perfil'])
+    expect(tabs()).toEqual(['Bandeja', 'Nueva', 'Avisos', 'Perfil'])
+    expect(screen.getByRole('button', { name: 'Mapa: en preparación' })).toBeDisabled()
+    expect(screen.queryByRole('link', { name: /Mapa/ })).not.toBeInTheDocument()
+  })
+
+  it('el administrador ve Administración, Bandeja, Avisos y Perfil, el mapa pendiente, y empieza en Administración (spec frontend/008)', async () => {
+    const router = renderAt('/', 'ADMIN')
+
+    expect(await heading('Administración')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin')
+    expect(tabs()).toEqual(['Administración', 'Bandeja', 'Avisos', 'Perfil'])
+    expect(screen.getByRole('button', { name: 'Mapa: en preparación' })).toBeDisabled()
+  })
+
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s no ve Administración y vuelve a su inicio desde /admin', async role => {
+    const router = renderAt('/admin/categories', role)
+
+    expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
+    expect(tabs()).not.toContain('Administración')
+  })
+
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s llega a Nueva desde la navegación y solo marca esa sección', async role => {
+    const router = renderAt('/', role)
+    await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')
+    const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
+    const link = within(nav).getByRole('link', { name: 'Nueva' })
+    await act(() => link.click())
+
+    expect(await heading('Nueva incidencia')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/incidents/new')
+    expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
+    expect(link).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('el detalle no atribuye una sección de origen que no conoce', async () => {
+    server.use(http.get('*/api/v1/incidents/128', () => HttpResponse.json({ code: 'INCIDENT_NOT_FOUND' }, { status: 404 })))
+    renderAt('/incidents/128', 'OPERATOR')
+    await heading('Incidencia 128')
+    const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
+    expect(nav.querySelector('[aria-current]')).toBeNull()
   })
 
   it('una ruta que su rol no puede ver lleva a su inicio', async () => {

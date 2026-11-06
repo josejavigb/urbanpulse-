@@ -105,3 +105,21 @@ desde develop; no se usa una rama mixta ni se hace merge de PR.
   script de datos de demo, 38. Lint y builds principal/aislado correctos.
 - Suite backend de la base actual: **1355 pruebas, 0 fallos, 0 errores, 0 omitidas;
   BUILD SUCCESS**. Diff sin cambios propios de backend, API ni componentes ajenos.
+
+## Presentación del criterio 6 · issue #160
+
+Continuación autorizada el 2026-11-05 por el usuario: mejoras visuales conforme a la guía existente, sin funciones nuevas y sin merge. Independiente de #159; rama desde develop a1b3f0b.
+
+1. Lista temporal accesible: `IncidentHistory.tsx` y su prueba de orden/cursor en `IncidentDetailPage.test.tsx`. Añadir nombre accesible y rol de lista para conservar la semántica al retirar la numeración visual. Primero comprobar la prueba en rojo; después conservar todos los elementos y aserciones de paginación/orden.
+   - Verificar: `npx vitest run src/features/incidents/detail/IncidentDetailPage.test.tsx`.
+2. Presentación en `incident-detail.css`: puntos/conectores de la maqueta, separación de motivos y metadatos, galería enmarcada y comentarios con espaciado uniforme, con tokens existentes. Sin tocar componentes ni estilos P1–P4, permisos o lógica.
+   - Verificar: navegador a 360/390/1024/1440px, nombres/orden de la lista, marcadores visibles, ausencia de desbordamiento, evidencias y formularios utilizables; capturas con datos sintéticos explícitos.
+3. Suite frontend completa, lint, build, build aislado P5 y changelog propio. Comparar el diff con la base; el backend/contrato sin cambios ya tienen 1409 tests correctos sobre exactamente a1b3f0b en la aceptación previa y en #159. No presentar ese resultado como una ejecución nueva de esta rama ni repetir infraestructura sin cambios que lo justifiquen.
+   - Verificar: `npm run lint && npm run build && npm test && npm run build:urban-context`; aceptación real de detalle/acciones y de lista/cursores.
+   - Entrega por PR separada contra develop, sin merge automático. Si ambos changelog coinciden tras integrar #159, conservar ambas entradas al actualizar la base.
+
+Estado: implementado y verificado. La nueva comprobación de lista accesible falló antes del cambio y las 33 pruebas del detalle pasan después. Lint, build principal y build aislado P5 correctos; suite completa de esta base: 374 tests, 39 ficheros, todos correctos. #159 no está integrada en esta rama: sus ocho tests adicionales pertenecen a la entrega compartida, no se han eliminado pruebas.
+
+Chromium con API real verifica alta con foto, lista/detalle, comentarios/adjuntos, selección auditada, acciones de P3 y ADMIN dueño. Aceptación visual: cuatro roles por 360/390/1024/1440px, lista OL accesible, puntos/conectores, mismo orden de elementos al redimensionar, fotos cargadas, sin desbordamiento ni errores JavaScript. Evidencia externa al repositorio: `/workspace/artifacts/frontend160/`, scripts `frontend160-browser.py` y `frontend160-visual-browser.py`.
+
+El backend y OpenAPI permanecen idénticos a a1b3f0b, verificado por diff; los 1409 tests correctos documentados corresponden a la aceptación de esa base y a #159, no a una ejecución backend nueva de esta entrega de estilos. La PR ejecutará además el CI general. Validaciones municipales y teselas externas siguen pendientes; los polígonos/fotos de aceptación son sintéticos.

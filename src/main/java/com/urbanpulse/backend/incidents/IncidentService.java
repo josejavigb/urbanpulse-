@@ -131,6 +131,40 @@ public class IncidentService {
     }
 
     /**
+     * Lote ordenado de incidencias para que search aplique sus filtros de departamento y distrito.
+     * La consulta limita las filas y devuelve una fila adicional para indicar si hay continuación.
+     */
+    @Transactional(readOnly = true)
+    public IncidentSearchCandidatePage searchForStaff(IncidentSearchCriteria criteria,
+                                                       IncidentSearchCursor after,
+                                                       int candidateLimit) {
+        if (candidateLimit < 1 || candidateLimit > 101) {
+            throw new IllegalArgumentException("candidateLimit debe estar entre 1 y 101");
+        }
+        List<Incident> fetched = incidentRepository.findStaffCandidates(
+                criteria.statuses(),
+                criteria.categoryId() != null,
+                criteria.categoryId() == null ? 0L : criteria.categoryId(),
+                criteria.createdFromInclusive() != null,
+                criteria.createdFromInclusive() == null ? Instant.EPOCH : criteria.createdFromInclusive(),
+                criteria.createdToExclusive() != null,
+                criteria.createdToExclusive() == null ? Instant.EPOCH : criteria.createdToExclusive(),
+                criteria.priority() != null,
+                criteria.priority() == null ? IncidentPriority.LOW : criteria.priority(),
+                after != null,
+                after == null ? 0 : after.priorityRank(),
+                after == null ? Instant.EPOCH : after.createdAt(),
+                after == null ? 0L : after.id(),
+                Limit.of(candidateLimit + 1));
+        boolean hasMore = fetched.size() > candidateLimit;
+        List<IncidentSearchCandidate> items = fetched.stream()
+                .limit(candidateLimit)
+                .map(this::toSearchCandidate)
+                .toList();
+        return new IncidentSearchCandidatePage(items, hasMore);
+    }
+
+    /**
      * Cambia el estado si la transición está permitida. Lee la incidencia con bloqueo de fila (spec 007): un cambio
      * simultáneo espera y después ve el estado ya confirmado.
      * @throws IncidentNotFoundException si no existe la incidencia
@@ -259,6 +293,17 @@ public class IncidentService {
                 incident.getCreatedAt(),
                 incident.getUpdatedAt()
         );
+    }
+
+    private IncidentSearchCandidate toSearchCandidate(Incident incident) {
+        return new IncidentSearchCandidate(
+                incident.getId(),
+                incident.getTitle(),
+                incident.getStatus(),
+                incident.getCategoryId(),
+                incident.getPriority(),
+                incident.getCreatedAt(),
+                incident.getUpdatedAt());
     }
 
     private IncidentResponse toResponse(Incident incident) {

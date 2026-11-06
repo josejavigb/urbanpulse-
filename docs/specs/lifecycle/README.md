@@ -18,6 +18,8 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [004 · Prioridad](004-prioridad/spec.md) | Prioridad manual con motivo y su historial | RF10 | #58 |
 | [005 · Correo](005-correo/spec.md) | El correo como segundo canal de avisos (ADR-0013) | RF14 | #105 |
 | [006 · Cierre por plazo](006-cierre-por-plazo/spec.md) | Cierre automático de las incidencias resueltas | RF12 | #104 |
+| [007 · Errores en el contrato](007-errores-en-el-contrato/spec.md) | Respuestas de error de `lifecycle` en el contrato OpenAPI (ADR-0008) | RF09–RF12, RF14 | #150 |
+| [008 · Deuda D-L11, D-L12 y D-L15](008-deuda-d-l11-d-l12-d-l15/spec.md) | Lectura con bloqueo al avisar de una respuesta, reintentos del correo con reserva `SENDING` y planificador de 2 hilos | RF12, RF14 | #153 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -29,11 +31,11 @@ Cada spec tiene su `plan.md` en la misma carpeta; su «Verificación final» enl
 
 | RF | Qué cubre | Specs | PR de código | Clases principales |
 |---|---|---|---|---|
-| RF09 | Validar, rechazar y pedir información, siempre con motivo | [001](001-cambios-de-estado/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106; cliente #131 | `StatusChangeService`, `LifecycleAction`, `IncidentLifecycleController`; `StaffActionPanel` |
-| RF10 | Prioridad manual con su motivo | [004](004-prioridad/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #120; cliente #131 | `PriorityService`, `PriorityController`, `PriorityChange`; `PriorityForm` |
-| RF11 | Asignar y reasignar a un departamento | [002](002-asignacion/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #119; cliente #131 | `AssignmentService`, `AssignmentController`, `Assignment`; `AssignForm` |
-| RF12 | Empezar, resolver, cerrar (a mano o por plazo) y reabrir, con historial | [001](001-cambios-de-estado/spec.md), [006](006-cierre-por-plazo/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106, #124; cliente #131 | `StatusChangeService`, `AutoCloseTask`; `StaffActionPanel`, `ReopenAction` |
-| RF14 | Avisos en la app y, si el usuario lo activa, por correo | [003](003-notificaciones/spec.md), [005](005-correo/spec.md), [frontend/003](../frontend/003-pantalla-de-avisos/spec.md) | #107, #127; cliente #133 | `NotificationListener`, `NotificationService`, `NotificationPreferenceService`, `EmailNotificationListener`; `NotificationsPage` |
+| RF09 | Validar, rechazar y pedir información, siempre con motivo | [001](001-cambios-de-estado/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106; contrato de errores (spec 007) #156; cliente #131 | `StatusChangeService`, `LifecycleAction`, `IncidentLifecycleController`; `StaffActionPanel` |
+| RF10 | Prioridad manual con su motivo | [004](004-prioridad/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #120; contrato de errores (spec 007) #156; cliente #131 | `PriorityService`, `PriorityController`, `PriorityChange`; `PriorityForm` |
+| RF11 | Asignar y reasignar a un departamento | [002](002-asignacion/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #119; contrato de errores (spec 007) #156; cliente #131 | `AssignmentService`, `AssignmentController`, `Assignment`; `AssignForm` |
+| RF12 | Empezar, resolver, cerrar (a mano o por plazo) y reabrir, con historial | [001](001-cambios-de-estado/spec.md), [006](006-cierre-por-plazo/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106, #124; contrato de errores (spec 007) #156; cliente #131 | `StatusChangeService`, `AutoCloseTask`; `StaffActionPanel`, `ReopenAction` |
+| RF14 | Avisos en la app y, si el usuario lo activa, por correo | [003](003-notificaciones/spec.md), [005](005-correo/spec.md), [frontend/003](../frontend/003-pantalla-de-avisos/spec.md) | #107, #127, #154 (spec 008); contrato de errores (spec 007) #156; cliente #133 | `NotificationListener`, `NotificationService`, `NotificationPreferenceService`, `EmailNotificationListener`; `NotificationsPage` |
 
 ## Ciclo de vida
 
@@ -141,7 +143,7 @@ sequenceDiagram
 5. Guarda el `StatusChange` `REPORTED → VALIDATED` con el motivo.
 6. Publica `IncidentStatusChanged` y `AuditableAction`. Hasta aquí es una sola transacción: si algo falla, no queda nada.
 7. Responde 200 con la incidencia y la petición termina.
-8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo envía (un intento, `SENT` o `FAILED`); `identity` guarda la auditoría.
+8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo reserva y lo envía (`SENT` o `FAILED`, con reintentos solo si no puede conectar); `identity` guarda la auditoría.
 
 Los avisos van después del commit para que un fallo al avisar o al enviar el correo no deshaga la acción, y para que no exista un aviso de algo que no llegó a ocurrir.
 
@@ -177,7 +179,7 @@ Hasta aquí cada acción empieza con una petición. Estas cosas ocurren por su c
 | Un operador pide información | Al ciudadano que la reportó |
 | El ciudadano comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
 
-Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit, con un solo intento: queda en `SENT` o en `FAILED` (deuda D-L12).
+Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008; si la aplicación cae durante el envío, queda en `SENDING`, deuda D-L20).
 
 ### Cierre automático
 
