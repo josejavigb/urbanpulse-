@@ -24,7 +24,7 @@ P5); no se toca otro bloque. Sin endpoints ni contrato HTTP nuevo.
    identificador externo, nombre, geometría y fuente; Point para activos y
    Polygon/MultiPolygon para límites; orden de ejes GeoJSON longitud/latitud.
 2. Al repetir una importación de la misma fuente, no se duplican registros.
-   Duplicados EMT idénticos por línea se colapsan; conflictos se rechazan.
+   En GeoJSON los duplicados idénticos se colapsan y los conflictos se rechazan. En el JSON real de líneas EMT se conserva la primera aparición válida de cada codParada (#169), tras validar todos los registros.
 3. Fichero vacío, propiedades ausentes, coordenadas fuera de rango o CRS
    proyectado se rechazan; nunca se inventan nombres ni límites.
 4. Una descarga fallida o inválida conserva el último catálogo válido y marca
@@ -50,8 +50,6 @@ por fuente e identificador externo. Sin FK o entidades de otro módulo.
 - [CONFIRMADO] El usuario deja pendiente la prueba real de las descargas.
 - [INFERIDO] Caducidad 48 h y actualización diaria para esta práctica; se explican
   en la documentación para que la calidad nunca se presente como tiempo real.
-- [PENDIENTE EXTERNO] Confirmar los nombres de propiedades de los ficheros
-  territoriales antes de activar importación real. Son configurables y el
-  importador falla de forma controlada si no coinciden.
+- [CONFIRMADO POR EL EQUIPO, 2026-11-06] Barrios ID_BARRIO/NOMBARRIO y distritos ID_DISMUNI/NOMBRE; EMT es JSON de líneas/paradas. #169 incorpora estos valores y formato, con regresiones locales. Sigue pendiente la descarga/importación completa en este entorno.
 
 Las pruebas locales no certifican que el esquema municipal actual coincida.

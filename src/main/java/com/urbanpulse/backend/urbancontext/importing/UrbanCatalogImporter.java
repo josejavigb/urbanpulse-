@@ -24,8 +24,15 @@ public class UrbanCatalogImporter {
     public synchronized boolean refresh(UrbanSource source) {
         try {
             String prefix = "urbanpulse.context.sources." + source.name().toLowerCase(java.util.Locale.ROOT) + ".";
-            String id = environment.getProperty(prefix + "id-property", source.point() ? "codParada" : "FID");
-            String name = environment.getProperty(prefix + "name-property", source.point() ? "nombreParada" : "NOMBRE");
+            String defaultId = switch (source) {
+                case NEIGHBORHOODS -> "ID_BARRIO";
+                case DISTRICTS -> "ID_DISMUNI";
+                case BUS_STOPS -> "codParada";
+            };
+            String defaultName = source == UrbanSource.NEIGHBORHOODS ? "NOMBARRIO"
+                    : source.point() ? "nombreParada" : "NOMBRE";
+            String id = environment.getProperty(prefix + "id-property", defaultId);
+            String name = environment.getProperty(prefix + "name-property", defaultName);
             var entries = parser.parse(client.download(source), source, id, name);
             writer.replace(source, entries, clock.instant());
             return true;
