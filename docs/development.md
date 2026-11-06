@@ -23,7 +23,7 @@ Desde la raíz del repositorio:
 docker compose up -d
 ```
 
-Levanta PostgreSQL 16 (`localhost:5432`, base de datos, usuario y contraseña `urbanpulse`) y Mailpit, que recibe el correo de las notificaciones sin enviar nada real.
+Levanta PostgreSQL 16 (`localhost:5432`, base de datos, usuario y contraseña `urbanpulse`) y Mailpit, que recibe el correo de las notificaciones sin enviar nada real. Este comando no necesita `JWT_SECRET`.
 
 Para pararlo: `docker compose down`. Con `-v` también se borran los datos.
 
@@ -79,6 +79,31 @@ El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no h
 | Contrato OpenAPI en vivo | http://localhost:8080/v3/api-docs |
 | Mailpit (correos recibidos) | http://localhost:8025 |
 | Mapa de contexto urbano de P5 (entrada propia) | `npm run dev:urban-context` y `/urban-context-live.html` |
+
+### Toda la aplicación con Docker
+
+Para probar la aplicación sin instalar Java ni Node (por ejemplo, en una demo), Docker Compose puede levantar también el backend y el frontend. Necesita el secreto de los tokens en un `.env` en la raíz (Compose lo lee automáticamente y está en `.gitignore`). Si lo has copiado de `.env.example`, pon el valor en su línea `JWT_SECRET=`; si no, añádelo con:
+
+```bash
+# Linux, macOS o Git Bash
+echo "JWT_SECRET=$(openssl rand -base64 48)" >> .env
+```
+
+```powershell
+# PowerShell: genera $env:JWT_SECRET como en el paso 2 y después
+Add-Content -Encoding ascii .env "JWT_SECRET=$env:JWT_SECRET"
+```
+
+```bash
+docker compose --profile app up -d --build
+```
+
+La web queda en http://localhost:5173 (compilada y servida con `vite preview`, que reenvía `/api` al backend del contenedor), y Swagger y Mailpit siguen en las direcciones de la tabla. El backend usa el perfil `dev`, así que tienes los usuarios de ejemplo.
+
+- No hay recarga en caliente: tras cada cambio de código, vuelve a lanzar el comando con `--build`.
+- Ocupa los puertos 8080 y 5173, así que no se combina con los pasos 3 y 4.
+- Para pararlo: `docker compose --profile app down` (sin `-v`, conserva los datos). Para vaciar la base de datos, añade `--profile app` también a `docker compose down -v`; sin él, el backend y el frontend siguen en marcha.
+- Si el backend no arranca, mira su log con `docker compose --profile app logs backend`.
 
 ## Usuarios de ejemplo (perfil `dev`)
 
@@ -213,10 +238,11 @@ Cada módulo expone su API pública en su paquete raíz; los subpaquetes (`web/`
 | Síntoma | Causa y solución |
 |---|---|
 | Los tests fallan con `Could not find a valid Docker environment` | Docker no está arrancado. Arráncalo y repite. |
-| El backend no arranca: falta el secreto del JWT | No has definido `JWT_SECRET` en esa terminal (paso 2). |
+| El backend no arranca: falta el secreto del JWT | No has definido `JWT_SECRET` en esa terminal (paso 2). Con `--profile app`, falta en `.env` ([Toda la aplicación con Docker](#toda-la-aplicación-con-docker)). |
 | Flyway: `Detected applied migration not resolved locally` o un esquema que no creó él | Tu base de datos local es de una versión anterior. Recréala con `docker compose down -v` y `docker compose up -d`, y haz `./mvnw clean`. |
 | Un test falla por un fichero que ya no existe en el código | Quedan recursos viejos en `target/`. Ejecuta `./mvnw clean`. |
 | `Port 5432 is already in use` | Tienes otro PostgreSQL en ese puerto. Páralo, o cambia el puerto en `docker-compose.yml` y `DB_URL`. |
+| `Port 8080` o `5173` ya en uso, o `npm run dev` arranca en el 5174 | Siguen en marcha los contenedores de `--profile app`: páralos con `docker compose --profile app down`. Si no, otro proceso usa el puerto. |
 | En PowerShell, Maven no reconoce el perfil | Pon el argumento entre comillas: `"-Dspring-boot.run.profiles=dev"`. |
 | El frontend no compila tras traer `develop` | Ha cambiado el contrato: vuelve a lanzar `npm run dev` o `npm run generate:api`. |
 | La aplicación web dice "No se ha podido completar" o "No hay conexión con el servidor" al entrar | El backend no está arrancado en el puerto 8080 (el proxy de Vite no tiene a quién reenviar). |

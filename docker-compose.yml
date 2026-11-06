@@ -15,8 +15,10 @@ services:
       interval: 3s
       retries: 20
 
-  # Backend (perfil dev: usuarios de ejemplo y correo a Mailpit). JWT_SECRET va en .env o en el entorno
+  # Backend y frontend solo con --profile app: `docker compose up -d` levanta solo PostgreSQL y Mailpit
+  # Backend (perfil dev: usuarios de ejemplo y correo a Mailpit). JWT_SECRET va en .env o en el entorno; si falta, el backend no arranca
   backend:
+    profiles: [app]
     build: .
     container_name: urbanpulse-backend
     depends_on:
@@ -24,7 +26,7 @@ services:
         condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: dev
-      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en .env o en el entorno}
+      JWT_SECRET: ${JWT_SECRET:-}
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-urbanpulse}
       DB_USER: ${DB_USER:-urbanpulse}
       DB_PASSWORD: ${DB_PASSWORD:-urbanpulse}
@@ -37,6 +39,7 @@ services:
 
   # Frontend en http://localhost:5173; reenvia /api al backend
   frontend:
+    profiles: [app]
     build:
       context: .
       dockerfile: frontend/Dockerfile
