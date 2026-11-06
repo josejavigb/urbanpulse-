@@ -82,7 +82,9 @@ describe('NotificationList (spec frontend/003)', () => {
     notificationsRespond({ '': { items: [], nextPageToken: null } })
     renderList()
 
-    expect(await screen.findByText('No tienes avisos')).toBeInTheDocument()
+    const empty = await screen.findByText('No tienes avisos')
+    expect(empty).toBeInTheDocument()
+    expect(empty.closest('[aria-live]')).not.toBeNull()
     expect(screen.queryByRole('list')).not.toBeInTheDocument()
   })
 
