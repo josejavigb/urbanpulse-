@@ -4,7 +4,7 @@ Cómo se construye UrbanPulse, qué necesita para ejecutarse y cómo se configur
 
 ## Estado actual
 
-Hoy UrbanPulse **solo se ejecuta en local**: PostgreSQL 16 y Mailpit con Docker Compose, y el backend y el frontend en la máquina de cada persona. No hay ningún entorno desplegado.
+Hoy UrbanPulse **solo se ejecuta en local**: PostgreSQL 16 y Mailpit con Docker Compose, y el backend y el frontend en la máquina de cada persona (también pueden ir en contenedores con `docker compose --profile app up -d --build`, como se explica en [development.md](development.md#toda-la-aplicación-con-docker)). No hay ningún entorno desplegado.
 
 > **Pendiente:** el despliegue en un servidor público o en AWS. El proyecto dice que AWS "llegará más adelante", pero no hay nada decidido. Cuando se decida, irá en un ADR y en este documento.
 
@@ -63,7 +63,7 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `URBANPULSE_MAIL_MAX_ATTEMPTS` | `3` | Intentos por correo cuando el servidor SMTP rechaza la conexión (spec `lifecycle/008`) |
 | `URBANPULSE_MAIL_RETRY_DELAY` | `2s` | Espera entre esos intentos |
 
-Docker Compose lee automáticamente un `.env` en la raíz. Para el backend, exporta las variables en tu terminal o configúralas en el IDE.
+Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_SECRET`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le fija el perfil `dev`. Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
 
 ### Perfiles
 

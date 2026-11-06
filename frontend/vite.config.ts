@@ -5,5 +5,6 @@ import { defineConfig } from 'vite'
 // En desarrollo, /api va al backend local, sin CORS (ADR-0012)
 export default defineConfig({
   plugins: [react()],
-  server: { proxy: { '/api': 'http://localhost:8080' } },
+  // API_PROXY_TARGET lo define docker-compose (el backend es otro contenedor)
+  server: { proxy: { '/api': process.env.API_PROXY_TARGET ?? 'http://localhost:8080' } },
 })

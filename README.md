@@ -48,7 +48,7 @@ Proyecto de la asignatura en la Universidad de Málaga, desarrollado por un equi
 | **React Router** | Navegación entre pantallas según el rol |
 | **Leaflet + OpenStreetMap** | Mapas para marcar la posición de una incidencia y ver su contexto |
 | **JUnit 5, Testcontainers, Vitest, Testing Library y MSW** | Tests del backend contra un PostgreSQL real, y del frontend con la API simulada |
-| **Docker Compose** | PostgreSQL y Mailpit en local |
+| **Docker Compose** | PostgreSQL y Mailpit en local, y opcionalmente toda la aplicación |
 | **GitHub Actions** | Integración continua: tests del backend y lint, build y tests del frontend en cada PR |
 | **Structurizr (C4) y ADR** | Arquitectura como código y registro de las decisiones |
 
@@ -64,6 +64,8 @@ cd frontend && npm ci && npm run dev                      # aplicación web, en 
 ```
 
 Abre http://localhost:5173 y entra, por ejemplo, con `ciudadano@urbanpulse.dev` u `operador@urbanpulse.dev` y la contraseña `urbanpulse-dev`. La API está en http://localhost:8080/swagger-ui.html.
+
+Sin Java ni Node, toda la aplicación también se puede levantar en Docker con `docker compose --profile app up -d --build` y un `.env` con `JWT_SECRET`, como se explica en [docs/development.md](docs/development.md#toda-la-aplicación-con-docker).
 
 Los pasos completos, con Windows y PowerShell, y cómo llenar la aplicación con datos de demostración, están en [docs/development.md](docs/development.md).
 

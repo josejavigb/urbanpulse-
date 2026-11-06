@@ -10,6 +10,47 @@ services:
       - "5432:5432"
     volumes:
       - urbanpulse_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-urbanpulse} -d ${DB_NAME:-urbanpulse}"]
+      interval: 3s
+      retries: 20
+
+  # Backend y frontend solo con --profile app: `docker compose up -d` levanta solo PostgreSQL y Mailpit
+  # Backend (perfil dev: usuarios de ejemplo y correo a Mailpit). JWT_SECRET va en .env o en el entorno; si falta, el backend no arranca
+  backend:
+    profiles: [app]
+    build: .
+    container_name: urbanpulse-backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      JWT_SECRET: ${JWT_SECRET:-}
+      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-urbanpulse}
+      DB_USER: ${DB_USER:-urbanpulse}
+      DB_PASSWORD: ${DB_PASSWORD:-urbanpulse}
+      SPRING_MAIL_HOST: mailpit
+      URBANPULSE_STORAGE_PATH: /data/attachments
+      URBANPULSE_CONTEXT_IMPORT_ENABLED: ${URBANPULSE_CONTEXT_IMPORT_ENABLED:-false}
+    volumes:
+      - urbanpulse_attachments:/data/attachments
+    ports:
+      - "8080:8080"
+
+  # Frontend en http://localhost:5173; reenvia /api al backend
+  frontend:
+    profiles: [app]
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    container_name: urbanpulse-frontend
+    depends_on:
+      - backend
+    environment:
+      API_PROXY_TARGET: http://backend:8080
+    ports:
+      - "5173:5173"
 
   # Correo en local (ADR-0013): recibe el SMTP del perfil dev y lo muestra en http://localhost:8025. No envia nada real
   mailpit:
@@ -21,3 +62,4 @@ services:
 
 volumes:
   urbanpulse_pgdata:
+  urbanpulse_attachments:
