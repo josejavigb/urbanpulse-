@@ -43,10 +43,11 @@ la de EMT usa `recursos/transporte/EMT/EMTLineasYParadas/`.
 
 ## Estado de verificación
 
-El entorno devuelve HTTP 403 al dominio municipal. El usuario autorizó dejar la
-verificación real pendiente y avanzar con pruebas locales. La confirmación manual del equipo de campos/formato ya se ha incorporado (#169); sigue pendiente repetir la descarga e importación completa desde este entorno. No se han incluido
-polígonos o activos sintéticos como datos de producción; solo existen en tests.
-Sin primera importación válida, las fuentes se muestran como no disponibles.
+**Importación real verificada por el equipo el 2026-11-06.** IgnacioUMA confirma en la [revisión aprobatoria de #170](https://github.com/josejavigb/urbanpulse-/pull/170#pullrequestreview-5794345702) que ha probado los ficheros reales del Ayuntamiento sin el ajuste manual del certificado ni overrides de campos: se importan las tres fuentes, con **430 áreas (419 barrios y 11 distritos)** y las paradas de la EMT. La revisión no publica un recuento de paradas; no se deduce de las 48 líneas. #170 está integrada y su CI general está en verde ([ejecución 42138395234](https://github.com/josejavigb/urbanpulse-/actions/runs/42138395234)). Esta evidencia permite cerrar D-UC3.
+
+La prueba real corresponde a IgnacioUMA y complementa las regresiones locales documentadas en #170. No se incorporan fixtures sintéticas como datos de producción. En una instalación sin primera importación válida, las fuentes siguen mostrándose como no disponibles.
+
+Esta confirmación acredita la importación real; no equivale a certificar cada límite cartográfico, una ejecución de Docker ni las teselas OpenStreetMap. La verificación de teselas continúa separada.
 
 `importedAt` es la fecha local de ingesta; no representa cuándo midió o modificó
 el Ayuntamiento el dato. La vigencia local es 48 h. Tras un fallo se conserva la
@@ -63,7 +64,9 @@ Pruebas cubren paradas repetidas idénticas, conflictos de identificador y rollb
 real de la transacción de sustitución ante error de persistencia. Esto verifica
 comportamiento local. Las regresiones de #169 usan los campos y formato comunicados por el equipo; sus datos siguen siendo sintéticos y no certifican los recuentos ni la exactitud cartográfica de una descarga nueva.
 
-## Comprobación real pendiente, cuando haya acceso autorizado
+## Repetir la comprobación real en otro entorno
+
+La importación ya está confirmada por el equipo. Estos pasos permiten repetirla y ampliar el contraste; no son una deuda de importación pendiente.
 
 1. Descargar los recursos fijados en UrbanSource desde el dominio municipal,
    conservando URL y fecha local. Comprobar respuesta 200 y formato real, no una
@@ -76,8 +79,7 @@ comportamiento local. Las regresiones de #169 usan los campos y formato comunica
 4. Comparar algunos puntos y límites contra el catálogo/visor oficial. Comprobar
    al menos un MultiPolygon y un hueco si el recurso los contiene; no afirmar su
    existencia en el fichero real basándose en fixtures sintéticas.
-5. Registrar resultado y campos confirmados en esta documentación. Hasta entonces
-   D-UC3 permanece abierta y la importación automática sigue desactivada por defecto.
+5. Registrar fecha, versión, resultados y cualquier variación observada. D-UC3 está cerrada por la evidencia anterior; la importación automática sigue desactivada por defecto y debe activarse expresamente en cada instalación.
 
 En un entorno con proxy gestionado, Java no toma necesariamente HTTP_PROXY como
 lo hace curl: configurar el proxy y el almacén de CA mediante las opciones de la
