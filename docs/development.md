@@ -82,7 +82,7 @@ El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no h
 
 ## Usuarios de ejemplo (perfil `dev`)
 
-Uno por rol. Todos tienen la contraseña **`urbanpulse-dev`**, que solo existe en desarrollo:
+Uno por rol, y más personal para repartir el trabajo de la demo. Todos tienen la contraseña **`urbanpulse-dev`**, que solo existe en desarrollo:
 
 | Correo | Rol | Qué puede hacer |
 |---|---|---|
@@ -90,6 +90,8 @@ Uno por rol. Todos tienen la contraseña **`urbanpulse-dev`**, que solo existe e
 | `operador@urbanpulse.dev` | `OPERATOR` | Validar, rechazar, pedir información, asignar, priorizar y cerrar |
 | `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar y resolver las incidencias asignadas |
 | `admin@urbanpulse.dev` | `ADMIN` | Gestionar categorías y departamentos y consultar la auditoría |
+| De `operador2@` a `operador4@urbanpulse.dev` | `OPERATOR` | Lo mismo que `operador@` |
+| De `tecnico2@` a `tecnico9@urbanpulse.dev` | `TECHNICIAN` | Lo mismo que `tecnico@` |
 
 Cualquiera puede crear una cuenta de ciudadano desde la aplicación o con `POST /api/v1/auth/register`. Las cuentas de personal, por ahora, son solo estas.
 
@@ -122,6 +124,20 @@ export URBANPULSE_CONTEXT_IMPORT_ENABLED=true   # PowerShell: $env:URBANPULSE_CO
 ```
 
 A los 10 segundos de arrancar descarga barrios, distritos y paradas de la EMT (hace falta internet). El contexto se calcula al crear cada incidencia, así que para ver el resultado crea una nueva después de la importación. Fuentes y licencias: [docs/specs/urbancontext/fuentes-municipales.md](specs/urbancontext/fuentes-municipales.md).
+
+## Datos de la demo
+
+Para ver la aplicación con contenido, `scripts/demo-data/generate.mjs` crea 300 ciudadanos y 2.000 incidencias en todos los estados, con fotos, comentarios, prioridades, asignaciones y algunas casi repetidas. Llama a la API como lo haría la gente, así que también salen los avisos, los correos, la auditoría, el contexto urbano y los candidatos a duplicado.
+
+1. Empieza con la base de datos vacía: `docker compose down -v` y `docker compose up -d`.
+2. Arranca el backend con el perfil `dev` y, si quieres barrio, distrito y activos cercanos, con la importación de los datos abiertos activada (apartado anterior). Espera a que termine, alrededor de un minuto después de arrancar: el contexto se calcula al crear cada incidencia.
+3. Desde la raíz del repositorio, con Node 22:
+
+   ```bash
+   node scripts/demo-data/generate.mjs
+   ```
+
+Tarda alrededor de un minuto y al final imprime cuántas incidencias quedan en cada estado. Los ciudadanos van de `ciudadano.demo001@urbanpulse.dev` a `ciudadano.demo300@urbanpulse.dev`, con la contraseña `urbanpulse-demo`, y el trabajo del personal se reparte entre los usuarios de ejemplo. Parámetros, qué crea y sus límites: [scripts/demo-data/README.md](../scripts/demo-data/README.md).
 
 ## Base de datos
 

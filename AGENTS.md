@@ -9,7 +9,7 @@ Plataforma de gestión de incidencias urbanas de Málaga: proyecto de la asignat
 
 Stack: Spring Boot 4 (Java 17) · PostgreSQL 16 · React + TypeScript + Vite en `frontend/`, con mapas Leaflet (ADR-0012) · Docker Compose. AWS llegará más adelante.
 
-**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, geocodificador externo y cualquier predicción o modelo (RF20, RF25, RAG). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología y geocodificador llevan el tag `Futuro`; los modelos no se dibujan. El correo entra en la v1 como segundo canal de notificaciones (ADR-0013, decisión del equipo del 2026-10-30).
+**Alcance de la v1:** solo nivel urbano, con los datos abiertos del Ayuntamiento de Málaga. **Fuera de la v1:** servicio meteorológico, geocodificador externo, cualquier predicción o modelo (RF20, RF25, RAG) y los informes exportables (RF19, issue #45). No los implementes ni prepares código para ellos. En `workspace.dsl`, meteorología y geocodificador llevan el tag `Futuro`; los modelos no se dibujan. El correo entra en la v1 como segundo canal de notificaciones (ADR-0013, decisión del equipo del 2026-10-30).
 
 Principio del enunciado: **la solución más sencilla que cumpla los atributos de calidad medidos.** No añadas tecnologías (colas, cachés, servicios nuevos, librerías grandes) sin un ADR aprobado.
 
