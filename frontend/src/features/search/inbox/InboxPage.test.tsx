@@ -19,6 +19,15 @@ const INCIDENT: InboxIncident = {
   updatedAt: '2026-11-02T10:00:00Z',
 }
 
+const DUPLICATE_CANDIDATE = {
+  id: 'candidate-1',
+  originalIncidentId: 7,
+  duplicateIncidentId: 42,
+  similarityScore: 0.9,
+  status: 'PENDING',
+  createdAt: '2026-11-01T10:00:00Z',
+}
+
 const problem = (status: number, code: string) => HttpResponse.json({ status, code, requestId: 'req-test' }, { status })
 
 function optionsRespond() {
@@ -170,4 +179,181 @@ describe('InboxPage (spec search/007)', () => {
 
     expect(await screen.findByText('Cargando incidencias…')).toBeInTheDocument()
   })
+
+  it('carga y muestra los candidatos solo cuando el operador abre una incidencia', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    const requests: URL[] = []
+    server.use(http.get('*/api/v1/search/duplicate-candidates/42', ({ request }) => {
+      requests.push(new URL(request.url))
+      return HttpResponse.json({ items: [DUPLICATE_CANDIDATE], nextPageToken: null })
+    }))
+    renderApp('/inbox', 'OPERATOR')
+
+    await screen.findByRole('link', { name: /Farola apagada en Larios/ })
+    expect(requests).toHaveLength(0)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ver posibles duplicados de la incidencia 42' }))
+
+    expect(await screen.findByRole('link', { name: 'Incidencia relacionada #7' }))
+      .toHaveAttribute('href', '/incidents/7')
+    expect(screen.getByText('Similitud: 90 %')).toBeInTheDocument()
+    expect(requests).toHaveLength(1)
+    expect(requests[0].searchParams.get('pageSize')).toBe('100')
+  })
+
+  it('permite continuar por las páginas de candidatos duplicados', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    const requests: URL[] = []
+    server.use(http.get('*/api/v1/search/duplicate-candidates/42', ({ request }) => {
+      const url = new URL(request.url)
+      requests.push(url)
+      return url.searchParams.has('pageToken')
+        ? HttpResponse.json({
+            items: [{ ...DUPLICATE_CANDIDATE, id: 'candidate-2', originalIncidentId: 8 }],
+            nextPageToken: null,
+          })
+        : HttpResponse.json({ items: [DUPLICATE_CANDIDATE], nextPageToken: 'next-page' })
+    }))
+    renderApp('/inbox', 'OPERATOR')
+    await userEvent.setup().click(
+      await screen.findByRole('button', { name: 'Ver posibles duplicados de la incidencia 42' }),
+    )
+    await screen.findByRole('link', { name: 'Incidencia relacionada #7' })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cargar más candidatos' }))
+
+    expect(await screen.findByRole('link', { name: 'Incidencia relacionada #8' })).toBeInTheDocument()
+    expect(requests).toHaveLength(2)
+    expect(requests[1].searchParams.get('pageToken')).toBe('next-page')
+  })
+
+  it('muestra el estado vacío cuando una incidencia no tiene candidatos pendientes', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    server.use(http.get('*/api/v1/search/duplicate-candidates/42', () =>
+      HttpResponse.json({ items: [], nextPageToken: null })))
+    renderApp('/inbox', 'OPERATOR')
+    await userEvent.setup().click(
+      await screen.findByRole('button', { name: 'Ver posibles duplicados de la incidencia 42' }),
+    )
+
+    expect(await screen.findByText('No hay candidatos pendientes para esta incidencia.')).toBeInTheDocument()
+  })
+
+  it('muestra el estado de carga mientras consulta candidatos', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    server.use(http.get('*/api/v1/search/duplicate-candidates/42', () => new Promise(() => {})))
+    renderApp('/inbox', 'OPERATOR')
+    await userEvent.setup().click(
+      await screen.findByRole('button', { name: 'Ver posibles duplicados de la incidencia 42' }),
+    )
+
+    expect(await screen.findByText('Cargando candidatos a duplicado…')).toBeInTheDocument()
+  })
+
+  it('muestra errores al cargar candidatos y permite reintentar', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    let calls = 0
+    server.use(http.get('*/api/v1/search/duplicate-candidates/42', () => {
+      calls += 1
+      return calls === 1
+        ? problem(500, 'INTERNAL_ERROR')
+        : HttpResponse.json({ items: [DUPLICATE_CANDIDATE], nextPageToken: null })
+    }))
+    renderApp('/inbox', 'OPERATOR')
+    await userEvent.setup().click(
+      await screen.findByRole('button', { name: 'Ver posibles duplicados de la incidencia 42' }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Reintentar candidatos' }))
+
+    expect(await screen.findByRole('link', { name: 'Incidencia relacionada #7' })).toBeInTheDocument()
+    expect(calls).toBe(2)
+  })
+
+  it.each([
+    { decision: 'confirm', buttonName: 'Confirmar candidato #7', status: 'CONFIRMED', result: 'Duplicado confirmado' },
+    { decision: 'reject', buttonName: 'Rechazar candidato #7', status: 'REJECTED', result: 'Candidato rechazado' },
+  ] as const)('permite $decision un candidato pendiente y muestra el resultado', async testCase => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    let requestBody: unknown
+    server.use(
+      http.get('*/api/v1/search/duplicate-candidates/42', () =>
+        HttpResponse.json({ items: [DUPLICATE_CANDIDATE], nextPageToken: null })),
+      http.post(`*/api/v1/search/duplicates/${DUPLICATE_CANDIDATE.id}:${testCase.decision}`, async ({ request }) => {
+        requestBody = await request.json()
+        return HttpResponse.json({ ...DUPLICATE_CANDIDATE, status: testCase.status })
+      }),
+    )
+    renderApp('/inbox', 'OPERATOR')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'Ver posibles duplicados de la incidencia 42' }),
+    )
+    await user.click(await screen.findByRole('button', { name: testCase.buttonName }))
+
+    expect(await screen.findByText(testCase.result)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Confirmar candidato #7' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Rechazar candidato #7' })).not.toBeInTheDocument()
+    expect(requestBody).toEqual({})
+  })
+
+  it('mantiene el candidato pendiente y permite reintentar si falla una decisión', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    let calls = 0
+    server.use(
+      http.get('*/api/v1/search/duplicate-candidates/42', () =>
+        HttpResponse.json({ items: [DUPLICATE_CANDIDATE], nextPageToken: null })),
+      http.post(`*/api/v1/search/duplicates/${DUPLICATE_CANDIDATE.id}:reject`, () => {
+        calls += 1
+        return calls === 1
+          ? problem(500, 'INTERNAL_ERROR')
+          : HttpResponse.json({ ...DUPLICATE_CANDIDATE, status: 'REJECTED' })
+      }),
+    )
+    renderApp('/inbox', 'OPERATOR')
+    const user = userEvent.setup()
+    await user.click(
+      await screen.findByRole('button', { name: 'Ver posibles duplicados de la incidencia 42' }),
+    )
+    await user.click(await screen.findByRole('button', { name: 'Rechazar candidato #7' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
+    expect(screen.getByRole('button', { name: 'Rechazar candidato #7' })).toBeInTheDocument()
+    expect(screen.queryByText('Candidato rechazado')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Rechazar candidato #7' }))
+
+    expect(await screen.findByText('Candidato rechazado')).toBeInTheDocument()
+    expect(calls).toBe(2)
+  })
+
+  it.each<Role>(['TECHNICIAN', 'ADMIN', 'CITIZEN'])(
+    '%s no consulta ni puede gestionar candidatos duplicados desde la bandeja',
+    async role => {
+      optionsRespond()
+      inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+      const requests: URL[] = []
+      server.use(
+        http.get('*/api/v1/incidents', () => HttpResponse.json({ items: [], nextPageToken: null })),
+        http.get('*/api/v1/search/duplicate-candidates/42', ({ request }) => {
+          requests.push(new URL(request.url))
+          return HttpResponse.json({ items: [DUPLICATE_CANDIDATE], nextPageToken: null })
+        }),
+      )
+      renderApp('/inbox', role)
+
+      if (role === 'CITIZEN') {
+        await screen.findByRole('heading', { name: 'Mis incidencias' })
+      } else {
+        await screen.findByRole('link', { name: /Farola apagada en Larios/ })
+      }
+
+      expect(screen.queryByRole('button', { name: /posibles duplicados/ })).not.toBeInTheDocument()
+      expect(requests).toHaveLength(0)
+    },
+  )
 })

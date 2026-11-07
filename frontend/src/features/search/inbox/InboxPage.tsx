@@ -14,6 +14,7 @@ import { SelectField } from '../../../ui/SelectField'
 import { StatusBadge } from '../../../ui/StatusBadge'
 import type { UserMessage } from '../../../lib/errors'
 import { useSession } from '../../../session/context'
+import { DuplicateCandidates } from './DuplicateCandidates'
 import {
   loadInboxCategories, loadInboxDepartments, loadInboxDistricts, searchInbox,
 } from './inboxApi'
@@ -277,8 +278,8 @@ export function InboxPage() {
           <ul className="up-inbox__list" aria-label="Incidencias">
             {items.map(incident => (
               <li key={incident.id}>
-                <Link to={`/incidents/${incident.id}`} className="up-inbox__incident">
-                  <Card>
+                <Card className="up-inbox__incident-card">
+                  <Link to={`/incidents/${incident.id}`} className="up-inbox__incident">
                     <div className="up-inbox__incident-heading">
                       <h2>{incident.title}</h2>
                       {incident.status && <StatusBadge status={incident.status} />}
@@ -296,8 +297,9 @@ export function InboxPage() {
                         : <span>Sin prioridad</span>}
                       <span>Actualizada {relativeTime(incident.updatedAt)}</span>
                     </div>
-                  </Card>
-                </Link>
+                  </Link>
+                  {user?.role === 'OPERATOR' && <DuplicateCandidates incidentId={incident.id} />}
+                </Card>
               </li>
             ))}
           </ul>
