@@ -1,0 +1,59 @@
+---
+estado: borrador
+modulo: search
+rf: [RF03, RF08]
+autor: Juanjo
+fecha: 2026-11-15
+---
+
+# 010 · Adaptación y análisis offline de capacidad y pico
+
+Issue [#184](https://github.com/josejavigb/urbanpulse-/issues/184). Preparación anterior: [#183](https://github.com/josejavigb/urbanpulse-/pull/183).
+
+## Objetivo y autorización
+
+Preparar contratos puros para el kit y utilidades de análisis/informe de B2, sin implementar recogida de datos o ejecución. Juanjo autoriza expresamente spec, plan y preparación verificable sin aprobación intermedia. El diseño sigue provisional hasta acordar las interfaces externas.
+
+## Alcance
+
+Incluye composición de opciones mediante referencias/hooks inyectados, estadísticos offline, detección parametrizada de degradación/SLO/recuperación, comparación control/mixto, alineación de observabilidad y plantilla de informe.
+
+Fuera: HTTP, auth, runner, k6 instalado, exporters, métricas nuevas, dataset/restauración, backend/frontend, contrato RF08, índices y mediciones finales. No se copian módulos de #183; la nueva rama sale de develop y acepta su salida como dato.
+
+## Criterios de aceptación
+
+1. Dado un plan provisional y enlaces de integración, cuando se prepara el descriptor, entonces preserva los escenarios, admite hooks/thresholds inyectados y declara enlaces ausentes sin ejecutar proveedores ni crear SLO.
+2. Dadas muestras HTTP de una ventana, cuando se resumen, entonces calcula p50/p95/p99 por interpolación lineal tipo 7, throughput por duración y errores por peticiones completadas; vacío produce nulos, no latencia o error cero.
+3. Dados dropped_iterations y llegadas programadas, cuando se resumen, entonces conserva el conteo separado de errores HTTP; sin denominador la proporción es nula.
+4. Dadas al menos tres repeticiones, cuando se describe variabilidad, entonces conserva valores individuales y mediana/mínimo/máximo del estadístico; no calcula percentiles globales a partir de percentiles. Datos ausentes o menos de tres se señalan.
+5. Dadas ventanas de capacidad, cuando se buscan puntos, entonces solo se confirma tras K mesetas contiguas del mismo nivel con muestras suficientes. Rampas, huecos o datos ausentes rompen la secuencia; sin política no se declara degradación/SLO.
+6. Dadas ventanas de recuperación, cuando se evalúan, entonces altas y mapa deben cumplir simultáneamente tolerancias configuradas respecto a baseline bajo carga base; se informa tiempo de confirmación respecto a fin de pico y fin de bajada.
+7. Dado un pico sin recuperación observada antes del final, cuando se informa, entonces queda censurado, sin tiempo cero ni extrapolación. Sin observabilidad basal de tareas asíncronas no se confirma recuperación completa.
+8. Dados control/mixto con contexto distinto o incompleto, cuando se comparan, entonces se rechaza la comparación; con contexto equivalente se dan deltas absolutos/relativos por operación/fase, sin dividir por cero ni atribuir causalidad.
+9. Dadas series de servidor, cuando se alinean, entonces se conservan fuente, unidades y tiempos UTC por ventana; huecos no son cero, no se mezclan series y resets de contadores invalidan la tasa de ese intervalo.
+10. Dado el informe, cuando se completa en el futuro, entonces separa datos k6/observabilidad, configuración/restauración/repetición, variabilidad, gráficas, observaciones, hipótesis alternativas y conclusión limitada por la evidencia.
+11. Dado el CI, cuando ejecuta el paso genérico de B2, entonces corre estos tests sin añadir workflow o infraestructura de carga.
+
+## Contrato (sin nueva API)
+
+Entrada de adaptación: plan de #183 como JSON y referencias simbólicas del kit para auth, destino, usuarios, SLO, telemetría/exportadores, dataset, muestras y restauración. Un descriptor completo solo significa enlaces declarados, no recursos disponibles ni permiso para medir. Las referencias no contienen tokens o contraseñas.
+
+Entrada de análisis: formato interno normalizado, descrito en [ANALYSIS.md](../../../../scripts/performance/block2/ANALYSIS.md). Fernando conserva su formato de exportación; un pequeño normalizador futuro convertirá sus resultados a esta entrada. No se configura su kit desde aquí.
+
+El SLO absoluto y la degradación relativa son políticas distintas. Ningún valor final por defecto. Datos sintéticos únicamente dentro de tests, rotulados como fixtures; no constituyen resultados de ensayo.
+
+## Eventos y datos
+
+Sin eventos, tablas, migraciones o restauraciones. Solo funciones sobre datos aportados. Los 201 no prueban fin de contexto/duplicados; recuperación interna necesita métricas de Fernando con baseline acordada.
+
+## Impacto
+
+Nuevos módulos propios y documentación B2. CI: mismo paso genérico de #183, idéntico al integrarlo para evitar duplicación. CHANGELOG propio. Sin modificar módulos de otros responsables.
+
+## Supuestos y dependencias
+
+- [CONFIRMADO] develop 50b3950; #183 abierta sin revisiones; no kit/dataset publicados.
+- [CONFIRMADO] Hito autorizado: contratos y análisis offline, no ejecución.
+- [PENDIENTE externo] Fernando: nombres/unidades/exportación, fuentes de tiempo, auth y SLO; José: dataset/muestras/restauración acreditada.
+- [PENDIENTE externo] Tag congelado, hardware y tres repeticiones para informe final.
+- Estas dependencias no impiden verificar funciones puras, pero bloquean la interpretación de resultados reales y el adaptador ejecutable.
