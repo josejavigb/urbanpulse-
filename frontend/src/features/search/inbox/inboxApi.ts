@@ -9,6 +9,9 @@ export type InboxPage = Omit<Schemas['CursorPageStaffIncidentSummary'], 'items'>
 export type InboxCategory = Schemas['CategoryResponse']
 export type InboxDepartment = Schemas['DepartmentResponse']
 export type InboxDistrict = Schemas['DistrictOption']
+export type DuplicateCandidate = Schemas['DuplicateCandidateResponse']
+export type DuplicateCandidatePage = Schemas['CursorPageDuplicateCandidateResponse']
+export type DuplicateDecision = 'confirm' | 'reject'
 
 export type InboxFilters = {
   statuses: IncidentStatus[]
@@ -22,6 +25,7 @@ export type InboxFilters = {
 
 export const INBOX_PATH = '/api/v1/search/incidents'
 export const INBOX_PAGE_SIZE = 20
+export const DUPLICATE_CANDIDATES_PAGE_SIZE = 100
 
 export function searchInbox(filters: InboxFilters, pageToken?: string, signal?: AbortSignal): Promise<InboxPage> {
   const query = new URLSearchParams({ pageSize: String(INBOX_PAGE_SIZE) })
@@ -46,4 +50,27 @@ export function loadInboxDepartments(signal?: AbortSignal): Promise<InboxDepartm
 
 export function loadInboxDistricts(signal?: AbortSignal): Promise<InboxDistrict[]> {
   return apiFetch<InboxDistrict[]>('/api/v1/search/districts', { signal })
+}
+
+export function loadDuplicateCandidates(
+  incidentId: number,
+  pageToken?: string,
+  signal?: AbortSignal,
+): Promise<DuplicateCandidatePage> {
+  const query = new URLSearchParams({ pageSize: String(DUPLICATE_CANDIDATES_PAGE_SIZE) })
+  if (pageToken) query.set('pageToken', pageToken)
+  return apiFetch<DuplicateCandidatePage>(
+    `/api/v1/search/duplicate-candidates/${incidentId}?${query}`,
+    { signal },
+  )
+}
+
+export function decideDuplicate(
+  candidateId: string,
+  decision: DuplicateDecision,
+): Promise<DuplicateCandidate> {
+  return apiFetch<DuplicateCandidate>(`/api/v1/search/duplicates/${candidateId}:${decision}`, {
+    method: 'POST',
+    body: {},
+  })
 }

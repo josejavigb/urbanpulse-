@@ -15,6 +15,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ## [Unreleased]
 
+### Added
+
+- Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added
