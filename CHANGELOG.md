@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Endpoint geográfico RF08 `GET /api/v1/search/map-incidents` (spec `search/008`, issue #180): selección limitada de incidencias por área y filtros, con prioridad, coordenadas y truncado explícito; excepción de cursor documentada en ADR-0016.
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 
 ## [0.1.0] - 2026-11-06

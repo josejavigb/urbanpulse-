@@ -534,6 +534,95 @@
         ],
         "type": "object"
       },
+      "IncidentMapPoint": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "normalizedAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "REPORTED",
+              "VALIDATED",
+              "REJECTED",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "REOPENED",
+              "CLOSED"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "categoryId",
+          "createdAt",
+          "id",
+          "latitude",
+          "longitude",
+          "normalizedAddress",
+          "priority",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
+      "IncidentMapResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentMapPoint"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "Hay más coincidencias: acercar el mapa o filtrar; no hay continuación por cursor.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "type": "object"
+      },
       "IncidentResponse": {
         "properties": {
           "accuracyMeters": {
@@ -3941,6 +4030,212 @@
         ],
         "tags": [
           "staff-incident-inbox-controller"
+        ]
+      }
+    },
+    "/api/v1/search/map-incidents": {
+      "get": {
+        "description": "OPERATOR, TECHNICIAN o ADMIN. Máximo 0.5 grados por eje; bordes inclusivos. Orden por prioridad URGENT a LOW, nula al final, creación ASC e ID ASC. Respuesta acotada sin cursor (excepción RF08 de ADR-0016); si truncated es true, acercar el mapa o filtrar. Sin continuación automática ni COUNT.",
+        "operationId": "searchMapIncidents",
+        "parameters": [
+          {
+            "description": "Latitud mínima WGS84, inclusiva; debe ser menor que maxLatitude.",
+            "in": "query",
+            "name": "minLatitude",
+            "required": true,
+            "schema": {
+              "description": "Latitud mínima WGS84, inclusiva; debe ser menor que maxLatitude.",
+              "format": "double",
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Latitud máxima inclusiva; maxLatitude - minLatitude <= 0.5 grados.",
+            "in": "query",
+            "name": "maxLatitude",
+            "required": true,
+            "schema": {
+              "description": "Latitud máxima inclusiva; maxLatitude - minLatitude <= 0.5 grados.",
+              "format": "double",
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Longitud mínima WGS84, inclusiva; debe ser menor que maxLongitude.",
+            "in": "query",
+            "name": "minLongitude",
+            "required": true,
+            "schema": {
+              "description": "Longitud mínima WGS84, inclusiva; debe ser menor que maxLongitude.",
+              "format": "double",
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Longitud máxima inclusiva; maxLongitude - minLongitude <= 0.5 grados.",
+            "in": "query",
+            "name": "maxLongitude",
+            "required": true,
+            "schema": {
+              "description": "Longitud máxima inclusiva; maxLongitude - minLongitude <= 0.5 grados.",
+              "format": "double",
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Estados combinados con OR; omitido incluye todos, sin colas por rol.",
+            "in": "query",
+            "name": "statuses",
+            "required": false,
+            "schema": {
+              "description": "Estados combinados con OR; omitido incluye todos, sin colas por rol.",
+              "items": {
+                "description": "Estados combinados con OR; omitido incluye todos, sin colas por rol.",
+                "enum": [
+                  "REPORTED",
+                  "VALIDATED",
+                  "REJECTED",
+                  "ASSIGNED",
+                  "IN_PROGRESS",
+                  "RESOLVED",
+                  "REOPENED",
+                  "CLOSED"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "enum": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "URGENT"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Día de creación inicial, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "description": "Día de creación inicial, incluido, en Europe/Madrid.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Día de creación final, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "description": "Día de creación final, incluido, en Europe/Madrid.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Máximo de puntos; sin cursor ni peticiones encadenadas.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Máximo de puntos; sin cursor ni peticiones encadenadas.",
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentMapResponse"
+                }
+              }
+            },
+            "description": "Selección de puntos y truncado explícito"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "MALFORMED_REQUEST: parámetros no interpretables"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED o INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "FORBIDDEN: falta un rol del personal"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR: límites ausentes, no finitos, rango, orden o extensión mayor de 0.5 grados; limit fuera de 1–1000; filtros inválidos"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "summary": "Consultar puntos de incidencias en la zona visible",
+        "tags": [
+          "incident-map-controller"
         ]
       }
     },
