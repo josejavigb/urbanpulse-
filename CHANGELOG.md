@@ -19,6 +19,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 
+- Preparación de los experimentos 2 y 3 del Bloque 2 (spec `search/009`, issue #182): diseño de capacidad/pico, previsualización offline y validaciones de escenarios y payloads; sin mediciones finales ni kit común duplicado.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added
