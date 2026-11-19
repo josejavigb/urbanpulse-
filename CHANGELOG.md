@@ -22,6 +22,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Changed
 
 - Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
+- Borrador del DD-001, arquitectura de la segunda iteración (`docs/design-docs/DD-001-arquitectura-segunda-iteracion.md`): monolito más servicios de datos externos y de auditoría, comunicación por HTTP con *outbox*, UUID de la incidencia, JWT con RS256, resiliencia común y paginación.
 
 ## [0.1.0] - 2026-11-06
 

@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Borrador |
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
-| Fecha / última revisión | 2026-11-18 |
+| Fecha / última revisión | 2026-11-18 / 2026-11-19 |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
 | Revisores | Todo el equipo; validación del profesor el martes 24 |
 | Enlaces | Issue #N · PR #N · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
@@ -255,6 +255,8 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 ### 7.3. Modelo y gestión de datos
 
 **Una base de datos por servicio** **[Propuesta]**
+
+Cada servicio es un proceso aparte, en su propio contenedor, y solo se comunica con el monolito por HTTP (6.1). Lo que se decide aquí es solo dónde guarda cada uno sus datos.
 
 - Cada servicio tiene su propia base de datos lógica, su usuario y su contraseña, y su propio Flyway. Ningún servicio tiene credenciales de la base de otro.
 - En local, **un solo contenedor PostgreSQL con tres bases de datos** (`urbanpulse`, `audit`, `external_data`), creadas por un script de inicio.
