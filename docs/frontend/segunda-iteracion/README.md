@@ -15,7 +15,15 @@ La primera ronda con ilustración queda archivada. La decisión abierta en #201 
 
 [Comparativa de las diez vistas por perfil, para importar en Figma](./acceso-3d/vistas-por-perfil.svg). Las dos vistas de acceso también son SVG editables. La escena está construida con polígonos en tres dimensiones y proyección Canvas. Las dimensiones y la trama urbana son interpretativas. La demo funciona sin credenciales, servicios ni descargas externas. El acceso real seguirá el contrato de identidad.
 
-Para la siguiente ronda, revisar el detalle con cronología por estado y carrusel de evidencias, después el alta con adjuntos. En la rama de implementación se evaluarán Aceternity, Tailwind v4 y el registro shadcn. Los bloques Pro de tabla, menú móvil, avisos y alta de personal requieren acceso autorizado al registro. Mantener la clave fuera del repositorio.
+## Detalle de incidencia · Dos opciones para revisar
+
+Descargar [el prototipo autónomo](./detalle/urbanpulse-detalle.html) y abrirlo en el navegador. El ejemplo UP-1042 usa los mismos cuatro eventos y dos fotos en ambos diseños. «A · Historial» prioriza el cambio de estado más reciente. «B · Evidencias» amplía el espacio de las fotografías. En móvil la sección principal aparece primero. Al alternar se conserva la foto seleccionada y los eventos desplegados. Los controles de la galería permiten ampliar la foto, recorrerla con las flechas del teclado y volver al punto de partida con Escape.
+
+- [Diseño A para Figma](./detalle/detalle-historial.svg) · [Diseño B para Figma](./detalle/detalle-evidencias.svg).
+- Juanjo es el responsable del detalle en #205. José aporta los datos del ciclo de vida. La [spec del detalle](../../specs/frontend/004-detalle-de-incidencia/spec.md) define paginación, acceso y adjuntos autenticados. Los datos de esta revisión son ficticios.
+- Fotografías ilustrativas de Daniel Capilla en Wikimedia Commons, [El Sonajero 02](https://commons.wikimedia.org/wiki/File:El_Sonajero_02.jpg) y [El Sonajero 03](https://commons.wikimedia.org/wiki/File:El_Sonajero_03.jpg), bajo [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Se han reducido y el HTML incorpora las copias WebP para funcionar sin conexión.
+
+El equipo elegirá la composición antes de integrar el timeline y el carrusel de Aceternity en React. La siguiente vista prevista es el alta con adjuntos. La rama de implementación evaluará Tailwind v4, el registro shadcn y los bloques Pro autorizados.
 
 ## Primera ronda archivada · Portadas ilustradas
 
