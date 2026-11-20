@@ -4,7 +4,20 @@ Propuesta para revisar en [#201](https://github.com/josejavigb/urbanpulse-/issue
 
 [Abrir las diez pantallas editables en Figma](https://www.figma.com/design/LOH1csso5JmxePJwuOC2ao).
 
-## Decisión de portada
+## Ronda actual · Acceso con Málaga en volumen
+
+La primera ronda con ilustración queda archivada. La decisión abierta en #201 compara dos composiciones con geometría propia. Descargar [el prototipo HTML](./acceso-3d/urbanpulse-malaga-3d.html), abrirlo en un navegador y arrastrar sobre la ciudad. Las flechas permiten girar e inclinar. Los botones + y − ajustan el zoom. «Explorar la demo» permite comparar las dos vistas de cada perfil con datos ficticios.
+
+| Acceso | Material y composición |
+| --- | --- |
+| [A · Mediodía](./acceso-3d/acceso-mediodia.svg) | Piedra arena, cubierta de terracota, mar azul verdoso y vegetación oliva. Formulario a la derecha. |
+| [B · Hora dorada](./acceso-3d/acceso-hora-dorada.svg) | Cámara desde el muelle, tonos de atardecer y formulario oscuro a la izquierda. |
+
+[Comparativa de las diez vistas por perfil, para importar en Figma](./acceso-3d/vistas-por-perfil.svg). Las dos vistas de acceso también son SVG editables. La escena está construida con polígonos en tres dimensiones y proyección Canvas. Las dimensiones y la trama urbana son interpretativas. La demo funciona sin credenciales, servicios ni descargas externas. El acceso real seguirá el contrato de identidad.
+
+Para la siguiente ronda, revisar el detalle con cronología por estado y carrusel de evidencias, después el alta con adjuntos. En la rama de implementación se evaluarán Aceternity, Tailwind v4 y el registro shadcn. Los bloques Pro de tabla, menú móvil, avisos y alta de personal requieren acceso autorizado al registro. Mantener la clave fuera del repositorio.
+
+## Primera ronda archivada · Portadas ilustradas
 
 | Opción | Composición | Qué revisar |
 | --- | --- | --- |
@@ -12,9 +25,9 @@ Propuesta para revisar en [#201](https://github.com/josejavigb/urbanpulse-/issue
 | [B · Portal ciudadano](./portada-b.png) | El texto y la acción principal quedan a la izquierda. La ciudad ocupa el panel derecho. | Se lee con facilidad y la composición admite texto más largo. |
 | [Móvil · 360 px](./portada-movil.png) | Titular y acción primero, con el paisaje debajo. | Comprobar lectura, foco y entrada a cuenta sin esperar a que cargue el paisaje. |
 
-Recomendación para revisión: A en escritorio y la composición móvil a una columna. En la raíz anónima, «Comunicar incidencia» inicia el flujo y recupera el destino tras el acceso. «Mis reportes» abre el listado personal con sesión. Para quien ya inició sesión se conserva el destino de su rol.
+La propuesta inicial colocaba A en escritorio y una columna en móvil. En la raíz anónima, «Comunicar incidencia» inicia el flujo y recupera el destino tras el acceso. «Mis reportes» abre el listado personal con sesión. Para quien ya inició sesión se conserva el destino de su rol.
 
-La escena es una ilustración con apariencia de maqueta. Si se elige un diorama navegable, necesitamos la geometría, materiales y procedencia de los activos. Antes de producirlos, revisar el modelo de la compañera si el equipo puede compartir el original, validarlo contra el frente marítimo y comprobar sus condiciones de reutilización. Ofrecer la imagen estática desde el primer render.
+Las dos portadas de la primera ronda usaban una ilustración. Si se elige un diorama navegable, necesitamos la geometría, materiales y procedencia de los activos. Antes de producirlos, revisar el modelo de la compañera si el equipo puede compartir el original, validarlo contra el frente marítimo y comprobar sus condiciones de reutilización. Ofrecer la imagen estática desde el primer render.
 
 ## Pantallas y contratos
 
