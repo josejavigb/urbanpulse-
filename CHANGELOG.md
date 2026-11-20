@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- [Propuesta visual de la segunda iteración](docs/frontend/segunda-iteracion/README.md) con las alternativas de portada de Málaga, las pantallas por rol y la guía para conectar los datos de prueba con los servicios (#201).
+
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 
 ## [0.1.0] - 2026-11-06
