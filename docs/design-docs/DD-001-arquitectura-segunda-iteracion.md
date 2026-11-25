@@ -227,7 +227,7 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
   "occurredAt": "2026-11-18T10:15:30Z",
   "incidentUuid": "0b8e…",
   "actor": { "id": 42, "role": "OPERATOR" },
-  "data": { "fromStatus": "PENDING", "toStatus": "VALIDATED", "reason": "…" }
+  "data": { "fromStatus": "REPORTED", "toStatus": "VALIDATED", "reason": "…" }
 }
 ```
 
