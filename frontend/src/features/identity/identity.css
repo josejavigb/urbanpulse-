@@ -1,6 +1,5 @@
 .up-auth { min-height: 100dvh; display: grid; align-content: start; gap: 24px; width: 100%; max-width: 440px; margin: 0 auto; padding: 48px 16px 32px; }
 .up-auth__brand { display: grid; justify-items: center; gap: 8px; text-align: center; }
-.up-auth__logo { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 16px; background: var(--up-primary); color: #fff; }
 .up-auth__name { font-size: 28px; font-weight: 700; }
 .up-auth__tagline { color: var(--up-muted); }
 .up-auth__form { display: grid; gap: 16px; }

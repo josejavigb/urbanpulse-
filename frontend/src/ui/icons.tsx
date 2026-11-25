@@ -6,7 +6,6 @@ const base = (size: number) => ({
   strokeWidth: 2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true,
 })
 
-export const PulseIcon = ({ size = 28 }: Props) => <svg {...base(size)}><path d="M2 12h4l3-7 4 14 3-7h6" /></svg>
 export const BackIcon = ({ size = 24 }: Props) => <svg {...base(size)}><path d="M15 5l-7 7 7 7" /></svg>
 export const ListIcon = ({ size = 24 }: Props) => <svg {...base(size)}><path d="M4 7h16M4 12h16M4 17h10" /></svg>
 export const PlusIcon = ({ size = 24 }: Props) => <svg {...base(size)}><path d="M12 5v14M5 12h14" /></svg>
