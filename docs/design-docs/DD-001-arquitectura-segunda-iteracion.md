@@ -370,6 +370,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | Foto del contexto guardada en el monolito | El detalle y los filtros no dependen del servicio | El dato se duplica (a propósito) | Sí: revisa el ADR-0015 |
 | Tiempos de espera, reintentos limitados y reenvío periódico | Resiliencia sin librerías nuevas | Configuración que mantener | Sí: resiliencia |
 | Todos los listados paginados, también los catálogos | Cumple el requisito sin excepciones | Cambio de contrato en tres rutas y en el frontend | No (convención de ADR-0008) |
+| Cabecera `Idempotency-Key` común para las operaciones del usuario que se pueden repetir | Una sola forma de reintentar sin duplicar, en todos los DD | El servidor guarda la clave y la respuesta durante un tiempo | No: se añade al ADR-0008 |
 
 Los ADR derivados se escriben en el hito H4, después de la validación, y cada uno enlazará a este DD. Ninguno está aceptado todavía.
 
