@@ -22,6 +22,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Changed
 
 - Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
+- Borrador del DD-007, observabilidad, SLI y SLO (`docs/design-docs/DD-007-observabilidad-sli-slo.md`): Actuator y Micrometer en un puerto de gestión interno, logs JSON, Prometheus y Grafana en un perfil de Docker Compose, kit común de k6 y SLO propuestos por tipo de operación.
 
 ## [0.1.0] - 2026-11-06
 
