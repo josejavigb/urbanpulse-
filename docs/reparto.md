@@ -45,7 +45,7 @@ Lo que ya está empezado se respeta: **Juanjo sigue con el endpoint del mapa y e
 | Q3 | Experimento 1 · Línea base de cada operación | Nacho |
 | Q4 | Experimento 2 · Capacidad: usuarios crecientes y tasa de llegada fija y creciente | Juanjo (ya empezado) |
 | Q5 | Experimento 3 · Pico de altas mientras muchos usuarios consultan el mapa, y recuperación | Javi (el mapa y el panel son suyos) |
-| Q6 | Experimento 4 · Volumen de datos (1.000 a 1.000.000 de incidencias), índices antes y después, y carga de datos por SQL | Fernando (la tabla de incidencias y sus índices son suyos) |
+| Q6 | Experimento 4 · Volumen de datos (1.000 a 1.000.000 de incidencias), índices antes y después, y carga de datos por SQL | José (carga de datos por SQL y mediciones) y Fernando (índices: la tabla de incidencias es suya) |
 | Q7 | Pruebas de resiliencia: fallo inyectado en cada servicio y en cada fuente externa (con los servicios nuevos) | Cada dueño de servicio (José, Juanjo, Fernando) |
 | Q8 | Informe final: tablas, gráficas, variabilidad, `dropped_iterations` y conclusiones | Nacho monta la plantilla; cada uno escribe su experimento |
 
@@ -70,7 +70,7 @@ Los RF que quedaron fuera, las mejoras que salieron al probar la aplicación y l
 | V1-13 | Rechazo por duplicado enlazado con el candidato (D-L18) | Deuda | Fernando, dentro de F3 | Alta (F3) |
 | V1-14 | Adjuntos: huérfanos (D-14), cuotas (D-15), vídeos MOV (D-16) y quitar el EXIF (D-17) | Deuda | Fernando, dentro de F2 | Media |
 | V1-15 | Contexto de las incidencias anteriores al servicio (D-UC5) y fechas de observación (D-UC4) | Deuda | Juanjo, dentro de F4 | Media |
-| V1-16 | Datos históricos en la demo: fechas repartidas a lo largo de un año (D-I3) | Deuda | Fernando, con la carga por SQL del experimento 4 | Media |
+| V1-16 | Datos históricos en la demo: fechas repartidas a lo largo de un año (D-I3) | Deuda | José, con la carga por SQL del experimento 4 (Fernando revisa, porque D-I3 es de `incidents`) | Media |
 | V1-17 | `incidentIdsAssignedTo` sin paginar (D-L8) | Deuda y R1 | José | Media |
 | V1-18 | Tests del frontend que se cuelgan en "Cargando" (issue #157) | Bug | Nacho (base del frontend) | Baja |
 
@@ -81,15 +81,13 @@ Los RF que siguen fuera de alcance (informes exportables, asistencia inteligente
 | Persona | Design Docs | Funcionalidades | Calidad | Pendientes de la v1 |
 |---|---|---|---|---|
 | **Nacho** | DD-001 (coordina) y DD-007 | R3 y R4: observabilidad y resiliencia común; rol `AUDITOR` y autenticación entre servicios en `identity`; despliegue final en AWS | Q1, Q2, Q3 y Q8 | V1-04 (parte de `identity`), V1-10 y V1-18; revisión de R1 |
-| **José** | DD-003 | F5: servicio de auditoría, panel de análisis y rol de auditor | Q7 en su servicio; apoyo en Q8 | V1-04 (parte de `lifecycle`), V1-06 (datos), V1-09, V1-11, V1-12 y V1-17 |
+| **José** | DD-003 | F5: servicio de auditoría, panel de análisis y rol de auditor | Q6 (carga de datos por SQL y mediciones), Q7 en su servicio y apoyo en Q8 | V1-04 (parte de `lifecycle`), V1-06 (datos), V1-09, V1-11, V1-12, V1-16 y V1-17 |
 | **Juanjo** | DD-002 | F4: servicio de datos externos y AEMET; endpoint del mapa (issue #180) | Q4 (issues #182 y #184) y Q7 en su servicio | V1-01 (endpoint), V1-06 (detalle) y V1-15 |
-| **Fernando** | DD-004 y DD-005 | F3: incidencias normalizadas; F2: imágenes en un servicio externo; R2: UUID | Q6 y Q7 en las imágenes | V1-05, V1-08, V1-13, V1-14 y V1-16 |
+| **Fernando** | DD-004 y DD-005 | F3: incidencias normalizadas; F2: imágenes en un servicio externo; R2: UUID | Q6 (índices) y Q7 en las imágenes | V1-05, V1-08, V1-13 y V1-14 |
 | **Javi** | DD-006 | F1: panel de operación con mapa, indicadores y filtros | Q5 | V1-01 (pantalla), V1-02, V1-03 y V1-07 |
 
 **Sobre el equilibrio:**
-- **Juanjo y Fernando** son los más cargados. Juanjo tiene un servicio nuevo más el mapa y el experimento 2; Fernando, dos DD más el experimento 4. Si alguno no llega, lo primero que pasa a otra persona es:
-  - el experimento 2, de Juanjo a Javi (los dos experimentos de carga quedarían juntos);
-  - la carga de datos por SQL, de Fernando a Nacho.
+- **Juanjo y Fernando** son los más cargados. Juanjo tiene un servicio nuevo más el mapa y el experimento 2; Fernando, dos DD más los índices del experimento 4. Para aliviar a Fernando, la carga de datos por SQL y las mediciones del experimento 4 pasan a José (las tablas de historial son de `lifecycle`). Si Juanjo no llega, lo primero que pasa a otra persona es el experimento 2, a Javi (los dos experimentos de carga quedarían juntos).
 - **Nacho** tiene mucha coordinación (DD-001, informe y requisitos transversales). Por eso no lleva ninguna funcionalidad de producto grande.
 
 ## 3. Dependencias
@@ -99,7 +97,7 @@ Los RF que siguen fuera de alcance (informes exportables, asistencia inteligente
 | D1 | Todos: cómo se comunican los servicios, el UUID y la autenticación entre servicios | DD-001 (Nacho) | Es lo primero que se decide. Mientras tanto, cada DD avanza en sus secciones 2 a 6 |
 | D2 | DD-003 y DD-002: los eventos que publica el monolito, con el UUID | Fernando (incidencias), José (estados) y DD-001 | Se escribe el contrato del evento en el DD-001 antes de implementar |
 | D3 | Q4 a Q7: el kit de k6 y las métricas | Nacho | Es la primera entrega de Nacho. Mientras tanto, cada uno prepara sus datos y sus endpoints |
-| D4 | Q3 a Q5: la base de datos precargada para las mediciones finales | Fernando (carga por SQL) | Primero los tamaños pequeños. Para ensayar sirve el script de demo actual |
+| D4 | Q3 a Q5: la base de datos precargada para las mediciones finales | José (carga por SQL) | Primero los tamaños pequeños. Para ensayar sirve el script de demo actual |
 | D5 | F1: los datos de incidencias normalizadas para los indicadores | Fernando (DD-004) | El panel empieza con el modelo actual y se adapta cuando el DD-004 esté aceptado |
 | D6 | F5: el rol `AUDITOR` en el token | Nacho | Se hace al principio: es un cambio pequeño en `identity` |
 | D7 | Mediciones finales: la aplicación congelada en una etiqueta | Todos | Los cambios del backend entran antes de congelar. Después solo cambios de aspecto |
@@ -122,9 +120,9 @@ El trabajo se hace en este orden de prioridad. Una etapa puede empezar antes de 
 | Persona | Etapa 1 | Etapa 2 | Etapa 3 |
 |---|---|---|---|
 | Nacho | DD-001 y DD-007 | V1-04 (`identity`), V1-10 y V1-18 | Observabilidad, SLO, kit de k6, experimento 1 e informe |
-| José | DD-003 | V1-04 (`lifecycle`), V1-06 (datos), V1-09 y V1-17 | Ayuda con el informe |
+| José | DD-003 | V1-04 (`lifecycle`), V1-06 (datos), V1-09 y V1-17 | Experimento 4: carga de datos por SQL (V1-16) y mediciones; ayuda con el informe |
 | Juanjo | DD-002 | V1-01 (endpoint del mapa, issue #180) y V1-06 (detalle) | Experimento 2 |
-| Fernando | DD-004 y DD-005 | V1-05 y V1-08 | Experimento 4 y carga de datos por SQL (V1-16) |
+| Fernando | DD-004 y DD-005 | V1-05 y V1-08 | Experimento 4: índices |
 | Javi | DD-006 | V1-01 (pantalla del mapa) y V1-07 | Experimento 3 |
 
 ### Calendario
