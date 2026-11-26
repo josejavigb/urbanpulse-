@@ -9,7 +9,7 @@
 | Revisores | José y Juanjo; validación del profesor |
 | Enlaces | Issue #N · PR #N · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
 
-> Cómo leerlo: **[Hecho]** es algo comprobado en el código, en el enunciado o en el temario; **[Propuesta]** es lo que proponemos. **Todos los SLO de este documento son propuestas:** se toman como punto de partida y la línea base del experimento 1 los confirma o los corrige (sección 11, H-1). Ninguno se presenta como medido.
+> Cómo leerlo: **[Hecho]** es algo comprobado en el código, en el enunciado o en el temario; **[Propuesta]** es lo que proponemos. **Todos los SLI, SLO y umbrales de alerta de este documento son propuestas.** Este DD se entrega antes de ejecutar ninguna prueba de carga, así que ningún valor está medido. Se toman como punto de partida y la línea base del experimento 1 los confirma o los corrige (sección 11, H-1).
 
 ## 1. Resumen ejecutivo
 
@@ -20,7 +20,7 @@ Proponemos:
 - **logs en JSON** con el formato estructurado que ya trae Spring Boot;
 - **Prometheus y Grafana** en un perfil de Docker Compose aparte, con los paneles guardados en el repositorio;
 - que **k6 envíe sus métricas al mismo Prometheus**, para ver en el mismo panel lo que ve el cliente y lo que pasa dentro;
-- unos **SLI y SLO por tipo de operación**, que se confirman con la línea base.
+- unos **SLI y SLO por tipo de operación**, que son una propuesta hasta que la línea base los confirme.
 
 La razón principal: casi todo viene con Spring Boot y no hay que tocar el código de los módulos. El riesgo principal es medir en portátiles, donde la propia máquina mete ruido. Por eso se repite cada prueba tres veces y se fija el entorno.
 
@@ -162,6 +162,8 @@ flowchart LR
 
 ### 7.2. Interfaces y contratos: SLI, SLO y alertas
 
+> **Importante: todo lo de esta sección es una propuesta.** Este DD se entrega antes de ejecutar ninguna prueba, así que ningún SLI, SLO ni umbral de alerta está medido todavía. Qué se mide (SLI), qué objetivo se fija (SLO) y cuándo salta una alerta se confirmarán o corregirán con la línea base del experimento 1. Si un valor cambia, se registra en la sección 12 con el motivo y la medición que lo justifica, y el kit de k6 usa el valor corregido.
+
 **Operaciones que se miden** (los nombres son la etiqueta `operation` de k6)
 
 | Tipo | Operación | Ruta |
@@ -287,7 +289,7 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 | Logs JSON con el formato de Spring Boot; `show-sql` solo en `dev` | Logs filtrables sin librerías | Menos legibles en crudo | En el mismo ADR |
 | Prometheus y Grafana en perfiles de Compose, con la configuración versionada | Entorno reproducible, sin estorbar al arranque normal | Dos contenedores más al medir | En el mismo ADR |
 | k6 en contenedor con versión fija, con resumen JSON y *remote write* | Resultados comparables y evolución en el tiempo | k6 compite por CPU si va en la misma máquina | En el mismo ADR |
-| SLO por tipo de operación, confirmados por la línea base | Criterio de aprobado para los experimentos | Puede que haya que corregirlos | No: se documentan aquí y en el informe |
+| SLI y SLO por tipo de operación, propuestos hasta que la línea base los confirme | Criterio de aprobado para los experimentos | Puede que haya que corregirlos | No: se documentan aquí y en el informe |
 | Sin trazas distribuidas ni Loki en esta iteración | Menos piezas | Seguir una petición entre servicios es por `X-Request-ID` y `jq` | No (se reconsidera con un ADR si hace falta) |
 
 ## 9. Plan de implementación y migración
@@ -350,6 +352,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 - **Comentarios de revisión:** pendientes (José y Juanjo, en la PR).
 - **Resolución:** pendiente.
 - **Decisiones registradas:** ninguna todavía. ADR previsto en la sección 8.
+- **SLI y SLO tras la línea base:** pendiente del experimento 1. Aquí se anotará, por cada valor, si se confirma o se corrige y por qué.
 - **Diferencias observadas tras implementar:** —
 
 ## Checklist de aprobación
