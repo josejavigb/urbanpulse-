@@ -4,10 +4,10 @@
 |---|---|
 | Estado | Borrador |
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
-| Fecha / última revisión | 2026-11-18 / 2026-11-19 |
+| Fecha / última revisión | 2026-11-18 / 2026-11-26 |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
 | Revisores | Todo el equipo; validación del profesor el martes 24 |
-| Enlaces | Issue #N · PR #N · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
+| Enlaces | Issue #188 · PR #189 · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
 
 > Cómo leerlo: **[Hecho]** es algo comprobado en el código o en el enunciado; **[Propuesta]** es lo que proponemos y se puede discutir; las preguntas abiertas están en la sección 11. Los umbrales numéricos son propuestas hasta que se midan (DD-007).
 
@@ -212,6 +212,7 @@ sequenceDiagram
   - fechas `Instant` en UTC.
 - Cada servicio publica su OpenAPI y tiene su propia prueba de contrato, como `OpenApiContractTest`.
 - **Las rutas internas,** las que solo llama otro servicio, van bajo `/internal/v1/...`. No se publican hacia fuera (ver 7.5).
+- **Reintentos seguros desde el frontend:** si una operación del usuario se puede repetir sin querer (subir una imagen, unir dos incidencias), lleva la cabecera `Idempotency-Key` con un UUID que genera el cliente, y el servidor devuelve la misma respuesta si la recibe dos veces. Es una convención común, no de cada DD; se añadirá al ADR-0008.
 - **La cabecera `X-Request-ID` se propaga** en cada llamada entre servicios, para seguir una petición en los logs de todos (DD-007).
 - **Entre servicios, la incidencia se identifica solo por su UUID.** El `Long` no sale nunca del monolito.
 
@@ -222,27 +223,28 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 ```json
 {
   "eventId": "6f1c…",
-  "type": "INCIDENT_STATUS_CHANGED",
+  "type": "INCIDENT_VALIDATED",
   "version": 1,
   "occurredAt": "2026-11-18T10:15:30Z",
   "incidentUuid": "0b8e…",
-  "actor": { "id": 42, "role": "OPERATOR" },
+  "actor": { "id": 42, "role": "OPERATOR", "name": "Laura Gómez" },
   "data": { "fromStatus": "REPORTED", "toStatus": "VALIDATED", "reason": "…" }
 }
 ```
 
 - `eventId`: lo genera el monolito al crear el evento. Es la clave de idempotencia: el receptor que ya lo tiene responde éxito sin volver a guardarlo.
-- `type` y `version`: el receptor ignora los tipos que no conoce. Un cambio incompatible sube la `version`.
-- `actor`: es nulo para las acciones del sistema, como el cierre automático (spec `lifecycle/006`).
+- `type`: el código de la acción, el mismo que ya usa `AuditableAction` (`INCIDENT_VALIDATED`, `INCIDENT_ASSIGNED`, `INCIDENT_PRIORITY_CHANGED`…). Así la auditoría no necesita traducir códigos. El receptor ignora los tipos que no conoce.
+- `version`: un cambio incompatible en `data` sube la `version`.
+- `actor`: es nulo para las acciones del sistema, como el cierre automático (spec `lifecycle/006`). `actor.name` es opcional: lo rellena el monolito cuando el receptor lo necesita, porque ningún servicio puede consultar los usuarios de `identity`. Cuándo se envía (por ejemplo, solo para el personal) lo decide el DD-003.
 - `incidentUuid`: es nulo si la acción no es sobre una incidencia (por ejemplo, crear una categoría).
-- El contenido de `data` lo define el DD de cada servicio. Qué tipos de evento recibe la auditoría y si incluye el nombre del actor se decide en el DD-003.
+- El contenido de `data` lo define el DD de cada servicio. Qué tipos de evento recibe la auditoría se decide en el DD-003.
 
 **Contratos previstos** (el detalle, en cada DD)
 
 | Servicio | Ruta | Quién la llama | Dónde se concreta |
 |---|---|---|---|
 | Auditoría | `POST /internal/v1/audit-events` (idempotente por `eventId`) | Monolito, desde el registro de eventos | DD-003 |
-| Auditoría | `GET /api/v1/audit-events?incidentUuid=…` y las del panel (paginadas) | Frontend, roles `AUDITOR` y `ADMIN` | DD-003 |
+| Auditoría | `GET /audit/api/v1/audit-events?incidentUuid=…` y las del panel (paginadas). Dentro del servicio son `/api/v1/...`; el prefijo `/audit` lo pone el *proxy* (6.4) | Frontend, roles `AUDITOR` y `ADMIN` | DD-003 |
 | Datos externos | Contexto de un punto en un instante: ubicación, UUID de la incidencia e instante, y devuelve barrio, distrito, activos cercanos y tiempo | Monolito, desde el registro de eventos | DD-002 |
 | Datos externos | Consultas de catálogo, si el panel las necesita (paginadas) | Frontend | DD-002 y DD-006 |
 
@@ -303,6 +305,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 - **Reintentos:**
   - Dentro de una llamada: como máximo 3, con espera creciente, solo en operaciones idempotentes y solo ante errores de red o respuestas 5xx o 429. Nunca ante 4xx.
   - Además, el **reenvío periódico** de las publicaciones incompletas del registro de eventos, por ejemplo cada minuto, para las que llevan más de un minuto sin completarse. Hoy solo se reenvían al arrancar.
+  - **Si el receptor responde 4xx** (el evento es inválido, y repetirlo no lo va a arreglar), el listener **da la publicación por completada** y escribe el evento entero en el log con nivel `ERROR` y su `eventId`, para revisarlo a mano. Así el reenvío periódico no lo reintenta sin fin. El DD-007 define la alerta.
 - **Idempotencia:** todo receptor descarta duplicados por `eventId`. La auditoría ya lo hace con `event_id` único. El contexto se guarda una vez por UUID de incidencia.
 - **Corte de circuito (*circuit breaker*):** solo hace falta donde hay llamadas en la petición del usuario: hoy, solo el servicio de imágenes (DD-005). Si el DD-005 lo necesita, se propone Resilience4j con su ADR. Para los reintentos simples, Spring Framework 7 ya trae `@Retryable`, sin librerías nuevas; queda por comprobar en la implementación.
 - **Orden:** no se garantiza. Cada evento lleva su `occurredAt`, y el panel de auditoría ordena por ese instante, no por el de llegada.
@@ -378,7 +381,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 2. **UUID de la incidencia (Fernando).** Migración, campo `uuid` en la API y en los eventos que salen. **Va primero entre los servicios**, porque los dos lo usan.
 3. **Servicio de auditoría (José), en paralelo con el anterior:**
    1. El servicio recibe los eventos (`POST /internal/v1/audit-events`) y el monolito se los envía, **sin dejar todavía de guardarlos en local**. Se comparan los dos durante unos días de pruebas.
-   2. El panel y `GET /api/v1/audit-logs` pasan a leer del servicio.
+   2. El panel lee del servicio (`/audit/api/v1/audit-events`) y se retira `GET /api/v1/audit-logs` del monolito.
    3. Se retira la tabla local con una migración nueva, nunca editando la antigua.
 4. **Servicio de datos externos (Juanjo), con el mismo esquema:**
    1. El servicio importa catálogos y meteorología.
