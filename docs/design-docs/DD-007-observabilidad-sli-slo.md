@@ -7,7 +7,7 @@
 | Fecha / última revisión | 2026-11-26 |
 | Iteración | Segunda iteración: poder medir los atributos de calidad de la aplicación y fijar los objetivos que se comprueban en la práctica de k6 |
 | Revisores | José y Juanjo; validación del profesor |
-| Enlaces | Issue #N · PR #N · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
+| Enlaces | Issue #217 · PR #220 · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
 
 > Cómo leerlo: **[Hecho]** es algo comprobado en el código, en el enunciado o en el temario; **[Propuesta]** es lo que proponemos. **Todos los SLI, SLO y umbrales de alerta de este documento son propuestas.** Este DD se entrega antes de ejecutar ninguna prueba de carga, así que ningún valor está medido. Se toman como punto de partida y la línea base del experimento 1 los confirma o los corrige (sección 11, H-1).
 
