@@ -30,7 +30,7 @@ La razón principal: **ninguna petición de un usuario depende de que otro servi
   - `AuditLogListener` la guarda en `audit_logs`, que solo admite inserciones (un trigger rechaza `UPDATE` y `DELETE`) y no duplica gracias a `event_id` único.
   - Solo el `ADMIN` la consulta, en `GET /api/v1/audit-logs`, paginado por cursor.
 - **El contexto urbano vive en `urbancontext`:**
-  - `UrbanCatalogImporter` descarga con `@Scheduled` tres fuentes GeoJSON del Ayuntamiento (barrios, distritos y paradas de la EMT) a `urban_areas` y `urban_assets`.
+  - `UrbanCatalogImporter` descarga con `@Scheduled` tres fuentes del Ayuntamiento: barrios y distritos en GeoJSON, y las paradas de la EMT, que vienen en un JSON de líneas con sus paradas a `urban_areas` y `urban_assets`.
   - Al recibir `IncidentCreated`, calcula el contexto de la incidencia y lo guarda en `urban_contexts`.
   - `search` lo usa para filtrar por distrito (ADR-0015).
   - Ya existe `ExternalObservation`, con `expiresAt` y una calidad `AVAILABLE`/`DEGRADED`/`UNAVAILABLE`, pero no hay código de meteorología.
@@ -233,7 +233,7 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 ```
 
 - `eventId`: lo genera el monolito al crear el evento. Es la clave de idempotencia: el receptor que ya lo tiene responde éxito sin volver a guardarlo.
-- `type`: el código de la acción, el mismo que ya usa `AuditableAction` (`INCIDENT_VALIDATED`, `INCIDENT_ASSIGNED`, `INCIDENT_PRIORITY_CHANGED`…). Así la auditoría no necesita traducir códigos. El receptor ignora los tipos que no conoce.
+- `type`: el código de la acción, el mismo que ya usa `AuditableAction` (`INCIDENT_VALIDATED`, `INCIDENT_ASSIGNED`, `INCIDENT_PRIORITY_CHANGED`…). Así la auditoría no necesita traducir códigos. Los eventos que no son de auditoría (por ejemplo, pedir el contexto de una incidencia nueva) usan un código nuevo con el mismo formato, como `INCIDENT_CREATED`. El receptor ignora los tipos que no conoce.
 - `version`: un cambio incompatible en `data` sube la `version`.
 - `actor`: es nulo para las acciones del sistema, como el cierre automático (spec `lifecycle/006`). `actor.name` es opcional: lo rellena el monolito cuando el receptor lo necesita, porque ningún servicio puede consultar los usuarios de `identity`. Cuándo se envía (por ejemplo, solo para el personal) lo decide el DD-003.
 - `incidentUuid`: es nulo si la acción no es sobre una incidencia (por ejemplo, crear una categoría).
@@ -270,7 +270,7 @@ Cada servicio es un proceso aparte, en su propio contenedor, y solo se comunica 
 | Dato | Dueño hoy | Dueño propuesto | Qué queda en el monolito |
 |---|---|---|---|
 | Registros de auditoría (`audit_logs`) | `identity` | Servicio de auditoría | Nada, cuando termine la transición (sección 9) |
-| Catálogos urbanos (`urban_areas`, `urban_assets`, `urban_source_states`) y observaciones externas | `urbancontext` | Servicio de datos externos | Nada |
+| Catálogos urbanos (`urban_areas`, `urban_assets`, `urban_source_states`) y observaciones externas | `urbancontext` | Servicio de datos externos | Nada, salvo la copia local de la lista de distritos si el DD-002 la decide (su Q-2) |
 | Contexto de cada incidencia (`urban_contexts`) | `urbancontext` | Lo calcula el servicio; **el monolito guarda una foto** al crear la incidencia | La foto, para el detalle y el filtro por distrito (ADR-0015) |
 | La incidencia y su `uuid` | `incidents` | `incidents` | Todo |
 
@@ -305,8 +305,8 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 - **Reintentos:**
   - Dentro de una llamada: como máximo 3, con espera creciente, solo en operaciones idempotentes y solo ante errores de red o respuestas 5xx o 429. Nunca ante 4xx.
   - Además, el **reenvío periódico** de las publicaciones incompletas del registro de eventos, por ejemplo cada minuto, para las que llevan más de un minuto sin completarse. Hoy solo se reenvían al arrancar.
-  - **Si el receptor responde 4xx** (el evento es inválido, y repetirlo no lo va a arreglar), el listener **da la publicación por completada** y escribe el evento entero en el log con nivel `ERROR` y su `eventId`, para revisarlo a mano. Así el reenvío periódico no lo reintenta sin fin. El DD-007 define la alerta.
-- **Idempotencia:** todo receptor descarta duplicados por `eventId`. La auditoría ya lo hace con `event_id` único. El contexto se guarda una vez por UUID de incidencia.
+  - **Si el receptor responde 4xx** (el evento es inválido, y repetirlo no lo va a arreglar), el listener **da la publicación por completada** y guarda el evento en una tabla de eventos fallidos del propio monolito, para revisarlo a mano. En el log solo escribe, con nivel `ERROR`, el `eventId`, el `type` y el error: nada de coordenadas ni datos de personas. Así el reenvío periódico no lo reintenta sin fin. El DD-007 define la alerta.
+- **Idempotencia:** todo receptor descarta duplicados por `eventId`. La auditoría ya lo hace con `event_id` único. El servicio de datos externos descarta duplicados por `eventId` (el detalle, en el DD-002), y el monolito guarda una sola foto del contexto por incidencia.
 - **Corte de circuito (*circuit breaker*):** solo hace falta donde hay llamadas en la petición del usuario: hoy, solo el servicio de imágenes (DD-005). Si el DD-005 lo necesita, se propone Resilience4j con su ADR. Para los reintentos simples, Spring Framework 7 ya trae `@Retryable`, sin librerías nuevas; queda por comprobar en la implementación.
 - **Orden:** no se garantiza. Cada evento lleva su `occurredAt`, y el panel de auditoría ordena por ese instante, no por el de llegada.
 - **Salud:** cada servicio expone `/actuator/health`. Docker Compose lo usa para `depends_on: condition: service_healthy`. El detalle, en el DD-007.
@@ -323,7 +323,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 - **Rol `AUDITOR`:** nuevo en `identity.Role`. Con `ADMIN`, es el único que lee la auditoría; `ADMIN` no hereda los demás roles (spec `identity/005`). El detalle, en el DD-003.
 - **Secretos:** la clave privada del JWT, las claves de servicio, la clave de la API de la AEMET y las contraseñas de cada base de datos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Datos personales:**
-  - El servicio de datos externos no guarda datos personales: solo datos públicos y la ubicación de la incidencia que se le pide.
+  - El servicio de datos externos guarda sobre todo datos públicos. Pero el UUID, la ubicación y la fecha de una incidencia se pueden vincular a la persona que la creó, así que se tratan como datos personales: se guardan lo justo y no se escriben en los logs. El DD-002 fija la retención.
   - La auditoría guarda ids de usuario y acciones, solo para `AUDITOR` y `ADMIN`. Su retención se decide en el DD-003.
 
 ### 7.6. Operación y despliegue
@@ -333,7 +333,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 - El monolito sigue en la raíz.
 - Cada servicio nuevo es un proyecto Spring Boot independiente (Java 17, Spring Boot 4, su `pom.xml`, su `mvnw` y su `Dockerfile`) en `services/audit/` y `services/external-data/`.
 - Mismo lenguaje y mismas convenciones que el monolito: el equipo ya las conoce.
-- Las pocas piezas comunes (manejador de ProblemDetail, cursor y verificación del JWT) se copian en cada servicio en vez de crear una librería compartida. Son pocas clases, y una librería obligaría a versionarla y publicarla.
+- Las pocas piezas comunes (manejador de ProblemDetail, cursor y verificación del JWT) se copian en cada servicio en vez de crear una librería compartida. Son pocas clases, y una librería obligaría a versionarla y publicarla. La excepción que estudia el DD-002 (su Q-3) es la geometría de ADR-0006, que no se debe reimplementar.
 - El CI ejecuta los tests de cada servicio solo si cambian sus ficheros.
 
 **Docker Compose propuesto**
