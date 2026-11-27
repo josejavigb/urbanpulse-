@@ -6,7 +6,7 @@
 | Autoría | Nacho |
 | Fecha / última revisión | 2026-11-26 / 2026-11-27 (segunda ronda) |
 | Iteración | Segunda iteración: poder medir los atributos de calidad de la aplicación y fijar los objetivos que se comprueban en la práctica de k6 |
-| Revisores | José y Juanjo; validación del profesor |
+| Revisores | José y Juanjo |
 | Enlaces | Issue #217 · PR #220 · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
 
 > Cómo leerlo: **[Hecho]** es algo comprobado en el código, en el enunciado o en el temario; **[Propuesta]** es lo que proponemos. **Todos los SLI, SLO y umbrales de alerta de este documento son propuestas.** Este DD se entrega antes de ejecutar ninguna prueba de carga, así que ningún valor está medido. Se toman como punto de partida y la línea base del experimento 1 los confirma o los corrige (sección 11, H-1).
@@ -389,10 +389,10 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 | R-1 | Riesgo | Medir en portátiles, con k6 y la aplicación en la misma máquina | Resultados con ruido y poco comparables entre personas | Una sola máquina de referencia para el informe; CPU limitada por contenedor; tres repeticiones con rango |
 | R-2 | Riesgo | Los experimentos dependen de la carga por SQL y del kit | Retraso en cadena de la etapa 3 | El kit va primero, con la prueba de humo. Para ensayar, el generador de la demo |
 | R-3 | Riesgo | Demasiadas series en Prometheus si se etiqueta mal | Prometheus lento o sin memoria | Solo rutas como plantilla y sin ids en las etiquetas (7.3) |
-| Q-1 | Pregunta (profesor) | ¿Basta con logs JSON consultables con `jq`, o espera verlos en Grafana (Loki)? | Si los quiere en Grafana, dos contenedores más (Loki y su agente) | Nacho |
-| Q-2 | Pregunta (profesor) | ¿Le parecen razonables los SLO propuestos como punto de partida, y el 99,5 % de disponibilidad? | Cambian los umbrales de los experimentos | Nacho |
-| Q-4 | Pregunta (profesor) | El experimento 4 de la práctica dice "lectura y escritura" en la tabla y "volumen de datos" en su desarrollo. ¿Cuál quiere? | Cambia el experimento 4 | Pendiente de su respuesta (pregunta 3 del reparto de los DD) |
-| Q-5 | Pregunta (profesor) | ¿Le basta con el tiempo de espera de una conexión del pool y el diagnóstico de `pg_stat_statements` para la base de datos? Un percentil de las consultas, como el de su ejemplo, necesitaría medir cada consulta desde la aplicación con una librería nueva (un *proxy* del datasource), con su ADR | Si lo quiere, una librería más y su coste en la latencia | Nacho |
+| Q-1 | Pregunta (equipo) | ¿Bastan logs JSON consultables con `jq`, o necesitamos verlos en Grafana (Loki)? | Si se quieren en Grafana, dos contenedores más (Loki y su agente) | Nacho |
+| Q-2 | Pregunta (equipo) | ¿Son razonables los SLO propuestos como punto de partida y el 99,5 % de disponibilidad? | Cambian los umbrales de los experimentos | Nacho |
+| Q-4 | Pregunta (equipo) | El experimento 4 de la práctica dice "lectura y escritura" en la tabla y "volumen de datos" en su desarrollo. ¿Qué alcance acordamos para el experimento? | Cambia el experimento 4 | Decisión del equipo (pregunta 3 del reparto de los DD) |
+| Q-5 | Pregunta (equipo) | ¿Basta con el tiempo de espera de una conexión del pool y el diagnóstico de `pg_stat_statements` para la base de datos? Un percentil de las consultas necesitaría medir cada consulta desde la aplicación con una librería nueva (un *proxy* del datasource), con su ADR | Si se adopta, una librería más y su coste en la latencia | Nacho |
 
 ## 12. Revisión y resultado
 
@@ -405,7 +405,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
     - y cuatro aclaraciones: `setup()`, perfil de medición, UUID en los logs y `up`.
   - **José** aprobó con comentarios: la base de datos por el pool, la antigüedad del pendiente más antiguo, la métrica de eventos fallidos, una métrica de negocio y 10.000 incidencias como referencia.
 - **Problemas resueltos en la revisión:**
-  - **Base de datos:** el SLO pasa al tiempo de espera de una conexión del pool; `pg_stat_statements` queda como diagnóstico; el percentil de las consultas, como pregunta al profesor (Q-5).
+  - **Base de datos:** el SLO pasa al tiempo de espera de una conexión del pool; `pg_stat_statements` queda como diagnóstico; el percentil de las consultas, como cuestión pendiente del equipo (Q-5).
   - **Kit:** fases como escenarios distintos, submétricas por operación y fase, muestras en bruto, ventanas de 10 s, `meta.json`, restauración y espera al reposo antes de cada repetición (7.2).
   - **SLO:** los tres percentiles para cada tipo de operación, cómo se aplican en cada experimento, fallos funcionales aparte y `dropped_iterations` aparte (7.2).
   - **Logs:** sin UUID; `requestId` y `eventId`; perfil `dev,perf` para medir (6.2).
