@@ -77,7 +77,7 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 - N1. No se registran los inicios de sesión ni las consultas.
 - N2. No hay informes exportables (RF19 sigue fuera de la v1).
 - N3. No hay alertas sobre la actividad de las incidencias (por ejemplo, "muchas reaperturas hoy"). Las alertas técnicas del servicio son las del DD-007.
-- N4. En esta iteración no se borra nada por antigüedad: los plazos de conservación del registro y de los textos libres dependen de la normativa (Q-2, sección 7.3).
+- N4. En esta iteración no se borra nada por antigüedad: los plazos de conservación de los textos libres y del registro dependen de la normativa (Q-2 y Q-4, sección 7.3).
 - N5. Cómo se comunican los servicios y cómo se identifican los usuarios no se decide aquí: lo fija el DD-001.
 
 **Escenario de uso**
@@ -103,7 +103,7 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 | RQ-3 | Calidad (integridad) | Nadie modifica ni borra un registro | La base de datos rechaza modificaciones y borrados en el registro, como hoy, y la API no permite escribir desde fuera | Alta |
 | RQ-4 | Calidad (escalabilidad) | Toda lectura de muchos datos va paginada | Los listados del servicio van paginados y las estadísticas aceptan como mucho un año (propuesta pendiente de acordar). Revisión del contrato OpenAPI | Alta |
 | RQ-5 | Calidad (rendimiento) | El panel responde rápido aunque haya muchos registros | Propuesta pendiente de acordar en el DD-007: que el 95 % de las peticiones del panel tarde 500 ms o menos con 100.000 incidencias | Media |
-| RQ-6 | Privacidad | Los mínimos datos personales en la base de datos de auditoría, y los que se pueden borrar, separados del registro | Del ciudadano solo se guarda el id; del personal, el id, el rol y el nombre, que son lo necesario para saber quién hizo cada cambio y se conservan durante el plazo que fije la normativa (Q-2). Los textos libres van en una tabla aparte que se puede borrar sin tocar el registro. Revisión del esquema | Alta |
+| RQ-6 | Privacidad | Los mínimos datos personales en la base de datos de auditoría, y los que se pueden borrar, separados del registro | Del ciudadano solo se guarda el id; del personal, el id, el rol y el nombre, que son lo necesario para saber quién hizo cada cambio y se conservan durante el plazo que fije la normativa (Q-4). Los textos libres van en una tabla aparte que se puede borrar sin tocar el registro. Revisión del esquema | Alta |
 | RQ-7 | Calidad (fiabilidad) | Con el servicio en pie, la auditoría no se queda atrás | Propuesta, con el SLO del DD-007: un evento llega al servicio en menos de 1 minuto. Se mide con la antigüedad del evento pendiente más viejo, y hay alertas de eventos pendientes y fallidos | Media |
 | RC-1 | Restricción | Lo que fija el DD-001: envío por HTTP desde el registro de eventos, formato común de los eventos, UUID, tokens firmados con RS256 y sin Spring Security | Revisión cruzada con el DD-001 | Alta |
 | RC-2 | Restricción | La solución más sencilla que cumpla y entrega a mediados de diciembre | Ninguna tecnología nueva fuera de las del DD-001, y cada una con su ADR | Alta |
@@ -226,7 +226,7 @@ flowchart LR
 | Asignar, empezar y resolver | `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED` | `lifecycle` (ya existe) |
 | Cerrar (también el cierre automático) y reabrir | `INCIDENT_CLOSED`, `INCIDENT_REOPENED` | `lifecycle` (ya existe) |
 | Cambiar la prioridad | `INCIDENT_PRIORITY_CHANGED` | `lifecycle` (ya existe) |
-| Unir y separar reportes | Los decide el DD-004, con los dos UUID | `incidents` (nuevo) |
+| Unir y separar reportes | `INCIDENT_MERGED` e `INCIDENT_SPLIT` (DD-004). La auditoría necesita que cada uno lleve los dos UUID (`incidentUuid` y `data.absorbedUuid` o `data.newUuid`), el actor y el motivo | `incidents` (nuevo) |
 | Confirmar o rechazar un candidato a duplicado | `DUPLICATE_CANDIDATE_CONFIRMED`, `DUPLICATE_CANDIDATE_REJECTED`, con los UUID de las dos incidencias | `search` (nuevo) |
 | Catálogo y cuentas del personal | Los de hoy, y el alta de cuentas cuando exista | `identity` |
 | Elegir un activo urbano | `URBAN_CONTEXT_ASSET_SELECTED` | `urbancontext` (ya existe) |
@@ -267,6 +267,7 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 - Las dos tablas de contadores se actualizan sumando con cada evento. La de periodos no guarda nada ya calculado, porque la mediana y el p90 no se pueden ir sumando: se calculan al consultar. Para que esa consulta no recorra toda la tabla, tiene un índice por estado y fecha de salida, y el periodo está acotado a un año. Cada evento añade una sola fila, así que el índice apenas encarece las escrituras.
 - Solo cuentan los periodos que ya han terminado dentro del intervalo. Una incidencia que sigue en un estado todavía no tiene duración, y si se contara, la cifra cambiaría en cada consulta.
 - Las fechas se guardan en UTC. El día de los contadores se calcula en hora de Madrid al actualizarlos, así que los cambios de hora no descuadran nada.
+- Unir y separar (DD-004): el registro guarda los dos UUID de cada evento, así que la historia se encuentra buscando por cualquiera de ellos. Al unir, el periodo abierto de la incidencia absorbida termina en ese momento, marcado como terminado por unión: no cuenta como resuelta ni cerrada y no entra en la mediana ni en el p90, porque no es un tiempo real de trámite y, como las uniones suelen ser rápidas, acortaría la mediana sin que el trámite haya ido más rápido. Al separar, la incidencia nueva empieza un periodo en `REPORTED` en ese momento, porque desde ahí empieza su propio trámite. Unir y separar cuentan como acciones en la actividad por día y por persona.
 
 **Propiedad de los datos:** solo el servicio de auditoría lee y escribe su base de datos, con su propio Flyway, como dice el DD-001.
 
@@ -278,7 +279,7 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 
 **Textos libres**
 
-Algunas acciones llevan un texto que escribe una persona: el motivo de un rechazo, de una reapertura o de una petición de información. Lo puede escribir el personal o un ciudadano, y en los dos casos podría incluir datos personales, por ejemplo la dirección de un vecino. Para que el auditor tenga toda la información sin que esos datos se queden guardados para siempre:
+Algunas acciones llevan un texto que escribe una persona: el motivo de un rechazo, de una reapertura, de una petición de información o de unir y separar reportes. Lo puede escribir el personal o un ciudadano, y en los dos casos podría incluir datos personales, por ejemplo la dirección de un vecino. Para que el auditor tenga toda la información sin que esos datos se queden guardados para siempre:
 
 - El texto no va en el registro, sino en una tabla aparte, `audit_event_texts`, enlazada al evento por su identificador.
 - El registro guarda la huella del texto: el SHA-256 del texto con una sal aleatoria propia de cada evento. La sal se guarda junto al texto, en la tabla que se puede borrar. Sin la sal no se puede adivinar el texto probando frases, que con textos cortos sería fácil, y no hay ninguna clave secreta que guardar.
@@ -287,7 +288,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 - El texto también pasa por el monolito antes de llegar. Para que no se quede allí: los eventos ya entregados se borran del registro de eventos (opción de borrado al completar de Spring Modulith; hoy se conservan), y los de la tabla de eventos fallidos se borran al reenviarlos. Es configuración del canal del DD-001.
 - Esa tabla sí se puede borrar. Si una persona pide que se borren sus datos, se borra su texto y el registro sigue intacto; el panel muestra "texto eliminado". Cuando se fije el plazo de conservación (Q-2), los textos más antiguos se borrarán solos.
 
-**Privacidad y retención:** del ciudadano solo se guarda el id, y los textos libres van aparte y se pueden borrar. El registro guarda los ids y, del personal, el rol y el nombre, que son lo necesario para la auditoría. En esta iteración no se borra; el plazo real de conservación del registro y de los textos en producción depende de la normativa del ayuntamiento y queda abierto (Q-2).
+**Privacidad y retención:** del ciudadano solo se guarda el id, y los textos libres van aparte y se pueden borrar. El registro guarda los ids y, del personal, el rol y el nombre, que son lo necesario para la auditoría. En esta iteración no se borra; el plazo real de conservación en producción depende de la normativa del ayuntamiento y queda abierto: el de los textos en Q-2 y el del registro en Q-4.
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
@@ -311,7 +312,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 - **Nadie puede modificar ni borrar registros:** no hay ninguna ruta de escritura pública, y la base de datos rechaza las modificaciones y los borrados aunque se intenten desde SQL.
 - **Cuentas de auditor:** las crea el administrador, cuando exista el alta de cuentas del personal (issue #210).
 - **Secretos:** la clave de servicio y la contraseña de la base de datos, en variables de entorno.
-- **Protección de datos (RGPD):** el nombre del personal es un dato personal. Se guarda solo para la auditoría, solo lo ven el auditor y el administrador, y no sale en los logs. Del ciudadano solo se guarda el id. Los textos libres van aparte y se pueden borrar si alguien lo pide, y su huella lleva sal para que no se puedan adivinar: un SHA-256 sin sal de un texto corto seguiría siendo un dato seudónimo (sección 7.3). El plazo de conservación del registro y de los textos depende de la normativa del ayuntamiento y queda abierto (Q-2).
+- **Protección de datos (RGPD):** el nombre del personal es un dato personal. Se guarda solo para la auditoría, solo lo ven el auditor y el administrador, y no sale en los logs. Del ciudadano solo se guarda el id. Los textos libres van aparte y se pueden borrar si alguien lo pide, y su huella lleva sal para que no se puedan adivinar: un SHA-256 sin sal de un texto corto seguiría siendo un dato seudónimo (sección 7.3). El plazo de conservación de los textos (Q-2) y el del registro (Q-4) dependen de la normativa del ayuntamiento y quedan abiertos.
 
 ### 7.6. Operación y despliegue
 
@@ -367,9 +368,10 @@ Todos los pasos son de la etapa 4 del reparto. No se fijan fechas hasta que se c
 | Reconstrucción | Vaciar las tablas resumen y reconstruirlas a partir del registro | Testcontainers | Mismos resultados que antes | Prueba de integración |
 | RF02 | Consultar con cada rol | Pruebas web | Auditor y administrador, 200; el resto, 403; sin token, 401 | Pruebas web |
 | RQ-3 | Intentar modificar o borrar un registro desde SQL | Testcontainers | La base de datos lo rechaza | Prueba de integración |
-| RQ-6 | Borrar el texto libre de un evento | Testcontainers | El registro sigue intacto, el panel muestra "texto eliminado" y la huella deja comprobar que los textos que quedan no se han cambiado | Prueba de integración |
+| RQ-6 | Borrar el texto libre de un evento | Testcontainers | El registro sigue intacto, la transición y los resúmenes se siguen consultando igual que antes, el panel muestra "texto eliminado" y la huella deja comprobar que los textos que quedan no se han cambiado | Prueba de integración |
 | RQ-4 | Revisar el contrato | CI | Ningún listado sin paginar | Prueba de contrato |
 | RQ-5 | Carga sobre las rutas del panel con 10.000 y 100.000 incidencias, con los datos de la carga por SQL del experimento 4 | Máquina de medición (DD-007) | El umbral que se acuerde en el DD-007 | Informe de k6 y plan de ejecución de la consulta de percentiles (`EXPLAIN ANALYZE`) |
+| Unir y separar | Recibir `INCIDENT_MERGED` e `INCIDENT_SPLIT` de una incidencia con periodos abiertos | Testcontainers | La historia se encuentra por cualquiera de los dos UUID y el periodo cortado por la unión no entra en los percentiles | Prueba de integración |
 | Cambio de día | Guardar una acción a las 00:30 de Madrid | Testcontainers | Cuenta en ese día y no en el anterior, también con el cambio de hora | Prueba de integración |
 | Periodo máximo | Pedir estadísticas de más de un año | Pruebas web | `422` | Prueba web |
 
@@ -384,7 +386,8 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 | R-2 | Riesgo | Un evento mal formado se rechaza y no se reintenta | No se pierde, porque queda en la tabla de eventos fallidos del monolito, pero falta en la auditoría hasta que alguien lo corrige y lo reenvía | El monolito ya valida cada evento al crearlo; además, prueba de contrato, métrica de eventos fallidos y reenvío seguro, porque el servicio descarta los repetidos (José) |
 | R-3 | Riesgo | Plazo: el servicio depende de piezas de otros (RS256, rol de auditor, UUID) | Llegar a diciembre sin el servicio | Servicio mínimo primero y transición que permite seguir con `audit_logs` (José) |
 | R-5 | Riesgo | La mediana y el p90 del tiempo en cada estado se calculan en cada consulta y podrían ir lentos con muchos datos | El panel no cumple el RQ-5 | Se mide con la carga del experimento 4. Si no cumple, se guarda cada día cuántos periodos caen en cada tramo de duración (menos de 1 hora, de 1 a 24 horas, de 1 a 7 días…), y con esos tramos, que sí se pueden ir sumando, se sacan percentiles aproximados (José) |
-| Q-2 | Pregunta | ¿Cuánto tiempo hay que conservar el registro y los textos libres de la auditoría en producción? | Fija cuándo se borran los textos y hasta cuándo se guarda el registro | Se plantea en la validación |
+| Q-2 | Pregunta | ¿Cuánto tiempo hay que conservar los textos libres de la auditoría en producción? | Fija cuándo se borran solos | Se plantea en la validación |
+| Q-4 | Pregunta | ¿Cuánto tiempo hay que conservar el registro de eventos de la auditoría en producción? | Fija hasta cuándo se guarda el registro, con los ids y el nombre del personal | Se plantea en la validación |
 
 **Resueltas**
 
@@ -398,6 +401,8 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 - **Comentarios de revisión:** Nacho y Javi han aprobado el borrador, con sugerencias que no bloqueaban. Se han incorporado todas:
   - De Nacho: buscar solo por UUID, los estados como campos propios de `AuditableAction`, los periodos antiguos desde `status_changes`, el prefijo `/audit`, el periodo máximo de las estadísticas y la tabla de eventos fallidos.
   - De Nacho, en la segunda revisión: el `401` o `403` de la clave de servicio se reintenta y avisa en vez de ir a eventos fallidos, la huella con sal por evento, borrar del monolito los eventos ya entregados y aclarar en RQ-6 qué datos se conservan.
+  - De Fernando, después de integrarlo: separar el plazo de los textos (Q-2) del del registro (Q-4), y que la prueba de RQ-6 compruebe que la transición y los resúmenes siguen consultándose al borrar el texto.
+  - Lo que la auditoría necesita de los eventos de unir y separar del DD-004 revisado (los dos UUID, el actor y el motivo, que va como texto libre) y cómo afectan al registro y a las tablas resumen.
   - De Javi: qué enseña cada panel, las decisiones sobre duplicados, la mediana y el p90 en lugar de la media, los rechazos por duplicado aparte, los días en hora de Madrid y las gráficas sin librería.
 - **Resolución:** pendiente de la validación; estado Borrador.
 - **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben después de la validación.

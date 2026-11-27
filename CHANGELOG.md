@@ -34,6 +34,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Plantillas de issues: la de funcionalidad añade los apartados "Criterios de aceptación" y "Dependencias", para que todos los issues de funcionalidad se escriban igual, y la de funcionalidad y la de tarea técnica ponen un ejemplo en la primera casilla de criterios (issue #223).
 
 - Preparación de los experimentos 2 y 3 del Bloque 2 (spec `search/009`, issue #182): diseño de capacidad/pico, previsualización offline y validaciones de escenarios y payloads; sin mediciones finales ni kit común duplicado.
+- DD-003: plazos de conservación separados para los textos y el registro, prueba de que borrar un texto no afecta a las estadísticas, y lo que la auditoría necesita de los eventos de unir y separar del DD-004, con su efecto en el registro y el panel (issue #244).
 
 ## [0.1.0] - 2026-11-06
 
