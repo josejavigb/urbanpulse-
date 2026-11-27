@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Borrador |
 | Autoría | Nacho |
-| Fecha / última revisión | 2026-11-26 / 2026-11-27 |
+| Fecha / última revisión | 2026-11-26 / 2026-11-27 (segunda ronda) |
 | Iteración | Segunda iteración: poder medir los atributos de calidad de la aplicación y fijar los objetivos que se comprueban en la práctica de k6 |
 | Revisores | José y Juanjo; validación del profesor |
 | Enlaces | Issue #217 · PR #220 · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
@@ -194,7 +194,7 @@ En k6, `setup()` se ejecuta **una vez por prueba**, no por usuario virtual:
 |---|---|---|
 | `sli_http_latency_p50/p95/p99` por operación | Tiempo de respuesta que ve el cliente | k6 (`http_req_duration`, por la etiqueta `operation`) |
 | `sli_server_latency_p95` por ruta | Tiempo dentro del servidor, sin la red | Micrometer (`http.server.requests`, con histograma, por `uri`) |
-| `sli_error_rate` | Porcentaje de respuestas 5xx o sin respuesta (error de red o tiempo agotado) sobre el total | k6 (`http_req_failed`) y Micrometer (`status`) |
+| `sli_error_rate` | Porcentaje de respuestas 5xx o sin respuesta (error de red o tiempo agotado) sobre el total. Por defecto, `http_req_failed` de k6 cuenta también los 4xx; el kit lo evita declarando como esperadas las respuestas de 200 a 499 (`http.setResponseCallback(http.expectedStatuses({ min: 200, max: 499 }))`). Así esta tasa es solo de 5xx y de red, y las respuestas no esperadas de cada operación van a `sli_functional_failures` | k6 (`http_req_failed`, con esa clasificación) y Micrometer (`status`) |
 | `sli_functional_failures` | Respuestas que no son las esperadas para esa operación y ese caso. Por ejemplo, un `409` o un `422` en un alta que debía ser válida. Cada operación declara sus respuestas esperadas en el kit; nada se da por bueno en bloque | k6 (`checks` por operación, aparte de `http_req_failed`) |
 | `sli_throughput` | Peticiones por segundo completadas | k6 (`http_reqs`) |
 | `sli_availability` | Disponibilidad de la API: peticiones sin 5xx ni error de red sobre el total | k6 en los experimentos; Micrometer en el servidor |
@@ -226,9 +226,17 @@ Punto de partida: los ejemplos del temario (p50 ≤ 200 ms y p95 ≤ 800 ms en H
 **Cómo se aplican los SLO según el experimento**
 
 - **Línea base (experimento 1):** 10 usuarios virtuales y la base de datos de referencia. Cada operación debe cumplir sus SLO en la fase de medida de cada repetición.
-- **Capacidad (experimento 2):** cada nivel de carga se evalúa por separado, con sus propias muestras. La capacidad es el último nivel en que se cumplen todos los SLO en las tres repeticiones. El primer nivel que incumple alguno marca el inicio de la degradación.
-- **Pico (experimento 3):** se evalúa por ventanas de tiempo. Interesa cuánto suben la latencia y los errores durante el pico, y la **recuperación**: la primera ventana después del pico en que vuelven a cumplirse los SLO.
+- **Capacidad (experimento 2):** cada nivel de carga se evalúa por separado, con sus propias muestras. Se informan **dos puntos distintos**:
+  - **Inicio de la degradación:** el primer nivel en que la latencia o los errores empeoran respecto a la línea base más de lo que fije la política de comparación. Esa política es relativa a la línea base y configurable (por ejemplo, un porcentaje sobre su p95); sus valores se fijan en la spec del experimento 2. Puede ocurrir antes de incumplir ningún SLO.
+  - **Capacidad:** el último nivel en que se cumplen todos los SLO en las tres repeticiones. El primer nivel que incumple alguno es el **límite**.
+- **Pico (experimento 3):** se evalúa por ventanas de tiempo. Interesa cuánto suben la latencia y los errores durante el pico, y la recuperación, que se separa en tres medidas:
+  - **Vuelta a los SLO:** la primera ventana después del pico en que vuelven a cumplirse.
+  - **Recuperación HTTP:** cuándo las altas y el mapa, ya con la carga basal, vuelven a la línea base según la política de comparación, durante varias ventanas válidas seguidas. Una sola ventana buena no basta.
+  - **Recuperación interna:** cuándo el trabajo pendiente de cada destino del registro de eventos vuelve a cero (`sli_outbox_pending` y `sli_outbox_oldest_age_seconds`).
+
+  Las tolerancias y el número de ventanas se fijan en la spec del experimento 3, con Javi.
 - **En ningún caso se promedian percentiles** de varias ventanas para obtener otro: cada percentil se calcula con las muestras de su ventana o de su nivel.
+- **Si faltan muestras o métricas** para decidir alguno de estos puntos, se informa como **no verificable**, nunca como recuperación inmediata ni como cero.
 - **`dropped_iterations`** se informa junto a la tasa pedida y la real, nunca sumado a los errores HTTP.
 
 ¿Por qué 99,5 % y no 99,9 %? La aplicación corre en una sola instancia de cada servicio y en una sola base de datos (DD-001). Cada despliegue o reinicio ya cuesta minutos, así que tres nueves no son realistas sin réplicas.
@@ -375,7 +383,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 |---|---|---|---|---|
 | H-1 | Hipótesis | Los SLO propuestos son alcanzables con 10 usuarios virtuales en un portátil | Si no, el experimento 1 los corrige y se documenta por qué | Experimento 1 (Nacho) |
 | H-2 | Hipótesis | Los histogramas de Micrometer no cambian la latencia de forma apreciable | Si la cambian, se dejan solo percentiles en el cliente (k6) | RQ-06 (Nacho) |
-| H-3 | Hipótesis | La salida *remote write* de k6 y el receptor de Prometheus funcionan con las versiones que fijemos | Si no, se usa solo el resumen (6.3 A) y se pierde la evolución en el tiempo | Paso 4 (Nacho) |
+| H-3 | Hipótesis | La salida *remote write* de k6 y el receptor de Prometheus funcionan con las versiones que fijemos | Si no, se pierde la vista en directo en Grafana, pero no el análisis: las ventanas y los percentiles se calculan con las muestras en bruto de cada repetición (7.2) | Paso 4 (Nacho) |
 | H-4 | Hipótesis | `pg_stat_statements` se puede activar en la imagen `postgres:16` con una opción de arranque | Si no, el diagnóstico de consultas del experimento 4 se hace con `EXPLAIN ANALYZE` de las consultas principales. No afecta a ningún SLO | Paso 4 (Nacho) |
 | H-5 | Hipótesis | Restaurar la base de datos de referencia antes de cada repetición tarda poco (por ejemplo, con una base de plantilla de PostgreSQL) | Si tarda mucho, las tres repeticiones alargan cada experimento | Paso 5 (Nacho y José) |
 | R-1 | Riesgo | Medir en portátiles, con k6 y la aplicación en la misma máquina | Resultados con ruido y poco comparables entre personas | Una sola máquina de referencia para el informe; CPU limitada por contenedor; tres repeticiones con rango |
@@ -404,6 +412,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
   - **Disponibilidad:** `up` pasa a ser `sli_monitoring_up` y no cuenta como disponibilidad de la API (7.2).
   - **Registro de eventos:** la antigüedad del pendiente más antiguo por destino, los eventos fallidos y los errores de clave de servicio, con sus alertas (7.2).
   - **Q-3, base de datos de referencia:** 10.000 incidencias repartidas en un año, restauradas antes de cada repetición (José, 7.3).
+  - **Segunda revisión de Juanjo:** se separan el inicio de la degradación (respecto a la línea base) y la capacidad (por SLO); la recuperación tras el pico se divide en vuelta a los SLO, recuperación HTTP frente a la línea base y recuperación interna, y lo que no se pueda medir se informa como no verificable; `sli_error_rate` declara su clasificación en k6; H-3 se actualiza (7.2 y sección 11).
 - **Resolución:** pendiente.
 - **Decisiones registradas:** ninguna todavía. ADR previsto en la sección 8.
 - **SLI y SLO tras la línea base:** pendiente del experimento 1. Aquí se anotará, por cada valor, si se confirma o se corrige y por qué.
