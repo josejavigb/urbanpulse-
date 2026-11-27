@@ -4,9 +4,9 @@
 |---|---|
 | Estado | Borrador |
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
-| Fecha / última revisión | 2026-11-18 / 2026-11-26 |
+| Fecha / última revisión | 2026-11-18 / 2026-11-27 |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
-| Revisores | Todo el equipo; validación del profesor el martes 24 |
+| Revisores | Todo el equipo; después, validación del profesor (fecha por confirmar) |
 | Enlaces | Issue #188 · PR #189 · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
 
 > Cómo leerlo: **[Hecho]** es algo comprobado en el código o en el enunciado; **[Propuesta]** es lo que proponemos y se puede discutir; las preguntas abiertas están en la sección 11. Los umbrales numéricos son propuestas hasta que se midan (DD-007).
@@ -19,6 +19,18 @@ Proponemos **mantener el monolito para el núcleo** (identidad, incidencias, cic
 
 La razón principal: **ninguna petición de un usuario depende de que otro servicio esté en pie**, y no añadimos broker ni pasarela. El riesgo principal es el plazo: tres proyectos que construir, probar y desplegar antes de mediados de diciembre.
 
+### Glosario
+
+| Término | Significado en este documento |
+|---|---|
+| Monolito | La aplicación Spring Boot actual, con `identity`, `incidents`, `lifecycle`, `search` y `urbancontext` |
+| Servicio | Un proceso aparte, con su contenedor y su base de datos: el de datos externos y el de auditoría |
+| Registro de eventos | La tabla `event_publication` de Spring Modulith (ADR-0004), donde se guarda cada evento en la misma transacción que el cambio que lo produce |
+| *Outbox* | El patrón de enviar a otro servicio lo que ya está guardado en el registro de eventos, después del commit, y reintentarlo hasta que llegue |
+| Sobre de eventos | El formato común de todo evento que sale del monolito (7.2) |
+| Foto del contexto | La copia del contexto urbano de una incidencia que guarda el monolito al crearla (7.3) |
+| Tabla de eventos fallidos | Tabla del monolito donde quedan los eventos que otro servicio rechazó de forma definitiva, para revisarlos a mano (7.4) |
+
 ## 2. Contexto y problema
 
 **Situación actual verificable** **[Hecho]**
@@ -30,7 +42,7 @@ La razón principal: **ninguna petición de un usuario depende de que otro servi
   - `AuditLogListener` la guarda en `audit_logs`, que solo admite inserciones (un trigger rechaza `UPDATE` y `DELETE`) y no duplica gracias a `event_id` único.
   - Solo el `ADMIN` la consulta, en `GET /api/v1/audit-logs`, paginado por cursor.
 - **El contexto urbano vive en `urbancontext`:**
-  - `UrbanCatalogImporter` descarga con `@Scheduled` tres fuentes del Ayuntamiento: barrios y distritos en GeoJSON, y las paradas de la EMT, que vienen en un JSON de líneas con sus paradas a `urban_areas` y `urban_assets`.
+  - `UrbanCatalogImporter` descarga con `@Scheduled` tres fuentes del Ayuntamiento: barrios y distritos en GeoJSON, y las paradas de la EMT, que vienen en un JSON de líneas con sus paradas. Las guarda en `urban_areas` y `urban_assets`.
   - Al recibir `IncidentCreated`, calcula el contexto de la incidencia y lo guarda en `urban_contexts`.
   - `search` lo usa para filtrar por distrito (ADR-0015).
   - Ya existe `ExternalObservation`, con `expiresAt` y una calidad `AVAILABLE`/`DEGRADED`/`UNAVAILABLE`, pero no hay código de meteorología.
@@ -64,7 +76,7 @@ Los DD-002 a DD-007 dan por supuesto cómo hablan los servicios, cómo se identi
 **Objetivos**
 
 - O1. Los datos externos y la auditoría funcionan como **servicios con su propia base de datos**, y ningún otro proceso lee ni escribe esas bases.
-- O2. Cualquier incidencia **se puede seguir en todos los servicios con un único UUID**: en la auditoría, en el contexto y en los logs.
+- O2. Cualquier incidencia **se puede seguir en todos los servicios con un único UUID**, en los datos de cada uno: la auditoría y el contexto. En los logs, la correlación técnica es por `requestId` y `eventId`, no por el UUID (7.5).
 - O3. **Crear una incidencia y gestionarla sigue funcionando** aunque esté caído el servicio de auditoría, el de datos externos o una fuente externa. Lo que no se pudo hacer se completa solo cuando vuelve, sin perder ni duplicar registros de auditoría.
 - O4. **Todas las lecturas masivas están paginadas,** en el monolito y en los servicios nuevos.
 - O5. Los cinco trabajamos con **las mismas reglas** (contratos, errores, identificadores, resiliencia), fijadas aquí, y cada DD posterior solo concreta lo suyo.
@@ -90,7 +102,7 @@ Los DD-002 a DD-007 dan por supuesto cómo hablan los servicios, cómo se identi
 | RQ-01 | Calidad (trazabilidad) | Seguir una incidencia entre servicios (enunciado) | Dado un UUID, se encuentra la incidencia en el monolito, su contexto y todos sus registros de auditoría. Test de integración más una prueba manual | Alta |
 | RQ-02 | Calidad (disponibilidad) | El servicio de auditoría está caído mientras se crean y gestionan incidencias | Las peticiones del usuario siguen respondiendo 2xx. Al volver el servicio, llegan todos los registros, sin duplicados (mismo número de `eventId` distintos que acciones). Prueba con `docker compose stop` y un test de integración | Alta |
 | RQ-03 | Calidad (disponibilidad) | El servicio de datos externos, la AEMET o el Ayuntamiento no responden | La incidencia se crea igual. El contexto queda pendiente y se completa al volver. Si una fuente falla al refrescar, se sirven los últimos datos buenos marcados como degradados | Alta |
-| RQ-04 | Calidad (rendimiento) | Una dependencia lenta no debe bloquear al que la llama | Toda llamada HTTP entre servicios tiene un tiempo de espera. Umbral propuesto: 2 s de conexión y 5 s de lectura, que se ajustará con la medición (DD-007) | Media |
+| RQ-04 | Calidad (rendimiento) | Una dependencia lenta no debe bloquear al que la llama | Toda llamada HTTP entre servicios tiene un tiempo de espera por intento y un plazo total. Propuesta: 2 s de conexión y 5 s de lectura por intento, como mucho 3 intentos y 15 s en total, que se ajustarán con la medición (DD-007) | Media |
 | RQ-05 | Calidad (escalabilidad) | Toda lectura masiva paginada (enunciado) | Ningún listado devuelve una colección sin límite. Revisión del contrato OpenAPI de cada servicio | Alta |
 | RC-01 | Restricción | La solución más sencilla que cumpla los atributos de calidad medidos (enunciado y AGENTS.md) | Cada tecnología nueva tiene ADR. Este DD no añade broker ni pasarela | Alta |
 | RC-02 | Restricción | Cinco personas y entrega final a mediados de diciembre | Plan de la sección 9 dentro del reparto | Alta |
@@ -147,10 +159,12 @@ Hay cuatro decisiones independientes. Cada una con sus alternativas.
 
 | Alternativa | Descripción | Ventajas | Inconvenientes / riesgos |
 |---|---|---|---|
-| A | El frontend llama a cada servicio en **su propia URL**, configurada por variable de entorno | Directo | Hay que configurar CORS en cada servicio y una URL por servicio en el frontend |
-| B | **Un solo origen con prefijos de ruta** (`/api/...` al monolito, `/audit/api/...` al de auditoría…), resuelto en local por el *proxy* de Vite y en AWS por las reglas de ruta del balanceador | Sin CORS. El frontend no sabe cuántos servicios hay. Sin pieza nueva | Hay que mantener la tabla de rutas en dos sitios (Vite y AWS) |
+| A | El frontend llama a cada servicio en **su propia URL**, configurada por variable de entorno | Nada que reenviar | Hay que configurar CORS en cada servicio y una URL por servicio en el frontend. La web compilada sigue necesitando un servidor |
+| B | **Un solo origen con nginx en el contenedor del frontend:** sirve la web compilada y reparte por prefijo (`/api/...` al monolito, `/audit/api/...` al de auditoría…) | Sin CORS. El frontend no sabe cuántos servicios hay. Es el servidor web estándar, ligero, y la misma imagen sirve en local y en AWS. Sustituye a `vite preview`, así que no es una pieza más | Un fichero de configuración de nginx que mantener |
+| C | Un solo origen con el *proxy* de `vite preview`, como hoy | Ya está montado | La documentación de Vite dice que `vite preview` no es un servidor de producción: sirve para previsualizar |
+| D | El monolito sirve la web y reenvía `/audit/api` al servicio | Un contenedor menos | Si el monolito cae, el panel de auditoría también, justo lo que se quiere evitar (7.4). Reenvío escrito a mano |
 
-**Elección propuesta:** **B,** si se confirma que el *proxy* de `vite preview` sirve también en el contenedor del frontend (H-3). Si no, A.
+**Elección propuesta:** **B.** Lo propuso José en la revisión. Caddy haría lo mismo que nginx, pero su ventaja (HTTPS automático) no cuenta aquí, porque en AWS el HTTPS lo pone el balanceador. Una pasarela dedicada (por ejemplo, Spring Cloud Gateway) queda descartada por N3.
 
 ## 7. Diseño propuesto
 
@@ -164,7 +178,7 @@ Hay cuatro decisiones independientes. Cada una con sus alternativas.
 
 ```mermaid
 flowchart LR
-    U[Usuarios<br/>ciudadano, operador, técnico,<br/>administrador, auditor] --> W[Aplicación web<br/>React + Vite]
+    U[Usuarios<br/>ciudadano, operador, técnico,<br/>administrador, auditor] --> W[Aplicación web<br/>React, servida por nginx]
     W -->|/api| M[Monolito<br/>identity, incidents, lifecycle,<br/>search, urbancontext]
     W -->|/audit/api| A[Servicio de auditoría]
     W -.->|/external-data/api<br/>si el DD-002 lo necesita| E[Servicio de datos externos]
@@ -301,11 +315,27 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 
 **Mecanismos comunes** **[Propuesta]**
 
-- **Tiempos de espera en toda llamada HTTP:** 2 s de conexión y 5 s de lectura como punto de partida (RQ-04), configurables por variable de entorno y ajustados después con la medición.
-- **Reintentos:**
-  - Dentro de una llamada: como máximo 3, con espera creciente, solo en operaciones idempotentes y solo ante errores de red o respuestas 5xx o 429. Nunca ante 4xx.
-  - Además, el **reenvío periódico** de las publicaciones incompletas del registro de eventos, por ejemplo cada minuto, para las que llevan más de un minuto sin completarse. Hoy solo se reenvían al arrancar.
-  - **Si el receptor responde 4xx** (el evento es inválido, y repetirlo no lo va a arreglar), el listener **da la publicación por completada** y guarda el evento en una tabla de eventos fallidos del propio monolito, para revisarlo a mano. En el log solo escribe, con nivel `ERROR`, el `eventId`, el `type` y el error: nada de coordenadas ni datos de personas. Así el reenvío periódico no lo reintenta sin fin. El DD-007 define la alerta.
+- **Tiempos de espera en las llamadas entre servicios** (RQ-04), configurables por variable de entorno y ajustados después con la medición:
+  - **por intento:** 2 s para conectar y 5 s para leer la respuesta;
+  - **por llamada:** como mucho **3 intentos** (el primero y dos reintentos), con esperas de 0,5 s y 1 s entre ellos, y un **plazo total de 15 s** que corta lo que quede, aunque falten intentos.
+
+  Estas llamadas van siempre en segundo plano (desde el registro de eventos), nunca en la petición de un usuario, así que ese plazo no lo nota nadie.
+
+  El cliente municipal que ya existe (`MunicipalSourceClient`, con 3 s y 5 s) no cambia: bajarlo exige probarlo antes con el servidor del Ayuntamiento (DD-002).
+- **Qué se reintenta dentro de una llamada:** solo las operaciones idempotentes, y solo ante:
+  - errores de red;
+  - respuestas 5xx;
+  - `408`;
+  - `429`, respetando la cabecera `Retry-After` si llega, sin pasar del plazo total.
+- **Reenvío periódico:** si la llamada agota sus intentos, la publicación queda incompleta en el registro de eventos. Se vuelve a enviar con el reenvío periódico, por ejemplo cada minuto, para las que llevan más de un minuto sin completarse. Hoy solo se reenvían al arrancar.
+- **Errores de configuración:** un `401` o `403` por la clave de servicio no significa que el evento esté mal, sino que lo está la configuración. Se tratan como transitorios (la publicación queda incompleta) y disparan una alerta (DD-007). Así, una clave mal puesta no manda todos los eventos a la tabla de fallidos.
+- **Fallos definitivos:** cualquier otro `4xx` (por ejemplo, `400` o `422`) significa que el evento no es válido y que repetirlo no lo va a arreglar.
+  - **Qué se guarda:** el listener guarda el evento en la **tabla de eventos fallidos** del monolito, dentro de su propia transacción, para revisarlo a mano.
+  - **Si guardar falla:** el listener lanza la excepción y la publicación sigue incompleta. El evento no se pierde.
+  - **Si la publicación se reenvía:** la tabla es idempotente por `eventId`, así que no se duplica aunque el evento se procese dos veces.
+  - **Cuándo se completa la publicación:** solo después de guardarlo. Así el reenvío periódico no lo reintenta sin fin.
+  - **Qué va al log:** solo, con nivel `ERROR`, el `eventId`, el `type` y el código de error.
+  - **Alerta:** la define el DD-007.
 - **Idempotencia:** todo receptor descarta duplicados por `eventId`. La auditoría ya lo hace con `event_id` único. El servicio de datos externos descarta duplicados por `eventId` (el detalle, en el DD-002), y el monolito guarda una sola foto del contexto por incidencia.
 - **Corte de circuito (*circuit breaker*):** solo hace falta donde hay llamadas en la petición del usuario: hoy, solo el servicio de imágenes (DD-005). Si el DD-005 lo necesita, se propone Resilience4j con su ADR. Para los reintentos simples, Spring Framework 7 ya trae `@Retryable`, sin librerías nuevas; queda por comprobar en la implementación.
 - **Orden:** no se garantiza. Cada evento lleva su `occurredAt`, y el panel de auditoría ordena por ese instante, no por el de llegada.
@@ -323,7 +353,8 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 - **Rol `AUDITOR`:** nuevo en `identity.Role`. Con `ADMIN`, es el único que lee la auditoría; `ADMIN` no hereda los demás roles (spec `identity/005`). El detalle, en el DD-003.
 - **Secretos:** la clave privada del JWT, las claves de servicio, la clave de la API de la AEMET y las contraseñas de cada base de datos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Datos personales:**
-  - El servicio de datos externos guarda sobre todo datos públicos. Pero el UUID, la ubicación y la fecha de una incidencia se pueden vincular a la persona que la creó, así que se tratan como datos personales: se guardan lo justo y no se escriben en los logs. El DD-002 fija la retención.
+  - El servicio de datos externos guarda sobre todo datos públicos. Pero el UUID, la ubicación y la fecha de una incidencia se pueden vincular a la persona que la creó, así que se tratan como datos personales en el sentido del RGPD (Reglamento (UE) 2016/679). Se aplica su principio de minimización (artículo 5.1.c): se guardan lo justo y solo donde hacen falta. El DD-002 fija la retención.
+  - **Regla común para los logs, en todos los servicios:** no se escriben UUID de incidencias, ubicaciones, textos de los ciudadanos ni datos de personas. La correlación técnica es por `requestId` (una petición) y `eventId` (un evento). Para seguir una incidencia concreta, se buscan sus `eventId` en la auditoría, que es el sitio autorizado para relacionarlos con su UUID.
   - La auditoría guarda ids de usuario y acciones, solo para `AUDITOR` y `ADMIN`. Su retención se decide en el DD-003.
 
 ### 7.6. Operación y despliegue
@@ -345,14 +376,14 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | `backend` (monolito) | `app` | Su base de datos, SMTP, y las rutas internas de los dos servicios |
 | `audit-service` | `app` | Su base de datos |
 | `external-data-service` | `app` | Su base de datos, Datos Abiertos y la AEMET |
-| `frontend` | `app` | Las rutas `/api` de los tres, a través de su *proxy* |
+| `frontend` (nginx) | `app` | Sirve la web compilada y reparte `/api`, `/audit/api` y `/external-data/api` a cada servicio |
 | Prometheus y Grafana | `observability` | Las métricas de los tres (DD-007) |
 
 **AWS (al final, N2):**
 
 - Cada contenedor pasa tal cual.
 - Las tres bases de datos, en una instancia gestionada.
-- Las rutas, en el balanceador.
+- Las rutas, en el mismo nginx o en las reglas del balanceador.
 - El coste y el servicio concreto (ECS, una sola máquina con Compose…) se deciden cuando toque, con su ADR.
 
 **Reversión:** mientras dura la transición (sección 9), una propiedad por servicio (`urbanpulse.audit.mode=local|remote`, `urbanpulse.context.mode=local|remote`) permite volver al comportamiento de `v0.1.0` sin desplegar código nuevo.
@@ -370,6 +401,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | Foto del contexto guardada en el monolito | El detalle y los filtros no dependen del servicio | El dato se duplica (a propósito) | Sí: revisa el ADR-0015 |
 | Tiempos de espera, reintentos limitados y reenvío periódico | Resiliencia sin librerías nuevas | Configuración que mantener | Sí: resiliencia |
 | Todos los listados paginados, también los catálogos | Cumple el requisito sin excepciones | Cambio de contrato en tres rutas y en el frontend | No (convención de ADR-0008) |
+| nginx en el contenedor del frontend, en lugar de `vite preview` | Un solo origen y un servidor apto para producción | Una configuración de nginx que mantener | Va en el ADR de servicios |
 | Cabecera `Idempotency-Key` común para las operaciones del usuario que se pueden repetir | Una sola forma de reintentar sin duplicar, en todos los DD | El servidor guarda la clave y la respuesta durante un tiempo | No: se añade al ADR-0008 |
 
 Los ADR derivados se escriben en el hito H4, después de la validación, y cada uno enlazará a este DD. Ninguno está aceptado todavía.
@@ -378,7 +410,7 @@ Los ADR derivados se escriben en el hito H4, después de la validación, y cada 
 
 El orden respeta las etapas del [reparto](../reparto.md): primero se termina la primera versión (etapa 2) y después se construye esto (etapa 4). Cada paso es una spec con su plan y su PR, como hasta ahora.
 
-1. **Base común (Nacho).** Los ADR de la sección 8. El JWT con RS256 y el rol `AUDITOR` en `identity`. El reenvío periódico del registro de eventos. Docker Compose con tres bases de datos.
+1. **Base común (Nacho).** Los ADR de la sección 8. El JWT con RS256 y el rol `AUDITOR` en `identity`. El reenvío periódico del registro de eventos y la tabla de eventos fallidos. Docker Compose con tres bases de datos y nginx en el frontend.
 2. **UUID de la incidencia (Fernando).** Migración, campo `uuid` en la API y en los eventos que salen. **Va primero entre los servicios**, porque los dos lo usan.
 3. **Servicio de auditoría (José), en paralelo con el anterior:**
    1. El servicio recibe los eventos (`POST /internal/v1/audit-events`) y el monolito se los envía, **sin dejar todavía de guardarlos en local**. Se comparan los dos durante unos días de pruebas.
@@ -408,7 +440,11 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 | RQ-01 | Crear una incidencia, gestionarla y buscar su UUID en los tres servicios | Docker Compose local | Aparece en los tres | Test de extremo a extremo o prueba manual con capturas |
 | RQ-02 | Parar la auditoría (`docker compose stop audit-service`), hacer N cambios, arrancarla | Docker Compose local y datos de la demo | Las N acciones llegan; `eventId` distintos = N; ninguna petición del usuario falla | Script y su salida; test de integración del listener con el receptor simulado |
 | RQ-03 | Parar el servicio de datos externos y crear incidencias; simular la caída de la AEMET | Docker Compose local | Todas responden `201`; el contexto se completa al volver | Script y su salida |
-| RQ-04 | Receptor lento simulado (responde a los 10 s) | Test de integración | El que llama corta a los 5 s y no bloquea la petición del usuario | Test |
+| RQ-04 | Receptor lento simulado (responde a los 10 s) | Test de integración | Cada intento se corta a los 5 s de lectura; como mucho 3 intentos; la llamada termina antes de 15 s en total; la petición del usuario no espera | Test |
+| RQ-04 | Receptor que responde `429` con `Retry-After` | Test de integración | Se reintenta tras la espera indicada, sin pasar del plazo total | Test |
+| RQ-02 | Receptor que responde `400` | Test de integración | El evento queda en la tabla de fallidos y la publicación se completa; en el log solo `eventId`, `type` y código | Test |
+| RQ-02 | Receptor que responde `400` y falla el guardado en la tabla de fallidos | Test de integración | La publicación sigue incompleta y el evento no se pierde | Test |
+| RQ-02 | Receptor que responde `401` (clave de servicio errónea) | Test de integración | La publicación sigue incompleta y salta la alerta; nada va a la tabla de fallidos | Test |
 | RQ-05 | Revisión de cada contrato OpenAPI | CI | Ningún listado sin `pageToken` | Prueba de contrato |
 | Rendimiento | k6 sobre la creación de incidencias, con y sin los servicios en pie | Máquina de medición (DD-007) | Mismo p95 con el servicio caído (umbral en el DD-007) | Informe de k6 |
 
@@ -420,20 +456,29 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 |---|---|---|---|---|
 | H-1 | Hipótesis | Si el listener que envía por HTTP lanza una excepción, Spring Modulith deja la publicación incompleta y se puede reenviar con un reenvío periódico | Si no, el *outbox* hay que hacerlo a mano | Prueba de concepto en el paso 1 (Nacho) |
 | H-2 | Hipótesis | La foto del contexto guardada en el monolito basta para el detalle, la bandeja y el panel | Si no, el panel llamaría al servicio en la petición | Revisarlo con el DD-002 y el DD-006 (Juanjo, Javi) |
-| H-3 | Hipótesis | El *proxy* de `vite preview` sirve en el contenedor del frontend para tener un solo origen | Si no, una URL por servicio con CORS (6.4, A) | Probarlo en el paso 1 (Nacho) |
 | R-1 | Riesgo | Plazo: tres proyectos, cinco personas y la primera versión aún sin terminar | Llegar a diciembre sin un servicio terminado | Orden de la sección 9 y transición con `mode=local`, para entregar aunque un servicio no esté completo |
 | R-2 | Riesgo | Duplicados por la entrega al menos una vez | Registros de auditoría repetidos | Idempotencia por `eventId` en todos los receptores, con test |
 | R-3 | Riesgo | Se copian piezas comunes en tres proyectos | Que diverjan (por ejemplo, el formato de errores) | Prueba de contrato en cada servicio y revisión cruzada |
 | R-4 | Riesgo | Más tiempo de CI con tres proyectos | PR más lentas | Ejecutar cada proyecto solo si cambian sus ficheros |
-| Q-1 | Pregunta (profesor) | ¿La comunicación por HTTP, con el *outbox* para lo que no puede perderse, es lo que espera? ¿O prefiere ver un broker? | Si quiere un broker, cambia 6.1 y la topología | Martes 24 (Nacho) |
-| Q-2 | Pregunta (profesor) | ¿Una base de datos lógica por servicio en el mismo servidor PostgreSQL cuenta como "independiente"? | Si no, un contenedor de base de datos por servicio | Martes 24 (Nacho) |
-| Q-3 | Pregunta (profesor) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Martes 24 (Nacho) |
-| Q-4 | Pregunta (profesor) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o lo quiere también en las URL? | Si lo quiere en las URL, pasamos a 6.2 C | Martes 24 (Fernando) |
+| Q-1 | Pregunta (profesor) | ¿La comunicación por HTTP, con el *outbox* para lo que no puede perderse, es lo que espera? ¿O prefiere ver un broker? | Si quiere un broker, cambia 6.1 y la topología | Sesión con el profesor (Nacho) |
+| Q-2 | Pregunta (profesor) | ¿Una base de datos lógica por servicio en el mismo servidor PostgreSQL cuenta como "independiente"? | Si no, un contenedor de base de datos por servicio | Sesión con el profesor (Nacho) |
+| Q-3 | Pregunta (profesor) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Sesión con el profesor (Nacho) |
+| Q-4 | Pregunta (profesor) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o lo quiere también en las URL? | Si lo quiere en las URL, pasamos a 6.2 C | Sesión con el profesor (Fernando) |
 | Q-5 | Pregunta (equipo) | ¿Qué condiciones tiene la cuenta de AWS que vamos a usar (créditos, instancias gratuitas)? | Cambia cuántas instancias de base de datos podemos tener | Antes del despliegue (Nacho) |
 
 ## 12. Revisión y resultado
 
-- **Comentarios de revisión:** pendientes (revisión cruzada en la PR, domingo 23 y lunes 24).
+- **Comentarios de revisión (PR #189):**
+  - José aprobó el contrato de la auditoría (7.2). En una segunda revisión pidió sustituir `vite preview` por nginx, actualizar las fechas, añadir un glosario y citar el RGPD.
+  - Juanjo pidió tres aclaraciones del contrato común:
+    - el `429` como error transitorio, y que el guardado del fallo y la publicación sean atómicos;
+    - distinguir el tiempo de espera por intento del plazo total;
+    - una sola regla para el UUID en los logs.
+- **Problemas resueltos en la revisión:**
+  - **H-3** (¿sirve el *proxy* de `vite preview` para un solo origen?) ya no aplica: nginx en el contenedor del frontend (6.4 B).
+  - **429 y fallos definitivos:** `408` y `429` son transitorios; `401` y `403` por la clave de servicio, errores de configuración con alerta; el resto de `4xx`, a la tabla de eventos fallidos de forma segura (7.4).
+  - **Tiempos de espera:** 2 s y 5 s por intento, 3 intentos y 15 s de plazo total; el cliente municipal mantiene sus 3 s y 5 s (7.4).
+  - **UUID en los logs:** no se escribe. Correlación por `requestId` y `eventId` (7.5).
 - **Resolución:** pendiente.
 - **Decisiones registradas:** ninguna todavía. ADR previstos en la sección 8.
 - **Diferencias observadas tras implementar:** —
