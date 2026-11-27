@@ -465,9 +465,9 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 | R-3 | Riesgo | Se copian piezas comunes en tres proyectos | Que diverjan (por ejemplo, el formato de errores) | Prueba de contrato en cada servicio y revisión cruzada |
 | R-4 | Riesgo | Más tiempo de CI con tres proyectos | PR más lentas | Ejecutar cada proyecto solo si cambian sus ficheros |
 | Q-1 | Pregunta (equipo) | ¿Se mantiene HTTP con *outbox* para lo que no puede perderse o se adopta un broker? | Si se elige un broker, cambia 6.1 y la topología | Decisión del equipo (Nacho) |
-| Q-2 | Pregunta (profesor) | ¿Se acepta una base de datos lógica por servicio en el mismo servidor PostgreSQL? | Si no, un contenedor de base de datos por servicio | Decisión del equipo (Nacho) |
-| Q-3 | Pregunta (profesor) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Decisión del equipo (Nacho) |
-| Q-4 | Pregunta (profesor) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o se añade también a las URL? | Si se añade a las URL, pasamos a 6.2 C | Decisión del equipo (Fernando) |
+| Q-2 | Pregunta (equipo) | ¿Se acepta una base de datos lógica por servicio en el mismo servidor PostgreSQL? | Si no, un contenedor de base de datos por servicio | Decisión del equipo (Nacho) |
+| Q-3 | Pregunta (equipo) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Decisión del equipo (Nacho) |
+| Q-4 | Pregunta (equipo) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o se añade también a las URL? | Si se añade a las URL, pasamos a 6.2 C | Decisión del equipo (Fernando) |
 | Q-5 | Pregunta (equipo) | ¿Qué condiciones tiene la cuenta de AWS que vamos a usar (créditos, instancias gratuitas)? | Cambia cuántas instancias de base de datos podemos tener | Antes del despliegue (Nacho) |
 
 ## 12. Revisión y resultado
