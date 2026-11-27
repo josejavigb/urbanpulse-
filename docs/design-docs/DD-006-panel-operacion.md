@@ -86,7 +86,7 @@ La razón principal: los indicadores necesitan datos de tres módulos (estado y 
 | RQ-05 | Calidad (escalabilidad) | Toda lectura masiva paginada o acotada (enunciado, DD-001) | El mapa está acotado (ADR-0016), la bandeja va por cursor y los indicadores devuelven grupos de tamaño fijo. Revisión del contrato | Alta |
 | RQ-06 | Calidad (usabilidad) | Usar el panel en un móvil de 360 px | Lista y mapa se alternan con pestañas; todo lo que se toca mide al menos 48 px. Test de la pantalla | Media |
 | RC-01 | Restricción | La solución más sencilla que cumpla los atributos de calidad (enunciado) | Sin librerías nuevas en el frontend ni piezas nuevas en el backend | Alta |
-| RC-02 | Restricción | Fronteras entre módulos (ADR-0003) | `search` no lee tablas de otros módulos. `ModularityTests` en el CI | Alta |
+| RC-02 | Restricción | Fronteras entre módulos (ADR-0003) | `search` no lee tablas de otros módulos. Consumir eventos de `lifecycle` y del contexto, y el método paginado de `lifecycle`, amplía lo que permiten ADR-0014 y ADR-0015: se declara en su ADR (sección 8), porque `ModularityTests` no lo detecta (`search` no tiene `allowedDependencies`) | Alta |
 
 ## 5. Arquitectura actual y dependencias
 
@@ -160,10 +160,10 @@ flowchart LR
 - **`/panel`** (nueva, primera pantalla del `OPERATOR` y del `TECHNICIAN`): barra de filtros, tarjetas de indicadores, el mapa y, al lado, la lista de lo que hay en la zona. Sigue la maqueta de #204.
 - **`/map`**: el mapa a pantalla completa, con los mismos filtros.
 - **`/inbox`**: la bandeja de siempre.
-- **Filtros compartidos en la URL** (`?statuses=…&categoryId=…&from=…&to=…&districtId=…`): las tres pantallas los leen y los escriben, así que se conservan al ir al detalle y volver, se pueden compartir y sobreviven a una recarga (V1-07).
+- **Filtros compartidos en la URL** (`?statuses=…&categoryId=…&createdFrom=…&createdTo=…&districtId=…`, con los mismos nombres que la API): las tres pantallas los leen y los escriben. El panel envía siempre `statuses` explícitos, porque sin valor significan cosas distintas en la bandeja y en el mapa, y el mapa oculta el filtro de departamento, que no admite; así que se conservan al ir al detalle y volver, se pueden compartir y sobreviven a una recarga (V1-07).
 - **En el móvil (360 px)**, el panel alterna "Indicadores", "Mapa" y "Lista" con pestañas, en vez de ponerlos lado a lado.
 - **Mapa:**
-  - pide los puntos cuando el mapa deja de moverse (`moveend`), nunca durante el movimiento, y descarta la respuesta si ya hay otra petición más nueva;
+  - pide `limit=500` cuando el mapa deja de moverse (`moveend`), nunca durante el movimiento, y descarta la respuesta si ya hay otra petición más nueva;
   - por debajo de un zoom mínimo, la zona supera los 0,5° y no se consulta: se pide acercar el mapa;
   - color por prioridad y forma o borde por estado, con leyenda; nunca solo el color;
   - al pulsar un punto, ficha corta (título, estado, prioridad, categoría, fecha) y "Ver detalle".
@@ -211,7 +211,7 @@ Respuesta:
 
 | Evento | Dueño | Cambio | Para qué |
 |---|---|---|---|
-| `IncidentCreated` | `incidents` (Fernando) | Añadir `categoryId`, `priority` e `incidentUuid` (el UUID ya lo añade el DD-001) | Crear la fila con su categoría y prioridad |
+| `IncidentCreated` | `incidents` (Fernando) | Añadir `categoryId` (la prioridad siempre es nula al crear) | Crear la fila con su categoría |
 | `IncidentStatusChanged` | `lifecycle` (José) | Ninguno | Estado actual y fechas de resolución y cierre |
 | `IncidentPriorityChanged` (nuevo) | `lifecycle` (José) | Publicarlo junto al `AuditableAction` que ya existe | Prioridad actual |
 | `IncidentContextResolved` (nuevo) | quien guarde la foto del contexto (Juanjo, DD-001 y DD-002) | `incidentId` y `districtId` cuando la foto se guarda | Distrito de la incidencia |
@@ -226,7 +226,6 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 | Columna | Tipo | Notas |
 |---|---|---|
 | `incident_id` | `bigint`, clave primaria | Id de la incidencia, sin clave ajena (ADR-0003) |
-| `incident_uuid` | `uuid`, único | Cuando entre el UUID del DD-001 |
 | `category_id` | `bigint`, nulo | Sin categoría está permitido |
 | `status` | `varchar(20)` | Estado actual |
 | `priority` | `varchar(20)`, nulo | Prioridad actual |
@@ -238,7 +237,8 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 | `last_event_at` | `timestamptz` | Instante del último evento aplicado a la fila, solo para `dataAsOf` |
 
 - **Índices iniciales:** `(created_at)` y `(district_id, created_at)`. Los demás, solo si el experimento 4 los justifica con `EXPLAIN (ANALYZE, BUFFERS)`.
-- **Sin datos personales:** ni autor, ni texto, ni coordenadas. Solo códigos y fechas.
+- **Datos mínimos:** ni autor, ni texto, ni coordenadas, ni UUID. La fecha y el distrito de una incidencia se tratan como datos personales (DD-001), así que solo los lee el personal a través de los indicadores agregados.
+- **Con el DD-004:** la clave es la incidencia operativa. Al unir, la absorbida se borra de la tabla y su número de reportes se suma a la que queda; al separar, se crea la fila de la nueva y se resta en la original (Q-2).
 - **Migración de Flyway de `search`:** `V<fecha>__search_create_incident_facts.sql`.
 - **Relleno inicial:** una tarea de `search` que recorre las incidencias existentes a través de las fachadas públicas (paginada) y rellena la tabla una vez. Las fechas de resolución y cierre las da un método paginado de `lifecycle` (lo añade José). No se usa SQL sobre tablas ajenas.
 - **Datos del experimento 4:** la carga masiva por SQL de José se salta los eventos. Al terminar la carga se lanza el relleno inicial, que es de `search` (R-2).
@@ -268,7 +268,7 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 
 | Decisión propuesta | Beneficio | Coste / consecuencia | ¿Requiere ADR? |
 |---|---|---|---|
-| Tabla de resumen de `search` alimentada por eventos | Indicadores rápidos sin romper las fronteras | Datos duplicados con unos segundos de retraso; ampliar tres eventos | Sí: patrón de modelo de lectura en `search` y los eventos nuevos (revisa ADR-0003 y ADR-0004) |
+| Tabla de resumen de `search` alimentada por eventos | Indicadores rápidos sin romper las fronteras | Datos duplicados con unos segundos de retraso; ampliar tres eventos | Sí: patrón de modelo de lectura en `search`, los eventos nuevos y la ampliación de lo que `search` puede usar de `lifecycle` y del contexto (revisa ADR-0003, ADR-0004, ADR-0014 y ADR-0015) |
 | Mapa con los puntos acotados de la PR #181, en lienzo | Sin trabajo extra en el backend ni dependencias | Puntos solapados; aviso de truncado | No: ya lo cubre ADR-0016 |
 | Gráficas con componentes propios | Sin dependencias | Solo gráficas sencillas | No |
 | Indicadores sin cursor, con grupos acotados | Una sola petición | Excepción a la paginación, justificada por el tamaño fijo | Depende de la Q-3 del DD-001 |
@@ -318,7 +318,7 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 
 ## 12. Revisión y resultado
 
-- **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Pendientes Juanjo y Fernando.
+- **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Nacho (2026-11-27): ampliación de ADR-0014 y ADR-0015 (RC-02 y 8), sin UUID en `incident_facts`, nombres de los filtros en la URL, clave tras el DD-004 y `limit=500`. Pendientes Juanjo y Fernando.
 - **Resolución:** pendiente; estado Borrador.
 - **Decisiones registradas:** ninguna todavía. ADR previstos: modelo de lectura de `search` con los eventos nuevos; aceptar ADR-0016 (PR #181).
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
