@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Borrador |
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
-| Fecha / última revisión | 2026-11-18 / 2026-11-27 |
+| Fecha / última revisión | 2026-11-18 / 2026-11-27 (segunda ronda) |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
 | Revisores | Todo el equipo; después, validación del profesor (fecha por confirmar) |
 | Enlaces | Issue #188 · PR #189 · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
@@ -336,6 +336,10 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
   - **Cuándo se completa la publicación:** solo después de guardarlo. Así el reenvío periódico no lo reintenta sin fin.
   - **Qué va al log:** solo, con nivel `ERROR`, el `eventId`, el `type` y el código de error.
   - **Alerta:** la define el DD-007.
+- **Cuánto se guardan los eventos en el monolito:** el sobre puede llevar textos de los usuarios (por ejemplo, el motivo de un cambio de estado). Para que no se queden en el monolito más de lo necesario (RGPD, 7.5):
+  - **Eventos entregados:** se borran del registro de eventos en cuanto se completan (`spring.modulith.events.completion-mode=delete`). Hoy se marcan como completados y se quedan.
+  - **Eventos fallidos:** se borran de su tabla cuando se reenvían con éxito después de corregir la causa. Los que nadie reenvía se borran a los **30 días** (propuesta), y en el log solo queda su `eventId`.
+  - Esto no cambia lo que ya guardan las tablas propias de cada módulo (por ejemplo, el motivo en `status_changes`): su retención la decide su dueño.
 - **Idempotencia:** todo receptor descarta duplicados por `eventId`. La auditoría ya lo hace con `event_id` único. El servicio de datos externos descarta duplicados por `eventId` (el detalle, en el DD-002), y el monolito guarda una sola foto del contexto por incidencia.
 - **Corte de circuito (*circuit breaker*):** solo hace falta donde hay llamadas en la petición del usuario: hoy, solo el servicio de imágenes (DD-005). Si el DD-005 lo necesita, se propone Resilience4j con su ADR. Para los reintentos simples, Spring Framework 7 ya trae `@Retryable`, sin librerías nuevas; queda por comprobar en la implementación.
 - **Orden:** no se garantiza. Cada evento lleva su `occurredAt`, y el panel de auditoría ordena por ese instante, no por el de llegada.
@@ -376,7 +380,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | `backend` (monolito) | `app` | Su base de datos, SMTP, y las rutas internas de los dos servicios |
 | `audit-service` | `app` | Su base de datos |
 | `external-data-service` | `app` | Su base de datos, Datos Abiertos y la AEMET |
-| `frontend` (nginx) | `app` | Sirve la web compilada y reparte `/api`, `/audit/api` y `/external-data/api` a cada servicio |
+| `frontend` (nginx) | `app` | Sirve la web compilada y reparte `/api` al monolito y `/audit/api` a la auditoría. El DD-002 no añade rutas públicas al servicio de datos externos; si algún día las tuviera, irían bajo `/external-data/api` |
 | Prometheus y Grafana | `observability` | Las métricas de los tres (DD-007) |
 
 **AWS (al final, N2):**
@@ -474,11 +478,14 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
     - el `429` como error transitorio, y que el guardado del fallo y la publicación sean atómicos;
     - distinguir el tiempo de espera por intento del plazo total;
     - una sola regla para el UUID en los logs.
+  - Juanjo aprobó tras la primera ronda de cambios. José, al cerrar el DD-003 (PR #222), pidió llevar al DD-001 el borrado de los eventos entregados y de los fallidos.
 - **Problemas resueltos en la revisión:**
   - **H-3** (¿sirve el *proxy* de `vite preview` para un solo origen?) ya no aplica: nginx en el contenedor del frontend (6.4 B).
   - **429 y fallos definitivos:** `408` y `429` son transitorios; `401` y `403` por la clave de servicio, errores de configuración con alerta; el resto de `4xx`, a la tabla de eventos fallidos de forma segura (7.4).
   - **Tiempos de espera:** 2 s y 5 s por intento, 3 intentos y 15 s de plazo total; el cliente municipal mantiene sus 3 s y 5 s (7.4).
   - **UUID en los logs:** no se escribe. Correlación por `requestId` y `eventId` (7.5).
+  - **Retención en el monolito:** los eventos entregados se borran del registro y los fallidos, al reenviarse o a los 30 días (7.4).
+  - **Rutas del servicio de datos externos:** el DD-002 no añade rutas públicas, así que nginx solo reparte `/api` y `/audit/api` (7.6).
 - **Resolución:** pendiente.
 - **Decisiones registradas:** ninguna todavía. ADR previstos en la sección 8.
 - **Diferencias observadas tras implementar:** —
