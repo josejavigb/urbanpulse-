@@ -147,7 +147,7 @@ flowchart LR
     W[Panel de operación<br/>indicadores · mapa · bandeja] -->|GET /search/indicators| S[search]
     W -->|GET /search/map-incidents<br/>PR #181| S
     W -->|GET /search/incidents<br/>RF07| S
-    I[incidents] -- IncidentCreated<br/>+ categoría, prioridad, UUID --> P[Proyector de search]
+    I[incidents] -- IncidentCreated<br/>+ categoría --> P[Proyector de search]
     L[lifecycle] -- IncidentStatusChanged<br/>IncidentPriorityChanged --> P
     C[foto del contexto<br/>DD-001] -- IncidentContextResolved<br/>distrito --> P
     P --> F[(incident_facts<br/>tabla de search)]
