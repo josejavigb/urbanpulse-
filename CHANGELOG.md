@@ -21,6 +21,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Borrador del DD-003 para revisar el servicio de auditoría, su panel de análisis y el rol de auditor (issue #215).
 - Número de avisos sin leer (spec `lifecycle/009`, issue #209): `GET /api/v1/notifications/unread-count` devuelve cuántos avisos del usuario actual no están leídos, para mostrarlo en la campana (spec `frontend/010`).
 
+- Borrador de DD-002 para el servicio de datos externos y meteorología AEMET (issue #214): fuentes, contratos, foto local, migración, resiliencia y preguntas para revisión; sin implementar ni aceptar nuevos ADR.
+
 ### Changed
 
 - Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
