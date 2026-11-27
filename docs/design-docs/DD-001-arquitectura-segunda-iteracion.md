@@ -6,7 +6,7 @@
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
 | Fecha / última revisión | 2026-11-18 / 2026-11-27 (segunda ronda) |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
-| Revisores | Todo el equipo; después, validación del profesor (fecha por confirmar) |
+| Revisores | Todo el equipo |
 | Enlaces | Issue #188 · PR #189 · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
 
 > Cómo leerlo: **[Hecho]** es algo comprobado en el código o en el enunciado; **[Propuesta]** es lo que proponemos y se puede discutir; las preguntas abiertas están en la sección 11. Los umbrales numéricos son propuestas hasta que se midan (DD-007).
@@ -266,7 +266,7 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 
 - Todo listado nuevo, en cualquier servicio, va paginado por cursor.
 - En el monolito se pagina `GET /search/duplicates/{incidentId}`.
-- Para los catálogos cerrados (`categories`, `departments`, `districts`), la propuesta es paginarlos también. Así se cumple el requisito sin excepciones, y el frontend pide la primera página con `pageSize=100`. Si el profesor acepta una excepción para catálogos acotados, nos ahorramos ese cambio (Q-3).
+- Para los catálogos cerrados (`categories`, `departments`, `districts`), la propuesta es paginarlos también. Así se cumple el requisito sin excepciones, y el frontend pide la primera página con `pageSize=100`. Si el equipo acuerda una excepción para catálogos acotados, nos ahorramos ese cambio (Q-3).
 
 ### 7.3. Modelo y gestión de datos
 
@@ -277,7 +277,7 @@ Cada servicio es un proceso aparte, en su propio contenedor, y solo se comunica 
 - Cada servicio tiene su propia base de datos lógica, su usuario y su contraseña, y su propio Flyway. Ningún servicio tiene credenciales de la base de otro.
 - En local, **un solo contenedor PostgreSQL con tres bases de datos** (`urbanpulse`, `audit`, `external_data`), creadas por un script de inicio.
 - En AWS, lo mismo en una sola instancia de base de datos, para no multiplicar el coste.
-- Si el profesor entiende "independiente" como un servidor de base de datos por servicio, en Compose basta con tres contenedores; el código no cambia, solo la URL (Q-2).
+- Si el equipo decide usar un servidor de base de datos por servicio, en Compose basta con tres contenedores; el código no cambia, solo la URL (Q-2).
 
 **Titularidad de los datos**
 
@@ -464,10 +464,10 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 | R-2 | Riesgo | Duplicados por la entrega al menos una vez | Registros de auditoría repetidos | Idempotencia por `eventId` en todos los receptores, con test |
 | R-3 | Riesgo | Se copian piezas comunes en tres proyectos | Que diverjan (por ejemplo, el formato de errores) | Prueba de contrato en cada servicio y revisión cruzada |
 | R-4 | Riesgo | Más tiempo de CI con tres proyectos | PR más lentas | Ejecutar cada proyecto solo si cambian sus ficheros |
-| Q-1 | Pregunta (profesor) | ¿La comunicación por HTTP, con el *outbox* para lo que no puede perderse, es lo que espera? ¿O prefiere ver un broker? | Si quiere un broker, cambia 6.1 y la topología | Sesión con el profesor (Nacho) |
-| Q-2 | Pregunta (profesor) | ¿Una base de datos lógica por servicio en el mismo servidor PostgreSQL cuenta como "independiente"? | Si no, un contenedor de base de datos por servicio | Sesión con el profesor (Nacho) |
-| Q-3 | Pregunta (profesor) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Sesión con el profesor (Nacho) |
-| Q-4 | Pregunta (profesor) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o lo quiere también en las URL? | Si lo quiere en las URL, pasamos a 6.2 C | Sesión con el profesor (Fernando) |
+| Q-1 | Pregunta (equipo) | ¿Se mantiene HTTP con *outbox* para lo que no puede perderse o se adopta un broker? | Si se elige un broker, cambia 6.1 y la topología | Decisión del equipo (Nacho) |
+| Q-2 | Pregunta (profesor) | ¿Se acepta una base de datos lógica por servicio en el mismo servidor PostgreSQL? | Si no, un contenedor de base de datos por servicio | Decisión del equipo (Nacho) |
+| Q-3 | Pregunta (profesor) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Decisión del equipo (Nacho) |
+| Q-4 | Pregunta (profesor) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o se añade también a las URL? | Si se añade a las URL, pasamos a 6.2 C | Decisión del equipo (Fernando) |
 | Q-5 | Pregunta (equipo) | ¿Qué condiciones tiene la cuenta de AWS que vamos a usar (créditos, instancias gratuitas)? | Cambia cuántas instancias de base de datos podemos tener | Antes del despliegue (Nacho) |
 
 ## 12. Revisión y resultado
