@@ -24,6 +24,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Borrador de DD-002 para el servicio de datos externos y meteorología AEMET (issue #214): fuentes, contratos, foto local, migración, resiliencia y preguntas para revisión; sin implementar ni aceptar nuevos ADR.
 
 - Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
+- Número de avisos sin leer en la campana (spec `frontend/010`, issue #209): la barra muestra cuántos avisos hay sin leer, con "99+" a partir de 100, se actualiza al navegar y al leer un aviso, y solo cuenta la respuesta de la última petición.
 
 ### Changed
 
