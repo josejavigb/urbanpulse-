@@ -7,7 +7,7 @@
 | Fecha / última revisión | 2026-11-21 / 2026-11-27 |
 | Iteración | Segunda iteración: servicio de auditoría con base de datos propia, panel de análisis y rol de auditor (F5) |
 | Revisores | Nacho (la auditoría actual y los roles están en `identity`) y Javi (paneles) |
-| Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [DD-004, PR #212](https://github.com/josejavigb/urbanpulse-/pull/212) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
+| Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [DD-004, PR #212](https://github.com/josejavigb/urbanpulse-/pull/212) · [DD-006, PR #221](https://github.com/josejavigb/urbanpulse-/pull/221) · [DD-007, PR #220](https://github.com/josejavigb/urbanpulse-/pull/220) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
 
 ## 1. Resumen ejecutivo
 
@@ -50,6 +50,19 @@ Así la auditoría queda separada del resto, no se pierde ni se altera, y el pan
 
 Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-001 ya fija lo que comparten todos los servicios (cómo se comunican, el UUID de la incidencia, el formato de los eventos y cómo se identifican los usuarios); este documento se centra en el servicio de auditoría.
 
+**Glosario**
+
+| Término | Qué significa aquí |
+|---|---|
+| Registro de auditoría | La tabla del servicio donde se guarda cada evento tal cual llega. Solo se añaden filas: nunca se modifican ni se borran |
+| Tabla resumen | Una tabla con datos ya calculados para el panel, que se rellena a partir del registro y se puede reconstruir desde él en cualquier momento |
+| Periodo | El tiempo que pasa una incidencia en un estado, desde que entra hasta que sale |
+| Mediana y p90 | La mediana es el valor que deja a la mitad de los casos por debajo; el p90, el que deja al 90 %. A diferencia de la media, no se distorsionan por unos pocos casos muy largos |
+| UUID | El identificador de la incidencia que comparten todos los servicios (DD-001). El id numérico solo existe dentro del monolito |
+| Registro de eventos del monolito | La tabla donde el monolito guarda cada evento en la misma transacción que el cambio, para enviarlo después y reintentarlo si falla (ADR-0004; patrón *outbox*) |
+| CQRS | Separar el modelo con el que se escribe del modelo con el que se consulta. Aquí, el registro es el de escritura y las tablas resumen, el de consulta |
+| Huella | Un resumen del texto (SHA-256 con una sal aleatoria por evento) que permite comprobar que no se ha cambiado, pero no leerlo ni adivinarlo |
+
 ## 3. Objetivos, no objetivos y alcance
 
 **Objetivos**
@@ -63,9 +76,16 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 
 - N1. No se registran los inicios de sesión ni las consultas.
 - N2. No hay informes exportables (RF19 sigue fuera de la v1).
-- N3. No hay alertas en tiempo real sobre la actividad.
-- N4. No se borra nada por antigüedad en esta iteración (sección 7.5).
+- N3. No hay alertas sobre la actividad de las incidencias (por ejemplo, "muchas reaperturas hoy"). Las alertas técnicas del servicio son las del DD-007.
+- N4. En esta iteración no se borra nada por antigüedad: los plazos de conservación del registro y de los textos libres dependen de la normativa (Q-2, sección 7.3).
 - N5. Cómo se comunican los servicios y cómo se identifican los usuarios no se decide aquí: lo fija el DD-001.
+
+**Escenario de uso**
+
+1. Un vecino reabre una incidencia de alumbrado que se había dado por resuelta, porque la farola sigue apagada.
+2. Días después, Marta, auditora, quiere saber por qué tardó tanto. Busca la incidencia y ve su historia completa: cuándo se creó, quién la validó, a qué departamento se asignó, qué técnico la empezó y la resolvió, la reapertura del vecino y el segundo cierre.
+3. En los indicadores ve que el p90 del tiempo que pasan las incidencias en "Asignada" ha subido este mes, y se lo comunica al responsable.
+4. Ni ella ni el administrador pueden modificar nada de lo que consultan.
 
 **Dentro del alcance:** el servicio y su base de datos, los eventos que recibe, su API de consulta, el panel, el rol de auditor, el traspaso de la auditoría que ya existe y los eventos que faltan por publicar (el alta y, con el DD-004, unir y separar).
 
@@ -83,7 +103,8 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 | RQ-3 | Calidad (integridad) | Nadie modifica ni borra un registro | La base de datos rechaza modificaciones y borrados en el registro, como hoy, y la API no permite escribir desde fuera | Alta |
 | RQ-4 | Calidad (escalabilidad) | Toda lectura de muchos datos va paginada | Los listados del servicio van paginados y las estadísticas aceptan como mucho un año (propuesta pendiente de acordar). Revisión del contrato OpenAPI | Alta |
 | RQ-5 | Calidad (rendimiento) | El panel responde rápido aunque haya muchos registros | Propuesta pendiente de acordar en el DD-007: que el 95 % de las peticiones del panel tarde 500 ms o menos con 100.000 incidencias | Media |
-| RQ-6 | Privacidad | Los mínimos datos personales en la base de datos de auditoría | Del ciudadano solo se guarda el id; del personal, el id, el rol y el nombre. Revisión del esquema | Alta |
+| RQ-6 | Privacidad | Los mínimos datos personales en la base de datos de auditoría, y los que se pueden borrar, separados del registro | Del ciudadano solo se guarda el id; del personal, el id, el rol y el nombre, que son lo necesario para saber quién hizo cada cambio y se conservan durante el plazo que fije la normativa (Q-2). Los textos libres van en una tabla aparte que se puede borrar sin tocar el registro. Revisión del esquema | Alta |
+| RQ-7 | Calidad (fiabilidad) | Con el servicio en pie, la auditoría no se queda atrás | Propuesta, con el SLO del DD-007: un evento llega al servicio en menos de 1 minuto. Se mide con la antigüedad del evento pendiente más viejo, y hay alertas de eventos pendientes y fallidos | Media |
 | RC-1 | Restricción | Lo que fija el DD-001: envío por HTTP desde el registro de eventos, formato común de los eventos, UUID, tokens firmados con RS256 y sin Spring Security | Revisión cruzada con el DD-001 | Alta |
 | RC-2 | Restricción | La solución más sencilla que cumpla y entrega a mediados de diciembre | Ninguna tecnología nueva fuera de las del DD-001, y cada una con su ADR | Alta |
 
@@ -200,7 +221,7 @@ flowchart LR
 
 | Qué | Código | Quién lo publica |
 |---|---|---|
-| Alta de la incidencia | `INCIDENT_REPORTED` | `incidents` (nuevo) |
+| Alta de la incidencia | `INCIDENT_CREATED`, el mismo código que usan el DD-001 y el DD-002 | `incidents` (nuevo) |
 | Validar, rechazar y pedir información | `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED` | `lifecycle` (ya existe) |
 | Asignar, empezar y resolver | `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED` | `lifecycle` (ya existe) |
 | Cerrar (también el cierre automático) y reabrir | `INCIDENT_CLOSED`, `INCIDENT_REOPENED` | `lifecycle` (ya existe) |
@@ -232,7 +253,7 @@ flowchart LR
 
 **El registro**
 
-Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma protección que tiene hoy `audit_logs`: la base de datos rechaza cualquier modificación o borrado. Cada fila guarda el identificador del evento (único), el tipo, la versión, cuándo pasó y cuándo llegó, el UUID de la incidencia (o el tipo y el id del recurso), quién lo hizo (id, rol y nombre si es personal), los estados de origen y destino si los hay, el detalle y el evento original completo. Tiene índices para lo que se consulta: por incidencia y fecha, por fecha y por persona.
+Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma protección que tiene hoy `audit_logs`: la base de datos rechaza cualquier modificación o borrado. Cada fila guarda el identificador del evento (único), el tipo, la versión, cuándo pasó y cuándo llegó, el UUID de la incidencia (o el tipo y el id del recurso), quién lo hizo (id, rol y nombre si es personal), los estados de origen y destino si los hay, la huella del texto libre si lo había, y el evento original sin ese texto. Tiene índices para lo que se consulta: por incidencia y fecha, por fecha y por persona.
 
 **Las tablas resumen**
 
@@ -255,7 +276,18 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 2. Los periodos de cada estado de los datos antiguos no se sacan del texto del detalle, sino de `status_changes`, que ya guarda el estado de origen y el de destino de cada cambio.
 3. Se sigue el orden de transición del DD-001: durante un tiempo se guarda en los dos sitios, después el panel lee del servicio y al final se retira `audit_logs` con una migración nueva, nunca editando la antigua.
 
-**Privacidad y retención:** del ciudadano solo se guarda el id. La única excepción posible es el texto libre que escriba, como el motivo de una reapertura, que queda pendiente de decidir (Q-3). No se borra nada por antigüedad en esta iteración, porque el registro es de solo añadir. El plazo real en producción depende de la normativa del ayuntamiento y queda abierto (Q-2).
+**Textos libres**
+
+Algunas acciones llevan un texto que escribe una persona: el motivo de un rechazo, de una reapertura o de una petición de información. Lo puede escribir el personal o un ciudadano, y en los dos casos podría incluir datos personales, por ejemplo la dirección de un vecino. Para que el auditor tenga toda la información sin que esos datos se queden guardados para siempre:
+
+- El texto no va en el registro, sino en una tabla aparte, `audit_event_texts`, enlazada al evento por su identificador.
+- El registro guarda la huella del texto: el SHA-256 del texto con una sal aleatoria propia de cada evento. La sal se guarda junto al texto, en la tabla que se puede borrar. Sin la sal no se puede adivinar el texto probando frases, que con textos cortos sería fácil, y no hay ninguna clave secreta que guardar.
+- Mientras el texto existe, la huella permite comprobar que no se ha cambiado. Al borrarlo se borra también su sal, y la huella que queda ya no se puede relacionar con nadie.
+- El panel junta los dos y el auditor ve el evento con su motivo.
+- El texto también pasa por el monolito antes de llegar. Para que no se quede allí: los eventos ya entregados se borran del registro de eventos (opción de borrado al completar de Spring Modulith; hoy se conservan), y los de la tabla de eventos fallidos se borran al reenviarlos. Es configuración del canal del DD-001.
+- Esa tabla sí se puede borrar. Si una persona pide que se borren sus datos, se borra su texto y el registro sigue intacto; el panel muestra "texto eliminado". Cuando se fije el plazo de conservación (Q-2), los textos más antiguos se borrarán solos.
+
+**Privacidad y retención:** del ciudadano solo se guarda el id, y los textos libres van aparte y se pueden borrar. El registro guarda los ids y, del personal, el rol y el nombre, que son lo necesario para la auditoría. En esta iteración no se borra; el plazo real de conservación del registro y de los textos en producción depende de la normativa del ayuntamiento y queda abierto (Q-2).
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
@@ -269,6 +301,7 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 | El servicio de auditoría está caído | Los eventos quedan pendientes en el monolito y se reenvían al volver | Nada en la aplicación. El panel muestra un error con "Reintentar" |
 | La base de datos de auditoría está caída | El servicio responde con error y el monolito lo reintenta más tarde | Igual que arriba |
 | El monolito está caído | No llegan eventos nuevos | El panel sigue funcionando con lo que ya tiene |
+| El servicio responde `401` o `403` (clave de servicio mal configurada) | No es un fallo del evento, porque afectaría a todos. Se trata como un error temporal: el monolito reintenta y salta una alerta crítica hasta que se corrige la clave (DD-001) | Nada en la aplicación. Los eventos esperan en el registro y llegan al corregirlo |
 | Llega un evento mal formado | Se responde `400` y no se reintenta. El monolito lo guarda en su tabla de eventos fallidos (DD-001), así que no se pierde. Cuando se corrige el fallo, se vuelve a enviar; como el servicio descarta los repetidos, reenviarlo es seguro | Nada. Se ve en la métrica de eventos fallidos (sección 7.6) |
 
 ### 7.5. Seguridad
@@ -278,11 +311,13 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 - **Nadie puede modificar ni borrar registros:** no hay ninguna ruta de escritura pública, y la base de datos rechaza las modificaciones y los borrados aunque se intenten desde SQL.
 - **Cuentas de auditor:** las crea el administrador, cuando exista el alta de cuentas del personal (issue #210).
 - **Secretos:** la clave de servicio y la contraseña de la base de datos, en variables de entorno.
+- **Protección de datos (RGPD):** el nombre del personal es un dato personal. Se guarda solo para la auditoría, solo lo ven el auditor y el administrador, y no sale en los logs. Del ciudadano solo se guarda el id. Los textos libres van aparte y se pueden borrar si alguien lo pide, y su huella lleva sal para que no se puedan adivinar: un SHA-256 sin sal de un texto corto seguiría siendo un dato seudónimo (sección 7.3). El plazo de conservación del registro y de los textos depende de la normativa del ayuntamiento y queda abierto (Q-2).
 
 ### 7.6. Operación y despliegue
 
 - Un contenedor más en Docker Compose, con su base de datos lógica `audit` en el mismo PostgreSQL (DD-001). Configuración por variables de entorno: la conexión a la base de datos, la clave pública de los tokens y la clave de servicio.
-- Comprobación de salud para que Docker Compose sepa cuándo está listo, y métricas según el DD-007. Además, el monolito publica cuántos eventos de auditoría tiene pendientes de enviar y cuántos han fallado, para ver enseguida si la auditoría se está quedando atrás.
+- Comprobación de salud para que Docker Compose sepa cuándo está listo, y métricas según el DD-007. Además, el monolito publica cuántos eventos de auditoría tiene pendientes de enviar, cuánto lleva esperando el más antiguo y cuántos han fallado, para ver enseguida si la auditoría se está quedando atrás.
+- **SLO y alertas:** los del DD-007. Un evento llega en menos de 1 minuto con el servicio en pie (RQ-7). Hay una advertencia si hay eventos pendientes durante 10 minutos y una alerta crítica ante cualquier evento fallido.
 - Cada evento recibido deja una línea en el log con su identificador y su tipo, sin datos personales.
 - En AWS es un contenedor más; la base de datos va en la misma instancia que las demás para no multiplicar el coste (DD-001).
 
@@ -297,6 +332,7 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 | Copiar una vez la auditoría actual (6.4) | No se pierde la historia | Los registros antiguos llevan el nombre actual de la persona | No |
 | Mediana y p90 del tiempo en cada estado, calculados al consultar sobre los periodos y con el intervalo acotado a un año | Cifras que no esconden los casos lentos, como pasa con la media | Más trabajo en cada consulta; se mide antes de complicarlo (R-5) | No |
 | Sin librería de gráficas: se reutilizan los componentes del panel de operación | Ninguna dependencia nueva | Gráficas sencillas | No |
+| Textos libres en una tabla aparte, con su huella con sal en el registro | El auditor tiene toda la información y los datos personales se pueden borrar sin tocar el registro | Una tabla más y juntarla al consultar | No: va en el ADR del servicio |
 
 Siguen vigentes el ADR-0004 (eventos con registro) y el ADR-0008 (convenciones de la API). El ADR-0003 se sustituye en parte con el ADR que salga del DD-001. La parte de auditoría de la spec `identity/008` quedará sustituida por el ADR del servicio.
 
@@ -305,12 +341,14 @@ Siguen vigentes el ADR-0004 (eventos con registro) y el ADR-0008 (convenciones d
 Se hace en la etapa 4 del reparto, después de terminar la primera versión y de medirla.
 
 1. **Antes de empezar** (de otros DD): los tokens con RS256, el rol de auditor, el reenvío periódico del registro de eventos y los estados en `AuditableAction` (DD-001, Nacho), y el UUID de la incidencia con el evento del alta (Fernando). Los eventos de los duplicados (Javi) y de unir y separar (Fernando) pueden llegar después: el servicio los guarda en cuanto empiecen a publicarse.
-2. **Servicio mínimo:** el proyecto, su base de datos con Flyway, el registro y la ruta interna que recibe eventos sin duplicarlos, con sus pruebas.
-3. **El monolito envía los eventos al servicio** y, durante un tiempo, los sigue guardando también en `audit_logs`. Se comparan los dos para comprobar que no falta ni sobra nada.
-4. **Tablas resumen, rutas de consulta y reconstrucción**, con sus pruebas.
-5. **El panel en la aplicación web** (issue #206) y el acceso del auditor.
-6. **Traspaso:** se copia `audit_logs` al servicio, la pantalla de auditoría del administrador pasa a leer del servicio y se retira la tabla local con una migración nueva.
-7. **Pruebas de resiliencia** con el servicio caído (sección 10).
+2. **Servicio mínimo:** el proyecto, su base de datos con Flyway, el registro, la tabla de textos libres y la ruta interna que recibe eventos sin duplicarlos, con sus pruebas. *Se puede enseñar:* un evento enviado dos veces queda guardado una sola vez.
+3. **El monolito envía los eventos al servicio** y, durante un tiempo, los sigue guardando también en `audit_logs`. Se comparan los dos para comprobar que no falta ni sobra nada. *Se puede enseñar:* validar una incidencia y ver su registro en las dos bases de datos.
+4. **Tablas resumen, rutas de consulta y reconstrucción**, con sus pruebas. *Se puede enseñar:* los indicadores por la API, y que salen iguales después de reconstruir.
+5. **El panel en la aplicación web** (issue #206) y el acceso del auditor. *Se puede enseñar:* el escenario de uso de la sección 3, entrando como auditor.
+6. **Traspaso:** se copia `audit_logs` al servicio, la pantalla de auditoría del administrador pasa a leer del servicio y se retira la tabla local con una migración nueva. *Se puede enseñar:* la historia anterior de la demo dentro del panel nuevo.
+7. **Pruebas de resiliencia** con el servicio caído (sección 10). *Se puede enseñar:* parar el servicio, seguir usando la aplicación y ver que al volver no falta ningún registro.
+
+Todos los pasos son de la etapa 4 del reparto. No se fijan fechas hasta que se confirme la de la entrega final.
 
 **Dependencias:** el paso 1 bloquea los demás. El panel (paso 5) se puede empezar antes con datos simulados.
 
@@ -329,6 +367,7 @@ Se hace en la etapa 4 del reparto, después de terminar la primera versión y de
 | Reconstrucción | Vaciar las tablas resumen y reconstruirlas a partir del registro | Testcontainers | Mismos resultados que antes | Prueba de integración |
 | RF02 | Consultar con cada rol | Pruebas web | Auditor y administrador, 200; el resto, 403; sin token, 401 | Pruebas web |
 | RQ-3 | Intentar modificar o borrar un registro desde SQL | Testcontainers | La base de datos lo rechaza | Prueba de integración |
+| RQ-6 | Borrar el texto libre de un evento | Testcontainers | El registro sigue intacto, el panel muestra "texto eliminado" y la huella deja comprobar que los textos que quedan no se han cambiado | Prueba de integración |
 | RQ-4 | Revisar el contrato | CI | Ningún listado sin paginar | Prueba de contrato |
 | RQ-5 | Carga sobre las rutas del panel con 10.000 y 100.000 incidencias, con los datos de la carga por SQL del experimento 4 | Máquina de medición (DD-007) | El umbral que se acuerde en el DD-007 | Informe de k6 y plan de ejecución de la consulta de percentiles (`EXPLAIN ANALYZE`) |
 | Cambio de día | Guardar una acción a las 00:30 de Madrid | Testcontainers | Cuenta en ese día y no en el anterior, también con el cambio de hora | Prueba de integración |
@@ -344,21 +383,21 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 | R-1 | Riesgo | Un error de código descuadra las tablas resumen | Indicadores falsos | Reconstrucción a partir del registro, y una prueba que compara los resúmenes con el cálculo directo sobre el registro (José) |
 | R-2 | Riesgo | Un evento mal formado se rechaza y no se reintenta | No se pierde, porque queda en la tabla de eventos fallidos del monolito, pero falta en la auditoría hasta que alguien lo corrige y lo reenvía | El monolito ya valida cada evento al crearlo; además, prueba de contrato, métrica de eventos fallidos y reenvío seguro, porque el servicio descarta los repetidos (José) |
 | R-3 | Riesgo | Plazo: el servicio depende de piezas de otros (RS256, rol de auditor, UUID) | Llegar a diciembre sin el servicio | Servicio mínimo primero y transición que permite seguir con `audit_logs` (José) |
-| R-4 | Riesgo | El detalle de algunas acciones es texto libre, como el motivo de una reapertura, y un ciudadano podría escribir datos personales | Datos personales en una base de datos de la que no se puede borrar nada | Pendiente de decidir (Q-3) |
 | R-5 | Riesgo | La mediana y el p90 del tiempo en cada estado se calculan en cada consulta y podrían ir lentos con muchos datos | El panel no cumple el RQ-5 | Se mide con la carga del experimento 4. Si no cumple, se guarda cada día cuántos periodos caen en cada tramo de duración (menos de 1 hora, de 1 a 24 horas, de 1 a 7 días…), y con esos tramos, que sí se pueden ir sumando, se sacan percentiles aproximados (José) |
-| Q-2 | Pregunta | ¿Cuánto tiempo hay que conservar la auditoría en producción? | Si hay plazo, hace falta un proceso de borrado | Se plantea en la validación del martes 24 |
-| Q-3 | Pregunta | ¿Se guarda el texto libre que escribe un ciudadano (por ejemplo, el motivo de una reapertura) o solo la acción? | Privacidad frente a información para el auditor | Se decide en la revisión del equipo |
+| Q-2 | Pregunta | ¿Cuánto tiempo hay que conservar el registro y los textos libres de la auditoría en producción? | Fija cuándo se borran los textos y hasta cuándo se guarda el registro | Se plantea en la validación |
 
 **Resueltas**
 
 | ID | Pregunta | Decisión |
 |---|---|---|
 | Q-1 | El DD-001 llamaba a la ruta de consulta de dos formas (`audit-events` y `audit-logs`) | Nacho lo ha unificado en el DD-001: las rutas son `/audit/api/v1/audit-events` y las del panel llevan el mismo prefijo (sección 7.2) |
+| Q-3 | ¿Se guarda el texto libre que escriben el personal o los ciudadanos (por ejemplo, el motivo de una reapertura)? Si se guarda en el registro, sus datos personales no se podrían borrar nunca; si no se guarda, el auditor pierde información | Se guarda, pero en una tabla aparte que se puede borrar, con su huella con sal en el registro (sección 7.3). El auditor lo ve todo y los datos personales de los textos se pueden borrar |
 
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** Nacho y Javi han aprobado el borrador, con sugerencias que no bloqueaban. Se han incorporado todas:
   - De Nacho: buscar solo por UUID, los estados como campos propios de `AuditableAction`, los periodos antiguos desde `status_changes`, el prefijo `/audit`, el periodo máximo de las estadísticas y la tabla de eventos fallidos.
+  - De Nacho, en la segunda revisión: el `401` o `403` de la clave de servicio se reintenta y avisa en vez de ir a eventos fallidos, la huella con sal por evento, borrar del monolito los eventos ya entregados y aclarar en RQ-6 qué datos se conservan.
   - De Javi: qué enseña cada panel, las decisiones sobre duplicados, la mediana y el p90 en lugar de la media, los rechazos por duplicado aparte, los días en hora de Madrid y las gráficas sin librería.
 - **Resolución:** pendiente de la validación; estado Borrador.
 - **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben después de la validación.
