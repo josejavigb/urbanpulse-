@@ -114,3 +114,6 @@ jobs:
       # Script de datos sintéticos de la demo (spec identity/010): solo su lógica, sin backend
       - name: Tests del script de datos de la demo
         run: node --test '../scripts/demo-data/**/*.test.mjs'
+
+      - name: Tests de preparación de capacidad y pico (bloque 2)
+        run: node --test '../scripts/performance/block2/**/*.test.mjs'

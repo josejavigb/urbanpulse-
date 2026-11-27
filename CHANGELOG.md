@@ -33,6 +33,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Borrador del DD-001, arquitectura de la segunda iteración (`docs/design-docs/DD-001-arquitectura-segunda-iteracion.md`): monolito más servicios de datos externos y de auditoría, comunicación por HTTP con *outbox*, UUID de la incidencia, JWT con RS256, resiliencia común y paginación.
 - Plantillas de issues: la de funcionalidad añade los apartados "Criterios de aceptación" y "Dependencias", para que todos los issues de funcionalidad se escriban igual, y la de funcionalidad y la de tarea técnica ponen un ejemplo en la primera casilla de criterios (issue #223).
 
+- Preparación de los experimentos 2 y 3 del Bloque 2 (spec `search/009`, issue #182): diseño de capacidad/pico, previsualización offline y validaciones de escenarios y payloads; sin mediciones finales ni kit común duplicado.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added
