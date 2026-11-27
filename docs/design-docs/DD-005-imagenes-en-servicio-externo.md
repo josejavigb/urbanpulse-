@@ -4,9 +4,9 @@
 |---|---|
 | Estado | Borrador |
 | Autoría | Fernando Pinilla Molina |
-| Fecha / última revisión | 2026-11-20 |
+| Fecha / última revisión | 2026-11-27 |
 | Iteración | Segunda iteración: F2 y resiliencia Q7 |
-| Revisores | Nacho y Juanjo; revisión pendiente |
+| Revisores | Nacho y Juanjo. José también ha revisado la propuesta |
 | Enlaces | [Issue #191](https://github.com/josejavigb/urbanpulse-/issues/191) · [Plantilla y reparto, PR #187](https://github.com/josejavigb/urbanpulse-/pull/187) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
 
 ## 1. Resumen ejecutivo
@@ -22,7 +22,7 @@ Ana registra una avería con dos fotos. La incidencia y la primera foto se guard
 ## 3. Objetivos, no objetivos y alcance
 
 **Objetivos**
-- O1. Almacenar fotos y vídeos fuera de PostgreSQL con acceso privado y lectura de evidencias previas.
+- O1. Sacar fotos y vídeos del disco local del servidor. Una segunda instancia debe poder descargar en privado un fichero subido por la primera. Mantener la lectura de evidencias previas.
 - O2. Conservar el alta y la primera foto si falla la segunda, permitiendo reintento seguro.
 
 **No objetivos**
@@ -46,50 +46,71 @@ Ana registra una avería con dos fotos. La incidencia y la primera foto se guard
 
 - **C4 Contexto/Contenedores:** [modelo vigente](../architecture/workspace.dsl); el almacén es disco local.
 - **Flujo actual:** selección → `POST` del incidente → subida individual → cabecera y MIME → disco y SHA-256 → metadatos → descarga autenticada. El rollback intenta borrar, pero no cubre caída de proceso ni fallo de limpieza. El puerto actual declara `store`, `load`, `delete`, sin garantizar atomicidad ni idempotencia.
-- **Dependencias y restricciones:** el [controlador](../../src/main/java/com/urbanpulse/backend/incidents/web/AttachmentController.java) comprueba acceso mediante P2. Hoy el dueño y el personal autorizado leen; #192 propone acotar acceso del personal. [DD-001](https://github.com/josejavigb/urbanpulse-/pull/189) está en borrador; correlación y resiliencia común dependen de su revisión. Coordinar propiedad con [DD-004 #190](https://github.com/josejavigb/urbanpulse-/issues/190). [#20](https://github.com/josejavigb/urbanpulse-/issues/20) y PR #53 son antecedentes, no especificación actual completa de roles.
+- **Dependencias y restricciones:** el [controlador](../../src/main/java/com/urbanpulse/backend/incidents/web/AttachmentController.java) comprueba acceso mediante P2. Hoy el dueño y el personal autorizado leen; #192 propone acotar acceso del personal. [DD-001](https://github.com/josejavigb/urbanpulse-/pull/189) está integrado en `develop`. Define la correlación y la cabecera común `Idempotency-Key`. El presupuesto de la transferencia de medios se especifica en §7.4. Coordinar propiedad con [DD-004 #190](https://github.com/josejavigb/urbanpulse-/issues/190). [#20](https://github.com/josejavigb/urbanpulse-/issues/20) y PR #53 son antecedentes, no especificación actual completa de roles.
 
 ## 6. Alternativas consideradas
+
+**Dónde guardar los archivos**
 
 | Alternativa | Descripción | Ventajas | Inconvenientes / riesgos | Evidencia disponible |
 |---|---|---|---|---|
 | A | Objetos privados compatibles con S3 | Comparte objetos entre instancias; encaja con AWS | Coste por almacenamiento, solicitudes y transferencia; operación y dependencia externa | [ADR-0010](../architecture/adrs/0010-almacenamiento-de-adjuntos-tras-un-puerto.md) |
 | B | Cloudinary | Servicio especializado para fotos y vídeos | Configuración de acceso y transformaciones; dependencia del proveedor | [Acceso a medios](https://cloudinary.com/documentation/control_access_to_media): `private` puede dejar derivados públicos, `authenticated` protege ambos |
 | C | Disco con volumen | Referencia local sencilla | Copias y disponibilidad compartida a cargo del equipo | D-12 y D-13 |
+
+**Cómo subir los archivos**
+
+| Alternativa | Descripción | Ventajas | Inconvenientes / riesgos | Evidencia disponible |
+|---|---|---|---|---|
 | D | Subida mediada por backend | Autorización y validación antes de enviar | La API consume ancho de banda y recursos | Flujo actual |
 | E | Subida directa firmada | Menos transferencia por la API | Confirmación y validación posteriores, tratamiento de objetos no validados | [URL prefirmadas S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html) pueden reutilizarse hasta caducar |
 
-**Criterios de comparación:** coste, complejidad, disponibilidad, privacidad y operación local. **Elección propuesta y justificación:** A para despliegue futuro y D para la subida; C para desarrollo. Las fuentes oficiales se consultaron el 19/11/2026. No se han comprobado tarifas, región ni cuota gratuita: deben evaluarse con volúmenes reales antes de contratar. Reconsiderar la vía directa si las mediciones de transferencia justifican su complejidad.
+**Elección propuesta.** Adoptar A y D. Permiten autorizar antes de enviar y compartir evidencias entre instancias. En clase se propone [SeaweedFS en Docker Compose](https://github.com/seaweedfs/seaweedfs) como almacén privado independiente con API S3. El mismo adaptador recibe por configuración el endpoint, el depósito y las credenciales. C sirve para leer adjuntos anteriores durante la migración. Reconsiderar E si las medidas de tráfico o latencia lo justifican.
+
+**Coste y cuota para decidir.** Supuesto ilustrativo de un mes completo con 1.000 fotos de 2 MiB retenidas, una escritura y cuatro descargas por foto. Equivale a 1,95 GiB almacenados y 7,81 GiB leídos. No incluye vídeos, copias ni tráfico del backend.
+
+| Opción | Aplicación al supuesto |
+|---|---|
+| S3 Standard | A precios de referencia de Virginia del Norte (USD), 1,95 × 0,023 de almacenamiento + 1.000 PUT × 0,000005 + 4.000 GET × 0,0000004 ≈ **0,052 USD** antes de transferencia, copias, impuestos y créditos. Para desplegar, recalcular con la región y cuenta de clase. AWS anuncia hasta 200 USD en créditos para nuevas cuentas elegibles. El plan gratuito dura como máximo seis meses. [Tarifas](https://aws.amazon.com/s3/pricing/) · [Ejemplo de cálculo de AWS por operación](https://aws.amazon.com/blogs/awsforsap/audit-your-sap-systems-with-aws-config-part-i/) · [Condiciones del plan gratuito](https://aws.amazon.com/free/) |
+| Cloudinary | El plan gratuito anuncia **25 créditos mensuales** compartidos entre almacenamiento, entrega y transformaciones. Para el ejemplo de fotos sin derivados, el orden de magnitud es 10 créditos. Antes de elegirlo, probar la descarga privada y el límite por archivo con una imagen y un vídeo de 20 MiB. [Plan y cuotas](https://cloudinary.com/pricing) |
+| SeaweedFS en clase | Se utiliza el equipo del laboratorio, con un volumen persistente propio y sin factura de nube. Medir espacio del volumen y recuperación tras reiniciar el almacén. La demo comprueba la integración local. |
+
+Referencias consultadas el 27/11/2026. Los importes son estimaciones de diseño.
 
 ## 7. Diseño propuesto
 
 ### 7.1. Visión y diagramas C4
 
 - **Contexto (L1):** se incorpora un proveedor privado como sistema externo propuesto.
-- **Contenedores (L2):** backend → puerto de almacenamiento → proveedor; PostgreSQL conserva metadatos. Disco local sigue disponible en desarrollo y transición.
+- **Contenedores (L2):** backend → puerto de almacenamiento → proveedor; PostgreSQL conserva metadatos. En la demo dos instancias del backend usan el mismo depósito de Compose y la misma base de datos. Se conserva el lector de disco para evidencias previas.
 - **Componentes (L3):** P2 conserva la autorización; ningún cliente recibe credenciales del proveedor.
 - **Secuencia:** alta confirmada → foto 1 guardada → foto 2 falla o queda pendiente → ciudadano ve el resultado de cada archivo y puede reintentar solo la segunda.
 
 ### 7.2. Interfaces y contratos
 
-Mantener alta y subida como operaciones separadas. En una evolución de la API cada subida lógica usa una clave de idempotencia estable ligada a usuario, reporte y contenido; devolver estado de operación y error estructurado. La misma clave con contenido distinto genera conflicto. La descarga pasa por backend, que comprueba acceso en cada petición. Acordar DTO, códigos, tiempo de retención de claves y actualización de [OpenAPI](../api/openapi.json) en la spec posterior.
+El alta de la incidencia y la subida de cada fichero son peticiones independientes. En la subida el cliente envía `Idempotency-Key` con un UUID por fichero. Conserva esa clave al repetir la segunda foto aunque la primera ya esté disponible. P2 verifica acceso al reporte y limita el tamaño antes de contactar con el almacén. Un éxito confirmado devuelve el adjunto (201). Una escritura de resultado incierto devuelve 202, un identificador de operación y una referencia de consulta autenticada. Repetir la clave devuelve el adjunto existente o el estado pendiente. Cambiar el contenido con la misma clave da 409. La descarga autorizada solo sirve objetos disponibles. Concretar el DTO, la consulta de operación y el periodo de retención en [OpenAPI](../api/openapi.json) y #199.
 
 ### 7.3. Modelo y gestión de datos
 
-La evidencia conserva su reporte de origen y autor. Como propone DD-004, unir problemas no permite que Ana vea la foto de Luis. Mantener referencia explícita a disco o proveedor por objeto. La huella y tamaño persistidos corresponden a los bytes finalmente almacenados. Antes de enviar imágenes externas se propone retirar EXIF/GPS; definir transformación reproducible o conservar temporalmente los bytes transformados de forma protegida. La huella del original y la del transformado no son intercambiables.
+El adjunto conserva reporte de origen, autor y ubicación (disco histórico o proveedor). Unir incidencias conserva los mismos permisos por reporte. P2 reserva una fila `PENDING` **antes** de enviar el objeto. Una restricción única por actor, reporte y clave de idempotencia identifica la subida lógica. La fila contiene una clave física aleatoria, privada y estable, tamaño, huella del contenido recibido y huella de los bytes que se enviarán. El reintento debe reproducir la misma transformación. La descarga resuelve el identificador de adjunto y comprueba el permiso en cada petición.
+
+En fotos se retira EXIF antes de transmitirlas y de calcular la huella del objeto. Las coordenadas incrustadas pueden identificar a una persona, aunque no sean necesarias para gestionar la incidencia. Se aplica minimización en origen conforme a los arts. 4.1 y 5.1.c del [Reglamento (UE) 2016/679](https://eur-lex.europa.eu/legal-content/ES/TXT/?uri=CELEX:32016R0679). La ubicación declarada en el reporte se gestiona por separado. La spec definirá el tratamiento de metadatos de vídeo y de formatos que el servidor no pueda sanear.
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
-El alta confirma su transacción antes de subir fotos: el fallo del proveedor no deshace una incidencia creada. Cada subida lógica reserva una operación persistente. Cada generación de envío recibe una clave física distinta e inmutable, registrada antes de enviar; al consultar o reintentar una generación incierta se conserva su clave. Solo se anuncia disponible al confirmar metadatos y objeto mediante una actualización condicional que comprueba que la generación sigue vigente.
+Cada fichero tiene una sola reserva y una sola clave de objeto. El adaptador crea el objeto con condición de ausencia. Si ya existe, comprueba longitud y suma de comprobación de los bytes antes de marcar la fila `AVAILABLE`. Un ETag por sí solo no acredita SHA-256. La transición solo procede desde una reserva vigente. #199 debe probar escritura condicional y verificación con la versión concreta del almacén.
 
-| Situación | Resultado y recuperación propuestos |
+| Situación | Qué hace P2 y qué ve el ciudadano |
 |---|---|
-| Objeto guardado, falla PostgreSQL | No anunciar éxito; conciliar la clave y huella o borrar después de un plazo de gracia y comprobar referencias. |
-| Metadatos sin objeto | Descarga con error recuperable; registrar y alertar, restaurar copia o solicitar nueva subida. |
-| Timeout tras recibir bytes | Estado desconocido: consultar la clave de esa generación y verificar huella antes de confirmar o reintentar. |
-| Caída antes de enviar bytes | El archivo no se puede reconstruir; caducar la reserva y pedir reenvío del mismo fichero sin recrear incidencia. |
-| Reintento | Misma clave lógica y contenido recuperan el estado anterior; si se inicia otra generación, usa otra clave física. Una escritura tardía no sobrescribe la nueva ni puede publicarse si ya no es vigente; su objeto se concilia como huérfano. |
+| Falla la segunda foto | El alta y la primera foto siguen disponibles. La interfaz conserva el nombre y estado de la segunda y permite reintentar solo ese fichero. |
+| Timeout o caída después de guardar los bytes | La reserva sigue pendiente. La conciliación consulta la misma clave y verifica el contenido. Si coincide, marca disponible. Si la comprobación detecta otros bytes, bloquea la publicación y registra el fallo. |
+| Se interrumpe el envío antes de guardar el objeto | Tras comprobar la ausencia, el cliente puede reenviar una vez el mismo fichero con la misma clave. Una escritura tardía compite mediante creación condicional y nunca reemplaza un objeto publicado. |
+| Falta un objeto que figuraba disponible | Se informa de fallo recuperable y se investiga o restaura desde copia. Se conserva la referencia para reparar el adjunto. |
+| Limpieza D-14 | Una tarea periódica revisa pendientes antiguos y objetos sin referencia. Comprueba huella y estado, excluye cargas activas y copias de migración, y vuelve a comprobar la reserva bajo bloqueo. Primero caduca la reserva y después elimina el objeto tras el plazo de gracia. La clave nunca se reasigna. Una escritura que llegue tras caducar queda para la siguiente pasada y no se puede publicar. |
 
-La conciliación excluye cargas activas, objetos referenciados y copias protegidas para reversión. Define un plazo de actividad y vuelve a comprobar la generación bajo control transaccional antes de actuar. El proveedor no ofrece por sí solo bloqueo de escritores: las claves separadas y la publicación condicional impiden que una generación anterior sustituya a la actual. Las operaciones inciertas no se borran hasta verificar su estado. El puerto vigente no ofrece estas garantías: deberán definirse y probarse en el futuro contrato de adaptador.
+**Presupuesto inicial para 20 MiB, pendiente de medir.** Se proponen 2 s para conectar y 60 s en total para el intento hacia el almacén, incluidos conexión y envío. Para la petición completa se proponen 120 s, incluidos recepción desde el móvil, validación y respuesta. El backend usa siempre el menor de 60 s y el tiempo restante. El cliente y el proxy deben cubrir ese plazo. El SDK realiza un único intento de escritura por petición. El cliente consulta la operación tras un timeout, un 429 o un 5xx y respeta `Retry-After` si se recibe. Se admite un único reenvío explícito por fichero cuando se ha comprobado la ausencia. Ante errores de formato, permisos o contenido distinto, se muestra el error directamente. Un resultado todavía incierto continúa en conciliación.
+
+Se propone empezar sin *circuit breaker*. La subida es independiente del alta y los intentos tienen límite. Medir latencia, concurrencia y saturación en la demo. Si una caída sostenida agota el pool o perjudica al alta, revisar la decisión junto al ADR de Resilience4j del DD-001.
 
 ### 7.5. Seguridad
 
@@ -97,7 +118,7 @@ Validar tamaño y cabecera real en servidor, además del MIME declarado. El back
 
 ### 7.6. Operación y despliegue
 
-Registrar fallos, operaciones pendientes antiguas y resultados de conciliación sin contenido, EXIF ni secretos. Definir alertas, retención y coste tras establecer línea base con DD-007; no hay umbrales aprobados. Proteger copias y fuentes de migración hasta verificar retorno. Se propone que el CI use disco y un proveedor simulado; una prueba en cloud real será necesaria para permisos, cuotas y comportamiento operativo del proveedor elegido.
+Registrar fallos, operaciones pendientes antiguas y resultados de conciliación sin contenido, EXIF ni secretos. Definir alertas, retención y coste tras establecer línea base con DD-007; no hay umbrales aprobados. Proteger copias y fuentes de migración hasta verificar retorno. Se propone que el CI use disco y un proveedor simulado; la demo de Compose verificará el adaptador S3 con un almacén real y aislado. Una prueba en el despliegue final será necesaria para permisos, cuotas y comportamiento operativo del proveedor elegido.
 
 ## 8. Decisiones y trade-offs
 
@@ -123,7 +144,9 @@ El [ADR-0010](../architecture/adrs/0010-almacenamiento-de-adjuntos-tras-un-puert
 | Requisito | Prueba/experimento | Entorno y datos | Métrica / umbral | Evidencia esperada |
 |---|---|---|---|---|
 | RF05 | Contrato guardar, leer y borrar; tipo falso y límite | Disco y proveedor simulado en CI | Bytes y huella coherentes | Tests de adaptador e integración |
-| F2, Q7 | Alta y dos fotos; segunda agota tiempo y una generación antigua termina tras el reintento | PostgreSQL Testcontainers y proveedor controlable, sin credenciales reales | Incidencia y primera visibles; solo la generación vigente se publica, sin sobrescritura; objeto antiguo conciliado | Test de fallo, concurrencia y reintento |
+| F2, Q7 | Alta y dos fotos. Inyectar timeout en la segunda y hacer que el primer envío termine tarde | Testcontainers y adaptador controlable | Una incidencia, un adjunto visible por fichero verificado y una sola clave física para el reintento | Test de concurrencia y fallo parcial |
+| F2, O1 | Subir por instancia A, descargar por B. Interrumpir el almacén en la segunda foto, restaurarlo y reintentarla desde B. Intentar descargar como otro ciudadano | Compose con dos instancias, una BD, SeaweedFS privado y dos cuentas | Primera foto íntegra, segunda recuperada una vez, SHA-256 esperado y 404 para el ciudadano ajeno | Demostración reproducible antes de AWS |
+| Q7 | Enviar 20 MiB bajo latencia y con proveedor caído | Compose con fallos controlados | Registrar duración, intentos, concurrencia y efecto en altas. Contrastar con los presupuestos de §7.4 | Trazas sin contenido privado y ajuste de la spec |
 | RF02 | Ana intenta descargar foto de Luis tras unión | Dos ciudadanos y personal autorizado | Ciudadano ajeno recibe 404 | Tests web y de integración |
 | D-14, D-15, D-16, D-17 | Cuota, huérfano, carga activa, MOV y EXIF GPS | Simulador y ficheros de prueba | Conserva referencias y respeta política aprobada | Tests de regresión |
 | Migración | Leer anteriores y nuevos y ensayar reversión | Copia de BD y almacenes simulados | Sin pérdida ni exposición accidental | Informe de integridad |
@@ -139,12 +162,12 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 | Q-1 | Pregunta | ¿Cuotas, MOV, retención y periodo de reconciliación? | Privacidad y costes | Fernando y Juanjo deciden en #199 |
 | Q-2 | Pregunta | ¿Tratamiento de vídeo, EXIF y análisis malicioso? | Privacidad y seguridad | Equipo acuerda política y alcance |
 | Q-3 | Pregunta | ¿Cómo se muestra y reintenta cada fallo en móvil? | Experiencia ciudadana | Juanjo y Fernando acuerdan contrato |
-| Q-4 | Pregunta | ¿Plazos, claves de idempotencia y autorización del personal? | Recuperación y acceso | Nacho y Fernando coordinan DD-001 y #192 |
+| Q-4 | Pregunta | ¿Qué plazos confirma la demo, cuánto se retienen las claves y qué personal autoriza #192? | Recuperación y acceso | Nacho y Fernando coordinan DD-001 y #192 |
 
 ## 12. Revisión y resultado
 
-- **Comentarios de revisión:** pendientes de Nacho y Juanjo.
-- **Resolución:** pendiente; estado Borrador.
+- **Comentarios de revisión:** Nacho pidió corregir O1, comparar costes y acotar los reintentos. José propuso el almacén local en Compose, la reserva previa y la referencia de privacidad. [Discusión de la PR #213](https://github.com/josejavigb/urbanpulse-/pull/213).
+- **Resolución:** propuesta actualizada el 27/11. Pendiente de revisión de esta versión y del ensayo en Compose.
 - **Decisiones registradas:** ninguna nueva; se propondrá ADR que sustituya ADR-0010 tras revisión.
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 
