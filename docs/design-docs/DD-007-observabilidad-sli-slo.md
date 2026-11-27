@@ -4,7 +4,7 @@
 |---|---|
 | Estado | Borrador |
 | Autoría | Nacho |
-| Fecha / última revisión | 2026-11-26 |
+| Fecha / última revisión | 2026-11-26 / 2026-11-27 |
 | Iteración | Segunda iteración: poder medir los atributos de calidad de la aplicación y fijar los objetivos que se comprueban en la práctica de k6 |
 | Revisores | José y Juanjo; validación del profesor |
 | Enlaces | Issue #217 · PR #220 · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
@@ -60,7 +60,7 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 - O1. Saber, para cada operación de la API, **cuánto tarda (p50, p95 y p99), cuántas peticiones atiende por segundo y cuántas fallan**, desde el cliente (k6) y desde el servidor (Micrometer).
 - O2. Poder explicar **dónde se va el tiempo**: base de datos, pool de conexiones, hilos de Tomcat o JVM.
 - O3. Tener **SLO escritos por tipo de operación**, con alertas de advertencia y críticas, que sirvan de criterio de aprobado en los experimentos.
-- O4. Seguir una petición en **los logs de todos los servicios** con su `X-Request-ID` y, si la hay, con el UUID de la incidencia.
+- O4. Seguir una petición en **los logs de todos los servicios** con su `X-Request-ID`, y un evento con su `eventId`. Los logs no llevan el UUID de la incidencia ni datos de personas (regla común del DD-001, 7.5).
 - O5. Que cualquiera del equipo pueda **lanzar un experimento con un solo comando** y obtener resultados comparables (mismo kit, mismos datos, tres repeticiones).
 
 **No objetivos**
@@ -84,7 +84,7 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 | RQ-03 | Calidad (rendimiento) | Saber cuándo el sistema deja de cumplir sus objetivos (experimentos 2 y 3) | SLO escritos por operación (sección 7.2), que el kit usa como umbrales (`thresholds`) de k6 | Alta |
 | RQ-04 | Calidad (trazabilidad) | Seguir una petición en los logs de varios servicios | Dado un `X-Request-ID`, aparecen todas sus líneas en los logs JSON de los servicios por los que pasó | Media |
 | RQ-05 | Calidad (seguridad) | Las métricas no deben quedar expuestas a cualquiera | Desde fuera de la red de Docker, `/actuator/*` no responde en ningún puerto publicado. Test de integración | Alta |
-| RQ-06 | Calidad (rendimiento) | Medir no debe cambiar lo medido de forma apreciable | Sin `show-sql` en las mediciones. Coste del registro de métricas comparado en el experimento 1, con y sin histogramas (H-2) | Media |
+| RQ-06 | Calidad (rendimiento) | Medir no debe cambiar lo medido de forma apreciable | Las mediciones usan el perfil `perf`: sin `show-sql` y con logs JSON. Coste del registro de métricas comparado en el experimento 1, con y sin histogramas (H-2) | Media |
 | RC-01 | Restricción | La solución más sencilla que cumpla (enunciado). Tecnología nueva con ADR (AGENTS.md) | Un ADR de observabilidad y pruebas de carga. Solo librerías de Spring Boot y Micrometer en el código | Alta |
 | RC-02 | Restricción | Sin Spring Security (ADR-0007 rechazado) | La protección de `/actuator` no usa Spring Security | Alta |
 | RC-03 | Restricción | Mediciones en portátiles del equipo, no en la nube, hasta el final | Entorno y máquina descritos en cada informe. Tres repeticiones | Alta |
@@ -117,7 +117,11 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 | B | `logstash-logback-encoder` con un `logback-spring.xml` propio | Muy configurable | Librería y fichero nuevos para lo mismo que A |
 | C | Seguir con texto plano | Nada que hacer | No cumple "logs estructurados" |
 
-**Elección propuesta:** **A,** en JSON para Docker y las mediciones, y en texto en el perfil `dev` local. Cada línea lleva `requestId` y, cuando la acción es sobre una incidencia, su `incidentUuid` en el MDC (DD-001). `show-sql` pasa a estar solo en el perfil `dev`.
+**Elección propuesta:** **A.**
+
+- **Formato:** JSON en Docker y en las mediciones, y texto en el perfil `dev` local.
+- **Qué lleva cada línea:** el `requestId` y, en los listeners del registro de eventos, el `eventId`, los dos en el MDC. Nunca el UUID de la incidencia, ubicaciones ni datos de personas (DD-001, 7.5).
+- **Perfil de medición `perf`:** hoy el backend de Docker arranca con `dev`, que trae los usuarios de ejemplo pero también `show-sql`. Por eso las mediciones arrancan con los perfiles **`dev,perf`**: `dev` conserva los usuarios y `perf`, que va detrás y manda, quita `show-sql` y pone los logs en JSON. Así la medición tiene los usuarios que necesita y no paga el coste de escribir cada consulta.
 
 ### 6.3. Cómo llegan las métricas de k6 a Grafana
 
@@ -177,7 +181,12 @@ flowchart LR
 | Escritura | `validate_incident` | `POST /api/v1/incidents/{id}:validate` |
 | Autenticación | `login` | `POST /api/v1/auth/login` |
 
-El inicio de sesión va aparte porque BCrypt es lento a propósito. Si se mezclara con el resto, falsearía las latencias. En los experimentos, cada usuario virtual inicia sesión una vez en `setup()`; el token dura 1 h.
+El inicio de sesión va aparte porque BCrypt es lento a propósito. Si se mezclara con el resto, falsearía las latencias.
+
+En k6, `setup()` se ejecuta **una vez por prueba**, no por usuario virtual:
+- inicia sesión una vez con cada cuenta de prueba (un conjunto de ciudadanos y una cuenta por rol de personal) y devuelve sus tokens;
+- cada usuario virtual toma el suyo según su número (`__VU`);
+- el token dura 1 h y ninguna prueba dura tanto. Si alguna lo superase, el kit renueva el token antes de que caduque, con la etiqueta `operation=login`, fuera de las operaciones medidas.
 
 **SLI** **[Propuesta]**
 
@@ -185,28 +194,42 @@ El inicio de sesión va aparte porque BCrypt es lento a propósito. Si se mezcla
 |---|---|---|
 | `sli_http_latency_p50/p95/p99` por operación | Tiempo de respuesta que ve el cliente | k6 (`http_req_duration`, por la etiqueta `operation`) |
 | `sli_server_latency_p95` por ruta | Tiempo dentro del servidor, sin la red | Micrometer (`http.server.requests`, con histograma, por `uri`) |
-| `sli_error_rate` | Porcentaje de respuestas 5xx o sin respuesta sobre el total. Los 4xx esperados (409, 422) no cuentan | k6 (`http_req_failed` con `expected_statuses`) y Micrometer (`status`) |
+| `sli_error_rate` | Porcentaje de respuestas 5xx o sin respuesta (error de red o tiempo agotado) sobre el total | k6 (`http_req_failed`) y Micrometer (`status`) |
+| `sli_functional_failures` | Respuestas que no son las esperadas para esa operación y ese caso. Por ejemplo, un `409` o un `422` en un alta que debía ser válida. Cada operación declara sus respuestas esperadas en el kit; nada se da por bueno en bloque | k6 (`checks` por operación, aparte de `http_req_failed`) |
 | `sli_throughput` | Peticiones por segundo completadas | k6 (`http_reqs`) |
-| `sli_availability` | Porcentaje de lecturas de Prometheus en que el servicio responde | Prometheus (`up`) |
-| `sli_db_pool_pending` y `sli_db_pool_acquire_p95` | Peticiones esperando una conexión y cuánto esperan | Micrometer (`hikaricp.connections.pending`, `hikaricp.connections.acquire`) |
-| `sli_db_query_latency_p50` | Tiempo medio y total de cada consulta en PostgreSQL | `pg_stat_statements`, consultado al terminar cada experimento (H-4) |
+| `sli_availability` | Disponibilidad de la API: peticiones sin 5xx ni error de red sobre el total | k6 en los experimentos; Micrometer en el servidor |
+| `sli_monitoring_up` | Si Prometheus puede leer las métricas del servicio. **No es la disponibilidad de la API:** una API que falla puede seguir exponiendo métricas | Prometheus (`up`) |
+| `sli_db_pool_pending` y `sli_db_pool_acquire_p95` | Peticiones esperando una conexión del pool y cuánto esperan (p95, con su histograma activado) | Micrometer (`hikaricp.connections.pending` y `hikaricp.connections.acquire`) |
+| Diagnóstico de consultas (no es un SLI) | Tiempo medio y total, y número de llamadas, de cada consulta en PostgreSQL. Sirve para encontrar las consultas caras (experimento 4), **no para un percentil**: `pg_stat_statements` solo da agregados | `pg_stat_statements`, consultado al terminar cada repetición (H-4) |
 | `sli_jvm` | CPU, memoria, GC e hilos ocupados de Tomcat | Micrometer (JVM y Tomcat) |
-| `sli_outbox_pending` | Publicaciones incompletas del registro de eventos (DD-001) | Métrica propia de una línea, en `shared` |
+| `sli_outbox_pending` y `sli_outbox_oldest_age_seconds` | Por destino (cada listener del registro de eventos: auditoría, contexto, duplicados…): cuántas publicaciones hay incompletas y **cuánto lleva esperando la más antigua** | Métricas propias en `shared`, leídas de `event_publication` |
+| `sli_failed_events_total` | Eventos que otro servicio rechazó de forma definitiva, por destino (tabla de eventos fallidos del DD-001) | Métrica propia en `shared` |
+| `sli_outbox_auth_errors_total` | Rechazos por la clave de servicio (`401`/`403`), que el DD-001 trata como error de configuración | Métrica propia en `shared` |
+| Métricas de negocio | Incidencias creadas (`incidents_created_total`) y cambios de estado por estado de destino (`incident_status_changes_total`) | Micrometer, en `incidents` (Fernando) y `lifecycle` (José) |
 
 **SLO** **[Propuesta]**
 
-Punto de partida: los ejemplos del temario (p50 ≤ 200 ms y p95 ≤ 800 ms en HTTP). Se ajustan por tipo de operación y, tras la línea base, por operación. Valen con la carga del experimento 1 (10 usuarios virtuales) y la base de datos precargada de referencia.
+Punto de partida: los ejemplos del temario (p50 ≤ 200 ms y p95 ≤ 800 ms en HTTP). Se ajustan por tipo de operación y, tras la línea base, por operación. Todas son **hipótesis** que confirma o corrige el experimento 1.
 
 | SLO | Objetivo |
 |---|---|
 | Lecturas | p50 ≤ 200 ms, p95 ≤ 500 ms, p99 ≤ 1 s |
-| Mapa | p95 ≤ 800 ms (devuelve hasta 1.000 incidencias, #181) |
-| Escrituras | p50 ≤ 300 ms, p95 ≤ 800 ms |
-| Inicio de sesión | p95 ≤ 800 ms |
-| Errores | `sli_error_rate` < 1 % en todo experimento; 0 % en la línea base |
-| Base de datos | `sli_db_query_latency_p50` ≤ 80 ms (temario); sin peticiones esperando conexión en la línea base |
-| Disponibilidad | 99,5 % mensual cuando esté desplegada (unas 3 h 40 min al mes). Presupuesto de error: 0,5 %. En local solo se informa, no se exige |
-| Auditoría y contexto | Un evento llega al servicio en menos de 1 min con el servicio en pie (`sli_outbox_pending` = 0 en reposo) |
+| Mapa | p50 ≤ 300 ms, p95 ≤ 800 ms, p99 ≤ 1,5 s (devuelve hasta 1.000 incidencias, #181). No hereda los de las lecturas: tiene los suyos |
+| Escrituras | p50 ≤ 300 ms, p95 ≤ 800 ms, p99 ≤ 1,5 s |
+| Inicio de sesión | p50 ≤ 400 ms, p95 ≤ 800 ms, p99 ≤ 1,5 s |
+| Errores | `sli_error_rate` < 1 % en cada ventana de medida; 0 % en la línea base |
+| Fallos funcionales | `sli_functional_failures` = 0 en la línea base. En los demás experimentos se informan aparte, no se mezclan con los errores HTTP |
+| Base de datos | `sli_db_pool_acquire_p95` ≤ 50 ms y sin peticiones esperando conexión en la línea base. El ejemplo del temario (p50 de las consultas ≤ 80 ms) no se puede verificar con `pg_stat_statements` (Q-5) |
+| Disponibilidad | `sli_availability` ≥ 99,5 % mensual cuando esté desplegada (unas 3 h 40 min al mes). Presupuesto de error: 0,5 %. En local solo se informa, no se exige |
+| Auditoría y contexto | Con los servicios en pie, `sli_outbox_oldest_age_seconds` < 60 s en cada destino |
+
+**Cómo se aplican los SLO según el experimento**
+
+- **Línea base (experimento 1):** 10 usuarios virtuales y la base de datos de referencia. Cada operación debe cumplir sus SLO en la fase de medida de cada repetición.
+- **Capacidad (experimento 2):** cada nivel de carga se evalúa por separado, con sus propias muestras. La capacidad es el último nivel en que se cumplen todos los SLO en las tres repeticiones. El primer nivel que incumple alguno marca el inicio de la degradación.
+- **Pico (experimento 3):** se evalúa por ventanas de tiempo. Interesa cuánto suben la latencia y los errores durante el pico, y la **recuperación**: la primera ventana después del pico en que vuelven a cumplirse los SLO.
+- **En ningún caso se promedian percentiles** de varias ventanas para obtener otro: cada percentil se calcula con las muestras de su ventana o de su nivel.
+- **`dropped_iterations`** se informa junto a la tasa pedida y la real, nunca sumado a los errores HTTP.
 
 ¿Por qué 99,5 % y no 99,9 %? La aplicación corre en una sola instancia de cada servicio y en una sola base de datos (DD-001). Cada despliegue o reinicio ya cuesta minutos, así que tres nueves no son realistas sin réplicas.
 
@@ -218,22 +241,30 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 |---|---|---|
 | Latencia del servidor p95 | > 800 ms durante 5 min | ≥ 3 s durante 2 min (temario) |
 | Errores 5xx | > 1 % durante 5 min | > 5 % durante 2 min |
-| Servicio caído | — | `up == 0` durante 1 min |
+| Métricas no disponibles | — | `sli_monitoring_up == 0` durante 1 min (Prometheus no puede leer el servicio; no dice por sí solo que la API esté caída) |
 | Pool de conexiones | `pending > 0` durante 2 min | `pending > 5` durante 2 min |
-| Registro de eventos | `sli_outbox_pending > 0` durante 10 min | `> 100` durante 10 min |
-| Eventos fallidos (4xx, DD-001) | — | Cualquier evento nuevo en la tabla de eventos fallidos |
+| Registro de eventos | `sli_outbox_oldest_age_seconds > 60` durante 5 min | `> 600` (10 min) |
+| Eventos fallidos (4xx, DD-001) | — | Cualquier aumento de `sli_failed_events_total` |
+| Clave de servicio mal configurada | — | Cualquier aumento de `sli_outbox_auth_errors_total` |
 
 **Contrato del kit de k6 (Q2)**
 
 - **Dónde vive:** `scripts/performance/`, donde ya trabaja Juanjo:
   - `kit/` con el código común (inicio de sesión, etiquetas, umbrales a partir de esta tabla y lectura de la configuración por variables de entorno);
   - una carpeta por experimento.
-- **Ejecución:**
-  - `scripts/performance/run.sh <experimento> [repeticiones=3]` lanza el contenedor de k6 tantas veces como se pida, con una pausa entre una y otra.
-  - Cada repetición guarda su resumen JSON en `scripts/performance/results/<experimento>/<fecha>-<n>.json`.
-  - Los resultados no se suben al repositorio: solo las tablas finales del informe.
-- **Calentamiento:** los primeros 30 s de cada prueba llevan la etiqueta `phase=warmup` y no cuentan en el resumen.
-- **Umbrales:** los SLO de la tabla como `thresholds`. Si alguno no se cumple, k6 lo marca en el resumen, pero la prueba no se aborta: en un experimento de capacidad se quiere ver hasta dónde llega.
+- **Ejecución:** `scripts/performance/run.sh <experimento> [repeticiones=3]` lanza el contenedor de k6 tantas veces como se pida. Antes de **cada** repetición, y antes de cada configuración que se compare (por ejemplo, control frente a mixto en el experimento 3):
+  1. **restaura la base de datos de referencia** desde la misma copia (la prepara José; 7.3). Una pausa no basta: las escrituras de la repetición anterior y su trabajo asíncrono cambiarían lo medido;
+  2. **espera al reposo:** el registro de eventos sin publicaciones pendientes (`sli_outbox_pending` = 0) y sin peticiones en curso;
+  3. **si no puede comprobar la restauración o el reposo, no arranca la repetición.**
+- **Qué guarda cada repetición,** en `scripts/performance/results/<experimento>/<fecha>-<n>/`:
+  - `summary.json`: el resumen de k6;
+  - las **muestras en bruto** de k6, comprimidas, con sus etiquetas (`operation`, `phase` y nivel de carga). Son la fuente para calcular percentiles por ventana aunque falle Prometheus;
+  - `meta.json`: commit o etiqueta probada, conjunto de datos y su suma de comprobación, versión del kit y de k6, máquina, parámetros, versión de los SLO usados, número de repetición, e inicio y fin en UTC. Con el inicio y el fin se cruza con las métricas del servidor en Prometheus.
+
+  Los resultados no se suben al repositorio: solo las tablas finales del informe.
+- **Fases:** el calentamiento (30 s) y la medida son **escenarios distintos** de k6, con la etiqueta `phase=warmup` o `phase=measure`. Etiquetar no basta para sacar el calentamiento del resumen global. Por eso los umbrales y el resumen se calculan sobre **submétricas filtradas** por operación y fase, por ejemplo `http_req_duration{operation:create_incident,phase:measure}`, y el kit pide expresamente `med`, `p(95)` y `p(99)` (`summaryTrendStats`).
+- **Ventanas de tiempo:** para los experimentos 2 y 3, las muestras en bruto se agrupan en ventanas de 10 s desde el inicio de la prueba. Por cada ventana se guardan la carga, la fase, la duración, el número de muestras, p50, p95, p99, errores y `dropped_iterations`. Es el formato que consume el análisis de Juanjo (#185): solo hay que acordar el nombre de las etiquetas, sin otro *runner* ni otra autenticación.
+- **Umbrales:** los SLO de la tabla como `thresholds` de las submétricas. Si alguno no se cumple, k6 lo marca en el resumen, pero la prueba no se aborta: en un experimento de capacidad se quiere ver hasta dónde llega.
 - **`dropped_iterations`:** en los ejecutores de tasa de llegada (`constant-arrival-rate` y `ramping-arrival-rate`) cuenta las iteraciones que k6 no pudo empezar porque no tenía usuarios virtuales libres. Si sube, el sistema (o k6) no da abasto para la tasa pedida y la tasa real es menor que la nominal: el kit la muestra siempre junto a la tasa real.
 
 ### 7.3. Modelo y gestión de datos
@@ -241,14 +272,18 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 - **Métricas:** Prometheus las guarda en su volumen, con 15 días de retención (la de por defecto). Bastan para la etapa 3, y no son datos de la aplicación.
 - **Paneles de Grafana:** se versionan en `observability/grafana/dashboards/*.json` y se cargan solos al arrancar (*provisioning*). Nadie los crea a mano en la interfaz.
 - **Resultados de k6:** JSON en `scripts/performance/results/`, ignorado por git.
-- **Datos de prueba:** la base de datos de referencia se carga con el script SQL del experimento 4 (José). Para ensayar sirve el generador de la demo. El tamaño de referencia del experimento 1 se acuerda con José (Q-3).
+- **Datos de prueba:** la base de datos de referencia tiene **10.000 incidencias repartidas a lo largo de un año**. La prepara José con la carga por SQL del experimento 4 y se restaura antes de cada repetición (7.2). Para ensayar sirve el generador de la demo.
 - **Datos personales:** las métricas no llevan ids de usuario, correos ni ubicaciones. Las etiquetas son la ruta como plantilla (`/api/v1/incidents/{id}`), nunca la ruta con el id dentro, para no multiplicar las series. Los logs JSON siguen la regla del DD-001: ni coordenadas ni datos de personas.
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
 - Si Prometheus o Grafana se caen, la aplicación no se entera: el puerto de gestión solo responde a quien lo lee. Se pierden las métricas de ese intervalo, nada más.
 - Si k6 satura la máquina, los resultados dejan de ser válidos. El informe lo detecta mirando la CPU del propio k6 y `dropped_iterations` (R-1).
-- Las alertas de esta sección son también las señales de las pruebas de resiliencia del DD-001 (Q7): con un servicio parado, `up == 0` y `sli_outbox_pending` suben. Cuando el servicio vuelve, `sli_outbox_pending` tiene que volver a 0.
+- Las alertas de esta sección son también las señales de las pruebas de resiliencia del DD-001 (Q7). Con un servicio parado:
+  - `sli_monitoring_up` de ese servicio baja a 0;
+  - `sli_outbox_pending` y `sli_outbox_oldest_age_seconds` de su destino suben.
+
+  Cuando el servicio vuelve, la antigüedad del pendiente más antiguo tiene que volver a 0, y el tiempo que tarda es la medida de la recuperación.
 
 ### 7.5. Seguridad
 
@@ -276,7 +311,7 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 - **Paneles previstos:**
   - uno por servicio: latencia p50/p95/p99 por ruta, peticiones/s, errores, pool de conexiones, JVM y Tomcat;
   - uno de experimento: las métricas de k6 sobre las del servidor;
-  - uno de resiliencia: `up`, `sli_outbox_pending` y eventos fallidos.
+  - uno de resiliencia: `sli_monitoring_up`, el registro de eventos por destino (pendientes y antigüedad del más antiguo), los eventos fallidos y los errores de clave de servicio.
 - **Servicios nuevos (DD-002 y DD-003):** traen lo mismo desde el primer día: Actuator, el puerto de gestión, los logs JSON y el registro de Prometheus. Es parte de la base común del DD-001.
 - **AWS (al final):** Prometheus y Grafana se pueden llevar tal cual en un contenedor, o sustituir por los servicios gestionados. Se decide al desplegar (N5).
 
@@ -290,6 +325,7 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 | Prometheus y Grafana en perfiles de Compose, con la configuración versionada | Entorno reproducible, sin estorbar al arranque normal | Dos contenedores más al medir | En el mismo ADR |
 | k6 en contenedor con versión fija, con resumen JSON y *remote write* | Resultados comparables y evolución en el tiempo | k6 compite por CPU si va en la misma máquina | En el mismo ADR |
 | SLI y SLO por tipo de operación, propuestos hasta que la línea base los confirme | Criterio de aprobado para los experimentos | Puede que haya que corregirlos | No: se documentan aquí y en el informe |
+| Restaurar la base de datos y esperar al reposo antes de cada repetición; muestras en bruto y `meta.json` por repetición | Repeticiones comparables y análisis por ventanas aunque falle Prometheus | Cada repetición tarda algo más (H-5) | No: es parte del kit |
 | Sin trazas distribuidas ni Loki en esta iteración | Menos piezas | Seguir una petición entre servicios es por `X-Request-ID` y `jq` | No (se reconsidera con un ADR si hace falta) |
 
 ## 9. Plan de implementación y migración
@@ -301,11 +337,13 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
    - Actuator, Micrometer y Prometheus;
    - el puerto de gestión;
    - los histogramas de `http.server.requests`;
-   - la métrica `sli_outbox_pending`;
+   - las métricas del registro de eventos (`sli_outbox_pending`, `sli_outbox_oldest_age_seconds`, `sli_failed_events_total` y `sli_outbox_auth_errors_total`);
+   - el histograma de `hikaricp.connections.acquire`;
+   - las métricas de negocio, con Fernando (`incidents`) y José (`lifecycle`);
    - un test de integración que comprueba que `/actuator/prometheus` responde en el puerto de gestión y no en el de la API.
-3. **Logs:** JSON fuera de `dev` y `show-sql` solo en `dev`. Un test comprueba que una línea lleva `requestId`.
+3. **Logs y perfil de medición:** JSON fuera de `dev`, `show-sql` solo en `dev` y el perfil `perf`. Un test comprueba que una línea lleva `requestId` y no lleva el UUID de la incidencia.
 4. **Entorno:** Prometheus, Grafana, reglas y paneles en `observability/`, con los perfiles de Compose.
-5. **Kit de k6** y una prueba de humo de 10 s con 1 usuario virtual, que también se ejecuta en el CI contra el backend del job. Con esto se desbloquean los experimentos 2, 3 y 4 (D3 del reparto).
+5. **Kit de k6** (fases, submétricas, muestras en bruto, `meta.json`, restauración y espera al reposo) y una prueba de humo de 10 s con 1 usuario virtual, que también se ejecuta en el CI contra el backend del job. Con esto se desbloquean los experimentos 2, 3 y 4 (D3 del reparto).
 6. **Experimento 1, la línea base:** 10 usuarios virtuales y 2 min por operación, tres repeticiones, tabla y revisión de los SLO.
 7. **Servicios nuevos:** lo mismo, cuando existan (etapa 4).
 
@@ -338,18 +376,34 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 | H-1 | Hipótesis | Los SLO propuestos son alcanzables con 10 usuarios virtuales en un portátil | Si no, el experimento 1 los corrige y se documenta por qué | Experimento 1 (Nacho) |
 | H-2 | Hipótesis | Los histogramas de Micrometer no cambian la latencia de forma apreciable | Si la cambian, se dejan solo percentiles en el cliente (k6) | RQ-06 (Nacho) |
 | H-3 | Hipótesis | La salida *remote write* de k6 y el receptor de Prometheus funcionan con las versiones que fijemos | Si no, se usa solo el resumen (6.3 A) y se pierde la evolución en el tiempo | Paso 4 (Nacho) |
-| H-4 | Hipótesis | `pg_stat_statements` se puede activar en la imagen `postgres:16` con una opción de arranque | Si no, la latencia de la base de datos se mide con un exportador de PostgreSQL (un contenedor más, con ADR) | Paso 4 (Nacho) |
+| H-4 | Hipótesis | `pg_stat_statements` se puede activar en la imagen `postgres:16` con una opción de arranque | Si no, el diagnóstico de consultas del experimento 4 se hace con `EXPLAIN ANALYZE` de las consultas principales. No afecta a ningún SLO | Paso 4 (Nacho) |
+| H-5 | Hipótesis | Restaurar la base de datos de referencia antes de cada repetición tarda poco (por ejemplo, con una base de plantilla de PostgreSQL) | Si tarda mucho, las tres repeticiones alargan cada experimento | Paso 5 (Nacho y José) |
 | R-1 | Riesgo | Medir en portátiles, con k6 y la aplicación en la misma máquina | Resultados con ruido y poco comparables entre personas | Una sola máquina de referencia para el informe; CPU limitada por contenedor; tres repeticiones con rango |
 | R-2 | Riesgo | Los experimentos dependen de la carga por SQL y del kit | Retraso en cadena de la etapa 3 | El kit va primero, con la prueba de humo. Para ensayar, el generador de la demo |
 | R-3 | Riesgo | Demasiadas series en Prometheus si se etiqueta mal | Prometheus lento o sin memoria | Solo rutas como plantilla y sin ids en las etiquetas (7.3) |
 | Q-1 | Pregunta (profesor) | ¿Basta con logs JSON consultables con `jq`, o espera verlos en Grafana (Loki)? | Si los quiere en Grafana, dos contenedores más (Loki y su agente) | Nacho |
 | Q-2 | Pregunta (profesor) | ¿Le parecen razonables los SLO propuestos como punto de partida, y el 99,5 % de disponibilidad? | Cambian los umbrales de los experimentos | Nacho |
-| Q-3 | Pregunta (equipo) | ¿Qué tamaño de base de datos de referencia se usa en el experimento 1 (por ejemplo, 10.000 incidencias)? | Cambia la línea base | Nacho y José |
 | Q-4 | Pregunta (profesor) | El experimento 4 de la práctica dice "lectura y escritura" en la tabla y "volumen de datos" en su desarrollo. ¿Cuál quiere? | Cambia el experimento 4 | Pendiente de su respuesta (pregunta 3 del reparto de los DD) |
+| Q-5 | Pregunta (profesor) | ¿Le basta con el tiempo de espera de una conexión del pool y el diagnóstico de `pg_stat_statements` para la base de datos? Un percentil de las consultas, como el de su ejemplo, necesitaría medir cada consulta desde la aplicación con una librería nueva (un *proxy* del datasource), con su ADR | Si lo quiere, una librería más y su coste en la latencia | Nacho |
 
 ## 12. Revisión y resultado
 
-- **Comentarios de revisión:** pendientes (José y Juanjo, en la PR).
+- **Comentarios de revisión (PR #220):**
+  - **Juanjo** pidió cambios:
+    - el p50 de la base de datos no se puede sacar de `pg_stat_statements`;
+    - el calentamiento hay que separarlo de verdad del resumen, y hacen falta ventanas de tiempo exportables;
+    - restaurar la base de datos y registrar los metadatos de cada repetición;
+    - cómo se aplican los SLO en capacidad y pico, y las respuestas esperadas por operación;
+    - y cuatro aclaraciones: `setup()`, perfil de medición, UUID en los logs y `up`.
+  - **José** aprobó con comentarios: la base de datos por el pool, la antigüedad del pendiente más antiguo, la métrica de eventos fallidos, una métrica de negocio y 10.000 incidencias como referencia.
+- **Problemas resueltos en la revisión:**
+  - **Base de datos:** el SLO pasa al tiempo de espera de una conexión del pool; `pg_stat_statements` queda como diagnóstico; el percentil de las consultas, como pregunta al profesor (Q-5).
+  - **Kit:** fases como escenarios distintos, submétricas por operación y fase, muestras en bruto, ventanas de 10 s, `meta.json`, restauración y espera al reposo antes de cada repetición (7.2).
+  - **SLO:** los tres percentiles para cada tipo de operación, cómo se aplican en cada experimento, fallos funcionales aparte y `dropped_iterations` aparte (7.2).
+  - **Logs:** sin UUID; `requestId` y `eventId`; perfil `dev,perf` para medir (6.2).
+  - **Disponibilidad:** `up` pasa a ser `sli_monitoring_up` y no cuenta como disponibilidad de la API (7.2).
+  - **Registro de eventos:** la antigüedad del pendiente más antiguo por destino, los eventos fallidos y los errores de clave de servicio, con sus alertas (7.2).
+  - **Q-3, base de datos de referencia:** 10.000 incidencias repartidas en un año, restauradas antes de cada repetición (José, 7.3).
 - **Resolución:** pendiente.
 - **Decisiones registradas:** ninguna todavía. ADR previsto en la sección 8.
 - **SLI y SLO tras la línea base:** pendiente del experimento 1. Aquí se anotará, por cada valor, si se confirma o se corrige y por qué.
