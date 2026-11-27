@@ -23,6 +23,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Borrador de DD-002 para el servicio de datos externos y meteorología AEMET (issue #214): fuentes, contratos, foto local, migración, resiliencia y preguntas para revisión; sin implementar ni aceptar nuevos ADR.
 
+- Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
+
 ### Changed
 
 - Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
