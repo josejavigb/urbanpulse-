@@ -56,6 +56,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
                                               @Param("id") Long id, Limit limit);
 
     /**
+     * Cuántos avisos del destinatario no están leídos (spec lifecycle/009). Usa el índice que empieza por
+     * recipient_id (decisión 2).
+     */
+    long countByRecipientIdAndReadFalse(Long recipientId);
+
+    /**
      * El aviso solo si es del destinatario; si es de otro usuario, no lo devuelve.
      */
     Optional<Notification> findByIdAndRecipientId(Long id, Long recipientId);

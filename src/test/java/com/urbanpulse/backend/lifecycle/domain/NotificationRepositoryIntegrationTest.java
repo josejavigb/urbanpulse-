@@ -185,6 +185,39 @@ class NotificationRepositoryIntegrationTest {
         assertThat(repository.findByEventKeyAndRecipientId("CommentAdded:otra", recipient)).isEmpty();
     }
 
+    @Test
+    void countByRecipientIdAndReadFalse_countsOnlyOwnUnread() {
+        // given (spec lifecycle/009, criterio 1): 3 sin leer y 2 leídos, y uno sin leer de otro usuario
+        long recipient = NEXT_RECIPIENT.incrementAndGet();
+        save(recipient, "k1", "2026-10-29T10:00:00Z");
+        save(recipient, "k2", "2026-10-29T11:00:00Z");
+        save(recipient, "k3", "2026-10-29T12:00:00Z");
+        saveRead(recipient, "k4", "2026-10-29T13:00:00Z");
+        saveRead(recipient, "k5", "2026-10-29T14:00:00Z");
+        save(NEXT_RECIPIENT.incrementAndGet(), "k6", "2026-10-29T15:00:00Z");
+
+        // when / then
+        assertThat(repository.countByRecipientIdAndReadFalse(recipient)).isEqualTo(3);
+    }
+
+    @Test
+    void countByRecipientIdAndReadFalse_withoutUnread_returnsZero() {
+        // given (criterio 2): uno sin avisos y otro con todos leídos
+        long withoutNotifications = NEXT_RECIPIENT.incrementAndGet();
+        long allRead = NEXT_RECIPIENT.incrementAndGet();
+        saveRead(allRead, "k1", "2026-10-29T10:00:00Z");
+
+        // when / then
+        assertThat(repository.countByRecipientIdAndReadFalse(withoutNotifications)).isZero();
+        assertThat(repository.countByRecipientIdAndReadFalse(allRead)).isZero();
+    }
+
+    private Notification saveRead(long recipient, String eventKey, String createdAt) {
+        Notification notification = Notification.create(recipient, 42L, "Mensaje", eventKey, Instant.parse(createdAt));
+        notification.markRead();
+        return repository.save(notification);
+    }
+
     private Notification save(long recipient, String eventKey, String createdAt) {
         return repository.save(Notification.create(recipient, 42L, "Mensaje", eventKey, Instant.parse(createdAt)));
     }

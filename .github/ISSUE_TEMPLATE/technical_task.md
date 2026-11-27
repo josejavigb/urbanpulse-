@@ -20,7 +20,7 @@ labels: ""
 
 ## Criterios de cierre
 
-- [ ]
+- [ ] Qué tiene que estar hecho y cómo se comprueba
 - [ ] CI en verde
 
 ## Dependencias
