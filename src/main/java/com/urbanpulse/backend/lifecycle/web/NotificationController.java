@@ -2,6 +2,7 @@ package com.urbanpulse.backend.lifecycle.web;
 
 import com.urbanpulse.backend.lifecycle.NotificationResponse;
 import com.urbanpulse.backend.lifecycle.NotificationService;
+import com.urbanpulse.backend.lifecycle.UnreadNotificationCountResponse;
 import com.urbanpulse.backend.shared.CursorPage;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -18,8 +19,9 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Notificaciones del usuario actual (spec lifecycle/003): listarlas y marcar una como leída. El usuario lo pide
- * NotificationService a CurrentUserService; aquí solo se validan los parámetros.
+ * Notificaciones del usuario actual (spec lifecycle/003): listarlas, marcar una como leída y contar las no
+ * leídas (spec lifecycle/009). El usuario lo pide NotificationService a CurrentUserService; aquí solo se validan los
+ * parámetros.
  */
 @RestController
 @RequestMapping("/api/v1/notifications")
@@ -44,6 +46,15 @@ public class NotificationController {
             @RequestParam(defaultValue = PageSizes.DEFAULT) @Min(PageSizes.MIN) @Max(PageSizes.MAX) int pageSize,
             @RequestParam(required = false) String pageToken) {
         return notifications.findMine(pageSize, pageToken);
+    }
+
+    /** Cuántas notificaciones mías no están leídas (spec lifecycle/009). */
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping("/unread-count")
+    public UnreadNotificationCountResponse countMyUnread() {
+        return notifications.countMyUnread();
     }
 
     /** Marca una notificación propia como leída; si ya lo estaba, responde igual (criterio 7). */

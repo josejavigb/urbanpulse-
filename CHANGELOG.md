@@ -19,6 +19,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 - Borrador del DD-003 para revisar el servicio de auditoría, su panel de análisis y el rol de auditor (issue #215).
+- Número de avisos sin leer (spec `lifecycle/009`, issue #209): `GET /api/v1/notifications/unread-count` devuelve cuántos avisos del usuario actual no están leídos, para mostrarlo en la campana (spec `frontend/010`).
 
 ### Changed
 

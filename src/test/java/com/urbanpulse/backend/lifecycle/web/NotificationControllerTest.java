@@ -12,6 +12,7 @@ import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.lifecycle.NotificationNotFoundException;
 import com.urbanpulse.backend.lifecycle.NotificationResponse;
 import com.urbanpulse.backend.lifecycle.NotificationService;
+import com.urbanpulse.backend.lifecycle.UnreadNotificationCountResponse;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import java.time.Instant;
@@ -137,6 +138,30 @@ class NotificationControllerTest {
 
         // when / then
         mvc.perform(post("/api/v1/notifications/5:read"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void countMyUnread_returns200WithTheCount() throws Exception {
+        // given (spec lifecycle/009, criterio 1): la ruta no choca con /{id}:read
+        when(notificationService.countMyUnread()).thenReturn(new UnreadNotificationCountResponse(3L));
+
+        // when / then
+        mvc.perform(get("/api/v1/notifications/unread-count"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.unreadCount").value(3));
+
+        verify(notificationService).countMyUnread();
+    }
+
+    @Test
+    void countMyUnread_whenServiceSaysUnauthenticated_returns401() throws Exception {
+        // given
+        when(notificationService.countMyUnread()).thenThrow(new UnauthenticatedException());
+
+        // when / then
+        mvc.perform(get("/api/v1/notifications/unread-count"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
