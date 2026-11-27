@@ -16,7 +16,7 @@ Empieza cuando el endpoint de la spec `lifecycle/009` esté en `develop`.
 ### 2. Proveedor del número
 
 - Ficheros: `features/lifecycle/notifications/UnreadCountProvider.tsx` (contexto con `count` y `refresh()`; pide el número al montarse y al cambiar de ruta; si falla, conserva el último; se reinicia con el id del usuario).
-- Test que lo demuestra: `UnreadCountProvider.test.tsx` con MSW: carga inicial, `refresh()` actualiza, un fallo conserva el último valor, y con otro usuario no queda el número anterior.
+- Test que lo demuestra: `UnreadCountProvider.test.tsx` con MSW: carga inicial, `refresh()` actualiza, un fallo conserva el último valor, con otro usuario no queda el número anterior, y si la respuesta de una petición anterior llega después de la de la última, se descarta.
 - Verificar: `cd frontend && npx vitest run src/features/lifecycle/notifications/UnreadCountProvider.test.tsx`
 - [ ] Hecho
 
@@ -30,7 +30,7 @@ Empieza cuando el endpoint de la spec `lifecycle/009` esté en `develop`.
 ### 4. Actualizar después de leer
 
 - Ficheros: `features/lifecycle/notifications/NotificationList.tsx` (tras un `:read` correcto llama a `refresh()`).
-- Test que lo demuestra: `NotificationList.test.tsx`: con MSW contando 3 → 2, abrir un aviso deja la campana en 2, abrir el mismo otra vez la deja en 2, y si `:read` falla no se pide otra vez.
+- Test que lo demuestra: `NotificationList.test.tsx`: con MSW contando 3 → 2, abrir un aviso deja la campana en 2, abrir el mismo otra vez la deja en 2, si la petición del cambio de ruta responde después de la de `:read` la campana sigue en 2, y si `:read` falla no se pide otra vez.
 - Verificar: `cd frontend && npx vitest run src/features/lifecycle/notifications/NotificationList.test.tsx`
 - [ ] Hecho
 

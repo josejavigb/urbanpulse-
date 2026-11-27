@@ -31,7 +31,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 1. Dado un usuario con 3 avisos sin leer, cuando carga la app, entonces la campana muestra "3" y su enlace se anuncia como "Avisos, 3 sin leer".
 2. Dado un usuario sin avisos sin leer, cuando carga la app, entonces la campana no muestra número y el enlace se anuncia solo como "Avisos".
 3. Dado un usuario con más de 99 avisos sin leer, cuando carga la app, entonces la campana muestra "99+" y el enlace dice el número real.
-4. Dado un usuario con 3 avisos sin leer, cuando abre uno y `:read` responde bien, entonces el número pasa a 2. Si vuelve a abrir el mismo aviso, sigue en 2. Al recargar la página, sigue en 2.
+4. Dado un usuario con 3 avisos sin leer, cuando abre uno y `:read` responde bien, entonces el número pasa a 2. Si vuelve a abrir el mismo aviso, sigue en 2. Si la respuesta de una petición anterior, como la del cambio de ruta, llega después de la de `:read`, se descarta y sigue en 2. Al recargar la página, sigue en 2.
 5. Dado avisos en varias páginas del listado, cuando se carga la app, entonces el número es el total de la API y no el de la página cargada.
 6. Dado que falla la petición del número, cuando se carga o se navega, entonces se mantiene el último número conocido, o no se muestra ninguno si aún no se tenía, y no aparece ningún error en la navegación.
 7. Dado que se cierra la sesión y entra otra cuenta, cuando carga la navegación, entonces se muestra el número de la cuenta nueva y nunca el de la anterior.
@@ -48,7 +48,7 @@ Lo define la spec `lifecycle/009`. Los tipos salen de `docs/api/openapi.json`, c
 ## Decisiones de diseño
 
 1. **El número siempre lo da la API.** El cliente no resta: después de un `:read` correcto vuelve a pedir el número. Así baja una sola vez aunque se abra el mismo aviso dos veces, y sigue igual al recargar, porque sale de la misma tabla que el listado.
-2. **Un proveedor compartido** (`UnreadCountProvider`) que guarda el número de la sesión actual. Lo leen la barra de navegación y la pantalla de avisos, que le pide actualizarse después de `:read`. Al cambiar de usuario se reinicia, para que no se vea el número de otra cuenta.
+2. **Un proveedor compartido** (`UnreadCountProvider`) que guarda el número de la sesión actual. Lo leen la barra de navegación y la pantalla de avisos, que le pide actualizarse después de `:read`. Al cambiar de usuario se reinicia, para que no se vea el número de otra cuenta. Si se cruzan dos peticiones, solo cuenta la respuesta de la última que se envió y las anteriores se descartan: la última siempre se pidió después del último cambio, así que nunca deja un número viejo (propuesta de Javi en la PR #230).
 3. **Se pide al cargar la app y al cambiar de ruta.** No hay consulta periódica: es la opción más sencilla que cumple la #209. Si hiciera falta en tiempo real, sería otra decisión, con su medición.
 4. **Accesible y sin depender del color.** El número se ve sobre la campana, con `aria-hidden`. El nombre accesible del enlace es "Avisos, N sin leer", con el número real aunque se vea "99+". Sin avisos sin leer, no hay número.
 5. **Un fallo no rompe la navegación.** Si no se puede leer el número, se queda el último conocido sin aviso de error: es información de apoyo, y la pantalla de avisos ya muestra sus propios errores.
