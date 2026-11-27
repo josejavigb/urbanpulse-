@@ -17,6 +17,14 @@ labels: enhancement
 
 <!-- Qué se haría para resolverlo. -->
 
+## Criterios de aceptación
+
+<!-- Qué tiene que poder hacer quien la usa para dar el issue por terminado. Cada criterio se tiene que poder comprobar.
+     Si hay spec, enlázala: sus criterios mandan, y aquí basta con resumirlos.
+     En una tarea técnica se llaman "Criterios de cierre", porque dicen cuándo está terminada la tarea, no qué puede hacer quien la usa. -->
+
+- [ ] Dado …, cuando …, entonces …
+
 ## Requisito funcional relacionado
 
 <!-- RF de docs/rf.md, si aplica. Meteorología, geocodificador y predicción están fuera de la v1. -->
@@ -24,6 +32,10 @@ labels: enhancement
 ## Alternativas consideradas
 
 <!-- Otras opciones y por qué se descartan. -->
+
+## Dependencias
+
+<!-- Issues, PRs u otros bloques de los que depende, y lo que desbloquea. -->
 
 ## Bloque afectado
 
