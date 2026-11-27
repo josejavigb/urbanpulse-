@@ -19,11 +19,18 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 - Borrador del DD-003 para revisar el servicio de auditoría, su panel de análisis y el rol de auditor (issue #215).
+- Número de avisos sin leer (spec `lifecycle/009`, issue #209): `GET /api/v1/notifications/unread-count` devuelve cuántos avisos del usuario actual no están leídos, para mostrarlo en la campana (spec `frontend/010`).
+
+- Borrador de DD-002 para el servicio de datos externos y meteorología AEMET (issue #214): fuentes, contratos, foto local, migración, resiliencia y preguntas para revisión; sin implementar ni aceptar nuevos ADR.
+
+- Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
 
 ### Changed
 
-- Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
 - Borrador del DD-007, observabilidad, SLI y SLO (`docs/design-docs/DD-007-observabilidad-sli-slo.md`): Actuator y Micrometer en un puerto de gestión interno, logs JSON, Prometheus y Grafana en un perfil de Docker Compose, kit común de k6 y SLO propuestos por tipo de operación.
+
+- Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
+- Borrador del DD-001, arquitectura de la segunda iteración (`docs/design-docs/DD-001-arquitectura-segunda-iteracion.md`): monolito más servicios de datos externos y de auditoría, comunicación por HTTP con *outbox*, UUID de la incidencia, JWT con RS256, resiliencia común y paginación.
 - Plantillas de issues: la de funcionalidad añade los apartados "Criterios de aceptación" y "Dependencias", para que todos los issues de funcionalidad se escriban igual, y la de funcionalidad y la de tarea técnica ponen un ejemplo en la primera casilla de criterios (issue #223).
 
 ## [0.1.0] - 2026-11-06

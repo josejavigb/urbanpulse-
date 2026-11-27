@@ -9,9 +9,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Fachada de las notificaciones del usuario actual (spec lifecycle/003): listarlas y marcar una como leída. No pide
- * ningún rol: cualquier usuario autenticado ve solo las suyas. Sin sesión, currentUserId() da 401. Los avisos los
- * crea NotificationListener a partir de los eventos.
+ * Fachada de las notificaciones del usuario actual (spec lifecycle/003): listarlas, marcar una como leída y contar las
+ * no leídas (spec lifecycle/009). No pide ningún rol: cualquier usuario autenticado ve solo las suyas. Sin sesión,
+ * currentUserId() da 401. Los avisos los crea NotificationListener a partir de los eventos.
  */
 @Service
 public class NotificationService {
@@ -38,6 +38,17 @@ public class NotificationService {
                 (after, limit) -> notificationRepository.findByRecipientIdAfter(recipientId, after.createdAt(),
                         after.id(), limit),
                 notification -> new PageCursor(notification.getCreatedAt(), notification.getId()), this::toResponse);
+    }
+
+    /**
+     * Cuántos avisos del usuario actual no están leídos (spec lifecycle/009). Sale de la tabla en cada petición, así
+     * que coincide con el listado (decisión 3).
+     */
+    @Transactional(readOnly = true)
+    public UnreadNotificationCountResponse countMyUnread() {
+
+        Long recipientId = currentUserService.currentUserId();
+        return new UnreadNotificationCountResponse(notificationRepository.countByRecipientIdAndReadFalse(recipientId));
     }
 
     /**
