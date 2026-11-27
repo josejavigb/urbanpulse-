@@ -17,6 +17,12 @@ labels: enhancement
 
 <!-- Qué se haría para resolverlo. -->
 
+## Criterios de aceptación
+
+<!-- Qué tiene que cumplirse para dar el issue por terminado. Cada criterio se tiene que poder comprobar. -->
+
+- [ ]
+
 ## Requisito funcional relacionado
 
 <!-- RF de docs/rf.md, si aplica. Meteorología, geocodificador y predicción están fuera de la v1. -->
@@ -24,6 +30,10 @@ labels: enhancement
 ## Alternativas consideradas
 
 <!-- Otras opciones y por qué se descartan. -->
+
+## Dependencias
+
+<!-- Issues, PRs u otros bloques de los que depende, y lo que desbloquea. -->
 
 ## Bloque afectado
 
