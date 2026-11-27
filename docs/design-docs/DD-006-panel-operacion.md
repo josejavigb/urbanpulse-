@@ -132,7 +132,7 @@ Hay tres decisiones: cómo se calculan los indicadores, cómo se pinta el mapa y
 | A | **Componentes propios:** tarjetas con cifras, barras horizontales en CSS y una línea en SVG para la evolución semanal | Sin dependencias; con los estilos y la accesibilidad de la guía visual | Hay que escribirlos y probarlos. Solo para gráficas sencillas |
 | B | **Una librería de gráficas** (Recharts, Chart.js…) | Muchas gráficas hechas, con interacción | Dependencia nueva (necesita ADR); más peso en el móvil; hay que adaptarla a la guía visual |
 
-**Elección propuesta:** **A.** Los indicadores son pocos y sencillos: cifras, barras por categoría o distrito y una serie semanal. Si el profesor pide gráficas más ricas, se reconsidera B con su ADR.
+**Elección propuesta:** **A.** Los indicadores son pocos y sencillos: cifras, barras por categoría o distrito y una serie semanal. Si el equipo necesita gráficas más ricas, se reconsidera B con su ADR.
 
 ## 7. Diseño propuesto
 
@@ -199,7 +199,7 @@ Respuesta:
 }
 ```
 
-- **Sin paginar, pero acotado:** cada grupo tiene como mucho tantos elementos como estados, categorías, prioridades o distritos hay (catálogos cerrados, decenas), y la serie como mucho 53 puntos. Si el profesor no acepta esta excepción a RQ-05, se aplica lo que decida para los catálogos (Q-3 del DD-001).
+- **Sin paginar, pero acotado:** cada grupo tiene como mucho tantos elementos como estados, categorías, prioridades o distritos hay (catálogos cerrados, decenas), y la serie como mucho 53 puntos. Si el equipo decide no aplicar esta excepción a RQ-05, se aplica lo acordado para los catálogos (Q-3 del DD-001).
 - **`dataAsOf`:** el instante del último evento aplicado en la tabla de resumen. La pantalla muestra "Datos actualizados hace …".
 - **`reports` frente a `incidents`:** hasta el DD-004 valen lo mismo. Con el DD-004, `incidents` cuenta las incidencias operativas y `reports` los reportes de los ciudadanos (Q-2).
 - **`inResolution`:** `ASSIGNED` e `IN_PROGRESS`. **`open`:** `REPORTED`, `VALIDATED` y `REOPENED`.
@@ -306,12 +306,12 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 
 | ID | Tipo | Descripción | Impacto | Acción y responsable |
 |---|---|---|---|---|
-| H-1 | Hipótesis | Un retraso de segundos en los indicadores es aceptable para el personal | Si no, haría falta consulta directa (6.1 A) con sus límites | Preguntarlo al profesor (Javi) |
+| H-1 | Hipótesis | Un retraso de segundos en los indicadores es aceptable para el personal | Si no, haría falta consulta directa (6.1 A) con sus límites | Validarlo con el equipo (Javi) |
 | H-2 | Hipótesis | 500 puntos en lienzo se pintan con fluidez en un móvil medio | Si no, bajar el límite por defecto o agrupar (6.2 C) | Prueba manual en móvil y experimento 3 (Javi) |
 | R-1 | Riesgo | Ampliar eventos de tres módulos depende de tres personas con mucha carga | Retrasa los indicadores | Cambios pequeños y en PR separadas; se pide pronto (Javi) |
 | R-2 | Riesgo | La carga por SQL del experimento 4 no rellena `incident_facts` | Indicadores vacíos o falsos al medir | Acordado con José: al terminar la carga se lanza el relleno de `search` (Javi y José) |
 | R-3 | Riesgo | El DD-004 cambia lo que es "una incidencia" después de implementar el panel | Recuentos que cambian de significado | Contrato con `reports` e `incidents` desde el principio (Javi y Fernando) |
-| Q-1 | Pregunta (profesor) | ¿Le valen indicadores con unos segundos de retraso y la fecha de los datos a la vista? | Elección de 6.1 | Sesión con el profesor (Javi) |
+| Q-1 | Pregunta (equipo) | ¿Son aceptables unos segundos de retraso en los indicadores con la fecha de los datos a la vista? | Elección de 6.1 | Validación del equipo (Javi) |
 | Q-2 | Pregunta (equipo) | Con el DD-004, ¿los indicadores cuentan incidencias operativas, reportes o los dos? ¿Cómo se cuentan las separaciones? | Contrato de `totals` | Con Fernando (Q-3 del DD-004) |
 | Q-3 | Pregunta (equipo) | ¿El técnico ve los indicadores de todo o solo de su departamento? | Filtro implícito por rol | José propone que vea solo su departamento, como en la V1-04. Pendiente de cerrar con V1-04 y V1-05 (Nacho, José y Fernando) |
 | Q-4 | Pregunta (equipo) | ¿Se añade `districtId` al mapa cuando exista la tabla de resumen? | Cambio compatible del contrato de la PR #181 | Con Juanjo |
