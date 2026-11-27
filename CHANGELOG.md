@@ -18,6 +18,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Added
 
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
+- Borrador del DD-003 para revisar el servicio de auditoría, su panel de análisis y el rol de auditor (issue #215).
 
 ### Changed
 
