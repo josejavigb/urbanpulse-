@@ -2,14 +2,14 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de completar revisión del equipo y validación del profesor |
+| Estado | En revisión; pendiente de completar revisión del equipo |
 | Autoría | Juanjo · UrbanPulse |
 | Fecha / última revisión | 2026-11-27 |
 | Iteración | Segunda iteración: diseño de F4; implementación en la etapa 4, después de validar los DD y sus ADR |
 | Revisores | Fernando y Nacho; coordinación con Javi para el consumo y con José para auditoría |
 | Enlaces | [Issue #214](https://github.com/josejavigb/urbanpulse-/issues/214) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [Planificación y plantilla, PR #187](https://github.com/josejavigb/urbanpulse-/pull/187) · [Reparto](https://github.com/josejavigb/urbanpulse-/blob/3c9800f8b75e48c37bb034151137961f438503f8/docs/reparto.md) · [Pautas de DD](https://github.com/josejavigb/urbanpulse-/blob/3c9800f8b75e48c37bb034151137961f438503f8/docs/design-docs/README.md) · [C4 vigente](../architecture/workspace.dsl) · [OpenAPI vigente](../api/openapi.json) |
 
-**Cómo leerlo:** **[Hecho]** identifica evidencia del repositorio o de una fuente oficial; **[Propuesta]** es diseño por revisar; las decisiones pendientes están en §11. Base revisada: `develop 261259f`, con planificación #187 y DD-003 #218 integrados. Se contrasta DD-001 `3f3898e` de #189, aún sin integrar. La sesión del 24 era una fecha propuesta; no se ha recibido evidencia de validación del profesor.
+**Cómo leerlo:** **[Hecho]** identifica evidencia del repositorio o de una fuente oficial; **[Propuesta]** es diseño por revisar; las decisiones pendientes están en §11. Base revisada: `develop 261259f`, con planificación #187 y DD-003 #218 integrados. Se contrasta DD-001 `3f3898e` de #189, aún sin integrar.
 
 ### Glosario
 
@@ -103,7 +103,7 @@ No se afirma un p95 real ni un SLO definitivo. Los tiempos de espera, periodicid
 
 ## 7. Diseño propuesto
 
-Todo este apartado es **[Propuesta]**, condicionado a DD-001 y a validación del profesor.
+Todo este apartado es **[Propuesta]**, condicionado a DD-001 y a revisión del equipo.
 
 ### 7.1. Visión y diagramas C4
 
@@ -189,7 +189,7 @@ Seleccionar, entre estaciones con dato válido para reportedAt, la más cercana 
 |---|---|---|
 | Refresco municipal y vigencia local | Hoy 24 h / 48 h; conservar como partida configurable | Reloj controlado, catálogo válido y fallo posterior |
 | Refresco meteorológico | Propuesta 30 min por conjunto de estaciones, no por incidencia | Presupuesto de solicitudes, cuota real y prueba del planificador |
-| Edad máxima y distancia de observación | Límites configurables que concretará la spec con muestras verificadas; no garantizan exactitud meteorológica | Contrastar cobertura, retraso y representatividad con AEMET/profesor |
+| Edad máxima y distancia de observación | Límites configurables que concretará la spec con muestras verificadas; no garantizan exactitud meteorológica | Contrastar cobertura, retraso y representatividad con AEMET y el equipo |
 | Retención de observaciones meteorológicas | La spec fijará su plazo; la foto conserva los valores usados | Ensayo de purga sin alterar fotos/recibos ni consultas reproducibles |
 | Recibos de idempotencia | Sin purga automática hasta acordar horizonte de reenvío/retención | Q-6; no borrar claves mientras puedan repetirse eventos |
 
@@ -276,7 +276,7 @@ Son ADR **previstos**, sin número reservado ni fichero aceptado. Se crearán de
 
 ## 9. Plan de implementación y migración
 
-1. **Validar primero.** Resolver Q-1 a Q-8 con DD-001/DD-004/DD-006 y profesor. Aceptar el DD y después sus ADR; convertir cada entrega siguiente en spec/plan con archivos, dueño y tests.
+1. **Validar primero.** Resolver Q-1 a Q-8 con DD-001/DD-004/DD-006 y el equipo. Aceptar el DD y después sus ADR; convertir cada entrega siguiente en spec/plan con archivos, dueño y tests.
 2. **Base transversal (Nacho/Fernando).** UUID y sobre estable, credencial interna, reenvío probado y topología. No fabricar un eventId en cada reintento ni cambiar entidades ajenas desde P5.
 3. **Servicio aislado (Juanjo).** Extraer parsers/TLS y resolver, con geometría acordada, BD propia y primera importación. Integrar AEMET con fixtures oficiales saneadas y contrato; no requiere mover aún datos del monolito.
 4. **Transición comparada.** Reimportar catálogos oficiales y comparar territorio/candidatos con el resolver local sobre puntos de bordes y muestra real. No copiar catálogos desde una BD ajena como contrato habitual. Conservar fotos/selecciones existentes; conciliar metadatos de external_observations y asociar UUID por el contrato de P2.
@@ -313,23 +313,23 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 | ID | Tipo | Descripción | Impacto | Acción y responsable |
 |---|---|---|---|---|
 | H-1 | Hipótesis | El registro JDBC puede sostener reintento HTTP y reenvío periódico sin pérdida | La extracción depende de la prueba común, no basta el replay al arrancar actual | Nacho/Juanjo: prueba de concepto H-1 de DD-001 antes de implementar |
-| H-2 | Hipótesis | Una estación cercana representa suficientemente el entorno del reporte | Distancia no equivale a clima exacto en ese punto | Juanjo/profesor: validar cobertura y mostrar procedencia, sin inferir causalidad |
+| H-2 | Hipótesis | Una estación cercana representa suficientemente el entorno del reporte | Distancia no equivale a clima exacto en ese punto | Juanjo y equipo: validar cobertura y mostrar procedencia, sin inferir causalidad |
 | R-1 | Riesgo | Cuota, campos o ventanas temporales AEMET difieren de lo supuesto | Frescura y disponibilidad meteorológica | Validación autenticada, límites configurables y fixtures con metadatos; Juanjo |
 | R-2 | Riesgo | Conservar recibos/ubicaciones sin política de borrado | Coste y privacidad | Resolver horizonte de reenvío y retención antes de producción; equipo |
 | R-3 | Riesgo | Catálogos cambian durante migración o un reintento | Fotografías distintas o pérdida de referencia del activo | Versiones/recibos estables y comparación del corte; Juanjo |
 | Q-1 | Pregunta | DD-001/DD-004 aún no fijan la unidad exacta reporte/incidencia y su identificación externa para el contexto | Dos reportes unidos pueden tener ubicación/fecha distintas; no deduplicar por incidentUuid sin más | Fernando/Nacho/Juanjo: acordar sobre y clave de foto; recibos por eventId, sin decidir aquí un reportUuid requerido |
 | Q-2 | Pregunta | DD-001 contempla ahora la excepción de la copia de distritos, pendiente de concretar aquí con el consumidor | Sin proyección local la fachada listDistricts dependería del servicio o quedaría vacía al retirar urban_areas | Nacho/Javi/Juanjo: validar proyección mínima y sincronización o rediseño explícito de consumidor antes de migrar |
 | Q-3 | Pregunta | Cómo reutilizar una única geometría Java en dos proyectos | DD-001 evita librería general común; copiar Haversine diverge de ADR-0006 | Nacho/Juanjo: validar módulo mínimo local de geometría o alternativa con un solo origen; ADR posterior |
-| Q-4 | Pregunta | Estaciones, variables, umbrales piloto, retención y cuota reales de AEMET | No hay datos autenticados ni cifras aceptadas que lo cierren | Juanjo/profesor: contrastar muestras/metadata y decidir parámetros |
+| Q-4 | Pregunta | Estaciones, variables, umbrales piloto, retención y cuota reales de AEMET | No hay datos autenticados ni cifras aceptadas que lo cierren | Juanjo y equipo: contrastar muestras/metadata y decidir parámetros |
 | Q-5 | Pregunta | Tipo/versionado y permisos del backfill, y significado de foto retrospectiva | No existe acceso masivo público de P2 para esta tarea | Fernando/Juanjo: acordar contrato paginado y entrega durable; no tocar repositorios de P2 |
 | Q-6 | Pregunta | Horizonte de reenvío y borrado/supresión de recibos | Purgarlos pronto puede cambiar un resultado al repetirse; retenerlos siempre tiene coste | Nacho/Juanjo/equipo: política verificable antes de producción |
-| Q-7 | Pregunta | ¿Se requiere completar meteorología después de una foto degradada ya aceptada? | Reescribirla rompería reproducción y selección; requeriría una revisión explícita/versionada | Profesor/Javi/Juanjo: validar foto inmutable o revisión posterior separada |
+| Q-7 | Pregunta | ¿Se requiere completar meteorología después de una foto degradada ya aceptada? | Reescribirla rompería reproducción y selección; requeriría una revisión explícita/versionada | Javi y Juanjo: validar foto inmutable o revisión posterior separada |
 | Q-8 | Pregunta | Presupuesto total de ciclos de proveedores, distinto del deadline entre servicios ya propuesto en DD-001 | Dos pasos AEMET y esperas pueden superar un timeout por lectura | Nacho/Juanjo: concretar deadline/backoff del refresco en spec y verificar el límite total |
 
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** [Nacho aprobó con sugerencias el 2026-11-26](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6078944454). Incorporadas: unicidad por eventId frente a foto por incidencia; 404 actual y presentación del contexto pendiente; justificación condicionada de cadencias y caída >24 h; separación entre timeout municipal actual de 3 s y propuesta común de 2 s; código nuevo INCIDENT_CREATED; umbrales reproducibles de fixture para RQ-03/RQ-04. Se alinea la gestión de 4xx con la tabla de eventos fallidos de DD-001. Pendiente revisión de Fernando y cierre de Q-1–Q-8.
-- **Resolución:** En revisión; no consta aceptación del profesor. No se interpreta la fecha prevista del 24 como validación. La aprobación de Nacho no resuelve por sí sola las preguntas transversales.
+- **Resolución:** En revisión por el equipo. La aprobación de Nacho no resuelve por sí sola las preguntas transversales.
 - **Revisión de José (2026-11-27):** [comentario de auditoría](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6081920163). Confirma INCIDENT_CREATED y selección auditada en el monolito; DD-003 ya está en develop. Se añade glosario y se retiran cifras piloto no contrastadas de edad/distancia/retención. Cadencias y casos de fallo se mantienen como motivación resumida; su configuración concreta irá a la spec tras validar el DD. Los números de §10 son solo ejemplos de fixture que responden a la petición previa de criterios verificables, no decisiones arquitectónicas ni SLO. No se abre otra entrega provisional.
 - **Decisiones registradas:** ninguna aceptada en esta entrega. ADR previstos en §8: servicio/BD y snapshot, comunicación/resiliencia, AEMET/frescura/retención y revisiones parciales de 0006/0015. Al crearlos se añadirán aquí sus enlaces y cada ADR enlazará a DD-002.
 - **Diferencias observadas tras implementar:** no procede; solo diseño. Las respuestas a Q-1–Q-8 y cambios de revisión se registrarán aquí antes de pasar a implementación.
