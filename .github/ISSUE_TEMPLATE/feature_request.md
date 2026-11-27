@@ -19,9 +19,11 @@ labels: enhancement
 
 ## Criterios de aceptación
 
-<!-- Qué tiene que cumplirse para dar el issue por terminado. Cada criterio se tiene que poder comprobar. -->
+<!-- Qué tiene que poder hacer quien la usa para dar el issue por terminado. Cada criterio se tiene que poder comprobar.
+     Si hay spec, enlázala: sus criterios mandan, y aquí basta con resumirlos.
+     En una tarea técnica se llaman "Criterios de cierre", porque dicen cuándo está terminada la tarea, no qué puede hacer quien la usa. -->
 
-- [ ]
+- [ ] Dado …, cuando …, entonces …
 
 ## Requisito funcional relacionado
 
