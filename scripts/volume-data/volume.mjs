@@ -1,0 +1,42 @@
+#!/usr/bin/env node
+// Carga de datos por SQL para los experimentos de volumen y la demo (spec incidents/010). Genera los datos con SQL de
+// PostgreSQL y semilla fija, los guarda en una base plantilla y la copia en la base de trabajo antes de cada repetición.
+// Uso y parámetros: node scripts/volume-data/volume.mjs --help, o scripts/volume-data/README.md.
+import { pathToFileURL } from 'node:url'
+import { ArgsError, HELP, readArgs, readConfig } from './lib/args.mjs'
+import { createPsql, PsqlError } from './lib/psql.mjs'
+
+const COMMANDS = {}
+
+/** Ejecuta una orden y devuelve el código de salida: 0 bien, 1 si falla, 2 con parámetros no válidos. */
+export async function main(argv, { env = process.env, log = console.log, error = console.error, commands = COMMANDS } = {}) {
+  let args
+  let config
+  try {
+    args = readArgs(argv)
+    config = readConfig(env)
+  } catch (failure) {
+    if (failure instanceof ArgsError) {
+      error(`${failure.message}\n\n${HELP}`)
+      return 2
+    }
+    throw failure
+  }
+  if (args.help) {
+    log(HELP)
+    return 0
+  }
+  try {
+    return await commands[args.command](args, { config, psql: createPsql(config), log, error })
+  } catch (failure) {
+    if (failure instanceof PsqlError) {
+      error(`Error de PostgreSQL: ${failure.message}`)
+      return 1
+    }
+    throw failure
+  }
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  process.exitCode = await main(process.argv.slice(2))
+}

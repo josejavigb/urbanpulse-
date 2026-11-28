@@ -9,7 +9,7 @@ Spec: [spec.md](spec.md)
 - Ficheros: `scripts/volume-data/volume.mjs` (órdenes `generate`, `restore` y `verify`), `scripts/volume-data/lib/args.mjs` (parámetros y variables de entorno, con sus valores por defecto), `scripts/volume-data/lib/psql.mjs` (ejecuta SQL con `psql` dentro del contenedor de `docker compose`).
 - Test que lo demuestra: `scripts/volume-data/lib/args.test.mjs`: tamaños y fechas válidos e inválidos, valores por defecto, y que ninguna contraseña tiene valor por defecto en el código.
 - Verificar: `node --test 'scripts/volume-data/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Base plantilla con el esquema de la aplicación
 
