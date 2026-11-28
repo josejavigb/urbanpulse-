@@ -51,7 +51,7 @@ Spec: [spec.md](spec.md)
 - Ficheros: `scripts/volume-data/README.md` (uso, parámetros, variables de entorno, reparto, reglas, tiempos de cada tamaño y límites), `docs/specs/incidents/deuda-tecnica.md` (D-23), `docs/specs/identity/deuda-tecnica.md` (D-I3 resuelta), `AGENTS.md` ("Comandos": la orden de la carga), `CHANGELOG.md` (Added), esta spec a `estado: implementada`.
 - Test que lo demuestra: a mano, generar 1.000, 2.000 (demo), 10.000 y 100.000, y apuntar en el README cuánto tarda cada uno en `generate` y en `restore`. El tamaño de demo tiene resueltas de hace más de 7 días y datos en los 12 meses. El millón se intenta y se apunta el resultado.
 - Verificar: revisión del README y del diff.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 

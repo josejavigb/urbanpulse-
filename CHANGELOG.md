@@ -27,6 +27,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Número de avisos sin leer en la campana (spec `frontend/010`, issue #209): la barra muestra cuántos avisos hay sin leer, con "99+" a partir de 100, se actualiza al navegar y al leer un aviso, y solo cuenta la respuesta de la última petición.
 
 - Filtros de la bandeja en la URL (spec `frontend/011`, issue #204): se aplican al cambiarlos, se conservan al volver del detalle y al recargar, se pueden quitar uno a uno y en el móvil empiezan plegados.
+- Carga de datos por SQL (spec `incidents/010`, issue #194): genera de 1.000 a 1.000.000 de incidencias siempre iguales con la misma semilla, comprueba las reglas del dominio y se restaura en segundos antes de cada repetición; con el tamaño de demo, da a la demo un año de historia (V1-16).
 
 ### Changed
 
