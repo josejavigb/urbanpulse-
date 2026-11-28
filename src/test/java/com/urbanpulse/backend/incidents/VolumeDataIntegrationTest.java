@@ -1,23 +1,30 @@
 package com.urbanpulse.backend.incidents;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.MethodOrderer;
+import org.junit.jupiter.api.Order;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +51,7 @@ import org.testcontainers.utility.MountableFile;
  */
 @SpringBootTest
 @AutoConfigureMockMvc
+@TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class VolumeDataIntegrationTest {
 
     static final Path SCRIPT_DIR = Path.of("scripts", "volume-data");
@@ -58,6 +66,8 @@ class VolumeDataIntegrationTest {
     /** 10.000 incidencias, para las proporciones (criterio 8). */
     static final String LARGE_DB = "volume_large";
     static final int LARGE_SIZE = 10_000;
+    /** Contraseña de los usuarios del perfil dev (db/seed/afterMigrate.sql), con los que inicia sesión el kit. */
+    static final String DEV_PASSWORD = "urbanpulse-dev";
 
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16");
 
@@ -178,6 +188,99 @@ class VolumeDataIntegrationTest {
         // then
         assertThat(violations.entrySet().stream().filter(entry -> entry.getValue() > 0).map(Map.Entry::getKey)
                 .collect(Collectors.toSet())).isEqualTo(Set.of(rule));
+    }
+
+    // ---------------------------------------------------------------- criterio 4
+
+    @Test
+    void smoke_citizenReadsListDetailHistoryAndNotifications() throws Exception {
+        // given: incidencias del ciudadano del perfil dev, elegidas con la semilla
+        String token = token("ciudadano@urbanpulse.dev");
+        List<Long> sample = sample("""
+                select i.id from incidents i join users u on u.id = i.reporter_id
+                where u.email = 'ciudadano@urbanpulse.dev' order by i.id""", 5);
+
+        // when / then: dos páginas de "mis incidencias", y el detalle y el historial de la muestra
+        String page = mvc.perform(get("/api/v1/incidents").param("reporter", "me").param("pageSize", "20")
+                        .header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(20))
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(get("/api/v1/incidents").param("reporter", "me").param("pageSize", "20")
+                        .param("pageToken", JsonPath.<String>read(page, "$.nextPageToken"))
+                        .header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(20));
+        for (Long id : sample) {
+            mvc.perform(get("/api/v1/incidents/{id}", id).header("Authorization", token))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+            mvc.perform(get("/api/v1/incidents/{id}/status-changes", id).header("Authorization", token))
+                    .andExpect(status().isOk());
+        }
+        mvc.perform(get("/api/v1/notifications").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items").isNotEmpty());
+        mvc.perform(get("/api/v1/notifications/unread-count").header("Authorization", token))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void smoke_staffReadsDetailHistoryAssignmentsAndInbox() throws Exception {
+        // given
+        String token = token("operador@urbanpulse.dev");
+        List<Long> sample = sample("select id from incidents order by id", 5);
+        Long busiestDepartment = jdbc.queryForObject("""
+                select department_id from assignments where ended_at is null
+                group by department_id order by count(*) desc, department_id limit 1""", Long.class);
+
+        // when / then
+        for (Long id : sample) {
+            mvc.perform(get("/api/v1/incidents/{id}", id).header("Authorization", token)).andExpect(status().isOk());
+            mvc.perform(get("/api/v1/incidents/{id}/status-changes", id).header("Authorization", token))
+                    .andExpect(status().isOk());
+            mvc.perform(get("/api/v1/incidents/{id}/assignments", id).header("Authorization", token))
+                    .andExpect(status().isOk());
+        }
+        for (Map<String, String> filters : List.of(
+                Map.<String, String>of(),
+                Map.of("statuses", "REPORTED,VALIDATED"),
+                // La bandeja filtra por departamento dentro de cada página: con los estados que tienen asignación
+                Map.of("departmentId", busiestDepartment.toString(), "statuses", "ASSIGNED,IN_PROGRESS"),
+                Map.of("createdFrom", "2026-06-01", "createdTo", "2026-06-30", "priority", "HIGH",
+                        "statuses", "ASSIGNED,IN_PROGRESS,RESOLVED,CLOSED"))) {
+            var request = get("/api/v1/search/incidents").header("Authorization", token);
+            filters.forEach(request::param);
+            mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.items").isNotEmpty());
+        }
+    }
+
+    /**
+     * Va la última: cambia la base de la aplicación, y las demás comprobaciones la leen tal como sale de la carga.
+     */
+    @Test
+    @Order(Integer.MAX_VALUE)
+    void smoke_validTransitionsOnSampleIncidents_succeed() throws Exception {
+        // given: incidencias elegidas con la semilla en cada estado de partida
+        String operator = token("operador@urbanpulse.dev");
+        String technician = token("tecnico@urbanpulse.dev");
+        List<Long> reported = sample("select id from incidents where status = 'REPORTED' order by id", 3);
+        List<Long> assigned = sample("select id from incidents where status = 'ASSIGNED' order by id", 3);
+        List<Long> resolved = sample("select id from incidents where status = 'RESOLVED' order by id", 3);
+
+        // when / then
+        for (Long id : reported) {
+            mvc.perform(post("/api/v1/incidents/{id}:validate", id).header("Authorization", operator)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Comprobada\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("VALIDATED"));
+        }
+        for (Long id : assigned) {
+            mvc.perform(post("/api/v1/incidents/{id}:start", id).header("Authorization", technician))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("IN_PROGRESS"));
+            mvc.perform(post("/api/v1/incidents/{id}:resolve", id).header("Authorization", technician)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Terminada\"}"))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RESOLVED"));
+        }
+        for (Long id : resolved) {
+            mvc.perform(post("/api/v1/incidents/{id}:close", id).header("Authorization", operator))
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"));
+        }
     }
 
     // ---------------------------------------------------------------- criterio 7
@@ -337,6 +440,22 @@ class VolumeDataIntegrationTest {
             select 'rejectedFromValidatedShare', (distribution ->> 'rejectedFromValidatedShare')::float,
                    (select avg((from_status = 'VALIDATED')::int) from status_changes where to_status = 'REJECTED') from d
             """;
+
+    /** Cabecera Authorization de un usuario del perfil dev, con su inicio de sesión real. */
+    String token(String email) throws Exception {
+        String body = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(email, DEV_PASSWORD)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        return "Bearer " + JsonPath.<String>read(body, "$.accessToken");
+    }
+
+    /** Una muestra de ids elegida con la semilla entre los que devuelve la consulta. */
+    List<Long> sample(String sql, int size) {
+        List<Long> ids = new ArrayList<>(jdbc.queryForList(sql, Long.class));
+        Collections.shuffle(ids, new Random(SEED));
+        assertThat(ids).hasSizeGreaterThanOrEqualTo(size);
+        return ids.subList(0, size);
+    }
 
     /** Ejecuta sql/verify.sql como volume.mjs y devuelve, por regla, cuántas filas la incumplen. */
     static Map<Integer, Integer> verify(String database) throws Exception {

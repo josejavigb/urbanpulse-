@@ -37,7 +37,7 @@ Spec: [spec.md](spec.md)
 - Ficheros: `VolumeDataIntegrationTest` (arranca el contexto contra la base generada con `ddl-auto: validate` y hace la prueba de humo con `MockMvc`).
 - Test que lo demuestra: sobre una muestra elegida con la semilla, leer el listado, el detalle, el historial, la bandeja y los avisos, y hacer una transición válida en varias incidencias, todo sin errores.
 - Verificar: `./mvnw -Dtest=VolumeDataIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Restaurar
 
