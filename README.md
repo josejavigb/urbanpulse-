@@ -80,6 +80,8 @@ Los pasos completos, con Windows y PowerShell, y cómo llenar la aplicación con
 | [docs/architecture/adrs/](docs/architecture/adrs/README.md) | Decisiones de arquitectura (ADR) |
 | [docs/architecture/workspace.dsl](docs/architecture/README.md) | Modelo C4 en Structurizr |
 | [docs/specs/](docs/specs/README.md) | Spec y plan de cada funcionalidad, por módulo |
+| [docs/design-docs/](docs/design-docs/README.md) | Design Docs de la segunda iteración: plantilla, reparto y calendario |
+| [docs/reparto.md](docs/reparto.md) | Reparto del trabajo y prioridades de la segunda iteración |
 | [docs/rf.md](docs/rf.md) | Los 26 requisitos funcionales del proyecto |
 | [docs/api/](docs/api/README.md) | Contrato OpenAPI de la API |
 | [frontend/README.md](frontend/README.md) | El cliente web: estructura y cómo montar una pantalla |

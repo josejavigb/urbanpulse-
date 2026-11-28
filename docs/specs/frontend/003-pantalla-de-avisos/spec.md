@@ -25,7 +25,7 @@ Esta spec sustituye el hueco "En construcción" de `/notifications` (de P3, spec
   - El conmutador "Recibir también por correo" (`emailEnabled`).
   - La pantalla en la ruta `/notifications` de `frontend/src/app/routes.tsx`.
 - Fuera de alcance:
-  - Contador de no leídos e insignia en la campana: la API no lo da (deuda D-F2).
+  - Contador de no leídos e insignia en la campana: lo añade la spec `frontend/010`.
   - Notificaciones en tiempo real (deuda D-F2).
   - Cambios en el backend.
 
@@ -45,7 +45,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 2. Dado un aviso de la lista, cuando el usuario lo toca, entonces se marca como leído (`:read`) y se navega a `/incidents/{incidentId}`. Dado que marcar falla, cuando lo toca, entonces se navega igualmente.
 3. Dado una lista con más páginas, cuando el usuario pulsa "Cargar más", entonces se pide la página siguiente con `nextPageToken`, hasta que no haya más.
 4. Dado un usuario sin avisos, cuando abre la pantalla, entonces sale el estado vacío ("No tienes avisos") en una región `aria-live`. Dado un error de la API, cuando se cargan los avisos, entonces se muestra por `code` con `messageFor` en un aviso con `role="alert"`. Dado que el backend rechaza el cursor, cuando se piden más, entonces se ofrece "Volver a cargar".
-5. Dado un usuario con avisos sin leer, cuando mira la barra inferior, entonces la campana no lleva insignia: no hay contador global de no leídos.
+5. Sustituido por la spec `frontend/010`: la campana muestra el número de avisos sin leer.
 6. Dado la pantalla de avisos, cuando el usuario la abre, entonces al final tiene un conmutador mínimo "Recibir también por correo" que lee y guarda `emailEnabled` con `GET`/`PUT /api/v1/notification-preferences`. Dado que el `PUT` falla, cuando el usuario cambia el conmutador, entonces vuelve a su valor y se muestra el error.
 7. Dado los componentes de esta spec, cuando se ejecutan sus tests de Vitest + Testing Library + MSW, entonces cubren la lista, la paginación, marcar como leído, el vacío, el error y el conmutador.
 
@@ -72,7 +72,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
    - error al cargar más: aviso por `code`, conservando la lista.
 
    Los textos de estado (cargando y vacío) van en una región `aria-live` que está siempre en la página. Los errores se muestran con un aviso con `role="alert"`, que el lector de pantalla ya anuncia. Texto propio: `INVALID_PAGE_TOKEN` → "No se han podido cargar más avisos.", con el botón "Volver a cargar", que carga la lista otra vez desde el principio.
-5. **Sin contador de no leídos:** la campana no lleva insignia, porque la API no da el recuento (deuda D-F2).
+5. **Contador de no leídos:** sustituida por la spec `frontend/010`, que muestra el número que da la API (spec `lifecycle/009`).
 6. **Conmutador del correo**, mínimo y al final de la pantalla (RF14, ADR-0013):
    - es un interruptor (`role="switch"`) con la etiqueta "Recibir también por correo";
    - se lee al abrir y se guarda al cambiarlo;

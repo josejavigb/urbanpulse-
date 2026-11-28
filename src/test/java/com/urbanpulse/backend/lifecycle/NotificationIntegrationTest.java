@@ -43,7 +43,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Notificaciones de punta a punta contra PostgreSQL real (spec lifecycle/003, criterios 1 a 7): HTTP, servicio,
+ * Notificaciones de punta a punta contra PostgreSQL real (spec lifecycle/003, criterios 1 a 7, y número de
+ * avisos sin leer de la spec lifecycle/009): HTTP, servicio,
  * evento, listener asíncrono y base de datos. El aviso se crea en otro hilo después del commit, así que se espera con
  * Awaitility; no hay ninguna aserción de tiempo. Sin @Transactional: el listener solo recibe el evento cuando la
  * transacción se confirma. El usuario se simula con asUser, cuyo requireAnyRole se comporta como el real.
@@ -297,6 +298,48 @@ class NotificationIntegrationTest {
                 .isFalse();
     }
 
+    @Test
+    void unreadCount_eachUserSeesOnlyTheirsAndItDropsOnceWhenMarkingRead() throws Exception {
+        // given (spec lifecycle/009, criterios 3 y 4): 3 sin leer para mí y 1 para otro
+        long me = NEXT_USER.incrementAndGet();
+        long other = NEXT_USER.incrementAndGet();
+        Notification mine = save(me, "k1", "2026-10-29T10:00:00Z");
+        save(me, "k2", "2026-10-29T11:00:00Z");
+        save(me, "k3", "2026-10-29T12:00:00Z");
+        save(other, "k4", "2026-10-29T13:00:00Z");
+
+        // when / then: cada uno ve solo el número de los suyos
+        asUser(me, Role.CITIZEN);
+        assertThat(unreadCount()).isEqualTo(3);
+        asUser(other, Role.CITIZEN);
+        assertThat(unreadCount()).isEqualTo(1);
+
+        // when / then: al marcar uno baja a 2, y al marcar el mismo otra vez sigue en 2
+        asUser(me, Role.CITIZEN);
+        assertThat(markRead(mine.getId()).getResponse().getStatus()).isEqualTo(200);
+        assertThat(unreadCount()).isEqualTo(2);
+        assertThat(markRead(mine.getId()).getResponse().getStatus()).isEqualTo(200);
+        assertThat(unreadCount()).isEqualTo(2);
+
+        asUser(other, Role.CITIZEN);
+        assertThat(unreadCount()).isEqualTo(1);
+    }
+
+    @Test
+    void unreadCount_withoutNotificationsOrAllRead_returnsZero() throws Exception {
+        // given (spec lifecycle/009, criterio 2): uno sin avisos y otro con su único aviso ya leído
+        long withoutNotifications = NEXT_USER.incrementAndGet();
+        long allRead = NEXT_USER.incrementAndGet();
+        Notification read = save(allRead, "k1", "2026-10-29T10:00:00Z");
+
+        // when / then
+        asUser(withoutNotifications, Role.CITIZEN);
+        assertThat(unreadCount()).isZero();
+        asUser(allRead, Role.CITIZEN);
+        assertThat(markRead(read.getId()).getResponse().getStatus()).isEqualTo(200);
+        assertThat(unreadCount()).isZero();
+    }
+
     // Simula al usuario actual (LifecycleTestUsers.asUser)
     private void asUser(long userId, Role role) {
         LifecycleTestUsers.asUser(currentUserService, userId, role);
@@ -335,6 +378,12 @@ class NotificationIntegrationTest {
 
     private MvcResult markRead(long notificationId) throws Exception {
         return mvc.perform(post("/api/v1/notifications/" + notificationId + ":read")).andReturn();
+    }
+
+    private long unreadCount() throws Exception {
+        MvcResult result = mvc.perform(get("/api/v1/notifications/unread-count")).andReturn();
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        return JsonPath.<Number>read(result.getResponse().getContentAsString(), "$.unreadCount").longValue();
     }
 
     private List<Attempt> attemptsFor(long recipient) {

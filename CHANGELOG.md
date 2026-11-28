@@ -18,6 +18,24 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Added
 
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
+- Borrador del DD-003 para revisar el servicio de auditoría, su panel de análisis y el rol de auditor (issue #215).
+- Número de avisos sin leer (spec `lifecycle/009`, issue #209): `GET /api/v1/notifications/unread-count` devuelve cuántos avisos del usuario actual no están leídos, para mostrarlo en la campana (spec `frontend/010`).
+
+- Borrador de DD-002 para el servicio de datos externos y meteorología AEMET (issue #214): fuentes, contratos, foto local, migración, resiliencia y preguntas para revisión; sin implementar ni aceptar nuevos ADR.
+
+- Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
+- Número de avisos sin leer en la campana (spec `frontend/010`, issue #209): la barra muestra cuántos avisos hay sin leer, con "99+" a partir de 100, se actualiza al navegar y al leer un aviso, y solo cuenta la respuesta de la última petición.
+
+### Changed
+
+- DD-003 completado tras la revisión: escenario de uso, glosario, protección de datos, SLO, textos libres en una tabla que se puede borrar e hitos del plan; el alta se audita con INCIDENT_CREATED (issue #215).
+
+- Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
+- Borrador del DD-001, arquitectura de la segunda iteración (`docs/design-docs/DD-001-arquitectura-segunda-iteracion.md`): monolito más servicios de datos externos y de auditoría, comunicación por HTTP con *outbox*, UUID de la incidencia, JWT con RS256, resiliencia común y paginación.
+- Plantillas de issues: la de funcionalidad añade los apartados "Criterios de aceptación" y "Dependencias", para que todos los issues de funcionalidad se escriban igual, y la de funcionalidad y la de tarea técnica ponen un ejemplo en la primera casilla de criterios (issue #223).
+
+- Preparación de los experimentos 2 y 3 del Bloque 2 (spec `search/009`, issue #182): diseño de capacidad/pico, previsualización offline y validaciones de escenarios y payloads; sin mediciones finales ni kit común duplicado.
+- DD-003: plazos de conservación separados para los textos y el registro, prueba de que borrar un texto no afecta a las estadísticas, y lo que la auditoría necesita de los eventos de unir y separar del DD-004, con su efecto en el registro y el panel (issue #244).
 
 - Adaptación y análisis offline de los experimentos de capacidad/pico (spec `search/010`, issue #184): contratos de conexión al kit, estadísticos, recuperación, comparación y plantilla con procedencia de datos, sin mediciones ni infraestructura nueva.
 

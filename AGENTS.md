@@ -20,6 +20,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 - `docs/architecture/`: modelo C4 (`workspace.dsl`) y ADR (`adrs/`). Léelos antes de tomar decisiones estructurales. Resumen en `docs/architecture.md`.
 - `docs/development.md` (entorno local y tests), `docs/deployment.md` (configuración, despliegue y CI) y `CONTRIBUTING.md` (normas del equipo para personas).
 - `docs/specs/<modulo>/<NNN-slug>/`: `spec.md` y `plan.md` de cada funcionalidad. `<modulo>` es el dominio del bloque: `identity`, `incidents`, `lifecycle`, `search`, `urbancontext` o `frontend`.
+- `docs/design-docs/`: Design Docs (DD) de la segunda iteración, con la plantilla del profesor (`plantilla.md`) y su reparto (`README.md`). El reparto del trabajo de la iteración, en `docs/reparto.md`.
 - `docs/api/openapi.json`: instantánea del contrato de la API (ADR-0008). La verifica `OpenApiContractTest`; cómo regenerarla y resolver conflictos, en `docs/api/README.md`.
 - `.agents/`: contexto bajo demanda y skills para IA. Las humanas y los humanos empiezan por `.agents/README.md`.
 
