@@ -9,6 +9,7 @@ export const DEFAULTS = Object.freeze({
   service: 'postgres',
   dbUser: 'urbanpulse',
   workDatabase: 'urbanpulse',
+  jdbcBase: 'jdbc:postgresql://localhost:5432/',
   backendPort: 18080,
   backendTimeoutSeconds: 600,
 })
@@ -39,6 +40,7 @@ Variables de entorno (todas opcionales):
   VOLUME_DB_SERVICE          Servicio de PostgreSQL en docker compose (por defecto ${DEFAULTS.service})
   DB_USER                    Usuario de PostgreSQL (por defecto ${DEFAULTS.dbUser})
   DB_NAME                    Base de trabajo que reemplaza restore (por defecto ${DEFAULTS.workDatabase})
+  VOLUME_DB_JDBC             Dirección JDBC de PostgreSQL sin la base, para el backend (por defecto ${DEFAULTS.jdbcBase})
   DB_PASSWORD                Contraseña que recibe el backend al crear el esquema; sin valor, la de application.yml
   JWT_SECRET                 Secreto del backend al crear el esquema; sin valor, uno aleatorio de un solo uso
   VOLUME_BACKEND_PORT        Puerto del backend al crear el esquema (por defecto ${DEFAULTS.backendPort})
@@ -91,6 +93,7 @@ export function readConfig(env) {
     service: env.VOLUME_DB_SERVICE || DEFAULTS.service,
     dbUser: env.DB_USER || DEFAULTS.dbUser,
     workDatabase,
+    jdbcBase: env.VOLUME_DB_JDBC || DEFAULTS.jdbcBase,
     dbPassword: env.DB_PASSWORD || undefined,
     jwtSecret: env.JWT_SECRET || undefined,
     backendPort: env.VOLUME_BACKEND_PORT

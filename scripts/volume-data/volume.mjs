@@ -5,8 +5,20 @@
 import { pathToFileURL } from 'node:url'
 import { ArgsError, HELP, readArgs, readConfig } from './lib/args.mjs'
 import { createPsql, PsqlError } from './lib/psql.mjs'
+import { BackendError, createTemplate } from './lib/template.mjs'
 
-const COMMANDS = {}
+const COMMANDS = {
+  async generate(args, context) {
+    const started = Date.now()
+    const template = await createTemplate(args.size, context)
+    context.log(`${template} creada en ${seconds(Date.now() - started)} s`)
+    return 0
+  },
+}
+
+function seconds(ms) {
+  return (ms / 1000).toFixed(1)
+}
 
 /** Ejecuta una orden y devuelve el código de salida: 0 bien, 1 si falla, 2 con parámetros no válidos. */
 export async function main(argv, { env = process.env, log = console.log, error = console.error, commands = COMMANDS } = {}) {
@@ -31,6 +43,10 @@ export async function main(argv, { env = process.env, log = console.log, error =
   } catch (failure) {
     if (failure instanceof PsqlError) {
       error(`Error de PostgreSQL: ${failure.message}`)
+      return 1
+    }
+    if (failure instanceof BackendError) {
+      error(failure.message)
       return 1
     }
     throw failure

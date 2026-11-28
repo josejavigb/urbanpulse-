@@ -16,7 +16,7 @@ Spec: [spec.md](spec.md)
 - Ficheros: `scripts/volume-data/lib/template.mjs` (crea `urbanpulse_ref_<N>`, arranca el backend contra ella con el perfil `dev` hasta que responde y lo para), `scripts/volume-data/sql/00-dataset-info.sql` (tablas `dataset_info` y `volume_incident_districts`).
 - Test que lo demuestra: `template.test.mjs`, con `psql` y el arranque simulados: crea la base con el nombre correcto, espera a que responda y para el proceso aunque falle. A mano: la plantilla tiene la última migración de Flyway y los usuarios del perfil `dev`.
 - Verificar: `node --test 'scripts/volume-data/**/*.test.mjs'` y `node scripts/volume-data/volume.mjs generate --size 1000` (solo hasta la creación del esquema)
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Generación de los datos
 
