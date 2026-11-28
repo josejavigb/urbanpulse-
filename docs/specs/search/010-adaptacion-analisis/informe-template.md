@@ -1,6 +1,6 @@
 # Informe · Exp2 / Exp3 · plantilla sin resultados
 
-Estado: SIN EJECUTAR. No sustituir los campos ausentes por cero. Archivo para incorporar al informe común de Fernando, no un informe global paralelo.
+Estado: SIN EJECUTAR. No sustituir los campos ausentes por cero. Archivo para incorporar al informe común de Nacho, no un informe global paralelo. Capacidad: Juanjo; pico: Javi; dataset y restauración: José. Los percentiles oficiales proceden de k6, con estimador y selección temporal identificados.
 
 ## 1. Configuración y procedencia
 
@@ -52,7 +52,7 @@ La mediana de tres p95 describe esos tres estadísticos, no el p95 global de tod
 - Recuperación completa (HTTP + consumidores): —; métricas que lo acreditan.
 - Si no se observa: NO OBSERVADA DURANTE — s; si faltan métricas: NO VERIFICABLE, no cero.
 
-## 6. Datos de observabilidad (Fernando)
+## 6. Datos de observabilidad (Nacho)
 
 | Serie real / instancia / unidad / tipo | Fuente/exportador | Baseline | Durante pico/nivel | Recuperación | Cobertura UTC / huecos / resets |
 |---|---|---|---|---|---|

@@ -23,7 +23,7 @@ Fuera: HTTP, auth, runner, k6 instalado, exporters, métricas nuevas, dataset/re
 ## Criterios de aceptación
 
 1. Dado un plan provisional y enlaces de integración, cuando se prepara el descriptor, entonces preserva los escenarios, admite hooks/thresholds inyectados y declara enlaces ausentes sin ejecutar proveedores ni crear SLO.
-2. Dadas muestras HTTP de una ventana, cuando se resumen, entonces calcula p50/p95/p99 por interpolación lineal tipo 7, throughput por duración y errores por peticiones completadas; vacío produce nulos, no latencia o error cero.
+2. Los percentiles oficiales de cada operación/fase proceden de k6 sin recalcularlos. La utilidad provisional para muestras crudas/fixtures usa interpolación lineal tipo 7, throughput por duración y errores por completadas; vacío produce nulos. No se usa como estimador alternativo del mismo resultado oficial; las ventanas requieren acordar el estimador del kit antes de la integración real.
 3. Dados dropped_iterations y llegadas programadas, cuando se resumen, entonces conserva el conteo separado de errores HTTP; sin denominador la proporción es nula.
 4. Dadas al menos tres repeticiones, cuando se describe variabilidad, entonces conserva valores individuales y mediana/mínimo/máximo del estadístico; no calcula percentiles globales a partir de percentiles. Datos ausentes o menos de tres se señalan.
 5. Dadas ventanas de capacidad, cuando se buscan puntos, entonces solo se confirma tras K mesetas contiguas del mismo nivel con muestras suficientes. Rampas, huecos o datos ausentes rompen la secuencia; sin política no se declara degradación/SLO.
@@ -38,13 +38,13 @@ Fuera: HTTP, auth, runner, k6 instalado, exporters, métricas nuevas, dataset/re
 
 Entrada de adaptación: plan de #183 como JSON y referencias simbólicas del kit para auth, destino, usuarios, SLO, telemetría/exportadores, dataset, muestras y restauración. Un descriptor completo solo significa enlaces declarados, no recursos disponibles ni permiso para medir. Las referencias no contienen tokens o contraseñas.
 
-Entrada de análisis: formato interno normalizado, descrito en [ANALYSIS.md](../../../../scripts/performance/block2/ANALYSIS.md). Fernando conserva su formato de exportación; un pequeño normalizador futuro convertirá sus resultados a esta entrada. No se configura su kit desde aquí.
+Entrada de análisis: formato interno normalizado, descrito en [ANALYSIS.md](../../../../scripts/performance/block2/ANALYSIS.md). Nacho conserva su formato de exportación; un pequeño normalizador futuro convertirá sus resultados a esta entrada. No se configura su kit desde aquí. Según el reparto actualizado, capacidad corresponde a Juanjo y pico a Javi; las utilidades compartidas se preparan para su reutilización, sin asumir la ejecución de pico.
 
 El SLO absoluto y la degradación relativa son políticas distintas. Ningún valor final por defecto. Datos sintéticos únicamente dentro de tests, rotulados como fixtures; no constituyen resultados de ensayo.
 
 ## Eventos y datos
 
-Sin eventos, tablas, migraciones o restauraciones. Solo funciones sobre datos aportados. Los 201 no prueban fin de contexto/duplicados; recuperación interna necesita métricas de Fernando con baseline acordada.
+Sin eventos, tablas, migraciones o restauraciones. Solo funciones sobre datos aportados. Los 201 no prueban fin de contexto/duplicados; recuperación interna necesita métricas de Nacho con baseline acordada.
 
 ## Impacto
 
@@ -54,6 +54,6 @@ Nuevos módulos propios y documentación B2. CI: mismo paso genérico de #183, i
 
 - [CONFIRMADO] develop 50b3950; #183 abierta sin revisiones; no kit/dataset publicados.
 - [CONFIRMADO] Hito autorizado: contratos y análisis offline, no ejecución.
-- [PENDIENTE externo] Fernando: nombres/unidades/exportación, fuentes de tiempo, auth y SLO; José: dataset/muestras/restauración acreditada.
+- [PENDIENTE externo] Nacho (DD-007): kit, nombres/unidades/exportación, fuentes de tiempo, auth y SLO; José: dataset/muestras/restauración acreditada. PR en borrador hasta contratos ejecutables reales.
 - [PENDIENTE externo] Tag congelado, hardware y tres repeticiones para informe final.
 - Estas dependencias no impiden verificar funciones puras, pero bloquean la interpretación de resultados reales y el adaptador ejecutable.

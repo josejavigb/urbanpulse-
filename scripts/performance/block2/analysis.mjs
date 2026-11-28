@@ -71,12 +71,23 @@ function state(metrics,limits,minSamples) {
 function boundary(windows,limits,policy) {
   if(limits===null) return {status:'notConfigured'};
   validateLimits(limits);
-  let candidate=null, incompleteData=!windows.length;
+  let candidate=null, evidence=null, evaluated=false, incompleteData=false;
+  const finishEvidence=()=>{
+    if(evidence&&evidence.count<policy.consecutiveWindows) incompleteData=true;
+    evidence=null;
+  };
   for(const w of windows) {
-    if(!w.stable) {candidate=null;continue;}
+    if(!w.stable) {finishEvidence();candidate=null;continue;}
     const result=state(w.metrics,limits,policy.minSamples);
+    if(result==='missingData') {
+      finishEvidence();incompleteData=true;candidate=null;continue;
+    }
+    evaluated=true;
+    if(!evidence||evidence.end!==w.startSeconds||evidence.load!==w.load||evidence.result!==result) {
+      finishEvidence();evidence={count:0,end:w.startSeconds,load:w.load,result};
+    }
+    evidence.count++;evidence.end=w.endSeconds;
     if(result!=='breached') {
-      if(result==='missingData') incompleteData=true;
       candidate=null;continue;
     }
     if(!candidate||candidate.end!==w.startSeconds||candidate.load!==w.load) {
@@ -86,7 +97,8 @@ function boundary(windows,limits,policy) {
     if(candidate.count>=policy.consecutiveWindows) return {status:'observed',load:w.load,loadUnit:w.loadUnit,
       windowStartSeconds:candidate.start,confirmedAtSeconds:w.endSeconds,incompleteData};
   }
-  return {status:'notObserved',incompleteData};
+  finishEvidence();
+  return {status:'notObserved',incompleteData:incompleteData||!evaluated};
 }
 function degradationLimits(baseline,policy,minSamples) {
   const mapping={maxP95Ratio:['p95Ms','maxP95Ms'],maxP99Ratio:['p99Ms','maxP99Ms'],

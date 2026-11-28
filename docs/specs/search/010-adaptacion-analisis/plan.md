@@ -1,6 +1,6 @@
 # Plan · 010 · Adaptación y análisis offline
 
-Spec: [spec.md](spec.md). Issue #184. Hito autorizado por Juanjo; sin aprobar interfaces de Fernando/José.
+Spec: [spec.md](spec.md). Issue #184. Hito autorizado por Juanjo; sin aprobar interfaces de Nacho/José. Capacidad de Juanjo, pico de Javi; kit/SLO de Nacho y datos/restauración de José, según el reparto actualizado. Percentiles oficiales del resumen k6; cálculo tipo 7 solo provisional para fixtures/muestras crudas, pendiente de integración con su estimador.
 
 ## Pasos
 

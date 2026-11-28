@@ -2,7 +2,7 @@
 
 Issue #184 · [Spec/plan](../../../docs/specs/search/010-adaptacion-analisis/spec.md) · [Plantilla](../../../docs/specs/search/010-adaptacion-analisis/informe-template.md).
 
-Sin kit publicado. Estos son formatos internos de B2, no contratos impuestos a Fernando/José. No hay runner, HTTP, autenticación, instalación de k6, exportador ni restauración. No hay mediciones reales ni SLO por defecto.
+Sin kit ejecutable publicado. Estos son formatos internos de B2, no contratos impuestos a Nacho/José. El DD-007 (#220) orienta la integración: kit, autenticación, métricas y SLO de Nacho; dataset/restauración de José; capacidad de Juanjo y pico de Javi. Las funciones compartidas de pico son una entrega reutilizable para Javi, no un experimento adicional de Juanjo. No hay runner, HTTP, autenticación, instalación de k6, exportador ni restauración propios, mediciones reales ni SLO por defecto.
 
 ## Adaptación al kit
 
@@ -20,11 +20,11 @@ Es un esquema de conexión, no un programa ejecutable sin kit. execByOperation r
 
 | Referencia simbólica | Quién la suministra / función del adaptador futuro |
 |---|---|
-| authenticationRef | Fernando: obtención/renovación común del JWT; fuera del tiempo HTTP medido |
-| baseUrlRef | Fernando: destino de ensayo, no URL/credencial embebida aquí |
-| usersRef | Fernando: cuentas/roles por operación; mapa solo personal |
-| sloRef y thresholds | Fernando/equipo: acuerdo versionado y reglas k6 inyectadas sin inventarlas |
-| telemetryRef | Fernando: métricas/exportadores, nombres, unidades, relojes y salidas |
+| authenticationRef | Nacho: obtención/renovación común del JWT; fuera del tiempo HTTP medido |
+| baseUrlRef | Nacho: destino de ensayo, no URL/credencial embebida aquí |
+| usersRef | Nacho: cuentas/roles por operación; mapa solo personal |
+| sloRef y thresholds | Nacho/equipo: acuerdo versionado y reglas k6 inyectadas sin inventarlas |
+| telemetryRef | Nacho: métricas/exportadores, nombres, unidades, relojes y salidas |
 | datasetRef | José: snapshot/versionado y estado inicial |
 | samplesRef | José: muestras de escritura; solo requerida para create |
 | restorationRef | José: procedimiento y comprobante de restauración; B2 nunca lo ejecuta |
@@ -35,11 +35,11 @@ Salida: options.scenarios, thresholds solo si existen, referencias, windows/adap
 
 ## Procedencia y normalización
 
-El futuro normalizador leerá las salidas reales de Fernando y convertirá unidades/campos al formato de estas utilidades. No se escribe ahora un parser de una exportación desconocida.
+El futuro normalizador leerá las salidas reales de Nacho y convertirá unidades/campos al formato de estas utilidades. No se escribe ahora un parser de una exportación desconocida.
 
 Separar create/map y fase, conservar petición iniciada/completada, errores HTTP/semánticos sin doble conteo y convenio temporal. Identificar cada entrada por tag/SHA, snapshot, hardware, kit, perfil, operación, fase y repetición. measurementId identifica versión de normalizador, criterio de fallo, estimador y asignación temporal; no comparar entradas con convenios diferentes.
 
-Datos de cliente: k6, normalizados con procedencia del archivo original. Datos de servidor: exclusivamente observabilidad de Fernando. Una etiqueta source o un booleano no acredita por sí mismo el dato: hay que conservar artefacto y origen en el informe. Los tests solo usan fixtures sintéticas.
+Datos de cliente: k6, normalizados con procedencia del archivo original. Datos de servidor: exclusivamente observabilidad de Nacho. Una etiqueta source o un booleano no acredita por sí mismo el dato: hay que conservar artefacto y origen en el informe. Los tests solo usan fixtures sintéticas.
 
 ## Estadísticos: analysis.mjs
 
@@ -52,7 +52,7 @@ Entrada:
 - scheduledIterations: llegadas programadas en esa ventana, o null si no se conoce/no corresponde a modelo abierto.
 - startedIterations: contador independiente opcional; no se presupone igualdad con completadas en una ventana, por peticiones que cruzan sus bordes.
 
-p50/p95/p99: ordenar una copia, posición (N−1)p, interpolación lineal tipo 7. Vacío → null; una muestra cero medida sí es cero. Con resumen/histograma de k6, usar sus cuantiles, no reconstruirlos a partir de otros percentiles; documentar estimador y representación antes de comparar.
+p50/p95/p99 oficiales: usar los del resumen de k6 para la misma operación/fase; no recalcularlos con summarizeWindow ni reconstruirlos a partir de otros percentiles. summarizeWindow conserva una utilidad provisional para fixtures y muestras crudas: ordenar una copia, posición (N−1)p, interpolación lineal tipo 7. No es un segundo estimador oficial del mismo ensayo. Las ventanas sin resumen propio requieren el contrato de muestras/estimador del kit de Nacho antes de su integración real. Vacío → null; una muestra cero medida sí es cero.
 
 throughputRps = peticiones completadas / duración. errorRate = fallidas / completadas. dropRate = dropped / programadas, solo con denominador positivo. offeredRps = programadas / duración, o null. Son fracciones 0–1, no porcentajes; throughput cero con ventana vacía es válido, latencia/error cero no se inventan. Drops no se suman a fallos HTTP.
 
@@ -78,7 +78,7 @@ Política explícita:
 
 Sin política: notConfigured. Sin baseline válido para comparación relativa: missingBaseline. Máximos se incumplen con >, mínimos con <; igualdad cumple. Un criterio conocido incumplido basta para señalar breach; si ninguno incumple y falta otro, no se declara cumplimiento.
 
-Punto observado: K ventanas completas contiguas que incumplen en el mismo nivel. Rampas, huecos, cambio de nivel, pocos datos o ventanas que cumplen reinician la secuencia. Se devuelven nivel y fin de confirmación; notObserved no significa capacidad ilimitada. incompleteData advierte que faltan datos y no puede asegurarse que sea el primer nivel real.
+Punto observado: K ventanas completas contiguas que incumplen en el mismo nivel. Rampas, huecos, cambio de nivel, pocos datos o ventanas que cumplen reinician la secuencia. Se devuelven nivel y fin de confirmación; notObserved no significa capacidad ilimitada. incompleteData es true si no hay mesetas evaluables o hay secuencias válidas de menos de K ventanas, además de métricas ausentes; false exige evidencia suficiente y no demuestra capacidad ilimitada.
 
 ## Recuperación: findRecovery
 
@@ -108,7 +108,7 @@ Metadatos distintos/vacíos → notComparable. Para cada métrica, delta absolut
 alignObservability(windows,samples):
 - windows: startMs/endMs, UTC epoch milisegundos enteros, intervalos [inicio,fin), sin solapamiento.
 - samples: seriesId, metric, unit, kind (gauge/counter), source=observability, atMs, value.
-- Una instancia/combinación de etiquetas constituye su propia seriesId. Nombres/unidades los declara Fernando: no asumir que CPU sea cores o % ni sumar instancias automáticamente.
+- Una instancia/combinación de etiquetas constituye su propia seriesId. Nombres/unidades los declara Nacho: no asumir que CPU sea cores o % ni sumar instancias automáticamente.
 - Conservar puntos y cobertura, min/máximo para gauges; no interpolar huecos ni promediar muestras irregulares como media temporal.
 - Counter delta y tasa solo con >=2 puntos y sin reset, usando su intervalo realmente cubierto. No se extrapola a toda la ventana. Reset en un borde se conserva en la ventana receptora; sin evidencia previa no puede descartarse un reset no observado.
 - Series sin muestras en una ventana: samples=0 y valores null. Una serie nunca aportada no se inventa: se marca no medida en el informe.

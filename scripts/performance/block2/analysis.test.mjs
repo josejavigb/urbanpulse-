@@ -67,6 +67,19 @@ test('no policy or baseline is not a passed SLO or a degradation point',()=>{
  assert.throws(()=>findCapacityPoints([cap(0,2,{})],{...capPolicy,slo:{typo:1}}));
  assert.throws(()=>findCapacityPoints([cap(0,2),cap(5,2)],capPolicy));
 });
+test('regression: ramps alone are insufficient evidence, not an evaluated capacity',()=>{
+ const r=findCapacityPoints([cap(0,1,metric({samples:0}),{stable:false,operation:'map'})],
+  {...capPolicy,operation:'map',minSamples:1});
+ assert.deepEqual(r.slo,{status:'notObserved',incompleteData:true});
+});
+test('regression: fewer than K contiguous windows cannot establish a negative result',()=>{
+ for(const windows of [[cap(0,1)],[cap(0,1,metric({p95Ms:40}))],
+  [cap(0,1),cap(20,1)],[cap(0,1),cap(10,2)]]) {
+  assert.deepEqual(findCapacityPoints(windows,capPolicy).slo,{status:'notObserved',incompleteData:true});
+ }
+ assert.deepEqual(findCapacityPoints([cap(0,1),cap(10,1)],capPolicy).slo,
+  {status:'notObserved',incompleteData:false});
+});
 test('capacity null metrics never count as met and equality does not breach a maximum',()=>{
  const r=findCapacityPoints([cap(0,2,metric({p95Ms:null})),cap(10,2,metric({p95Ms:30}))],capPolicy);
  assert.equal(r.slo.status,'notObserved');assert.equal(r.slo.incompleteData,true);
