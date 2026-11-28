@@ -33,13 +33,17 @@ export async function restore(size, { config, psql, log = () => {} }, { now = Da
   try {
     await psql.run('postgres', sql)
   } catch (failure) {
-    if (/being accessed by other users/.test(failure.message)) {
+    if (/being accessed by other users|tiene sesiones abiertas/.test(failure.message)) {
       throw new RestoreError(`${template} tiene sesiones abiertas: ciérralas (por ejemplo, un psql conectado a ella) y repite`)
     }
     throw failure
   }
   const elapsedMs = now() - started
   const [copied, original] = [await datasetInfo(psql, work), await datasetInfo(psql, template)]
+  if (original === '') {
+    // dataset_info se rellena al final de la carga: sin fila, la generación no terminó
+    throw new RestoreError(`${template} está a medias (dataset_info vacía): vuelve a generarla con generate --size ${size}`)
+  }
   if (copied !== original) {
     throw new RestoreError(`${work} no coincide con ${template} después de copiarla: ${copied} frente a ${original}`)
   }

@@ -35,6 +35,12 @@ from vd_params p
                                     (3, 'TECHNICIAN', 'Técnico', c.technicians)) as kind(ord, role, label, total)
          cross join lateral generate_series(1, kind.total) as n;
 
+-- Los usuarios del perfil dev se crean con la hora de la plantilla (db/seed/afterMigrate.sql), después de sus acciones
+-- generadas: aquí pasan a la misma fecha que los generados, así que la tabla tampoco depende del día de la generación
+update users
+set created_at = (select reference_at - interval '400 days' from vd_params)
+where email like '%@urbanpulse.dev';
+
 -- Quién hace cada acción: los ciudadanos generados reportan; el personal, el del perfil dev más el generado
 create temp table vd_citizens as
 select row_number() over (order by id) - 1 as idx, id

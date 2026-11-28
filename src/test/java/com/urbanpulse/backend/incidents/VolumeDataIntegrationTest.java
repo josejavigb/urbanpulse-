@@ -11,6 +11,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -66,6 +68,9 @@ class VolumeDataIntegrationTest {
     /** 10.000 incidencias, para las proporciones (criterio 8). */
     static final String LARGE_DB = "volume_large";
     static final int LARGE_SIZE = 10_000;
+    /** El tamaño de demo (criterio 9). */
+    static final String DEMO_DB = "volume_demo";
+    static final int DEMO_SIZE = 2_000;
     /** Plantilla con el nombre que usa restore, copia de la segunda generación (criterio 5). */
     static final String TEMPLATE_DB = "urbanpulse_ref_" + SIZE;
     /** Contraseña de los usuarios del perfil dev (db/seed/afterMigrate.sql), con los que inicia sesión el kit. */
@@ -85,6 +90,7 @@ class VolumeDataIntegrationTest {
         generate(APP_DB, SIZE, SEED);
         generate(SECOND_DB, SIZE, SEED);
         generate(LARGE_DB, LARGE_SIZE, SEED);
+        generate(DEMO_DB, DEMO_SIZE, SEED);
         psql("postgres", "-c", "create database " + TEMPLATE_DB + " template " + SECOND_DB);
     }
 
@@ -173,7 +179,7 @@ class VolumeDataIntegrationTest {
     @CsvSource(delimiter = ';', value = {
             "1;update incidents set status = 'VALIDATED' where id = (select min(id) from incidents where status = 'CLOSED')",
             "2;update assignments set started_at = started_at - interval '400 days' where id = (select min(id) from assignments)",
-            "3;update assignments set ended_at = started_at where id = (select min(id) from assignments where ended_at is null)",
+            "3;update assignments set ended_at = started_at + interval '1 second' where id = (select min(id) from assignments where ended_at is null)",
             "4;update assignments set department_id = department_id % 6 + 1 where id = (select min(id) from assignments)",
             "5;update status_changes set actor_id = (select min(id) from users where role = 'TECHNICIAN') where id = (select min(id) from status_changes where to_status = 'VALIDATED')",
             "6;update notifications set recipient_id = (select min(id) from users where role = 'OPERATOR') where id = (select min(id) from notifications)",
@@ -309,6 +315,23 @@ class VolumeDataIntegrationTest {
         assertThat(incident(jdbcFor(TEMPLATE_DB), 1L)).isEqualTo(incidentBefore);
     }
 
+    @Test
+    void restore_withASessionOpenOnTheTemplate_failsWithoutDroppingTheWorkDatabase() throws Exception {
+        // given: una base de trabajo ya restaurada y una sesión abierta en la plantilla
+        String work = "volume_busy_work";
+        restoreSql(work, TEMPLATE_DB);
+        try (Connection session = DriverManager.getConnection(jdbcUrl(TEMPLATE_DB), POSTGRES.getUsername(),
+                POSTGRES.getPassword())) {
+            // when
+            ExecResult result = runRestoreSql(work, TEMPLATE_DB);
+
+            // then
+            assertThat(result.getExitCode()).isNotZero();
+            assertThat(result.getStderr()).contains("tiene sesiones abiertas");
+        }
+        assertThat(datasetInfo(jdbcFor(work))).isEqualTo(datasetInfo(jdbcFor(TEMPLATE_DB)));
+    }
+
     @ParameterizedTest(name = "{0} desde {1}")
     @CsvSource({
             "urbanpulse_ref_1000, urbanpulse_ref_1000",
@@ -409,6 +432,29 @@ class VolumeDataIntegrationTest {
         // then
         assertThat((Long) closes.get("automatic")).isPositive();
         assertThat(closes.get("with_reason")).isEqualTo(closes.get("automatic"));
+    }
+
+    // ---------------------------------------------------------------- criterio 9
+
+    @Test
+    void generate_demoSize_hasIncidentsResolvedLongerThanTheAutoCloseDeadlineAndDataInEveryMonth() {
+        // given
+        JdbcTemplate demo = jdbcFor(DEMO_DB);
+
+        // when: resueltas cuyo último cambio es de hace más del plazo de cierre automático, y meses con altas
+        Long resolvedPastDeadline = demo.queryForObject("""
+                select count(*)
+                from incidents i
+                         cross join dataset_info d
+                where i.status = 'RESOLVED'
+                  and (select max(sc.created_at) from status_changes sc where sc.incident_id = i.id)
+                      < (d.reference_date - (d.distribution ->> 'autoCloseDays')::int)::timestamp at time zone 'UTC'""", Long.class);
+        Long monthsWithIncidents = demo.queryForObject("""
+                select count(distinct to_char(created_at at time zone 'UTC', 'YYYY-MM')) from incidents""", Long.class);
+
+        // then
+        assertThat(resolvedPastDeadline).isPositive();
+        assertThat(monthsWithIncidents).isEqualTo(12);
     }
 
     // ---------------------------------------------------------------- criterio 8

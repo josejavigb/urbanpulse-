@@ -42,6 +42,8 @@ export function createPsql(config, { spawnImpl = spawn } = {}) {
           if (code === 0) resolve(stdout)
           else reject(new PsqlError(stderr.trim() || `psql terminó con el código ${code}`))
         })
+        // Si psql termina antes de leerlo todo (ON_ERROR_STOP), escribir da EPIPE: el error lo cuenta 'close'
+        child.stdin.on('error', () => {})
         child.stdin.end(sql)
       })
     },

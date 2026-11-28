@@ -10,6 +10,12 @@ describe('reparto (decisión 4)', () => {
     assert.deepEqual(JSON.parse(block.slice(block.indexOf('{'))), DISTRIBUTION)
   })
 
+  it('cada número del bloque está escrito como JSON.stringify: jsonb conserva 0.10 frente a 0.1, y cambiaría la huella', () => {
+    const source = readFileSync(new URL('./distribution.mjs', import.meta.url), 'utf8')
+    const block = source.slice(source.indexOf('/* distribution:begin */'), source.indexOf('/* distribution:end */'))
+    for (const number of block.match(/-?\d+(\.\d+)?([eE][+-]?\d+)?/g)) assert.equal(number, String(Number(number)))
+  })
+
   for (const list of SHARE_LISTS) {
     it(`${list}: valores distintos y proporciones que suman 1`, () => {
       const entries = DISTRIBUTION[list]

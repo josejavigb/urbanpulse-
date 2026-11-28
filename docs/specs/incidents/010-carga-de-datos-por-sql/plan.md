@@ -55,9 +55,9 @@ Spec: [spec.md](spec.md)
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] `node --test 'scripts/volume-data/**/*.test.mjs'` en verde
-- [ ] Cada criterio de aceptación tiene su test o comprobación:
+- [x] `./mvnw -B verify` en verde (2026-11-28): `Tests run: 1478, Failures: 0, Errors: 0, Skipped: 0` · `BUILD SUCCESS` (3:32 min), después de los arreglos de la revisión. `VolumeDataIntegrationTest`: `Tests run: 30, Failures: 0, Errors: 0, Skipped: 0`
+- [x] `node --test 'scripts/volume-data/**/*.test.mjs'` en verde: `tests 63 · suites 8 · pass 63 · fail 0`
+- [x] Cada criterio de aceptación tiene su test o comprobación:
   - Criterio 1 → `VolumeDataIntegrationTest` y generación a mano
   - Criterio 2 → `VolumeDataIntegrationTest` (dos generaciones y muestra por id)
   - Criterio 3 → `VolumeDataIntegrationTest` (reglas sin filas y reglas estropeadas)
@@ -66,10 +66,10 @@ Spec: [spec.md](spec.md)
   - Criterio 6 → `VolumeDataIntegrationTest` (contenido de `dataset_info`)
   - Criterio 7 → `VolumeDataIntegrationTest` (`event_publication` vacía)
   - Criterio 8 → `VolumeDataIntegrationTest` (proporciones con 10.000)
-  - Criterio 9 → generación a mano del tamaño de demo
+  - Criterio 9 → `VolumeDataIntegrationTest` (tamaño de demo) y generación a mano del tamaño de demo
   - Criterio 10 → `VolumeDataIntegrationTest` en el CI
   - Criterio 11 → `args.test.mjs`, `VolumeDataIntegrationTest` (usuarios sin inicio de sesión) y README
-- [ ] Sin cambios en `docs/api/openapi.json`, `workspace.dsl` ni ADR
+- [x] Sin cambios en `docs/api/openapi.json`, `workspace.dsl` ni ADR
 
 ## ¿Qué haría fallar esto?
 

@@ -7,7 +7,8 @@ select :'work_db' = :'template_db'
            or :'work_db' like 'urbanpulse\_ref\_%'
            or :'work_db' in ('postgres', 'template0', 'template1')
            or :'template_db' not like 'urbanpulse\_ref\_%' as refused,
-       exists (select 1 from pg_database where datname = :'template_db') as template_exists \gset
+       exists (select 1 from pg_database where datname = :'template_db') as template_exists,
+       exists (select 1 from pg_stat_activity where datname = :'template_db') as template_busy \gset
 
 \if :refused
 \warn 'Base de trabajo:' :work_db ' · plantilla:' :template_db
@@ -26,6 +27,17 @@ do
 $$
     begin
         raise exception 'No existe la plantilla: créala con generate --size <N>';
+    end
+$$;
+\endif
+
+-- Antes de borrar nada: con sesiones en la plantilla, la copia fallaría y la base de trabajo ya no existiría
+\if :template_busy
+\warn 'Plantilla:' :template_db
+do
+$$
+    begin
+        raise exception 'La plantilla tiene sesiones abiertas: ciérralas y repite. No se ha borrado nada';
     end
 $$;
 \endif

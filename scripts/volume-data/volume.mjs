@@ -64,6 +64,10 @@ export async function main(argv, { env = process.env, log = console.log, error =
   let config
   try {
     args = readArgs(argv)
+    if (args.help) {
+      log(HELP)
+      return 0
+    }
     config = readConfig(env)
   } catch (failure) {
     if (failure instanceof ArgsError) {
@@ -71,10 +75,6 @@ export async function main(argv, { env = process.env, log = console.log, error =
       return 2
     }
     throw failure
-  }
-  if (args.help) {
-    log(HELP)
-    return 0
   }
   try {
     return await commands[args.command](args, { config, psql: createPsql(config), log, error })

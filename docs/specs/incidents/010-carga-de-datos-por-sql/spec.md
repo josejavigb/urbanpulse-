@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: incidents       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # herramienta para los experimentos y la demo: no implementa un RF
 autor: Jose Javier

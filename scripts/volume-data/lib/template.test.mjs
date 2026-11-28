@@ -3,9 +3,13 @@ import { EventEmitter } from 'node:events'
 import { describe, it } from 'node:test'
 import { readConfig } from './args.mjs'
 import { DISTRIBUTION } from './distribution.mjs'
-import { BackendError, backendEnv, createTemplate, dataFiles, loadSql, recreateDatabaseSql, waitForBackend } from './template.mjs'
+import {
+  BackendError, backendEnv, createTemplate, dataFiles, ensurePortIsFree, loadSql, recreateDatabaseSql, waitForBackend,
+} from './template.mjs'
 
 const config = { ...readConfig({}), backendTimeoutSeconds: 10 }
+// Sin red ni señales reales en los tests
+const quiet = { probe: async () => {}, signals: new EventEmitter() }
 
 function fakeProcess() {
   const child = new EventEmitter()
@@ -31,6 +35,7 @@ describe('plantilla con el esquema de la aplicación (decisión 8)', () => {
     const psql = fakePsql()
     const events = []
     const name = await createTemplate(1000, { config, psql }, {
+      ...quiet,
       start: env => { events.push(`start ${env.DB_URL}`); return fakeProcess() },
       wait: async () => { events.push('wait') },
       stop: async () => { events.push('stop') },
@@ -48,12 +53,52 @@ describe('plantilla con el esquema de la aplicación (decisión 8)', () => {
     const psql = fakePsql()
     let stopped = false
     await assert.rejects(createTemplate(1000, { config, psql }, {
+      ...quiet,
       start: () => fakeProcess(),
       wait: async () => { throw new BackendError('no responde') },
       stop: async () => { stopped = true },
     }), BackendError)
     assert.equal(stopped, true)
     assert.equal(psql.calls.length, 1)
+  })
+
+  it('no toca ninguna base si el puerto del backend ya está ocupado', async () => {
+    const psql = fakePsql()
+    let started = false
+    await assert.rejects(createTemplate(1000, { config, psql }, {
+      ...quiet,
+      probe: async () => { throw new BackendError('ocupado') },
+      start: () => { started = true; return fakeProcess() },
+    }), BackendError)
+    assert.equal(started, false)
+    assert.equal(psql.calls.length, 0)
+  })
+
+  it('para el backend si se interrumpe la orden (Ctrl+C)', async () => {
+    const signals = new EventEmitter()
+    const events = []
+    let release
+    const pending = createTemplate(1000, { config, psql: fakePsql() }, {
+      probe: async () => {},
+      signals,
+      start: () => fakeProcess(),
+      wait: () => new Promise(resolve => { release = resolve }),
+      stop: async () => { events.push('stop') },
+      exit: code => { events.push(`exit ${code}`) },
+    })
+    await new Promise(resolve => setImmediate(resolve))
+    signals.emit('SIGINT')
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(events, ['stop', 'exit 130'])
+    release()
+    await pending
+    assert.equal(signals.listenerCount('SIGINT'), 0)
+  })
+
+  it('el puerto está libre si nadie contesta, y ocupado si contesta cualquier cosa', async () => {
+    await ensurePortIsFree(18080, { fetchImpl: async () => { throw new Error('ECONNREFUSED') } })
+    await assert.rejects(ensurePortIsFree(18080, { fetchImpl: async () => ({ ok: false, status: 404 }) }),
+      /Ya hay algo escuchando en el puerto 18080/)
   })
 
   it('borra la plantilla anterior del mismo tamaño antes de crearla', () => {

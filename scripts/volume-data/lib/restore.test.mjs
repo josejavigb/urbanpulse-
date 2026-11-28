@@ -63,6 +63,18 @@ describe('restaurar (criterio 5)', () => {
     await assert.rejects(restore(1000, { config: readConfig({}), psql }, { now: clock(0, 0) }), /no coincide/)
   })
 
+  it('falla si la plantilla está a medias: sin dataset_info, la generación no terminó', async () => {
+    const psql = fakePsql({ info: () => '\n' })
+    await assert.rejects(restore(1000, { config: readConfig({}), psql }, { now: clock(0, 0) }), /está a medias/)
+  })
+
+  it('comprueba que la plantilla no tiene sesiones antes de borrar la base de trabajo', async () => {
+    const psql = fakePsql()
+    await restore(1000, { config: readConfig({}), psql }, { now: clock(0, 0) })
+    const sql = psql.calls[0].sql
+    assert.ok(sql.indexOf('\\if :template_busy') < sql.indexOf('drop database if exists :"work_db"'))
+  })
+
   it('dice qué hacer si la plantilla tiene sesiones abiertas', async () => {
     const psql = fakePsql({ failCopy: 'ERROR:  source database "urbanpulse_ref_1000" is being accessed by other users' })
     await assert.rejects(restore(1000, { config: readConfig({}), psql }, { now: clock(0, 0) }), /tiene sesiones abiertas/)

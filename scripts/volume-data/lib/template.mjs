@@ -69,7 +69,8 @@ export async function waitForBackend(child, { port, timeoutSeconds }, { fetchImp
   child.once('exit', () => { exited = true })
   while (!exited) {
     try {
-      const response = await fetchImpl(`http://localhost:${port}/api/v1/categories`)
+      // Con su propio límite: un proceso que acepta la conexión y no contesta no puede dejar esperando sin fin
+      const response = await fetchImpl(`http://localhost:${port}/api/v1/categories`, { signal: AbortSignal.timeout(5000) })
       if (response.ok) return
     } catch {
       // Todavía no escucha
@@ -81,19 +82,43 @@ export async function waitForBackend(child, { port, timeoutSeconds }, { fetchImp
 }
 
 /**
- * Crea la plantilla del tamaño con el esquema de la aplicación y las tablas de la carga. Para el backend siempre,
- * también si falla. Devuelve el nombre de la plantilla.
+ * Lanza BackendError si ya hay algo escuchando en el puerto: la espera no sabría distinguirlo del backend que se arranca
+ * (por ejemplo, otro que quedó en marcha).
+ */
+export async function ensurePortIsFree(port, { fetchImpl = fetch } = {}) {
+  let answered = false
+  try {
+    await fetchImpl(`http://localhost:${port}/`, { signal: AbortSignal.timeout(2000) })
+    answered = true
+  } catch {
+    // Nadie escucha
+  }
+  if (answered) {
+    throw new BackendError(`Ya hay algo escuchando en el puerto ${port}: páralo o usa otro con VOLUME_BACKEND_PORT`)
+  }
+}
+
+/**
+ * Crea la plantilla del tamaño con el esquema de la aplicación y las tablas de la carga. Para el backend siempre:
+ * también si falla y si se interrumpe la orden (Ctrl+C). Devuelve el nombre de la plantilla.
  */
 export async function createTemplate(size, { config, psql, log = () => {} },
-  { start = startBackend, stop = stopBackend, wait = waitForBackend } = {}) {
+  { start = startBackend, stop = stopBackend, wait = waitForBackend, probe = ensurePortIsFree, signals = process,
+    exit = code => process.exit(code) } = {}) {
   const name = templateName(size)
+  await probe(config.backendPort)
   log(`Creando ${name}…`)
   await psql.run('postgres', recreateDatabaseSql(name))
   log('Arrancando el backend con el perfil dev para crear el esquema…')
   const backend = start(backendEnv(config, name))
+  const interrupted = () => { stop(backend).finally(() => exit(130)) }
+  signals.once('SIGINT', interrupted)
+  signals.once('SIGTERM', interrupted)
   try {
     await wait(backend, { port: config.backendPort, timeoutSeconds: config.backendTimeoutSeconds })
   } finally {
+    signals.off('SIGINT', interrupted)
+    signals.off('SIGTERM', interrupted)
     await stop(backend)
   }
   await psql.run(name, await readFile(join(SQL_DIR, '00-dataset-info.sql'), 'utf8'))

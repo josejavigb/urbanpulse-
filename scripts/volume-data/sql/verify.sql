@@ -56,6 +56,7 @@ from assignments a
          join incidents i on i.id = a.incident_id
          cross join vd_window w
 where a.started_at <= i.created_at
+   or a.ended_at <= a.started_at
    or a.started_at >= w.ends_at
    or a.ended_at >= w.ends_at
 union all
