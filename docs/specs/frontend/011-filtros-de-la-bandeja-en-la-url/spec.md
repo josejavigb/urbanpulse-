@@ -38,6 +38,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 6. Dado filtros activos, cuando el usuario abre una incidencia y vuelve atrás, entonces la bandeja muestra y consulta los mismos filtros.
 7. Dado filtros activos, cuando el usuario pulsa "Limpiar filtros", entonces la URL queda sin filtros y la consulta vuelve a la bandeja inicial del rol.
 8. Dado una pantalla estrecha, cuando se carga la bandeja, entonces el panel de filtros está plegado y su resumen dice cuántos filtros hay activos ("Filtros (2)").
+9. Dado la bandeja abierta con filtros, cuando la URL cambia sin salir de la pantalla (por ejemplo, al pulsar "Bandeja" en la barra inferior), entonces el formulario, los filtros activos y la consulta pasan a los de la nueva URL.
 
 ## Contrato (ADR-0008)
 

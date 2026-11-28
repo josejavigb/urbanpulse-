@@ -37,6 +37,7 @@ Spec: [spec.md](spec.md)
   - Criterio 6 → "conserva los filtros al abrir una incidencia y volver atrás"
   - Criterio 7 → "limpiar filtros vuelve a los valores iniciales del rol"
   - Criterio 8 → "pliega los filtros en pantallas estrechas y cuenta los activos"
+  - Criterio 9 → "sincroniza el formulario cuando la URL cambia con la bandeja abierta"
 - [x] Sin cambios en el contrato de la API
 
 ## ¿Qué haría fallar esto?

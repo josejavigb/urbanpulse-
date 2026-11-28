@@ -206,6 +206,23 @@ describe('InboxPage (spec search/007)', () => {
     expect(await screen.findByLabelText('Prioridad')).toHaveValue('HIGH')
   })
 
+  it('sincroniza el formulario cuando la URL cambia con la bandeja abierta', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+    const router = renderApp('/inbox?statuses=VALIDATED&priority=HIGH', 'OPERATOR')
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect(screen.getByLabelText('Validada')).toBeChecked()
+
+    await router.navigate('/inbox')
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests[1].has('priority')).toBe(false)
+    expect(requests[1].has('statuses')).toBe(false)
+    expect(screen.getByLabelText('Validada')).not.toBeChecked()
+    expect(screen.getByLabelText('Prioridad')).toHaveValue('')
+    expect(screen.queryByRole('list', { name: 'Filtros activos' })).not.toBeInTheDocument()
+  })
+
   it('pliega los filtros en pantallas estrechas y cuenta los activos', async () => {
     const original = window.matchMedia
     window.matchMedia = ((query: string) => ({

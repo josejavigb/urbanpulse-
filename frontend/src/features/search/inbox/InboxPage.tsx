@@ -64,6 +64,19 @@ export function InboxPage() {
   const [error, setError] = useState<unknown>()
   const [failedToken, setFailedToken] = useState<string>()
   const [revision, setRevision] = useState(0)
+  // Si la URL cambia con la bandeja ya abierta (p. ej. "Bandeja" en la barra inferior), el formulario y la lista
+  // pasan a sus filtros: se ajusta durante el render, sin efecto (spec frontend/011, criterio 9)
+  const [syncedKey, setSyncedKey] = useState(queryKey)
+  if (syncedKey !== queryKey) {
+    setSyncedKey(queryKey)
+    setFilters(appliedFilters)
+    setDateError(undefined)
+    setItems([])
+    setNextPageToken(undefined)
+    setFailedToken(undefined)
+    setError(undefined)
+    setLoading(true)
+  }
   const activeSearch = useRef<AbortController | null>(null)
 
   useEffect(() => {
