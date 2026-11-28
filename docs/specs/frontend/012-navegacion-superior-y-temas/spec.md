@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: frontend
 rf: [RF02, RF14]
 autor: fernan92005
@@ -11,6 +11,8 @@ fecha: 2026-11-28
 Issue [#254](https://github.com/josejavigb/urbanpulse-/issues/254). Diseño acordado en [#201](https://github.com/josejavigb/urbanpulse-/issues/201) y documentado en la [PR #232](https://github.com/josejavigb/urbanpulse-/pull/232). Primera entrega del [plan de implementación](../../../frontend/plan-implementacion-segunda-iteracion.md).
 
 Fernando aprobó la spec el 28 de noviembre de 2026, incluida la marca de la PR #232.
+
+[Plan y resultados de verificación](plan.md) · [Acceso móvil](screenshots/acceso-movil-oscuro.png) · [Bandeja móvil](screenshots/bandeja-movil-claro.png) · [Administración en escritorio](screenshots/administracion-escritorio-oscuro.png)
 
 ## Objetivo y alcance
 

@@ -64,23 +64,6 @@ select.up-field__control { cursor: pointer; }
   padding: 20px;
 }
 
-.up-header {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px;
-  min-height: 96px; padding: 12px 20px;
-  background: var(--up-primary); color: #fff;
-}
-.up-header__brand { grid-column: 1 / -1; display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; letter-spacing: .04em; }
-.up-header__screen { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--up-tap); }
-.up-header__title { font-size: 22px; font-weight: 700; line-height: 1.2; overflow-wrap: break-word; }
-/* Hasta 389 px, un título largo ("Departamentos") cabe entero junto a la etiqueta del rol, sin partirse a mitad de palabra */
-@media (max-width: 389px) { .up-header__title { font-size: 19px; } }
-.up-header__back {
-  display: grid; place-items: center; flex-shrink: 0;
-  width: var(--up-tap); height: var(--up-tap); margin-left: -12px;
-  background: none; border: 0; color: inherit; cursor: pointer;
-}
-.up-header__role { padding: 6px 10px; border-radius: var(--up-radius-sm); background: rgba(255, 255, 255, 0.18); font-weight: 600; font-size: 12px; }
-
 .up-badge {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 3px 12px; border-radius: 999px;

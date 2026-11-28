@@ -8,6 +8,8 @@ fecha: 2026-11-27
 
 # 010 · Número de avisos sin leer en la campana
 
+La [spec frontend/012](../012-navegacion-superior-y-temas/spec.md) sitúa el contador en `TopNav`, en la cabecera. La lógica de consulta y actualización sigue definida aquí.
+
 Issue: #209
 
 ## Objetivo

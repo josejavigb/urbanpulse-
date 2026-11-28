@@ -24,31 +24,40 @@ Rama `feature/approved-frontend`, basada en `origin/develop` `6c6c9ca`, en `.scr
 
 ### 3. Mover navegación, cuenta y avisos a la cabecera · 45–60 min
 
-- [ ] Reusar la lista de destinos de `BottomNav` como navegación de cabecera y sustituir la posición inferior/lateral en la estructura de `RequireSession`. Colocar marca a la izquierda, navegación horizontal y controles de tema y cuenta a la derecha. El enlace a Perfil se ofrece desde la cuenta una sola vez. Mantener el título y la acción «Volver» a nivel de pantalla. El salto al contenido precede a la navegación y lleva al único `main`. Alinear estados activo y pendiente con `NavLink` y `access.ts`.
+- [x] Reusar la lista de destinos de `BottomNav` como navegación de cabecera y sustituir la posición inferior/lateral en la estructura de `RequireSession`. Colocar marca a la izquierda, navegación horizontal y controles de tema y cuenta a la derecha. El enlace a Perfil se ofrece desde la cuenta una sola vez. Mantener el título y la acción «Volver» a nivel de pantalla. El salto al contenido precede a la navegación y lleva al único `main`. Alinear estados activo y pendiente con `NavLink` y `access.ts`.
 - Ficheros previstos en `src/app/{BottomNav,Page,guards}.tsx`, `src/app/app.css`, `src/ui/{AppHeader,ui.css}` y sus pruebas. Conservar un único `UnreadCountProvider` y reutilizar su consumidor en el enlace de Avisos. Contador visible junto a su campana en escritorio y accesible desde la cabecera en móvil. Mantener destinos, disponibilidad del mapa, inicio por rol y guardas vigentes.
 - Evidencia de criterios 1 y 5 en `navigation.test.tsx`, `Page.test.tsx`, `AppHeader.test.tsx` y tests actuales de avisos. Cubrir cuatro roles, acceso directo, ruta activa, mapa pendiente, salto, cuenta, total exacto, `99+`, lectura y cambio de cuenta. Actualizar las expectativas sobre la ubicación del contador sin suprimir las comprobaciones de comportamiento.
 - Verificar con `npm test -- src/app src/ui/AppHeader.test.tsx src/features/lifecycle/notifications`.
 
 ### 4. Ajustar la cabecera a móvil y validar accesibilidad · 45–60 min
 
-- [ ] Añadir un botón de apertura con `aria-expanded` y `aria-controls` para mostrar los destinos en anchos estrechos. Mantener el orden de tabulación, cerrar al navegar y devolver el foco al botón si se cierra con `Escape`. La adaptación se hace con CSS sobre una sola instancia de la pantalla y los enlaces. Retirar los márgenes reservados a la antigua barra inferior/lateral. Asegurar botones de 48 px, foco visible, enlaces activos y textos largos a 320 px, incluida una cuenta con nombre largo.
+- [x] Añadir un botón de apertura con `aria-expanded` y `aria-controls` para mostrar los destinos en anchos estrechos. Mantener el orden de tabulación, cerrar al navegar y devolver el foco al botón si se cierra con `Escape`. La adaptación se hace con CSS sobre una sola instancia de la pantalla y los enlaces. Retirar los márgenes reservados a la antigua barra inferior/lateral. Asegurar botones de 48 px, foco visible, enlaces activos y textos largos a 320 px, incluida una cuenta con nombre largo.
 - Ficheros previstos en el componente de navegación de `src/app/`, `app.css`, `src/ui/` y `navigation.test.tsx`.
 - Evidencia de criterios 2 y 3 con pruebas de teclado y de la apertura/cierre, más navegador a 320, 360, 390, 768 y 1366 px en ambos temas. Comprobar zoom al 200 %, ausencia de desbordamiento, etiquetas accesibles, orden de foco, contraste 4,5:1 para texto normal y 3:1 para los límites o indicadores que identifican controles. Redimensionar con un formulario rellenado y comprobar que se conserva su estado.
 - Verificar con `npm test -- src/app src/ui` y `npm run dev` con backend de desarrollo. Capturar como mínimo acceso y una pantalla con sesión en móvil y escritorio, mostrando ambos temas.
 
 ### 5. Verificar el corte y preparar la PR · 30–60 min más la ejecución de suites
 
-- [ ] Actualizar `frontend/README.md`, las referencias vigentes a navegación en `frontend/007` y `frontend/010`, y `[Unreleased]` en `CHANGELOG.md`. Registrar esta spec como implementada tras verificar los criterios. Mantener #232 como referencia para el resto de vistas. El cambio no requiere un contrato OpenAPI ni un ADR nuevos.
-- [ ] Ejecutar `npm ci`, `npm run lint`, `npm run build`, `npm test` y `mvnw.cmd -B verify --no-transfer-progress` desde la raíz del *worktree* para backend. Si reaparece el fallo intermitente de Windows de #157, registrar la primera salida, repetir con `npm test -- --maxWorkers=2` y comprobar el resultado en CI. Investigar cualquier fallo nuevo antes de seguir.
-- [ ] Comprobar en el navegador los cuatro perfiles y el acceso real en el entorno local, con cambio de tema, movilidad, vuelta desde detalle, mapa pendiente, lectura de avisos y persistencia al recargar. Adjuntar resultados reales y capturas al cuerpo de la PR.
-- [ ] Ejecutar `git diff --check`, revisar el alcance y actualizar los pasos completados. Commits propuestos `docs(frontend): specify the approved navigation and themes`, `feat(frontend): add accessible theme controls` y `feat(frontend): move role navigation into the header`. Enviar la rama y abrir `feat(frontend): implement approved navigation and theme controls` contra `develop`, con `Closes #254`, `Refs #201`, plantilla, hito `v0.2.0`, etiquetas y revisión de Nacho y José. La actualización del tablero depende del acceso de escritura a GitHub Projects.
+- [x] Actualizar `frontend/README.md`, las referencias vigentes a navegación en `frontend/007` y `frontend/010`, y `[Unreleased]` en `CHANGELOG.md`. Registrar esta spec como implementada tras verificar los criterios. Mantener #232 como referencia para el resto de vistas. El cambio no requiere un contrato OpenAPI ni un ADR nuevos.
+- [x] Ejecutar `npm ci`, `npm run lint`, `npm run build`, `npm test` y `mvnw.cmd -B verify --no-transfer-progress` desde la raíz del *worktree* para backend. Repetir la suite del frontend con dos workers y registrar ambas salidas en los resultados de abajo.
+- [x] Comprobar en el navegador los cuatro perfiles y el acceso real en el entorno local, con cambio de tema, movilidad, vuelta desde detalle, mapa pendiente, lectura de avisos y persistencia al recargar. Guardar capturas junto a la spec.
+- [x] Ejecutar `git diff --check`, revisar el alcance y actualizar los pasos completados.
+
+Publicar `feat(frontend): implement approved navigation and theme controls` contra `develop`, con `Closes #254`, `Refs #201`, plantilla, hito `v0.2.0`, etiquetas y revisión de Nacho y José. La actualización del tablero depende del acceso de escritura a GitHub Projects.
 
 ## Evidencia para el cierre
 
-| Criterio | Evidencia prevista |
+| Criterio | Evidencia |
 |---|---|
 | 1 · Cuatro perfiles | Tests de navegación y guardas, con los destinos actuales y un único enlace de cuenta |
 | 2 · Adaptación | Capturas y recorrido de navegador en los cinco anchos, zoom y formulario al redimensionar |
 | 3 · Accesibilidad | Tests de foco, teclado y desplegable, más revisión de contraste y blancos táctiles |
 | 4 · Tema | Tests de selección, almacenamiento, fallo de almacenamiento y recarga, más comprobación de movimiento reducido y primer render |
 | 5 · Avisos | Tests del proveedor, navegación, lectura, cambio de cuenta y nombre accesible del total |
+
+## Resultados locales
+
+- `npm ci`, lint y build completados. La suite se verificó con Node 22.23.5. Lint conservó los dos avisos de efectos en Administración y Vite el aviso previo de tamaño del bundle.
+- `npm test` con paralelismo predeterminado en Windows registró `452 passed, 5 failed`. Cuatro fallos por tiempo de espera coinciden con #157. El quinto fue una prueba de cancelación en Adjuntos. `npm test -- --maxWorkers=2` terminó con `48 test files passed` y `457 tests passed`.
+- `mvnw.cmd -B verify --no-transfer-progress`, con Java 22 y Testcontainers, terminó con `Tests run: 1448, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS`. Los scripts de demo y del bloque 2 pasaron 67 pruebas.
+- Chrome con backend `dev` y PostgreSQL aislado confirmó los cuatro perfiles en 320, 360, 390, 768 y 1366 px, con ambos temas. Se comprobaron teclado, controles táctiles de 48 px, contraste de los tokens, tema inicial antes de React, usuario con nombre de 100 caracteres, retorno desde el detalle y conservación de formulario al redimensionar. La campana subió de 0 a 1 después de validar una incidencia y volvió a 0 al abrir su aviso.

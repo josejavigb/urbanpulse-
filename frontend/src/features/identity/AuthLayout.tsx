@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { BrandLogo } from '../../ui/BrandLogo'
+import { AppHeader } from '../../ui/AppHeader'
 import { ThemeToggle } from '../../ui/ThemeToggle'
 import './identity.css'
 
@@ -7,10 +7,9 @@ import './identity.css'
 export function AuthLayout({ children, footer }: { children: ReactNode; footer: ReactNode }) {
   return (
     <>
-      <header className="up-topbar">
-        <BrandLogo />
+      <AppHeader>
         <ThemeToggle />
-      </header>
+      </AppHeader>
       <main className="up-auth">
         <p className="up-auth__tagline">Gestión de incidencias urbanas de Málaga</p>
         {children}
