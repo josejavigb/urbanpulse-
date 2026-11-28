@@ -37,7 +37,7 @@
   /* Junto a la campana, sin salirse de su celda aunque diga "99+" en la barra de cinco columnas */
   position: absolute; top: 6px; left: min(calc(50% + 4px), calc(100% - 32px));
   min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
-  background: var(--up-danger); color: var(--up-surface); font: 700 11px/20px var(--up-font); text-align: center;
+  background: var(--up-danger); color: var(--up-on-danger); font: 700 11px/20px var(--up-font); text-align: center;
 }
 
 @media (min-width: 390px) {
