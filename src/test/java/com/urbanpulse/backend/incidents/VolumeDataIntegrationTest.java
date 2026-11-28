@@ -12,10 +12,14 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -139,6 +143,41 @@ class VolumeDataIntegrationTest {
 
         // then
         assertThat(first).hasSizeGreaterThan(50).isEqualTo(other);
+    }
+
+    // ---------------------------------------------------------------- criterio 3
+
+    @Test
+    void verify_onGeneratedData_findsNoRowBreakingAnyRule() throws Exception {
+        // when
+        Map<Integer, Integer> violations = verify(APP_DB);
+
+        // then
+        assertThat(violations).hasSize(7).allSatisfy((rule, rows) -> assertThat(rows).as("regla %d", rule).isZero());
+    }
+
+    @ParameterizedTest(name = "regla {0}")
+    @CsvSource(delimiter = ';', value = {
+            "1;update incidents set status = 'VALIDATED' where id = (select min(id) from incidents where status = 'CLOSED')",
+            "2;update assignments set started_at = started_at - interval '400 days' where id = (select min(id) from assignments)",
+            "3;update assignments set ended_at = started_at where id = (select min(id) from assignments where ended_at is null)",
+            "4;update assignments set department_id = department_id % 6 + 1 where id = (select min(id) from assignments)",
+            "5;update status_changes set actor_id = (select min(id) from users where role = 'TECHNICIAN') where id = (select min(id) from status_changes where to_status = 'VALIDATED')",
+            "6;update notifications set recipient_id = (select min(id) from users where role = 'OPERATOR') where id = (select min(id) from notifications)",
+            "7;delete from duplicate_candidates where id = (select id from duplicate_candidates order by id limit 1)"
+    })
+    void verify_withOneRowBrokenOnPurpose_reportsThatRuleOnly(int rule, String breakOneRow) throws Exception {
+        // given: una copia de la segunda generación con una fila estropeada
+        String copy = "volume_broken_" + rule;
+        psql("postgres", "-c", "create database " + copy + " template " + SECOND_DB);
+        psql(copy, "-c", breakOneRow);
+
+        // when
+        Map<Integer, Integer> violations = verify(copy);
+
+        // then
+        assertThat(violations.entrySet().stream().filter(entry -> entry.getValue() > 0).map(Map.Entry::getKey)
+                .collect(Collectors.toSet())).isEqualTo(Set.of(rule));
     }
 
     // ---------------------------------------------------------------- criterio 7
@@ -298,6 +337,14 @@ class VolumeDataIntegrationTest {
             select 'rejectedFromValidatedShare', (distribution ->> 'rejectedFromValidatedShare')::float,
                    (select avg((from_status = 'VALIDATED')::int) from status_changes where to_status = 'REJECTED') from d
             """;
+
+    /** Ejecuta sql/verify.sql como volume.mjs y devuelve, por regla, cuántas filas la incumplen. */
+    static Map<Integer, Integer> verify(String database) throws Exception {
+        String dir = copySqlToContainer();
+        String output = psql(database, "-At", "-f", dir + "/verify.sql").getStdout();
+        return output.lines().filter(line -> !line.isBlank()).map(line -> line.split("\\|", -1))
+                .collect(Collectors.toMap(fields -> Integer.parseInt(fields[0]), fields -> Integer.parseInt(fields[2])));
+    }
 
     static String fingerprint(JdbcTemplate db) {
         return db.queryForObject("select fingerprint from dataset_info", String.class);

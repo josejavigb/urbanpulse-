@@ -30,7 +30,7 @@ Spec: [spec.md](spec.md)
 - Ficheros: `scripts/volume-data/sql/verify.sql` (una consulta por regla de la spec, que devuelve las filas que la incumplen).
 - Test que lo demuestra: `VolumeDataIntegrationTest`: con los datos generados, ninguna regla devuelve filas; y estropeando a propósito una fila de cada regla en una copia, `verify` la detecta y dice cuál.
 - Verificar: `./mvnw -Dtest=VolumeDataIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. La aplicación usa los datos (capa 3)
 

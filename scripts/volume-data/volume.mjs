@@ -2,10 +2,12 @@
 // Carga de datos por SQL para los experimentos de volumen y la demo (spec incidents/010). Genera los datos con SQL de
 // PostgreSQL y semilla fija, los guarda en una base plantilla y la copia en la base de trabajo antes de cada repetición.
 // Uso y parámetros: node scripts/volume-data/volume.mjs --help, o scripts/volume-data/README.md.
+import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ArgsError, HELP, readArgs, readConfig } from './lib/args.mjs'
 import { createPsql, PsqlError } from './lib/psql.mjs'
-import { BackendError, createTemplate, loadSql } from './lib/template.mjs'
+import { BackendError, createTemplate, loadSql, SQL_DIR } from './lib/template.mjs'
 
 const COMMANDS = {
   async generate(args, context) {
@@ -15,9 +17,34 @@ const COMMANDS = {
     const loading = Date.now()
     await context.psql.run(template, await loadSql(args))
     context.log(`Datos cargados en ${seconds(Date.now() - loading)} s`)
+    const failed = await verify(template, context)
     context.log(`${template} creada en ${seconds(Date.now() - started)} s`)
-    return 0
+    return failed ? 1 : 0
   },
+
+  async verify(args, context) {
+    return (await verify(args.database ?? context.config.workDatabase, context)) ? 1 : 0
+  },
+}
+
+/**
+ * Ejecuta las comprobaciones de las reglas del dominio (sql/verify.sql) y dice cuáles se incumplen. Devuelve true si
+ * alguna se incumple.
+ */
+async function verify(database, { psql, log, error }) {
+  log(`Comprobando las reglas del dominio en ${database}…`)
+  const output = await psql.run(database, await readFile(join(SQL_DIR, 'verify.sql'), 'utf8'), { tuplesOnly: true })
+  let failed = false
+  for (const line of output.split(/\r?\n/).filter(Boolean)) {
+    const [rule, name, rows, examples] = line.split('|')
+    if (rows === '0') {
+      log(`  ✔ ${rule}. ${name}`)
+    } else {
+      failed = true
+      error(`  ✖ ${rule}. ${name}: ${rows} filas la incumplen (${examples}${Number(rows) > 5 ? ', …' : ''})`)
+    }
+  }
+  return failed
 }
 
 function seconds(ms) {
