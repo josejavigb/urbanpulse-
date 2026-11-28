@@ -17,6 +17,12 @@ export function markNotificationRead(id: number): Promise<Notification> {
   return apiFetch<Notification>(`/api/v1/notifications/${id}:read`, { method: 'POST' })
 }
 
+/** Cuántos avisos del usuario actual siguen sin leer, en total (spec lifecycle/009). */
+export async function fetchUnreadCount(): Promise<number> {
+  const response = await apiFetch<Schemas['UnreadNotificationCountResponse']>('/api/v1/notifications/unread-count')
+  return response.unreadCount ?? 0
+}
+
 export function fetchEmailPreference(): Promise<EmailPreference> {
   return apiFetch<EmailPreference>('/api/v1/notification-preferences')
 }
