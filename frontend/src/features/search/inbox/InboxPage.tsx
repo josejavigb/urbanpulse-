@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { Link } from 'react-router'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 import { Page } from '../../../app/Page'
 import { ApiError } from '../../../api/client'
-import { statusLabels, priorityLabels, type IncidentPriority, type IncidentStatus } from '../../../lib/labels'
+import { statusLabels, priorityLabels, type IncidentStatus } from '../../../lib/labels'
 import { messageForError } from '../../../lib/errors'
 import { relativeTime } from '../../../lib/format'
 import { Alert } from '../../../ui/Alert'
@@ -19,22 +18,19 @@ import {
   loadInboxCategories, loadInboxDepartments, loadInboxDistricts, searchInbox,
 } from './inboxApi'
 import type { InboxCategory, InboxDepartment, InboxDistrict, InboxFilters, InboxIncident } from './inboxApi'
+import {
+  activeFilterCount, EMPTY_FILTERS, filtersFromParams, filtersToParams, INBOX_PRIORITIES, INBOX_STATUSES,
+} from './inboxQuery'
 import './inbox.css'
 
-const EMPTY_FILTERS: InboxFilters = {
-  statuses: [],
-  categoryId: '',
-  createdFrom: '',
-  createdTo: '',
-  priority: '',
-  districtId: '',
-  departmentId: '',
+const DATE_RANGE_ERROR = 'La fecha de inicio no puede ser posterior a la de fin.'
+
+// En pantallas estrechas el panel de filtros empieza plegado (spec frontend/011, decisión 5)
+function startsOpen(): boolean {
+  return typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 720px)').matches
 }
 
-const STATUSES: IncidentStatus[] = [
-  'REPORTED', 'VALIDATED', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'REOPENED', 'CLOSED', 'REJECTED',
-]
-const PRIORITIES: IncidentPriority[] = ['URGENT', 'HIGH', 'MEDIUM', 'LOW']
+type ActiveFilter = { key: string; label: string; without: InboxFilters }
 
 // Lo que ve cada rol sin marcar estados: la bandeja inicial del backend (spec search/007, criterio 1)
 const initialStatusesHint: Record<string, string> = {
@@ -50,8 +46,13 @@ const inboxErrors: Record<string, UserMessage> = {
 
 export function InboxPage() {
   const { user } = useSession()
-  const [filters, setFilters] = useState<InboxFilters>({ ...EMPTY_FILTERS })
-  const [appliedFilters, setAppliedFilters] = useState<InboxFilters>({ ...EMPTY_FILTERS })
+  // La URL es la única fuente de los filtros aplicados (spec frontend/011, decisión 1)
+  const [searchParams, setSearchParams] = useSearchParams()
+  const queryKey = filtersToParams(filtersFromParams(searchParams)).toString()
+  const appliedFilters = useMemo(() => filtersFromParams(new URLSearchParams(queryKey)), [queryKey])
+  const [filters, setFilters] = useState<InboxFilters>(appliedFilters)
+  const [dateError, setDateError] = useState<string>()
+  const [filtersOpen, setFiltersOpen] = useState(startsOpen)
   const [categories, setCategories] = useState<InboxCategory[]>([])
   const [departments, setDepartments] = useState<InboxDepartment[]>([])
   const [districts, setDistricts] = useState<InboxDistrict[]>([])
@@ -63,6 +64,19 @@ export function InboxPage() {
   const [error, setError] = useState<unknown>()
   const [failedToken, setFailedToken] = useState<string>()
   const [revision, setRevision] = useState(0)
+  // Si la URL cambia con la bandeja ya abierta (p. ej. "Bandeja" en la barra inferior), el formulario y la lista
+  // pasan a sus filtros: se ajusta durante el render, sin efecto (spec frontend/011, criterio 9)
+  const [syncedKey, setSyncedKey] = useState(queryKey)
+  if (syncedKey !== queryKey) {
+    setSyncedKey(queryKey)
+    setFilters(appliedFilters)
+    setDateError(undefined)
+    setItems([])
+    setNextPageToken(undefined)
+    setFailedToken(undefined)
+    setError(undefined)
+    setLoading(true)
+  }
   const activeSearch = useRef<AbortController | null>(null)
 
   useEffect(() => {
@@ -105,33 +119,36 @@ export function InboxPage() {
     }
   }, [appliedFilters, revision])
 
-  function restartSearch(nextFilters: InboxFilters) {
+  function restartSearch() {
     activeSearch.current?.abort()
     setItems([])
     setNextPageToken(undefined)
     setFailedToken(undefined)
     setError(undefined)
     setLoading(true)
-    setAppliedFilters(nextFilters)
   }
 
-  function applyFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    restartSearch({ ...filters, statuses: [...filters.statuses] })
-  }
-
-  function clearFilters() {
-    setFilters({ ...EMPTY_FILTERS })
-    restartSearch({ ...EMPTY_FILTERS })
+  // Cada cambio válido se aplica y reemplaza la entrada del historial (decisión 2)
+  function applyFilters(next: InboxFilters) {
+    setFilters(next)
+    if (next.createdFrom && next.createdTo && next.createdFrom > next.createdTo) {
+      setDateError(DATE_RANGE_ERROR)
+      return
+    }
+    setDateError(undefined)
+    const params = filtersToParams(next)
+    if (params.toString() === queryKey) return
+    restartSearch()
+    setSearchParams(params, { replace: true })
   }
 
   function toggleStatus(status: IncidentStatus, checked: boolean) {
-    setFilters(current => ({
-      ...current,
+    applyFilters({
+      ...filters,
       statuses: checked
-        ? [...current.statuses, status]
-        : current.statuses.filter(selected => selected !== status),
-    }))
+        ? [...filters.statuses, status]
+        : filters.statuses.filter(selected => selected !== status),
+    })
   }
 
   async function loadMore() {
@@ -164,12 +181,12 @@ export function InboxPage() {
 
   async function retry() {
     if (error instanceof ApiError && error.code === 'INVALID_PAGE_TOKEN') {
-      restartSearch(appliedFilters)
+      restartSearch()
       setRevision(value => value + 1)
       return
     }
     if (!failedToken) {
-      restartSearch(appliedFilters)
+      restartSearch()
       setRevision(value => value + 1)
       return
     }
@@ -208,18 +225,58 @@ export function InboxPage() {
   const categoryNames = new Map(categories.flatMap(({ id, name }) =>
     id == null || name == null ? [] : [[id, name] as const]))
   const empty = !loading && !error && items.length === 0 && !nextPageToken
+  const districtNames = new Map(districtOptions.map(({ value, label }) => [value, label] as const))
+  const departmentNames = new Map(departmentOptions.map(({ value, label }) => [value, label] as const))
+  const activeFilters: ActiveFilter[] = [
+    ...appliedFilters.statuses.map(status => ({
+      key: `status-${status}`,
+      label: `Estado: ${statusLabels[status]}`,
+      without: { ...appliedFilters, statuses: appliedFilters.statuses.filter(selected => selected !== status) },
+    })),
+    ...(appliedFilters.categoryId ? [{
+      key: 'category',
+      label: `Categoría: ${categoryNames.get(Number(appliedFilters.categoryId)) ?? appliedFilters.categoryId}`,
+      without: { ...appliedFilters, categoryId: '' },
+    }] : []),
+    ...(appliedFilters.createdFrom ? [{
+      key: 'from', label: `Desde: ${appliedFilters.createdFrom}`, without: { ...appliedFilters, createdFrom: '' },
+    }] : []),
+    ...(appliedFilters.createdTo ? [{
+      key: 'to', label: `Hasta: ${appliedFilters.createdTo}`, without: { ...appliedFilters, createdTo: '' },
+    }] : []),
+    ...(appliedFilters.priority ? [{
+      key: 'priority',
+      label: `Prioridad: ${priorityLabels[appliedFilters.priority]}`,
+      without: { ...appliedFilters, priority: '' as const },
+    }] : []),
+    ...(appliedFilters.districtId ? [{
+      key: 'district',
+      label: `Distrito: ${districtNames.get(appliedFilters.districtId) ?? appliedFilters.districtId}`,
+      without: { ...appliedFilters, districtId: '' },
+    }] : []),
+    ...(appliedFilters.departmentId ? [{
+      key: 'department',
+      label: `Departamento: ${departmentNames.get(appliedFilters.departmentId) ?? appliedFilters.departmentId}`,
+      without: { ...appliedFilters, departmentId: '' },
+    }] : []),
+  ]
+  const filterCount = activeFilterCount(appliedFilters)
 
   return (
     <Page title="Bandeja">
       <div className="up-inbox">
         <Card className="up-inbox__filter-card">
-          <h2 className="up-inbox__section-title">Filtros</h2>
-          <form className="up-inbox__filters" onSubmit={applyFilters}>
+          <details className="up-inbox__filter-panel" open={filtersOpen}
+            onToggle={event => setFiltersOpen(event.currentTarget.open)}>
+          <summary className="up-inbox__section-title">
+            {filterCount > 0 ? `Filtros (${filterCount})` : 'Filtros'}
+          </summary>
+          <form className="up-inbox__filters" onSubmit={event => event.preventDefault()}>
             <fieldset className="up-inbox__statuses">
               <legend>Estado</legend>
               {user && initialStatusesHint[user.role] && <p>{initialStatusesHint[user.role]}</p>}
               <div className="up-inbox__status-options">
-                {STATUSES.map(status => (
+                {INBOX_STATUSES.map(status => (
                   <label key={status} className="up-inbox__check">
                     <input
                       type="checkbox"
@@ -233,35 +290,42 @@ export function InboxPage() {
             </fieldset>
             <SelectField label="Categoría" value={filters.categoryId} options={categoryOptions}
               placeholder="Todas las categorías"
-              onChange={categoryId => setFilters(current => ({ ...current, categoryId }))} />
+              onChange={categoryId => applyFilters({ ...filters, categoryId })} />
             <label className="up-field">
               <span className="up-field__label">Creada desde</span>
               <input className="up-field__control" type="date" value={filters.createdFrom}
-                onChange={event => setFilters(current => ({ ...current, createdFrom: event.target.value }))} />
+                aria-invalid={dateError ? true : undefined}
+                aria-describedby={dateError ? 'inbox-date-error' : undefined}
+                onChange={event => applyFilters({ ...filters, createdFrom: event.target.value })} />
             </label>
             <label className="up-field">
               <span className="up-field__label">Creada hasta</span>
               <input className="up-field__control" type="date" value={filters.createdTo}
-                onChange={event => setFilters(current => ({ ...current, createdTo: event.target.value }))} />
+                aria-invalid={dateError ? true : undefined}
+                aria-describedby={dateError ? 'inbox-date-error' : undefined}
+                onChange={event => applyFilters({ ...filters, createdTo: event.target.value })} />
             </label>
+            {dateError && <p id="inbox-date-error" className="up-inbox__date-error">{dateError}</p>}
             <SelectField label="Prioridad" value={filters.priority}
-              options={PRIORITIES.map(priority => ({ value: priority, label: priorityLabels[priority] }))}
+              options={INBOX_PRIORITIES.map(priority => ({ value: priority, label: priorityLabels[priority] }))}
               placeholder="Todas las prioridades"
-              onChange={priority => setFilters(current => ({
-                ...current,
-                priority: PRIORITIES.find(option => option === priority) ?? '',
-              }))} />
+              onChange={priority => applyFilters({
+                ...filters,
+                priority: INBOX_PRIORITIES.find(option => option === priority) ?? '',
+              })} />
             <SelectField label="Distrito" value={filters.districtId} options={districtOptions}
               placeholder="Todos los distritos"
-              onChange={districtId => setFilters(current => ({ ...current, districtId }))} />
+              onChange={districtId => applyFilters({ ...filters, districtId })} />
             <SelectField label="Departamento" value={filters.departmentId} options={departmentOptions}
               placeholder="Todos los departamentos"
-              onChange={departmentId => setFilters(current => ({ ...current, departmentId }))} />
+              onChange={departmentId => applyFilters({ ...filters, departmentId })} />
             <div className="up-inbox__filter-actions">
-              <Button type="submit">Aplicar filtros</Button>
-              <Button type="button" variant="secondary" onClick={clearFilters}>Limpiar</Button>
+              <Button type="button" variant="secondary" onClick={() => applyFilters({ ...EMPTY_FILTERS })}>
+                Limpiar filtros
+              </Button>
             </div>
           </form>
+          </details>
           {optionsError !== undefined && (
             <Alert message={messageForError(optionsError, inboxErrors)}>
               <Button type="button" variant="secondary" onClick={() => {
@@ -273,6 +337,19 @@ export function InboxPage() {
             </Alert>
           )}
         </Card>
+
+        {activeFilters.length > 0 && (
+          <ul className="up-inbox__chips" aria-label="Filtros activos">
+            {activeFilters.map(filter => (
+              <li key={filter.key}>
+                <button type="button" className="up-inbox__chip" aria-label={`Quitar filtro ${filter.label}`}
+                  onClick={() => applyFilters(filter.without)}>
+                  {filter.label}<span aria-hidden="true"> ×</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {items.length > 0 && (
           <ul className="up-inbox__list" aria-label="Incidencias">
