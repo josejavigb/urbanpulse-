@@ -23,7 +23,7 @@ Spec: [spec.md](spec.md)
 - Ficheros: `scripts/volume-data/sql/10-users.sql`, `20-incidents.sql`, `30-history.sql` (`status_changes`, `assignments`, `priority_changes`), `40-notifications.sql`, `50-duplicates.sql`, `60-audit-logs.sql`, `90-dataset-info.sql` (recuentos y huella) y `scripts/volume-data/lib/distribution.mjs` (proporciones, pesos y centros de los distritos, en un solo sitio).
 - Test que lo demuestra: `VolumeDataIntegrationTest` (Testcontainers, `postgres:16`, esquema de Flyway): con 1.000 incidencias y la misma semilla, dos generaciones dan la misma huella y el mismo resumen, y una muestra fija de 50 incidencias por id coincide en estado, departamento e historial; `event_publication` queda vacía; ningún usuario generado puede iniciar sesión y el ciudadano del perfil `dev` reporta 50 incidencias; hay reaperturas hechas por el propio ciudadano, sin aviso, y cierres automáticos con el actor nulo; y con 10.000, las proporciones quedan a menos de 2 puntos y un departamento concentra al menos el 40 % de las asignaciones activas.
 - Verificar: `./mvnw -Dtest=VolumeDataIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Comprobaciones de las reglas del dominio (capa 2)
 

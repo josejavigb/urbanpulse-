@@ -1,0 +1,410 @@
+package com.urbanpulse.backend.incidents;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.Container.ExecResult;
+import org.testcontainers.images.builder.Transferable;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.MountableFile;
+
+/**
+ * Carga de datos por SQL (spec incidents/010) con PostgreSQL 16 real: ejecuta el mismo SQL que
+ * {@code scripts/volume-data/volume.mjs}, con psql dentro del contenedor, sobre el esquema de Flyway del proyecto.
+ * <p>
+ * Los datos se cargan antes de que arranque la aplicación, que se conecta a la base generada (criterios 4, 7 y 10).
+ * Por eso este test tiene su propio contenedor, en vez de {@code TestcontainersConfiguration}. Si una migración nueva
+ * deja el SQL de la carga sin cuadrar, falla aquí, en el CI de esa migración.
+ */
+@SpringBootTest
+@AutoConfigureMockMvc
+class VolumeDataIntegrationTest {
+
+    static final Path SCRIPT_DIR = Path.of("scripts", "volume-data");
+    static final int SIZE = 1_000;
+    static final int SEED = 42;
+    static final String REFERENCE_DATE = "2026-11-01";
+
+    /** La base con la que arranca la aplicación. */
+    static final String APP_DB = "volume_app";
+    /** Otra generación con los mismos parámetros, para comparar (criterio 2). */
+    static final String SECOND_DB = "volume_second";
+    /** 10.000 incidencias, para las proporciones (criterio 8). */
+    static final String LARGE_DB = "volume_large";
+    static final int LARGE_SIZE = 10_000;
+
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16");
+
+    @Autowired
+    MockMvc mvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @BeforeAll
+    static void generateDatasets() throws Exception {
+        POSTGRES.start();
+        generate(APP_DB, SIZE, SEED);
+        generate(SECOND_DB, SIZE, SEED);
+        generate(LARGE_DB, LARGE_SIZE, SEED);
+    }
+
+    @DynamicPropertySource
+    static void appDatabase(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", () -> jdbcUrl(APP_DB));
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    // ---------------------------------------------------------------- criterio 1 y 6
+
+    @Test
+    void generate_createsExactlyTheSizeWithDatesInTheYearBeforeTheReference() {
+        // when
+        Map<String, Object> incidents = jdbc.queryForMap("""
+                select count(*) as total,
+                       min(created_at) >= date '2026-11-01' - 365 as from_ok,
+                       max(created_at) < date '2026-11-01' as to_ok
+                from incidents""");
+
+        // then
+        assertThat(incidents).containsEntry("total", (long) SIZE).containsEntry("from_ok", true)
+                .containsEntry("to_ok", true);
+    }
+
+    @Test
+    void datasetInfo_containsTheInputsTheCountsAndTheFingerprint() {
+        // when
+        Map<String, Object> info = jdbc.queryForMap("""
+                select seed, size, reference_date::text as reference_date, script_version, flyway_version,
+                       generated_at is not null as has_generated_at,
+                       (table_counts ->> 'incidents')::int as incidents,
+                       (table_counts ->> 'status_changes')::int = (select count(*) from status_changes) as counts_ok,
+                       distribution ? 'finalStatus' as has_distribution,
+                       fingerprint ~ '^[0-9a-f]{64}$' as fingerprint_ok,
+                       flyway_version = (select max(version) from flyway_schema_history where success) as last_migration
+                from dataset_info""");
+
+        // then
+        assertThat(info).containsEntry("seed", (long) SEED).containsEntry("size", SIZE)
+                .containsEntry("reference_date", REFERENCE_DATE).containsEntry("script_version", "1")
+                .containsEntry("has_generated_at", true).containsEntry("incidents", SIZE)
+                .containsEntry("counts_ok", true).containsEntry("has_distribution", true)
+                .containsEntry("fingerprint_ok", true).containsEntry("last_migration", true);
+    }
+
+    // ---------------------------------------------------------------- criterio 2
+
+    @Test
+    void generate_twiceWithTheSameInputs_givesTheSameFingerprintAndSummary() {
+        // when
+        JdbcTemplate second = jdbcFor(SECOND_DB);
+
+        // then
+        assertThat(fingerprint(second)).isEqualTo(fingerprint(jdbc));
+        assertThat(summary(second)).isEqualTo(summary(jdbc)).isNotEmpty();
+    }
+
+    @Test
+    void generate_twiceWithTheSameInputs_gives50SampleIncidentsWithTheSameStateDepartmentAndHistory() {
+        // given: 50 incidencias fijas, repartidas por todos los ids
+        List<Long> sample = Stream.iterate(1L, id -> id + SIZE / 50).limit(50).toList();
+        JdbcTemplate second = jdbcFor(SECOND_DB);
+
+        // when
+        List<Map<String, Object>> first = sampleRows(jdbc, sample);
+        List<Map<String, Object>> other = sampleRows(second, sample);
+
+        // then
+        assertThat(first).hasSizeGreaterThan(50).isEqualTo(other);
+    }
+
+    // ---------------------------------------------------------------- criterio 7
+
+    @Test
+    void appStartup_onGeneratedData_leavesEventPublicationEmpty() {
+        // when: la aplicación ya ha arrancado contra la base generada
+        Long publications = jdbc.queryForObject("select count(*) from event_publication", Long.class);
+
+        // then
+        assertThat(publications).isZero();
+    }
+
+    // ---------------------------------------------------------------- criterio 11 y decisión 10
+
+    @Test
+    void generatedUsers_cannotLogIn() throws Exception {
+        // given
+        List<Map<String, Object>> generated = jdbc.queryForList("""
+                select email, password_hash from users where email like '%@volumen.urbanpulse.invalid'
+                order by id limit 3""");
+
+        // then: ninguno tiene un hash BCrypt, así que ninguna contraseña le vale
+        assertThat(jdbc.queryForObject("""
+                select count(*) from users
+                where email like '%@volumen.urbanpulse.invalid' and password_hash ~ '^\\$2[aby]\\$'""", Long.class))
+                .isZero();
+        for (Map<String, Object> user : generated) {
+            for (String password : List.of((String) user.get("password_hash"), "urbanpulse-dev")) {
+                mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(user.get("email"), password)))
+                        .andExpect(status().isUnauthorized())
+                        .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+            }
+        }
+    }
+
+    @Test
+    void devCitizen_reportsExactly50Incidents() {
+        // when
+        Long reported = jdbc.queryForObject("""
+                select count(*) from incidents i join users u on u.id = i.reporter_id
+                where u.email = 'ciudadano@urbanpulse.dev'""", Long.class);
+
+        // then
+        assertThat(reported).isEqualTo(50);
+    }
+
+    // ---------------------------------------------------------------- "Datos": reaperturas y cierre automático
+
+    @Test
+    void history_hasReopeningsByTheOwnCitizenWithoutNotification() {
+        // when
+        Map<String, Object> reopenings = jdbc.queryForMap("""
+                select count(*) as total,
+                       count(*) filter (where sc.actor_id = i.reporter_id) as by_reporter,
+                       count(n.id) as notified
+                from status_changes sc
+                         join incidents i on i.id = sc.incident_id
+                         left join notifications n on n.incident_id = sc.incident_id and n.created_at = sc.created_at
+                where sc.to_status = 'REOPENED'""");
+
+        // then
+        assertThat((Long) reopenings.get("total")).isPositive();
+        assertThat(reopenings.get("by_reporter")).isEqualTo(reopenings.get("total"));
+        assertThat(reopenings).containsEntry("notified", 0L);
+    }
+
+    @Test
+    void history_hasAutomaticClosesWithoutActor() {
+        // when
+        Map<String, Object> closes = jdbc.queryForMap("""
+                select count(*) filter (where actor_id is null) as automatic,
+                       count(*) filter (where actor_id is null and reason like 'Cierre automático por plazo%') as with_reason
+                from status_changes where to_status = 'CLOSED'""");
+
+        // then
+        assertThat((Long) closes.get("automatic")).isPositive();
+        assertThat(closes.get("with_reason")).isEqualTo(closes.get("automatic"));
+    }
+
+    // ---------------------------------------------------------------- criterio 8
+
+    @Test
+    void generate_with10000_keepsEveryProportionWithin2PointsOfTheDistribution() {
+        // when
+        List<Map<String, Object>> proportions = jdbcFor(LARGE_DB).queryForList(PROPORTIONS_SQL);
+
+        // then
+        assertThat(proportions).hasSizeGreaterThan(30).allSatisfy(row -> assertThat(
+                Math.abs(((Number) row.get("actual")).doubleValue() - ((Number) row.get("expected")).doubleValue()))
+                .as("%s", row).isLessThan(0.02));
+    }
+
+    @Test
+    void generate_with10000_concentratesAtLeast40PercentOfActiveAssignmentsInOneDepartment() {
+        // when: las que devuelve incidentIdsAssignedTo, cerradas incluidas
+        Double share = jdbcFor(LARGE_DB).queryForObject("""
+                select max(total)::float / sum(total)
+                from (select department_id, count(*) as total from assignments where ended_at is null
+                      group by department_id) as per_department""", Double.class);
+
+        // then
+        assertThat(share).isGreaterThanOrEqualTo(0.40);
+    }
+
+    // ---------------------------------------------------------------- consultas de comparación
+
+    /** Proporción real y esperada de cada lista del reparto y de cada porcentaje suelto. */
+    static final String PROPORTIONS_SQL = """
+            with d as (select distribution from dataset_info),
+                 shares as (select list, e.value ->> 0 as key, (e.value ->> 1)::float as expected
+                            from d, unnest(array['finalStatus', 'categories', 'districts', 'locationSource',
+                                                 'priority', 'duplicateStatus']) as list,
+                                 jsonb_array_elements(d.distribution -> list) as e),
+                 actual as (
+                     select 'finalStatus' as list, status as key, count(*)::float / sum(count(*)) over () as actual
+                     from incidents group by status
+                     union all
+                     select 'categories', c.name, count(*)::float / sum(count(*)) over ()
+                     from incidents i join categories c on c.id = i.category_id group by c.name
+                     union all
+                     select 'districts', district, count(*)::float / sum(count(*)) over ()
+                     from volume_incident_districts group by district
+                     union all
+                     select 'locationSource', location_source, count(*)::float / sum(count(*)) over ()
+                     from incidents group by location_source
+                     union all
+                     select 'priority', priority, count(*)::float / sum(count(*)) over ()
+                     from incidents where priority is not null group by priority
+                     union all
+                     select 'duplicateStatus', status, count(*)::float / sum(count(*)) over ()
+                     from duplicate_candidates group by status)
+            select s.list || ':' || s.key as name, s.expected, coalesce(a.actual, 0) as actual
+            from shares s left join actual a using (list, key)
+            union all
+            select 'weekdayShare', (distribution ->> 'weekdayShare')::float,
+                   (select avg((extract(isodow from created_at at time zone 'UTC') < 6)::int) from incidents) from d
+            union all
+            select 'workingHoursShare', (distribution ->> 'workingHoursShare')::float,
+                   (select avg((extract(hour from created_at at time zone 'UTC') between (distribution #>> '{workingHours,0}')::int
+                                    and (distribution #>> '{workingHours,1}')::int - 1)::int) from incidents) from d
+            union all
+            select 'unreadShare', (distribution ->> 'unreadShare')::float,
+                   (select avg((not read)::int) from notifications) from d
+            union all
+            select 'duplicateShare', (distribution ->> 'duplicateShare')::float,
+                   (select count(*)::float from duplicate_candidates) / (select count(*) from incidents) from d
+            union all
+            select 'autoCloseShare', (distribution ->> 'autoCloseShare')::float,
+                   (select avg((actor_id is null)::int) from status_changes where to_status = 'CLOSED') from d
+            union all
+            select 'reopenedShareOfResolved', (distribution ->> 'reopenedShareOfResolved')::float,
+                   (select count(distinct incident_id)::float from status_changes where to_status = 'REOPENED')
+                       / (select count(distinct incident_id) from status_changes where to_status = 'RESOLVED') from d
+            union all
+            select 'rejectedFromValidatedShare', (distribution ->> 'rejectedFromValidatedShare')::float,
+                   (select avg((from_status = 'VALIDATED')::int) from status_changes where to_status = 'REJECTED') from d
+            """;
+
+    static String fingerprint(JdbcTemplate db) {
+        return db.queryForObject("select fingerprint from dataset_info", String.class);
+    }
+
+    /** Recuentos por estado, categoría, mes y departamento (criterio 2). */
+    static List<Map<String, Object>> summary(JdbcTemplate db) {
+        return db.queryForList("""
+                select 'status' as kind, status as key, count(*) as total from incidents group by status
+                union all
+                select 'category', category_id::text, count(*) from incidents group by category_id
+                union all
+                select 'month', to_char(created_at at time zone 'UTC', 'YYYY-MM'), count(*) from incidents group by 2
+                union all
+                select 'department', c.department_id::text, count(*)
+                from incidents i join categories c on c.id = i.category_id group by c.department_id
+                order by 1, 2""");
+    }
+
+    /** Estado, departamento e historial completo de las incidencias de la muestra, fila a fila. */
+    static List<Map<String, Object>> sampleRows(JdbcTemplate db, List<Long> ids) {
+        return db.queryForList("""
+                select i.id, i.status, c.department_id, sc.from_status, sc.to_status, sc.actor_id, sc.reason,
+                       sc.created_at
+                from incidents i
+                         join categories c on c.id = i.category_id
+                         left join status_changes sc on sc.incident_id = i.id
+                where i.id = any (?)
+                order by i.id, sc.created_at, sc.id""", (Object) ids.toArray(Long[]::new));
+    }
+
+    // ---------------------------------------------------------------- generación, como volume.mjs
+
+    /**
+     * Crea la base, aplica las migraciones y los usuarios del perfil dev, y ejecuta el SQL de la carga como
+     * {@code volume.mjs}: 00-dataset-info.sql y después, en una sola sesión de psql, las variables y los ficheros
+     * numerados en orden.
+     */
+    static void generate(String database, int size, int seed) throws Exception {
+        psql("postgres", "-c", "create database " + database);
+        Flyway.configure()
+                .dataSource(jdbcUrl(database), POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration", "classpath:db/seed")
+                .outOfOrder(true)
+                .load()
+                .migrate();
+        String dir = copySqlToContainer();
+        psql(database, "-f", dir + "/00-dataset-info.sql");
+        String variables = "/volume-data/variables-" + database + ".sql";
+        POSTGRES.copyFileToContainer(Transferable.of(setVariables(size, seed)), variables);
+        List<String> args = new ArrayList<>(List.of("-f", variables));
+        for (String file : dataFiles()) {
+            args.addAll(List.of("-f", dir + "/" + file));
+        }
+        psql(database, args.toArray(String[]::new));
+    }
+
+    /** Las variables de psql de la carga; el reparto, el bloque JSON de distribution.mjs en una sola línea. */
+    static String setVariables(int size, int seed) throws IOException {
+        return "\\set seed '%d'\n\\set size '%d'\n\\set reference_date '%s'\n\\set distribution '%s'\n"
+                .formatted(seed, size, REFERENCE_DATE, distributionJson().replace("\\", "\\\\").replace("'", "\\'"));
+    }
+
+    /** El bloque JSON entre las marcas de distribution.mjs, sin saltos de línea. */
+    static String distributionJson() throws IOException {
+        String source = Files.readString(SCRIPT_DIR.resolve("lib/distribution.mjs"), StandardCharsets.UTF_8);
+        String block = source.substring(source.indexOf("/* distribution:begin */"), source.indexOf("/* distribution:end */"));
+        return block.substring(block.indexOf('{')).replaceAll("\\s*\\R\\s*", " ").trim();
+    }
+
+    /** Los ficheros numerados de sql/ salvo 00-dataset-info.sql, en orden (la regla de template.mjs). */
+    static List<String> dataFiles() throws IOException {
+        try (Stream<Path> files = Files.list(SCRIPT_DIR.resolve("sql"))) {
+            return files.map(file -> file.getFileName().toString())
+                    .filter(name -> name.matches("\\d{2}-.+\\.sql") && !name.startsWith("00-"))
+                    .sorted()
+                    .toList();
+        }
+    }
+
+    /** Copia los ficheros de sql/ al contenedor y devuelve la carpeta. */
+    static String copySqlToContainer() throws IOException {
+        String dir = "/volume-data/sql";
+        try (Stream<Path> files = Files.list(SCRIPT_DIR.resolve("sql"))) {
+            for (Path file : files.toList()) {
+                POSTGRES.copyFileToContainer(MountableFile.forHostPath(file), dir + "/" + file.getFileName());
+            }
+        }
+        return dir;
+    }
+
+    /** Ejecuta psql en el contenedor contra la base y falla con su salida de error si no termina bien. */
+    static ExecResult psql(String database, String... args) throws Exception {
+        List<String> command = new ArrayList<>(List.of("psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U",
+                POSTGRES.getUsername(), "-d", database));
+        command.addAll(List.of(args));
+        ExecResult result = POSTGRES.execInContainer(command.toArray(String[]::new));
+        assertThat(result.getExitCode()).as("psql %s: %s", String.join(" ", args), result.getStderr()).isZero();
+        return result;
+    }
+
+    static String jdbcUrl(String database) {
+        return "jdbc:postgresql://%s:%d/%s".formatted(POSTGRES.getHost(), POSTGRES.getMappedPort(5432), database);
+    }
+
+    static JdbcTemplate jdbcFor(String database) {
+        return new JdbcTemplate(new DriverManagerDataSource(jdbcUrl(database), POSTGRES.getUsername(),
+                POSTGRES.getPassword()));
+    }
+}

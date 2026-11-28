@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { describe, it } from 'node:test'
 import { readConfig } from './args.mjs'
-import { BackendError, backendEnv, createTemplate, recreateDatabaseSql, waitForBackend } from './template.mjs'
+import { DISTRIBUTION } from './distribution.mjs'
+import { BackendError, backendEnv, createTemplate, dataFiles, loadSql, recreateDatabaseSql, waitForBackend } from './template.mjs'
 
 const config = { ...readConfig({}), backendTimeoutSeconds: 10 }
 
@@ -108,5 +109,24 @@ describe('espera al backend', () => {
       fetchImpl: async () => { child.exit(1); throw new Error('ECONNREFUSED') },
       sleep: async () => {},
     }), /se ha parado antes de responder/)
+  })
+})
+
+describe('SQL de la carga', () => {
+  it('los ficheros numerados en orden, sin 00-dataset-info.sql ni verify.sql', async () => {
+    const files = await dataFiles()
+    assert.equal(files[0], '01-session.sql')
+    assert.equal(files.at(-1), '90-dataset-info.sql')
+    assert.deepEqual(files, [...files].sort())
+    assert.ok(!files.includes('00-dataset-info.sql'))
+    assert.ok(files.every(name => /^\d{2}-/.test(name)))
+  })
+
+  it('una sola sesión: primero las variables de psql y después cada fichero', async () => {
+    const sql = await loadSql({ size: 1000, seed: 7, referenceDate: '2026-11-01' })
+    const lines = sql.split('\n')
+    assert.deepEqual(lines.slice(0, 3), ["\\set seed '7'", "\\set size '1000'", "\\set reference_date '2026-11-01'"])
+    assert.equal(lines[3], `\\set distribution '${JSON.stringify(DISTRIBUTION)}'`)
+    assert.ok(sql.indexOf('setseed') < sql.indexOf('create temp table vd_draws'))
   })
 })

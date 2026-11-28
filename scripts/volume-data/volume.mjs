@@ -5,12 +5,16 @@
 import { pathToFileURL } from 'node:url'
 import { ArgsError, HELP, readArgs, readConfig } from './lib/args.mjs'
 import { createPsql, PsqlError } from './lib/psql.mjs'
-import { BackendError, createTemplate } from './lib/template.mjs'
+import { BackendError, createTemplate, loadSql } from './lib/template.mjs'
 
 const COMMANDS = {
   async generate(args, context) {
     const started = Date.now()
     const template = await createTemplate(args.size, context)
+    context.log(`Esquema listo en ${seconds(Date.now() - started)} s. Cargando ${args.size} incidencias (semilla ${args.seed}, referencia ${args.referenceDate})…`)
+    const loading = Date.now()
+    await context.psql.run(template, await loadSql(args))
+    context.log(`Datos cargados en ${seconds(Date.now() - loading)} s`)
     context.log(`${template} creada en ${seconds(Date.now() - started)} s`)
     return 0
   },

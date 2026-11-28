@@ -6,6 +6,16 @@ import { spawn } from 'node:child_process'
 
 export class PsqlError extends Error {}
 
+/**
+ * Líneas \set de psql con las variables, para ponerlas delante del SQL. El valor va entre comillas simples, con las
+ * comillas y las barras escapadas.
+ */
+export function setVariablesSql(variables) {
+  return Object.entries(variables)
+    .map(([name, value]) => `\\set ${name} '${String(value).replaceAll('\\', '\\\\').replaceAll("'", "\\'")}'\n`)
+    .join('')
+}
+
 /** Argumentos de `docker` para ejecutar psql en el servicio, contra una base, con variables de psql. */
 export function psqlArgs({ service, dbUser }, database, { variables = {}, tuplesOnly = false } = {}) {
   const args = ['compose', 'exec', '-T', service, 'psql', '-X', '-q', '-v', 'ON_ERROR_STOP=1', '-U', dbUser, '-d', database]

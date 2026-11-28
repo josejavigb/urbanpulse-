@@ -1,14 +1,16 @@
 import { spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
-import { readFile } from 'node:fs/promises'
+import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { templateName } from './args.mjs'
+import { DISTRIBUTION } from './distribution.mjs'
+import { setVariablesSql } from './psql.mjs'
 
 // Base plantilla con el esquema de la aplicación (spec incidents/010, decisión 8): la crea vacía, arranca el backend
 // contra ella con el perfil dev para que Flyway aplique las migraciones y cree los usuarios de ejemplo, y lo para.
-// Después añade las dos tablas propias de la carga (sql/00-dataset-info.sql).
+// Después añade las dos tablas propias de la carga (sql/00-dataset-info.sql) y carga los datos con el resto del SQL.
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
 export const SQL_DIR = join(ROOT, 'scripts', 'volume-data', 'sql')
@@ -96,4 +98,19 @@ export async function createTemplate(size, { config, psql, log = () => {} },
   }
   await psql.run(name, await readFile(join(SQL_DIR, '00-dataset-info.sql'), 'utf8'))
   return name
+}
+
+/**
+ * Ficheros de la carga, en orden: los numerados de sql/ salvo 00-dataset-info.sql, que va con el esquema.
+ * VolumeDataIntegrationTest sigue la misma regla.
+ */
+export async function dataFiles(dir = SQL_DIR) {
+  return (await readdir(dir)).filter(name => /^\d{2}-.+\.sql$/.test(name) && !name.startsWith('00-')).sort()
+}
+
+/** El SQL de la carga en una sola sesión de psql: las variables y después cada fichero en orden. */
+export async function loadSql({ size, seed, referenceDate }, dir = SQL_DIR) {
+  const variables = setVariablesSql({ seed, size, reference_date: referenceDate, distribution: JSON.stringify(DISTRIBUTION) })
+  const files = await Promise.all((await dataFiles(dir)).map(name => readFile(join(dir, name), 'utf8')))
+  return variables + files.join('\n')
 }
