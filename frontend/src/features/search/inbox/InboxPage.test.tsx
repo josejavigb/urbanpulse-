@@ -189,6 +189,7 @@ describe('InboxPage (spec search/007)', () => {
   it('conserva los filtros al abrir una incidencia y volver atrás', async () => {
     optionsRespond()
     const requests = inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    server.use(http.get('*/api/v1/incidents/42*', () => problem(404, 'INCIDENT_NOT_FOUND')))
     const router = renderApp('/inbox', 'OPERATOR')
     const user = userEvent.setup()
     await screen.findByRole('link', { name: /Farola apagada en Larios/ })
