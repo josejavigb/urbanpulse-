@@ -21,7 +21,7 @@ Spec: [spec.md](spec.md)
 ### 3. Generación de los datos
 
 - Ficheros: `scripts/volume-data/sql/10-users.sql`, `20-incidents.sql`, `30-history.sql` (`status_changes`, `assignments`, `priority_changes`), `40-notifications.sql`, `50-duplicates.sql`, `60-audit-logs.sql`, `90-dataset-info.sql` (recuentos y huella) y `scripts/volume-data/lib/distribution.mjs` (proporciones, pesos y centros de los distritos, en un solo sitio).
-- Test que lo demuestra: `VolumeDataIntegrationTest` (Testcontainers, `postgres:16`, esquema de Flyway): con 1.000 incidencias y la misma semilla, dos generaciones dan la misma huella y el mismo resumen; `event_publication` queda vacía; ningún usuario generado puede iniciar sesión y el ciudadano del perfil `dev` reporta 50 incidencias; y con 10.000, las proporciones quedan a menos de 2 puntos y un departamento concentra al menos el 40 % de las asignaciones activas.
+- Test que lo demuestra: `VolumeDataIntegrationTest` (Testcontainers, `postgres:16`, esquema de Flyway): con 1.000 incidencias y la misma semilla, dos generaciones dan la misma huella y el mismo resumen, y una muestra fija de 50 incidencias por id coincide en estado, departamento e historial; `event_publication` queda vacía; ningún usuario generado puede iniciar sesión y el ciudadano del perfil `dev` reporta 50 incidencias; hay reaperturas hechas por el propio ciudadano, sin aviso, y cierres automáticos con el actor nulo; y con 10.000, las proporciones quedan a menos de 2 puntos y un departamento concentra al menos el 40 % de las asignaciones activas.
 - Verificar: `./mvnw -Dtest=VolumeDataIntegrationTest test`
 - [ ] Hecho
 
@@ -42,7 +42,7 @@ Spec: [spec.md](spec.md)
 ### 6. Restaurar
 
 - Ficheros: `scripts/volume-data/lib/restore.mjs`.
-- Test que lo demuestra: `restore.test.mjs`, con `psql` simulado: borra la base de la restauración anterior solo al empezar la nueva, copia desde la plantilla y mide el tiempo. A mano: después de `restore 1000`, la base de trabajo tiene la misma huella y los mismos recuentos que la plantilla, y la plantilla no cambia.
+- Test que lo demuestra: `restore.test.mjs`, con `psql` simulado: borra la base de la restauración anterior solo al empezar la nueva, copia desde la plantilla y mide el tiempo. A mano: después de `restore 1000`, la base de trabajo tiene la misma huella y los mismos recuentos que la plantilla, y la plantilla no cambia. En `VolumeDataIntegrationTest`, con PostgreSQL: restaurar, cambiar una incidencia en la copia y volver a restaurar deja la copia como al principio y la plantilla intacta; y `restore` se niega a reemplazar la plantilla o cualquier base distinta de la de trabajo configurada.
 - Verificar: `node --test 'scripts/volume-data/**/*.test.mjs'` y `node scripts/volume-data/volume.mjs restore 1000`
 - [ ] Hecho
 
@@ -59,10 +59,10 @@ Spec: [spec.md](spec.md)
 - [ ] `node --test 'scripts/volume-data/**/*.test.mjs'` en verde
 - [ ] Cada criterio de aceptación tiene su test o comprobación:
   - Criterio 1 → `VolumeDataIntegrationTest` y generación a mano
-  - Criterio 2 → `VolumeDataIntegrationTest` (dos generaciones)
+  - Criterio 2 → `VolumeDataIntegrationTest` (dos generaciones y muestra por id)
   - Criterio 3 → `VolumeDataIntegrationTest` (reglas sin filas y reglas estropeadas)
   - Criterio 4 → `VolumeDataIntegrationTest` (arranque y prueba de humo)
-  - Criterio 5 → `restore.test.mjs` y restauración a mano
+  - Criterio 5 → `restore.test.mjs` y `VolumeDataIntegrationTest` (restaurar, cambiar y volver a restaurar)
   - Criterio 6 → `VolumeDataIntegrationTest` (contenido de `dataset_info`)
   - Criterio 7 → `VolumeDataIntegrationTest` (`event_publication` vacía)
   - Criterio 8 → `VolumeDataIntegrationTest` (proporciones con 10.000)

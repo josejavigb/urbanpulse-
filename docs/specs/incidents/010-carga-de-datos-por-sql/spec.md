@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: incidents       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # herramienta para los experimentos y la demo: no implementa un RF
 autor: Jose Javier
@@ -33,10 +33,10 @@ El experimento 4 de la práctica pide repetir "las mismas consultas con diferent
 Cada criterio se convertirá en al menos un test o una comprobación automática.
 
 1. Dado un tamaño N y una semilla S, cuando se ejecuta `generate`, entonces se crea la base plantilla `urbanpulse_ref_<N>` con exactamente N incidencias, con su esquema creado por las migraciones de Flyway del proyecto y las fechas dentro de los 12 meses anteriores a la fecha de referencia.
-2. Dados el mismo tamaño, la misma semilla, la misma fecha de referencia y la misma versión del script, cuando se genera dos veces, entonces las dos bases tienen la misma huella en `dataset_info` y el mismo resumen (recuentos por estado, categoría, mes y departamento).
+2. Dados el mismo tamaño, la misma semilla, la misma fecha de referencia y la misma versión del script, cuando se genera dos veces, entonces las dos bases tienen la misma huella en `dataset_info` y el mismo resumen (recuentos por estado, categoría, mes y departamento), y una muestra fija de 50 incidencias, elegidas por id, coincide fila a fila en estado, departamento e historial completo.
 3. Dada una base generada, cuando se ejecuta `verify`, entonces ninguna comprobación de las reglas del dominio encuentra filas que las incumplan (lista en "Datos"). Si alguna las incumple, `verify` termina con error y dice cuál.
 4. Dada una base generada, cuando se arranca la aplicación contra ella, entonces arranca con `ddl-auto: validate`, y una prueba de humo sobre una muestra elegida con la semilla lee el listado, el detalle, el historial, la bandeja y los avisos, y hace una transición válida en varias incidencias sin errores.
-5. Dada una plantilla, cuando se ejecuta `restore N`, entonces la base de trabajo queda con la misma huella y los mismos recuentos que la plantilla, la plantilla no cambia y se informa del tiempo que ha tardado. La base de la restauración anterior no se borra hasta la siguiente.
+5. Dada una plantilla, cuando se ejecuta `restore N`, entonces solo se reemplaza la base de trabajo configurada (nunca la plantilla ni ninguna otra base), la base de trabajo queda con la misma huella y los mismos recuentos que la plantilla, la plantilla no cambia y se informa del tiempo que ha tardado. La base de la restauración anterior no se borra hasta la siguiente. Se comprueba con PostgreSQL: restaurar, cambiar una incidencia en la copia y volver a restaurar deja la copia como al principio y la plantilla intacta.
 6. Dada una base generada, cuando se consulta `dataset_info`, entonces contiene la semilla, el tamaño, la fecha de referencia, los parámetros del reparto, la versión del script, la última migración de Flyway, la fecha de generación, los recuentos de cada tabla y la huella (SHA-256 de todo lo anterior salvo la fecha de generación y los recuentos).
 7. Dada una base generada, cuando se arranca la aplicación, entonces `event_publication` está vacía, y no se reenvía ningún evento.
 8. Dado el reparto de la decisión 4, cuando se genera con 10.000 incidencias, entonces cada proporción queda a menos de 2 puntos de la escrita en el README, y un departamento concentra al menos el 40 % de las asignaciones activas.
@@ -88,13 +88,13 @@ No hay migraciones nuevas: la carga escribe sobre el esquema de Flyway. Solo cre
 | Qué | Reparto |
 |---|---|
 | Fechas de alta | En los 12 meses anteriores a R, más de lunes a viernes (75 %) y de 8 a 21 h (85 %). Cada cambio de estado, después del anterior |
-| Estado final | `CLOSED` 55 %, `REJECTED` 10 %, `RESOLVED` 8 %, `IN_PROGRESS` 8 %, `ASSIGNED` 7 %, `VALIDATED` 5 %, `REPORTED` 5 %, `REOPENED` 2 %. Las antiguas tienen más probabilidad de estar cerradas y las recientes, de estar abiertas |
+| Estado final | `CLOSED` 55 %, `REJECTED` 10 %, `RESOLVED` 8 %, `IN_PROGRESS` 8 %, `ASSIGNED` 7 %, `VALIDATED` 5 %, `REPORTED` 5 %, `REOPENED` 2 %. Las antiguas tienen más probabilidad de estar cerradas y las recientes, de estar abiertas. En el historial, el 4 % de las resueltas las reabre el propio ciudadano, y el 40 % de los cierres son automáticos por plazo, con el actor nulo |
 | Categorías | Las de Flyway, con pesos desiguales: la más frecuente, el 30 %, y la menos, el 3 % |
 | Departamento | El de la categoría (`categories.department_id`). Los pesos de las categorías hacen que un departamento concentre al menos el 40 % de las asignaciones activas (peor caso de #229) |
 | Distritos y coordenadas | 11 distritos de Málaga con peso según su tamaño, y coordenadas a menos de 1,5 km del centro del distrito |
 | Prioridad | Solo desde `VALIDATED`: `LOW` 35 %, `MEDIUM` 40 %, `HIGH` 20 %, `URGENT` 5 %, cada una con su fila en `priority_changes` |
 | Usuarios | Un ciudadano por cada 10 incidencias (como mínimo 50), 10 operadores y 30 técnicos, que no pueden iniciar sesión, más los del perfil `dev`. El ciudadano del perfil `dev` es quien reporta 50 incidencias |
-| Avisos | Uno por cambio de estado para quien la reportó. Sin leer, el 20 %, sobre todo los recientes |
+| Avisos | Uno por cambio de estado para quien la reportó, salvo en las reaperturas que hace él mismo. Sin leer, el 20 %, sobre todo los recientes |
 | Candidatos a duplicado | El 3 % de las incidencias: `PENDING`, `CONFIRMED` o `REJECTED` |
 | `audit_logs` | Una fila por cambio de estado y por cambio de prioridad, con su `event_id` único |
 | Tamaños | 1.000, 10.000, 100.000 y 1.000.000, y 2.000 para la demo. El millón se intenta; si la máquina no puede, se documenta hasta dónde se llegó |
@@ -105,8 +105,8 @@ No hay migraciones nuevas: la carga escribe sobre el esquema de Flyway. Solo cre
 2. Las fechas de cada incidencia van hacia delante (alta, cambios, asignaciones y avisos) y caen en los 12 meses anteriores a R.
 3. Solo las incidencias en `ASSIGNED`, `IN_PROGRESS`, `RESOLVED` o `REOPENED` tienen una asignación activa, y como mucho una. Las que están en `IN_PROGRESS` tienen técnico.
 4. El departamento de cada asignación es el de la categoría de la incidencia.
-5. Quien reporta es un ciudadano, y los actores de los cambios son del personal con el rol adecuado.
-6. Cada aviso es de quien reportó su incidencia y sale de un cambio de estado.
+5. Quien reporta es un ciudadano. Cada cambio de estado lo hace el personal con el rol adecuado, salvo dos casos: la reapertura, que la hace el propio ciudadano que la reportó, y el cierre automático por plazo, que tiene el actor nulo ("Sistema").
+6. Cada aviso es de quien reportó su incidencia y sale de un cambio de estado hecho por otro: la reapertura por el propio ciudadano no genera aviso.
 7. Los recuentos de cada tabla coinciden con los de `dataset_info`.
 
 ## Impacto en otros módulos
