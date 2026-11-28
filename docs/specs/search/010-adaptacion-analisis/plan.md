@@ -4,6 +4,8 @@ Spec: [spec.md](spec.md). Issue #184. Hito autorizado por Juanjo; sin aprobar in
 
 ## Pasos
 
+Revisión 2026-11-28 (#185): reproducidos en rojo los casos de solo rampas y menos de K ventanas; corrección de evidencia incompleta y regresiones en verde. Rama actualizada desde develop. Se mantiene en borrador hasta kit ejecutable real; sin modificar backend/frontend ni ejecutar mediciones. Las utilidades tipo 7 no sustituyen percentiles oficiales de k6.
+
 ### 1. Contratos y plantilla
 - Ficheros: spec.md, plan.md, informe-template.md y scripts/performance/block2/ANALYSIS.md.
 - Explicar formato interno, referencias inyectadas, denominadores, censura, fuentes y gráficas.
