@@ -72,7 +72,7 @@ describe('configuración (criterio 11)', () => {
     assert.deepEqual(readConfig({}), {
       service: 'postgres',
       dbUser: 'urbanpulse',
-      workDatabase: 'urbanpulse',
+      workDatabase: 'urbanpulse_bench',
       jdbcBase: 'jdbc:postgresql://localhost:5432/',
       dbPassword: undefined,
       jwtSecret: undefined,
@@ -89,6 +89,15 @@ describe('configuración (criterio 11)', () => {
       service: 'db', dbUser: 'yo', workDatabase: 'trabajo', jdbcBase: 'jdbc:postgresql://db:5432/', dbPassword: 'p', jwtSecret: 's',
       backendPort: 19090, backendTimeoutSeconds: 60,
     })
+  })
+
+  it('por defecto, restore reemplaza urbanpulse_bench y nunca la base de desarrollo', () => {
+    assert.equal(DEFAULTS.workDatabase, 'urbanpulse_bench')
+    assert.equal(readConfig({}).workDatabase, 'urbanpulse_bench')
+  })
+
+  it('DB_NAME=urbanpulse sigue funcionando si se pide a propósito', () => {
+    assert.equal(readConfig({ DB_NAME: 'urbanpulse' }).workDatabase, 'urbanpulse')
   })
 
   it('la base de trabajo no puede ser una plantilla', () => {
