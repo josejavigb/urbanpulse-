@@ -1,4 +1,5 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import type { Role } from '../lib/labels'
@@ -117,5 +118,56 @@ describe('navegación según el rol', () => {
     await act(() => router.navigate(-1))
 
     expect(await heading('Bandeja')).toBeInTheDocument()
+  })
+})
+
+describe('número de avisos sin leer en la campana (spec frontend/010)', () => {
+  const unreadCountIs = (unreadCount: number) =>
+    server.use(http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ unreadCount })))
+  const nav = () => within(screen.getByRole('navigation', { name: 'Navegación principal' }))
+  const homeOf: Record<Role, string> = { CITIZEN: 'Mis incidencias', OPERATOR: 'Bandeja', TECHNICIAN: 'Bandeja', ADMIN: 'Administración' }
+
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN'])('%s con 3 sin leer ve "3" y el enlace se anuncia como "Avisos, 3 sin leer" (criterio 1)', async role => {
+    unreadCountIs(3)
+    renderAt('/', role)
+    await heading(homeOf[role])
+
+    const link = await nav().findByRole('link', { name: 'Avisos, 3 sin leer' })
+    expect(link).toHaveTextContent(/^Avisos3$/)
+    expect(within(link).getByText('3')).toHaveAttribute('aria-hidden', 'true')
+  })
+
+  it('sin avisos sin leer no hay número y el enlace se anuncia solo como "Avisos" (criterio 2)', async () => {
+    let served = false
+    server.use(http.get('*/api/v1/notifications/unread-count', () => {
+      served = true
+      return HttpResponse.json({ unreadCount: 0 })
+    }))
+    renderAt('/', 'CITIZEN')
+    await heading('Mis incidencias')
+    await waitFor(() => expect(served).toBe(true))
+
+    expect(nav().getByRole('link', { name: 'Avisos' })).toHaveTextContent(/^Avisos$/)
+  })
+
+  it('con más de 99 sin leer ve "99+" y el enlace dice el número real (criterio 3)', async () => {
+    unreadCountIs(134)
+    renderAt('/', 'CITIZEN')
+    await heading('Mis incidencias')
+
+    const link = await nav().findByRole('link', { name: 'Avisos, 134 sin leer' })
+    expect(link).toHaveTextContent(/^Avisos99\+$/)
+  })
+
+  it('con el teclado, "Avisos" recibe el foco y su nombre incluye el número (criterio 8)', async () => {
+    unreadCountIs(3)
+    renderAt('/', 'OPERATOR')
+    await heading(homeOf.OPERATOR)
+    const link = await nav().findByRole('link', { name: 'Avisos, 3 sin leer' })
+    const user = userEvent.setup()
+
+    for (let presses = 0; presses < 50 && document.activeElement !== link; presses += 1) await user.tab()
+
+    expect(link).toHaveFocus()
   })
 })
