@@ -25,6 +25,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
 
+- Filtros de la bandeja en la URL (spec `frontend/011`, issue #204): se aplican al cambiarlos, se conservan al volver del detalle y al recargar, se pueden quitar uno a uno y en el móvil empiezan plegados.
+
 ### Changed
 
 - DD-003 completado tras la revisión: escenario de uso, glosario, protección de datos, SLO, textos libres en una tabla que se puede borrar e hitos del plan; el alta se audita con INCIDENT_CREATED (issue #215).

@@ -86,10 +86,10 @@ describe('InboxPage (spec search/007)', () => {
     expect(await screen.findByText(hint)).toBeInTheDocument()
   })
 
-  it('aplica los filtros seleccionados en la consulta del inbox', async () => {
+  it('aplica cada filtro al cambiarlo, sin botón, y lo guarda en la URL (spec frontend/011)', async () => {
     optionsRespond()
     const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
-    renderApp('/inbox', 'OPERATOR')
+    const router = renderApp('/inbox', 'OPERATOR')
     await screen.findByRole('option', { name: 'Alumbrado público' })
     const user = userEvent.setup()
 
@@ -100,10 +100,10 @@ describe('InboxPage (spec search/007)', () => {
     await user.selectOptions(screen.getByLabelText('Prioridad'), 'HIGH')
     await user.selectOptions(screen.getByLabelText('Distrito'), 'district-7')
     await user.selectOptions(screen.getByLabelText('Departamento'), '4')
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
 
-    await waitFor(() => expect(requests).toHaveLength(2))
-    const params = requests[1]
+    expect(screen.queryByRole('button', { name: 'Aplicar filtros' })).not.toBeInTheDocument()
+    await waitFor(() => expect(requests.at(-1)?.get('departmentId')).toBe('4'))
+    const params = requests.at(-1)!
     expect(params.getAll('statuses')).toEqual(['VALIDATED'])
     expect(params.get('categoryId')).toBe('2')
     expect(params.get('createdFrom')).toBe('2026-03-29')
@@ -111,6 +111,117 @@ describe('InboxPage (spec search/007)', () => {
     expect(params.get('priority')).toBe('HIGH')
     expect(params.get('districtId')).toBe('district-7')
     expect(params.get('departmentId')).toBe('4')
+    const url = new URLSearchParams(router.state.location.search)
+    expect(url.getAll('statuses')).toEqual(['VALIDATED'])
+    expect(url.get('priority')).toBe('HIGH')
+    expect(url.get('departmentId')).toBe('4')
+  })
+
+  it('carga los filtros de la URL en la consulta y en el formulario', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+    renderApp('/inbox?statuses=VALIDATED&categoryId=2&createdFrom=2026-03-29&createdTo=2026-03-30'
+      + '&priority=HIGH&districtId=district-7&departmentId=4', 'OPERATOR')
+
+    await waitFor(() => expect(requests).toHaveLength(1))
+    const params = requests[0]
+    expect(params.getAll('statuses')).toEqual(['VALIDATED'])
+    expect(params.get('categoryId')).toBe('2')
+    expect(params.get('createdFrom')).toBe('2026-03-29')
+    expect(params.get('createdTo')).toBe('2026-03-30')
+    expect(params.get('priority')).toBe('HIGH')
+    expect(params.get('districtId')).toBe('district-7')
+    expect(params.get('departmentId')).toBe('4')
+    expect(screen.getByLabelText('Validada')).toBeChecked()
+    expect(screen.getByLabelText('Prioridad')).toHaveValue('HIGH')
+    expect(screen.getByLabelText('Creada desde')).toHaveValue('2026-03-29')
+    expect(await screen.findByRole('button', { name: 'Quitar filtro Distrito: Centro' })).toBeInTheDocument()
+  })
+
+  it('ignora los valores de la URL que no son válidos', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+    renderApp('/inbox?statuses=UNKNOWN&statuses=ASSIGNED&priority=MAXIMA&createdFrom=29-03-2026'
+      + '&categoryId=abc&departmentId=-1', 'OPERATOR')
+
+    await waitFor(() => expect(requests).toHaveLength(1))
+    const params = requests[0]
+    expect(params.getAll('statuses')).toEqual(['ASSIGNED'])
+    expect(params.has('priority')).toBe(false)
+    expect(params.has('createdFrom')).toBe(false)
+    expect(params.has('categoryId')).toBe(false)
+    expect(params.has('departmentId')).toBe(false)
+  })
+
+  it('no consulta con la fecha de inicio posterior a la de fin y avisa junto al campo', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+    renderApp('/inbox?createdTo=2026-03-10', 'OPERATOR')
+    await waitFor(() => expect(requests).toHaveLength(1))
+
+    fireEvent.change(screen.getByLabelText('Creada desde'), { target: { value: '2026-03-20' } })
+
+    expect(await screen.findByText('La fecha de inicio no puede ser posterior a la de fin.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Creada desde')).toHaveAttribute('aria-invalid', 'true')
+    expect(requests).toHaveLength(1)
+
+    fireEvent.change(screen.getByLabelText('Creada desde'), { target: { value: '2026-03-01' } })
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests[1].get('createdFrom')).toBe('2026-03-01')
+    expect(screen.queryByText('La fecha de inicio no puede ser posterior a la de fin.')).not.toBeInTheDocument()
+  })
+
+  it('quita un filtro activo y mantiene los demás', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+    const router = renderApp('/inbox?priority=URGENT&categoryId=2', 'OPERATOR')
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Quitar filtro Prioridad: Urgente' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests[1].has('priority')).toBe(false)
+    expect(requests[1].get('categoryId')).toBe('2')
+    expect(router.state.location.search).toBe('?categoryId=2')
+    expect(screen.queryByRole('button', { name: 'Quitar filtro Prioridad: Urgente' })).not.toBeInTheDocument()
+  })
+
+  it('conserva los filtros al abrir una incidencia y volver atrás', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    const router = renderApp('/inbox', 'OPERATOR')
+    const user = userEvent.setup()
+    await screen.findByRole('link', { name: /Farola apagada en Larios/ })
+
+    await user.selectOptions(screen.getByLabelText('Prioridad'), 'HIGH')
+    await waitFor(() => expect(requests).toHaveLength(2))
+    await user.click(await screen.findByRole('link', { name: /Farola apagada en Larios/ }))
+    await waitFor(() => expect(router.state.location.pathname).toBe('/incidents/42'))
+    await router.navigate(-1)
+
+    await waitFor(() => expect(requests).toHaveLength(3))
+    expect(requests[2].get('priority')).toBe('HIGH')
+    expect(router.state.location.search).toBe('?priority=HIGH')
+    expect(await screen.findByLabelText('Prioridad')).toHaveValue('HIGH')
+  })
+
+  it('pliega los filtros en pantallas estrechas y cuenta los activos', async () => {
+    const original = window.matchMedia
+    window.matchMedia = ((query: string) => ({
+      matches: false, media: query, onchange: null,
+      addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia
+    try {
+      optionsRespond()
+      inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+      renderApp('/inbox?statuses=VALIDATED&priority=HIGH', 'OPERATOR')
+
+      const summary = await screen.findByText('Filtros (2)')
+      expect(summary.closest('details')).not.toHaveAttribute('open')
+    } finally {
+      window.matchMedia = original
+    }
   })
 
   it('permite continuar desde una página vacía que tiene cursor', async () => {
@@ -159,17 +270,18 @@ describe('InboxPage (spec search/007)', () => {
   it('limpiar filtros vuelve a los valores iniciales del rol', async () => {
     optionsRespond()
     const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
-    renderApp('/inbox', 'OPERATOR')
-    await screen.findByRole('button', { name: 'Aplicar filtros' })
+    const router = renderApp('/inbox', 'OPERATOR')
+    await screen.findByRole('button', { name: 'Limpiar filtros' })
     const user = userEvent.setup()
 
     await user.click(screen.getByLabelText('Rechazada'))
-    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
     await waitFor(() => expect(requests).toHaveLength(2))
-    await user.click(screen.getByRole('button', { name: 'Limpiar' }))
+    expect(requests[1].getAll('statuses')).toEqual(['REJECTED'])
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
 
     await waitFor(() => expect(requests).toHaveLength(3))
     expect(requests[2].has('statuses')).toBe(false)
+    expect(router.state.location.search).toBe('')
   })
 
   it('muestra el estado de carga de la búsqueda', async () => {
