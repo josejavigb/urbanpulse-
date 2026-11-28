@@ -66,6 +66,8 @@ class VolumeDataIntegrationTest {
     /** 10.000 incidencias, para las proporciones (criterio 8). */
     static final String LARGE_DB = "volume_large";
     static final int LARGE_SIZE = 10_000;
+    /** Plantilla con el nombre que usa restore, copia de la segunda generación (criterio 5). */
+    static final String TEMPLATE_DB = "urbanpulse_ref_" + SIZE;
     /** Contraseña de los usuarios del perfil dev (db/seed/afterMigrate.sql), con los que inicia sesión el kit. */
     static final String DEV_PASSWORD = "urbanpulse-dev";
 
@@ -83,6 +85,7 @@ class VolumeDataIntegrationTest {
         generate(APP_DB, SIZE, SEED);
         generate(SECOND_DB, SIZE, SEED);
         generate(LARGE_DB, LARGE_SIZE, SEED);
+        psql("postgres", "-c", "create database " + TEMPLATE_DB + " template " + SECOND_DB);
     }
 
     @DynamicPropertySource
@@ -283,6 +286,52 @@ class VolumeDataIntegrationTest {
         }
     }
 
+    // ---------------------------------------------------------------- criterio 5
+
+    @Test
+    void restore_thenChangeTheCopy_thenRestoreAgain_leavesTheCopyAsAtFirstAndTheTemplateIntact() throws Exception {
+        // given
+        String work = "volume_work";
+        String templateBefore = datasetInfo(jdbcFor(TEMPLATE_DB));
+        Map<String, Object> incidentBefore = incident(jdbcFor(TEMPLATE_DB), 1L);
+
+        // when: restaurar, cambiar una incidencia en la copia y volver a restaurar
+        restoreSql(work, TEMPLATE_DB);
+        assertThat(datasetInfo(jdbcFor(work))).isEqualTo(templateBefore);
+        jdbcFor(work).update("update incidents set status = 'REJECTED', title = 'Cambiada' where id = 1");
+        assertThat(incident(jdbcFor(work), 1L)).isNotEqualTo(incidentBefore);
+        restoreSql(work, TEMPLATE_DB);
+
+        // then
+        assertThat(incident(jdbcFor(work), 1L)).isEqualTo(incidentBefore);
+        assertThat(datasetInfo(jdbcFor(work))).isEqualTo(templateBefore);
+        assertThat(datasetInfo(jdbcFor(TEMPLATE_DB))).isEqualTo(templateBefore);
+        assertThat(incident(jdbcFor(TEMPLATE_DB), 1L)).isEqualTo(incidentBefore);
+    }
+
+    @ParameterizedTest(name = "{0} desde {1}")
+    @CsvSource({
+            "urbanpulse_ref_1000, urbanpulse_ref_1000",
+            "urbanpulse_ref_9999, urbanpulse_ref_1000",
+            "postgres, urbanpulse_ref_1000",
+            "template1, urbanpulse_ref_1000",
+            "volume_other_work, volume_second"
+    })
+    void restore_refusesToReplaceATemplateOrASystemDatabaseOrToCopyFromANonTemplate(String work, String template)
+            throws Exception {
+        // given
+        String before = datasetInfo(jdbcFor(TEMPLATE_DB));
+
+        // when
+        ExecResult result = runRestoreSql(work, template);
+
+        // then: no toca ninguna base
+        assertThat(result.getExitCode()).isNotZero();
+        assertThat(result.getStderr()).contains("restore solo reemplaza la base de trabajo configurada");
+        assertThat(datasetInfo(jdbcFor(TEMPLATE_DB))).isEqualTo(before);
+        assertThat(datasetInfo(jdbcFor(SECOND_DB))).isEqualTo(before);
+    }
+
     // ---------------------------------------------------------------- criterio 7
 
     @Test
@@ -463,6 +512,30 @@ class VolumeDataIntegrationTest {
         String output = psql(database, "-At", "-f", dir + "/verify.sql").getStdout();
         return output.lines().filter(line -> !line.isBlank()).map(line -> line.split("\\|", -1))
                 .collect(Collectors.toMap(fields -> Integer.parseInt(fields[0]), fields -> Integer.parseInt(fields[2])));
+    }
+
+    /** Ejecuta sql/restore.sql como restore.mjs, en la base postgres, y falla si no termina bien. */
+    static void restoreSql(String work, String template) throws Exception {
+        ExecResult result = runRestoreSql(work, template);
+        assertThat(result.getExitCode()).as("restore: %s", result.getStderr()).isZero();
+    }
+
+    static ExecResult runRestoreSql(String work, String template) throws Exception {
+        String dir = copySqlToContainer();
+        String variables = "/volume-data/restore-variables.sql";
+        POSTGRES.copyFileToContainer(Transferable.of("\\set work_db '%s'\n\\set template_db '%s'\n"
+                .formatted(work, template)), variables);
+        return POSTGRES.execInContainer("psql", "-X", "-q", "-v", "ON_ERROR_STOP=1", "-U", POSTGRES.getUsername(),
+                "-d", "postgres", "-f", variables, "-f", dir + "/restore.sql");
+    }
+
+    /** Huella y recuentos de dataset_info, como los compara restore.mjs. */
+    static String datasetInfo(JdbcTemplate db) {
+        return db.queryForObject("select fingerprint || ' ' || table_counts::text from dataset_info", String.class);
+    }
+
+    static Map<String, Object> incident(JdbcTemplate db, Long id) {
+        return db.queryForMap("select * from incidents where id = ?", id);
     }
 
     static String fingerprint(JdbcTemplate db) {

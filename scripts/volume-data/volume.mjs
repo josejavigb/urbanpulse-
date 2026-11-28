@@ -7,6 +7,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { ArgsError, HELP, readArgs, readConfig } from './lib/args.mjs'
 import { createPsql, PsqlError } from './lib/psql.mjs'
+import { restore, RestoreError } from './lib/restore.mjs'
 import { BackendError, createTemplate, loadSql, SQL_DIR } from './lib/template.mjs'
 
 const COMMANDS = {
@@ -20,6 +21,12 @@ const COMMANDS = {
     const failed = await verify(template, context)
     context.log(`${template} creada en ${seconds(Date.now() - started)} s`)
     return failed ? 1 : 0
+  },
+
+  async restore(args, context) {
+    const elapsedMs = await restore(args.size, context)
+    context.log(`${context.config.workDatabase} restaurada en ${seconds(elapsedMs)} s, con la misma huella y los mismos recuentos que la plantilla`)
+    return 0
   },
 
   async verify(args, context) {
@@ -76,7 +83,7 @@ export async function main(argv, { env = process.env, log = console.log, error =
       error(`Error de PostgreSQL: ${failure.message}`)
       return 1
     }
-    if (failure instanceof BackendError) {
+    if (failure instanceof BackendError || failure instanceof RestoreError) {
       error(failure.message)
       return 1
     }
