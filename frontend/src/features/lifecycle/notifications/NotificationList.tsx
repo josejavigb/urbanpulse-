@@ -9,12 +9,13 @@ import { Button } from '../../../ui/Button'
 import { notificationMessages } from './notificationMessages'
 import { fetchNotifications, markNotificationRead } from './notificationsApi'
 import type { Notification } from './notificationsApi'
+import { useUnreadCount } from './unreadCount'
 import './notifications.css'
 
 // Abrir un aviso lo marca como leído sin esperar: si :read falla, se navega igual (decisión 1). Es idempotente, y al
-// volver a la pantalla la lista se pide de nuevo
-function markRead(id?: number) {
-  if (id !== undefined) markNotificationRead(id).catch(() => undefined)
+// volver a la pantalla la lista se pide de nuevo. Si :read va bien, la campana vuelve a pedir el número (spec frontend/010)
+function markRead(id: number | undefined, onRead: () => void) {
+  if (id !== undefined) markNotificationRead(id).then(onRead, () => undefined)
 }
 
 // El texto, "Sin leer" (con texto, no solo el punto) y la fecha de un aviso
@@ -38,6 +39,7 @@ function content(notification: Notification) {
  * leer y leído se distinguen con texto, no solo con el punto. Cada aviso lleva al detalle de su incidencia.
  */
 export function NotificationList() {
+  const { refresh: refreshUnreadCount } = useUnreadCount()
   const [items, setItems] = useState<Notification[]>([])
   const [nextPageToken, setNextPageToken] = useState<string | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
@@ -112,7 +114,7 @@ export function NotificationList() {
               {notification.incidentId === undefined
                 ? <div className="up-notice__row">{content(notification)}</div>
                 : (
-                  <Link className="up-notice__row" to={`/incidents/${notification.incidentId}`} onClick={() => markRead(notification.id)}>
+                  <Link className="up-notice__row" to={`/incidents/${notification.incidentId}`} onClick={() => markRead(notification.id, refreshUnreadCount)}>
                     {content(notification)}
                   </Link>
                 )}

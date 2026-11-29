@@ -165,6 +165,33 @@ class NotificationServiceTest {
         verifyNoInteractions(repository);
     }
 
+    @Test
+    void countMyUnread_returnsTheCountOfTheCurrentUser() {
+        // given (spec lifecycle/009, criterio 1)
+        when(currentUserService.currentUserId()).thenReturn(USER);
+        when(repository.countByRecipientIdAndReadFalse(USER)).thenReturn(3L);
+
+        // when
+        UnreadNotificationCountResponse response = service.countMyUnread();
+
+        // then
+        assertThat(response.unreadCount()).isEqualTo(3L);
+    }
+
+    @Test
+    void countMyUnread_withoutSession_propagates401WithoutQuerying() {
+        // given (criterio 5)
+        when(currentUserService.currentUserId()).thenThrow(new UnauthenticatedException());
+
+        // when
+        UnauthenticatedException exception = catchThrowableOfType(
+                () -> service.countMyUnread(), UnauthenticatedException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(repository);
+    }
+
     private static Notification notificationOf(Long id) {
         Notification notification = Notification.create(USER, 42L, "Mensaje", "CommentAdded:" + id,
                 Instant.parse("2026-10-29T10:00:00Z"));
