@@ -7,7 +7,7 @@
 | Fecha / última revisión | 2026-11-27 |
 | Iteración | Segunda iteración: F2 y resiliencia Q7 |
 | Revisores | Nacho y Juanjo. José también ha revisado la propuesta |
-| Enlaces | [Issue #191](https://github.com/josejavigb/urbanpulse-/issues/191) · [Plantilla y reparto, PR #187](https://github.com/josejavigb/urbanpulse-/pull/187) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
+| Enlaces | [Issue #191](https://github.com/josejavigb/urbanpulse-/issues/191) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
 
 ## 1. Resumen ejecutivo
 
@@ -40,13 +40,13 @@ Ana registra una avería con dos fotos. La incidencia y la primera foto se guard
 | R3, Q7 | Calidad: resiliencia | Proveedor cae después del alta | Incidencia y primera foto conservadas; reintento sin duplicados en CI | Alta |
 | RC-01 | Restricción | Secretos y permisos restringidos | Configuración por entorno y revisión de acceso | Alta |
 
-[RF oficiales](../rf.md); F2, R3 y Q7 proceden del [reparto propuesto](https://github.com/josejavigb/urbanpulse-/blob/docs/iteration-2-planning/docs/reparto.md). No hay SLO o tarifas acordados.
+F2, R3 y Q7 proceden del [reparto](../reparto.md). Véanse los [RF oficiales](../rf.md). Los costes son estimaciones y los objetivos de rendimiento están pendientes de medición.
 
 ## 5. Arquitectura actual y dependencias
 
 - **C4 Contexto/Contenedores:** [modelo vigente](../architecture/workspace.dsl); el almacén es disco local.
 - **Flujo actual:** selección → `POST` del incidente → subida individual → cabecera y MIME → disco y SHA-256 → metadatos → descarga autenticada. El rollback intenta borrar, pero no cubre caída de proceso ni fallo de limpieza. El puerto actual declara `store`, `load`, `delete`, sin garantizar atomicidad ni idempotencia.
-- **Dependencias y restricciones:** el [controlador](../../src/main/java/com/urbanpulse/backend/incidents/web/AttachmentController.java) comprueba acceso mediante P2. Hoy el dueño y el personal autorizado leen; #192 propone acotar acceso del personal. [DD-001](https://github.com/josejavigb/urbanpulse-/pull/189) está integrado en `develop`. Define la correlación y la cabecera común `Idempotency-Key`. El presupuesto de la transferencia de medios se especifica en §7.4. Coordinar propiedad con [DD-004 #190](https://github.com/josejavigb/urbanpulse-/issues/190). [#20](https://github.com/josejavigb/urbanpulse-/issues/20) y PR #53 son antecedentes, no especificación actual completa de roles.
+- **Dependencias y restricciones.** El [controlador](../../src/main/java/com/urbanpulse/backend/incidents/web/AttachmentController.java) comprueba acceso mediante P2. Hoy el dueño y el personal autorizado leen. #192 propone acotar el acceso del personal. El [DD-001](DD-001-arquitectura-segunda-iteracion.md) define la correlación y la cabecera común `Idempotency-Key`. El presupuesto de la transferencia de medios se especifica en §7.4. Coordinar propiedad con [DD-004 #190](https://github.com/josejavigb/urbanpulse-/issues/190). [#20](https://github.com/josejavigb/urbanpulse-/issues/20) y PR #53 son antecedentes.
 
 ## 6. Alternativas consideradas
 
@@ -71,11 +71,11 @@ Ana registra una avería con dos fotos. La incidencia y la primera foto se guard
 
 | Opción | Aplicación al supuesto |
 |---|---|
-| S3 Standard | A precios de referencia de Virginia del Norte (USD), 1,95 × 0,023 de almacenamiento + 1.000 PUT × 0,000005 + 4.000 GET × 0,0000004 ≈ **0,052 USD** antes de transferencia, copias, impuestos y créditos. Para desplegar, recalcular con la región y cuenta de clase. AWS anuncia hasta 200 USD en créditos para nuevas cuentas elegibles. El plan gratuito dura como máximo seis meses. [Tarifas](https://aws.amazon.com/s3/pricing/) · [Ejemplo de cálculo de AWS por operación](https://aws.amazon.com/blogs/awsforsap/audit-your-sap-systems-with-aws-config-part-i/) · [Condiciones del plan gratuito](https://aws.amazon.com/free/) |
+| S3 Standard | En Virginia del Norte (`us-east-1`), el primer tramo de almacenamiento cuesta 0,023 USD por GiB-mes, con 0,005 USD por 1.000 PUT y 0,0004 USD por 1.000 GET. Para un mes, (2.000 ÷ 1.024) × 0,023 + 1 × 0,005 + 4 × 0,0004 ≈ **0,052 USD**. El ejemplo excluye solicitudes de conciliación y reenvío, transferencia, copias, impuestos y créditos. Para desplegar, recalcular con la región y cuenta de clase. AWS anuncia hasta 200 USD en créditos para nuevas cuentas elegibles. El plan gratuito dura como máximo seis meses. [Unidades de facturación](https://aws.amazon.com/s3/pricing/#S3_Pricing_Details) · [Catálogo regional de AWS](https://pricing.us-east-1.amazonaws.com/offers/v1.0/aws/AmazonS3/20261127223327/us-east-1/index.json) · [Condiciones del plan gratuito](https://aws.amazon.com/free/) |
 | Cloudinary | El plan gratuito anuncia **25 créditos mensuales** compartidos entre almacenamiento, entrega y transformaciones. Para el ejemplo de fotos sin derivados, el orden de magnitud es 10 créditos. Antes de elegirlo, probar la descarga privada y el límite por archivo con una imagen y un vídeo de 20 MiB. [Plan y cuotas](https://cloudinary.com/pricing) |
 | SeaweedFS en clase | Se utiliza el equipo del laboratorio, con un volumen persistente propio y sin factura de nube. Medir espacio del volumen y recuperación tras reiniciar el almacén. La demo comprueba la integración local. |
 
-Referencias consultadas el 27/11/2026. Los importes son estimaciones de diseño.
+Las tarifas de S3 se comprobaron el 29/11/2026 y las demás referencias de coste el 27/11/2026. Los importes son estimaciones de diseño.
 
 ## 7. Diseño propuesto
 
@@ -108,7 +108,9 @@ Cada fichero tiene una sola reserva y una sola clave de objeto. El adaptador cre
 | Falta un objeto que figuraba disponible | Se informa de fallo recuperable y se investiga o restaura desde copia. Se conserva la referencia para reparar el adjunto. |
 | Limpieza D-14 | Una tarea periódica revisa pendientes antiguos y objetos sin referencia. Comprueba huella y estado, excluye cargas activas y copias de migración, y vuelve a comprobar la reserva bajo bloqueo. Primero caduca la reserva y después elimina el objeto tras el plazo de gracia. La clave nunca se reasigna. Una escritura que llegue tras caducar queda para la siguiente pasada y no se puede publicar. |
 
-**Presupuesto inicial para 20 MiB, pendiente de medir.** Se proponen 2 s para conectar y 60 s en total para el intento hacia el almacén, incluidos conexión y envío. Para la petición completa se proponen 120 s, incluidos recepción desde el móvil, validación y respuesta. El backend usa siempre el menor de 60 s y el tiempo restante. El cliente y el proxy deben cubrir ese plazo. El SDK realiza un único intento de escritura por petición. El cliente consulta la operación tras un timeout, un 429 o un 5xx y respeta `Retry-After` si se recibe. Se admite un único reenvío explícito por fichero cuando se ha comprobado la ausencia. Ante errores de formato, permisos o contenido distinto, se muestra el error directamente. Un resultado todavía incierto continúa en conciliación.
+**Excepción a RQ-04 para la escritura de ficheros de hasta 20 MiB.** El [DD-001](DD-001-arquitectura-segunda-iteracion.md) propone 2 s de conexión, 5 s de lectura por intento, hasta 3 intentos y 15 s en total. En la subida, la transferencia de los bytes puede necesitar más tiempo y un timeout puede llegar después de que el proveedor haya guardado el objeto. El presupuesto inicial, pendiente de medir, mantiene 2 s para conectar y da hasta 60 s al único intento de escritura del SDK, incluidos conexión y envío. La petición completa dispone de hasta 120 s para recepción desde el móvil, validación y respuesta. El backend usa el menor de 60 s y el tiempo restante. El cliente y el proxy deben cubrir ese plazo.
+
+Ante un timeout, un 429 o un 5xx, el cliente consulta el estado de la operación y respeta `Retry-After` si se recibe. P2 concilia el resultado incierto comprobando la misma clave de objeto, la longitud y la huella. Si confirma que el objeto está ausente, el cliente puede reenviar una vez el mismo fichero con la misma `Idempotency-Key`. Ese reenvío es una petición nueva con un único intento del SDK. Si el resultado sigue incierto, la operación queda pendiente de conciliación. Ante errores de formato, permisos o contenido distinto, se muestra el error directamente.
 
 Se propone empezar sin *circuit breaker*. La subida es independiente del alta y los intentos tienen límite. Medir latencia, concurrencia y saturación en la demo. Si una caída sostenida agota el pool o perjudica al alta, revisar la decisión junto al ADR de Resilience4j del DD-001.
 
@@ -167,7 +169,7 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** Nacho pidió corregir O1, comparar costes y acotar los reintentos. José propuso el almacén local en Compose, la reserva previa y la referencia de privacidad. [Discusión de la PR #213](https://github.com/josejavigb/urbanpulse-/pull/213).
-- **Resolución:** propuesta actualizada el 27/11. Pendiente de revisión de esta versión y del ensayo en Compose.
+- **Resolución.** Se incorporaron las correcciones de enlaces, precios de S3 y excepción de RQ-04 el 29/11. Quedan la revisión de esta versión y el ensayo en Compose.
 - **Decisiones registradas:** ninguna nueva; se propondrá ADR que sustituya ADR-0010 tras revisión.
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 
