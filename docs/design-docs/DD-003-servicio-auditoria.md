@@ -286,9 +286,9 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 - Mientras el texto existe, la huella permite comprobar que no se ha cambiado. Al borrarlo se borra también su sal, y la huella que queda ya no se puede relacionar con nadie.
 - El panel junta los dos y el auditor ve el evento con su motivo.
 - El texto también pasa por el monolito antes de llegar. Para que no se quede allí: los eventos ya entregados se borran del registro de eventos (opción de borrado al completar de Spring Modulith; hoy se conservan), y los de la tabla de eventos fallidos se borran al reenviarlos. Es configuración del canal del DD-001.
-- Esa tabla sí se puede borrar. Si una persona pide que se borren sus datos, se borra su texto y el registro sigue intacto; el panel muestra "texto eliminado". Cuando se fije el plazo de conservación (Q-2), los textos más antiguos se borrarán solos.
+- Esa tabla sí se puede borrar. Si una persona pide que se borren sus datos, se borra su texto y el registro sigue intacto; el panel muestra "texto eliminado". Cuando el ayuntamiento fije el plazo de conservación (Q-2), una tarea borrará los textos más antiguos: el diseño ya lo permite.
 
-**Privacidad y retención:** del ciudadano solo se guarda el id, y los textos libres van aparte y se pueden borrar. El registro guarda los ids y, del personal, el rol y el nombre, que son lo necesario para la auditoría. En esta iteración no se borra; el plazo real de conservación en producción depende de la normativa del ayuntamiento y queda abierto: el de los textos en Q-2 y el del registro en Q-4.
+**Privacidad y retención:** del ciudadano solo se guarda el id, y los textos libres van aparte y se pueden borrar. El registro guarda los ids y, del personal, el rol y el nombre, que son lo necesario para la auditoría. En esta iteración no se borra; el plazo real de conservación en producción lo fija la normativa del ayuntamiento, y el diseño ya lo permite (Q-2 y Q-4, resueltas).
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
@@ -312,7 +312,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 - **Nadie puede modificar ni borrar registros:** no hay ninguna ruta de escritura pública, y la base de datos rechaza las modificaciones y los borrados aunque se intenten desde SQL.
 - **Cuentas de auditor:** las crea el administrador, cuando exista el alta de cuentas del personal (issue #210).
 - **Secretos:** la clave de servicio y la contraseña de la base de datos, en variables de entorno.
-- **Protección de datos (RGPD):** el nombre del personal es un dato personal. Se guarda solo para la auditoría, solo lo ven el auditor y el administrador, y no sale en los logs. Del ciudadano solo se guarda el id. Los textos libres van aparte y se pueden borrar si alguien lo pide, y su huella lleva sal para que no se puedan adivinar: un SHA-256 sin sal de un texto corto seguiría siendo un dato seudónimo (sección 7.3). El plazo de conservación de los textos (Q-2) y el del registro (Q-4) dependen de la normativa del ayuntamiento y quedan abiertos.
+- **Protección de datos (RGPD):** el nombre del personal es un dato personal. Se guarda solo para la auditoría, solo lo ven el auditor y el administrador, y no sale en los logs. Del ciudadano solo se guarda el id. Los textos libres van aparte y se pueden borrar si alguien lo pide, y su huella lleva sal para que no se puedan adivinar: un SHA-256 sin sal de un texto corto seguiría siendo un dato seudónimo (sección 7.3). El plazo de conservación de los textos (Q-2) y el del registro (Q-4) los fija la normativa del ayuntamiento.
 
 ### 7.6. Operación y despliegue
 
@@ -386,8 +386,6 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 | R-2 | Riesgo | Un evento mal formado se rechaza y no se reintenta | No se pierde, porque queda en la tabla de eventos fallidos del monolito, pero falta en la auditoría hasta que alguien lo corrige y lo reenvía | El monolito ya valida cada evento al crearlo; además, prueba de contrato, métrica de eventos fallidos y reenvío seguro, porque el servicio descarta los repetidos (José) |
 | R-3 | Riesgo | Plazo: el servicio depende de piezas de otros (RS256, rol de auditor, UUID) | Llegar a diciembre sin el servicio | Servicio mínimo primero y transición que permite seguir con `audit_logs` (José) |
 | R-5 | Riesgo | La mediana y el p90 del tiempo en cada estado se calculan en cada consulta y podrían ir lentos con muchos datos | El panel no cumple el RQ-5 | Se mide con la carga del experimento 4. Si no cumple, se guarda cada día cuántos periodos caen en cada tramo de duración (menos de 1 hora, de 1 a 24 horas, de 1 a 7 días…), y con esos tramos, que sí se pueden ir sumando, se sacan percentiles aproximados (José) |
-| Q-2 | Pregunta | ¿Cuánto tiempo hay que conservar los textos libres de la auditoría en producción? | Fija cuándo se borran solos | Pregunta para el profesor en la sesión del 1 de diciembre (José) |
-| Q-4 | Pregunta | ¿Cuánto tiempo hay que conservar el registro de eventos de la auditoría en producción? | Fija hasta cuándo se guarda el registro, con los ids y el nombre del personal | Pregunta para el profesor en la sesión del 1 de diciembre (José) |
 
 **Resueltas**
 
@@ -395,6 +393,8 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 |---|---|---|
 | Q-1 | El DD-001 llamaba a la ruta de consulta de dos formas (`audit-events` y `audit-logs`) | Nacho lo ha unificado en el DD-001: las rutas son `/audit/api/v1/audit-events` y las del panel llevan el mismo prefijo (sección 7.2) |
 | Q-3 | ¿Se guarda el texto libre que escriben el personal o los ciudadanos (por ejemplo, el motivo de una reapertura)? Si se guarda en el registro, sus datos personales no se podrían borrar nunca; si no se guarda, el auditor pierde información | Se guarda, pero en una tabla aparte que se puede borrar, con su huella con sal en el registro (sección 7.3). El auditor lo ve todo y los datos personales de los textos se pueden borrar |
+| Q-2 | ¿Cuánto tiempo hay que conservar los textos libres de la auditoría en producción? | Fuera del alcance de esta iteración (N4): no se borra nada por antigüedad. En producción el plazo lo fija la normativa del ayuntamiento, y el diseño ya lo permite: los textos están en una tabla aparte que se puede borrar sin tocar el registro |
+| Q-4 | ¿Cuánto tiempo hay que conservar el registro de eventos de la auditoría en producción? | Fuera del alcance de esta iteración (N4): el registro no se borra. En producción el plazo lo fija la normativa del ayuntamiento; el registro solo guarda ids y, del personal, el rol y el nombre |
 
 ## 12. Revisión y resultado
 
