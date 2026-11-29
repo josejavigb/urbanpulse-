@@ -8,7 +8,7 @@ fecha: 2026-11-28
 
 # 012 · Navegación superior y temas
 
-Issue [#254](https://github.com/josejavigb/urbanpulse-/issues/254). Diseño acordado en [#201](https://github.com/josejavigb/urbanpulse-/issues/201) y documentado en la [PR #232](https://github.com/josejavigb/urbanpulse-/pull/232). Primera entrega del [plan de implementación](../../../frontend/plan-implementacion-segunda-iteracion.md).
+Issue [#254](https://github.com/josejavigb/urbanpulse-/issues/254). El diseño y la coordinación de entregas se recogen en [#201](https://github.com/josejavigb/urbanpulse-/issues/201). La guía de vistas aprobadas se mantiene en la [PR #232](https://github.com/josejavigb/urbanpulse-/pull/232).
 
 Fernando aprobó la spec el 28 de noviembre de 2026, incluida la marca de la PR #232.
 
