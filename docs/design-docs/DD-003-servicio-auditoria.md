@@ -2,12 +2,12 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | Borrador |
+| Estado | En revisión; pendiente de la validación del profesor |
 | Autoría | José Javier (P3 · `lifecycle`) |
-| Fecha / última revisión | 2026-11-21 / 2026-11-27 |
+| Fecha / última revisión | 2026-11-21 / 2026-11-29 |
 | Iteración | Segunda iteración: servicio de auditoría con base de datos propia, panel de análisis y rol de auditor (F5) |
-| Revisores | Nacho (la auditoría actual y los roles están en `identity`) y Javi (paneles) |
-| Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [DD-004, PR #212](https://github.com/josejavigb/urbanpulse-/pull/212) · [DD-006, PR #221](https://github.com/josejavigb/urbanpulse-/pull/221) · [DD-007, PR #220](https://github.com/josejavigb/urbanpulse-/pull/220) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
+| Revisores | Nacho (la auditoría actual y los roles están en `identity`) y Javi (paneles), y Fernando en la última revisión; después, validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
+| Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004, PR #212](https://github.com/josejavigb/urbanpulse-/pull/212) · [DD-006](DD-006-panel-operacion.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
 
 ## 1. Resumen ejecutivo
 
@@ -264,7 +264,7 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 | `staff_activity_by_day` | Cuántas acciones de cada tipo hizo cada persona del personal cada día | Actividad por persona |
 
 - Los cuatro indicadores salen de tres tablas, porque reabiertas y rechazadas son dos tipos de acción que ya cuenta la primera.
-- Las dos tablas de contadores se actualizan sumando con cada evento. La de periodos no guarda nada ya calculado, porque la mediana y el p90 no se pueden ir sumando: se calculan al consultar. Para que esa consulta no recorra toda la tabla, tiene un índice por estado y fecha de salida, y el periodo está acotado a un año. Cada evento añade una sola fila, así que el índice apenas encarece las escrituras.
+- Las dos tablas de contadores se actualizan sumando con cada evento. La de periodos no guarda nada ya calculado, porque la mediana y el p90 no se pueden ir sumando: se calculan al consultar. Para que esa consulta no recorra toda la tabla, se propone un índice por estado y fecha de salida, y el periodo está acotado a un año. Cada evento añade una sola fila, así que el índice apenas encarece las escrituras. El índice se confirma con `EXPLAIN ANALYZE` al medir el RQ-5 con datos representativos (sección 10): si no aporta, se quita, porque todo índice cuesta espacio y escrituras.
 - Solo cuentan los periodos que ya han terminado dentro del intervalo. Una incidencia que sigue en un estado todavía no tiene duración, y si se contara, la cifra cambiaría en cada consulta.
 - Las fechas se guardan en UTC. El día de los contadores se calcula en hora de Madrid al actualizarlos, así que los cambios de hora no descuadran nada.
 - Unir y separar (DD-004): el registro guarda los dos UUID de cada evento, así que la historia se encuentra buscando por cualquiera de ellos. Al unir, el periodo abierto de la incidencia absorbida termina en ese momento, marcado como terminado por unión: no cuenta como resuelta ni cerrada y no entra en la mediana ni en el p90, porque no es un tiempo real de trámite y, como las uniones suelen ser rápidas, acortaría la mediana sin que el trámite haya ido más rápido. Al separar, la incidencia nueva empieza un periodo en `REPORTED` en ese momento, porque desde ahí empieza su propio trámite. Unir y separar cuentan como acciones en la actividad por día y por persona.
@@ -386,8 +386,8 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 | R-2 | Riesgo | Un evento mal formado se rechaza y no se reintenta | No se pierde, porque queda en la tabla de eventos fallidos del monolito, pero falta en la auditoría hasta que alguien lo corrige y lo reenvía | El monolito ya valida cada evento al crearlo; además, prueba de contrato, métrica de eventos fallidos y reenvío seguro, porque el servicio descarta los repetidos (José) |
 | R-3 | Riesgo | Plazo: el servicio depende de piezas de otros (RS256, rol de auditor, UUID) | Llegar a diciembre sin el servicio | Servicio mínimo primero y transición que permite seguir con `audit_logs` (José) |
 | R-5 | Riesgo | La mediana y el p90 del tiempo en cada estado se calculan en cada consulta y podrían ir lentos con muchos datos | El panel no cumple el RQ-5 | Se mide con la carga del experimento 4. Si no cumple, se guarda cada día cuántos periodos caen en cada tramo de duración (menos de 1 hora, de 1 a 24 horas, de 1 a 7 días…), y con esos tramos, que sí se pueden ir sumando, se sacan percentiles aproximados (José) |
-| Q-2 | Pregunta | ¿Cuánto tiempo hay que conservar los textos libres de la auditoría en producción? | Fija cuándo se borran solos | Se plantea en la validación |
-| Q-4 | Pregunta | ¿Cuánto tiempo hay que conservar el registro de eventos de la auditoría en producción? | Fija hasta cuándo se guarda el registro, con los ids y el nombre del personal | Se plantea en la validación |
+| Q-2 | Pregunta | ¿Cuánto tiempo hay que conservar los textos libres de la auditoría en producción? | Fija cuándo se borran solos | Pregunta para el profesor en la sesión del 1 de diciembre (José) |
+| Q-4 | Pregunta | ¿Cuánto tiempo hay que conservar el registro de eventos de la auditoría en producción? | Fija hasta cuándo se guarda el registro, con los ids y el nombre del personal | Pregunta para el profesor en la sesión del 1 de diciembre (José) |
 
 **Resueltas**
 
@@ -405,17 +405,17 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
   - Cómo se llena la base de la auditoría para medir RQ-5: con el traspaso sobre la carga por SQL, para que la prueba sea reproducible y con datos representativos.
   - Lo que la auditoría necesita de los eventos de unir y separar del DD-004 revisado (los dos UUID, el actor y el motivo, que va como texto libre) y cómo afectan al registro y a las tablas resumen.
   - De Javi: qué enseña cada panel, las decisiones sobre duplicados, la mediana y el p90 en lugar de la media, los rechazos por duplicado aparte, los días en hora de Madrid y las gráficas sin librería.
-- **Resolución:** pendiente de la validación; estado Borrador.
+- **Resolución:** revisión del equipo terminada (Nacho y Javi en las PR #218 y #222, Fernando en la #250). En revisión hasta la validación del profesor en la sesión del 1 de diciembre.
 - **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben después de la validación.
 - **Diferencias observadas tras implementar:** no aplica todavía.
 
 ## Checklist de aprobación
 
-- [ ] Problema y alcance delimitados.
-- [ ] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
-- [ ] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
-- [ ] Diagramas, datos y contratos coherentes.
-- [ ] Fallos, seguridad, operación y costes considerados en proporción al cambio.
-- [ ] Criterios de aceptación verificables y plan de pruebas reproducible.
-- [ ] Riesgos y cuestiones abiertas explícitos.
-- [ ] Revisión técnica realizada; ADR enlazados cuando corresponde.
+- [x] Problema y alcance delimitados.
+- [x] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
+- [x] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
+- [x] Diagramas, datos y contratos coherentes.
+- [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
+- [x] Criterios de aceptación verificables y plan de pruebas reproducible.
+- [x] Riesgos y cuestiones abiertas explícitos.
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben después de la validación).
