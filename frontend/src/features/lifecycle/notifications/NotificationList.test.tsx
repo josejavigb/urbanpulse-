@@ -1,9 +1,10 @@
-import { render, screen, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
 import { relativeTime } from '../../../lib/format'
+import { renderApp } from '../../../test/renderApp'
 import { server, startApiServer } from '../../../test/server'
 import { NotificationList } from './NotificationList'
 
@@ -156,5 +157,104 @@ describe('NotificationList (spec frontend/003)', () => {
     renderList()
 
     expect(await screen.findByRole('alert')).toHaveTextContent('No se ha podido completar.')
+  })
+})
+
+describe('la campana después de leer un aviso (spec frontend/010, criterio 4)', () => {
+  // Una respuesta que no llega hasta que el test la suelta
+  function held() {
+    let release: () => void = () => undefined
+    const state = { delivered: false }
+    const gate = new Promise<void>(resolve => { release = resolve })
+    return { release, state, wait: async () => { await gate; state.delivered = true } }
+  }
+
+  // La API con su estado: 3 avisos sin leer (uno en otra página); :read es idempotente y unread-count lo cuenta. Las
+  // peticiones a unread-count que se indiquen se retienen hasta soltarlas
+  function apiWithState({ readStatus = 200, readGate, heldCounts = {} }: {
+    readStatus?: number; readGate?: ReturnType<typeof held>; heldCounts?: Record<number, ReturnType<typeof held>>
+  } = {}) {
+    const unread = new Set([3, 2, 99])
+    const calls = { unreadCount: 0, readAnswered: 0 }
+    server.use(
+      http.get('*/api/v1/notifications', () =>
+        HttpResponse.json({ items: FIRST_PAGE.map(item => ({ ...item, read: !unread.has(item.id) })), nextPageToken: null })),
+      http.get('*/api/v1/notification-preferences', () => HttpResponse.json({ emailEnabled: false })),
+      http.get('*/api/v1/incidents/:id', () => HttpResponse.json({ code: 'INCIDENT_NOT_FOUND' }, { status: 404 })),
+      http.post('*/api/v1/notifications/:id', async ({ params }) => {
+        await readGate?.wait()
+        calls.readAnswered += 1
+        if (readStatus !== 200) return HttpResponse.json({ status: readStatus, code: 'INTERNAL_ERROR' }, { status: readStatus })
+        const id = Number(String(params.id).replace(':read', ''))
+        unread.delete(id)
+        return HttpResponse.json({ ...FIRST_PAGE.find(item => item.id === id), read: true })
+      }),
+      http.get('*/api/v1/notifications/unread-count', async () => {
+        calls.unreadCount += 1
+        const unreadCount = unread.size
+        await heldCounts[calls.unreadCount]?.wait()
+        return HttpResponse.json({ unreadCount })
+      }),
+    )
+    return calls
+  }
+
+  const bell = async (name: string) =>
+    within(await screen.findByRole('navigation', { name: 'Navegación principal' })).findByRole('link', { name })
+  const openFarola = async () =>
+    userEvent.setup().click(await screen.findByRole('link', { name: /Farola apagada en Larios/ }))
+  const settle = () => act(() => new Promise(resolve => setTimeout(resolve, 50)))
+
+  it('abrir un aviso deja la campana en 2, abrir el mismo otra vez la deja en 2 y al recargar sigue en 2', async () => {
+    apiWithState()
+    const router = renderApp('/notifications', 'CITIZEN')
+    expect(await bell('Avisos, 3 sin leer')).toBeInTheDocument()
+
+    await openFarola()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/incidents/42'))
+    expect(await bell('Avisos, 2 sin leer')).toBeInTheDocument()
+
+    await act(() => router.navigate('/notifications'))
+    await openFarola()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/incidents/42'))
+    await settle()
+    expect(await bell('Avisos, 2 sin leer')).toBeInTheDocument()
+
+    cleanup()
+    renderApp('/notifications', 'CITIZEN')
+    expect(await bell('Avisos, 2 sin leer')).toBeInTheDocument()
+  })
+
+  it('si la petición del cambio de ruta responde después de la de :read, la campana sigue en 2', async () => {
+    const readGate = held()
+    const routeChange = held()
+    const calls = apiWithState({ readGate, heldCounts: { 2: routeChange } })
+    const router = renderApp('/notifications', 'CITIZEN')
+    expect(await bell('Avisos, 3 sin leer')).toBeInTheDocument()
+
+    await openFarola()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/incidents/42'))
+    await waitFor(() => expect(calls.unreadCount).toBe(2))
+    readGate.release()
+    expect(await bell('Avisos, 2 sin leer')).toBeInTheDocument()
+    routeChange.release()
+    await waitFor(() => expect(routeChange.state.delivered).toBe(true))
+    await settle()
+
+    expect(await bell('Avisos, 2 sin leer')).toBeInTheDocument()
+  })
+
+  it('si :read falla, no vuelve a pedir el número', async () => {
+    const calls = apiWithState({ readStatus: 500 })
+    const router = renderApp('/notifications', 'CITIZEN')
+    expect(await bell('Avisos, 3 sin leer')).toBeInTheDocument()
+
+    await openFarola()
+    await waitFor(() => expect(router.state.location.pathname).toBe('/incidents/42'))
+    await waitFor(() => expect(calls.readAnswered).toBe(1))
+    await settle()
+
+    expect(calls.unreadCount).toBe(2)
+    expect(await bell('Avisos, 3 sin leer')).toBeInTheDocument()
   })
 })

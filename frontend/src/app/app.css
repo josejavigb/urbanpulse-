@@ -32,6 +32,13 @@
 .up-nav__item:hover:not(:disabled) { background: var(--up-primary-tint); color: var(--up-primary-dark); }
 .up-nav__item--pending { color: var(--up-muted); cursor: default; }
 .up-nav__item--pending svg { opacity: .6; }
+/* Número de avisos sin leer sobre la campana (spec frontend/010) */
+.up-nav__count {
+  /* Junto a la campana, sin salirse de su celda aunque diga "99+" en la barra de cinco columnas */
+  position: absolute; top: 6px; left: min(calc(50% + 4px), calc(100% - 32px));
+  min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: var(--up-danger); color: var(--up-surface); font: 700 11px/20px var(--up-font); text-align: center;
+}
 
 @media (min-width: 390px) {
   .up-nav__item { font-size: 12px; }
@@ -55,5 +62,6 @@
   .up-nav__item svg { flex-shrink: 0; }
   .up-nav__item small { font-size: 11px; margin-top: 4px; }
   .up-nav__item.active::before { top: 12px; bottom: 12px; left: 0; right: auto; height: auto; width: 3px; border-radius: 0 3px 3px 0; }
+  .up-nav__count { position: static; margin-left: auto; }
   .up-skip-link { left: 240px; }
 }

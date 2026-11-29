@@ -1,0 +1,124 @@
+{
+  "notice": "EJEMPLOS SINTÉTICOS DE PREPARACIÓN. No son configuración final ni mediciones.",
+  "profiles": {
+    "capacityVus": {
+      "experiment": 2,
+      "operation": "map",
+      "gracefulStopSeconds": 5,
+      "model": "ramping-vus",
+      "startVUs": 1,
+      "pacingSeconds": 1,
+      "stages": [
+        {
+          "kind": "ramp",
+          "durationSeconds": 10,
+          "target": 2
+        },
+        {
+          "kind": "hold",
+          "durationSeconds": 20,
+          "target": 2
+        },
+        {
+          "kind": "ramp",
+          "durationSeconds": 10,
+          "target": 4
+        },
+        {
+          "kind": "hold",
+          "durationSeconds": 20,
+          "target": 4
+        }
+      ]
+    },
+    "capacityConstant": {
+      "experiment": 2,
+      "operation": "map",
+      "gracefulStopSeconds": 5,
+      "model": "constant-arrival-rate",
+      "rate": 2,
+      "durationSeconds": 60,
+      "preAllocatedVUs": 4,
+      "maxVUs": 8
+    },
+    "capacityRamping": {
+      "experiment": 2,
+      "operation": "map",
+      "gracefulStopSeconds": 5,
+      "model": "ramping-arrival-rate",
+      "startRate": 1,
+      "preAllocatedVUs": 4,
+      "maxVUs": 8,
+      "stages": [
+        {
+          "kind": "ramp",
+          "durationSeconds": 10,
+          "target": 2
+        },
+        {
+          "kind": "hold",
+          "durationSeconds": 20,
+          "target": 2
+        },
+        {
+          "kind": "ramp",
+          "durationSeconds": 10,
+          "target": 4
+        },
+        {
+          "kind": "hold",
+          "durationSeconds": 20,
+          "target": 4
+        }
+      ]
+    },
+    "spikeMixed": {
+      "experiment": 3,
+      "variant": "mixed",
+      "gracefulStopSeconds": 5,
+      "phases": {
+        "baselineSeconds": 20,
+        "rampUpSeconds": 5,
+        "spikeSeconds": 20,
+        "rampDownSeconds": 5,
+        "recoverySeconds": 40
+      },
+      "create": {
+        "baseRate": 1,
+        "spikeRate": 4,
+        "preAllocatedVUs": 4,
+        "maxVUs": 8
+      },
+      "map": {
+        "baseRate": 1,
+        "spikeRate": 8,
+        "preAllocatedVUs": 4,
+        "maxVUs": 12
+      }
+    },
+    "spikeCreateControl": {
+      "experiment": 3,
+      "variant": "create-control",
+      "gracefulStopSeconds": 5,
+      "phases": {
+        "baselineSeconds": 20,
+        "rampUpSeconds": 5,
+        "spikeSeconds": 20,
+        "rampDownSeconds": 5,
+        "recoverySeconds": 40
+      },
+      "create": {
+        "baseRate": 1,
+        "spikeRate": 4,
+        "preAllocatedVUs": 4,
+        "maxVUs": 8
+      },
+      "map": {
+        "baseRate": 1,
+        "spikeRate": 8,
+        "preAllocatedVUs": 4,
+        "maxVUs": 12
+      }
+    }
+  }
+}
