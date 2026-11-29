@@ -18,6 +18,8 @@ export const DEFAULTS = Object.freeze({
 export const MIN_SIZE = 1_000
 export const MAX_SIZE = 1_000_000
 export const TEMPLATE_PREFIX = 'urbanpulse_ref_'
+// Base de desarrollo: restore nunca la reemplaza
+export const DEV_DATABASE = 'urbanpulse'
 
 export const HELP = `Carga de datos por SQL para los experimentos de volumen y la demo (spec incidents/010).
 
@@ -40,8 +42,8 @@ Opciones de generate:
 Variables de entorno (todas opcionales):
   VOLUME_DB_SERVICE          Servicio de PostgreSQL en docker compose (por defecto ${DEFAULTS.service})
   DB_USER                    Usuario de PostgreSQL (por defecto ${DEFAULTS.dbUser})
-  DB_NAME                    Base de las mediciones que reemplaza restore (por defecto ${DEFAULTS.workDatabase},
-                             no la de desarrollo)
+  VOLUME_WORK_DB             Base de las mediciones que reemplaza restore (por defecto ${DEFAULTS.workDatabase});
+                             nunca puede ser la de desarrollo (${DEV_DATABASE}) ni una plantilla
   VOLUME_DB_JDBC             Dirección JDBC de PostgreSQL sin la base, para el backend (por defecto ${DEFAULTS.jdbcBase})
   DB_PASSWORD                Contraseña que recibe el backend al crear el esquema; sin valor, la de application.yml
   JWT_SECRET                 Secreto del backend al crear el esquema; sin valor, uno aleatorio de un solo uso
@@ -87,9 +89,12 @@ export function templateName(size) {
  * defecto: si no están, quedan sin definir.
  */
 export function readConfig(env) {
-  const workDatabase = databaseName('DB_NAME', env.DB_NAME || DEFAULTS.workDatabase)
+  const workDatabase = databaseName('VOLUME_WORK_DB', env.VOLUME_WORK_DB || DEFAULTS.workDatabase)
   if (workDatabase.startsWith(TEMPLATE_PREFIX)) {
-    throw new ArgsError(`DB_NAME no puede ser una plantilla (${TEMPLATE_PREFIX}…): "${workDatabase}"`)
+    throw new ArgsError(`VOLUME_WORK_DB no puede ser una plantilla (${TEMPLATE_PREFIX}…): "${workDatabase}"`)
+  }
+  if (workDatabase === DEV_DATABASE) {
+    throw new ArgsError(`VOLUME_WORK_DB no puede ser la base de desarrollo: "${workDatabase}"`)
   }
   return {
     service: env.VOLUME_DB_SERVICE || DEFAULTS.service,

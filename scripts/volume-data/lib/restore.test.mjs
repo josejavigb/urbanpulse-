@@ -28,19 +28,19 @@ describe('restaurar (criterio 5)', () => {
     const elapsed = await restore(1000, { config: readConfig({}), psql }, { now: clock(1_000, 3_500) })
 
     assert.equal(elapsed, 2_500)
-    const copy = psql.calls[0]
-    assert.equal(copy.database, 'postgres')
+    // Primero se comprueba la plantilla, después se copia y al final se compara la copia
+    assert.deepEqual(psql.calls.map(call => call.database), ['urbanpulse_ref_1000', 'postgres', 'urbanpulse_bench'])
+    const copy = psql.calls[1]
     assert.match(copy.sql, /^\\set work_db 'urbanpulse_bench'\n\\set template_db 'urbanpulse_ref_1000'\n/)
     // La base de la restauración anterior se borra al empezar la nueva, y justo antes de copiarla
     assert.ok(copy.sql.indexOf('drop database if exists :"work_db"') < copy.sql.indexOf('create database :"work_db" template :"template_db"'))
     assert.doesNotMatch(copy.sql, /drop database[^;]*template_db/)
-    assert.deepEqual(psql.calls.slice(1).map(call => call.database), ['urbanpulse_bench', 'urbanpulse_ref_1000'])
   })
 
-  it('usa la base de trabajo configurada en DB_NAME', async () => {
+  it('usa la base de trabajo configurada en VOLUME_WORK_DB', async () => {
     const psql = fakePsql()
-    await restore(2000, { config: readConfig({ DB_NAME: 'experimento' }), psql }, { now: clock(0, 0) })
-    assert.match(psql.calls[0].sql, /\\set work_db 'experimento'\n\\set template_db 'urbanpulse_ref_2000'/)
+    await restore(2000, { config: readConfig({ VOLUME_WORK_DB: 'experimento' }), psql }, { now: clock(0, 0) })
+    assert.match(psql.calls[1].sql, /\\set work_db 'experimento'\n\\set template_db 'urbanpulse_ref_2000'/)
   })
 
   for (const work of ['postgres', 'template0', 'template1']) {
@@ -68,10 +68,17 @@ describe('restaurar (criterio 5)', () => {
     await assert.rejects(restore(1000, { config: readConfig({}), psql }, { now: clock(0, 0) }), /está a medias/)
   })
 
+  it('regresión: con la plantilla a medias, restore para sin ejecutar la copia y la base de trabajo se queda como estaba', async () => {
+    const psql = fakePsql({ info: () => '\n' })
+    await assert.rejects(restore(1000, { config: readConfig({}), psql }, { now: clock(0, 0) }), /está a medias/)
+    assert.ok(psql.calls.length > 0)
+    assert.ok(psql.calls.every(call => !call.sql.includes('create database :"work_db" template :"template_db"')))
+  })
+
   it('comprueba que la plantilla no tiene sesiones antes de borrar la base de trabajo', async () => {
     const psql = fakePsql()
     await restore(1000, { config: readConfig({}), psql }, { now: clock(0, 0) })
-    const sql = psql.calls[0].sql
+    const sql = psql.calls[1].sql
     assert.ok(sql.indexOf('\\if :template_busy') < sql.indexOf('drop database if exists :"work_db"'))
   })
 

@@ -27,6 +27,12 @@ export async function restore(size, { config, psql, log = () => {} }, { now = Da
   if (work === template || work.startsWith(TEMPLATE_PREFIX) || SYSTEM_DATABASES.includes(work)) {
     throw new RestoreError(`restore solo reemplaza la base de trabajo, y "${work}" es una plantilla o una base del sistema`)
   }
+  // dataset_info se rellena al final de la carga: sin fila, la generación no terminó. Se comprueba antes de copiar,
+  // para que una plantilla a medias no deje la base de trabajo borrada
+  const original = await datasetInfo(psql, template)
+  if (original === '') {
+    throw new RestoreError(`${template} está a medias (dataset_info vacía): vuelve a generarla con generate --size ${size}`)
+  }
   log(`Restaurando ${work} desde ${template}…`)
   const sql = setVariablesSql({ work_db: work, template_db: template }) + await readFile(join(SQL_DIR, 'restore.sql'), 'utf8')
   const started = now()
@@ -39,11 +45,7 @@ export async function restore(size, { config, psql, log = () => {} }, { now = Da
     throw failure
   }
   const elapsedMs = now() - started
-  const [copied, original] = [await datasetInfo(psql, work), await datasetInfo(psql, template)]
-  if (original === '') {
-    // dataset_info se rellena al final de la carga: sin fila, la generación no terminó
-    throw new RestoreError(`${template} está a medias (dataset_info vacía): vuelve a generarla con generate --size ${size}`)
-  }
+  const copied = await datasetInfo(psql, work)
   if (copied !== original) {
     throw new RestoreError(`${work} no coincide con ${template} después de copiarla: ${copied} frente a ${original}`)
   }

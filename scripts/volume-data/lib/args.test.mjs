@@ -83,7 +83,7 @@ describe('configuración (criterio 11)', () => {
 
   it('lee las variables de entorno', () => {
     assert.deepEqual(readConfig({
-      VOLUME_DB_SERVICE: 'db', DB_USER: 'yo', DB_NAME: 'trabajo', VOLUME_DB_JDBC: 'jdbc:postgresql://db:5432/', DB_PASSWORD: 'p', JWT_SECRET: 's',
+      VOLUME_DB_SERVICE: 'db', DB_USER: 'yo', VOLUME_WORK_DB: 'trabajo', VOLUME_DB_JDBC: 'jdbc:postgresql://db:5432/', DB_PASSWORD: 'p', JWT_SECRET: 's',
       VOLUME_BACKEND_PORT: '19090', VOLUME_BACKEND_TIMEOUT: '60',
     }), {
       service: 'db', dbUser: 'yo', workDatabase: 'trabajo', jdbcBase: 'jdbc:postgresql://db:5432/', dbPassword: 'p', jwtSecret: 's',
@@ -96,12 +96,20 @@ describe('configuración (criterio 11)', () => {
     assert.equal(readConfig({}).workDatabase, 'urbanpulse_bench')
   })
 
-  it('DB_NAME=urbanpulse sigue funcionando si se pide a propósito', () => {
-    assert.equal(readConfig({ DB_NAME: 'urbanpulse' }).workDatabase, 'urbanpulse')
+  it('regresión: DB_NAME ya no se lee, así que con DB_NAME=urbanpulse la base de trabajo sigue siendo urbanpulse_bench', () => {
+    assert.equal(readConfig({ DB_NAME: 'urbanpulse' }).workDatabase, 'urbanpulse_bench')
+  })
+
+  it('regresión: la base de trabajo sale de VOLUME_WORK_DB', () => {
+    assert.equal(readConfig({ VOLUME_WORK_DB: 'experimento' }).workDatabase, 'experimento')
+  })
+
+  it('regresión: la base de trabajo nunca puede ser la de desarrollo (urbanpulse)', () => {
+    assert.throws(() => readConfig({ VOLUME_WORK_DB: 'urbanpulse' }), ArgsError)
   })
 
   it('la base de trabajo no puede ser una plantilla', () => {
-    assert.throws(() => readConfig({ DB_NAME: 'urbanpulse_ref_1000' }), ArgsError)
+    assert.throws(() => readConfig({ VOLUME_WORK_DB: 'urbanpulse_ref_1000' }), ArgsError)
   })
 
   it('rechaza un puerto o una espera no válidos', () => {

@@ -23,7 +23,7 @@ node scripts/volume-data/volume.mjs verify urbanpulse_ref_100000      # o en otr
 
 Termina con 0 si todo va bien, 1 si algo falla (una regla incumplida, el backend que no arranca o un error de PostgreSQL) y 2 con parámetros no válidos.
 
-**`restore` reemplaza la base de las mediciones, que por defecto es `urbanpulse_bench`, no la de desarrollo (`urbanpulse`).** Cierra las sesiones que tenga abiertas, también las del backend. Para medir, arranca el backend apuntando a esa base: `DB_URL=jdbc:postgresql://localhost:5432/urbanpulse_bench`. Otra base se elige con `DB_NAME`; `DB_NAME=urbanpulse` reemplaza la de desarrollo, solo si se pide a propósito. `restore` nunca reemplaza una plantilla ni una base del sistema.
+**`restore` reemplaza la base de las mediciones, que por defecto es `urbanpulse_bench`, no la de desarrollo (`urbanpulse`).** Cierra las sesiones que tenga abiertas, también las del backend. Para medir, arranca el backend apuntando a esa base: `DB_URL=jdbc:postgresql://localhost:5432/urbanpulse_bench`. Otra base se elige con `VOLUME_WORK_DB` (`DB_NAME` no se lee). La base de desarrollo nunca se reemplaza: `VOLUME_WORK_DB=urbanpulse` se rechaza, igual que una plantilla. `restore` tampoco reemplaza nunca una base del sistema.
 
 ### Parámetros
 
@@ -41,7 +41,7 @@ Todas son opcionales. No hay ninguna contraseña en el repositorio: `psql` se ej
 |---|---|---|
 | `VOLUME_DB_SERVICE` | `postgres` | Servicio de PostgreSQL en `docker compose` |
 | `DB_USER` | `urbanpulse` | Usuario de PostgreSQL |
-| `DB_NAME` | `urbanpulse_bench` | Base de las mediciones que reemplaza `restore` (y que comprueba `verify` sin base). No es la de desarrollo |
+| `VOLUME_WORK_DB` | `urbanpulse_bench` | Base de las mediciones que reemplaza `restore` (y que comprueba `verify` sin base). La de desarrollo (`urbanpulse`) nunca se reemplaza: se rechaza igual que una plantilla |
 | `VOLUME_DB_JDBC` | `jdbc:postgresql://localhost:5432/` | Dirección de PostgreSQL para el backend que crea el esquema |
 | `DB_PASSWORD` | (la de `application.yml`) | Contraseña que recibe ese backend |
 | `JWT_SECRET` | (una aleatoria de un solo uso) | Secreto de ese backend, que no atiende a nadie |
