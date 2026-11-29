@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- DD-005 sobre almacenamiento externo de adjuntos, permisos por reporte y recuperación de subidas interrumpidas (issue #191).
+
 - Borrador del DD-004 para revisar incidencias normalizadas, privacidad de reportes y trazabilidad (issue #190).
 
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
