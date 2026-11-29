@@ -7,7 +7,7 @@
 | Fecha / última revisión | 2026-11-21 / 2026-11-29 |
 | Iteración | Segunda iteración: servicio de auditoría con base de datos propia, panel de análisis y rol de auditor (F5) |
 | Revisores | Nacho (la auditoría actual y los roles están en `identity`) y Javi (paneles), y Fernando en la última revisión; después, validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
-| Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004, PR #212](https://github.com/josejavigb/urbanpulse-/pull/212) · [DD-006](DD-006-panel-operacion.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
+| Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-006](DD-006-panel-operacion.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
 
 ## 1. Resumen ejecutivo
 
