@@ -17,7 +17,9 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
-- Borrador del DD-005 para revisar almacenamiento externo y recuperación de adjuntos (issue #191).
+- DD-005 sobre almacenamiento externo de adjuntos, permisos por reporte y recuperación de subidas interrumpidas (issue #191).
+
+- Borrador del DD-004 para revisar incidencias normalizadas, privacidad de reportes y trazabilidad (issue #190).
 
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 - Número de avisos sin leer (spec `lifecycle/009`, issue #209): `GET /api/v1/notifications/unread-count` devuelve cuántos avisos del usuario actual no están leídos, para mostrarlo en la campana (spec `frontend/010`).
@@ -32,6 +34,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Navegación superior por perfil y temas claro y oscuro (spec `frontend/012`, issue #254). La cabecera incorpora la marca de las vistas aprobadas, un selector de tema persistente, la cuenta y la campana con su contador real. En móvil se despliegan los destinos sin perder el estado de la pantalla.
 - Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
 - Plantillas de issues: la de funcionalidad añade los apartados "Criterios de aceptación" y "Dependencias", para que todos los issues de funcionalidad se escriban igual, y la de funcionalidad y la de tarea técnica ponen un ejemplo en la primera casilla de criterios (issue #223).
 - Validación de los Design Docs: el DD-007 recupera sus preguntas para el profesor y los DD-001 y DD-007 y el reparto de los DD fijan la entrega de la versión preliminar (lunes 30 de noviembre) y la sesión de validación (martes 1 de diciembre). El `[Unreleased]` se ordena: sin líneas en blanco dentro de las listas, los Design Docs juntos en `Added` y una sola entrada para el DD-003.

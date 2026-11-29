@@ -17,6 +17,22 @@ async function enter(email: string, password: string) {
 }
 
 describe('Entrar', () => {
+  it('cambia el tema con teclado y lo conserva entre acceso y registro', async () => {
+    const user = userEvent.setup()
+    renderApp('/login')
+    const toggle = await screen.findByRole('button', { name: 'Modo oscuro' })
+    const wasDark = toggle.getAttribute('aria-pressed') === 'true'
+
+    await user.tab()
+    expect(toggle).toHaveFocus()
+    await user.keyboard(' ')
+    expect(toggle).toHaveAttribute('aria-pressed', String(!wasDark))
+    await user.click(screen.getByRole('link', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByRole('heading', { name: 'Crear cuenta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Modo oscuro' })).toHaveAttribute('aria-pressed', String(!wasDark))
+  })
+
   it.each<[Role, string, string]>([
     ['CITIZEN', '/incidents', 'Mis incidencias'],
     ['OPERATOR', '/inbox', 'Bandeja'],

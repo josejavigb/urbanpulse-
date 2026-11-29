@@ -2,11 +2,11 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | Borrador |
+| Estado | En revisión |
 | Autoría | Fernando Pinilla Molina |
-| Fecha / última revisión | 2026-11-27 |
+| Fecha / última revisión | 2026-11-29 |
 | Iteración | Segunda iteración: F2 y resiliencia Q7 |
-| Revisores | Nacho y Juanjo. José también ha revisado la propuesta |
+| Revisores | Nacho, José y Juanjo |
 | Enlaces | [Issue #191](https://github.com/josejavigb/urbanpulse-/issues/191) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
 
 ## 1. Resumen ejecutivo
@@ -38,7 +38,7 @@ Ana registra una avería con dos fotos. La incidencia y la primera foto se guard
 | RF05, F2 | Funcional | Adjuntar fotos o vídeos válidos a un reporte | Tipo y tamaño verificados en servidor; contrato del adaptador | Alta |
 | RF02 | Seguridad | Cada reportante accede solo a su evidencia | 404 para ciudadano ajeno incluso tras unir reportes | Alta |
 | R3, Q7 | Calidad: resiliencia | Proveedor cae después del alta | Incidencia y primera foto conservadas; reintento sin duplicados en CI | Alta |
-| RC-01 | Restricción | Secretos y permisos restringidos | Configuración por entorno y revisión de acceso | Alta |
+| RC-DD005-01 | Restricción local del DD-005 | Secretos y permisos restringidos | Configuración por entorno y revisión de acceso | Alta |
 
 F2, R3 y Q7 proceden del [reparto](../reparto.md). Véanse los [RF oficiales](../rf.md). Los costes son estimaciones y los objetivos de rendimiento están pendientes de medición.
 
@@ -88,7 +88,7 @@ Las tarifas de S3 se comprobaron el 29/11/2026 y las demás referencias de coste
 
 ### 7.2. Interfaces y contratos
 
-El alta de la incidencia y la subida de cada fichero son peticiones independientes. En la subida el cliente envía `Idempotency-Key` con un UUID por fichero. Conserva esa clave al repetir la segunda foto aunque la primera ya esté disponible. P2 verifica acceso al reporte y limita el tamaño antes de contactar con el almacén. Un éxito confirmado devuelve el adjunto (201). Una escritura de resultado incierto devuelve 202, un identificador de operación y una referencia de consulta autenticada. Repetir la clave devuelve el adjunto existente o el estado pendiente. Cambiar el contenido con la misma clave da 409. La descarga autorizada solo sirve objetos disponibles. Concretar el DTO, la consulta de operación y el periodo de retención en [OpenAPI](../api/openapi.json) y #199.
+El alta de la incidencia y la subida de cada fichero son peticiones independientes. En la subida el cliente envía `Idempotency-Key` con un UUID por fichero. Conserva esa clave al repetir la segunda foto aunque la primera ya esté disponible. P2 verifica acceso al reporte y limita el tamaño antes de contactar con el almacén. Un éxito confirmado devuelve el adjunto (201). Una escritura de resultado incierto devuelve 202, un identificador de operación y una referencia de consulta autenticada. Si la respuesta se pierde, el cliente puede consultar el estado con el identificador del reporte y la misma `Idempotency-Key`, sin reenviar el fichero. P2 autentica al solicitante, verifica el acceso al reporte y busca la reserva por actor, reporte y clave. Repetir la clave devuelve el adjunto existente o el estado pendiente. Cambiar el contenido con la misma clave da 409. La descarga autorizada solo sirve objetos disponibles. Concretar el DTO, la consulta de operación y el periodo de retención en [OpenAPI](../api/openapi.json) y #199.
 
 ### 7.3. Modelo y gestión de datos
 
@@ -147,6 +147,7 @@ El [ADR-0010](../architecture/adrs/0010-almacenamiento-de-adjuntos-tras-un-puert
 |---|---|---|---|---|
 | RF05 | Contrato guardar, leer y borrar; tipo falso y límite | Disco y proveedor simulado en CI | Bytes y huella coherentes | Tests de adaptador e integración |
 | F2, Q7 | Alta y dos fotos. Inyectar timeout en la segunda y hacer que el primer envío termine tarde | Testcontainers y adaptador controlable | Una incidencia, un adjunto visible por fichero verificado y una sola clave física para el reintento | Test de concurrencia y fallo parcial |
+| RF02, Q7 | Perder la respuesta 202 de la segunda foto y consultar con el reporte y la clave original | Dos cuentas y una reserva pendiente en el adaptador simulado | El autor recupera la misma operación sin reenviar los bytes. Otro ciudadano recibe 404. El alta y la primera foto se conservan | Prueba de integración en #199 |
 | F2, O1 | Subir por instancia A, descargar por B. Interrumpir el almacén en la segunda foto, restaurarlo y reintentarla desde B. Intentar descargar como otro ciudadano | Compose con dos instancias, una BD, SeaweedFS privado y dos cuentas | Primera foto íntegra, segunda recuperada una vez, SHA-256 esperado y 404 para el ciudadano ajeno | Demostración reproducible antes de AWS |
 | Q7 | Enviar 20 MiB bajo latencia y con proveedor caído | Compose con fallos controlados | Registrar duración, intentos, concurrencia y efecto en altas. Contrastar con los presupuestos de §7.4 | Trazas sin contenido privado y ajuste de la spec |
 | RF02 | Ana intenta descargar foto de Luis tras unión | Dos ciudadanos y personal autorizado | Ciudadano ajeno recibe 404 | Tests web y de integración |
@@ -169,7 +170,7 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** Nacho pidió corregir O1, comparar costes y acotar los reintentos. José propuso el almacén local en Compose, la reserva previa y la referencia de privacidad. [Discusión de la PR #213](https://github.com/josejavigb/urbanpulse-/pull/213).
-- **Resolución.** Se incorporaron las correcciones de enlaces, precios de S3 y excepción de RQ-04 el 29/11. Quedan la revisión de esta versión y el ensayo en Compose.
+- **Resolución.** El 29/11 se corrigieron los enlaces y el cálculo de costes de S3 y se justificó la excepción a RQ-04. [Nacho](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104611239), [José](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104716611) y [Juanjo](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104797034) aprobaron la revisión técnica de `3db2277`. Juanjo revisó el contrato de reintento y el acceso desde el detalle. La revisión posterior precisa cómo recuperar el estado si se pierde la respuesta 202. El ensayo con dos instancias en Compose queda pendiente.
 - **Decisiones registradas:** ninguna nueva; se propondrá ADR que sustituya ADR-0010 tras revisión.
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 
@@ -182,4 +183,4 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 - [ ] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [ ] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [ ] Riesgos y cuestiones abiertas explícitos.
-- [ ] Revisión técnica realizada; ADR enlazados cuando corresponde.
+- [x] Revisión técnica de `3db2277` realizada. ADR-0010 enlazado en §2.
