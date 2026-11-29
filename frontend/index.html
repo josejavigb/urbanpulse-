@@ -4,14 +4,18 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#EFF4F0" data-light="#EFF4F0" data-dark="#0D202A" />
     <script>
       // Aplica la preferencia antes de que se pinte el fondo de la página.
       {
         let appearance
         try { appearance = localStorage.getItem('urbanpulse.appearance') } catch { /* El navegador puede bloquear el acceso. */ }
-        document.documentElement.dataset.theme = appearance === 'light' || appearance === 'dark'
+        const theme = appearance === 'light' || appearance === 'dark'
           ? appearance
           : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+        document.documentElement.dataset.theme = theme
+        const themeColor = document.querySelector('meta[name="theme-color"]')
+        themeColor.content = themeColor.dataset[theme]
       }
     </script>
     <title>UrbanPulse</title>

@@ -30,7 +30,7 @@ El CI ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test`.
 
 La estructura común ([spec frontend/012](../docs/specs/frontend/012-navegacion-superior-y-temas/spec.md)) conserva una sola instancia de cada pantalla. La cabecera coloca la marca a la izquierda y Avisos, el selector de tema y Perfil a la derecha. Los destinos se despliegan desde el menú de la cabecera cuando el ancho es inferior a 768 px. `Escape` cierra el menú y devuelve el foco a su botón. El primer enlace de teclado permite saltar al contenido. Redimensionar conserva los datos del formulario abierto.
 
-La aplicación parte del tema del sistema. El botón «Modo oscuro» guarda la elección para las siguientes visitas y está disponible también en el acceso y el registro.
+Mientras no haya una elección explícita, la aplicación usa el tema del sistema y sigue sus cambios con la página abierta. El botón «Modo oscuro» guarda la elección para las siguientes visitas y está disponible también en el acceso y el registro. El color de interfaz del navegador (`theme-color`) acompaña al tema efectivo.
 
 - Ciudadano: Mis incidencias, Nueva, Avisos y Perfil.
 - Operador y técnico: Bandeja, Nueva, Mapa, Avisos y Perfil. Nueva está disponible para todos los roles autorizados, usando el formulario existente de P2.

@@ -4,7 +4,7 @@
 
 [Spec aprobada](spec.md) · [Issue #254](https://github.com/josejavigb/urbanpulse-/issues/254) · [Referencia de marca y temas](https://github.com/josejavigb/urbanpulse-/pull/232)
 
-Rama `feature/approved-frontend`, basada en `origin/develop` `6c6c9ca`, en `.scratch/frontend-plan/`. Ejecutar los comandos de frontend desde `frontend/` del *worktree*. Empezar con `npm ci` para instalar desde el lockfile. Los pasos 1–5 se verifican por separado antes de pasar al siguiente.
+Rama `feature/approved-frontend`, en `.scratch/frontend-plan/`. Base inicial `6c6c9ca`, actualizada con `origin/develop` `b1ace0c` durante la revisión. Ejecutar los comandos de frontend desde `frontend/` del *worktree*. Empezar con `npm ci` para instalar desde el lockfile. Los pasos 1–5 se verifican por separado antes de pasar al siguiente.
 
 ## Pasos
 
@@ -52,7 +52,7 @@ Publicar `feat(frontend): implement approved navigation and theme controls` cont
 | 1 · Cuatro perfiles | Tests de navegación y guardas, con los destinos actuales y un único enlace de cuenta |
 | 2 · Adaptación | Capturas y recorrido de navegador en los cinco anchos, zoom y formulario al redimensionar |
 | 3 · Accesibilidad | Tests de foco, teclado y desplegable, más revisión de contraste y blancos táctiles |
-| 4 · Tema | Tests de selección, almacenamiento, fallo de almacenamiento y recarga, más comprobación de movimiento reducido y primer render |
+| 4 · Tema | Tests de selección, almacenamiento, cambio del esquema del sistema, `theme-color` y retirada del listener. En navegador, recarga, movimiento reducido y primer render |
 | 5 · Avisos | Tests del proveedor, navegación, lectura, cambio de cuenta y nombre accesible del total |
 
 ## Resultados locales
@@ -61,3 +61,9 @@ Publicar `feat(frontend): implement approved navigation and theme controls` cont
 - `npm test` con paralelismo predeterminado en Windows registró `452 passed, 5 failed`. Cuatro fallos por tiempo de espera coinciden con #157. El quinto fue una prueba de cancelación en Adjuntos. `npm test -- --maxWorkers=2` terminó con `48 test files passed` y `457 tests passed`.
 - `mvnw.cmd -B verify --no-transfer-progress`, con Java 22 y Testcontainers, terminó con `Tests run: 1448, Failures: 0, Errors: 0, Skipped: 0` y `BUILD SUCCESS`. Los scripts de demo y del bloque 2 pasaron 67 pruebas.
 - Chrome con backend `dev` y PostgreSQL aislado confirmó los cuatro perfiles en 320, 360, 390, 768 y 1366 px, con ambos temas. Se comprobaron teclado, controles táctiles de 48 px, contraste de los tokens, tema inicial antes de React, usuario con nombre de 100 caracteres, retorno desde el detalle y conservación de formulario al redimensionar. La campana subió de 0 a 1 después de validar una incidencia y volvió a 0 al abrir su aviso.
+
+### Revisión del 29/11/2026
+
+- `npm run lint` y `npm run build` completados con Node 22. `npm test -- --maxWorkers=2` pasó 467 pruebas en 48 ficheros, incluidos el cambio de tema del sistema, la prioridad de la elección explícita y la retirada del listener.
+- En Chrome, el tema y `theme-color` coincidieron antes de cargar React, con tema claro, oscuro y preferencia guardada. Con la página abierta, cambiaron al variar el esquema del sistema y se mantuvieron al elegir un modo explícito y recargar.
+- El recorrido con el backend `dev` volvió a pasar para los cuatro perfiles en los cinco anchos. Se verificaron el foco del menú con teclado, el formulario al redimensionar y el contador real de avisos de 0 a 1 y de nuevo a 0.
