@@ -262,12 +262,12 @@ Puede ser un documento corto: la interfaz `AttachmentStorage` del ADR-0010 ya es
 | H1 · Borradores | El DD-001 completo, porque los demás dependen de él | Jueves 20 |
 | | Los DD-002 a DD-007 con todas sus secciones, cada uno en su PR | Sábado 22 |
 | H2 · Revisión cruzada | Cada PR revisada por sus revisores. Los desacuerdos van a la sección 11 | Domingo 23 y lunes 24 |
-| H3 · Validación | Sesión con el profesor: se presentan los siete DD. Lo que cambie se registra en la sección 12 | **Martes 24** |
+| H3 · Validación | Entrega de la versión preliminar de los siete DD en el Campus Virtual (una persona por grupo, en un .zip). El profesor la revisa antes de la sesión de laboratorio. Lo que cambie se registra en la sección 12 de cada DD | Entrega: **lunes 30 de noviembre, 23:59**. Sesión: **martes 1 de diciembre** |
 | H4 · ADR | Los ADR derivados, y la actualización de AGENTS.md, `architecture.md` y el modelo C4 | La semana siguiente |
 
 Después de H4 empieza la implementación, con spec y plan por funcionalidad como hasta ahora.
 
-## Preguntas para el profesor (martes 24)
+## Preguntas para el profesor (sesión del martes 1 de diciembre)
 
 1. ¿Le parece bien un DD por cambio (los siete que proponemos)?
 2. ¿La comunicación entre servicios por HTTP es lo que espera?
