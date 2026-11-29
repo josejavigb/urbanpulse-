@@ -7,7 +7,7 @@
 | Fecha / última revisión | 2026-11-27 |
 | Iteración | Segunda iteración: F3 y trazabilidad R2 |
 | Revisores | Javi, José y Nacho. Revisión de las correcciones pendiente |
-| Enlaces | [Issue #190](https://github.com/josejavigb/urbanpulse-/issues/190) · [Plantilla y reparto, PR #187](https://github.com/josejavigb/urbanpulse-/pull/187) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
+| Enlaces | [Issue #190](https://github.com/josejavigb/urbanpulse-/issues/190) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
 
 ## 1. Resumen ejecutivo
 
@@ -17,7 +17,7 @@ Ana y Luis informan por separado de una farola apagada y cada uno adjunta una fo
 
 - **Situación actual verificable:** cada alta crea una incidencia con un reportante ([IncidentService](../../src/main/java/com/urbanpulse/backend/incidents/IncidentService.java)). La detección asíncrona filtra incidencias anteriores abiertas, de igual categoría, a 100 m y dentro de 30 días, su puntuación se calcula por distancia, sin semántica ([search/006](../specs/search/006-deteccion-automatica-duplicados/spec.md), [código](../../src/main/java/com/urbanpulse/backend/search/DuplicateDetectionService.java)).
 - **Problema:** la revisión de la [bandeja](../../frontend/src/features/search/inbox/DuplicateCandidates.tsx) confirma o rechaza un candidato, pero [confirmar](../../src/main/java/com/urbanpulse/backend/search/DuplicateSearchService.java) solo cambia su estado y motivo. No fusiona incidencias, historial, evidencia ni avisos. No consta actor o fecha de decisión en el candidato. Un rechazo por duplicado no enlaza el candidato ([D-L18](../specs/lifecycle/deuda-tecnica.md)).
-- **Motivación:** [F3](https://github.com/josejavigb/urbanpulse-/blob/docs/iteration-2-planning/docs/reparto.md) requiere un problema operativo para varios reportes sin perder seguimiento. La [PR #179](https://github.com/josejavigb/urbanpulse-/pull/179) es antecedente de la bandeja, no una implementación de la unión.
+- **Motivación.** F3 requiere gestionar una incidencia operativa para varios reportes sin perder seguimiento. [Reparto](../reparto.md) · [Antecedente de la bandeja, PR #179](https://github.com/josejavigb/urbanpulse-/pull/179)
 
 ## 3. Objetivos, no objetivos y alcance
 
@@ -42,13 +42,13 @@ Ana y Luis informan por separado de una farola apagada y cada uno adjunta una fo
 | RC-01 | Restricción | No romper rutas y respetar fronteras de módulos | Pruebas de contrato y `ModularityTests` | Alta |
 | RQ-01 | Privacidad | Un reportante intenta leer la foto ajena | 404 para ciudadano ajeno, prueba de acceso directo | Alta |
 
-Los identificadores F3 y R2 proceden del [reparto propuesto](https://github.com/josejavigb/urbanpulse-/blob/docs/iteration-2-planning/docs/reparto.md), [RF oficiales](../rf.md). No se fija un SLO sin medición.
+Los identificadores F3 y R2 proceden del [reparto](../reparto.md). Véanse los [RF oficiales](../rf.md). Los objetivos de rendimiento están pendientes de medición.
 
 ## 5. Arquitectura actual y dependencias
 
 - **C4 Contexto/Contenedores:** [modelo vigente](../architecture/workspace.dsl), monolito modular y PostgreSQL, [ADR-0003](../architecture/adrs/0003-monolito-modular-por-dominio.md) y [ADR-0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md).
 - **Flujo actual:** alta → `IncidentCreated` → candidatos → decisión del operador. El ciclo y los avisos se gestionan por incidencia y un único reportante ([StatusChangeService](../../src/main/java/com/urbanpulse/backend/lifecycle/StatusChangeService.java), [NotificationListener](../../src/main/java/com/urbanpulse/backend/lifecycle/notification/NotificationListener.java)), «Mis incidencias» consulta las propias ([pantalla](../../frontend/src/features/incidents/list/MyIncidentsPage.tsx)).
-- **Dependencias y restricciones:** [DD-001](https://github.com/josejavigb/urbanpulse-/pull/189) está integrado en `develop` y fija el UUID, el formato de eventos y la cabecera de idempotencia. Coordinar con [#192](https://github.com/josejavigb/urbanpulse-/issues/192) permisos del personal, [#193](https://github.com/josejavigb/urbanpulse-/issues/193) filtros y cursor, [DD-005 #191](https://github.com/josejavigb/urbanpulse-/issues/191) y DD-006 para recuentos.
+- **Dependencias y restricciones.** El [DD-001](DD-001-arquitectura-segunda-iteracion.md) fija el UUID, el formato de eventos y la cabecera de idempotencia. Coordinar permisos del personal en [#192](https://github.com/josejavigb/urbanpulse-/issues/192), filtros y cursor en [#193](https://github.com/josejavigb/urbanpulse-/issues/193), adjuntos con [DD-005 #191](https://github.com/josejavigb/urbanpulse-/issues/191) y recuentos con el [DD-006](DD-006-panel-operacion.md).
 
 ## 6. Alternativas consideradas
 
@@ -99,7 +99,8 @@ El diagrama representa incidencias operativas activas y avisos de cambio de esta
 | Detalle con `GET /api/v1/incidents/{id}` y subrecursos | El ID numérico histórico identifica el reporte. P2 comprueba la propiedad antes de resolver su incidencia operativa. El detalle devuelve el UUID vigente. Historial, fotos y comentarios respetan la visibilidad de §7.3. |
 | Bandeja y mapa del personal | Una fila o punto por incidencia operativa visible, con `reportCount`. El técnico conserva el filtro de asignaciones. Buscar candidatos compara un reporte nuevo con incidencias operativas abiertas y genera como máximo un candidato por par. |
 | Unir con `POST /api/v1/operational-incidents/{id}:merge` | Acción del operador. El ID numérico local corresponde a la superviviente. El cuerpo contiene `absorbedId`, `candidateId` y `reason`. La bandeja ofrece «Unir» sobre el candidato pendiente. P4 registra la confirmación asociada a la unión. |
-| Separar con `POST /api/v1/operational-incidents/{id}:split` | Acción del operador. El cuerpo contiene `reportId` y `reason`. El grupo de origen debe conservar al menos otro reporte. Se crea una incidencia operativa con UUID nuevo. |
+| Separar con `POST /api/v1/operational-incidents/{id}:split` | Acción del operador. El cuerpo contiene `reportId` y `reason`. El grupo de origen conserva al menos otro reporte. La incidencia nueva tiene UUID propio, estado `REPORTED`, carece de técnico y empieza con una sola entrada que registra el motivo y el UUID de origen. El reportante recibe un aviso de la separación. |
+| Confirmar o solicitar reapertura desde el reporte | En el modelo normalizado, `POST /api/v1/incidents/{id}:confirm` de [#228](https://github.com/josejavigb/urbanpulse-/issues/228) y `:reopen` operan sobre la incidencia en `RESOLVED`. Cualquier ciudadano con un reporte propio vinculado puede confirmar la resolución o solicitar la reapertura a través de ese reporte. |
 
 Las dos acciones reciben `Idempotency-Key` (UUID generado por el cliente, DD-001). Devuelven 200 con los dos UUID, los recuentos resultantes y el `eventId`. La API devuelve 401 sin sesión, 403 por rol, 404 por recurso inexistente o reporte ciudadano ajeno, 409 por conflicto de estado o reutilización de clave con otro cuerpo y 422 por motivo vacío. Las rutas de acción son propuestas para la spec y [OpenAPI](../api/openapi.json). [#196](https://github.com/josejavigb/urbanpulse-/issues/196) mantiene los identificadores locales dentro del monolito.
 
@@ -110,16 +111,18 @@ P2 registra el cambio y el evento en la misma transacción. Usa el sobre de DD-0
 | Dato | Propiedad y regla |
 |---|---|
 | `incidents` y reportes (P2) | `incidents` representa incidencias operativas. Su clave local sigue siendo numérica y su columna `uuid` es única y estable. Cada reporte tiene un ID numérico propio y referencia a la incidencia operativa vigente. Las fotos y los comentarios conservan reporte y autor. |
-| `status_changes` y `assignments` (P3) | Pertenecen a la incidencia operativa. Al unir, la superviviente conserva estado, asignación e historial. Se preserva el historial de la absorbida bajo su UUID. |
-| `notifications` (P3) | Cada aviso pertenece a un destinatario y evento. La fachada interna de P2 facilita los reportantes distintos y los IDs de sus propios reportes vigentes al producirse el cambio. P3 fija esos destinatarios para el envío y sus reintentos. |
+| `status_changes` y `assignments` (P3) | Pertenecen a la incidencia operativa. Al unir, la superviviente conserva estado, asignación e historial. Se preserva el historial de la absorbida bajo su UUID. Al separar, la nueva solo registra la entrada inicial y el historial anterior se consulta desde el origen según sus permisos. |
+| `notifications` (P3) | Cada aviso pertenece a un destinatario y evento. La fachada interna de P2 facilita los reportantes distintos y los IDs de sus propios reportes vigentes al producirse el cambio. P3 fija esos destinatarios para el envío y sus reintentos. El aviso de separación se dirige a quien presentó el reporte separado, con un enlace a su propio reporte y una explicación pública del cambio. |
 | `duplicate_candidates` (P4) | Cada par identifica dos incidencias operativas por IDs locales. Se conserva el par original para auditoría. Al unir, P4 confirma el candidato que originó la acción, cierra como obsoletos otros pendientes internos y recalcula los externos sin duplicar pares. Al separar, vuelve a evaluar los pares afectados. |
 | Panel (DD-006) | `reports` e `incidents` se cuentan por separado. La fecha de referencia de la incidencia operativa es la del reporte más antiguo de su grupo. Una unión resta una incidencia desde el instante de unión. Una separación suma una desde el instante de separación. Los periodos anteriores conservan los recuentos que tenían entonces. |
 
-**Ejemplo verificable.** Ana crea el reporte 101 el lunes (UUID A) y Luis el 102 el martes (UUID B). El miércoles un operador une B en A. El mapa muestra un punto con dos reportes. La auditoría puede llegar a esa decisión desde A y B. Ana y Luis reciben el siguiente cambio de estado una vez cada uno. En el detalle ciudadano aparecen el estado, la fecha y el texto público. Ana solo puede abrir sus fotos y comentarios. Luis tampoco recibe el motivo libre del operador. El jueves el operador separa el reporte 101. Se crea C con fecha de referencia del lunes. A conserva el 102, queda con un reporte y pasa a tener el martes como fecha de referencia. El miércoles sigue contando dos reportes y una incidencia. B permanece como UUID histórico.
+**Ejemplo verificable.** Ana crea el reporte 101 el lunes (UUID A) y Luis el 102 el martes (UUID B). El miércoles un operador une B en A. El mapa muestra un punto con dos reportes. La auditoría puede llegar a esa decisión desde A y B. Ana y Luis reciben el siguiente cambio de estado una vez cada uno. Mientras estén vinculados a A, cualquiera puede confirmar la resolución o solicitar la reapertura desde su reporte si A está en `RESOLVED`. Cada uno solo puede abrir sus fotos y comentarios, y el detalle ciudadano muestra el estado, la fecha y el texto público.
+
+El jueves el operador separa el reporte 101. Se crea C en `REPORTED`, sin técnico y con una sola entrada inicial que registra el motivo y el UUID A. El historial previo sigue bajo A y se consulta con los permisos de A. Ana recibe un aviso que explica el cambio y enlaza su reporte 101. El motivo libre del operador permanece en el historial autorizado. C tiene como fecha de referencia el lunes. A conserva el 102, queda con un reporte y toma el martes como fecha de referencia. El miércoles sigue contando dos reportes y una incidencia. B permanece como UUID histórico.
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
-Solo se puede absorber una incidencia operativa abierta **antes de su primera asignación** (`REPORTED` o `VALIDATED`). La superviviente debe estar abierta y conserva su estado y su asignación, incluso si ya tiene técnico. Como propuesta para la separación, la nueva empieza en `REPORTED`, sin técnico, para que P3 valide el trabajo que procede. La separación conserva el historial previo y el motivo. Cualquier ciudadano con un reporte vinculado puede solicitar la reapertura desde `RESOLVED`. Desde `CLOSED` se rechaza la transición.
+Solo se puede absorber una incidencia operativa abierta **antes de su primera asignación** (`REPORTED` o `VALIDATED`). La superviviente debe estar abierta y conserva su estado y su asignación, incluso si ya tiene técnico. Tras una separación, la nueva empieza en `REPORTED`, sin técnico, para que P3 vuelva a validar el trabajo. El único registro inicial en `status_changes` guarda el motivo y el UUID de origen. Los cambios previos permanecen en la incidencia de origen y requieren sus permisos de consulta. Un ciudadano con un reporte propio vinculado a una incidencia `RESOLVED` puede confirmar o solicitar la reapertura por ese reporte. Desde `CLOSED` se rechazan ambas transiciones.
 
 La unión adquiere los bloqueos de las dos filas en orden creciente de ID y relee su estado mediante el mecanismo de [incidents/007](../specs/incidents/007-bloqueos/spec.md). La separación bloquea el origen y comprueba la pertenencia del reporte. Una asignación concurrente usa el mismo bloqueo. Se impide absorber una incidencia recién asignada. P2 y la fachada P4 coordinan la comprobación del candidato pendiente y su confirmación en la transacción del monolito. Un fallo revierte ambos cambios. El ajuste del resto de candidatos y la entrega a auditoría se pueden reintentar desde el registro de eventos.
 
@@ -157,6 +160,8 @@ Los ADR [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004
 | Requisito | Prueba/experimento | Entorno y datos | Métrica / umbral | Evidencia esperada |
 |---|---|---|---|---|
 | F3, RF06 | Un operador une y separa reportes de Ana y Luis, cada ciudadano consulta el suyo | PostgreSQL Testcontainers, dos usuarios y operador | 2 reportes y 1 incidencia operativa al unir, 2 incidencias operativas al separar | Tests de integración y UI |
+| F3, RF12, RF14 | Separar el reporte de Ana y repetir la entrega del evento | PostgreSQL Testcontainers e integración P2/P3 | C en `REPORTED`, sin técnico, una entrada inicial con motivo y UUID A, historial previo solo en A y un aviso para Ana con enlace permitido | Tests de integración y autorización |
+| RF06, RF12 | Confirmar o solicitar reapertura con reportantes vinculados, un tercero y estados distintos | Tests web y de integración con #228 | En casos independientes se acepta a Ana o a Luis cuando su reporte está vinculado a la incidencia `RESOLVED`. Se deniega al tercero y se rechaza la acción desde `CLOSED` | Tests web y contrato |
 | RF02, RF05 | Descarga ajena y consulta de historial antes/después de unión | Tests web 401/403/404 y dos ciudadanos | Ninguna evidencia o nota privada ajena | Tests web y contrato |
 | RF16 | Repetición y dos operadores simultáneos | PostgreSQL real en CI | Un vínculo y una auditoría por operación, conflicto seguro | Tests concurrentes |
 | RF14, R2 | Evento duplicado, avisos y UUID histórico | Listener con entrega repetida | Un aviso por destinatario y evento, UUID estable | Tests de integración |
@@ -171,7 +176,6 @@ Son verificaciones futuras, no resultados ejecutados. Tests unitarios, web, Test
 |---|---|---|---|---|
 | H-1 | Hipótesis | El UUID adicional y las rutas numéricas serán compatibles | Contrato transversal | Nacho y Fernando acuerdan DD-001/#196 |
 | R-1 | Riesgo | Historiales o asignaciones incompatibles | Unión incorrecta | José y Fernando verifican la carrera asignación/unión de §7.4 |
-| Q-1 | Pregunta | Regla de unión y reapertura acordada con José (§7.4). ¿Se ratifica REPORTED como estado inicial tras separar? | Ciclo y avisos | José y Fernando deciden con P3 |
 | Q-2 | Pregunta | ¿Qué datos del historial común ve cada ciudadano y qué acceso tiene el personal? | Privacidad | Fernando y responsables de #192 acuerdan matriz |
 | Q-3 | Pregunta | Recuentos y fechas incorporados en §7.3 a propuesta de Javi | Panel | Javi y Fernando contrastan el ejemplo con DD-006 |
 | Q-4 | Pregunta | ¿Retención, caducidad de claves y estrategia exacta de retorno? | Operación y recuperación | Fernando y equipo las definen en las specs |
@@ -179,7 +183,7 @@ Son verificaciones futuras, no resultados ejecutados. Tests unitarios, web, Test
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** Javi aprobó el modelo A+D y propuso recuentos y tratamiento de candidatos. José precisó unión, asignación, reapertura y avisos. Nacho revisó UUID, rutas, bloqueo y dependencias. [Discusión de la PR #212](https://github.com/josejavigb/urbanpulse-/pull/212).
-- **Resolución:** correcciones incorporadas el 27/11. Pendiente de confirmación por los revisores.
+- **Resolución de Q-1.** José confirmó que la incidencia separada empieza en `REPORTED` y sin técnico. El 29/11 se incorporaron al contrato y a las pruebas la entrada inicial, la consulta del historial en el origen, el aviso al reportante separado y la confirmación o reapertura por cualquier reportante vinculado (§§7.2–7.4 y 10). Pendiente de confirmación de la revisión de esta versión.
 - **Decisiones registradas:** ninguna nueva, ADR derivados por proponer tras revisión.
 - **Diferencias observadas tras implementar:** no aplica, implementación pendiente.
 
