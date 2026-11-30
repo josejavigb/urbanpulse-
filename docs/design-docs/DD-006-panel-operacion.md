@@ -215,7 +215,7 @@ Respuesta:
 | `IncidentCreated` | `incidents` (Fernando) | Añadir `categoryId` (la prioridad siempre es nula al crear) | Crear la fila con su categoría |
 | `IncidentStatusChanged` | `lifecycle` (José) | Ninguno | Estado actual y fechas de resolución y cierre |
 | `IncidentPriorityChanged` (nuevo) | `lifecycle` (José) | Publicarlo junto al `AuditableAction` que ya existe | Prioridad actual |
-| Evento de asignación (nuevo, de la #225) | `lifecycle` (José) | El que publica la #225 al asignar, con `incidentId` y `departmentId` | Departamento de la incidencia, para el alcance del técnico (7.5) |
+| Evento de asignación (nuevo, de la #225) | `lifecycle` (José) | El que publica la #225 al asignar, con `incidentId`, `departmentId` y `occurredAt` | Departamento de la incidencia, para el alcance del técnico (7.5) |
 | `IncidentContextResolved` (nuevo) | quien guarde la foto del contexto (Juanjo, DD-001 y DD-002) | `incidentId` y `districtId` cuando la foto se guarda | Distrito de la incidencia |
 | Unión y separación de reportes | `incidents` (Fernando, DD-004) | Lo que decida el DD-004 | Número de reportes por incidencia |
 
@@ -239,7 +239,7 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 | `status_at`, `priority_at`, `district_at`, `department_at` | `timestamptz`, nulos | Instante del último evento aplicado a cada dato, para ordenar cada uno por separado (7.4) |
 | `last_event_at` | `timestamptz` | Instante del último evento aplicado a la fila, solo para `dataAsOf` |
 
-- **Índices iniciales:** `(created_at)`, `(district_id, created_at)` y `(department_id, created_at)`, este último para el alcance del técnico. Los demás, solo si el experimento 4 los justifica con `EXPLAIN (ANALYZE, BUFFERS)`.
+- **Índices iniciales:** `(created_at)` y `(district_id, created_at)`. Los demás, como `(department_id, created_at)` para el alcance del técnico, solo si el experimento 4 los justifica con `EXPLAIN (ANALYZE, BUFFERS)`.
 - **Datos mínimos:** ni autor, ni texto, ni coordenadas, ni UUID. La fecha y el distrito de una incidencia se tratan como datos personales (DD-001), así que solo los lee el personal a través de los indicadores agregados.
 - **Con el DD-004:** la clave es la incidencia operativa. Al unir, la absorbida se borra de la tabla y su número de reportes se suma a la que queda; al separar, se crea la fila de la nueva y se resta en la original (Q-2).
 - **Migración de Flyway de `search`:** `V<fecha>__search_create_incident_facts.sql`.
