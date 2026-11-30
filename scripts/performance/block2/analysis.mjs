@@ -98,7 +98,8 @@ function boundary(windows,limits,policy) {
       windowStartSeconds:candidate.start,confirmedAtSeconds:w.endSeconds,incompleteData};
   }
   finishEvidence();
-  return {status:'notObserved',incompleteData:incompleteData||!evaluated};
+  incompleteData=incompleteData||!evaluated;
+  return {status:incompleteData?'notVerifiable':'notObserved',incompleteData};
 }
 function degradationLimits(baseline,policy,minSamples) {
   const mapping={maxP95Ratio:['p95Ms','maxP95Ms'],maxP99Ratio:['p99Ms','maxP99Ms'],
@@ -162,7 +163,7 @@ export function findRecovery(windows,policy) {
     ||!['p50Ms','p95Ms','p99Ms'].includes(policy.latencyMetric)) throw new TypeError('Política de recuperación inválida');
   if(!recoveryBaselineValid(policy.baseline,policy)) return {http:{status:'missingBaseline'},full:{status:'missingBaseline'}};
   const confirmed={}, sequences={http:null,full:null};let missingAsync=!windows.length, previous=null;
-  let incompleteData=!windows.length;
+  let incompleteData=!windows.length, sawEligible=false;
   for(const w of windows) {
     if(w.endSeconds>policy.observationEndSeconds) throw new TypeError('Ventana fuera de observación');
     if(previous!==null&&previous!==w.startSeconds) {
@@ -170,6 +171,10 @@ export function findRecovery(windows,policy) {
     }
     previous=w.endSeconds;
     const eligible=w.phase==='recovery'&&w.startSeconds>=policy.rampDownEndSeconds;
+    if(eligible&&!sawEligible) {
+      if(w.startSeconds!==policy.rampDownEndSeconds) incompleteData=true;
+      sawEligible=true;
+    }
     if(eligible&&['create','map'].some(op=>!enoughSamples(w.operations?.[op],policy.minSamples)
       ||[policy.latencyMetric,'errorRate','throughputRps'].some(key=>metricValue(w.operations?.[op],key)===null))) {
       incompleteData=true;
@@ -187,9 +192,9 @@ export function findRecovery(windows,policy) {
       }
     }
   }
-  if(previous!==policy.observationEndSeconds) incompleteData=true;
-  return {http:confirmed.http?{...confirmed.http,incompleteData}:{status:'notObserved',incompleteData,censoredAtSeconds:policy.observationEndSeconds},
-    full:confirmed.full??{status:missingAsync?'notVerifiable':'notObserved',censoredAtSeconds:policy.observationEndSeconds}};
+  if(previous!==policy.observationEndSeconds||!sawEligible) incompleteData=true;
+  return {http:confirmed.http?{...confirmed.http,incompleteData}:{status:incompleteData?'notVerifiable':'notObserved',incompleteData,censoredAtSeconds:policy.observationEndSeconds},
+    full:confirmed.full??{status:missingAsync||incompleteData?'notVerifiable':'notObserved',censoredAtSeconds:policy.observationEndSeconds}};
 }
 const matching=['appSha','snapshotId','hardwareId','kitVersion','writeProfileId','mapQueryId',
   'timelineId','measurementId','operation','phase','repetition'];

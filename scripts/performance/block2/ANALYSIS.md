@@ -80,6 +80,8 @@ Sin política: notConfigured. Sin baseline válido para comparación relativa: m
 
 Punto observado: K ventanas completas contiguas que incumplen en el mismo nivel. Rampas, huecos, cambio de nivel, pocos datos o ventanas que cumplen reinician la secuencia. Se devuelven nivel y fin de confirmación; notObserved no significa capacidad ilimitada. incompleteData es true si no hay mesetas evaluables o hay secuencias válidas de menos de K ventanas, además de métricas ausentes; false exige evidencia suficiente y no demuestra capacidad ilimitada.
 
+DD-007: si no se confirma un punto y la evidencia es incompleta, status=notVerifiable (no verificable); notObserved queda reservado a evidencia suficiente sin punto observado. Un punto confirmado con incompleteData advierte que no se acredita que sea el primero real. Las etiquetas oficiales del kit son create_incident/incident_map; create/map siguen siendo claves internas provisionales y no deben exportarse como nombres oficiales. La adaptación real debe mapearlas explícitamente.
+
 ## Recuperación: findRecovery
 
 Ventanas ordenadas con startSeconds/endSeconds, phase=recovery, baselineLoad=true, operations.create/map y asyncState. Solo se evalúan ventanas completas posteriores al fin de bajada. No usar la espera grace como nueva observación.
@@ -93,6 +95,8 @@ HTTP e interna se calculan por separado. asyncState=baseline solo puede normaliz
 Se informa comienzo de la secuencia y fin de ventana K de confirmación. Los tiempos principales se calculan desde fin de pico y fin de bajada **hasta confirmación**, no se retrotraen al comienzo de la ventana. Se trata de la primera secuencia observada; no garantiza ausencia de recaídas posteriores.
 
 Sin confirmación: notObserved, horizonte censoredAtSeconds y marca incompleteData si hay huecos. Sin evidencia asíncrona: full=notVerifiable. No hay recuperación cero por datos ausentes, no extrapolación.
+
+Actualización DD-007: sin confirmación y con datos HTTP incompletos, http y full devuelven notVerifiable; incluye ausencia de fase de recuperación o comienzo de observación tardío. notObserved significa que se observó el horizonte completo con evidencia suficiente sin recuperación confirmada. El horizonte censurado se conserva en ambos casos. El modelo interno no sustituye el formato real de ventanas de 10 s ni las métricas sli_outbox_pending/sli_outbox_oldest_age_seconds del kit.
 
 ## Control/mixto: compareControl
 

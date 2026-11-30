@@ -4,6 +4,8 @@ Spec: [spec.md](spec.md). Issue #184. Hito autorizado por Juanjo; sin aprobar in
 
 ## Pasos
 
+Revisión 2026-11-30 (DD-007): regresión primero roja para notVerifiable frente a notObserved, incluyendo ausencia de fase de recuperación, huecos y cobertura temporal incompleta. Se conserva el control con horizonte completo sin recuperación. Verificación: suite Node de B2 y demo, 93 pruebas sin fallos. Sin parser de salidas desconocidas ni datos reales. Siguen pendientes del kit #237 el adaptador real, ventanas oficiales, capacidad en tres repeticiones y vuelta a SLO; no se declara completada esa integración ni se saca la PR de borrador.
+
 Revisión 2026-11-28 (#185): reproducidos en rojo los casos de solo rampas y menos de K ventanas; corrección de evidencia incompleta y regresiones en verde. Rama actualizada desde develop. Se mantiene en borrador hasta kit ejecutable real; sin modificar backend/frontend ni ejecutar mediciones. Las utilidades tipo 7 no sustituyen percentiles oficiales de k6.
 
 ### 1. Contratos y plantilla

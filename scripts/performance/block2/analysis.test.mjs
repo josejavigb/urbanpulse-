@@ -55,10 +55,10 @@ test('ramps, gaps, changing levels, missing data and small samples reset capacit
  for(const middle of [cap(10,2,metric(),{stable:false}),cap(10,2,null),
   cap(10,2,metric({samples:1})),cap(10,3,metric({p95Ms:20}))]) {
   const r=findCapacityPoints([cap(0,2,metric({p95Ms:20})),middle,cap(20,2,metric({p95Ms:20}))],capPolicy);
-  assert.equal(r.degradation.status,'notObserved');
+  assert.equal(r.degradation.status,'notVerifiable');
  }
  assert.equal(findCapacityPoints([cap(0,2,metric({p95Ms:20})),cap(20,2,metric({p95Ms:20}))],capPolicy)
-  .degradation.status,'notObserved');
+  .degradation.status,'notVerifiable');
 });
 test('no policy or baseline is not a passed SLO or a degradation point',()=>{
  const r=findCapacityPoints([cap(0,2)],{...capPolicy,slo:null,degradation:null});
@@ -70,19 +70,19 @@ test('no policy or baseline is not a passed SLO or a degradation point',()=>{
 test('regression: ramps alone are insufficient evidence, not an evaluated capacity',()=>{
  const r=findCapacityPoints([cap(0,1,metric({samples:0}),{stable:false,operation:'map'})],
   {...capPolicy,operation:'map',minSamples:1});
- assert.deepEqual(r.slo,{status:'notObserved',incompleteData:true});
+ assert.deepEqual(r.slo,{status:'notVerifiable',incompleteData:true});
 });
 test('regression: fewer than K contiguous windows cannot establish a negative result',()=>{
  for(const windows of [[cap(0,1)],[cap(0,1,metric({p95Ms:40}))],
   [cap(0,1),cap(20,1)],[cap(0,1),cap(10,2)]]) {
-  assert.deepEqual(findCapacityPoints(windows,capPolicy).slo,{status:'notObserved',incompleteData:true});
+  assert.deepEqual(findCapacityPoints(windows,capPolicy).slo,{status:'notVerifiable',incompleteData:true});
  }
  assert.deepEqual(findCapacityPoints([cap(0,1),cap(10,1)],capPolicy).slo,
   {status:'notObserved',incompleteData:false});
 });
 test('capacity null metrics never count as met and equality does not breach a maximum',()=>{
  const r=findCapacityPoints([cap(0,2,metric({p95Ms:null})),cap(10,2,metric({p95Ms:30}))],capPolicy);
- assert.equal(r.slo.status,'notObserved');assert.equal(r.slo.incompleteData,true);
+ assert.equal(r.slo.status,'notVerifiable');assert.equal(r.slo.incompleteData,true);
 });
 test('recovery needs both operations and K contiguous windows and reports confirmation times',()=>{
  const r=findRecovery([recovery(20),recovery(30)],recoveryPolicy);
@@ -93,7 +93,8 @@ test('recovery needs both operations and K contiguous windows and reports confir
 test('internal recovery cannot be inferred from good HTTP with absent/elevated async metrics',()=>{
  const missing=findRecovery([recovery(20,{asyncState:null}),recovery(30,{asyncState:null})],recoveryPolicy);
  assert.equal(missing.http.status,'observed');assert.equal(missing.full.status,'notVerifiable');
- const lag=findRecovery([recovery(20,{asyncState:'elevated'}),recovery(30,{asyncState:'elevated'})],recoveryPolicy);
+ const lag=findRecovery([recovery(20,{asyncState:'elevated'}),recovery(30,{asyncState:'elevated'})],
+  {...recoveryPolicy,observationEndSeconds:40});
  assert.equal(lag.http.status,'observed');assert.equal(lag.full.status,'notObserved');
 });
 test('censor recovery, never use just one operation or bridge a gap',()=>{
@@ -104,7 +105,7 @@ test('censor recovery, never use just one operation or bridge a gap',()=>{
   [recovery(20,{operations:{create:metric(),map:null}}),recovery(30)],
  ]) {
   const r=findRecovery(windows,recoveryPolicy);
-  assert.equal(r.http.status,'notObserved');assert.equal(r.http.censoredAtSeconds,60);
+  assert.equal(r.http.status,'notVerifiable');assert.equal(r.http.censoredAtSeconds,60);
  }
  assert.equal(findRecovery([],null).http.status,'notConfigured');
 });
@@ -130,7 +131,7 @@ test('missing rates stay unknown; invalid normalized proportions cannot confirm 
  assert.equal(raw.errorRate,null);assert.equal(raw.dropRate,null);
  const r=findCapacityPoints([cap(0,2,metric({errorRate:2})),cap(10,2,metric({errorRate:2}))],
   {...capPolicy,slo:{maxErrorRate:0.1}});
- assert.equal(r.slo.status,'notObserved');assert.equal(r.slo.incompleteData,true);
+ assert.equal(r.slo.status,'notVerifiable');assert.equal(r.slo.incompleteData,true);
  assert.throws(()=>findCapacityPoints([cap(0,2,metric(),{stable:'false'})],capPolicy));
 });
 test('recovery marks absent evidence, and late complete recovery is distinct from earlier HTTP',()=>{
@@ -139,4 +140,23 @@ test('recovery marks absent evidence, and late complete recovery is distinct fro
  const r=findRecovery([recovery(20,{asyncState:'elevated'}),recovery(30,{asyncState:'elevated'}),
   recovery(40),recovery(50)],recoveryPolicy);
  assert.equal(r.http.confirmedAtSeconds,40);assert.equal(r.full.confirmedAtSeconds,60);
+});
+test('regression: absent evidence is not verifiable while complete non-recovery is not observed',()=>{
+ assert.equal(findCapacityPoints([],capPolicy).slo.status,'notVerifiable');
+ const absent=findRecovery([],recoveryPolicy);
+ assert.equal(absent.http.status,'notVerifiable');
+ const incomplete=findRecovery([recovery(20,{operations:{create:metric(),map:null}})],recoveryPolicy);
+ assert.equal(incomplete.http.status,'notVerifiable');
+ assert.equal(incomplete.full.status,'notVerifiable');
+ const noRecovery=[20,30,40,50].map(start=>recovery(start,{phase:'warmup'}));
+ assert.equal(findRecovery(noRecovery,recoveryPolicy).http.status,'notVerifiable');
+ const late=[30,40,50].map(start=>recovery(start,{
+  operations:{create:metric(),map:metric({p95Ms:30})}}));
+ assert.equal(findRecovery(late,recoveryPolicy).http.status,'notVerifiable');
+ const windows=[20,30,40,50].map(start=>recovery(start,{
+  operations:{create:metric(),map:metric({p95Ms:30})},asyncState:'elevated'}));
+ const complete=findRecovery(windows,recoveryPolicy);
+ assert.equal(complete.http.status,'notObserved');
+ assert.equal(complete.http.incompleteData,false);
+ assert.equal(complete.full.status,'notObserved');
 });

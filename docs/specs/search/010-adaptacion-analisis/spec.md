@@ -33,6 +33,7 @@ Fuera: HTTP, auth, runner, k6 instalado, exporters, métricas nuevas, dataset/re
 9. Dadas series de servidor, cuando se alinean, entonces se conservan fuente, unidades y tiempos UTC por ventana; huecos no son cero, no se mezclan series y resets de contadores invalidan la tasa de ese intervalo.
 10. Dado el informe, cuando se completa en el futuro, entonces separa datos k6/observabilidad, configuración/restauración/repetición, variabilidad, gráficas, observaciones, hipótesis alternativas y conclusión limitada por la evidencia.
 11. Dado el CI, cuando ejecuta el paso genérico de B2, entonces corre estos tests sin añadir workflow o infraestructura de carga.
+12. Si no se confirma un punto/recuperación y faltan ventanas, muestras o telemetría, devuelve notVerifiable; notObserved se reserva para evidencia suficiente sin resultado observado. No se confunde ausencia de medición con cumplimiento.
 
 ## Contrato (sin nueva API)
 
