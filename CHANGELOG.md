@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Specs de etapa 2 para el acceso del personal por asignación (#192) y los filtros de la bandeja ciudadana (#193).
+
 - DD-005 sobre almacenamiento externo de adjuntos, permisos por reporte y recuperación de subidas interrumpidas (issue #191).
 
 - Borrador del DD-004 para revisar incidencias normalizadas, privacidad de reportes y trazabilidad (issue #190).
