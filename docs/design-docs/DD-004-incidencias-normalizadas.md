@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | Borrador |
+| Estado | En revisión |
 | Autoría | Fernando Pinilla Molina |
-| Fecha / última revisión | 2026-11-27 |
+| Fecha / última revisión | 2026-11-27 / 2026-11-30 |
 | Iteración | Segunda iteración: F3 y trazabilidad R2 |
 | Revisores | Javi, José y Nacho. Revisión de las correcciones pendiente |
 | Enlaces | [Issue #190](https://github.com/josejavigb/urbanpulse-/issues/190) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
