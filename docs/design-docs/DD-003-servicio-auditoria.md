@@ -4,7 +4,7 @@
 |---|---|
 | Estado | En revisión; pendiente de la validación del profesor |
 | Autoría | José Javier (P3 · `lifecycle`) |
-| Fecha / última revisión | 2026-11-21 / 2026-11-29 |
+| Fecha / última revisión | 2026-11-21 / 2026-11-30 |
 | Iteración | Segunda iteración: servicio de auditoría con base de datos propia, panel de análisis y rol de auditor (F5) |
 | Revisores | Nacho (la auditoría actual y los roles están en `identity`) y Javi (paneles), y Fernando en la última revisión; después, validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
 | Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-006](DD-006-panel-operacion.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
@@ -101,10 +101,10 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 | RQ-1 | Calidad (fiabilidad) | No se pierde ni se duplica ningún registro, aunque el servicio esté caído o un evento llegue dos veces | Con el servicio parado se hacen N acciones; al arrancarlo hay exactamente N registros. Un evento que llega dos veces cuenta una sola vez, también en las tablas resumen. Prueba de integración y prueba parando el contenedor | Alta |
 | RQ-2 | Calidad (disponibilidad) | El servicio de auditoría está caído mientras se usa la aplicación | Las acciones de los usuarios siguen funcionando (DD-001, RQ-02) | Alta |
 | RQ-3 | Calidad (integridad) | Nadie modifica ni borra un registro | La base de datos rechaza modificaciones y borrados en el registro, como hoy, y la API no permite escribir desde fuera | Alta |
-| RQ-4 | Calidad (escalabilidad) | Toda lectura de muchos datos va paginada | Los listados del servicio van paginados y las estadísticas aceptan como mucho un año (propuesta pendiente de acordar). Revisión del contrato OpenAPI | Alta |
-| RQ-5 | Calidad (rendimiento) | El panel responde rápido aunque haya muchos registros | Propuesta pendiente de acordar en el DD-007: que el 95 % de las peticiones del panel tarde 500 ms o menos con 100.000 incidencias | Media |
+| RQ-4 | Calidad (escalabilidad) | Toda lectura de muchos datos va paginada | Los listados del servicio van paginados y las estadísticas aceptan como mucho un año. Revisión del contrato OpenAPI | Alta |
+| RQ-5 | Calidad (rendimiento) | El panel responde rápido aunque haya muchos registros | El SLO de lecturas del DD-007: p95 ≤ 500 ms, con 10.000 y 100.000 incidencias. Es una hipótesis que confirma o corrige la línea base del DD-007 | Media |
 | RQ-6 | Privacidad | Los mínimos datos personales en la base de datos de auditoría, y los que se pueden borrar, separados del registro | Del ciudadano solo se guarda el id; del personal, el id, el rol y el nombre, que son lo necesario para saber quién hizo cada cambio y se conservan durante el plazo que fije la normativa (Q-4). Los textos libres van en una tabla aparte que se puede borrar sin tocar el registro. Revisión del esquema | Alta |
-| RQ-7 | Calidad (fiabilidad) | Con el servicio en pie, la auditoría no se queda atrás | Propuesta, con el SLO del DD-007: un evento llega al servicio en menos de 1 minuto. Se mide con la antigüedad del evento pendiente más viejo, y hay alertas de eventos pendientes y fallidos | Media |
+| RQ-7 | Calidad (fiabilidad) | Con el servicio en pie, la auditoría no se queda atrás | El SLO del DD-007: un evento llega al servicio en menos de 1 minuto (`sli_outbox_oldest_age_seconds` < 60 s). Se mide con la antigüedad del evento pendiente más viejo, y hay alertas de eventos pendientes y fallidos | Media |
 | RC-1 | Restricción | Lo que fija el DD-001: envío por HTTP desde el registro de eventos, formato común de los eventos, UUID, tokens firmados con RS256 y sin Spring Security | Revisión cruzada con el DD-001 | Alta |
 | RC-2 | Restricción | La solución más sencilla que cumpla y entrega a mediados de diciembre | Ninguna tecnología nueva fuera de las del DD-001, y cada una con su ADR | Alta |
 
@@ -131,7 +131,7 @@ Hay cuatro decisiones que cuestan caro si se toman mal. Cada una con sus alterna
 
 | Alternativa | Descripción | Ventajas | Inconvenientes / riesgos | Evidencia disponible |
 |---|---|---|---|---|
-| A | El monolito envía cada evento al servicio, por HTTP y desde el registro de eventos (el canal del DD-001) | Si el servicio está caído, el evento espera y se reenvía. Ninguna acción del usuario espera al servicio | El mismo evento puede llegar más de una vez, así que el servicio tiene que descartar los repetidos | El registro de eventos ya reenvía lo pendiente al arrancar (ADR-0004) |
+| A | El monolito envía cada evento al servicio, por HTTP y desde el registro de eventos (el canal del DD-001) | Si el servicio está caído, el evento espera y se reenvía. Ninguna acción del usuario espera al servicio | El mismo evento puede llegar más de una vez, así que el servicio tiene que descartar los repetidos | El registro de eventos ya reenvía lo pendiente al arrancar (ADR-0004), y se escribe en la misma transacción que el cambio, así que no puede quedar una acción sin su evento |
 | B | El servicio lee directamente de la base de datos del monolito | No hay que enviar nada | Rompe la base de datos independiente que se pide, y ata el servicio a las tablas de otro | — |
 | C | El servicio pregunta cada poco al monolito qué ha cambiado | El monolito no necesita saber que el servicio existe | Más retraso y más carga, y hace falta una API nueva en el monolito solo para esto | — |
 
@@ -148,7 +148,9 @@ Hay cuatro decisiones que cuestan caro si se toman mal. Cada una con sus alterna
 
 **Criterios:** que el registro sea fiel (O1, O4), que el panel responda rápido con muchos datos (RQ-5), que no haya descuadres (RQ-1) y que sea sencillo (RC-2).
 
-**Elección:** A. El registro es la fuente de verdad y las tablas resumen se pueden reconstruir a partir de él en cualquier momento. Se elige frente a B porque el panel está al día y su coste no crece con el tamaño del registro. Los riesgos de A (repetidos y desorden) se resuelven en la sección 7.4. D se descarta porque no sirve como auditoría, y C queda como plan B si las tablas resumen dieran problemas.
+**Elección:** A, porque es el patrón CQRS del tema de microservicios: el servicio de auditoría es una base de datos solo para consultas, construida con eventos, y las tablas resumen son su modelo de consulta. El registro es la fuente de verdad y las tablas se pueden reconstruir a partir de él en cualquier momento. Se elige frente a B porque el panel está al día y el coste de cada actualización no crece con el tamaño del registro. Los riesgos de A (repetidos y desorden) se resuelven en la sección 7.4, y D se descarta porque no sirve como auditoría.
+
+Lo que todavía no se ha medido es cuánto más rápido es A que C. Es una hipótesis, y se comprueba al medir el RQ-5 (sección 10), con las consultas de C sobre la misma carga como referencia. Si la diferencia no compensa el código de más, se simplifica a C, y el cambio se justifica con esa medición en el ADR del servicio.
 
 Un matiz: los contadores se pueden ir sumando con cada evento, pero la mediana y el p90 no. Por eso el tiempo en cada estado no se guarda ya calculado: se guarda cada periodo por separado y los percentiles se calculan al consultar, sobre esa tabla y con el periodo acotado (sección 7.3). Es la parte analítica del panel, y se mide antes de complicarla.
 
@@ -241,7 +243,7 @@ flowchart LR
 | `GET /audit/api/v1/audit-stats/staff-activity` | Cuántas acciones hizo cada persona del personal en un periodo, paginado |
 | `GET /audit/api/v1/audit-stats/reopened-rejected` | Cuántas incidencias se reabrieron y cuántas se rechazaron por periodo. Los rechazos por duplicado se separan de los demás en cuanto el rechazo indique de qué incidencia es duplicada (deuda D-L18); hasta entonces cuentan todos como rechazos |
 
-- Las estadísticas piden un periodo de como mucho un año (propuesta pendiente de acordar). Si se pide más, responden `422`, igual que cualquier parámetro no válido (ADR-0008).
+- Las estadísticas piden un periodo de como mucho un año, que basta para comparar meses como en el escenario de uso y acota lo que recorre cada consulta. Si se pide más, responden `422`, igual que cualquier parámetro no válido (ADR-0008). El límite se revisa con la medición del RQ-5.
 - Los días se cuentan en hora de Madrid (`Europe/Madrid`), como la bandeja, el mapa y el panel de operación, para que las cifras cuadren entre paneles.
 - El servicio publica su propio contrato OpenAPI y tiene su prueba de contrato, como el monolito.
 
@@ -253,7 +255,7 @@ flowchart LR
 
 **El registro**
 
-Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma protección que tiene hoy `audit_logs`: la base de datos rechaza cualquier modificación o borrado. Cada fila guarda el identificador del evento (único), el tipo, la versión, cuándo pasó y cuándo llegó, el UUID de la incidencia (o el tipo y el id del recurso), quién lo hizo (id, rol y nombre si es personal), los estados de origen y destino si los hay, la huella del texto libre si lo había, y el evento original sin ese texto. Tiene índices para lo que se consulta: por incidencia y fecha, por fecha y por persona.
+Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma protección que tiene hoy `audit_logs`: la base de datos rechaza cualquier modificación o borrado. Cada fila guarda el identificador del evento (único), el tipo, la versión, cuándo pasó y cuándo llegó, el UUID de la incidencia (o el tipo y el id del recurso), quién lo hizo (id, rol y nombre si es personal), los estados de origen y destino si los hay, la huella del texto libre si lo había, y el evento original sin ese texto. Se proponen índices para lo que se consulta: por incidencia y fecha, por fecha y por persona. Como el de la tabla de periodos, se confirman con `EXPLAIN ANALYZE` al medir el RQ-5, y el que no aporte se quita.
 
 **Las tablas resumen**
 
@@ -327,7 +329,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 | Decisión propuesta | Beneficio | Coste / consecuencia | ¿Requiere ADR? |
 |---|---|---|---|
 | Servicio de auditoría con su propia base de datos, que recibe los eventos del monolito (6.1) | Auditoría independiente; ninguna acción del usuario espera al servicio | Un contenedor más y un traspaso desde `identity` | Sí: el servicio de auditoría y su base de datos |
-| Registro de solo añadir más tablas resumen (6.2) | Registro fiel y panel rápido y al día | Más código y controlar repetidos y desorden | Sí, dentro del mismo ADR |
+| Registro de solo añadir más tablas resumen (6.2) | Registro fiel y panel al día. Que sea más rápido que calcular al consultar se comprueba al medir el RQ-5 | Más código y controlar repetidos y desorden | Sí, dentro del mismo ADR, con la medición |
 | Nombre del personal en el evento; del ciudadano, solo el id (6.3) | Historia fiel y panel sin depender de `identity`; sin datos personales del ciudadano | Nombres del personal en una segunda base de datos | No: queda en el contrato del evento |
 | Rol de auditor, de solo lectura, con el mismo acceso a la auditoría que el administrador | Cumple el requisito sin dar más permisos de los necesarios | Un rol más en `identity` y en el token | Sí: el rol `AUDITOR` |
 | Copiar una vez la auditoría actual (6.4) | No se pierde la historia | Los registros antiguos llevan el nombre actual de la persona | No |
@@ -349,7 +351,7 @@ Se hace en la etapa 4 del reparto, después de terminar la primera versión y de
 6. **Traspaso:** se copia `audit_logs` al servicio, la pantalla de auditoría del administrador pasa a leer del servicio y se retira la tabla local con una migración nueva. *Se puede enseñar:* la historia anterior de la demo dentro del panel nuevo.
 7. **Pruebas de resiliencia** con el servicio caído (sección 10). *Se puede enseñar:* parar el servicio, seguir usando la aplicación y ver que al volver no falta ningún registro.
 
-Todos los pasos son de la etapa 4 del reparto. No se fijan fechas hasta que se confirme la de la entrega final.
+Todos los pasos son de la etapa 4 del reparto. Fecha objetivo: la entrega final, a mediados de diciembre (fecha exacta por confirmar, según el reparto); el resto de fechas se fija cuando se confirme.
 
 **Dependencias:** el paso 1 bloquea los demás. El panel (paso 5) se puede empezar antes con datos simulados.
 
@@ -370,7 +372,7 @@ Todos los pasos son de la etapa 4 del reparto. No se fijan fechas hasta que se c
 | RQ-3 | Intentar modificar o borrar un registro desde SQL | Testcontainers | La base de datos lo rechaza | Prueba de integración |
 | RQ-6 | Borrar el texto libre de un evento | Testcontainers | El registro sigue intacto, la transición y los resúmenes se siguen consultando igual que antes, el panel muestra "texto eliminado" y la huella deja comprobar que los textos que quedan no se han cambiado | Prueba de integración |
 | RQ-4 | Revisar el contrato | CI | Ningún listado sin paginar | Prueba de contrato |
-| RQ-5 | Carga sobre las rutas del panel con 10.000 y 100.000 incidencias. La base de la auditoría se llena ejecutando el traspaso (sección 7.3) sobre la carga por SQL del experimento 4: los periodos de cada estado salen de `status_changes` y la actividad, de `audit_logs`, que la carga también llena para esta medición. Así la medición prueba también el traspaso con volumen | Máquina de medición (DD-007) | El umbral que se acuerde en el DD-007 | Informe de k6, plan de ejecución de la consulta de percentiles (`EXPLAIN ANALYZE`) y tiempo del traspaso |
+| RQ-5 | Carga sobre las rutas del panel con 10.000 y 100.000 incidencias. La base de la auditoría se llena ejecutando el traspaso (sección 7.3) sobre la carga por SQL del experimento 4: los periodos de cada estado salen de `status_changes` y la actividad, de `audit_logs`, que la carga también llena para esta medición. Así la medición prueba también el traspaso con volumen | Máquina de medición (DD-007) | p95 ≤ 500 ms (SLO de lecturas del DD-007) | Informe de k6, planes de ejecución (`EXPLAIN ANALYZE`) de las consultas del panel con y sin cada índice propuesto, comparación con las consultas de C sobre el registro y tiempo del traspaso |
 | Unir y separar | Recibir `INCIDENT_MERGED` e `INCIDENT_SPLIT` de una incidencia con periodos abiertos | Testcontainers | La historia se encuentra por cualquiera de los dos UUID y el periodo cortado por la unión no entra en los percentiles | Prueba de integración |
 | Cambio de día | Guardar una acción a las 00:30 de Madrid | Testcontainers | Cuenta en ese día y no en el anterior, también con el cambio de hora | Prueba de integración |
 | Periodo máximo | Pedir estadísticas de más de un año | Pruebas web | `422` | Prueba web |
@@ -404,6 +406,7 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
   - De Fernando, después de integrarlo: separar el plazo de los textos (Q-2) del del registro (Q-4), y que la prueba de RQ-6 compruebe que la transición y los resúmenes siguen consultándose al borrar el texto.
   - Cómo se llena la base de la auditoría para medir RQ-5: con el traspaso sobre la carga por SQL, para que la prueba sea reproducible y con datos representativos.
   - Lo que la auditoría necesita de los eventos de unir y separar del DD-004 revisado (los dos UUID, el actor y el motivo, que va como texto libre) y cómo afectan al registro y a las tablas resumen.
+  - Revisión final antes de la entrega (José): los índices y la ventaja de las tablas resumen frente a calcular al consultar quedan como hipótesis que se comprueban al medir el RQ-5, y los umbrales del RQ-5 y el RQ-7 son ya los SLO del DD-007.
   - De Javi: qué enseña cada panel, las decisiones sobre duplicados, la mediana y el p90 en lugar de la media, los rechazos por duplicado aparte, los días en hora de Madrid y las gráficas sin librería.
 - **Resolución:** revisión del equipo terminada (Nacho y Javi en las PR #218 y #222, Fernando en la #250). En revisión hasta la validación del profesor en la sesión del 1 de diciembre.
 - **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben después de la validación.
