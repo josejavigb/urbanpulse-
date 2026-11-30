@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | Borrador |
+| Estado | En revisión; pendiente de la validación del profesor |
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
-| Fecha / última revisión | 2026-11-18 / 2026-11-27 (segunda ronda) |
+| Fecha / última revisión | 2026-11-18 / 2026-11-30 |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
 | Revisores | Todo el equipo; después, validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
 | Enlaces | Issue #188 · PR #189 · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
@@ -277,7 +277,7 @@ Cada servicio es un proceso aparte, en su propio contenedor, y solo se comunica 
 - Cada servicio tiene su propia base de datos lógica, su usuario y su contraseña, y su propio Flyway. Ningún servicio tiene credenciales de la base de otro.
 - En local, **un solo contenedor PostgreSQL con tres bases de datos** (`urbanpulse`, `audit`, `external_data`), creadas por un script de inicio.
 - En AWS, lo mismo en una sola instancia de base de datos, para no multiplicar el coste.
-- Si el profesor entiende "independiente" como un servidor de base de datos por servicio, en Compose basta con tres contenedores; el código no cambia, solo la URL (Q-2).
+- Si el profesor entiende "independiente" como un servidor de base de datos por servicio, en Compose basta con tres contenedores; el código no cambia, solo la URL (pregunta Q-9 del DD-002).
 
 **Titularidad de los datos**
 
@@ -327,7 +327,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
   - respuestas 5xx;
   - `408`;
   - `429`, respetando la cabecera `Retry-After` si llega, sin pasar del plazo total.
-- **Reenvío periódico:** si la llamada agota sus intentos, la publicación queda incompleta en el registro de eventos. Se vuelve a enviar con el reenvío periódico, por ejemplo cada minuto, para las que llevan más de un minuto sin completarse. Hoy solo se reenvían al arrancar.
+- **Reenvío periódico:** si la llamada agota sus intentos, la publicación queda incompleta en el registro de eventos. Se vuelve a enviar con el reenvío periódico, por ejemplo **cada 15 s**, para las que llevan **más de 30 s** sin completarse. Así, con el receptor en pie, un evento llega en menos de 60 s aunque falle el primer envío, que es el SLO propuesto en el DD-007 y el DD-003. Hoy solo se reenvían al arrancar.
 - **Errores de configuración:** un `401` o `403` por la clave de servicio no significa que el evento esté mal, sino que lo está la configuración. Se tratan como transitorios (la publicación queda incompleta) y disparan una alerta (DD-007). Así, una clave mal puesta no manda todos los eventos a la tabla de fallidos.
 - **Fallos definitivos:** cualquier otro `4xx` (por ejemplo, `400` o `422`) significa que el evento no es válido y que repetirlo no lo va a arreglar.
   - **Qué se guarda:** el listener guarda el evento en la **tabla de eventos fallidos** del monolito, dentro de su propia transacción, para revisarlo a mano.
@@ -357,7 +357,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 - **Rol `AUDITOR`:** nuevo en `identity.Role`. Con `ADMIN`, es el único que lee la auditoría; `ADMIN` no hereda los demás roles (spec `identity/005`). El detalle, en el DD-003.
 - **Secretos:** la clave privada del JWT, las claves de servicio, la clave de la API de la AEMET y las contraseñas de cada base de datos van en variables de entorno, nunca en el repositorio ni en los logs.
 - **Datos personales:**
-  - El servicio de datos externos guarda sobre todo datos públicos. Pero el UUID, la ubicación y la fecha de una incidencia se pueden vincular a la persona que la creó, así que se tratan como datos personales en el sentido del RGPD (Reglamento (UE) 2016/679). Se aplica su principio de minimización (artículo 5.1.c): se guardan lo justo y solo donde hacen falta. El DD-002 fija la retención.
+  - El servicio de datos externos guarda sobre todo datos públicos. Pero el UUID, la ubicación y la fecha de una incidencia se pueden vincular a la persona que la creó, así que se tratan como datos personales en el sentido del RGPD (Reglamento (UE) 2016/679). Se aplica su principio de minimización (artículo 5.1.c): se guardan lo justo y solo donde hacen falta. La retención la decide el DD-002, donde sigue abierta.
   - **Regla común para los logs, en todos los servicios:** no se escriben UUID de incidencias, ubicaciones, textos de los ciudadanos ni datos de personas. La correlación técnica es por `requestId` (una petición) y `eventId` (un evento). Para seguir una incidencia concreta, se buscan sus `eventId` en la auditoría, que es el sitio autorizado para relacionarlos con su UUID.
   - La auditoría guarda ids de usuario y acciones, solo para `AUDITOR` y `ADMIN`. Su retención se decide en el DD-003.
 
@@ -465,7 +465,6 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 | R-3 | Riesgo | Se copian piezas comunes en tres proyectos | Que diverjan (por ejemplo, el formato de errores) | Prueba de contrato en cada servicio y revisión cruzada |
 | R-4 | Riesgo | Más tiempo de CI con tres proyectos | PR más lentas | Ejecutar cada proyecto solo si cambian sus ficheros |
 | Q-1 | Pregunta (profesor) | ¿La comunicación por HTTP, con el *outbox* para lo que no puede perderse, es lo que espera? ¿O prefiere ver un broker? | Si quiere un broker, cambia 6.1 y la topología | Sesión con el profesor (Nacho) |
-| Q-2 | Pregunta (profesor) | ¿Una base de datos lógica por servicio en el mismo servidor PostgreSQL cuenta como "independiente"? | Si no, un contenedor de base de datos por servicio | Sesión con el profesor (Nacho) |
 | Q-3 | Pregunta (profesor) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Sesión con el profesor (Nacho) |
 | Q-4 | Pregunta (profesor) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o lo quiere también en las URL? | Si lo quiere en las URL, pasamos a 6.2 C | Sesión con el profesor (Fernando) |
 | Q-5 | Pregunta (equipo) | ¿Qué condiciones tiene la cuenta de AWS que vamos a usar (créditos, instancias gratuitas)? | Cambia cuántas instancias de base de datos podemos tener | Antes del despliegue (Nacho) |
@@ -480,6 +479,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
     - una sola regla para el UUID en los logs.
   - Juanjo aprobó tras la primera ronda de cambios. José, al cerrar el DD-003 (PR #222), pidió llevar al DD-001 el borrado de los eventos entregados y de los fallidos.
 - **Problemas resueltos en la revisión:**
+  - **Coherencia con los demás DD (30/11):** el reenvío periódico pasa a cada 15 s para lo que lleva más de 30 s pendiente, para cumplir el SLO de entrega en menos de 60 s del DD-007 y el DD-003. La pregunta sobre la base de datos independiente (antes Q-2) queda solo en el DD-002 (Q-9), para no repetirla.
   - **H-3** (¿sirve el *proxy* de `vite preview` para un solo origen?) ya no aplica: nginx en el contenedor del frontend (6.4 B).
   - **429 y fallos definitivos:** `408` y `429` son transitorios; `401` y `403` por la clave de servicio, errores de configuración con alerta; el resto de `4xx`, a la tabla de eventos fallidos de forma segura (7.4).
   - **Tiempos de espera:** 2 s y 5 s por intento, 3 intentos y 15 s de plazo total; el cliente municipal mantiene sus 3 s y 5 s (7.4).
@@ -495,8 +495,8 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 - [x] Problema y alcance delimitados.
 - [x] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
 - [x] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
-- [ ] Diagramas, datos y contratos coherentes (falta la revisión del equipo).
+- [x] Diagramas, datos y contratos coherentes.
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [ ] Revisión técnica realizada; ADR enlazados cuando corresponde.
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben después de la validación).
