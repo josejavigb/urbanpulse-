@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | Borrador |
+| Estado | En revisión; pendiente de la validación del profesor |
 | Autoría | Javi |
-| Fecha / última revisión | 2026-11-26 |
+| Fecha / última revisión | 2026-11-26 / 2026-11-30 |
 | Iteración | Segunda iteración: F1 (panel de operación), con los pendientes V1-01, V1-02, V1-03 y V1-07 |
 | Revisores | Juanjo (endpoint del mapa) y Fernando (datos de la incidencia y DD-004) |
 | Enlaces | Issue #216 · [Reparto de los DD](README.md) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [DD-004, PR #212](https://github.com/josejavigb/urbanpulse-/pull/212) · [DD-007, PR #220](https://github.com/josejavigb/urbanpulse-/pull/220) · [Endpoint del mapa, PR #181](https://github.com/josejavigb/urbanpulse-/pull/181) · Maqueta e integración #204 y #201 · ADR [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0012](../architecture/adrs/0012-frontend-web-react-typescript-con-leaflet.md), [0014](../architecture/adrs/0014-permitir-que-search-consulte-las-asignaciones-de-lifecycle.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) |
@@ -17,7 +17,7 @@ El personal no tiene una vista de conjunto: la bandeja lista incidencias una a u
 
 Proponemos un **panel de operación** en el frontend con tres piezas que comparten los mismos filtros: los **indicadores**, el **mapa** y la **bandeja**. El mapa usa el endpoint acotado de la PR #181, sin librerías nuevas. Los indicadores salen de una **tabla de resumen propia de `search`**, alimentada por los eventos que ya publican los módulos (ADR-0004), en vez de cruzar tablas de otros módulos.
 
-La razón principal: los indicadores necesitan datos de tres módulos (estado y categoría de `incidents`, tiempos de `lifecycle` y distrito del contexto), y la tabla de resumen es la única opción que lo resuelve **sin romper las fronteras de ADR-0003** y con consultas baratas. El principal riesgo es que los indicadores van unos segundos por detrás de los datos y que hay que ampliar tres eventos de otros módulos.
+La razón principal: los indicadores necesitan datos de tres módulos (estado y categoría de `incidents`, tiempos de `lifecycle` y distrito del contexto), y la tabla de resumen es la única opción que lo resuelve **sin romper las fronteras de ADR-0003** y con consultas baratas. El principal riesgo es que los indicadores van unos segundos por detrás de los datos y que hay que ampliar cuatro eventos de otros módulos.
 
 ## 2. Contexto y problema
 
@@ -110,7 +110,7 @@ Hay tres decisiones: cómo se calculan los indicadores, cómo se pinta el mapa y
 |---|---|---|---|---|
 | A | **Consulta directa a través de las fachadas:** `incidents` agrupa por estado, categoría y prioridad; `lifecycle` calcula los tiempos; `urbancontext` da el distrito | Sin datos duplicados; siempre al día | El distrito y el tiempo de resolución necesitan juntar datos de dos módulos por incidencia. ADR-0015 prohíbe pedir a `urbancontext` todos los ID de un distrito. Para 100.000 incidencias habría que pasar listas de ID enormes entre módulos | ADR-0015; el filtro por distrito de la bandeja ya da páginas parciales por esta razón (spec `search/007`) |
 | B | **Vista materializada** en PostgreSQL que junta `incidents`, `status_changes` y `urban_contexts`, refrescada cada minuto | Consultas rápidas; poco código | Una migración de `search` que lee tablas de tres módulos: rompe ADR-0003 y se rompe si otro cambia su esquema. Con el DD-001, el contexto sale del monolito. El refresco completo crece con los datos | Ninguna medición |
-| C | **Tabla de resumen propia de `search`** (`incident_facts`), una fila por incidencia, alimentada por los eventos de dominio (ADR-0004) | Respeta las fronteras: `search` solo lee lo suyo. Los indicadores son un `GROUP BY` sobre una tabla con índices pensados para ellos. Sirve igual con el DD-001 y el DD-004 | Datos duplicados a propósito y con unos segundos de retraso. Hay que ampliar tres eventos de otros módulos y rellenar la tabla con las incidencias que ya existen | El registro de eventos y los consumidores idempotentes ya funcionan (auditoría, notificaciones, duplicados) |
+| C | **Tabla de resumen propia de `search`** (`incident_facts`), una fila por incidencia, alimentada por los eventos de dominio (ADR-0004) | Respeta las fronteras: `search` solo lee lo suyo. Los indicadores son un `GROUP BY` sobre una tabla con índices pensados para ellos. Sirve igual con el DD-001 y el DD-004 | Datos duplicados a propósito y con unos segundos de retraso. Hay que ampliar cuatro eventos de otros módulos y rellenar la tabla con las incidencias que ya existen | El registro de eventos y los consumidores idempotentes ya funcionan (auditoría, notificaciones, duplicados) |
 
 **Criterios de comparación:** respetar las fronteras (RC-02), la latencia con volumen (RQ-02), la frescura (RQ-03), el coste de construirlo y que encaje con el DD-001 y el DD-004.
 
@@ -182,6 +182,7 @@ flowchart LR
 | `createdFrom`, `createdTo` | Obligatorios. Fechas `YYYY-MM-DD` inclusivas en `Europe/Madrid`, como la bandeja. Como máximo 366 días |
 | `statuses`, `categoryId`, `priority` | Opcionales, con el mismo significado que en la bandeja |
 | `districtId` | Opcional. El `externalId` del distrito, como en la bandeja |
+| `departmentId` | Opcional. Para `OPERATOR` y `ADMIN`, filtra por el departamento asignado. Para `TECHNICIAN`, tiene que ser uno de los suyos (si no, 403) y reduce su ámbito a ese departamento; sin él, cuentan todos los suyos. Nunca amplía el ámbito (7.5) |
 | `series` | Opcional, `WEEK`: añade la evolución semanal (RF17). Como máximo 53 puntos |
 
 Respuesta:
@@ -260,10 +261,18 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 - Los tres endpoints exigen `OPERATOR`, `TECHNICIAN` o `ADMIN` con `requireAnyRole`, como la bandeja (sin Spring Security, ADR-0001).
 - El mapa y los indicadores no exponen datos de los ciudadanos: ni autor, ni descripción, ni fotos.
 - **Qué indicadores ve cada miembro del personal (Q-3, decidido por el equipo):**
-  - el `TECHNICIAN` solo ve los de las incidencias asignadas a sus departamentos. El servidor aplica ese filtro siempre, a partir de la relación entre técnicos y departamentos de la #225, sin que lo pida el cliente;
-  - un técnico sin departamento recibe los indicadores a cero, y si pide un `departmentId` que no es suyo, 403 `FORBIDDEN`, como al aceptar en la #225;
-  - el `OPERATOR` y el `ADMIN` ven todos;
-  - es el mínimo de permisos que se acordó en la PR #181, y solo afecta a los indicadores.
+  - `OPERATOR` y `ADMIN` ven todos. Cómo se combinan los roles de una misma persona queda alineado con lo que decida la #265.
+  - El `TECHNICIAN` solo ve los de las incidencias asignadas **ahora** a alguno de sus departamentos. El servidor aplica ese ámbito siempre y ningún parámetro lo amplía.
+- **El permiso no sale de la tabla de resumen.** El `department_id` de `incident_facts` llega por evento y puede ir atrasado: tras una reasignación de A a B, la tabla podría seguir contando la incidencia para A. Por eso, para el técnico, `search` toma el ámbito de las fuentes vigentes en cada petición:
+  - sus departamentos, de `identity` (la relación entre técnicos y departamentos de la #225);
+  - las incidencias asignadas ahora a cada uno, con `lifecycle.AssignmentService.incidentIdsAssignedTo`, que ADR-0014 ya permite a `search` (sin ciclos ni repositorios ajenos);
+  - y agrega solo esas filas de `incident_facts`. La tabla aporta los datos de cada incidencia, nunca el permiso. Su `department_id` solo se usa para el filtro `departmentId` del operador y del administrador.
+- **Casos del técnico:**
+  - sin departamento: indicadores a cero (200);
+  - con varios: la unión de todos;
+  - `departmentId` que no es suyo: 403 `FORBIDDEN`, como al aceptar en la #225;
+  - si no se pueden resolver sus departamentos o sus asignaciones: la petición falla (500 `INTERNAL_ERROR`) y no se devuelve ningún agregado, ni parcial ni sin filtrar.
+- Coordinado con la restricción solicitada en la PR #181. La matriz de permisos del mapa sigue abierta en la #265 y este DD no la cambia.
 
 ### 7.6. Operación y despliegue
 
@@ -275,7 +284,7 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 
 | Decisión propuesta | Beneficio | Coste / consecuencia | ¿Requiere ADR? |
 |---|---|---|---|
-| Tabla de resumen de `search` alimentada por eventos | Indicadores rápidos sin romper las fronteras | Datos duplicados con unos segundos de retraso; ampliar tres eventos | Sí: patrón de modelo de lectura en `search`, los eventos nuevos y la ampliación de lo que `search` puede usar de `lifecycle` y del contexto (revisa ADR-0003, ADR-0004, ADR-0014 y ADR-0015) |
+| Tabla de resumen de `search` alimentada por eventos | Indicadores rápidos sin romper las fronteras | Datos duplicados con unos segundos de retraso; ampliar cuatro eventos | Sí: patrón de modelo de lectura en `search`, los eventos nuevos y la ampliación de lo que `search` puede usar de `lifecycle` y del contexto (revisa ADR-0003, ADR-0004, ADR-0014 y ADR-0015) |
 | Mapa con los puntos acotados de la PR #181, en lienzo | Sin trabajo extra en el backend ni dependencias | Puntos solapados; aviso de truncado | No: ya lo cubre ADR-0016 |
 | Gráficas con componentes propios | Sin dependencias | Solo gráficas sencillas | No |
 | Indicadores sin cursor, con grupos acotados | Una sola petición | Excepción a la paginación, justificada por el tamaño fijo | Depende de la Q-3 del DD-001 |
@@ -302,6 +311,7 @@ Ordenado por las etapas de `docs/reparto.md`:
 |---|---|---|---|---|
 | RF08, RQ-04, RQ-06 | Tests de la pantalla: consulta en `moveend`, zoom mínimo, `truncated`, ficha y fallo del mapa con la lista disponible | Vitest + Testing Library + MSW, 360 px | Todos los criterios de la spec | Tests en el CI |
 | RF15, RF17 | Integración del endpoint con incidencias en varios estados, distritos y fechas | Testcontainers (`postgres:16`) | Los recuentos y la mediana cuadran con los datos de prueba | Tests en el CI |
+| RQ-07 | Integración del endpoint con dos técnicos de departamentos distintos, uno sin departamento, un `departmentId` ajeno y una reasignación de A a B con el evento del proyector retrasado y repetido. Se comprueban totales, todos los grupos y la serie | Testcontainers, con `identity` y `lifecycle` a través de sus fachadas | Ninguna incidencia fuera del ámbito vigente cambia ningún agregado visible; 403 con el filtro ajeno; ceros sin departamento | Tests en el CI |
 | RQ-03 | Evento repetido, desordenado y retrasado; relleno inicial | Testcontainers | La fila final es la misma en todos los casos | Tests en el CI |
 | RQ-01 | Experimento 3: pico de altas mientras muchos usuarios consultan el mapa | Máquina de medición, base precargada, tres repeticiones | p95 ≤ 800 ms del mapa (propuesta) | Informe de k6 |
 | RQ-02 | Experimento 4: indicadores con 10.000 y 100.000 incidencias, antes y después de índices | Base precargada por SQL | p95 ≤ 500 ms (propuesta) y planes de ejecución | Informe y `EXPLAIN` |
@@ -321,23 +331,25 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 | Q-1 | Pregunta (profesor) | ¿Le valen indicadores con unos segundos de retraso y la fecha de los datos a la vista? | Elección de 6.1 | Sesión con el profesor (Javi) |
 | Q-2 | Pregunta (equipo) | Con el DD-004, ¿los indicadores cuentan incidencias operativas, reportes o los dos? ¿Cómo se cuentan las separaciones? | Contrato de `totals` | Con Fernando (Q-3 del DD-004) |
 | Q-3 | Pregunta (equipo) | ¿El técnico ve los indicadores de todo o solo de su departamento? | Filtro implícito por rol | **Resuelta (2026-11-30):** solo los de su departamento (7.5), en línea con la #225 y el mínimo de permisos de la PR #181 |
+| R-4 | Riesgo | `incidentIdsAssignedTo` devuelve todos los ID de un departamento (deuda D-L8) | Con muchos casos asignados, la consulta del técnico se encarece | Medirlo en el experimento 4; si hace falta, paginarlo con José en `lifecycle` (Javi y José) |
 | Q-4 | Pregunta (equipo) | ¿Se añade `districtId` al mapa cuando exista la tabla de resumen? | Cambio compatible del contrato de la PR #181 | Con Juanjo |
 
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Nacho (2026-11-27): ampliación de ADR-0014 y ADR-0015 (RC-02 y 8), sin UUID en `incident_facts`, nombres de los filtros en la URL, clave tras el DD-004 y `limit=500`. Pendientes Juanjo y Fernando.
 - **Decisión del equipo (2026-11-30):** Q-3 resuelta. El técnico solo ve los indicadores de su departamento (7.5, RQ-07).
-- **Resolución:** pendiente; estado Borrador.
+- **Revisión del 2026-11-30:** José aprobó tras ajustar el índice y el evento de asignación. Juanjo pidió separar el permiso de la frescura de la tabla, el contrato de `departmentId` y la prueba de RQ-07 (7.2, 7.5 y 10). Nacho, los mismos puntos más el número de eventos (8), la fecha y el estado.
+- **Resolución:** pendiente de la validación del profesor.
 - **Decisiones registradas:** ninguna todavía. ADR previstos: modelo de lectura de `search` con los eventos nuevos; aceptar ADR-0016 (PR #181).
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 
 ## Checklist de aprobación
 
-- [ ] Problema y alcance delimitados.
-- [ ] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
-- [ ] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
-- [ ] Diagramas, datos y contratos coherentes.
-- [ ] Fallos, seguridad, operación y costes considerados en proporción al cambio.
-- [ ] Criterios de aceptación verificables y plan de pruebas reproducible.
-- [ ] Riesgos y cuestiones abiertas explícitos.
-- [ ] Revisión técnica realizada; ADR enlazados cuando corresponde.
+- [x] Problema y alcance delimitados.
+- [x] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
+- [x] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
+- [x] Diagramas, datos y contratos coherentes.
+- [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
+- [x] Criterios de aceptación verificables y plan de pruebas reproducible.
+- [x] Riesgos y cuestiones abiertas explícitos.
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben después de la validación).
