@@ -24,7 +24,7 @@ P2 protege detalle, lectura y aportación de comentarios y adjuntos, y descarga.
 2. Dado un reporte fuera del ámbito, cuando el técnico intenta listar, descargar o aportar evidencias y comentarios, entonces no obtiene contenido ni se crean registros o ficheros. La descarga responde igual que para un adjunto inexistente.
 3. Dado un cambio de asignación ya confirmado, cuando ambos técnicos repiten las consultas con sus sesiones vigentes, entonces la decisión usa la nueva asignación. Cubrir pertenencia a varios departamentos, ninguno e incidencia sin asignación.
 4. Dados un ciudadano propietario, otro ciudadano, un operador y un administrador, cuando leen o aportan, entonces se conserva la matriz de incidents/008, incluidos los 404 de privacidad y el 403 del administrador al aportar a una incidencia ajena.
-5. Dados más puntos ajenos que el límite y un punto permitido, cuando P4 consume el ámbito en #181, entonces obtiene el permitido y calcula `truncated` solo con filas visibles. Probar además el caso con más filas visibles que el límite. P2 prueba el contrato productor, Juanjo la petición HTTP al mapa.
+5. Dada una consulta del mapa de #181, cuando P2 la ejecuta con el ámbito vigente, entonces devuelve hasta `limit` filas visibles que cumplen el área y los filtros. `truncated` solo es `true` cuando queda al menos una fila visible adicional. El plan detalla los casos del contrato de P2 y de la petición HTTP de P4.
 
 ## Contrato (ADR-0008)
 
@@ -34,7 +34,14 @@ P2 protege detalle, lectura y aportación de comentarios y adjuntos, y descarga.
 | GET y POST /api/v1/incidents/{id}/comments o /attachments | 404 INCIDENT_NOT_FOUND |
 | GET /api/v1/attachments/{attachmentId}/content | 404 ATTACHMENT_NOT_FOUND |
 
-Se conservan autenticación, DTO y permisos de escritura específicos de cada operación. Documentar con P4 cómo se expresa el ámbito en una consulta sin cargar previamente todas las incidencias. El identificador del actor procede de la sesión.
+Se conservan autenticación, DTO y permisos de escritura específicos de cada operación.
+
+### Consulta pública para el mapa
+
+- El servidor obtiene la identidad y los roles de la sesión autenticada. La consulta recibe el área (`bbox`), los filtros del mapa y el límite. Solo la autorización del servidor determina el ámbito del actor.
+- La consulta acotada de P2 combina ámbito, `bbox` y filtros en la base de datos antes del orden y de `limit + 1`. P4 consume exclusivamente la fachada pública y el resultado acotado. `truncated` se calcula con las filas visibles de esa consulta.
+- Para el permiso por ámbito técnico, la consulta solo puede devolver filas cuya visibilidad esté acreditada. La falta de pertenencias o asignaciones, o la imposibilidad de resolver el ámbito, jamás concede una consulta global. La respuesta concreta ante un fallo de resolución y la combinación de permisos de varios roles quedan por acordar.
+- `IncidentService.findForMap(IncidentMapCriteria)` es el punto de extensión actual de #181. Queda por acordar si se mantiene esa firma o se expone una equivalente. La solución debe respetar ADR-0003.
 
 ## Eventos (ADR-0004)
 
@@ -52,7 +59,7 @@ Nacho aporta la pertenencia en [#235](https://github.com/josejavigb/urbanpulse-/
 
 - [CONFIRMADO] La revisión de #181 requiere aplicar el ámbito antes de `limit + 1`. Un filtro del navegador no protege la petición directa.
 - [PENDIENTE] Concretar si la pertenencia al departamento basta en todos los estados o si, al comenzar una intervención, también se exige la asignación personal. Acordar el tratamiento de un caso sin asignación y de roles combinados conforme a las reglas vigentes.
-- [PENDIENTE] Identificar las fachadas públicas y la dirección de dependencias que usarán detalle y consultas.
+- [PENDIENTE] Acordar las fachadas públicas, la dirección de dependencias y qué entregas de #235 y #225 garantizan las pertenencias y la asignación vigentes. Concretar cuándo se reflejan una baja de departamento y una reasignación confirmada, incluso en sesiones abiertas.
 
 ## Preguntas abiertas
 

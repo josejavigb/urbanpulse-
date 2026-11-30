@@ -9,7 +9,7 @@ Preparación de #192. El primer paso resuelve dependencias. Los pasos de código
 ### 1. Acordar la matriz y los contratos (30–45 min)
 
 - Ficheros: Esta spec, los contratos públicos de identity y lifecycle y las specs de #235 y #225.
-- Prueba y resultado esperado: Contrastar cada fila de la matriz (rol, pertenencia, asignación y acción) con P1/P3. Identificar consultas y consumidores de P4, y el momento en que surte efecto una reasignación.
+- Prueba y resultado esperado: Contrastar cada fila de la matriz (rol, pertenencia, asignación y acción) con P1/P3. Identificar la entrega de #235 que expone las pertenencias y confirmar si #225 cubre el ámbito de la asignación activa o hace falta otra entrega de P3. Acordar cuándo surten efecto los cambios, cómo responder si el ámbito no se puede resolver y cómo combinar los permisos de varios roles.
 - Verificar: Revisar #235, #225 y #181 en GitHub y contrastar las dependencias con ADR-0003. Registrar el acuerdo y presentar spec y plan para aprobación.
 - [ ] Hecho
 
@@ -29,8 +29,14 @@ Preparación de #192. El primer paso resuelve dependencias. Los pasos de código
 
 ### 4. Verificar el contrato consumidor y la modularidad (30–60 min)
 
-- Ficheros: Fachada pública acordada en incidents y sus pruebas. Coordinar la consulta geográfica con #181.
-- Prueba y resultado esperado: CA5. Con datos mixtos, el ámbito se aplica antes del límite. P2 entrega evidencia del contrato y P4 verifica el endpoint en su propia rama.
+- Ficheros: Fachada pública acordada en incidents y sus pruebas. Confirmar con Juanjo si la ampliación se integra en `IncidentService.findForMap(IncidentMapCriteria)` o en un contrato público equivalente.
+- Prueba y resultado esperado: CA5. P2 prueba la consulta de su fachada con `bbox`, filtros y ámbito aplicados antes de ordenar y limitar. Juanjo verifica la petición HTTP al mapa en la rama de #181. Casos separados:
+  1. Más puntos ajenos que `limit` preceden en el orden al único punto visible que cumple el área y los filtros. Incluir un punto del mismo ámbito fuera del área y otro que no cumple los filtros. Devuelve solo la coincidencia con `truncated=false`.
+  2. Más de `limit` puntos visibles cumplen los filtros. Devuelve los primeros `limit` y `truncated=true`.
+  3. Todos los puntos que cumplen los filtros son ajenos. Devuelve una lista vacía y `truncated=false`.
+  4. Dos técnicos de ámbitos distintos consultan la misma `bbox` y filtros. Cada uno recibe solo los puntos de su ámbito.
+  5. Tras confirmar una reasignación entre ámbitos, ambos técnicos repiten la consulta con sus sesiones vigentes. El anterior pierde el punto y el nuevo lo recibe según la matriz acordada.
+  6. Operador y administrador conservan la lectura del mapa prevista en la matriz acordada.
 - Verificar: `./mvnw "-Dtest=ModularityTests,IncidentApiIntegrationTest" test` y la prueba nueva del contrato.
 - [ ] Hecho
 
