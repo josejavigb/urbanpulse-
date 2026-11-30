@@ -11,7 +11,7 @@ startApiServer()
 
 const heading = (name: string) => screen.findByRole('heading', { level: 1, name })
 const tabs = () => within(screen.getByRole('navigation', { name: 'Navegación principal' }))
-  .getAllByRole('link').map(link => link.textContent)
+  .getAllByRole('link').map(link => link.getAttribute('href'))
 
 describe('navegación según el rol', () => {
   it('sin sesión, una ruta protegida lleva a /login recordando a dónde iba', async () => {
@@ -27,7 +27,7 @@ describe('navegación según el rol', () => {
 
     expect(await heading('Mis incidencias')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/incidents')
-    expect(tabs()).toEqual(['Mis incidencias', 'Nueva', 'Avisos', 'Perfil'])
+    expect(tabs()).toEqual(['/incidents', '/incidents/new', '/notifications', '/profile'])
   })
 
   it.each<Role>(['OPERATOR', 'TECHNICIAN'])('%s ve Bandeja, Nueva, Avisos y Perfil y el mapa pendiente', async role => {
@@ -35,7 +35,7 @@ describe('navegación según el rol', () => {
 
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
-    expect(tabs()).toEqual(['Bandeja', 'Nueva', 'Avisos', 'Perfil'])
+    expect(tabs()).toEqual(['/inbox', '/incidents/new', '/notifications', '/profile'])
     expect(screen.getByRole('button', { name: 'Mapa: en preparación' })).toBeDisabled()
     expect(screen.queryByRole('link', { name: /Mapa/ })).not.toBeInTheDocument()
   })
@@ -45,7 +45,7 @@ describe('navegación según el rol', () => {
 
     expect(await heading('Administración')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin')
-    expect(tabs()).toEqual(['Administración', 'Bandeja', 'Avisos', 'Perfil'])
+    expect(tabs()).toEqual(['/admin', '/inbox', '/notifications', '/profile'])
     expect(screen.getByRole('button', { name: 'Mapa: en preparación' })).toBeDisabled()
   })
 
@@ -54,7 +54,7 @@ describe('navegación según el rol', () => {
 
     expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
-    expect(tabs()).not.toContain('Administración')
+    expect(tabs()).not.toContain('/admin')
   })
 
   it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s llega a Nueva desde la navegación y solo marca esa sección', async role => {
@@ -68,6 +68,43 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe('/incidents/new')
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
     expect(link).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('abre el menú por teclado y Escape devuelve el foco al botón', async () => {
+    const user = userEvent.setup()
+    renderAt('/', 'CITIZEN')
+    await heading('Mis incidencias')
+    const menu = await screen.findByRole('button', { name: 'Menú de navegación' })
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Saltar al contenido' })).toHaveFocus()
+    await user.tab()
+    expect(menu).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+
+    await user.tab()
+    expect(screen.getByRole('link', { name: 'Mis incidencias' })).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    expect(menu).toHaveFocus()
+  })
+
+  it('cierra el menú al ir a otro destino aunque se vuelva atrás', async () => {
+    const user = userEvent.setup()
+    const router = renderAt('/', 'CITIZEN')
+    await heading('Mis incidencias')
+    const menu = await screen.findByRole('button', { name: 'Menú de navegación' })
+    await user.click(menu)
+    expect(menu).toHaveAttribute('aria-expanded', 'true')
+    await user.click(screen.getByRole('link', { name: 'Nueva' }))
+
+    expect(await heading('Nueva incidencia')).toBeInTheDocument()
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
+    await act(() => router.navigate(-1))
+    expect(await heading('Mis incidencias')).toBeInTheDocument()
+    expect(menu).toHaveAttribute('aria-expanded', 'false')
   })
 
   it('el detalle no atribuye una sección de origen que no conoce', async () => {
@@ -133,7 +170,7 @@ describe('número de avisos sin leer en la campana (spec frontend/010)', () => {
     await heading(homeOf[role])
 
     const link = await nav().findByRole('link', { name: 'Avisos, 3 sin leer' })
-    expect(link).toHaveTextContent(/^Avisos3$/)
+    expect(link).toHaveTextContent(/^3$/)
     expect(within(link).getByText('3')).toHaveAttribute('aria-hidden', 'true')
   })
 
@@ -147,7 +184,7 @@ describe('número de avisos sin leer en la campana (spec frontend/010)', () => {
     await heading('Mis incidencias')
     await waitFor(() => expect(served).toBe(true))
 
-    expect(nav().getByRole('link', { name: 'Avisos' })).toHaveTextContent(/^Avisos$/)
+    expect(nav().getByRole('link', { name: 'Avisos' })).toHaveTextContent(/^$/)
   })
 
   it('con más de 99 sin leer ve "99+" y el enlace dice el número real (criterio 3)', async () => {
@@ -156,7 +193,7 @@ describe('número de avisos sin leer en la campana (spec frontend/010)', () => {
     await heading('Mis incidencias')
 
     const link = await nav().findByRole('link', { name: 'Avisos, 134 sin leer' })
-    expect(link).toHaveTextContent(/^Avisos99\+$/)
+    expect(link).toHaveTextContent(/^99\+$/)
   })
 
   it('con el teclado, "Avisos" recibe el foco y su nombre incluye el número (criterio 8)', async () => {

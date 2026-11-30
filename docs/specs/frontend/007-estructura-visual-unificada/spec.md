@@ -10,6 +10,8 @@ fecha: 2026-11-05
 
 Issue: [#158](https://github.com/josejavigb/urbanpulse-/issues/158).
 
+La [spec frontend/012](../012-navegacion-superior-y-temas/spec.md) actualiza la posición de la navegación, la cabecera y los temas. Aquí se conserva el alcance de la primera unificación.
+
 Aprobación de la spec y del plan: confirmada por el usuario en esta conversación el 2026-11-05. Implementación verificada en `feature/frontend-unified-shell`, pendiente de revisión del equipo e integración en develop.
 
 ## Objetivo

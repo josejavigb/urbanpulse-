@@ -4,12 +4,12 @@ import { UnreadCountProvider } from '../features/lifecycle/notifications/UnreadC
 import type { Role } from '../lib/labels'
 import { useSession } from '../session/context'
 import { canAccess, homeOf } from './access'
-import { BottomNav } from './BottomNav'
+import { TopNav } from './TopNav'
 import './app.css'
 
 /**
  * Rutas con sesión: sin ella, a /login recordando a dónde iba (salvo después de "Salir"). Con ella, la pantalla y la
- * barra inferior, con el número de avisos sin leer (spec frontend/010).
+ * cabecera, con el número de avisos sin leer (spec frontend/010).
  */
 export function RequireSession() {
   const { status, user, loggedOut } = useSession()
@@ -20,8 +20,9 @@ export function RequireSession() {
   return (
     <UnreadCountProvider>
       <div className="up-shell">
+        <a className="up-skip-link" href="#main-content">Saltar al contenido</a>
+        <TopNav user={user} />
         <Outlet />
-        <BottomNav role={user.role} />
       </div>
     </UnreadCountProvider>
   )

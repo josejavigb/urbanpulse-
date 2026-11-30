@@ -94,9 +94,7 @@ HTTP e interna se calculan por separado. asyncState=baseline solo puede normaliz
 
 Se informa comienzo de la secuencia y fin de ventana K de confirmación. Los tiempos principales se calculan desde fin de pico y fin de bajada **hasta confirmación**, no se retrotraen al comienzo de la ventana. Se trata de la primera secuencia observada; no garantiza ausencia de recaídas posteriores.
 
-Sin confirmación: notObserved, horizonte censoredAtSeconds y marca incompleteData si hay huecos. Sin evidencia asíncrona: full=notVerifiable. No hay recuperación cero por datos ausentes, no extrapolación.
-
-Actualización DD-007: sin confirmación y con datos HTTP incompletos, http y full devuelven notVerifiable; incluye ausencia de fase de recuperación o comienzo de observación tardío. notObserved significa que se observó el horizonte completo con evidencia suficiente sin recuperación confirmada. El horizonte censurado se conserva en ambos casos. El modelo interno no sustituye el formato real de ventanas de 10 s ni las métricas sli_outbox_pending/sli_outbox_oldest_age_seconds del kit.
+Sin confirmación y con datos HTTP incompletos, http y full devuelven notVerifiable; incluye ausencia de fase de recuperación o comienzo de observación tardío. notObserved significa que se observó el horizonte completo con evidencia suficiente sin recuperación confirmada. Sin evidencia asíncrona: full=notVerifiable. El horizonte censoredAtSeconds se conserva en ambos casos. No hay recuperación cero por datos ausentes ni extrapolación. El modelo interno no sustituye el formato real de ventanas de 10 s ni las métricas sli_outbox_pending/sli_outbox_oldest_age_seconds del kit.
 
 ## Control/mixto: compareControl
 
