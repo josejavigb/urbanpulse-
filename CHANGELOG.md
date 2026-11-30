@@ -34,6 +34,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- DD-006: el técnico solo ve los indicadores de su departamento (Q-3 resuelta), con el departamento asignado en `incident_facts` y el evento de asignación de la #225.
 - Navegación superior por perfil y temas claro y oscuro (spec `frontend/012`, issue #254). La cabecera incorpora la marca de las vistas aprobadas, un selector de tema persistente, la cuenta y la campana con su contador real. En móvil se despliegan los destinos sin perder el estado de la pantalla.
 - Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
 - Plantillas de issues: la de funcionalidad añade los apartados "Criterios de aceptación" y "Dependencias", para que todos los issues de funcionalidad se escriban igual, y la de funcionalidad y la de tarea técnica ponen un ejemplo en la primera casilla de criterios (issue #223).

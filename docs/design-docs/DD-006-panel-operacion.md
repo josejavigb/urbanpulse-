@@ -85,6 +85,7 @@ La razón principal: los indicadores necesitan datos de tres módulos (estado y 
 | RQ-04 | Calidad (disponibilidad) | Falla el mapa (teselas o endpoint) o los indicadores | El resto del panel sigue funcionando y muestra un error con "Reintentar". Test de la pantalla | Alta |
 | RQ-05 | Calidad (escalabilidad) | Toda lectura masiva paginada o acotada (enunciado, DD-001) | El mapa está acotado (ADR-0016), la bandeja va por cursor y los indicadores devuelven grupos de tamaño fijo. Revisión del contrato | Alta |
 | RQ-06 | Calidad (usabilidad) | Usar el panel en un móvil de 360 px | Lista y mapa se alternan con pestañas; todo lo que se toca mide al menos 48 px. Test de la pantalla | Media |
+| RQ-07 | Calidad (seguridad) | Un técnico consulta los indicadores | Solo ve los de las incidencias asignadas a sus departamentos (mínimo privilegio, 7.5). Test de integración con dos técnicos de departamentos distintos | Alta |
 | RC-01 | Restricción | La solución más sencilla que cumpla los atributos de calidad (enunciado) | Sin librerías nuevas en el frontend ni piezas nuevas en el backend | Alta |
 | RC-02 | Restricción | Fronteras entre módulos (ADR-0003) | `search` no lee tablas de otros módulos. Consumir eventos de `lifecycle` y del contexto, y el método paginado de `lifecycle`, amplía lo que permiten ADR-0014 y ADR-0015: se declara en su ADR (sección 8), porque `ModularityTests` no lo detecta (`search` no tiene `allowedDependencies`) | Alta |
 
@@ -214,6 +215,7 @@ Respuesta:
 | `IncidentCreated` | `incidents` (Fernando) | Añadir `categoryId` (la prioridad siempre es nula al crear) | Crear la fila con su categoría |
 | `IncidentStatusChanged` | `lifecycle` (José) | Ninguno | Estado actual y fechas de resolución y cierre |
 | `IncidentPriorityChanged` (nuevo) | `lifecycle` (José) | Publicarlo junto al `AuditableAction` que ya existe | Prioridad actual |
+| Evento de asignación (nuevo, de la #225) | `lifecycle` (José) | El que publica la #225 al asignar, con `incidentId` y `departmentId` | Departamento de la incidencia, para el alcance del técnico (7.5) |
 | `IncidentContextResolved` (nuevo) | quien guarde la foto del contexto (Juanjo, DD-001 y DD-002) | `incidentId` y `districtId` cuando la foto se guarda | Distrito de la incidencia |
 | Unión y separación de reportes | `incidents` (Fernando, DD-004) | Lo que decida el DD-004 | Número de reportes por incidencia |
 
@@ -233,10 +235,11 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 | `report_count` | `integer`, por defecto 1 | Para el DD-004 |
 | `created_at` | `timestamptz` | Creación de la incidencia |
 | `first_resolved_at`, `closed_at` | `timestamptz`, nulos | Para el tiempo de resolución |
-| `status_at`, `priority_at`, `district_at` | `timestamptz`, nulos | Instante del último evento aplicado a cada dato, para ordenar cada uno por separado (7.4) |
+| `department_id` | `bigint`, nulo | Departamento asignado. Nulo hasta que se asigna |
+| `status_at`, `priority_at`, `district_at`, `department_at` | `timestamptz`, nulos | Instante del último evento aplicado a cada dato, para ordenar cada uno por separado (7.4) |
 | `last_event_at` | `timestamptz` | Instante del último evento aplicado a la fila, solo para `dataAsOf` |
 
-- **Índices iniciales:** `(created_at)` y `(district_id, created_at)`. Los demás, solo si el experimento 4 los justifica con `EXPLAIN (ANALYZE, BUFFERS)`.
+- **Índices iniciales:** `(created_at)`, `(district_id, created_at)` y `(department_id, created_at)`, este último para el alcance del técnico. Los demás, solo si el experimento 4 los justifica con `EXPLAIN (ANALYZE, BUFFERS)`.
 - **Datos mínimos:** ni autor, ni texto, ni coordenadas, ni UUID. La fecha y el distrito de una incidencia se tratan como datos personales (DD-001), así que solo los lee el personal a través de los indicadores agregados.
 - **Con el DD-004:** la clave es la incidencia operativa. Al unir, la absorbida se borra de la tabla y su número de reportes se suma a la que queda; al separar, se crea la fila de la nueva y se resta en la original (Q-2).
 - **Migración de Flyway de `search`:** `V<fecha>__search_create_incident_facts.sql`.
@@ -245,7 +248,7 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
-- **Entrega al menos una vez y desordenada:** el proyector es idempotente. Cada evento actualiza solo su dato, y solo si su instante es posterior a la fecha de ese dato (`status_at`, `priority_at` o `district_at`). Así, un cambio de estado que llega tarde no se descarta por haber llegado antes uno de prioridad más nuevo. Los eventos repetidos no cambian nada.
+- **Entrega al menos una vez y desordenada:** el proyector es idempotente. Cada evento actualiza solo su dato, y solo si su instante es posterior a la fecha de ese dato (`status_at`, `priority_at`, `department_at` o `district_at`). Así, un cambio de estado que llega tarde no se descarta por haber llegado antes uno de prioridad más nuevo. Los eventos repetidos no cambian nada.
 - **El proyector falla o la aplicación se para:** la publicación queda incompleta en el registro de eventos y se reenvía (al arrancar y, con el DD-001, cada minuto). Mientras tanto, `dataAsOf` se queda atrás y la pantalla lo dice.
 - **Incidencia sin fila todavía** (el evento no ha llegado): no aparece en los indicadores, pero sí en el mapa y la bandeja, que leen de `incidents`. Es el retraso aceptado en RQ-03.
 - **Sin distrito todavía:** cuenta en los totales y en "Sin distrito", no en ningún distrito, igual que en la bandeja (spec `search/007`, criterio 6).
@@ -256,7 +259,11 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 
 - Los tres endpoints exigen `OPERATOR`, `TECHNICIAN` o `ADMIN` con `requireAnyRole`, como la bandeja (sin Spring Security, ADR-0001).
 - El mapa y los indicadores no exponen datos de los ciudadanos: ni autor, ni descripción, ni fotos.
-- **Qué ve cada miembro del personal:** hoy, todo. Si se aborda V1-05 (cada uno ve solo lo suyo, deuda D-22), el panel aplica la misma regla que la bandeja (Q-3).
+- **Qué indicadores ve cada miembro del personal (Q-3, decidido por el equipo):**
+  - el `TECHNICIAN` solo ve los de las incidencias asignadas a sus departamentos. El servidor aplica ese filtro siempre, a partir de la relación entre técnicos y departamentos de la #225, sin que lo pida el cliente;
+  - un técnico sin departamento recibe los indicadores a cero, y si pide un `departmentId` que no es suyo, 403 `FORBIDDEN`, como al aceptar en la #225;
+  - el `OPERATOR` y el `ADMIN` ven todos;
+  - es el mínimo de permisos que se acordó en la PR #181, y solo afecta a los indicadores.
 
 ### 7.6. Operación y despliegue
 
@@ -287,7 +294,7 @@ Ordenado por las etapas de `docs/reparto.md`:
    4. pantalla `/panel` con las tarjetas, las barras y la serie;
    5. adaptación al DD-004 (`reports` frente a `incidents`) cuando esté implementado.
 
-**Dependencias:** PR #181 fusionada; DD-001 aceptado (UUID, reenvío periódico, foto del contexto); DD-004 aceptado para el paso 3.5. **Impacto en versiones anteriores:** ninguno. La bandeja y el mapa no cambian de contrato y los eventos solo ganan campos.
+**Dependencias:** PR #181 fusionada; #225 (relación entre técnicos y departamentos, y evento de asignación) para el alcance del técnico; DD-001 aceptado (UUID, reenvío periódico, foto del contexto); DD-004 aceptado para el paso 3.5. **Impacto en versiones anteriores:** ninguno. La bandeja y el mapa no cambian de contrato y los eventos solo ganan campos.
 
 ## 10. Estrategia de verificación y evaluación
 
@@ -313,12 +320,13 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 | R-3 | Riesgo | El DD-004 cambia lo que es "una incidencia" después de implementar el panel | Recuentos que cambian de significado | Contrato con `reports` e `incidents` desde el principio (Javi y Fernando) |
 | Q-1 | Pregunta (profesor) | ¿Le valen indicadores con unos segundos de retraso y la fecha de los datos a la vista? | Elección de 6.1 | Sesión con el profesor (Javi) |
 | Q-2 | Pregunta (equipo) | Con el DD-004, ¿los indicadores cuentan incidencias operativas, reportes o los dos? ¿Cómo se cuentan las separaciones? | Contrato de `totals` | Con Fernando (Q-3 del DD-004) |
-| Q-3 | Pregunta (equipo) | ¿El técnico ve los indicadores de todo o solo de su departamento? | Filtro implícito por rol | José propone que vea solo su departamento, como en la V1-04. Pendiente de cerrar con V1-04 y V1-05 (Nacho, José y Fernando) |
+| Q-3 | Pregunta (equipo) | ¿El técnico ve los indicadores de todo o solo de su departamento? | Filtro implícito por rol | **Resuelta (2026-11-30):** solo los de su departamento (7.5), en línea con la #225 y el mínimo de permisos de la PR #181 |
 | Q-4 | Pregunta (equipo) | ¿Se añade `districtId` al mapa cuando exista la tabla de resumen? | Cambio compatible del contrato de la PR #181 | Con Juanjo |
 
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Nacho (2026-11-27): ampliación de ADR-0014 y ADR-0015 (RC-02 y 8), sin UUID en `incident_facts`, nombres de los filtros en la URL, clave tras el DD-004 y `limit=500`. Pendientes Juanjo y Fernando.
+- **Decisión del equipo (2026-11-30):** Q-3 resuelta. El técnico solo ve los indicadores de su departamento (7.5, RQ-07).
 - **Resolución:** pendiente; estado Borrador.
 - **Decisiones registradas:** ninguna todavía. ADR previstos: modelo de lectura de `search` con los eventos nuevos; aceptar ADR-0016 (PR #181).
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
