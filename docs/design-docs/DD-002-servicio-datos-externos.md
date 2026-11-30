@@ -2,14 +2,14 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de completar revisión del equipo y validación del profesor |
+| Estado | En revisión |
 | Autoría | Juanjo · UrbanPulse |
-| Fecha / última revisión | 2026-11-27 |
+| Fecha / última revisión | 2026-11-30 |
 | Iteración | Segunda iteración: diseño de F4; implementación en la etapa 4, después de validar los DD y sus ADR |
-| Revisores | Fernando y Nacho; coordinación con Javi para el consumo y con José para auditoría |
-| Enlaces | [Issue #214](https://github.com/josejavigb/urbanpulse-/issues/214) · [DD-001, PR #189](https://github.com/josejavigb/urbanpulse-/pull/189) · [Planificación y plantilla, PR #187](https://github.com/josejavigb/urbanpulse-/pull/187) · [Reparto](https://github.com/josejavigb/urbanpulse-/blob/3c9800f8b75e48c37bb034151137961f438503f8/docs/reparto.md) · [Pautas de DD](https://github.com/josejavigb/urbanpulse-/blob/3c9800f8b75e48c37bb034151137961f438503f8/docs/design-docs/README.md) · [C4 vigente](../architecture/workspace.dsl) · [OpenAPI vigente](../api/openapi.json) |
+| Revisores | Fernando y Nacho (revisión técnica realizada); José revisó la integración de auditoría. Coordinación con Javi; validación del profesor pendiente para la sesión del 1 de diciembre |
+| Enlaces | [Issue original #214](https://github.com/josejavigb/urbanpulse-/issues/214) · [PR original #219](https://github.com/josejavigb/urbanpulse-/pull/219) · [Actualización #266](https://github.com/josejavigb/urbanpulse-/issues/266) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto](../reparto.md) · [Pautas](README.md) · [Plantilla](plantilla.md) · [C4 vigente](../architecture/workspace.dsl) · [OpenAPI vigente](../api/openapi.json) |
 
-**Cómo leerlo:** **[Hecho]** identifica evidencia del repositorio o de una fuente oficial; **[Propuesta]** es diseño por revisar; las decisiones pendientes están en §11. Base revisada: `develop 261259f`, con planificación #187 y DD-003 #218 integrados. Se contrasta DD-001 `3f3898e` de #189, aún sin integrar. La sesión del 24 era una fecha propuesta; no se ha recibido evidencia de validación del profesor.
+**Cómo leerlo:** **[Hecho]** identifica evidencia del repositorio o de una fuente oficial; **[Propuesta]** es diseño por revisar; las decisiones pendientes están en §11. Actualización para la entrega provisional del 30 de noviembre sobre `develop b1367db`, donde ya están los siete DD. Que sus textos estén integrados no significa que su arquitectura esté implementada ni validada por el profesor. Este documento sigue **En revisión**: no consta esa validación; la sesión prevista es el 1 de diciembre.
 
 ### Glosario
 
@@ -85,7 +85,7 @@ No se afirma un p95 real ni un SLO definitivo. Los tiempos de espera, periodicid
 
 - **C4 vigente:** [workspace.dsl](../architecture/workspace.dsl), monolito modular y BD compartida. Meteorología sigue como Futuro; este documento no modifica ese modelo.
 - **Flujo actual:** alta → evento local durable → resolución local sobre catálogos → snapshot/observaciones → detalle y filtro por distrito.
-- **Dependencias de diseño:** [DD-001 #189](https://github.com/josejavigb/urbanpulse-/pull/189), UUID [#196](https://github.com/josejavigb/urbanpulse-/issues/196), reportes normalizados [DD-004 #212](https://github.com/josejavigb/urbanpulse-/pull/212), panel DD-006 y observabilidad [DD-007 #217](https://github.com/josejavigb/urbanpulse-/issues/217).
+- **Dependencias de diseño:** [DD-001](DD-001-arquitectura-segunda-iteracion.md), UUID [#196](https://github.com/josejavigb/urbanpulse-/issues/196), reportes normalizados [DD-004](DD-004-incidencias-normalizadas.md), panel [DD-006](DD-006-panel-operacion.md) y observabilidad [DD-007](DD-007-observabilidad-sli-slo.md). Los documentos están en develop; las implementaciones y acuerdos pendientes no se dan por disponibles.
 - **Vigentes:** ADR [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0005](../architecture/adrs/0005-postgresql-con-migraciones-flyway.md), [0006](../architecture/adrs/0006-calculo-geoespacial-en-la-aplicacion.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md) y [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md). Las propuestas no los sustituyen todavía.
 
 ## 6. Alternativas consideradas
@@ -205,6 +205,19 @@ Los números propuestos no son límites del proveedor ni SLO aceptados. El presu
 
 **D-UC5 / backfill.** P2 facilita lotes paginados por su API pública, con UUID, localización e instante original; el monolito publica solicitudes durables para las que aún no tienen contexto. Se omiten fotos ya existentes y se conservan seleccionados/auditoría. Se marca origen retrospectivo y versión real del catálogo usado; no se afirma que el límite territorial actual fuera el de la fecha histórica. AEMET sin archivo elegible se deja no registrada. Sin acceso de urbancontext a repositorios de incidents.
 
+**Ejemplo de unión para revisar Q-1 con DD-004 [Propuesta, no contrato aprobado].** Los identificadores siguientes son etiquetas de un caso sintético, no datos municipales ni observaciones AEMET descargadas. Ana y Luis describen el mismo problema desde puntos y horas distintos:
+
+| Antes de unir | Punto WGS84 e instante original (UTC) | Contexto que se conserva |
+|---|---|---|
+| Reporte R-A → incidencia I-A, UUID U-A | 36.7213, -4.4214; 2026-11-30T09:00:00Z | Foto F-A, con territorio/activos y observación O-A elegible para ese punto e instante, o ausencia explícita |
+| Reporte R-B → incidencia I-B, UUID U-B | 36.7216, -4.4210; 2026-11-30T09:30:00Z | Foto F-B, con sus propios datos y observación O-B elegible, o ausencia explícita; no se presupone que O-A y O-B coincidan |
+
+El operador une I-B en I-A. Según DD-004, ambos reportes siguen existiendo y apuntan a la superviviente U-A; la relación con U-B queda trazable. **Se propone** mantener F-A asociada al origen R-A y F-B al origen R-B, incluyendo coordenadas, fechas, procedencia y cualquier selección válida. Cambiar el vínculo operativo no convierte F-B en F-A ni sustituye O-B por el tiempo actual.
+
+Para el **detalle común operativo**, se propone devolver la referencia a F-A de la superviviente e identificar su origen R-A: es contexto de ese reporte, no una observación agregada de todos. La referencia a F-B queda conservada y solo se consulta mediante un recurso autorizado de su reporte. El detalle de un reporte sigue identificando su contexto de origen y el UUID operativo vigente; unir no amplía quién puede leerlo. No se añaden aquí roles, campos JSON ni rutas definitivas.
+
+**Pendiente de acuerdo con Fernando/Nacho/Javi:** confirmar esa referencia del detalle común y la clave lógica/versionado que relacionará foto, reporte y UUID operativo. Hasta resolver Q-1 no se fija el contrato del evento normalizado ni la migración. La regla actual de una foto por incidencia describe el modelo previo a DD-004; no autoriza deduplicar los contextos de R-A y R-B solo por compartir U-A. Ensayo propuesto: migrar, unir y repetir el evento; F-A y F-B permanecen íntegros, el detalle común referencia siempre el origen declarado y ninguna selección ni permiso cambia por la repetición.
+
 ### 7.4. Fallos, concurrencia y resiliencia
 
 ```mermaid
@@ -276,7 +289,7 @@ Son ADR **previstos**, sin número reservado ni fichero aceptado. Se crearán de
 
 ## 9. Plan de implementación y migración
 
-1. **Validar primero.** Resolver Q-1 a Q-8 con DD-001/DD-004/DD-006 y profesor. Aceptar el DD y después sus ADR; convertir cada entrega siguiente en spec/plan con archivos, dueño y tests.
+1. **Validar primero.** Resolver Q-1 a Q-9 con DD-001/DD-004/DD-006 y profesor. Aceptar el DD y después sus ADR; convertir cada entrega siguiente en spec/plan con archivos, dueño y tests.
 2. **Base transversal (Nacho/Fernando).** UUID y sobre estable, credencial interna, reenvío probado y topología. No fabricar un eventId en cada reintento ni cambiar entidades ajenas desde P5.
 3. **Servicio aislado (Juanjo).** Extraer parsers/TLS y resolver, con geometría acordada, BD propia y primera importación. Integrar AEMET con fixtures oficiales saneadas y contrato; no requiere mover aún datos del monolito.
 4. **Transición comparada.** Reimportar catálogos oficiales y comparar territorio/candidatos con el resolver local sobre puntos de bordes y muestra real. No copiar catálogos desde una BD ajena como contrato habitual. Conservar fotos/selecciones existentes; conciliar metadatos de external_observations y asociar UUID por el contrato de P2.
@@ -301,6 +314,7 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 | RQ-04 | Volver del fallo con 3 publicaciones; además ensayar cola bajo carga | Replay cada 60 s, receptor ≤1 s por evento y catálogo listo, sin otros trabajos | Fixture: 3 fotos, cero pérdidas y recuperación ≤65 s. Ensayo con carga informa p95/cola sin SLO aún aceptado | Reloj simulado, contadores, logs e informe DD-007 |
 | RF24/ADR-0015 | Detalle, selección, distrito y opciones con servicio caído | API/UI local | Fotos previas disponibles; mismo permiso/concurrencia; sin llamada remota de la petición | Regresiones y contrato |
 | D-UC4/D-UC5 | Importación sin fecha fiable y backfill histórico, repetido y con foto existente | Dataset de prueba + fachada pública P2 | observedAt nulo si desconocido; no sobrescribir ni adjuntar tiempo actual a reporte antiguo | Tests de migración/backfill |
+| Q-1 / DD-004 | Migrar R-A/R-B del ejemplo de §7.3, unir y repetir el evento | Dos reportes, dos puntos/horas y fotos distintas, con selección previa | F-A/F-B intactas, referencia común con origen explícito, sin acceso ajeno ni doble foto por repetición | Caso de contrato y migración previsto; ejecutar tras acordar Q-1 |
 | R1/seguridad | Cursores, límite, red/clave inválida y URL externa maliciosa | CI/stubs | Listados 1–100, errores comunes, secreto fuera de logs, destinos restringidos | OpenAPI y pruebas HTTP |
 | Operación | Restaurar BD, reiniciar y volver a modo local durante transición | Compose desechable | Sin pérdida no reconciliada; selección y recibos preservados | Runbook y evidencia de ensayo |
 
@@ -317,7 +331,7 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 | R-1 | Riesgo | Cuota, campos o ventanas temporales AEMET difieren de lo supuesto | Frescura y disponibilidad meteorológica | Validación autenticada, límites configurables y fixtures con metadatos; Juanjo |
 | R-2 | Riesgo | Conservar recibos/ubicaciones sin política de borrado | Coste y privacidad | Resolver horizonte de reenvío y retención antes de producción; equipo |
 | R-3 | Riesgo | Catálogos cambian durante migración o un reintento | Fotografías distintas o pérdida de referencia del activo | Versiones/recibos estables y comparación del corte; Juanjo |
-| Q-1 | Pregunta | DD-001/DD-004 aún no fijan la unidad exacta reporte/incidencia y su identificación externa para el contexto | Dos reportes unidos pueden tener ubicación/fecha distintas; no deduplicar por incidentUuid sin más | Fernando/Nacho/Juanjo: acordar sobre y clave de foto; recibos por eventId, sin decidir aquí un reportUuid requerido |
+| Q-1 | Pregunta | DD-004 distingue reporte e incidencia operativa; falta acordar identidad del contexto y referencia del detalle común | El ejemplo R-A/R-B de §7.3 conserva ambas fotos y propone referencia a F-A; no deduplicar por UUID operativo ni dar esa elección por aprobada | Fernando/Nacho/Javi/Juanjo: acordar sobre, clave de foto y referencia; recibos por eventId, sin imponer un reportUuid externo |
 | Q-2 | Pregunta | DD-001 contempla ahora la excepción de la copia de distritos, pendiente de concretar aquí con el consumidor | Sin proyección local la fachada listDistricts dependería del servicio o quedaría vacía al retirar urban_areas | Nacho/Javi/Juanjo: validar proyección mínima y sincronización o rediseño explícito de consumidor antes de migrar |
 | Q-3 | Pregunta | Cómo reutilizar una única geometría Java en dos proyectos | DD-001 evita librería general común; copiar Haversine diverge de ADR-0006 | Nacho/Juanjo: validar módulo mínimo local de geometría o alternativa con un solo origen; ADR posterior |
 | Q-4 | Pregunta | Estaciones, variables, umbrales piloto, retención y cuota reales de AEMET | No hay datos autenticados ni cifras aceptadas que lo cierren | Juanjo/profesor: contrastar muestras/metadata y decidir parámetros |
@@ -325,14 +339,16 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 | Q-6 | Pregunta | Horizonte de reenvío y borrado/supresión de recibos | Purgarlos pronto puede cambiar un resultado al repetirse; retenerlos siempre tiene coste | Nacho/Juanjo/equipo: política verificable antes de producción |
 | Q-7 | Pregunta | ¿Se requiere completar meteorología después de una foto degradada ya aceptada? | Reescribirla rompería reproducción y selección; requeriría una revisión explícita/versionada | Profesor/Javi/Juanjo: validar foto inmutable o revisión posterior separada |
 | Q-8 | Pregunta | Presupuesto total de ciclos de proveedores, distinto del deadline entre servicios ya propuesto en DD-001 | Dos pasos AEMET y esperas pueden superar un timeout por lectura | Nacho/Juanjo: concretar deadline/backoff del refresco en spec y verificar el límite total |
+| Q-9 | Pregunta para validación | ¿La BD lógica propia, con usuario y Flyway exclusivos, en un servidor PostgreSQL compartido satisface «base de datos independiente»? | Es la propuesta de DD-001, no una interpretación confirmada del enunciado; puede requerir servidor/contenedor separado | Nacho/Juanjo/profesor: confirmar antes de implementar el despliegue; sin credenciales cruzadas en ninguna alternativa |
 
 ## 12. Revisión y resultado
 
-- **Comentarios de revisión:** [Nacho aprobó con sugerencias el 2026-11-26](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6078944454). Incorporadas: unicidad por eventId frente a foto por incidencia; 404 actual y presentación del contexto pendiente; justificación condicionada de cadencias y caída >24 h; separación entre timeout municipal actual de 3 s y propuesta común de 2 s; código nuevo INCIDENT_CREATED; umbrales reproducibles de fixture para RQ-03/RQ-04. Se alinea la gestión de 4xx con la tabla de eventos fallidos de DD-001. Pendiente revisión de Fernando y cierre de Q-1–Q-8.
-- **Resolución:** En revisión; no consta aceptación del profesor. No se interpreta la fecha prevista del 24 como validación. La aprobación de Nacho no resuelve por sí sola las preguntas transversales.
+- **Revisión de Nacho:** [aprobación con sugerencias del 2026-11-26](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6078944454). Incorporadas: idempotencia, 404 de contexto pendiente, cadencias, caídas prolongadas, timeout municipal y criterios de prueba. Gestión de fallos alineada con DD-001. Las preguntas transversales siguen abiertas.
+- **Revisión de Fernando:** [aprobación del borrador del 2026-11-27](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6092644334); extracción/refresco y caída de AEMET cubiertos, cuota y cobertura pendientes. Su [petición de ejemplo de dos reportes](https://github.com/josejavigb/urbanpulse-/pull/219#discussion_r4723075537) se incorpora en §7.3 y §10; la elección propuesta para el detalle común aún requiere acuerdo, no se considera resuelta Q-1.
+- **Resolución:** En revisión. Revisión técnica del borrador original realizada e integrada mediante #219. Esta actualización se prepara para la entrega provisional del 30 de noviembre; la validación del profesor está pendiente para la sesión prevista del 1 de diciembre. No consta aceptación arquitectónica ni implementación del microservicio.
 - **Revisión de José (2026-11-27):** [comentario de auditoría](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6081920163). Confirma INCIDENT_CREATED y selección auditada en el monolito; DD-003 ya está en develop. Se añade glosario y se retiran cifras piloto no contrastadas de edad/distancia/retención. Cadencias y casos de fallo se mantienen como motivación resumida; su configuración concreta irá a la spec tras validar el DD. Los números de §10 son solo ejemplos de fixture que responden a la petición previa de criterios verificables, no decisiones arquitectónicas ni SLO. No se abre otra entrega provisional.
 - **Decisiones registradas:** ninguna aceptada en esta entrega. ADR previstos en §8: servicio/BD y snapshot, comunicación/resiliencia, AEMET/frescura/retención y revisiones parciales de 0006/0015. Al crearlos se añadirán aquí sus enlaces y cada ADR enlazará a DD-002.
-- **Diferencias observadas tras implementar:** no procede; solo diseño. Las respuestas a Q-1–Q-8 y cambios de revisión se registrarán aquí antes de pasar a implementación.
+- **Diferencias observadas tras implementar:** no procede; solo diseño. Las respuestas a Q-1–Q-9 y cambios de revisión se registrarán aquí antes de pasar a implementación.
 - **Trazabilidad adicional:** [#205](https://github.com/josejavigb/urbanpulse-/issues/205) coordina V1-06/detalle; [#180](https://github.com/josejavigb/urbanpulse-/issues/180) conserva RF08. Experimento 2 con Juanjo, experimento 3 con Javi y kit/observabilidad con Nacho. Según #187 integrado, José asume carga SQL y mediciones del experimento 4; Fernando, índices.
 
 ## Checklist de aprobación
@@ -344,6 +360,6 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [ ] Revisión técnica realizada; ADR enlazados cuando corresponde.
+- [x] Revisión técnica del borrador original realizada; comentarios enlazados en §12. La actualización y Q-1–Q-9 siguen en revisión; ADR derivados pendientes de la validación, sin marcarlos aceptados.
 
 **Fuentes externas consultadas el 2026-11-25:** [presentación oficial de AEMET OpenData](https://www.aemet.es/es/datos_abiertos/AEMET_OpenData), [API oficial](https://opendata.aemet.es/dist/) y [FAQ oficiales](https://opendata.aemet.es/centrodedescargas/faqs). Solo se ha contrastado documentación pública, no una importación meteorológica real.
