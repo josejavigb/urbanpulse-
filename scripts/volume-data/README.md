@@ -17,13 +17,15 @@ node scripts/volume-data/volume.mjs verify urbanpulse_ref_100000      # o en otr
 
 | Orden | Qué hace |
 |---|---|
-| `generate --size <N> [--seed <S>] [--reference-date <AAAA-MM-DD>]` | Crea `urbanpulse_ref_<N>` (la borra antes si existe), arranca el backend contra ella con el perfil `dev` para que Flyway cree el esquema y los usuarios de ejemplo, lo para, carga los datos, rellena `dataset_info` y ejecuta `verify` |
-| `restore <N>` | Borra la base de trabajo (la de la restauración anterior), la crea como copia de `urbanpulse_ref_<N>`, comprueba que tiene la misma huella y los mismos recuentos y dice cuánto ha tardado |
+| `generate --size <N> [--seed <S>] [--reference-date <AAAA-MM-DD>]` | Crea `urbanpulse_ref_<N>` (la borra antes si existe), arranca el backend contra ella con el perfil `dev` para que Flyway cree el esquema y los usuarios de ejemplo, lo para, carga los datos, rellena `dataset_info` y ejecuta `verify` y, si se cumplen todas las reglas, la marca como verificada (`verified_at`) |
+| `restore <N>` | Si `urbanpulse_ref_<N>` no está verificada, termina con error sin tocar nada. Si lo está, borra la base de trabajo (la de la restauración anterior), la crea como copia de `urbanpulse_ref_<N>`, comprueba que tiene la misma huella y los mismos recuentos y dice cuánto ha tardado |
 | `verify [<base>]` | Comprueba las reglas del dominio (abajo) y dice cuál se incumple y en qué filas |
 
 Termina con 0 si todo va bien, 1 si algo falla (una regla incumplida, el backend que no arranca o un error de PostgreSQL) y 2 con parámetros no válidos.
 
-**`restore` reemplaza la base de las mediciones, que por defecto es `urbanpulse_bench`, no la de desarrollo (`urbanpulse`).** Cierra las sesiones que tenga abiertas, también las del backend. Para medir, arranca el backend apuntando a esa base: `DB_URL=jdbc:postgresql://localhost:5432/urbanpulse_bench`. Otra base se elige con `VOLUME_WORK_DB` (`DB_NAME` no se lee). La base de desarrollo nunca se reemplaza: `VOLUME_WORK_DB=urbanpulse` se rechaza, igual que una plantilla. `restore` tampoco reemplaza nunca una base del sistema.
+**`restore` reemplaza la base de las mediciones, que por defecto es `urbanpulse_bench`, no la de desarrollo (`urbanpulse`).** Cierra las sesiones que tenga abiertas, también las del backend. Para medir, arranca el backend apuntando a esa base: `DB_URL=jdbc:postgresql://localhost:5432/urbanpulse_bench`. Otra base se elige con `VOLUME_WORK_DB` (`DB_NAME` no se lee). La base de desarrollo nunca se reemplaza: `VOLUME_WORK_DB=urbanpulse` se rechaza, igual que una plantilla. `restore` tampoco reemplaza nunca una base del sistema. Solo copia una plantilla verificada: si `verify` encontró alguna regla incumplida al generarla, `restore` se niega antes de tocar la base de mediciones.
+
+Las plantillas generadas antes de este cambio no tienen `verified_at`: vuelve a generarlas.
 
 ### Parámetros
 
@@ -54,7 +56,7 @@ Usuarios, incidencias, historial de estados, asignaciones, prioridades, avisos, 
 
 Cada base generada lleva dos tablas propias, que no existen en la de la aplicación:
 
-- `dataset_info`: semilla, tamaño, fecha de referencia, reparto, versión del script, última migración de Flyway, fecha de generación, recuentos de cada tabla y la huella (SHA-256 de lo que entra: todo lo anterior salvo la fecha de generación y los recuentos). Viaja con los datos: cada copia restaurada lleva la suya.
+- `dataset_info`: semilla, tamaño, fecha de referencia, reparto, versión del script, última migración de Flyway, fecha de generación, fecha de verificación (`verified_at`, vacía hasta que `verify` termina sin reglas incumplidas), recuentos de cada tabla y la huella (SHA-256 de lo que entra: todo lo anterior salvo las fechas y los recuentos). Viaja con los datos: cada copia restaurada lleva la suya.
 - `volume_incident_districts`: el distrito de cada incidencia (decisión 5 de la spec).
 
 ### Reparto

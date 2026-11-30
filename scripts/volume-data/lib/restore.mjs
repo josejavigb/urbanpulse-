@@ -33,6 +33,11 @@ export async function restore(size, { config, psql, log = () => {} }, { now = Da
   if (original === '') {
     throw new RestoreError(`${template} está a medias (dataset_info vacía): vuelve a generarla con generate --size ${size}`)
   }
+  // verified_at se rellena solo si verify termina sin reglas incumplidas: una plantilla sin verificar no se copia
+  const verified = (await psql.run(template, 'select verified_at is not null from dataset_info;\n', { tuplesOnly: true })).trim()
+  if (verified !== 't') {
+    throw new RestoreError(`${template} no ha pasado verify: vuelve a generarla con generate --size ${size}`)
+  }
   log(`Restaurando ${work} desde ${template}…`)
   const sql = setVariablesSql({ work_db: work, template_db: template }) + await readFile(join(SQL_DIR, 'restore.sql'), 'utf8')
   const started = now()

@@ -11,6 +11,8 @@ create table dataset_info (
     script_version  varchar(20)  not null,
     flyway_version  varchar(50)  not null,
     generated_at    timestamptz  not null,
+    -- Se rellena solo cuando verify termina sin reglas incumplidas: restore no copia una plantilla sin verificar
+    verified_at     timestamptz,
     table_counts    jsonb        not null,
     -- SHA-256 de lo que entra (semilla, tamaño, fecha, reparto y versiones): con lo mismo sale lo mismo
     fingerprint     char(64)     not null

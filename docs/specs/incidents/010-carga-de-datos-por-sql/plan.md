@@ -41,8 +41,8 @@ Spec: [spec.md](spec.md)
 
 ### 6. Restaurar
 
-- Ficheros: `scripts/volume-data/lib/restore.mjs`.
-- Test que lo demuestra: `restore.test.mjs`, con `psql` simulado: borra la base de la restauración anterior solo al empezar la nueva, copia desde la plantilla y mide el tiempo. A mano: después de `restore 1000`, la base de trabajo tiene la misma huella y los mismos recuentos que la plantilla, y la plantilla no cambia. En `VolumeDataIntegrationTest`, con PostgreSQL: restaurar, cambiar una incidencia en la copia y volver a restaurar deja la copia como al principio y la plantilla intacta; y `restore` se niega a reemplazar la plantilla o cualquier base distinta de la de trabajo configurada.
+- Ficheros: `scripts/volume-data/lib/restore.mjs`, `scripts/volume-data/lib/verify.mjs`.
+- Test que lo demuestra: `restore.test.mjs`, con `psql` simulado: borra la base de la restauración anterior solo al empezar la nueva, copia desde la plantilla y mide el tiempo. A mano: después de `restore 1000`, la base de trabajo tiene la misma huella y los mismos recuentos que la plantilla, y la plantilla no cambia. En `VolumeDataIntegrationTest`, con PostgreSQL: restaurar, cambiar una incidencia en la copia y volver a restaurar deja la copia como al principio y la plantilla intacta; y `restore` se niega a reemplazar la plantilla o cualquier base distinta de la de trabajo configurada. Regresiones: `restore.test.mjs` comprueba que `restore` con una plantilla sin verificar (`verified_at` vacío) para sin ejecutar la copia, y `verify.test.mjs` (final de `generate`, en `lib/verify.mjs`) que con una regla incumplida no se marca `verified_at` y `generate` termina con 1, y que con todas las reglas en 0 filas se marca.
 - Verificar: `node --test 'scripts/volume-data/**/*.test.mjs'` y `node scripts/volume-data/volume.mjs restore 1000`
 - [x] Hecho
 
