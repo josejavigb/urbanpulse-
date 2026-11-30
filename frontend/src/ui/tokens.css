@@ -1,16 +1,18 @@
-/* Guía visual del MVP (docs/frontend/guia-visual/): una sola paleta y un solo componente de cada cosa.
-   Las variables --up-* se copian tal cual de la guía; los colores de estados y prioridades salen de su imagen. */
+/* Temas de las vistas aprobadas (#232), con estados y controles del cliente compartido. */
 @import '@fontsource/inter/400.css';
 @import '@fontsource/inter/500.css';
 @import '@fontsource/inter/600.css';
 @import '@fontsource/inter/700.css';
 
 :root {
-  --up-primary: #0F5C8C;  --up-primary-dark: #0A3F61;
-  --up-primary-tint: #E6F1F8;
-  --up-ink: #14202B;  --up-muted: #5B6B78;
-  --up-bg: #F3F6F9;  --up-surface: #FFFFFF;
-  --up-border: #D7DEE5;  --up-danger: #B42318;
+  color-scheme: light;
+  --up-primary: #126751;  --up-primary-dark: #0D5140;
+  --up-primary-tint: #E7F1EC;
+  --up-on-primary: #FFFFFF;
+  --up-ink: #17333B;  --up-muted: #48636A;
+  --up-bg: #EFF4F0;  --up-surface: #FFFFFF;
+  --up-border: #AAC1BB;  --up-danger: #A53227;
+  --up-focus: #7C510D;
   --up-radius: 12px;  --up-radius-sm: 10px;
   --up-tap: 48px;
   --up-font: 'Inter', system-ui, sans-serif;
@@ -18,7 +20,7 @@
   --up-danger-tint: #FBE3E3;
   --up-danger-ink: #8E1A14;
   --up-danger-border: #E8A6A6;
-  --up-field-border: #8C99A6;
+  --up-field-border: #748E86;
 
   --up-status-reported-bg: #E7EBEF;  --up-status-reported: #3D4A57;
   --up-status-validated-bg: #E3EEFB; --up-status-validated: #0F4C8C;
@@ -33,6 +35,37 @@
   --up-priority-medium: #0F5C8C;
   --up-priority-high: #8A3A0B;
   --up-priority-urgent: #B42318;
+  --up-on-danger: #FFFFFF;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --up-primary: #A3E5CE; --up-primary-dark: #BCECDD;
+  --up-primary-tint: #1C3943;
+  --up-on-primary: #14382F;
+  --up-ink: #EFF7F3; --up-muted: #B1C8CA;
+  --up-bg: #0D202A; --up-surface: #152E39;
+  --up-border: #36545E; --up-danger: #FFB6A3;
+  --up-focus: #F5CD8F;
+  --up-danger-tint: #412C2D;
+  --up-danger-ink: #FFC7B9;
+  --up-danger-border: #A66D60;
+  --up-field-border: #64818A;
+
+  --up-status-reported-bg: #273A44;   --up-status-reported: #D5E3E7;
+  --up-status-validated-bg: #19374F;  --up-status-validated: #B2DCFF;
+  --up-status-assigned-bg: #3B2F4B;   --up-status-assigned: #E3CCFF;
+  --up-status-in-progress-bg: #453825; --up-status-in-progress: #F5CD8F;
+  --up-status-resolved-bg: #1C3D35;   --up-status-resolved: #A3E5CE;
+  --up-status-reopened-bg: #49332A;   --up-status-reopened: #FFCCAD;
+  --up-status-closed-bg: #303C45;    --up-status-closed: #D5E3E7;
+  --up-status-rejected-bg: #412C2D;  --up-status-rejected: #FFC7B9;
+
+  --up-priority-low: #B1C8CA;
+  --up-priority-medium: #B2DCFF;
+  --up-priority-high: #F5CD8F;
+  --up-priority-urgent: #FFB6A3;
+  --up-on-danger: #421E1A;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -51,7 +84,7 @@ body {
 
 h1, h2, h3, p { margin: 0; }
 
-:focus-visible { outline: 3px solid var(--up-primary); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--up-focus); outline-offset: 2px; }
 
 a { color: var(--up-primary); font-weight: 600; }
 

@@ -69,12 +69,13 @@ describe('NotificationsPage en /notifications (spec frontend/003)', () => {
     expect(list.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('la campana de la barra inferior no lleva ningún número de no leídos (criterio 5)', async () => {
+  it('la campana de la cabecera lleva el número de no leídos (spec frontend/010)', async () => {
     apiResponds()
+    server.use(http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ unreadCount: 1 })))
     renderApp('/notifications', 'CITIZEN')
     await screen.findByText(NOTIFICATION.message)
 
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
-    expect(within(nav).getByRole('link', { name: 'Avisos' })).toHaveTextContent(/^Avisos$/)
+    expect(await within(nav).findByRole('link', { name: 'Avisos, 1 sin leer' })).toHaveTextContent(/^1$/)
   })
 })

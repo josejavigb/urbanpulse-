@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../api/client'
 import { saveSession } from '../../../session/storage'
 import { server, startApiServer, tokenOf, users } from '../../../test/server'
-import { fetchEmailPreference, fetchNotifications, markNotificationRead, updateEmailPreference } from './notificationsApi'
+import { fetchEmailPreference, fetchNotifications, fetchUnreadCount, markNotificationRead, updateEmailPreference } from './notificationsApi'
 
 startApiServer()
 
@@ -51,6 +51,18 @@ describe('llamadas de la pantalla de avisos (spec frontend/003)', () => {
     expect(await fetchEmailPreference()).toEqual({ emailEnabled: false })
     expect(await updateEmailPreference(true)).toEqual({ emailEnabled: true })
     expect(putBody).toEqual({ emailEnabled: true })
+  })
+
+  it('el número de avisos sin leer es un GET a unread-count y devuelve unreadCount (spec frontend/010)', async () => {
+    saveSession(tokenOf(users.CITIZEN), 3600)
+    const seen: { path: string; authorization: string | null }[] = []
+    server.use(http.get('*/api/v1/notifications/unread-count', ({ request }) => {
+      seen.push({ path: new URL(request.url).pathname, authorization: request.headers.get('Authorization') })
+      return HttpResponse.json({ unreadCount: 3 })
+    }))
+
+    expect(await fetchUnreadCount()).toBe(3)
+    expect(seen).toEqual([{ path: '/api/v1/notifications/unread-count', authorization: 'Bearer token-1' }])
   })
 
   it('un ProblemDetail llega como ApiError con su code', async () => {

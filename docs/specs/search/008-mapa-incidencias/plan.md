@@ -198,6 +198,13 @@ Nombres reales de métodos implementados. CA13 se verifica mediante `IncidentMap
 
 ## Evidencia de ejecución local antes de publicar · 2026-11-15
 
+### Actualización de rama · 2026-11-30
+
+- Incorporado `develop b1367db` a la rama de #181. Conflicto limitado a CHANGELOG, resuelto conservando ambas aportaciones; ningún comportamiento ajeno elegido ni refactorizado.
+- OpenAPI regenerado con `OpenApiContractTest -DupdateSnapshot=true`: BUILD SUCCESS. Comparación estructural contra el nuevo develop: rutas y esquemas previos idénticos. La suite completa se ejecuta después sin actualizar el snapshot.
+- **Bloqueo vigente:** #192 sigue abierta y asignada a Fernando. El control actual por rol no acota las incidencias del técnico; #181 no está preparada para integrar. Consumir su política/API pública antes de `limit` y `truncated`, con dos técnicos de ámbitos distintos y pruebas por API directa. No se retira TECHNICIAN ni se decide una política alternativa sin acuerdo con sus responsables.
+- Esta actualización no implementa la autorización pendiente, no acepta ADR-0016 ni habilita mediciones. Kit/observabilidad/SLO: Nacho (#237); dataset/restauración: José; capacidad: Juanjo; pico: Javi, según el reparto actual.
+
 - Base final comprobada con fetch: `develop 50b3950`; rama `feature/incident-map-endpoint`. Sin commits, push, PR ni merge.
 - Paso documental creado primero; las pruebas nuevas se añadieron antes de su implementación. La toolchain inicial no podía compilar Java 17: se utilizó el JDK 17 ya preparado en el entorno y el proxy Maven, fuera del repositorio. No se modificaron POM ni configuración del proyecto.
 - P2 + regresión de consulta de bandeja + modularidad: **26 tests, 0 fallos, 0 errores, 0 omitidos**.

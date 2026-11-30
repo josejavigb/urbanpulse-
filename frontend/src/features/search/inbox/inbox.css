@@ -9,6 +9,13 @@
 .up-inbox__check { display: flex; align-items: center; gap: 10px; min-height: var(--up-tap); }
 .up-inbox__check input { width: 20px; height: 20px; accent-color: var(--up-primary); }
 .up-inbox__filter-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.up-inbox__filter-panel { display: grid; gap: 16px; }
+.up-inbox__filter-panel > summary { display: flex; align-items: center; min-height: var(--up-tap); cursor: pointer; }
+.up-inbox__filter-panel[open] > summary { margin-bottom: 16px; }
+.up-inbox__date-error { color: var(--up-danger); font-size: 14px; }
+.up-inbox__chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.up-inbox__chip { min-height: var(--up-tap); padding: 0 14px; border: 1px solid var(--up-border); border-radius: 999px; background: transparent; color: inherit; font: inherit; font-size: 14px; cursor: pointer; }
+.up-inbox__chip:hover { border-color: var(--up-primary); }
 .up-inbox__list { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .up-inbox__incident-card { display: grid; gap: 12px; }
 .up-inbox__incident { display: block; min-height: var(--up-tap); border-radius: var(--up-radius); color: inherit; text-decoration: none; }
@@ -25,6 +32,6 @@
 .up-inbox__status { color: var(--up-muted); }
 @media (min-width: 720px) {
   .up-inbox__filters { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
-  .up-inbox__statuses, .up-inbox__filter-actions { grid-column: 1 / -1; }
+  .up-inbox__statuses, .up-inbox__filter-actions, .up-inbox__date-error { grid-column: 1 / -1; }
   .up-inbox__status-options { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }

@@ -28,7 +28,9 @@ El CI ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test`.
 
 ## Navegación y distribución
 
-La estructura común (spec `frontend/007`) conserva una sola instancia de cada pantalla: barra inferior en móvil y navegación lateral desde 1024 px. La cabecera muestra UrbanPulse, el título y el rol del personal; el primer enlace de teclado permite saltar al contenido. Redimensionar no reinicia los formularios.
+La estructura común ([spec frontend/012](../docs/specs/frontend/012-navegacion-superior-y-temas/spec.md)) conserva una sola instancia de cada pantalla. La cabecera coloca la marca a la izquierda y Avisos, el selector de tema y Perfil a la derecha. Los destinos se despliegan desde el menú de la cabecera cuando el ancho es inferior a 768 px. `Escape` cierra el menú y devuelve el foco a su botón. El primer enlace de teclado permite saltar al contenido. Redimensionar conserva los datos del formulario abierto.
+
+Mientras no haya una elección explícita, la aplicación usa el tema del sistema y sigue sus cambios con la página abierta. El botón «Modo oscuro» guarda la elección para las siguientes visitas y está disponible también en el acceso y el registro. El color de interfaz del navegador (`theme-color`) acompaña al tema efectivo.
 
 - Ciudadano: Mis incidencias, Nueva, Avisos y Perfil.
 - Operador y técnico: Bandeja, Nueva, Mapa, Avisos y Perfil. Nueva está disponible para todos los roles autorizados, usando el formulario existente de P2.
@@ -45,7 +47,7 @@ La disponibilidad de un enlace es presentación; no sustituye las guardas de ses
 |---|---|
 | `api/` | `client.ts`: `apiFetch` (JSON con el token), `fetchBlob` (ficheros con el token) y `ApiError` con el `code` del ProblemDetail |
 | `session/` | Sesión: `useSession()` da `user`, `login`, `register` y `logout`. El token va en `sessionStorage` |
-| `app/` | Rutas (`access.ts` y `routes.tsx`), guardas de rol, `Page` (cabecera) y la barra inferior |
+| `app/` | Rutas (`access.ts` y `routes.tsx`), guardas de rol, el contenido común `Page` y la navegación superior `TopNav` |
 | `ui/` | Componentes y `tokens.css` de la guía visual: `Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge` y `UnderConstruction` |
 | `lib/` | `messageFor(code)` y `messageForError(error)` (el texto de cualquier error de la API, sin repetir la comprobación de `ApiError`), `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
 | `features/<módulo>/` | Las pantallas de cada bloque. `features/lifecycle/`: el panel de acciones del personal y el botón de reabrir del detalle (spec `frontend/002`), y en `notifications/` la pantalla de avisos de `/notifications` (spec `frontend/003`) |
