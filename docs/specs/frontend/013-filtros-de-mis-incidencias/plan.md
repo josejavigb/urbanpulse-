@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md)
 
-Integración de #193 sobre el contrato aprobado de incidents/012. Usar datos controlados en los tests y la API del proyecto en la pantalla.
+Fernando aprobó este plan para la pantalla de #193 el 30 de noviembre de 2026. Usar el contrato de incidents/012, datos controlados en los tests y la API del proyecto en la pantalla.
 
 ## Pasos
 

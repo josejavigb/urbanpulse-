@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md)
 
-Propuesta para la parte de API de #193. Revisar conjuntamente los controles con frontend/013 antes del primer cambio de código.
+Fernando aprobó este plan para la API de #193 el 30 de noviembre de 2026. La implementación parte de `develop` con las specs y los planes aprobados de #193.
 
 ## Pasos
 

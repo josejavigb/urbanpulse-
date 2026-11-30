@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: frontend
 rf: [RF06]
 autor: Fernando Pinilla Molina
@@ -16,7 +16,7 @@ Buscar reportes propios desde /incidents y distinguir una cuenta sin incidencias
 
 ## Alcance
 
-Conservar el diseño de bandeja, la navegación superior y los dos temas. Integrar filtros, orden y paginación real en escritorio y móvil. Los recorridos simulados de #208 y la vista de avisos siguen sus propias issues.
+Conservar el diseño de bandeja, la navegación superior y los dos temas. Integrar los filtros de estado y categoría, el orden y la paginación real en escritorio y móvil. Los recorridos simulados de #208 y la vista de avisos siguen sus propias issues.
 
 ## Criterios de aceptación
 
@@ -45,8 +45,8 @@ El hook de lista también se usa en detalle. Conservar su comportamiento allí y
 ## Supuestos
 
 - [CONFIRMADO] La pantalla de frontend/005 solicita 20 elementos y ya distingue carga, error y páginas posteriores.
-- [INFERIDO] Los controles de esta entrega corresponden a los parámetros propuestos en incidents/012. Alinear ambas specs en su revisión.
+- [CONFIRMADO] El [diseño de «Mis reportes»](https://www.figma.com/design/LOH1csso5JmxePJwuOC2ao?node-id=1-37) muestra «Estado: todos» y «Más recientes». Fernando aprobó añadir un selector de categoría junto al de estado y ofrecer «Más antiguas» en el mismo selector de orden.
 
 ## Preguntas abiertas
 
-La revisión conjunta de #193 fija los controles definitivos antes de implementar la pantalla.
+Ninguna para #193.

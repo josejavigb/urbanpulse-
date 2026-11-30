@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: incidents
 rf: [RF06]
 autor: Fernando Pinilla Molina
@@ -30,7 +30,7 @@ Ampliar el listado ciudadano existente y conservar su contrato por defecto. La p
 
 | Método y ruta | Parámetros | Resultado |
 |---|---|---|
-| GET /api/v1/incidents | `reporter=me`, `pageSize`, `pageToken`; propuesta opcional `status`, `categoryId` (>0), `sort=createdAtDesc\|createdAtAsc` | 200 con `items` de tipo IncidentSummary y `nextPageToken` |
+| GET /api/v1/incidents | `reporter=me`, `pageSize`, `pageToken`; parámetros opcionales `status`, `categoryId` (>0), `sort=createdAtDesc\|createdAtAsc` | 200 con `items` de tipo IncidentSummary y `nextPageToken` |
 | Errores | 401 sin sesión, 400 INVALID_PAGE_TOKEN para token inválido o incompatible, validación de filtros conforme al contrato vigente | ProblemDetail |
 
 Los filtros se combinan con AND. Una categoría válida sin coincidencias devuelve 200 con lista vacía. El orden ascendente invierte también el desempate y el predicado del cursor. Los clientes conservan los parámetros al pedir la página siguiente.
@@ -50,9 +50,9 @@ Frontend consume la ampliación mediante [frontend/013](../../frontend/013-filtr
 ## Supuestos
 
 - [CONFIRMADO] La issue requiere filtros y orden sobre todos los reportes propios, paginación sin pérdidas y prueba con dos propietarios.
-- [INFERIDO] Para la primera entrega proponemos estado, categoría y fecha de creación en ambos sentidos. Estos controles y los nombres de parámetros son una propuesta para revisar con Fernando y con el diseño de #201.
-- [INFERIDO] Los cursores de nuevas consultas se vinculan a sus criterios normalizados. El formato histórico solo se acepta en la consulta por defecto.
+- [CONFIRMADO] La primera entrega incluye filtros por estado y categoría y orden por fecha de creación en ambos sentidos. Fernando aprobó el contrato el 30 de noviembre de 2026.
+- [CONFIRMADO] Los cursores de nuevas consultas se vinculan a sus criterios normalizados. El formato histórico solo se acepta en la consulta por defecto.
 
 ## Preguntas abiertas
 
-Al revisar el borrador, contrastar estos controles con el diseño de «Mis reportes» enlazado en #193. Registrar cualquier ajuste antes de aprobar contrato y plan.
+Ninguna para #193.
