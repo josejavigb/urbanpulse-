@@ -39,6 +39,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Plantillas de issues: la de funcionalidad añade los apartados "Criterios de aceptación" y "Dependencias", para que todos los issues de funcionalidad se escriban igual, y la de funcionalidad y la de tarea técnica ponen un ejemplo en la primera casilla de criterios (issue #223).
 - Validación de los Design Docs: el DD-007 recupera sus preguntas para el profesor y los DD-001 y DD-007 y el reparto de los DD fijan la entrega de la versión preliminar (lunes 30 de noviembre) y la sesión de validación (martes 1 de diciembre). El `[Unreleased]` se ordena: sin líneas en blanco dentro de las listas, los Design Docs juntos en `Added` y una sola entrada para el DD-003.
 - DD-001 y DD-007 pasan a «En revisión» para la validación: el reenvío periódico del DD-001 (cada 15 s, lo que lleva más de 30 s) encaja con el SLO de entrega en menos de 60 s, y la pregunta de la base de datos independiente queda solo en el DD-002.
+- Design Docs alineados para la entrega: el DD-002 y el DD-006 usan el reenvío periódico del DD-001 (cada 15 s), el DD-004 pasa a «En revisión» y el DD-006 enlaza a los ficheros de los DD.
 
 ## [0.1.0] - 2026-11-06
 
