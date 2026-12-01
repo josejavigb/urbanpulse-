@@ -2,7 +2,7 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de la validación del profesor |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Nacho |
 | Fecha / última revisión | 2026-11-26 / 2026-12-01 |
 | Iteración | Segunda iteración: poder medir los atributos de calidad de la aplicación y fijar los objetivos que se comprueban en la práctica de k6 |
@@ -66,7 +66,7 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 **No objetivos**
 
 - N1. **No hay trazas distribuidas** (OpenTelemetry, Zipkin o Jaeger). Con el `X-Request-ID` propagado (DD-001) basta para seguir una petición entre tres servicios. Se reconsidera si no basta.
-- N2. **No hay centralización de logs en Grafana** (Loki) en esta iteración. Los logs se consultan con `docker compose logs` y `jq` (Q-1).
+- N2. **No hay centralización de logs en Grafana** (Loki) en esta iteración. Los logs se consultan con `docker compose logs` y `jq` (Q-1, decidida: Loki queda como mejora opcional al final, con su ADR).
 - N3. **No hay avisos a nadie** (correo, Slack o guardias). Las alertas se ven en Grafana y Prometheus; no hay nadie de guardia.
 - N4. **No hay SLA:** no hay clientes externos ni penalizaciones, como explica el temario.
 - N5. **No hay observabilidad de AWS** (CloudWatch). Se decide al desplegar.
@@ -219,7 +219,7 @@ Punto de partida: los ejemplos del temario (p50 ≤ 200 ms y p95 ≤ 800 ms en H
 | Inicio de sesión | p50 ≤ 400 ms, p95 ≤ 800 ms, p99 ≤ 1,5 s |
 | Errores | `sli_error_rate` < 1 % en cada ventana de medida; 0 % en la línea base |
 | Fallos funcionales | `sli_functional_failures` = 0 en la línea base. En los demás experimentos se informan aparte, no se mezclan con los errores HTTP |
-| Base de datos | `sli_db_pool_acquire_p95` ≤ 50 ms y sin peticiones esperando conexión en la línea base. El ejemplo del temario (p50 de las consultas ≤ 80 ms) no se puede verificar con `pg_stat_statements` (Q-5) |
+| Base de datos | `sli_db_pool_acquire_p95` ≤ 50 ms y sin peticiones esperando conexión en la línea base. El ejemplo del temario (p50 de las consultas ≤ 80 ms) no se puede verificar con `pg_stat_statements`, así que no se usa como SLO (Q-5, decidida) |
 | Disponibilidad | `sli_availability` ≥ 99,5 % mensual cuando esté desplegada (unas 3 h 40 min al mes). Presupuesto de error: 0,5 %. En local solo se informa, no se exige |
 | Auditoría y contexto | Con los servicios en pie, `sli_outbox_oldest_age_seconds` < 60 s en cada destino |
 
@@ -389,9 +389,6 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 | R-1 | Riesgo | Medir en portátiles, con k6 y la aplicación en la misma máquina | Resultados con ruido y poco comparables entre personas | Una sola máquina de referencia para el informe; CPU limitada por contenedor; tres repeticiones con rango |
 | R-2 | Riesgo | Los experimentos dependen de la carga por SQL y del kit | Retraso en cadena de la etapa 3 | El kit va primero, con la prueba de humo. Para ensayar, el generador de la demo |
 | R-3 | Riesgo | Demasiadas series en Prometheus si se etiqueta mal | Prometheus lento o sin memoria | Solo rutas como plantilla y sin ids en las etiquetas (7.3) |
-| Q-1 | Pregunta (profesor) | ¿Basta con logs JSON consultables con `jq`, o espera verlos en Grafana (Loki)? | Si los quiere en Grafana, dos contenedores más (Loki y su agente) | Nacho |
-| Q-2 | Pregunta (profesor) | ¿Le parecen razonables los SLO propuestos como punto de partida, y el 99,5 % de disponibilidad? | Cambian los umbrales de los experimentos | Nacho |
-| Q-5 | Pregunta (profesor) | ¿Le basta con el tiempo de espera de una conexión del pool y el diagnóstico de `pg_stat_statements` para la base de datos? Un percentil de las consultas, como el de su ejemplo, necesitaría medir cada consulta desde la aplicación con una librería nueva (un *proxy* del datasource), con su ADR | Si lo quiere, una librería más y su coste en la latencia | Nacho |
 
 ## 12. Revisión y resultado
 
@@ -404,7 +401,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
     - y cuatro aclaraciones: `setup()`, perfil de medición, UUID en los logs y `up`.
   - **José** aprobó con comentarios: la base de datos por el pool, la antigüedad del pendiente más antiguo, la métrica de eventos fallidos, una métrica de negocio y 10.000 incidencias como referencia.
 - **Problemas resueltos en la revisión:**
-  - **Base de datos:** el SLO pasa al tiempo de espera de una conexión del pool; `pg_stat_statements` queda como diagnóstico; el percentil de las consultas, como pregunta al profesor (Q-5).
+  - **Base de datos:** el SLO pasa al tiempo de espera de una conexión del pool; `pg_stat_statements` queda como diagnóstico; el percentil de las consultas no se mide (Q-5, decidida después de la validación).
   - **Kit:** fases como escenarios distintos, submétricas por operación y fase, muestras en bruto, ventanas de 10 s, `meta.json`, restauración y espera al reposo antes de cada repetición (7.2).
   - **SLO:** los tres percentiles para cada tipo de operación, cómo se aplican en cada experimento, fallos funcionales aparte y `dropped_iterations` aparte (7.2).
   - **Logs:** sin UUID; `requestId` y `eventId`; perfil `dev,perf` para medir (6.2).
@@ -414,7 +411,11 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
   - **Segunda revisión de Juanjo:** se separan el inicio de la degradación (respecto a la línea base) y la capacidad (por SLO); la recuperación tras el pico se divide en vuelta a los SLO, recuperación HTTP frente a la línea base y recuperación interna, y lo que no se pueda medir se informa como no verificable; `sli_error_rate` declara su clasificación en k6; H-3 se actualiza (7.2 y sección 11).
 - **Validación del profesor (sesión del 1 de diciembre de 2026):**
   - **Q-4, experimento 4:** sobre todo volumen de datos, pero los dos enfoques le valen. La práctica es una guía de experimentos, no una lista cerrada. Se mantiene como volumen, con la carga por SQL de José.
-  - El resto de preguntas abiertas (Q-1, Q-2 y Q-5) las decide el equipo.
+  - El resto de preguntas abiertas las decide el equipo.
+- **Decididas por el equipo después de la validación (1 de diciembre):**
+  - **Q-1, logs:** JSON consultables con `jq`. Loki queda como mejora opcional si sobra tiempo al final, con su ADR (N2).
+  - **Q-2, SLO:** se mantienen los propuestos como hipótesis, con el 99,5 % de disponibilidad. Los confirma o corrige la línea base del experimento 1 (7.2).
+  - **Q-5, base de datos:** basta con el tiempo de espera de una conexión del pool como SLO y `pg_stat_statements` como diagnóstico. No se añade ninguna librería para medir el percentil de las consultas.
 - **Resolución:** revisado por el equipo y validado en la sesión del 1 de diciembre.
 - **Decisiones registradas:** ninguna todavía. ADR previsto en la sección 8.
 - **SLI y SLO tras la línea base:** pendiente del experimento 1. Aquí se anotará, por cada valor, si se confirma o se corrige y por qué.

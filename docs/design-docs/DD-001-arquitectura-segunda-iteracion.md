@@ -2,7 +2,7 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de la validación del profesor |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
 | Fecha / última revisión | 2026-11-18 / 2026-12-01 |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
@@ -103,7 +103,7 @@ Los DD-002 a DD-007 dan por supuesto cómo hablan los servicios, cómo se identi
 | RQ-02 | Calidad (disponibilidad) | El servicio de auditoría está caído mientras se crean y gestionan incidencias | Las peticiones del usuario siguen respondiendo 2xx. Al volver el servicio, llegan todos los registros, sin duplicados (mismo número de `eventId` distintos que acciones). Prueba con `docker compose stop` y un test de integración | Alta |
 | RQ-03 | Calidad (disponibilidad) | El servicio de datos externos, la AEMET o el Ayuntamiento no responden | La incidencia se crea igual. El contexto queda pendiente y se completa al volver. Si una fuente falla al refrescar, se sirven los últimos datos buenos marcados como degradados | Alta |
 | RQ-04 | Calidad (rendimiento) | Una dependencia lenta no debe bloquear al que la llama | Toda llamada HTTP entre servicios tiene un tiempo de espera por intento y un plazo total. Propuesta: 2 s de conexión y 5 s de lectura por intento, como mucho 3 intentos y 15 s en total, que se ajustarán con la medición (DD-007) | Media |
-| RQ-05 | Calidad (escalabilidad) | Toda lectura masiva paginada (enunciado) | Ningún listado devuelve una colección sin límite. Revisión del contrato OpenAPI de cada servicio | Alta |
+| RQ-05 | Calidad (escalabilidad) | Toda lectura masiva paginada (enunciado) | Ninguna lectura masiva devuelve una colección sin límite: o va paginada, o es un catálogo cerrado con su tamaño máximo documentado. Revisión del contrato OpenAPI de cada servicio | Alta |
 | RC-01 | Restricción | La solución más sencilla que cumpla los atributos de calidad medidos (enunciado y AGENTS.md) | Cada tecnología nueva tiene ADR. Este DD no añade broker ni pasarela | Alta |
 | RC-02 | Restricción | Cinco personas y entrega final a principios de enero (confirmado por el profesor), sin entregas intermedias | Plan de la sección 9 dentro del reparto | Alta |
 | RC-03 | Restricción | AWS al final, con un nivel gratuito limitado | Pocas piezas que desplegar. Pendiente de confirmar las condiciones de la cuenta (sección 11) | Media |
@@ -266,7 +266,7 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 
 - Todo listado nuevo, en cualquier servicio, va paginado por cursor.
 - En el monolito se pagina `GET /search/duplicates/{incidentId}`.
-- Para los catálogos cerrados (`categories`, `departments`, `districts`), la propuesta es paginarlos también. Así se cumple el requisito sin excepciones, y el frontend pide la primera página con `pageSize=100`. Si el profesor acepta una excepción para catálogos acotados, nos ahorramos ese cambio (Q-3).
+- Los catálogos cerrados (`categories`, `departments`, `districts`) **no se paginan**: no son lecturas masivas, porque los crea el administrador o vienen de una fuente fija y tienen pocas decenas de elementos. Su tamaño máximo se documenta en el contrato OpenAPI. Si alguno creciera, se pagina (Q-3, decidida por el equipo).
 
 ### 7.3. Modelo y gestión de datos
 
@@ -405,7 +405,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | Una base de datos por servicio, cada una en su propio contenedor PostgreSQL (validado por el profesor) | Independencia de datos real: si cae una base de datos, las demás siguen | Tres contenedores de base de datos en local y más coste en AWS | Va en el ADR de servicios |
 | Foto del contexto guardada en el monolito | El detalle y los filtros no dependen del servicio | El dato se duplica (a propósito) | Sí: revisa el ADR-0015 |
 | Tiempos de espera, reintentos limitados y reenvío periódico | Resiliencia sin librerías nuevas | Configuración que mantener | Sí: resiliencia |
-| Todos los listados paginados, también los catálogos | Cumple el requisito sin excepciones | Cambio de contrato en tres rutas y en el frontend | No (convención de ADR-0008) |
+| Todas las lecturas masivas paginadas; los catálogos cerrados, sin paginar y con tamaño máximo documentado | Cumple el requisito sin cambiar contratos que funcionan | Hay que vigilar que los catálogos sigan siendo pequeños | No (convención de ADR-0008) |
 | nginx en el contenedor del frontend, en lugar de `vite preview` | Un solo origen y un servidor apto para producción | Una configuración de nginx que mantener | Va en el ADR de servicios |
 | Cabecera `Idempotency-Key` común para las operaciones del usuario que se pueden repetir | Una sola forma de reintentar sin duplicar, en todos los DD | El servidor guarda la clave y la respuesta durante un tiempo | No: se añade al ADR-0008 |
 
@@ -433,7 +433,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 
 - Las URL y los ids actuales no cambian.
 - Los tokens emitidos antes del cambio a RS256 dejan de valer: como mucho, una hora de sesión.
-- Los catálogos (`categories`, `departments`, `districts`) pasan a paginarse, si se confirma Q-3, y el frontend se ajusta en la misma PR.
+- Los catálogos (`categories`, `departments`, `districts`) no cambian: siguen sin paginar (Q-3).
 
 **Reversión:** con `mode=local` en cada propiedad de la transición, mientras exista la tabla local.
 
@@ -450,7 +450,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 | RQ-02 | Receptor que responde `400` | Test de integración | El evento queda en la tabla de fallidos y la publicación se completa; en el log solo `eventId`, `type` y código | Test |
 | RQ-02 | Receptor que responde `400` y falla el guardado en la tabla de fallidos | Test de integración | La publicación sigue incompleta y el evento no se pierde | Test |
 | RQ-02 | Receptor que responde `401` (clave de servicio errónea) | Test de integración | La publicación sigue incompleta y salta la alerta; nada va a la tabla de fallidos | Test |
-| RQ-05 | Revisión de cada contrato OpenAPI | CI | Ningún listado sin `pageToken` | Prueba de contrato |
+| RQ-05 | Revisión de cada contrato OpenAPI | CI | Ninguna lectura masiva sin `pageToken`; los catálogos cerrados, con su tamaño máximo documentado | Prueba de contrato |
 | Rendimiento | k6 sobre la creación de incidencias, con y sin los servicios en pie | Máquina de medición (DD-007) | Mismo p95 con el servicio caído (umbral en el DD-007) | Informe de k6 |
 
 **Qué solo se puede validar en la nube:** la latencia de red real entre servicios y el comportamiento del balanceador. En local medimos la lógica y la resiliencia. Las cifras de latencia de AWS serán otras y se medirán al desplegar.
@@ -465,8 +465,6 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 | R-2 | Riesgo | Duplicados por la entrega al menos una vez | Registros de auditoría repetidos | Idempotencia por `eventId` en todos los receptores, con test |
 | R-3 | Riesgo | Se copian piezas comunes en tres proyectos | Que diverjan (por ejemplo, el formato de errores) | Prueba de contrato en cada servicio y revisión cruzada |
 | R-4 | Riesgo | Más tiempo de CI con tres proyectos | PR más lentas | Ejecutar cada proyecto solo si cambian sus ficheros |
-| Q-3 | Pregunta (profesor) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Sesión con el profesor (Nacho) |
-| Q-4 | Pregunta (profesor) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o lo quiere también en las URL? | Si lo quiere en las URL, pasamos a 6.2 C | Sesión con el profesor (Fernando) |
 | Q-5 | Pregunta (equipo) | ¿Qué condiciones tiene la cuenta de AWS que vamos a usar (créditos, instancias gratuitas)? | Cambia cuántas instancias de base de datos podemos tener | Antes del despliegue (Nacho) |
 
 ## 12. Revisión y resultado
@@ -491,7 +489,11 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
   - **Base de datos independiente** (Q-9 del DD-002, antes Q-2 de este DD): **un contenedor para cada base de datos**, no una base lógica en un servidor compartido. Cambian 7.3, 7.6 y la sección 8.
   - **Entrega final:** a principios de enero, sin entregas intermedias.
   - Además, comentó que bastaba con un DD general. Se mantienen los siete, uno por decisión importante.
-  - El resto de preguntas abiertas (Q-3, Q-4 y Q-5) las decide el equipo.
+  - El resto de preguntas abiertas las decide el equipo.
+- **Decididas por el equipo después de la validación (1 de diciembre):**
+  - **Q-3, paginación de catálogos:** los catálogos cerrados (categorías, departamentos y distritos) no se paginan; se documenta su tamaño máximo. El requisito se refiere a las lecturas masivas (7.2).
+  - **Q-4, UUID en las URL:** no. El UUID va en los contratos entre servicios y en las respuestas, y las URL siguen con el id numérico (6.2 A).
+  - Sigue abierta la Q-5 (condiciones de la cuenta de AWS), que se resuelve antes del despliegue.
 - **Resolución:** revisado por el equipo y validado en la sesión del 1 de diciembre, con los cambios anteriores.
 - **Decisiones registradas:** ninguna todavía. ADR previstos en la sección 8.
 - **Diferencias observadas tras implementar:** —
