@@ -34,7 +34,7 @@ class IncidentMapFacadeTest {
         var candidates = IntStream.range(0, count).mapToObj(i -> new IncidentMapCandidate((long) i,
                 "Punto", IncidentStatus.REPORTED, 1L, null, 36.7, -4.4, Instant.EPOCH, null)).toList();
         when(repository.findMapCandidates(eq(bounds), eq(filters.statuses()), anyBoolean(), anyLong(),
-                anyBoolean(), any(), anyBoolean(), any(), anyBoolean(), any(), any())).thenReturn(candidates);
+                anyBoolean(), any(), anyBoolean(), any(), anyBoolean(), any(), anyBoolean(), any(), any())).thenReturn(candidates);
 
         var result = service.findForMap(new IncidentMapCriteria(bounds, filters, limit));
 
@@ -42,7 +42,7 @@ class IncidentMapFacadeTest {
         assertThat(result.truncated()).isEqualTo(truncated);
         verify(repository).findMapCandidates(eq(bounds), eq(filters.statuses()), eq(false), eq(0L),
                 eq(false), eq(Instant.EPOCH), eq(false), eq(Instant.EPOCH), eq(false),
-                eq(IncidentPriority.LOW), eq(Limit.of(limit + 1)));
+                eq(IncidentPriority.LOW), eq(false), eq(java.util.Set.of(0L)), eq(Limit.of(limit + 1)));
         verifyNoMoreInteractions(repository);
         verifyNoInteractions(identity, events);
     }
