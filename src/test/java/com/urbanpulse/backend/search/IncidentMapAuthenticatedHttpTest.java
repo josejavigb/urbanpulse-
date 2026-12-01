@@ -71,6 +71,26 @@ class IncidentMapAuthenticatedHttpTest {
                 .andExpect(jsonPath("$.truncated").value(true)).andExpect(jsonPath("$.nextPageToken").doesNotExist());
     }
 
+    @Test void search_confirmedDuplicate_isHiddenButPendingOneStays() throws Exception {
+        long original = insert("VALIDATED", "HIGH");
+        long confirmed = insert("VALIDATED", "HIGH");
+        long pending = insert("VALIDATED", "HIGH");
+        candidate(original, confirmed, "CONFIRMED");
+        candidate(original, pending, "PENDING");
+        mvc.perform(request().header("Authorization", "Bearer " + token("OPERATOR", Instant.now())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id").value(org.hamcrest.Matchers.containsInAnyOrder(
+                        (int) original, (int) pending)))
+                .andExpect(jsonPath("$.truncated").value(false));
+    }
+
+    private void candidate(long original, long duplicate, String status) {
+        jdbc.update("""
+                insert into duplicate_candidates (id,original_incident_id,duplicate_incident_id,similarity_score,
+                                                  status,created_at)
+                values (gen_random_uuid(),?,?,0.9,?,now())""", original, duplicate, status);
+    }
+
     private MockHttpServletRequestBuilder request() {
         return get("/api/v1/search/map-incidents").param("minLatitude", "36.8").param("maxLatitude", "37.3")
                 .param("minLongitude", "-4.2").param("maxLongitude", "-3.7");

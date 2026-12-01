@@ -29,6 +29,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
               and (:hasCreatedFrom = false or i.createdAt >= :createdFromInclusive)
               and (:hasCreatedTo = false or i.createdAt < :createdToExclusive)
               and (:hasPriority = false or i.priority = :priority)
+              and (:hasExcluded = false or i.id not in :excludedIds)
             order by case
                 when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.URGENT then 0
                 when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.HIGH then 1
@@ -45,6 +46,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
             @Param("hasCreatedTo") boolean hasCreatedTo,
             @Param("createdToExclusive") Instant createdToExclusive,
             @Param("hasPriority") boolean hasPriority, @Param("priority") IncidentPriority priority,
+            @Param("hasExcluded") boolean hasExcluded, @Param("excludedIds") Set<Long> excludedIds,
             Limit limit);
 
     // Primera pagina y siguientes de "mis incidencias" (spec 004): dos metodos en vez de uno con

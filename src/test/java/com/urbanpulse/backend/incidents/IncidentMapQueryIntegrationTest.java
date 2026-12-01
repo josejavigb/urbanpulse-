@@ -56,6 +56,18 @@ class IncidentMapQueryIntegrationTest {
     }
 
     @Test
+    void findForMap_excludedIncidents_areSkippedBeforeLimitAndTruncation() {
+        long kept = insert(36.7, -4.4, "URGENT", "VALIDATED", TIME);
+        long duplicate = insert(36.7, -4.4, "URGENT", "VALIDATED", TIME.plusSeconds(1));
+        long next = insert(36.7, -4.4, "HIGH", "VALIDATED", TIME);
+        var base = criteria(2);
+        var result = service.findForMap(new IncidentMapCriteria(base.bounds(), base.filters(), 2,
+                java.util.Set.of(duplicate)));
+        assertThat(result.items()).extracting(IncidentMapCandidate::id).containsExactly(kept, next);
+        assertThat(result.truncated()).isFalse();
+    }
+
+    @Test
     void findForMap_prioritiesAndTies_orderNullLastThenOldestAndId() {
         long noPriority = insert(36.7, -4.4, null, "REPORTED", TIME.minusSeconds(100));
         long low = insert(36.7, -4.4, "LOW", "REPORTED", TIME);

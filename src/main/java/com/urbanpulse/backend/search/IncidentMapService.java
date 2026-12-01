@@ -7,6 +7,7 @@ import com.urbanpulse.backend.incidents.IncidentMapCriteria;
 import com.urbanpulse.backend.incidents.IncidentSearchCriteria;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
 import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +18,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.EnumSet;
+import java.util.Set;
 
 @Service
 public class IncidentMapService {
@@ -28,12 +30,14 @@ public class IncidentMapService {
     private final CurrentUserService currentUserService;
     private final CatalogService catalogService;
     private final IncidentService incidentService;
+    private final DuplicateCandidateRepository duplicateCandidates;
 
     public IncidentMapService(CurrentUserService currentUserService, CatalogService catalogService,
-                              IncidentService incidentService) {
+                              IncidentService incidentService, DuplicateCandidateRepository duplicateCandidates) {
         this.currentUserService = currentUserService;
         this.catalogService = catalogService;
         this.incidentService = incidentService;
+        this.duplicateCandidates = duplicateCandidates;
     }
 
     @Transactional(readOnly = true)
@@ -61,7 +65,7 @@ public class IncidentMapService {
                 new IncidentSearchCriteria(filters.statuses() == null
                         ? EnumSet.allOf(IncidentStatus.class) : filters.statuses(), filters.categoryId(),
                         startOfDay(filters.createdFrom()), startOfFollowingDay(filters.createdTo()), filters.priority()),
-                limit);
+                limit, Set.copyOf(duplicateCandidates.findConfirmedDuplicateIncidentIds()));
         var result = incidentService.findForMap(criteria);
         return new IncidentMapResponse(result.items().stream().map(point -> new IncidentMapPoint(
                 point.id(), point.title(), point.status(), point.categoryId(), point.priority(),

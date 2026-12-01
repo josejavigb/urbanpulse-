@@ -142,6 +142,10 @@ Pasos de aproximadamente 15–60 minutos. Si alguno crece, se subdivide mantenie
 - Solo al finalizar implementación y pruebas se cambiará la spec a `implementada`; no ahora.
 - [x] Hecho
 
+### 8. Ocultar los duplicados confirmados — Javier
+
+`search` lee de su propia tabla `duplicate_candidates` los `duplicateIncidentId` con estado `CONFIRMED` y los pasa en `IncidentMapCriteria.excludedIncidentIds`; P2 los excluye en la misma consulta (`not in`), antes del límite. Ficheros: `DuplicateCandidateRepository`, `IncidentMapService`, `IncidentMapCriteria`, `IncidentService`, `IncidentRepository` (Fernando revisa los tres de P2). Tests: `IncidentMapServiceTest`, `IncidentMapQueryIntegrationTest` y `IncidentMapAuthenticatedHttpTest` (criterio 14). Verificar con `./mvnw -Dtest='IncidentMap*' test`.
+
 ## Verificación final
 
 - [x] Plan aprobado e implementación expresamente autorizada por Juanjo; ADR creado en `proposed`, aceptación formal pendiente para integración.

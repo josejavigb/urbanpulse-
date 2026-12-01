@@ -177,6 +177,8 @@ public class IncidentService {
                 filters.createdToExclusive() == null ? Instant.EPOCH : filters.createdToExclusive(),
                 filters.priority() != null,
                 filters.priority() == null ? IncidentPriority.LOW : filters.priority(),
+                !criteria.excludedIncidentIds().isEmpty(),
+                criteria.excludedIncidentIds().isEmpty() ? Set.of(0L) : criteria.excludedIncidentIds(),
                 Limit.of(criteria.limit() + 1));
         return new IncidentMapResult(fetched.stream().limit(criteria.limit()).toList(),
                 fetched.size() > criteria.limit());

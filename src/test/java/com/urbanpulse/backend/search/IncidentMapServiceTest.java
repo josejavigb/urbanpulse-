@@ -2,6 +2,7 @@ package com.urbanpulse.backend.search;
 
 import com.urbanpulse.backend.identity.*;
 import com.urbanpulse.backend.incidents.*;
+import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,9 +25,20 @@ class IncidentMapServiceTest {
     private final CurrentUserService identity = mock(CurrentUserService.class);
     private final CatalogService catalogs = mock(CatalogService.class);
     private final IncidentService incidents = mock(IncidentService.class);
+    private final DuplicateCandidateRepository duplicates = mock(DuplicateCandidateRepository.class);
     private IncidentMapService service;
 
-    @BeforeEach void setUp() { service = new IncidentMapService(identity, catalogs, incidents); }
+    @BeforeEach void setUp() { service = new IncidentMapService(identity, catalogs, incidents, duplicates); }
+
+    @Test void search_confirmedDuplicates_areExcludedInsideTheQuery() {
+        when(duplicates.findConfirmedDuplicateIncidentIds()).thenReturn(List.of(7L, 9L));
+        when(incidents.findForMap(any())).thenReturn(new IncidentMapResult(List.of(), false));
+        service.search(filters("36.5", "37", "-4.5", "-4"), 2);
+        var captor = ArgumentCaptor.forClass(IncidentMapCriteria.class);
+        verify(incidents).findForMap(captor.capture());
+        assertThat(captor.getValue().excludedIncidentIds()).containsExactlyInAnyOrder(7L, 9L);
+        assertThat(captor.getValue().limit()).isEqualTo(2);
+    }
 
     private IncidentMapFilters filters(String minLat, String maxLat, String minLon, String maxLon) {
         return new IncidentMapFilters(decimal(minLat), decimal(maxLat), decimal(minLon), decimal(maxLon),

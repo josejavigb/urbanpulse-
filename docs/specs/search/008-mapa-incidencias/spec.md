@@ -39,6 +39,7 @@ Contrato funcional aprobado por Javier y visto bueno de Fernando para ampliar la
 11. Dada la búsqueda en P2, cuando se ejecuta, entonces aplica área, validez de coordenadas y filtros antes de limitar, materializa como máximo `limit + 1` proyecciones y no ejecuta `COUNT` ni consultas de detalle por punto.
 12. Dada la integración, cuando se verifica, entonces `search` solo utiliza la API pública de `incidents`; no accede a entidades/repositorios de P2 ni llama a `UrbanContextService` o `AssignmentService` para este endpoint.
 13. Dado el contrato publicado, cuando se compara con esta spec, entonces OpenAPI refleja límites, errores y respuesta sin cursor; RF07 conserva su contrato y la excepción arquitectónica queda documentada y revisada.
+14. Dadas dos incidencias en las que un `OPERATOR` confirmó la segunda como duplicado de la primera, cuando se consulta el mapa, entonces solo aparece la original; la confirmada como duplicado se descarta en la consulta de P2 antes del límite y de `truncated`. Un candidato `PENDING` o `REJECTED` no oculta nada. Es provisional hasta la unión de incidencias del DD-004.
 
 ## Contrato (ADR-0008, excepción específica de RF08)
 
