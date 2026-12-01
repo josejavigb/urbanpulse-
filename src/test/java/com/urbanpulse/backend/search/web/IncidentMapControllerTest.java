@@ -33,6 +33,7 @@ class IncidentMapControllerTest {
     @MockitoBean private CurrentUserService identity;
     @MockitoBean private CatalogService catalogs;
     @MockitoBean private IncidentService incidents;
+    @MockitoBean private com.urbanpulse.backend.search.domain.DuplicateCandidateRepository duplicates;
 
     @BeforeEach void setUp() {
         when(incidents.findForMap(any())).thenReturn(new IncidentMapResult(List.of(), false));
