@@ -17,7 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
-- Endpoint geográfico RF08 `GET /api/v1/search/map-incidents` (spec `search/008`, issue #180): selección limitada de incidencias por área y filtros, con prioridad, coordenadas y truncado explícito; excepción de cursor documentada en ADR-0016.
+- Endpoint geográfico RF08 `GET /api/v1/search/map-incidents` (spec `search/008`, issue #180): selección limitada de incidencias por área y filtros, con prioridad, coordenadas y truncado explícito; excepción de cursor documentada en ADR-0016. De momento solo para `OPERATOR` y `ADMIN`: `TECHNICIAN` recibe 403 hasta que exista su ámbito por departamento (deuda D-S2).
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 - Número de avisos sin leer (spec `lifecycle/009`, issue #209): `GET /api/v1/notifications/unread-count` devuelve cuántos avisos del usuario actual no están leídos, para mostrarlo en la campana (spec `frontend/010`).
 - Número de avisos sin leer en la campana (spec `frontend/010`, issue #209): la barra muestra cuántos avisos hay sin leer, con "99+" a partir de 100, se actualiza al navegar y al leer un aviso, y solo cuenta la respuesta de la última petición.

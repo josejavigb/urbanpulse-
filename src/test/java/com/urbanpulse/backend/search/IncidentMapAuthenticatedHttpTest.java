@@ -33,7 +33,7 @@ class IncidentMapAuthenticatedHttpTest {
     @Autowired private JdbcTemplate jdbc;
     @Value("${urbanpulse.jwt.secret}") private String secret;
 
-    @ParameterizedTest @ValueSource(strings = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    @ParameterizedTest @ValueSource(strings = {"OPERATOR", "ADMIN"})
     void search_eachStaffRole_canReadPointWithoutUrbanContext(String role) throws Exception {
         long id = insert("CLOSED", "HIGH");
         mvc.perform(request().header("Authorization", "Bearer " + token(role, Instant.now())))
@@ -51,9 +51,12 @@ class IncidentMapAuthenticatedHttpTest {
         }
     }
 
-    @Test void search_citizen_isForbidden() throws Exception {
-        mvc.perform(request().header("Authorization", "Bearer " + token("CITIZEN", Instant.now())))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    @ParameterizedTest @ValueSource(strings = {"CITIZEN", "TECHNICIAN"})
+    void search_roleWithoutMapAccess_isForbidden(String role) throws Exception {
+        insert("VALIDATED", "HIGH");
+        mvc.perform(request().header("Authorization", "Bearer " + token(role, Instant.now())))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.items").doesNotExist());
     }
 
     @Test void search_combinedFilters_returnsTruncationWithoutCursor() throws Exception {

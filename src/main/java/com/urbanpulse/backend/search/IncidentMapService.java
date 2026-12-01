@@ -38,7 +38,7 @@ public class IncidentMapService {
 
     @Transactional(readOnly = true)
     public IncidentMapResponse search(IncidentMapFilters filters, Integer requestedLimit) {
-        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        currentUserService.requireAnyRole(Role.OPERATOR, Role.ADMIN);
         if (filters == null) throw new InvalidIncidentMapFilterException("filters");
         validateAxis(filters.minLatitude(), filters.maxLatitude(), 90, "minLatitude", "maxLatitude");
         validateAxis(filters.minLongitude(), filters.maxLongitude(), 180, "minLongitude", "maxLongitude");

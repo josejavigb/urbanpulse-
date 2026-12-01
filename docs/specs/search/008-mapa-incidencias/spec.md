@@ -26,7 +26,7 @@ Contrato funcional aprobado por Javier y visto bueno de Fernando para ampliar la
 
 ## Criterios de aceptación
 
-1. Dado personal con `OPERATOR`, `TECHNICIAN` o `ADMIN`, cuando consulta un rectángulo válido, entonces recibe 200 y solo incidencias dentro de sus cuatro bordes inclusivos; cada rol está autorizado expresamente.
+1. Dado personal con `OPERATOR` o `ADMIN`, cuando consulta un rectángulo válido, entonces recibe 200 y solo incidencias dentro de sus cuatro bordes inclusivos; cada rol está autorizado expresamente. `TECHNICIAN` recibe 403 `FORBIDDEN` hasta que exista su ámbito por departamento (#192, #225; deuda D-S2).
 2. Dada una consulta válida sin token, cuando accede, entonces recibe 401 `UNAUTHENTICATED`; con token inválido/caducado recibe 401 `INVALID_TOKEN`, conforme al contrato común de identidad. Un usuario sin ninguno de los roles permitidos recibe 403 `FORBIDDEN`.
 3. Dados límites ausentes, no finitos, fuera de rango, iguales o invertidos, cuando consulta, entonces recibe 422 `VALIDATION_ERROR`. Un parámetro que no puede convertirse a número recibe 400 `MALFORMED_REQUEST`.
 4. Dado un rectángulo con amplitud superior a 0,5° en cualquiera de los ejes, cuando consulta, entonces recibe 422 `VALIDATION_ERROR` con el campo afectado y sin llamar a P2; amplitudes exactamente iguales a 0,5° se aceptan.
@@ -44,7 +44,7 @@ Contrato funcional aprobado por Javier y visto bueno de Fernando para ampliar la
 
 | Método | Ruta | Roles | Petición | Respuesta | Errores |
 |---|---|---|---|---|---|
-| GET | `/api/v1/search/map-incidents` | `OPERATOR`, `TECHNICIAN`, `ADMIN` | Cuatro límites obligatorios; `statuses`, `categoryId`, `priority`, `createdFrom`, `createdTo`, `limit` opcionales | 200 `IncidentMapResponse` | 400, 401, 403, 422 |
+| GET | `/api/v1/search/map-incidents` | `OPERATOR`, `ADMIN` | Cuatro límites obligatorios; `statuses`, `categoryId`, `priority`, `createdFrom`, `createdTo`, `limit` opcionales | 200 `IncidentMapResponse` | 400, 401, 403, 422 |
 
 ### Área y extensión máxima
 
@@ -132,7 +132,7 @@ El esquema exige coordenadas no nulas; se excluyen defensivamente coordenadas no
 
 ### Errores y seguridad
 
-- JWT `Authorization: Bearer`; autorización en el servicio de `search` con `CurrentUserService.requireAnyRole(OPERATOR, TECHNICIAN, ADMIN)`. `ADMIN` no hereda roles: se permite expresamente.
+- JWT `Authorization: Bearer`; autorización en el servicio de `search` con `CurrentUserService.requireAnyRole(OPERATOR, ADMIN)`. `ADMIN` no hereda roles: se permite expresamente. `TECHNICIAN` queda fuera mientras no se pueda acotar a su departamento (D-S2).
 - ProblemDetail común, `application/problem+json`, `code`, `requestId`, `X-Request-ID`; validación con `errors[]`.
 - 400 `MALFORMED_REQUEST`: números/entero, enums o fechas no interpretables.
 - 401 `UNAUTHENTICATED` sin token o `INVALID_TOKEN` con token inválido/caducado; 403 `FORBIDDEN`.

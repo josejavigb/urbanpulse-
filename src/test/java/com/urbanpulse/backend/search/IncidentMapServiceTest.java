@@ -36,7 +36,7 @@ class IncidentMapServiceTest {
     private IncidentMapFilters valid() { return filters("36.5", "37", "-4.5", "-4"); }
 
     @Test void search_unauthorized_checksRoleBeforeP2OrCatalog() {
-        doThrow(new ForbiddenException()).when(identity).requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        doThrow(new ForbiddenException()).when(identity).requireAnyRole(Role.OPERATOR, Role.ADMIN);
         assertThatThrownBy(() -> service.search(valid(), 500)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(incidents, catalogs);
     }

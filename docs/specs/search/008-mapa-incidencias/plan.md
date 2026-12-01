@@ -200,7 +200,7 @@ Nombres reales de métodos implementados. CA13 se verifica mediante `IncidentMap
 
 - Incorporado `develop b1367db` a la rama de #181. Conflicto limitado a CHANGELOG, resuelto conservando ambas aportaciones; ningún comportamiento ajeno elegido ni refactorizado.
 - OpenAPI regenerado con `OpenApiContractTest -DupdateSnapshot=true`: BUILD SUCCESS. Comparación estructural contra el nuevo develop: rutas y esquemas previos idénticos. La suite completa se ejecuta después sin actualizar el snapshot.
-- **Bloqueo vigente:** #192 sigue abierta y asignada a Fernando. El control actual por rol no acota las incidencias del técnico; #181 no está preparada para integrar. Consumir su política/API pública antes de `limit` y `truncated`, con dos técnicos de ámbitos distintos y pruebas por API directa. No se retira TECHNICIAN ni se decide una política alternativa sin acuerdo con sus responsables.
+- **Ámbito del técnico:** hasta que #192 y #225 permitan saber el departamento del técnico, el mapa solo admite `OPERATOR` y `ADMIN`; `TECHNICIAN` recibe 403 sin consultar `incidents`, como se acordó en la revisión de #181. Al integrarse, se vuelve a admitir aplicando su ámbito antes de `limit` y `truncated`, con dos técnicos de ámbitos distintos y pruebas por API directa (deuda D-S2).
 - Esta actualización no implementa la autorización pendiente, no acepta ADR-0016 ni habilita mediciones. Kit/observabilidad/SLO: Nacho (#237); dataset/restauración: José; capacidad: Juanjo; pico: Javi, según el reparto actual.
 
 ## Evidencia de ejecución local antes de publicar · 2026-11-15
