@@ -4,7 +4,7 @@
 |---|---|
 | Estado | En revisión; pendiente de la validación del profesor |
 | Autoría | Nacho |
-| Fecha / última revisión | 2026-11-26 / 2026-11-30 |
+| Fecha / última revisión | 2026-11-26 / 2026-12-01 |
 | Iteración | Segunda iteración: poder medir los atributos de calidad de la aplicación y fijar los objetivos que se comprueban en la práctica de k6 |
 | Revisores | José y Juanjo; validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
 | Enlaces | Issue #217 · PR #220 · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
@@ -239,7 +239,7 @@ Punto de partida: los ejemplos del temario (p50 ≤ 200 ms y p95 ≤ 800 ms en H
 - **Si faltan muestras o métricas** para decidir alguno de estos puntos, se informa como **no verificable**, nunca como recuperación inmediata ni como cero.
 - **`dropped_iterations`** se informa junto a la tasa pedida y la real, nunca sumado a los errores HTTP.
 
-¿Por qué 99,5 % y no 99,9 %? La aplicación corre en una sola instancia de cada servicio y en una sola base de datos (DD-001). Cada despliegue o reinicio ya cuesta minutos, así que tres nueves no son realistas sin réplicas.
+¿Por qué 99,5 % y no 99,9 %? La aplicación corre en una sola instancia de cada servicio y de cada base de datos (DD-001). Cada despliegue o reinicio ya cuesta minutos, así que tres nueves no son realistas sin réplicas.
 
 **Alertas** **[Propuesta]**
 
@@ -391,7 +391,6 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 | R-3 | Riesgo | Demasiadas series en Prometheus si se etiqueta mal | Prometheus lento o sin memoria | Solo rutas como plantilla y sin ids en las etiquetas (7.3) |
 | Q-1 | Pregunta (profesor) | ¿Basta con logs JSON consultables con `jq`, o espera verlos en Grafana (Loki)? | Si los quiere en Grafana, dos contenedores más (Loki y su agente) | Nacho |
 | Q-2 | Pregunta (profesor) | ¿Le parecen razonables los SLO propuestos como punto de partida, y el 99,5 % de disponibilidad? | Cambian los umbrales de los experimentos | Nacho |
-| Q-4 | Pregunta (profesor) | El experimento 4 de la práctica dice "lectura y escritura" en la tabla y "volumen de datos" en su desarrollo. ¿Cuál quiere? | Cambia el experimento 4 | Pendiente de su respuesta (pregunta 3 del reparto de los DD) |
 | Q-5 | Pregunta (profesor) | ¿Le basta con el tiempo de espera de una conexión del pool y el diagnóstico de `pg_stat_statements` para la base de datos? Un percentil de las consultas, como el de su ejemplo, necesitaría medir cada consulta desde la aplicación con una librería nueva (un *proxy* del datasource), con su ADR | Si lo quiere, una librería más y su coste en la latencia | Nacho |
 
 ## 12. Revisión y resultado
@@ -413,7 +412,10 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
   - **Registro de eventos:** la antigüedad del pendiente más antiguo por destino, los eventos fallidos y los errores de clave de servicio, con sus alertas (7.2).
   - **Q-3, base de datos de referencia:** 10.000 incidencias repartidas en un año, restauradas antes de cada repetición (José, 7.3).
   - **Segunda revisión de Juanjo:** se separan el inicio de la degradación (respecto a la línea base) y la capacidad (por SLO); la recuperación tras el pico se divide en vuelta a los SLO, recuperación HTTP frente a la línea base y recuperación interna, y lo que no se pueda medir se informa como no verificable; `sli_error_rate` declara su clasificación en k6; H-3 se actualiza (7.2 y sección 11).
-- **Resolución:** pendiente.
+- **Validación del profesor (sesión del 1 de diciembre de 2026):**
+  - **Q-4, experimento 4:** sobre todo volumen de datos, pero los dos enfoques le valen. La práctica es una guía de experimentos, no una lista cerrada. Se mantiene como volumen, con la carga por SQL de José.
+  - El resto de preguntas abiertas (Q-1, Q-2 y Q-5) las decide el equipo.
+- **Resolución:** revisado por el equipo y validado en la sesión del 1 de diciembre.
 - **Decisiones registradas:** ninguna todavía. ADR previsto en la sección 8.
 - **SLI y SLO tras la línea base:** pendiente del experimento 1. Aquí se anotará, por cada valor, si se confirma o se corrige y por qué.
 - **Diferencias observadas tras implementar:** —

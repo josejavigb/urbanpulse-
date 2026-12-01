@@ -267,9 +267,11 @@ Puede ser un documento corto: la interfaz `AttachmentStorage` del ADR-0010 ya es
 
 Después de H4 empieza la implementación, con spec y plan por funcionalidad como hasta ahora.
 
-## Preguntas para el profesor (sesión del martes 1 de diciembre)
+## Preguntas para el profesor (respondidas en la sesión del martes 1 de diciembre)
 
-1. ¿Le parece bien un DD por cambio (los siete que proponemos)?
-2. ¿La comunicación entre servicios por HTTP es lo que espera?
-3. El experimento 4 de la práctica se contradice (lectura y escritura frente a volumen de datos). Lo tratamos como de volumen: ¿es correcto?
-4. ¿Cuál es la fecha exacta de la entrega final? ¿Hay alguna entrega intermedia?
+1. **¿Le parece bien un DD por cambio (los siete que proponemos)?** Le bastaba con un DD general, pero se quedan los siete.
+2. **¿La comunicación entre servicios por HTTP es lo que espera?** Sí: HTTP con *outbox* le vale. Además, pidió **un contenedor para cada base de datos** (DD-001 y DD-002).
+3. **El experimento 4, ¿lectura y escritura o volumen de datos?** Sobre todo volumen, pero los dos le valen: la práctica es una guía de experimentos.
+4. **¿Fecha de la entrega final y entregas intermedias?** Principios de enero, sin entregas intermedias.
+
+El resto de preguntas abiertas de cada DD las decide el equipo.

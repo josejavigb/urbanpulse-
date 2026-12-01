@@ -132,9 +132,9 @@ El trabajo se hace en este orden de prioridad. Una etapa puede empezar antes de 
 | **Jueves 20** | Borrador completo del DD-001: los demás lo necesitan para cerrar sus secciones de comunicación, UUID y resiliencia |
 | **Sábado 22** | Borradores de los DD-002 a DD-007, en su PR |
 | **Domingo 23 y lunes 24** | Revisión cruzada de las PR y ajustes |
-| **Martes 24** | Sesión con el profesor: presentamos los siete DD para que los valide |
+| **Lunes 30 y martes 1 de diciembre** | Entrega de la versión preliminar de los siete DD en el Campus Virtual y sesión de validación con el profesor |
 | **Desde el 25** | Etapas 2 y 3: terminar la primera versión (el mapa primero), congelarla y medir. Cada uno empieza su parte de la etapa 4 en cuanto su DD esté aceptado |
-| **Mediados de diciembre** | Entrega final, con la aplicación desplegada en AWS (fecha exacta por confirmar) |
+| **Principios de enero** | Entrega final, con la aplicación desplegada en AWS. No hay entregas intermedias (confirmado por el profesor) |
 
 Las fechas de la semana del 24 son una propuesta. Van justas, sobre todo el DD-001, así que conviene confirmarlas en la reunión de arranque.
 
@@ -154,5 +154,7 @@ Las fechas de la semana del 24 son una propuesta. Van justas, sobre todo el DD-0
 
 ## 6. Dudas abiertas
 
-1. **El experimento 4:** por la parte más extensa del enunciado, lo tratamos como de volumen de datos. Lo confirmamos con el profesor el martes 24.
-2. **La fecha exacta de la entrega final** (a mediados de diciembre) y si hay alguna entrega intermedia.
+Resueltas con el profesor el 1 de diciembre:
+
+1. **El experimento 4:** sobre todo volumen de datos, aunque los dos enfoques le valen. Se mantiene como volumen.
+2. **La entrega final** es a principios de enero, sin entregas intermedias.

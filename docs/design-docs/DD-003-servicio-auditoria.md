@@ -106,7 +106,7 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 | RQ-6 | Privacidad | Los mínimos datos personales en la base de datos de auditoría, y los que se pueden borrar, separados del registro | Del ciudadano solo se guarda el id; del personal, el id, el rol y el nombre, que son lo necesario para saber quién hizo cada cambio y se conservan durante el plazo que fije la normativa (Q-4). Los textos libres van en una tabla aparte que se puede borrar sin tocar el registro. Revisión del esquema | Alta |
 | RQ-7 | Calidad (fiabilidad) | Con el servicio en pie, la auditoría no se queda atrás | El SLO del DD-007: un evento llega al servicio en menos de 1 minuto (`sli_outbox_oldest_age_seconds` < 60 s). Se mide con la antigüedad del evento pendiente más viejo, y hay alertas de eventos pendientes y fallidos | Media |
 | RC-1 | Restricción | Lo que fija el DD-001: envío por HTTP desde el registro de eventos, formato común de los eventos, UUID, tokens firmados con RS256 y sin Spring Security | Revisión cruzada con el DD-001 | Alta |
-| RC-2 | Restricción | La solución más sencilla que cumpla y entrega a mediados de diciembre | Ninguna tecnología nueva fuera de las del DD-001, y cada una con su ADR | Alta |
+| RC-2 | Restricción | La solución más sencilla que cumpla y entrega final a principios de enero (confirmada por el profesor) | Ninguna tecnología nueva fuera de las del DD-001, y cada una con su ADR | Alta |
 
 ## 5. Arquitectura actual y dependencias
 
@@ -322,7 +322,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 - Comprobación de salud para que Docker Compose sepa cuándo está listo, y métricas según el DD-007. Además, el monolito publica cuántos eventos de auditoría tiene pendientes de enviar, cuánto lleva esperando el más antiguo y cuántos han fallado, para ver enseguida si la auditoría se está quedando atrás.
 - **SLO y alertas:** los del DD-007. Un evento llega en menos de 1 minuto con el servicio en pie (RQ-7). Hay una advertencia si hay eventos pendientes durante 10 minutos y una alerta crítica ante cualquier evento fallido.
 - Cada evento recibido deja una línea en el log con su identificador y su tipo, sin datos personales.
-- En AWS es un contenedor más; la base de datos va en la misma instancia que las demás para no multiplicar el coste (DD-001).
+- En AWS es un contenedor más, y su base de datos va en su propia instancia o contenedor, como pidió el profesor en la validación (DD-001).
 
 ## 8. Decisiones y trade-offs
 
@@ -351,7 +351,7 @@ Se hace en la etapa 4 del reparto, después de terminar la primera versión y de
 6. **Traspaso:** se copia `audit_logs` al servicio, la pantalla de auditoría del administrador pasa a leer del servicio y se retira la tabla local con una migración nueva. *Se puede enseñar:* la historia anterior de la demo dentro del panel nuevo.
 7. **Pruebas de resiliencia** con el servicio caído (sección 10). *Se puede enseñar:* parar el servicio, seguir usando la aplicación y ver que al volver no falta ningún registro.
 
-Todos los pasos son de la etapa 4 del reparto. Fecha objetivo: la entrega final, a mediados de diciembre (fecha exacta por confirmar, según el reparto); el resto de fechas se fija cuando se confirme.
+Todos los pasos son de la etapa 4 del reparto. Fecha objetivo: la entrega final, a principios de enero (confirmada por el profesor en la validación); el resto de fechas se fija cuando se confirme.
 
 **Dependencias:** el paso 1 bloquea los demás. El panel (paso 5) se puede empezar antes con datos simulados.
 
