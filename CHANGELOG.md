@@ -29,6 +29,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - DD-005 sobre almacenamiento externo de adjuntos, permisos por reporte y recuperación de subidas interrumpidas (issue #191).
 - Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
 - Borrador del DD-007, observabilidad, SLI y SLO (`docs/design-docs/DD-007-observabilidad-sli-slo.md`): Actuator y Micrometer en un puerto de gestión interno, logs JSON, Prometheus y Grafana en un perfil de Docker Compose, kit común de k6 y SLO propuestos por tipo de operación.
+- Carga de datos por SQL (spec `incidents/010`, issue #194): genera de 1.000 a 1.000.000 de incidencias siempre iguales con la misma semilla, comprueba las reglas del dominio y se restaura en segundos antes de cada repetición; con el tamaño de demo, da a la demo un año de historia (V1-16).
 
 ### Changed
 
