@@ -178,7 +178,7 @@ Un matiz: los contadores se pueden ir sumando con cada evento, pero la mediana y
 ### 7.1. Visión y diagramas C4
 
 - **Contexto (L1):** aparece un actor nuevo, el auditor. El resto, sin cambios.
-- **Contenedores (L2):** un contenedor nuevo, el servicio de auditoría (Spring Boot), con su propia base de datos `audit`. El monolito le envía eventos por una ruta interna, y la aplicación web le hace las consultas del panel. El modelo C4 del repositorio se actualizará con los ADR, después de la validación.
+- **Contenedores (L2):** un contenedor nuevo, el servicio de auditoría (Spring Boot), con su propia base de datos `audit`, en su propio contenedor PostgreSQL (`audit-db`). El monolito le envía eventos por una ruta interna, y la aplicación web le hace las consultas del panel. El modelo C4 del repositorio se actualiza con los ADR, tras la validación del 1 de diciembre.
 
 ```mermaid
 flowchart LR
