@@ -200,6 +200,14 @@ Nombres reales de métodos implementados. CA13 se verifica mediante `IncidentMap
 - Project y milestone de #180 siguen pendientes de poder verificarse/gestionarse con herramientas autenticadas; no se inventan ni se reutiliza un hito cerrado.
 
 
+## Revisión de cambios de Javi · 2026-12-02
+
+- Comprobados los commits `6217f37`–`cfc85d7`: OPERATOR/ADMIN admitidos, TECHNICIAN denegado con 403 y deuda D-S2; duplicados CONFIRMED excluidos en P2 antes de límite/truncado. No se revierten los cambios de su responsable.
+- Se completa CA14 en HTTP: PENDING y REJECTED siguen visibles; varios duplicados de prioridad alta no consumen el límite de un punto visible ni generan truncado falso; solo duplicados en el área produce vacío sin truncado.
+- Verificación local: `./mvnw -B '-Dtest=IncidentMap*Test,IncidentInboxSearchIntegrationTest,StaffIncidentInbox*Test,ModularityTests,OpenApiContractTest' test` → 107 tests, 0 fallos/errores/omitidos; BUILD SUCCESS. No se altera ni regenera el contrato: solo se añaden comprobaciones del comportamiento ya incorporado por Javi. La suite general se ejecuta en el CI del nuevo commit.
+- La referencia de pertenencias y la habilitación futura del técnico siguen dependiendo de #192/#225. Para la entrega restringida a operador/administrador falta la nueva revisión de Fernando sobre los cambios de la fachada P2 y la aceptación formal de ADR-0016 según el proceso; no se hace merge automáticamente.
+- La respuesta de puntos sigue acotada; la búsqueda de IDs de duplicados confirmados materializa una lista global, por lo que no se afirma coste total acotado ni capacidad medida. Revisar ese coste con los experimentos, sin añadir índices ni optimizaciones anticipadas.
+
 ## Actualización de rama · 2026-11-30
 
 - Incorporado `develop b1367db` a la rama de #181. Conflicto limitado a CHANGELOG, resuelto conservando ambas aportaciones; ningún comportamiento ajeno elegido ni refactorizado.

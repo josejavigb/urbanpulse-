@@ -71,17 +71,35 @@ class IncidentMapAuthenticatedHttpTest {
                 .andExpect(jsonPath("$.truncated").value(true)).andExpect(jsonPath("$.nextPageToken").doesNotExist());
     }
 
-    @Test void search_confirmedDuplicate_isHiddenButPendingOneStays() throws Exception {
+    @Test void search_confirmedDuplicate_isHiddenButPendingAndRejectedStay() throws Exception {
         long original = insert("VALIDATED", "HIGH");
         long confirmed = insert("VALIDATED", "HIGH");
         long pending = insert("VALIDATED", "HIGH");
+        long rejected = insert("VALIDATED", "HIGH");
         candidate(original, confirmed, "CONFIRMED");
         candidate(original, pending, "PENDING");
+        candidate(original, rejected, "REJECTED");
         mvc.perform(request().header("Authorization", "Bearer " + token("OPERATOR", Instant.now())))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[*].id").value(org.hamcrest.Matchers.containsInAnyOrder(
-                        (int) original, (int) pending)))
+                        (int) original, (int) pending, (int) rejected)))
                 .andExpect(jsonPath("$.truncated").value(false));
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void search_confirmedDuplicates_doNotConsumeLimitOrCauseTruncation(boolean hasVisiblePoint) throws Exception {
+        long original = insert("VALIDATED", "HIGH");
+        jdbc.update("update incidents set longitude = -4.5 where id = ?", original);
+        for (int i = 0; i < 3; i++) {
+            candidate(original, insert("VALIDATED", "URGENT"), "CONFIRMED");
+        }
+        Long visible = hasVisiblePoint ? insert("VALIDATED", "LOW") : null;
+        var result = mvc.perform(request().param("limit", "1")
+                        .header("Authorization", "Bearer " + token("OPERATOR", Instant.now())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(hasVisiblePoint ? 1 : 0))
+                .andExpect(jsonPath("$.truncated").value(false));
+        if (hasVisiblePoint) result.andExpect(jsonPath("$.items[0].id").value(visible));
     }
 
     private void candidate(long original, long duplicate, String status) {
