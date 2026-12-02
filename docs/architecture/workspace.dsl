@@ -56,7 +56,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         # ------------------------------------------------------------------
         datosAbiertos = softwareSystem "Datos Abiertos del Ayuntamiento de Málaga" "Distritos, barrios y capas de activos urbanos (paradas EMT, contenedores, semáforos...)." "Externo"
 
-        meteo = softwareSystem "Servicio meteorológico" "Observaciones y avisos meteorológicos (p. ej. AEMET OpenData)." "Externo,Futuro"
+        meteo = softwareSystem "AEMET OpenData" "Observaciones meteorológicas con estación, instante y unidades verificadas para el contexto (DD-002, ADR-0017 propuesto)." "Externo,Futuro"
 
         geocodificador = softwareSystem "Servicio de geocodificación" "Convierte coordenadas en dirección normalizada (RF04)." "Externo,Futuro"
 
