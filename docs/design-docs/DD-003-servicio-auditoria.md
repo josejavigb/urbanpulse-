@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de la validación del profesor |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | José Javier (P3 · `lifecycle`) |
-| Fecha / última revisión | 2026-11-21 / 2026-11-30 |
+| Fecha / última revisión | 2026-11-21 / 2026-12-01 |
 | Iteración | Segunda iteración: servicio de auditoría con base de datos propia, panel de análisis y rol de auditor (F5) |
 | Revisores | Nacho (la auditoría actual y los roles están en `identity`) y Javi (paneles), y Fernando en la última revisión; después, validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
 | Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-006](DD-006-panel-operacion.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
@@ -318,7 +318,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 
 ### 7.6. Operación y despliegue
 
-- Un contenedor más en Docker Compose, con su base de datos lógica `audit` en el mismo PostgreSQL (DD-001). Configuración por variables de entorno: la conexión a la base de datos, la clave pública de los tokens y la clave de servicio.
+- Un contenedor más en Docker Compose, con su base de datos `audit` en su propio contenedor PostgreSQL (`audit-db`, DD-001). Configuración por variables de entorno: la conexión a la base de datos, la clave pública de los tokens y la clave de servicio.
 - Comprobación de salud para que Docker Compose sepa cuándo está listo, y métricas según el DD-007. Además, el monolito publica cuántos eventos de auditoría tiene pendientes de enviar, cuánto lleva esperando el más antiguo y cuántos han fallado, para ver enseguida si la auditoría se está quedando atrás.
 - **SLO y alertas:** los del DD-007. Un evento llega en menos de 1 minuto con el servicio en pie (RQ-7). Hay una advertencia si hay eventos pendientes durante 10 minutos y una alerta crítica ante cualquier evento fallido.
 - Cada evento recibido deja una línea en el log con su identificador y su tipo, sin datos personales.
@@ -408,7 +408,7 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
   - Lo que la auditoría necesita de los eventos de unir y separar del DD-004 revisado (los dos UUID, el actor y el motivo, que va como texto libre) y cómo afectan al registro y a las tablas resumen.
   - Revisión final antes de la entrega (José): los índices y la ventaja de las tablas resumen frente a calcular al consultar quedan como hipótesis que se comprueban al medir el RQ-5, y los umbrales del RQ-5 y el RQ-7 son ya los SLO del DD-007.
   - De Javi: qué enseña cada panel, las decisiones sobre duplicados, la mediana y el p90 en lugar de la media, los rechazos por duplicado aparte, los días en hora de Madrid y las gráficas sin librería.
-- **Resolución:** revisión del equipo terminada (Nacho y Javi en las PR #218 y #222, Fernando en la #250). En revisión hasta la validación del profesor en la sesión del 1 de diciembre.
+- **Resolución:** Revisión del equipo terminada (Nacho y Javi en las PR #218 y #222, Fernando en la #250). Validado por el profesor en la sesión del 1 de diciembre: le vale HTTP con outbox, pide un contenedor para cada base de datos (7.6) y la entrega final es a principios de enero.
 - **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben después de la validación.
 - **Diferencias observadas tras implementar:** no aplica todavía.
 
