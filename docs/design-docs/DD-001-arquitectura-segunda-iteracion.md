@@ -274,7 +274,7 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 
 Cada servicio es un proceso aparte, en su propio contenedor, y solo se comunica con el monolito por HTTP (6.1). Lo que se decide aquí es solo dónde guarda cada uno sus datos.
 
-- Cada servicio tiene su propia base de datos lógica, su usuario y su contraseña, y su propio Flyway. Ningún servicio tiene credenciales de la base de otro.
+- Cada servicio tiene su propia base de datos, en su propio contenedor, con su usuario y su contraseña, y su propio Flyway. Ningún servicio tiene credenciales de la base de otro.
 - **Cada base de datos en su propio contenedor PostgreSQL** (`postgres`, `audit-db` y `external-data-db`), como pidió el profesor en la validación. Cada servicio solo conoce la URL de la suya.
 - En AWS, una instancia (o un contenedor) de base de datos por servicio. El coste se revisa con las condiciones de la cuenta (Q-5).
 
