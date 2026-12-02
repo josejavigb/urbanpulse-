@@ -20,7 +20,7 @@ Los archivos de la bandeja están en `frontend/src/features/incidents/list/`. Lo
 - **Cambio** Tipar los criterios con la consulta generada del GET. Usar `URLSearchParams`, mantener `reporter=me` y añadir solo estado, categoría y orden no predeterminado cuando estén seleccionados. El hook sigue añadiendo `pageSize=20` y `pageToken`. Generar los tipos con `npm run generate:api`; `frontend/src/api/generated/api.d.ts` es un archivo derivado e ignorado por Git.
 - **Criterios y pruebas** CA1 y CA3. `myIncidentsApi.test.ts` verifica la ruta histórica, cada criterio y su combinación, y que volver a los valores predeterminados devuelve exactamente la ruta inicial.
 - **Verificación** `npm run generate:api` y `npm test -- src/features/incidents/list/myIncidentsApi.test.ts`.
-- [ ] Hecho
+- [x] Hecho. `npm run generate:api` generó los tipos. `npm test -- src/features/incidents/list/myIncidentsApi.test.ts` pasó 3 tests de CA1 y CA3 que cubren la ruta histórica, cada criterio y su combinación.
 
 ### 2. Controles, reinicio de la lista y estados (40–60 min)
 
