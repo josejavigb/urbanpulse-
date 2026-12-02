@@ -188,4 +188,4 @@ La matriz criterio → test y los comandos están en el plan. Implementación ve
 
 ## Preguntas abiertas
 
-No quedan decisiones funcionales abiertas. Juanjo ha aprobado las concreciones `[INFERIDO]` con el plan; no se atribuye esa aprobación a los compañeros. La aceptación formal del ADR y la revisión del código por Javier/Fernando siguen pendientes antes de integración.
+No quedan decisiones funcionales abiertas. Juanjo ha aprobado las concreciones `[INFERIDO]` con el plan; no se atribuye esa aprobación a los compañeros. ADR-0016 aceptado el 2026-12-02 tras las revisiones explícitas de Javier/José; Fernando aprobó la fachada P2 y la entrega restringida. Las evidencias están enlazadas en el ADR. Las menciones anteriores a revisiones pendientes describen el estado inicial de implementación; la integración de la PR sigue siendo una acción humana independiente.

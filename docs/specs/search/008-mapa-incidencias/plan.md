@@ -222,6 +222,12 @@ Nombres reales de métodos implementados. CA13 se verifica mediante `IncidentMap
 - Verificación específica tras resolver: `IncidentMap*Test`, `IncidentInboxSearchIntegrationTest`, `StaffIncidentInbox*Test`, `ModularityTests` y `OpenApiContractTest`: **107 tests, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. Contrato verificado sin actualizar snapshot. Índice/enlaces de ADR y `git diff --check` correctos; la suite general vuelve a ejecutarse en el CI de la PR.
 - Fernando aprobó la fachada/consulta P2 y la entrega OPERATOR/ADMIN en la [revisión del 2026-12-02](https://github.com/josejavigb/urbanpulse-/pull/181#pullrequestreview-6153820617). Esta resolución no cambia la autorización, no habilita TECHNICIAN ni formaliza la aceptación de ADR-0016. No se hace merge de la PR.
 
+## Cierre documental posterior · 2026-12-02
+
+- Registrada la aceptación de ADR-0016 con las revisiones humanas explícitas de Javier y José, más la aprobación de Fernando sobre P2/entrega restringida; enlaces y fechas en el ADR. Cumple el punto 4 del proceso de `docs/architecture/adrs/README.md`. No se añade ni modifica una decisión arquitectónica.
+- Actualizados índice de ADR, resumen de arquitectura, lista de decisiones vigentes de AGENTS, CHANGELOG y estado actual de esta spec. Las notas históricas de propuesta/revisión pendiente anteriores quedan superadas por este cierre.
+- Sin cambios de backend, frontend, contrato, C4, esquema ni permisos; no se habilita el técnico ni se hace merge. La preparación de mediciones sigue esperando el kit real de #237 y la congelación del sistema.
+
 ## Evidencia de ejecución local antes de publicar · 2026-11-15
 
 - Base final comprobada con fetch: `develop 50b3950`; rama `feature/incident-map-endpoint`. Sin commits, push, PR ni merge.

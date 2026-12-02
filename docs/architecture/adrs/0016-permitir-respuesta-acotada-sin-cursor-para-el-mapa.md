@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-11-15
+status: accepted
+date: 2026-12-02
 ---
 
 # Permitir una respuesta acotada sin cursor para el mapa de incidencias
@@ -41,4 +41,4 @@ Tests de N=0/L-1/L/L+1, límite 1000, extensión máxima, prioridad/fecha/ID y c
 
 ## Revisión
 
-Propuesta creada con la autorización de implementación de Juanjo. No se atribuye aprobación formal de este ADR a Javier o Fernando: queda pendiente de las dos revisiones exigidas por el repositorio antes de integrarlo. No cambia relaciones C4 ni añade tecnología.
+Aceptación registrada el 2026-12-02 tras las revisiones humanas de [Javier, 2026-11-17](https://github.com/josejavigb/urbanpulse-/pull/181#pullrequestreview-5945492173) y [José, 2026-11-27](https://github.com/josejavigb/urbanpulse-/pull/181#pullrequestreview-6081919624), que aprobaron expresamente este ADR. [Fernando aprobó la fachada/consulta P2 y la entrega restringida](https://github.com/josejavigb/urbanpulse-/pull/181#pullrequestreview-6153820617) el 2026-12-02: OPERATOR/ADMIN; el acceso técnico sigue pendiente de #192/#225. Se cumple el proceso de dos personas revisoras; no se cambia la decisión, las relaciones C4 ni la tecnología. La PR sigue su proceso de integración separado.
