@@ -88,3 +88,9 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 - [Comentario de Fernando en #275](https://github.com/josejavigb/urbanpulse-/pull/275#issuecomment-7350383311): se reproducía la consulta anticipada de los dos bloques al refrescar, antes de validar nuevamente el detalle. Las cuatro variantes de la regresión fallaron antes del arreglo.
 - Los bloques se desmontan al iniciar el refresco, cancelando sus consultas pendientes, y solo se montan tras una respuesta principal satisfactoria. Si devuelve 403/404 se retira el detalle; ante 500 se conserva el reporte y se ofrece el reintento principal, sin volver a consultar los bloques de personal. No cambia ningún contrato ni módulo ajeno.
 - Verificación de la corrección: 89 tests del detalle y 505 del frontend completos en verde, lint/build correctos. El backend no cambia: conserva la validación inicial de 1478 tests y el CI #408 verde; el CI general vuelve a ejecutarse al publicar la corrección.
+
+## Actualización tras integrar RF08 · 2026-12-02
+
+- Incorporado `develop 01e0032`, que incluye #181. Único conflicto en CHANGELOG; resuelto conservando las entradas del detalle y del mapa. Sin cambios manuales de backend, OpenAPI ni frontend.
+- Tipos regenerados desde el contrato integrado con el mecanismo npm existente. Lint y build correctos; suite completa: **50 archivos y 505 tests aprobados**, sin fallos. `git diff --check` correcto. El CI de la PR vuelve a comprobar la integración completa.
+- #275 sigue pendiente de revisión humana; esta actualización no hace merge ni amplía V1-06.
