@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Fernando Pinilla Molina |
-| Fecha / última revisión | 2026-11-27 / 2026-11-30 |
+| Fecha / última revisión | 2026-11-27 / 2026-12-01 |
 | Iteración | Segunda iteración: F3 y trazabilidad R2 |
 | Revisores | Javi, José y Nacho. Revisión de las correcciones pendiente |
 | Enlaces | [Issue #190](https://github.com/josejavigb/urbanpulse-/issues/190) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
@@ -184,6 +184,7 @@ Son verificaciones futuras, no resultados ejecutados. Tests unitarios, web, Test
 
 - **Comentarios de revisión:** Javi aprobó el modelo A+D y propuso recuentos y tratamiento de candidatos. José precisó unión, asignación, reapertura y avisos. Nacho revisó UUID, rutas, bloqueo y dependencias. [Discusión de la PR #212](https://github.com/josejavigb/urbanpulse-/pull/212).
 - **Resolución de Q-1.** José confirmó que la incidencia separada empieza en `REPORTED` y sin técnico. El 29/11 se incorporaron al contrato y a las pruebas la entrada inicial, la consulta del historial en el origen, el aviso al reportante separado y la confirmación o reapertura por cualquier reportante vinculado (§§7.2–7.4 y 10). Pendiente de confirmación de la revisión de esta versión.
+- **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
 - **Decisiones registradas:** ninguna nueva, ADR derivados por proponer tras revisión.
 - **Diferencias observadas tras implementar:** no aplica, implementación pendiente.
 

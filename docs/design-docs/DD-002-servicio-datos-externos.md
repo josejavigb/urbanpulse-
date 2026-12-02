@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Juanjo · UrbanPulse |
-| Fecha / última revisión | 2026-11-30 |
+| Fecha / última revisión | 2026-11-30 / 2026-12-01 |
 | Iteración | Segunda iteración: diseño de F4; implementación en la etapa 4, después de validar los DD y sus ADR |
 | Revisores | Fernando y Nacho (revisión técnica realizada); José revisó la integración de auditoría. Coordinación con Javi; validación del profesor pendiente para la sesión del 1 de diciembre |
 | Enlaces | [Issue original #214](https://github.com/josejavigb/urbanpulse-/issues/214) · [PR original #219](https://github.com/josejavigb/urbanpulse-/pull/219) · [Actualización #266](https://github.com/josejavigb/urbanpulse-/issues/266) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto](../reparto.md) · [Pautas](README.md) · [Plantilla](plantilla.md) · [C4 vigente](../architecture/workspace.dsl) · [OpenAPI vigente](../api/openapi.json) |
@@ -344,7 +344,7 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 
 - **Revisión de Nacho:** [aprobación con sugerencias del 2026-11-26](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6078944454). Incorporadas: idempotencia, 404 de contexto pendiente, cadencias, caídas prolongadas, timeout municipal y criterios de prueba. Gestión de fallos alineada con DD-001. Las preguntas transversales siguen abiertas.
 - **Revisión de Fernando:** [aprobación del borrador del 2026-11-27](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6092644334); extracción/refresco y caída de AEMET cubiertos, cuota y cobertura pendientes. Su [petición de ejemplo de dos reportes](https://github.com/josejavigb/urbanpulse-/pull/219#discussion_r4723075537) se incorpora en §7.3 y §10; la elección propuesta para el detalle común aún requiere acuerdo, no se considera resuelta Q-1.
-- **Resolución:** En revisión. Revisión técnica del borrador original realizada e integrada mediante #219. Esta actualización se prepara para la entrega provisional del 30 de noviembre; la validación del profesor está pendiente para la sesión prevista del 1 de diciembre. No consta aceptación arquitectónica ni implementación del microservicio.
+- **Resolución:** En revisión. Revisión técnica del borrador original realizada e integrada mediante #219. Esta actualización se prepara para la entrega provisional del 30 de noviembre; validado por el profesor en la sesión del 1 de diciembre (Q-9 resuelta: un contenedor para cada base de datos). No consta aceptación arquitectónica ni implementación del microservicio.
 - **Revisión de José (2026-11-27):** [comentario de auditoría](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6081920163). Confirma INCIDENT_CREATED y selección auditada en el monolito; DD-003 ya está en develop. Se añade glosario y se retiran cifras piloto no contrastadas de edad/distancia/retención. Cadencias y casos de fallo se mantienen como motivación resumida; su configuración concreta irá a la spec tras validar el DD. Los números de §10 son solo ejemplos de fixture que responden a la petición previa de criterios verificables, no decisiones arquitectónicas ni SLO. No se abre otra entrega provisional.
 - **Validación del profesor (sesión del 1 de diciembre de 2026):** Q-9 resuelta: **cada base de datos va en su propio contenedor**, no en un servidor PostgreSQL compartido. El servicio tiene el suyo (DD-001, 7.3 y 7.6). La comunicación por HTTP con *outbox* le vale.
 - **Decisiones registradas:** ninguna aceptada en esta entrega. ADR previstos en §8: servicio/BD y snapshot, comunicación/resiliencia, AEMET/frescura/retención y revisiones parciales de 0006/0015. Al crearlos se añadirán aquí sus enlaces y cada ADR enlazará a DD-002.

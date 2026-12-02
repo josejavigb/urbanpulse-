@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Fernando Pinilla Molina |
-| Fecha / última revisión | 2026-11-29 |
+| Fecha / última revisión | 2026-11-29 / 2026-12-01 |
 | Iteración | Segunda iteración: F2 y resiliencia Q7 |
 | Revisores | Nacho, José y Juanjo |
 | Enlaces | [Issue #191](https://github.com/josejavigb/urbanpulse-/issues/191) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
@@ -171,6 +171,7 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 
 - **Comentarios de revisión:** Nacho pidió corregir O1, comparar costes y acotar los reintentos. José propuso el almacén local en Compose, la reserva previa y la referencia de privacidad. [Discusión de la PR #213](https://github.com/josejavigb/urbanpulse-/pull/213).
 - **Resolución.** El 29/11 se corrigieron los enlaces y el cálculo de costes de S3 y se justificó la excepción a RQ-04. [Nacho](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104611239), [José](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104716611) y [Juanjo](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104797034) aprobaron la revisión técnica de `3db2277`. Juanjo revisó el contrato de reintento y el acceso desde el detalle. La revisión posterior precisa cómo recuperar el estado si se pierde la respuesta 202. El ensayo con dos instancias en Compose queda pendiente.
+- **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
 - **Decisiones registradas:** ninguna nueva; se propondrá ADR que sustituya ADR-0010 tras revisión.
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 

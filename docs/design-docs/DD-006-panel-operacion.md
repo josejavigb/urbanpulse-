@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de la validación del profesor |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Javi |
-| Fecha / última revisión | 2026-11-26 / 2026-11-30 |
+| Fecha / última revisión | 2026-11-26 / 2026-12-01 |
 | Iteración | Segunda iteración: F1 (panel de operación), con los pendientes V1-01, V1-02, V1-03 y V1-07 |
 | Revisores | Juanjo (endpoint del mapa) y Fernando (datos de la incidencia y DD-004) |
 | Enlaces | Issue #216 · [Reparto de los DD](README.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Endpoint del mapa, PR #181](https://github.com/josejavigb/urbanpulse-/pull/181) · Maqueta e integración #204 y #201 · ADR [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0012](../architecture/adrs/0012-frontend-web-react-typescript-con-leaflet.md), [0014](../architecture/adrs/0014-permitir-que-search-consulte-las-asignaciones-de-lifecycle.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) |
@@ -328,7 +328,6 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 | R-1 | Riesgo | Ampliar eventos de tres módulos depende de tres personas con mucha carga | Retrasa los indicadores | Cambios pequeños y en PR separadas; se pide pronto (Javi) |
 | R-2 | Riesgo | La carga por SQL del experimento 4 no rellena `incident_facts` | Indicadores vacíos o falsos al medir | Acordado con José: al terminar la carga se lanza el relleno de `search` (Javi y José) |
 | R-3 | Riesgo | El DD-004 cambia lo que es "una incidencia" después de implementar el panel | Recuentos que cambian de significado | Contrato con `reports` e `incidents` desde el principio (Javi y Fernando) |
-| Q-1 | Pregunta (profesor) | ¿Le valen indicadores con unos segundos de retraso y la fecha de los datos a la vista? | Elección de 6.1 | Sesión con el profesor (Javi) |
 | Q-2 | Pregunta (equipo) | Con el DD-004, ¿los indicadores cuentan incidencias operativas, reportes o los dos? ¿Cómo se cuentan las separaciones? | Contrato de `totals` | Con Fernando (Q-3 del DD-004) |
 | Q-3 | Pregunta (equipo) | ¿El técnico ve los indicadores de todo o solo de su departamento? | Filtro implícito por rol | **Resuelta (2026-11-30):** solo los de su departamento (7.5), en línea con la #225 y el mínimo de permisos de la PR #181 |
 | R-4 | Riesgo | `incidentIdsAssignedTo` devuelve todos los ID de un departamento (deuda D-L8) | Con muchos casos asignados, la consulta del técnico se encarece | Medirlo en el experimento 4; si hace falta, paginarlo con José en `lifecycle` (Javi y José) |
@@ -339,7 +338,9 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 - **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Nacho (2026-11-27): ampliación de ADR-0014 y ADR-0015 (RC-02 y 8), sin UUID en `incident_facts`, nombres de los filtros en la URL, clave tras el DD-004 y `limit=500`. Pendientes Juanjo y Fernando.
 - **Decisión del equipo (2026-11-30):** Q-3 resuelta. El técnico solo ve los indicadores de su departamento (7.5, RQ-07).
 - **Revisión del 2026-11-30:** José aprobó tras ajustar el índice y el evento de asignación. Juanjo pidió separar el permiso de la frescura de la tabla, el contrato de `departmentId` y la prueba de RQ-07 (7.2, 7.5 y 10). Nacho, los mismos puntos más el número de eventos (8), la fecha y el estado.
-- **Resolución:** pendiente de la validación del profesor.
+- **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
+- **Q-1, decidida por el equipo:** valen los indicadores con unos segundos de retraso, con la fecha de los datos (`dataAsOf`) a la vista. Se mantiene la elección C de 6.1.
+- **Resolución:** revisión del equipo terminada y validado en la sesión del 1 de diciembre.
 - **Decisiones registradas:** ninguna todavía. ADR previstos: modelo de lectura de `search` con los eventos nuevos; aceptar ADR-0016 (PR #181).
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 
