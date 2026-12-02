@@ -29,7 +29,7 @@ Los archivos de la bandeja están en `frontend/src/features/incidents/list/`. Lo
 - **Cambio** Distinguir la cuenta vacía con «Crear incidencia», los filtros activos sin coincidencias con «Limpiar filtros» y el error recuperable con reintento de la selección vigente. Limpiar borra estado y categoría y conserva el orden. Las páginas siguientes mantienen criterios y token opaco; cuando acaba la lista desaparece «Cargar más incidencias». Con fallo de catálogo, la lista, el estado y el orden siguen operativos.
 - **Criterios y pruebas** CA1–CA5. `MyIncidentsPage.test.tsx` amplía MSW y Testing Library: carga dos páginas, cambia cada criterio, comprueba los parámetros y la ausencia del cursor antiguo, y resuelve fuera de orden tanto una primera página como una petición de «Cargar más» de la búsqueda anterior. Verifica que la lista, el cursor y los avisos corresponden a la búsqueda vigente. Cubre categorías pedidas una vez, página final, los dos vacíos, limpiar, error con reintento, etiquetas y enlace al detalle. Ejecutar también las regresiones de `useCursorList`.
 - **Verificación** `npm test -- src/features/incidents/list src/features/incidents/detail/useCursorList.test.ts`.
-- [ ] Hecho
+- [x] Hecho. Comando ejecutado, 26 tests en 4 archivos. CA1 y CA3 en `myIncidentsApi.test.ts` y los casos de ruta inicial y paginación de `MyIncidentsPage.test.tsx`. CA2 y CA3 en los casos de cambio de cada criterio y respuestas tardías de primera página y «Cargar más». CA4 en los casos de cuenta vacía, vacío filtrado, limpieza y reintento. Los controles con etiqueta y el enlace al detalle cubren CA5 junto a la prueba en navegador. También pasó `useCursorList.test.ts`.
 
 ### 3. Verificar en navegador y registrar evidencia (25–45 min)
 
