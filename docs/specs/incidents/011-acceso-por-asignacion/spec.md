@@ -53,7 +53,9 @@ P1 es propietario de las pertenencias y P3 de las asignaciones. P2 conserva repo
 
 ## Impacto en otros módulos
 
-Nacho aporta la pertenencia en [#235](https://github.com/josejavigb/urbanpulse-/issues/235), José el contrato de asignación en [#225](https://github.com/josejavigb/urbanpulse-/issues/225). Revisar con Javi y Juanjo los consumidores de listados y mapa. Mantener la privacidad por reporte de [DD-004](../../../design-docs/DD-004-incidencias-normalizadas.md) y [DD-005](../../../design-docs/DD-005-imagenes-en-servicio-externo.md).
+[#235](https://github.com/josejavigb/urbanpulse-/issues/235) prevé exponer las pertenencias vigentes desde `identity`. [#225](https://github.com/josejavigb/urbanpulse-/issues/225) cubre el inicio del trabajo y los avisos por departamento. Fernando y José deben confirmar qué entrega de `lifecycle` expondrá la asignación vigente para las consultas de P2. Revisar con Javi y Juanjo los consumidores de listados y mapa. Mantener la privacidad por reporte de [DD-004](../../../design-docs/DD-004-incidencias-normalizadas.md) y [DD-005](../../../design-docs/DD-005-imagenes-en-servicio-externo.md).
+
+Juanjo revisó en `f0b86ea` los requisitos que RF08 exige a la consulta y los seis escenarios de prueba del mapa. La matriz de permisos y la fachada concreta siguen pendientes del acuerdo entre P1, P2 y P3. [Revisión de RF08](https://github.com/josejavigb/urbanpulse-/pull/265#pullrequestreview-6112210930).
 
 ## Supuestos
 

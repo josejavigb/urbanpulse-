@@ -19,10 +19,6 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Specs de etapa 2 para el acceso del personal por asignación (#192) y los filtros de la bandeja ciudadana (#193).
 
-- DD-005 sobre almacenamiento externo de adjuntos, permisos por reporte y recuperación de subidas interrumpidas (issue #191).
-
-- Borrador del DD-004 para revisar incidencias normalizadas, privacidad de reportes y trazabilidad (issue #190).
-
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 - Número de avisos sin leer (spec `lifecycle/009`, issue #209): `GET /api/v1/notifications/unread-count` devuelve cuántos avisos del usuario actual no están leídos, para mostrarlo en la campana (spec `frontend/010`).
 - Número de avisos sin leer en la campana (spec `frontend/010`, issue #209): la barra muestra cuántos avisos hay sin leer, con "99+" a partir de 100, se actualiza al navegar y al leer un aviso, y solo cuenta la respuesta de la última petición.
@@ -31,15 +27,21 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Borrador del DD-001, arquitectura de la segunda iteración (`docs/design-docs/DD-001-arquitectura-segunda-iteracion.md`): monolito más servicios de datos externos y de auditoría, comunicación por HTTP con *outbox*, UUID de la incidencia, JWT con RS256, resiliencia común y paginación.
 - Borrador de DD-002 para el servicio de datos externos y meteorología AEMET (issue #214): fuentes, contratos, foto local, migración, resiliencia y preguntas para revisión; sin implementar ni aceptar nuevos ADR.
 - Borrador del DD-003, servicio de auditoría, su panel de análisis y el rol de auditor (issues #215 y #244): escenario de uso, glosario, protección de datos, SLO, textos libres en una tabla que se puede borrar, plazos de conservación separados para los textos y el registro, el alta auditada con `INCIDENT_CREATED` y lo que la auditoría necesita de los eventos de unir y separar del DD-004.
+- Borrador del DD-004 para revisar incidencias normalizadas, privacidad de reportes y trazabilidad (issue #190).
+- DD-005 sobre almacenamiento externo de adjuntos, permisos por reporte y recuperación de subidas interrumpidas (issue #191).
 - Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
 - Borrador del DD-007, observabilidad, SLI y SLO (`docs/design-docs/DD-007-observabilidad-sli-slo.md`): Actuator y Micrometer en un puerto de gestión interno, logs JSON, Prometheus y Grafana en un perfil de Docker Compose, kit común de k6 y SLO propuestos por tipo de operación.
 
 ### Changed
 
+- DD-006: el técnico solo ve los indicadores de su departamento (Q-3 resuelta), con el departamento asignado en `incident_facts` y el evento de asignación de la #225.
+- DD-002 actualizado para la entrega provisional del 30 de noviembre: revisiones y dependencias vigentes, ejemplo de reportes unidos sin sobrescribir contexto y decisiones pendientes explícitas, sin implementación ni aceptación arquitectónica (issue #266).
 - Navegación superior por perfil y temas claro y oscuro (spec `frontend/012`, issue #254). La cabecera incorpora la marca de las vistas aprobadas, un selector de tema persistente, la cuenta y la campana con su contador real. En móvil se despliegan los destinos sin perder el estado de la pantalla.
 - Planificación de la segunda iteración: plantilla de Design Docs del profesor (`docs/design-docs/plantilla.md`), reparto de los siete DD con su calendario (`docs/design-docs/README.md`) y reparto del trabajo con sus cuatro etapas (`docs/reparto.md`).
 - Plantillas de issues: la de funcionalidad añade los apartados "Criterios de aceptación" y "Dependencias", para que todos los issues de funcionalidad se escriban igual, y la de funcionalidad y la de tarea técnica ponen un ejemplo en la primera casilla de criterios (issue #223).
 - Validación de los Design Docs: el DD-007 recupera sus preguntas para el profesor y los DD-001 y DD-007 y el reparto de los DD fijan la entrega de la versión preliminar (lunes 30 de noviembre) y la sesión de validación (martes 1 de diciembre). El `[Unreleased]` se ordena: sin líneas en blanco dentro de las listas, los Design Docs juntos en `Added` y una sola entrada para el DD-003.
+- DD-001 y DD-007 pasan a «En revisión» para la validación: el reenvío periódico del DD-001 (cada 15 s, lo que lleva más de 30 s) encaja con el SLO de entrega en menos de 60 s, y la pregunta de la base de datos independiente queda solo en el DD-002.
+- Design Docs alineados para la entrega: el DD-002 y el DD-006 usan el reenvío periódico del DD-001 (cada 15 s), el DD-004 pasa a «En revisión» y el DD-006 enlaza a los ficheros de los DD.
 
 ## [0.1.0] - 2026-11-06
 
