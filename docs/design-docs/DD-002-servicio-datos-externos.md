@@ -6,10 +6,10 @@
 | Autoría | Juanjo · UrbanPulse |
 | Fecha / última revisión | 2026-11-30 / 2026-12-01 |
 | Iteración | Segunda iteración: diseño de F4; implementación en la etapa 4, después de validar los DD y sus ADR |
-| Revisores | Fernando y Nacho (revisión técnica realizada); José revisó la integración de auditoría. Coordinación con Javi; validación del profesor pendiente para la sesión del 1 de diciembre |
+| Revisores | Fernando y Nacho (revisión técnica realizada); José revisó la integración de auditoría. Coordinación con Javi. Validación general del profesor en la sesión del 1 de diciembre (HTTP con *outbox* y un contenedor por base de datos); las preguntas específicas Q-1 a Q-8 siguen abiertas |
 | Enlaces | [Issue original #214](https://github.com/josejavigb/urbanpulse-/issues/214) · [PR original #219](https://github.com/josejavigb/urbanpulse-/pull/219) · [Actualización #266](https://github.com/josejavigb/urbanpulse-/issues/266) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto](../reparto.md) · [Pautas](README.md) · [Plantilla](plantilla.md) · [C4 vigente](../architecture/workspace.dsl) · [OpenAPI vigente](../api/openapi.json) |
 
-**Cómo leerlo:** **[Hecho]** identifica evidencia del repositorio o de una fuente oficial; **[Propuesta]** es diseño por revisar; las decisiones pendientes están en §11. Actualización para la entrega provisional del 30 de noviembre sobre `develop b1367db`, donde ya están los siete DD. Que sus textos estén integrados no significa que su arquitectura esté implementada ni validada por el profesor. Este documento sigue **En revisión**: no consta esa validación; la sesión prevista es el 1 de diciembre.
+**Cómo leerlo:** **[Hecho]** identifica evidencia del repositorio o de una fuente oficial; **[Propuesta]** es diseño por revisar; las decisiones pendientes están en §11. Actualización para la entrega provisional del 30 de noviembre. El profesor validó el planteamiento general en la sesión del 1 de diciembre: HTTP con *outbox* y un contenedor por base de datos (Q-9, resuelta en §12). Eso no significa que la arquitectura esté implementada. Las preguntas específicas Q-1 a Q-8 siguen abiertas, y este documento sigue **En revisión** hasta tener sus ADR.
 
 ### Glosario
 
@@ -266,7 +266,7 @@ Reintentos limitados solo para errores transitorios e idempotentes; validación,
 
 ### 7.6. Operación y despliegue
 
-Según DD-001: proyecto independiente en services/external-data, Java 17/Spring Boot 4/PostgreSQL 16, migraciones propias y Dockerfile propio. Una BD lógica external_data con usuario exclusivo; compartir o separar contenedor/servidor se valida en Q-2 del DD-001. Nadie comparte tablas ni credenciales.
+Según DD-001: proyecto independiente en services/external-data, Java 17/Spring Boot 4/PostgreSQL 16, migraciones propias y Dockerfile propio. La base de datos `external_data` va en su propio contenedor PostgreSQL (`external-data-db`), con usuario y Flyway propios (Q-9, resuelta en §12). Nadie comparte tablas ni credenciales.
 
 Inicialmente una réplica; el synchronized actual no coordina varios procesos. Antes de escalar se requiere coordinación por fuente y prueba de concurrencia. El refresco guarda la versión nueva solo tras validación completa; readiness comprueba servicio/BD/configuración, sin hacer depender la vida del proceso de la disponibilidad de AEMET.
 
@@ -289,7 +289,7 @@ Son ADR **previstos**, sin número reservado ni fichero aceptado. Se crearán de
 
 ## 9. Plan de implementación y migración
 
-1. **Validar primero.** Resolver Q-1 a Q-9 con DD-001/DD-004/DD-006 y profesor. Aceptar el DD y después sus ADR; convertir cada entrega siguiente en spec/plan con archivos, dueño y tests.
+1. **Validar primero.** Resolver Q-1 a Q-8 con DD-001/DD-004/DD-006 (Q-9 ya está resuelta). Aceptar el DD y después sus ADR; convertir cada entrega siguiente en spec/plan con archivos, dueño y tests.
 2. **Base transversal (Nacho/Fernando).** UUID y sobre estable, credencial interna, reenvío probado y topología. No fabricar un eventId en cada reintento ni cambiar entidades ajenas desde P5.
 3. **Servicio aislado (Juanjo).** Extraer parsers/TLS y resolver, con geometría acordada, BD propia y primera importación. Integrar AEMET con fixtures oficiales saneadas y contrato; no requiere mover aún datos del monolito.
 4. **Transición comparada.** Reimportar catálogos oficiales y comparar territorio/candidatos con el resolver local sobre puntos de bordes y muestra real. No copiar catálogos desde una BD ajena como contrato habitual. Conservar fotos/selecciones existentes; conciliar metadatos de external_observations y asociar UUID por el contrato de P2.
@@ -344,11 +344,11 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 
 - **Revisión de Nacho:** [aprobación con sugerencias del 2026-11-26](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6078944454). Incorporadas: idempotencia, 404 de contexto pendiente, cadencias, caídas prolongadas, timeout municipal y criterios de prueba. Gestión de fallos alineada con DD-001. Las preguntas transversales siguen abiertas.
 - **Revisión de Fernando:** [aprobación del borrador del 2026-11-27](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6092644334); extracción/refresco y caída de AEMET cubiertos, cuota y cobertura pendientes. Su [petición de ejemplo de dos reportes](https://github.com/josejavigb/urbanpulse-/pull/219#discussion_r4723075537) se incorpora en §7.3 y §10; la elección propuesta para el detalle común aún requiere acuerdo, no se considera resuelta Q-1.
-- **Resolución:** En revisión. Revisión técnica del borrador original realizada e integrada mediante #219. Esta actualización se prepara para la entrega provisional del 30 de noviembre; validado por el profesor en la sesión del 1 de diciembre (Q-9 resuelta: un contenedor para cada base de datos). No consta aceptación arquitectónica ni implementación del microservicio.
+- **Resolución:** En revisión. Revisión técnica del borrador original realizada e integrada mediante #219. Esta actualización se prepara para la entrega provisional del 30 de noviembre; validado por el profesor en la sesión del 1 de diciembre (Q-9 resuelta: un contenedor para cada base de datos). Sin ADR aceptados ni implementación del microservicio.
 - **Revisión de José (2026-11-27):** [comentario de auditoría](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6081920163). Confirma INCIDENT_CREATED y selección auditada en el monolito; DD-003 ya está en develop. Se añade glosario y se retiran cifras piloto no contrastadas de edad/distancia/retención. Cadencias y casos de fallo se mantienen como motivación resumida; su configuración concreta irá a la spec tras validar el DD. Los números de §10 son solo ejemplos de fixture que responden a la petición previa de criterios verificables, no decisiones arquitectónicas ni SLO. No se abre otra entrega provisional.
 - **Validación del profesor (sesión del 1 de diciembre de 2026):** Q-9 resuelta: **cada base de datos va en su propio contenedor**, no en un servidor PostgreSQL compartido. El servicio tiene el suyo (DD-001, 7.3 y 7.6). La comunicación por HTTP con *outbox* le vale.
 - **Decisiones registradas:** ninguna aceptada en esta entrega. ADR previstos en §8: servicio/BD y snapshot, comunicación/resiliencia, AEMET/frescura/retención y revisiones parciales de 0006/0015. Al crearlos se añadirán aquí sus enlaces y cada ADR enlazará a DD-002.
-- **Diferencias observadas tras implementar:** no procede; solo diseño. Las respuestas a Q-1–Q-9 y cambios de revisión se registrarán aquí antes de pasar a implementación.
+- **Diferencias observadas tras implementar:** no procede; solo diseño. Las respuestas a Q-1–Q-8 y cambios de revisión se registrarán aquí antes de pasar a implementación.
 - **Trazabilidad adicional:** [#205](https://github.com/josejavigb/urbanpulse-/issues/205) coordina V1-06/detalle; [#180](https://github.com/josejavigb/urbanpulse-/issues/180) conserva RF08. Experimento 2 con Juanjo, experimento 3 con Javi y kit/observabilidad con Nacho. Según #187 integrado, José asume carga SQL y mediciones del experimento 4; Fernando, índices.
 
 ## Checklist de aprobación
@@ -360,6 +360,6 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica del borrador original realizada; comentarios enlazados en §12. La actualización y Q-1–Q-9 siguen en revisión; ADR derivados pendientes de la validación, sin marcarlos aceptados.
+- [x] Revisión técnica del borrador original realizada; comentarios enlazados en §12. Q-1–Q-8 siguen en revisión (Q-9 se resolvió en la validación); ADR derivados pendientes de la validación, sin marcarlos aceptados.
 
 **Fuentes externas consultadas el 2026-11-25:** [presentación oficial de AEMET OpenData](https://www.aemet.es/es/datos_abiertos/AEMET_OpenData), [API oficial](https://opendata.aemet.es/dist/) y [FAQ oficiales](https://opendata.aemet.es/centrodedescargas/faqs). Solo se ha contrastado documentación pública, no una importación meteorológica real.
