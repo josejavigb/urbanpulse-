@@ -1,5 +1,7 @@
 package com.urbanpulse.backend.incidents;
 
+import static com.urbanpulse.backend.incidents.CitizenReportCriteria.Order.CREATED_AT_ASC;
+import static com.urbanpulse.backend.incidents.CitizenReportCriteria.Order.CREATED_AT_DESC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,6 +15,7 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import com.urbanpulse.backend.shared.PageCursor;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -280,6 +283,88 @@ class IncidentListIntegrationTest {
         mvc.perform(get("/api/v1/incidents/{id}", id))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void findMine_withCombinedFilters_findsOwnMatchesBeyondFirstUnfilteredPage() {
+        long reporter = nextUser();
+        long other = nextUser();
+        Instant date = Instant.parse("2026-09-01T10:00:00Z");
+        long oldMatch = insertFilteredIncident(reporter, 7L, IncidentStatus.IN_PROGRESS, date);
+        long newMatch = insertFilteredIncident(reporter, 7L, IncidentStatus.IN_PROGRESS, date.plusSeconds(1));
+        long wrongStatus = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date.plusSeconds(2));
+        long wrongCategory = insertFilteredIncident(reporter, 8L, IncidentStatus.IN_PROGRESS, date.plusSeconds(3));
+        insertFilteredIncident(other, 7L, IncidentStatus.IN_PROGRESS, date.plusSeconds(4));
+        as(reporter, Role.CITIZEN);
+
+        assertThat(service.findMine(2, null).items()).extracting(IncidentSummary::id)
+                .containsExactly(wrongCategory, wrongStatus);
+
+        var both = new CitizenReportCriteria(IncidentStatus.IN_PROGRESS, 7L, CREATED_AT_DESC);
+        var first = service.findMine(1, null, both);
+        assertThat(first.items()).extracting(IncidentSummary::id).containsExactly(newMatch);
+        assertThat(first.nextPageToken()).isNotBlank();
+        var last = service.findMine(1, first.nextPageToken(), both);
+        assertThat(last.items()).extracting(IncidentSummary::id).containsExactly(oldMatch);
+        assertThat(last.nextPageToken()).isNull();
+
+        var onlyStatus = new CitizenReportCriteria(IncidentStatus.IN_PROGRESS, null, CREATED_AT_DESC);
+        assertThat(service.findMine(5, null, onlyStatus).items()).extracting(IncidentSummary::id)
+                .containsExactly(wrongCategory, newMatch, oldMatch);
+        var onlyCategory = new CitizenReportCriteria(null, 7L, CREATED_AT_DESC);
+        assertThat(service.findMine(5, null, onlyCategory).items()).extracting(IncidentSummary::id)
+                .containsExactly(wrongStatus, newMatch, oldMatch);
+        var noMatch = service.findMine(1, null, new CitizenReportCriteria(IncidentStatus.CLOSED, 7L, CREATED_AT_DESC));
+        assertThat(noMatch.items()).isEmpty();
+        assertThat(noMatch.nextPageToken()).isNull();
+    }
+
+    @ParameterizedTest
+    @EnumSource(CitizenReportCriteria.Order.class)
+    void findMine_withFilteredTies_paginatesByIdInRequestedDirection(CitizenReportCriteria.Order order) {
+        long reporter = nextUser();
+        Instant date = Instant.parse("2026-09-01T10:00:00.123456Z");
+        long first = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        long second = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        long third = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        as(reporter, Role.CITIZEN);
+
+        var criteria = new CitizenReportCriteria(null, 7L, order);
+        var page1 = service.findMine(1, null, criteria);
+        assertThat(page1.nextPageToken()).isNotBlank();
+        var page2 = service.findMine(1, page1.nextPageToken(), criteria);
+        assertThat(page2.nextPageToken()).isNotBlank();
+        var page3 = service.findMine(1, page2.nextPageToken(), criteria);
+        assertThat(page3.nextPageToken()).isNull();
+        assertThat(List.of(page1.items().get(0).id(), page2.items().get(0).id(), page3.items().get(0).id()))
+                .containsExactlyElementsOf(order == CREATED_AT_ASC ? List.of(first, second, third)
+                        : List.of(third, second, first));
+    }
+
+    @Test
+    void findCitizenReports_withMoreMatchesThanLimit_returnsOnlyBoundedRows() {
+        long reporter = nextUser();
+        Instant date = Instant.parse("2026-09-01T10:00:00Z");
+        long first = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        long second = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        long third = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        long fourth = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        var criteria = new CitizenReportCriteria(IncidentStatus.REPORTED, 7L, CREATED_AT_ASC);
+
+        assertThat(repository.findCitizenReports(reporter, criteria, null, 2))
+                .extracting(Incident::getId).containsExactly(first, second);
+        assertThat(repository.findCitizenReports(reporter, criteria, new PageCursor(date, second), 2))
+                .extracting(Incident::getId).containsExactly(third, fourth);
+    }
+
+    private long insertFilteredIncident(long reporter, Long categoryId, IncidentStatus status, Instant date) {
+        Timestamp timestamp = Timestamp.from(date);
+        return jdbc.queryForObject("""
+                INSERT INTO incidents (reporter_id, title, category_id, latitude, longitude, location_source,
+                                       status, created_at, updated_at)
+                VALUES (?, 'Incidencia filtrable', ?, 36.72, -4.42, 'MAP', ?, ?, ?) RETURNING id
+                """, Long.class, reporter, categoryId, status.name(), timestamp, timestamp);
     }
 
     private void as(long userId, Role role) {
