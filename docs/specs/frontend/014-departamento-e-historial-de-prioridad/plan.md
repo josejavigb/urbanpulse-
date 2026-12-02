@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 - Desmontar al perder acceso al detalle; al cambiar rol, incidencia o revisión cancelar peticiones y reiniciar páginas. No conservar filas del usuario anterior. No modificar sesión, navegación ni cliente común.
 - Tests MSW: los tres roles, ciudadano sin llamadas protegidas, detalle 403/404 sin llamadas adicionales, cambio de incidencia/usuario/rol, respuesta tardía y refresco tras acción. Confirmar que comentarios, adjuntos, historial de estados y contexto continúan disponibles. Cubren CA5, CA6 y CA7; ejecutar también las regresiones existentes del detalle y acciones.
 - Verificar desde `frontend/`: `npm test -- src/features/incidents/detail`.
-- [x] Hecho: integración, roles, sesión caducada, cancelación y refresco cubiertos en la suite final; los seis archivos del detalle suman 85 casos.
+- [x] Hecho: integración, roles, sesión caducada, cancelación y refresco cubiertos en la suite final; los seis archivos del detalle suman 89 casos.
 
 ### 4. Accesibilidad, verificación completa y entrega
 
@@ -43,7 +43,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 ## Verificación final
 
 - [x] `./mvnw -B verify` en verde: `Tests run: 1478, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`. Ejecutado con JDK 17 y settings/truststore del entorno; incluye `ModularityTests` y `OpenApiContractTest`.
-- [x] Frontend lint y build terminan con código 0. `npm test -- --maxWorkers=1`: `Test Files 50 passed (50)`, `Tests 501 passed (501)`. Un worker evita solapar las esperas cortas de UI con el trabajo de Maven en este entorno; no se modificaron timeouts ni tests ajenos. Permanecen dos avisos previos de lint en identity y el aviso previo de tamaño del bundle.
+- [x] Frontend lint y build terminan con código 0. `npm test -- --maxWorkers=1`: `Test Files 50 passed (50)`, `Tests 505 passed (505)`. Un worker evita solapar las esperas cortas de UI con el trabajo de Maven en este entorno; no se modificaron timeouts ni tests ajenos. Permanecen dos avisos previos de lint en identity y el aviso previo de tamaño del bundle.
 - [x] Cada criterio tiene tests y evidencia:
 
 | Criterio | Evidencia verificada |
@@ -53,13 +53,13 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 | CA3 | `IncidentPriorityHistory.test.tsx`: datos, orden y anterior nula |
 | CA4 | `IncidentPriorityHistory.test.tsx`: cursor, deduplicación, fin y vacío |
 | CA5 | Tests de ambos bloques y página: errores, reintentos, denegación y detalle conservado ante fallo de bloque |
-| CA6 | `IncidentDetailPage.test.tsx`: roles, ciudadano y detalle denegado/no encontrado |
+| CA6 | `IncidentDetailPage.test.tsx`: roles, ciudadano y detalle denegado/no encontrado; regresión parametrizada de primera carga 200 y refresco pendiente seguido de 200/403/404/500, contando las llamadas a ambos bloques |
 | CA7 | Tests de bloques y página: respuestas tardías, cambios de identidad y refresco tras acciones |
 | CA8 | Tests de accesibilidad y comprobación visual/manual a 360 px y escritorio en ambos temas |
 
 - [x] Sin cambios de contrato: `docs/api/openapi.json` no se modifica. Los tipos se generaron mediante el mecanismo existente de npm.
 - [x] Sin cambios estructurales: no se necesitan ADR ni C4 nuevos.
-- [x] Revisión de alcance: solo detalle, tests, spec/plan y entrada de CHANGELOG; ningún módulo backend ni acción de otro responsable modificado. `git diff --check` en verde; base `develop` comprobada de nuevo en `9e8133e`.
+- [x] Revisión de alcance: solo detalle, tests, spec/plan y entrada de CHANGELOG; ningún módulo backend ni acción de otro responsable modificado. `git diff --check` en verde; rama actualizada con `develop` en `a4ca30a` (incluye #274). Conflicto del changelog resuelto conservando ambas entradas.
 - [x] Spec a `implementada` tras verificar todos los criterios. Esto no sustituye la revisión humana ni el CI de la PR.
 
 ## ¿Qué haría fallar esto?
@@ -82,3 +82,9 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 - Chromium instalado en el entorno, con API simulada y datos explícitamente sintéticos: 360 y 1280 px, temas claro y oscuro. Comprobados carga, vacío, error y reintento con Enter; textos largos sin desbordamiento horizontal. Revisadas las capturas móvil/claro y escritorio/oscuro.
 - Sin errores JavaScript ni rutas API inesperadas en los cuatro casos. No se han instalado dependencias ni añadido un runner al proyecto para esta comprobación.
 - Las teselas se bloquearon expresamente durante la prueba visual: no acredita la disponibilidad real de OpenStreetMap ni los datos municipales. Estas verificaciones externas siguen pendientes.
+
+## Corrección de revisión · CA6
+
+- [Comentario de Fernando en #275](https://github.com/josejavigb/urbanpulse-/pull/275#issuecomment-7350383311): se reproducía la consulta anticipada de los dos bloques al refrescar, antes de validar nuevamente el detalle. Las cuatro variantes de la regresión fallaron antes del arreglo.
+- Los bloques se desmontan al iniciar el refresco, cancelando sus consultas pendientes, y solo se montan tras una respuesta principal satisfactoria. Si devuelve 403/404 se retira el detalle; ante 500 se conserva el reporte y se ofrece el reintento principal, sin volver a consultar los bloques de personal. No cambia ningún contrato ni módulo ajeno.
+- Verificación de la corrección: 89 tests del detalle y 505 del frontend completos en verde, lint/build correctos. El backend no cambia: conserva la validación inicial de 1478 tests y el CI #408 verde; el CI general vuelve a ejecutarse al publicar la corrección.

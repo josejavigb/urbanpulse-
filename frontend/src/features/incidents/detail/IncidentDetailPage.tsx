@@ -58,12 +58,13 @@ function DetailQuery({ incidentId, user, renderActions }: { incidentId: number; 
     {!incident && !error && <p role="status">Cargando incidencia…</p>}
     {incident && refreshing && <p role="status">Actualizando incidencia…</p>}
     {error ? <Alert message={errorMessage(error)}><Button variant="secondary" onClick={reload}>Reintentar incidencia</Button></Alert> : null}
-    {incident && <DetailContent incident={incident} user={user} reload={reload} revision={revision} refreshing={refreshing} renderActions={renderActions} />}
+    {incident && <DetailContent incident={incident} user={user} reload={reload} revision={revision} refreshing={refreshing}
+      staffReady={!refreshing && !error} renderActions={renderActions} />}
   </div></Page>
 }
 
-function DetailContent({ incident, user, reload, revision, refreshing, renderActions }: {
-  incident: Incident; user: User; reload: () => void; revision: number; refreshing: boolean; renderActions?: DetailActions
+function DetailContent({ incident, user, reload, revision, refreshing, staffReady, renderActions }: {
+  incident: Incident; user: User; reload: () => void; revision: number; refreshing: boolean; staffReady: boolean; renderActions?: DetailActions
 }) {
   const [category, setCategory] = useState<string>()
   const [categoryFailed, setCategoryFailed] = useState(false)
@@ -87,7 +88,7 @@ function DetailContent({ incident, user, reload, revision, refreshing, renderAct
       {categoryFailed && <p className="id-muted" role="status">No se ha podido consultar el nombre de la categoría.</p>}
     </Card>
     {renderActions?.(incident, reload)}
-    {['OPERATOR', 'TECHNICIAN', 'ADMIN'].includes(user.role) && <>
+    {staffReady && ['OPERATOR', 'TECHNICIAN', 'ADMIN'].includes(user.role) && <>
       <IncidentDepartment key={`department-${revision}`} incidentId={incident.id} />
       <IncidentPriorityHistory key={`priority-${revision}`} incident={incident} currentUserId={user.id} />
     </>}

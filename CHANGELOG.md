@@ -17,7 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
-- Departamento asignado e historial paginado de prioridad en el detalle para personal (spec `frontend/014`, issue #205), con consulta de asignación acotada, nombre de departamentos inactivos y errores/reintentos independientes.
+- Departamento asignado e historial paginado de prioridad en el detalle para personal (spec `frontend/014`, issue #205), con consulta de asignación acotada, nombre de departamentos inactivos y errores/reintentos independientes. Al refrescar, ambos bloques esperan a que el detalle vuelva a validar el acceso.
 - Propuesta de ADR-0017 derivada de DD-002: observaciones AEMET con procedencia temporal, ausencia explícita y contexto reproducible; fuente futura identificada en C4, sin implementar integración ni aceptar nuevas decisiones (issue #273).
 
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.

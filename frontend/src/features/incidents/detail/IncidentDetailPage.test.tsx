@@ -25,6 +25,42 @@ function ActionConfirmation({ onChanged }: { onChanged: () => void }) {
 }
 
 describe('Detalle integrado', () => {
+  it.each([403, 404, 500, 200])('regression: refresco %s espera al detalle antes de consultar bloques del personal', async status => {
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    let refreshing = false
+    const detailRefresh = vi.fn()
+    const assignments = vi.fn(() => HttpResponse.json({ items: [] }))
+    const priority = vi.fn(() => HttpResponse.json({ items: [] }))
+    server.use(http.get('*/api/v1/incidents/42', async () => {
+      if (!refreshing) return HttpResponse.json(incident)
+      detailRefresh(); await pending
+      return status === 200 ? HttpResponse.json(incident) : problem(status,
+        status === 403 ? 'FORBIDDEN' : status === 404 ? 'INCIDENT_NOT_FOUND' : 'INTERNAL_ERROR')
+    }), http.get('*/api/v1/incidents/42/assignments', assignments),
+    http.get('*/api/v1/incidents/42/priority-changes', priority))
+    renderApp('/incidents/42', 'TECHNICIAN')
+    await screen.findByText('Sin departamento asignado')
+    await screen.findByText('Sin cambios de prioridad')
+    expect(assignments).toHaveBeenCalledTimes(1)
+    expect(priority).toHaveBeenCalledTimes(1)
+    refreshing = true
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
+    await waitFor(() => expect(detailRefresh).toHaveBeenCalledTimes(1))
+    expect(assignments).toHaveBeenCalledTimes(1)
+    expect(priority).toHaveBeenCalledTimes(1)
+    await act(async () => { release(); await pending })
+    if (status === 200) {
+      await waitFor(() => expect(assignments).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(priority).toHaveBeenCalledTimes(2))
+    } else {
+      await screen.findByRole('button', { name: 'Reintentar incidencia' })
+      expect(assignments).toHaveBeenCalledTimes(1)
+      expect(priority).toHaveBeenCalledTimes(1)
+      if (status !== 500) expect(screen.queryByRole('heading', { name: incident.title })).not.toBeInTheDocument()
+      else expect(screen.getByRole('heading', { name: incident.title })).toBeInTheDocument()
+    }
+  })
   it.each(['assignments', 'priority-changes'])('401 de %s cierra la sesión común', async section => {
     server.use(http.get(`*/api/v1/incidents/42/${section}`, () => problem(401, 'UNAUTHENTICATED')))
     const router = renderApp('/incidents/42', 'TECHNICIAN')
