@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Endpoint geográfico RF08 `GET /api/v1/search/map-incidents` (spec `search/008`, issue #180): selección limitada de incidencias por área y filtros, con prioridad, coordenadas y truncado explícito; excepción de cursor documentada en ADR-0016, aceptado tras las revisiones humanas enlazadas. De momento solo para `OPERATOR` y `ADMIN`: `TECHNICIAN` recibe 403 hasta que exista su ámbito por departamento (deuda D-S2). El mapa no muestra las incidencias confirmadas como duplicado de otra.
+- Propuesta de ADR-0017 derivada de DD-002: observaciones AEMET con procedencia temporal, ausencia explícita y contexto reproducible; fuente futura identificada en C4, sin implementar integración ni aceptar nuevas decisiones (issue #273).
 - Gestión de candidatos a duplicados desde `/inbox` (spec `frontend/009`, issue #177): el `OPERATOR` puede consultar candidatos automáticos paginados, abrir la incidencia relacionada y confirmar o rechazar cada candidato; el resultado se conserva en pantalla y los errores se pueden reintentar.
 - Número de avisos sin leer (spec `lifecycle/009`, issue #209): `GET /api/v1/notifications/unread-count` devuelve cuántos avisos del usuario actual no están leídos, para mostrarlo en la campana (spec `frontend/010`).
 - Número de avisos sin leer en la campana (spec `frontend/010`, issue #209): la barra muestra cuántos avisos hay sin leer, con "99+" a partir de 100, se actualiza al navegar y al leer un aviso, y solo cuenta la respuesta de la última petición.
@@ -29,6 +31,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - DD-005 sobre almacenamiento externo de adjuntos, permisos por reporte y recuperación de subidas interrumpidas (issue #191).
 - Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
 - Borrador del DD-007, observabilidad, SLI y SLO (`docs/design-docs/DD-007-observabilidad-sli-slo.md`): Actuator y Micrometer en un puerto de gestión interno, logs JSON, Prometheus y Grafana en un perfil de Docker Compose, kit común de k6 y SLO propuestos por tipo de operación.
+- Carga de datos por SQL (spec `incidents/010`, issue #194): genera de 1.000 a 1.000.000 de incidencias siempre iguales con la misma semilla, comprueba las reglas del dominio y se restaura en segundos antes de cada repetición; con el tamaño de demo, da a la demo un año de historia (V1-16).
 
 ### Changed
 

@@ -164,6 +164,26 @@ public class IncidentService {
         return new IncidentSearchCandidatePage(items, hasMore);
     }
 
+    /** Consulta pública acotada de RF08: sin entidades, conteo global ni lectura de detalles. */
+    @Transactional(readOnly = true)
+    public IncidentMapResult findForMap(IncidentMapCriteria criteria) {
+        IncidentSearchCriteria filters = criteria.filters();
+        List<IncidentMapCandidate> fetched = incidentRepository.findMapCandidates(
+                criteria.bounds(), filters.statuses(),
+                filters.categoryId() != null, filters.categoryId() == null ? 0L : filters.categoryId(),
+                filters.createdFromInclusive() != null,
+                filters.createdFromInclusive() == null ? Instant.EPOCH : filters.createdFromInclusive(),
+                filters.createdToExclusive() != null,
+                filters.createdToExclusive() == null ? Instant.EPOCH : filters.createdToExclusive(),
+                filters.priority() != null,
+                filters.priority() == null ? IncidentPriority.LOW : filters.priority(),
+                !criteria.excludedIncidentIds().isEmpty(),
+                criteria.excludedIncidentIds().isEmpty() ? Set.of(0L) : criteria.excludedIncidentIds(),
+                Limit.of(criteria.limit() + 1));
+        return new IncidentMapResult(fetched.stream().limit(criteria.limit()).toList(),
+                fetched.size() > criteria.limit());
+    }
+
     /**
      * Cambia el estado si la transición está permitida. Lee la incidencia con bloqueo de fila (spec 007): un cambio
      * simultáneo espera y después ve el estado ya confirmado.

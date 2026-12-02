@@ -23,6 +23,10 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0013](0013-canal-de-correo-para-notificaciones.md) | Correo como segundo canal de notificaciones: Spring Mail por SMTP configurable y Mailpit en local | accepted | P3, P1 |
 | [0014](0014-permitir-que-search-consulte-las-asignaciones-de-lifecycle.md) | `search` usa solo `lifecycle.AssignmentService.incidentIdsAssignedTo` para filtrar por departamento (RF07) | accepted (2026-11-02) | P4, P3 |
 | [0015](0015-permitir-que-search-consulte-el-contexto-urbano.md) | `search` lista distritos y filtra lotes acotados mediante `UrbanContextService` (RF07) | accepted (2026-11-02) | P4, P5 |
+| [0016](0016-permitir-respuesta-acotada-sin-cursor-para-el-mapa.md) | RF08 devuelve puntos limitados y truncado explícito, como excepción exclusiva al cursor de ADR-0008 | accepted (2026-12-02) | search, incidents, frontend |
+| [0017](0017-incorporar-observaciones-aemet-al-contexto.md) | Observaciones AEMET con procedencia temporal y foto reproducible, derivado de DD-002 | proposed | urbancontext |
+
+0016 pertenece a la [PR #181](https://github.com/josejavigb/urbanpulse-/pull/181), todavía sin integrar; su aceptación documental no fusiona esa PR. 0017 sigue como propuesta independiente.
 
 **Estado:** 0003 y 0005 están aceptados y sustituyen partes de 0001 (organización del código y esquema de base de datos). 0004, 0006, 0010 y 0013 se aceptaron el 2026-10-30 (issue #12), con lo que ya estaba implantado. 0007 está rechazado para la v1: manda el JWT manual de 0001, y se puede retomar con un ADR nuevo al desplegar en AWS. 0014 se aceptó el 2026-11-02.
 

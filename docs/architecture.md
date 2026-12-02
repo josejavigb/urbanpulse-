@@ -196,3 +196,4 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0013 | Correo como segundo canal de notificaciones |
 | 0014 | `search` consulta las asignaciones de `lifecycle` para filtrar por departamento |
 | 0015 | `search` consulta `UrbanContextService` para listar distritos y filtrar lotes acotados por distrito |
+| 0016 | RF08 devuelve puntos limitados y `truncated`, sin cursor ni COUNT; los demás listados conservan ADR-0008 |

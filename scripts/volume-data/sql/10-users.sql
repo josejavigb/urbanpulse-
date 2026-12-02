@@ -1,0 +1,66 @@
+-- Usuarios generados (spec incidents/010, "Datos" y decisión 10): un ciudadano por cada 10 incidencias (como mínimo
+-- 50), 10 operadores y 30 técnicos. Se añaden a los del perfil dev, que ya están en la plantilla.
+-- Ninguno puede iniciar sesión: password_hash es obligatorio y reciben un valor que no es un hash BCrypt, así que no
+-- corresponde a ninguna contraseña.
+
+begin;
+
+do
+$$
+    begin
+        if not exists (select 1 from users where email = 'ciudadano@urbanpulse.dev') then
+            raise exception 'Falta el ciudadano del perfil dev (ciudadano@urbanpulse.dev): la plantilla se crea con el perfil dev';
+        end if;
+    end
+$$;
+
+create temp table vd_user_counts as
+select greatest((p.distribution #>> '{users,minCitizens}')::integer,
+                p.size / (p.distribution #>> '{users,incidentsPerCitizen}')::integer) as citizens,
+       (p.distribution #>> '{users,operators}')::integer                               as operators,
+       (p.distribution #>> '{users,technicians}')::integer                             as technicians
+from vd_params p;
+
+insert into users (id, email, password_hash, full_name, role, created_at)
+select (select max(id) from users) + row_number() over (order by kind.ord, n),
+       'carga-' || lower(kind.role) || '-' || lpad(n::text, 7, '0') || '@volumen.urbanpulse.invalid',
+       '!sin-inicio-de-sesion',
+       kind.label || ' de carga ' || n,
+       kind.role,
+       p.reference_at - interval '400 days'
+from vd_params p
+         cross join vd_user_counts c
+         cross join lateral (values (1, 'CITIZEN', 'Ciudadano', c.citizens),
+                                    (2, 'OPERATOR', 'Operador', c.operators),
+                                    (3, 'TECHNICIAN', 'Técnico', c.technicians)) as kind(ord, role, label, total)
+         cross join lateral generate_series(1, kind.total) as n;
+
+-- Los usuarios del perfil dev se crean con la hora de la plantilla (db/seed/afterMigrate.sql), después de sus acciones
+-- generadas: aquí pasan a la misma fecha que los generados, así que la tabla tampoco depende del día de la generación
+update users
+set created_at = (select reference_at - interval '400 days' from vd_params)
+where email like '%@urbanpulse.dev';
+
+-- Quién hace cada acción: los ciudadanos generados reportan; el personal, el del perfil dev más el generado
+create temp table vd_citizens as
+select row_number() over (order by id) - 1 as idx, id
+from users
+where role = 'CITIZEN'
+  and email like '%@volumen.urbanpulse.invalid';
+
+create temp table vd_operators as
+select row_number() over (order by id) - 1 as idx, id
+from users
+where role = 'OPERATOR';
+
+create temp table vd_technicians as
+select row_number() over (order by id) - 1 as idx, id
+from users
+where role = 'TECHNICIAN';
+
+create temp table vd_dev_citizen as
+select id
+from users
+where email = 'ciudadano@urbanpulse.dev';
+
+commit;
