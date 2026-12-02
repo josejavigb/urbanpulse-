@@ -19,6 +19,20 @@ Proponemos **mantener el monolito para el núcleo** (identidad, incidencias, cic
 
 La razón principal: **ninguna petición de un usuario depende de que otro servicio esté en pie**, y no añadimos broker ni pasarela. El riesgo principal es el plazo: tres proyectos que construir, probar y desplegar antes de la entrega final, a principios de enero.
 
+### Mapa de los DD
+
+Este DD es la visión general de la segunda iteración: fija lo que comparten todos los servicios. Los demás concretan cada cambio importante sobre esa base, uno por DD, como pide el temario. Se pueden leer por separado, pero conviene empezar por este.
+
+| DD | Qué decide | Responsable |
+|---|---|---|
+| [DD-001](DD-001-arquitectura-segunda-iteracion.md) | Arquitectura común: monolito más dos servicios, HTTP con *outbox*, UUID de la incidencia, autenticación entre servicios, resiliencia, paginación y despliegue | Nacho |
+| [DD-002](DD-002-servicio-datos-externos.md) | Servicio de datos externos: datos abiertos de Málaga y meteorología de la AEMET, refresco periódico y contexto de cada incidencia | Juanjo |
+| [DD-003](DD-003-servicio-auditoria.md) | Servicio de auditoría: registro de todos los cambios de cada incidencia, panel de análisis y rol `AUDITOR` | José |
+| [DD-004](DD-004-incidencias-normalizadas.md) | Incidencias normalizadas: varios reportes de ciudadanos en una incidencia, con unión, separación y trazabilidad | Fernando |
+| [DD-005](DD-005-imagenes-en-servicio-externo.md) | Imágenes fuera del disco del servidor: almacén de objetos compatible con S3, subida mediada por el backend y recuperación ante fallos | Fernando |
+| [DD-006](DD-006-panel-operacion.md) | Panel de operación: mapa, indicadores y filtros compartidos para el personal | Javi |
+| [DD-007](DD-007-observabilidad-sli-slo.md) | Observabilidad, SLI y SLO: métricas, logs estructurados, Prometheus, Grafana y el kit común de k6 | Nacho |
+
 ### Glosario
 
 | Término | Significado en este documento |
