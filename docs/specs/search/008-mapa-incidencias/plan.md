@@ -215,6 +215,13 @@ Nombres reales de métodos implementados. CA13 se verifica mediante `IncidentMap
 - **Ámbito del técnico:** hasta que #192 y #225 permitan saber el departamento del técnico, el mapa solo admite `OPERATOR` y `ADMIN`; `TECHNICIAN` recibe 403 sin consultar `incidents`, como se acordó en la revisión de #181. Al integrarse, se vuelve a admitir aplicando su ámbito antes de `limit` y `truncated`, con dos técnicos de ámbitos distintos y pruebas por API directa (deuda D-S2).
 - Esta actualización no implementa la autorización pendiente, no acepta ADR-0016 ni habilita mediciones. Kit/observabilidad/SLO: Nacho (#237); dataset/restauración: José; capacidad: Juanjo; pico: Javi, según el reparto actual.
 
+## Resolución de conflictos · 2026-12-02
+
+- Comprobados #181 con GitHub CLI y estado local antes de seleccionar la rama. Incorporado `develop a4ca30a` sobre la cabeza revisada `8caf68e`, conservando las aportaciones de Javi.
+- Conflictos únicamente en `CHANGELOG.md` e índice de ADR; resueltos conservando la entrada RF08 y la propuesta AEMET de #274, y las entradas 0016/0017 con sus estados previos. Ningún cambio manual en módulos ajenos, código productivo, contrato OpenAPI, migraciones o ADR existentes.
+- Verificación específica tras resolver: `IncidentMap*Test`, `IncidentInboxSearchIntegrationTest`, `StaffIncidentInbox*Test`, `ModularityTests` y `OpenApiContractTest`: **107 tests, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. Contrato verificado sin actualizar snapshot. Índice/enlaces de ADR y `git diff --check` correctos; la suite general vuelve a ejecutarse en el CI de la PR.
+- Fernando aprobó la fachada/consulta P2 y la entrega OPERATOR/ADMIN en la [revisión del 2026-12-02](https://github.com/josejavigb/urbanpulse-/pull/181#pullrequestreview-6153820617). Esta resolución no cambia la autorización, no habilita TECHNICIAN ni formaliza la aceptación de ADR-0016. No se hace merge de la PR.
+
 ## Evidencia de ejecución local antes de publicar · 2026-11-15
 
 - Base final comprobada con fetch: `develop 50b3950`; rama `feature/incident-map-endpoint`. Sin commits, push, PR ni merge.
