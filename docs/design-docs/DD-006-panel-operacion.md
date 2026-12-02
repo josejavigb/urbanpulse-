@@ -133,7 +133,7 @@ Hay tres decisiones: cómo se calculan los indicadores, cómo se pinta el mapa y
 | A | **Componentes propios:** tarjetas con cifras, barras horizontales en CSS y una línea en SVG para la evolución semanal | Sin dependencias; con los estilos y la accesibilidad de la guía visual | Hay que escribirlos y probarlos. Solo para gráficas sencillas |
 | B | **Una librería de gráficas** (Recharts, Chart.js…) | Muchas gráficas hechas, con interacción | Dependencia nueva (necesita ADR); más peso en el móvil; hay que adaptarla a la guía visual |
 
-**Elección propuesta:** **A.** Los indicadores son pocos y sencillos: cifras, barras por categoría o distrito y una serie semanal. Si el profesor pide gráficas más ricas, se reconsidera B con su ADR.
+**Elección propuesta:** **A.** Los indicadores son pocos y sencillos: cifras, barras por categoría o distrito y una serie semanal. Si hacen falta gráficas más ricas, se reconsidera B con su ADR.
 
 ## 7. Diseño propuesto
 
@@ -201,7 +201,7 @@ Respuesta:
 }
 ```
 
-- **Sin paginar, pero acotado:** cada grupo tiene como mucho tantos elementos como estados, categorías, prioridades o distritos hay (catálogos cerrados, decenas), y la serie como mucho 53 puntos. Si el profesor no acepta esta excepción a RQ-05, se aplica lo que decida para los catálogos (Q-3 del DD-001).
+- **Sin paginar, pero acotado:** cada grupo tiene como mucho tantos elementos como estados, categorías, prioridades o distritos hay (catálogos cerrados, decenas), y la serie como mucho 53 puntos. Es la regla de la Q-3 del DD-001 (decidida por el equipo): los grupos acotados y los catálogos cerrados no se paginan, y su tamaño máximo se documenta en el contrato.
 - **`dataAsOf`:** el instante del último evento aplicado en la tabla de resumen. La pantalla muestra "Datos actualizados hace …".
 - **`reports` frente a `incidents`:** hasta el DD-004 valen lo mismo. Con el DD-004, `incidents` cuenta las incidencias operativas y `reports` los reportes de los ciudadanos (Q-2).
 - **`inResolution`:** `ASSIGNED` e `IN_PROGRESS`. **`open`:** `REPORTED`, `VALIDATED` y `REOPENED`.
@@ -329,13 +329,12 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 | R-2 | Riesgo | La carga por SQL del experimento 4 no rellena `incident_facts` | Indicadores vacíos o falsos al medir | Acordado con José: al terminar la carga se lanza el relleno de `search` (Javi y José) |
 | R-3 | Riesgo | El DD-004 cambia lo que es "una incidencia" después de implementar el panel | Recuentos que cambian de significado | Contrato con `reports` e `incidents` desde el principio (Javi y Fernando) |
 | Q-2 | Pregunta (equipo) | Con el DD-004, ¿los indicadores cuentan incidencias operativas, reportes o los dos? ¿Cómo se cuentan las separaciones? | Contrato de `totals` | Con Fernando (Q-3 del DD-004) |
-| Q-3 | Pregunta (equipo) | ¿El técnico ve los indicadores de todo o solo de su departamento? | Filtro implícito por rol | **Resuelta (2026-11-30):** solo los de su departamento (7.5), en línea con la #225 y el mínimo de permisos de la PR #181 |
 | R-4 | Riesgo | `incidentIdsAssignedTo` devuelve todos los ID de un departamento (deuda D-L8) | Con muchos casos asignados, la consulta del técnico se encarece | Medirlo en el experimento 4; si hace falta, paginarlo con José en `lifecycle` (Javi y José) |
 | Q-4 | Pregunta (equipo) | ¿Se añade `districtId` al mapa cuando exista la tabla de resumen? | Cambio compatible del contrato de la PR #181 | Con Juanjo |
 
 ## 12. Revisión y resultado
 
-- **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Nacho (2026-11-27): ampliación de ADR-0014 y ADR-0015 (RC-02 y 8), sin UUID en `incident_facts`, nombres de los filtros en la URL, clave tras el DD-004 y `limit=500`. Pendientes Juanjo y Fernando.
+- **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Nacho (2026-11-27): ampliación de ADR-0014 y ADR-0015 (RC-02 y 8), sin UUID en `incident_facts`, nombres de los filtros en la URL, clave tras el DD-004 y `limit=500`. Fernando aprobó la PR #221.
 - **Decisión del equipo (2026-11-30):** Q-3 resuelta. El técnico solo ve los indicadores de su departamento (7.5, RQ-07).
 - **Revisión del 2026-11-30:** José aprobó tras ajustar el índice y el evento de asignación. Juanjo pidió separar el permiso de la frescura de la tabla, el contrato de `departmentId` y la prueba de RQ-07 (7.2, 7.5 y 10). Nacho, los mismos puntos más el número de eventos (8), la fecha y el estado.
 - **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
@@ -353,4 +352,4 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben después de la validación).
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben ahora, tras la validación del 1 de diciembre).

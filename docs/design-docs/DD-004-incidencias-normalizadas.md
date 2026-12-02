@@ -6,7 +6,7 @@
 | Autoría | Fernando Pinilla Molina |
 | Fecha / última revisión | 2026-11-27 / 2026-12-01 |
 | Iteración | Segunda iteración: F3 y trazabilidad R2 |
-| Revisores | Javi, José y Nacho. Revisión de las correcciones pendiente |
+| Revisores | Javi, José y Nacho (revisión del equipo terminada en la PR #212); validado por el profesor en la sesión del 1 de diciembre (versión preliminar entregada en el Campus Virtual el 30 de noviembre) |
 | Enlaces | [Issue #190](https://github.com/josejavigb/urbanpulse-/issues/190) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
 
 ## 1. Resumen ejecutivo
@@ -183,18 +183,18 @@ Son verificaciones futuras, no resultados ejecutados. Tests unitarios, web, Test
 ## 12. Revisión y resultado
 
 - **Comentarios de revisión:** Javi aprobó el modelo A+D y propuso recuentos y tratamiento de candidatos. José precisó unión, asignación, reapertura y avisos. Nacho revisó UUID, rutas, bloqueo y dependencias. [Discusión de la PR #212](https://github.com/josejavigb/urbanpulse-/pull/212).
-- **Resolución de Q-1.** José confirmó que la incidencia separada empieza en `REPORTED` y sin técnico. El 29/11 se incorporaron al contrato y a las pruebas la entrada inicial, la consulta del historial en el origen, el aviso al reportante separado y la confirmación o reapertura por cualquier reportante vinculado (§§7.2–7.4 y 10). Pendiente de confirmación de la revisión de esta versión.
+- **Resolución de Q-1.** José confirmó que la incidencia separada empieza en `REPORTED` y sin técnico. El 29/11 se incorporaron al contrato y a las pruebas la entrada inicial, la consulta del historial en el origen, el aviso al reportante separado y la confirmación o reapertura por cualquier reportante vinculado (§§7.2–7.4 y 10). José lo confirmó al aprobar la PR #212.
 - **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
-- **Decisiones registradas:** ninguna nueva, ADR derivados por proponer tras revisión.
+- **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben ahora, tras la validación del 1 de diciembre.
 - **Diferencias observadas tras implementar:** no aplica, implementación pendiente.
 
 ## Checklist de aprobación
 
-- [ ] Problema y alcance delimitados.
-- [ ] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
-- [ ] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
-- [ ] Diagramas, datos y contratos coherentes.
-- [ ] Fallos, seguridad, operación y costes considerados en proporción al cambio.
-- [ ] Criterios de aceptación verificables y plan de pruebas reproducible.
-- [ ] Riesgos y cuestiones abiertas explícitos.
-- [ ] Revisión técnica realizada, ADR enlazados cuando corresponde.
+- [x] Problema y alcance delimitados.
+- [x] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
+- [x] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
+- [x] Diagramas, datos y contratos coherentes.
+- [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
+- [x] Criterios de aceptación verificables y plan de pruebas reproducible.
+- [x] Riesgos y cuestiones abiertas explícitos.
+- [x] Revisión técnica realizada, ADR enlazados cuando corresponde (los de la sección 8 se escriben ahora, tras la validación del 1 de diciembre).

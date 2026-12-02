@@ -5,7 +5,7 @@
 | Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Juanjo · UrbanPulse |
 | Fecha / última revisión | 2026-11-30 / 2026-12-01 |
-| Iteración | Segunda iteración: diseño de F4; implementación en la etapa 4, después de validar los DD y sus ADR |
+| Iteración | Segunda iteración: diseño de F4; implementación en la etapa 4, después de escribir sus ADR (DD ya validado el 1 de diciembre) |
 | Revisores | Fernando y Nacho (revisión técnica realizada); José revisó la integración de auditoría. Coordinación con Javi. Validación general del profesor en la sesión del 1 de diciembre (HTTP con *outbox* y un contenedor por base de datos); las preguntas específicas Q-1 a Q-8 siguen abiertas |
 | Enlaces | [Issue original #214](https://github.com/josejavigb/urbanpulse-/issues/214) · [PR original #219](https://github.com/josejavigb/urbanpulse-/pull/219) · [Actualización #266](https://github.com/josejavigb/urbanpulse-/issues/266) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto](../reparto.md) · [Pautas](README.md) · [Plantilla](plantilla.md) · [C4 vigente](../architecture/workspace.dsl) · [OpenAPI vigente](../api/openapi.json) |
 
@@ -189,7 +189,7 @@ Seleccionar, entre estaciones con dato válido para reportedAt, la más cercana 
 |---|---|---|
 | Refresco municipal y vigencia local | Hoy 24 h / 48 h; conservar como partida configurable | Reloj controlado, catálogo válido y fallo posterior |
 | Refresco meteorológico | Propuesta 30 min por conjunto de estaciones, no por incidencia | Presupuesto de solicitudes, cuota real y prueba del planificador |
-| Edad máxima y distancia de observación | Límites configurables que concretará la spec con muestras verificadas; no garantizan exactitud meteorológica | Contrastar cobertura, retraso y representatividad con AEMET/profesor |
+| Edad máxima y distancia de observación | Límites configurables que concretará la spec con muestras verificadas; no garantizan exactitud meteorológica | Contrastar cobertura, retraso y representatividad con AEMET y el equipo |
 | Retención de observaciones meteorológicas | La spec fijará su plazo; la foto conserva los valores usados | Ensayo de purga sin alterar fotos/recibos ni consultas reproducibles |
 | Recibos de idempotencia | Sin purga automática hasta acordar horizonte de reenvío/retención | Q-6; no borrar claves mientras puedan repetirse eventos |
 
@@ -285,11 +285,11 @@ AWS se decide al final: variables de entorno, salidas HTTPS autorizadas, almacen
 | Proyección local mínima de distritos | Conserva catálogo/filtro sin petición remota | Copia derivada y coherencia eventual | Sí: revisión parcial de ADR-0015, pendiente de Q-2 |
 | Módulo geográfico mínimo con un solo origen | RF16 y servicio usan la misma geometría | Empaquetado/versionado y pruebas comunes | Sí: revisión parcial de ADR-0006, pendiente de Q-3 |
 
-Son ADR **previstos**, sin número reservado ni fichero aceptado. Se crearán después de validar los DD y enlazarán a DD-002; §12 añadirá sus enlaces de vuelta. No se modifica ningún ADR vigente en esta entrega.
+Son ADR **previstos**, sin número reservado ni fichero aceptado. Se crean ahora, tras la validación del 1 de diciembre, y enlazarán a DD-002; §12 añadirá sus enlaces de vuelta. No se modifica ningún ADR vigente en esta entrega.
 
 ## 9. Plan de implementación y migración
 
-1. **Validar primero.** Resolver Q-1 a Q-8 con DD-001/DD-004/DD-006 (Q-9 ya está resuelta). Aceptar el DD y después sus ADR; convertir cada entrega siguiente en spec/plan con archivos, dueño y tests.
+1. **Validar primero.** Resolver Q-1 a Q-8 con DD-001/DD-004/DD-006 (Q-9 ya está resuelta). Escribir sus ADR; con ellos, el DD pasa a Aceptado; convertir cada entrega siguiente en spec/plan con archivos, dueño y tests.
 2. **Base transversal (Nacho/Fernando).** UUID y sobre estable, credencial interna, reenvío probado y topología. No fabricar un eventId en cada reintento ni cambiar entidades ajenas desde P5.
 3. **Servicio aislado (Juanjo).** Extraer parsers/TLS y resolver, con geometría acordada, BD propia y primera importación. Integrar AEMET con fixtures oficiales saneadas y contrato; no requiere mover aún datos del monolito.
 4. **Transición comparada.** Reimportar catálogos oficiales y comparar territorio/candidatos con el resolver local sobre puntos de bordes y muestra real. No copiar catálogos desde una BD ajena como contrato habitual. Conservar fotos/selecciones existentes; conciliar metadatos de external_observations y asociar UUID por el contrato de P2.
@@ -360,6 +360,6 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica del borrador original realizada; comentarios enlazados en §12. Q-1–Q-8 siguen en revisión (Q-9 se resolvió en la validación); ADR derivados pendientes de la validación, sin marcarlos aceptados.
+- [x] Revisión técnica del borrador original realizada; comentarios enlazados en §12. Q-1–Q-8 siguen en revisión (Q-9 se resolvió en la validación); ADR derivados pendientes de escribir tras la validación, sin marcarlos aceptados.
 
 **Fuentes externas consultadas el 2026-11-25:** [presentación oficial de AEMET OpenData](https://www.aemet.es/es/datos_abiertos/AEMET_OpenData), [API oficial](https://opendata.aemet.es/dist/) y [FAQ oficiales](https://opendata.aemet.es/centrodedescargas/faqs). Solo se ha contrastado documentación pública, no una importación meteorológica real.

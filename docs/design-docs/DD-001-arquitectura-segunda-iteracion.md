@@ -6,7 +6,7 @@
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
 | Fecha / última revisión | 2026-11-18 / 2026-12-01 |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
-| Revisores | Todo el equipo; después, validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
+| Revisores | Todo el equipo; validado por el profesor en la sesión del 1 de diciembre (versión preliminar entregada en el Campus Virtual el 30 de noviembre) |
 | Enlaces | Issue #188 · PR #189 · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
 
 > Cómo leerlo: **[Hecho]** es algo comprobado en el código o en el enunciado; **[Propuesta]** es lo que proponemos y se puede discutir; las preguntas abiertas están en la sección 11. Los umbrales numéricos son propuestas hasta que se midan (DD-007).
@@ -181,7 +181,6 @@ flowchart LR
     U[Usuarios<br/>ciudadano, operador, técnico,<br/>administrador, auditor] --> W[Aplicación web<br/>React, servida por nginx]
     W -->|/api| M[Monolito<br/>identity, incidents, lifecycle,<br/>search, urbancontext]
     W -->|/audit/api| A[Servicio de auditoría]
-    W -.->|/external-data/api<br/>si el DD-002 lo necesita| E[Servicio de datos externos]
     M -->|HTTP desde el registro<br/>de eventos: outbox| A
     M -->|HTTP desde el registro<br/>de eventos: contexto| E
     M --- MDB[(BD monolito)]
@@ -260,7 +259,7 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 | Auditoría | `POST /internal/v1/audit-events` (idempotente por `eventId`) | Monolito, desde el registro de eventos | DD-003 |
 | Auditoría | `GET /audit/api/v1/audit-events?incidentUuid=…` y las del panel (paginadas). Dentro del servicio son `/api/v1/...`; el prefijo `/audit` lo pone el *proxy* (6.4) | Frontend, roles `AUDITOR` y `ADMIN` | DD-003 |
 | Datos externos | Contexto de un punto en un instante: ubicación, UUID de la incidencia e instante, y devuelve barrio, distrito, activos cercanos y tiempo | Monolito, desde el registro de eventos | DD-002 |
-| Datos externos | Consultas de catálogo, si el panel las necesita (paginadas) | Frontend | DD-002 y DD-006 |
+| Datos externos | `GET /internal/v1/districts` (paginada), para la copia local de distritos | Monolito, en segundo plano | DD-002 (Q-2) |
 
 **Regla de paginación (RQ-05)**
 
@@ -507,4 +506,4 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben después de la validación).
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben ahora, tras la validación del 1 de diciembre).

@@ -1,6 +1,6 @@
 # UrbanPulse · Segunda iteración: Design Docs
 
-Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Plantilla: `docs/design-docs/plantilla.md` (la que nos ha dado el profesor)
+Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Plantilla: `docs/design-docs/plantilla.md` (la que nos ha dado el profesor) · Última revisión: 2026-12-01
 
 ## Para qué sirve este documento
 
@@ -51,9 +51,9 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
   - RC-01: solución más sencilla que cumpla los atributos de calidad (enunciado).
 - **§6 Alternativas mínimas a comparar:**
   - comunicación entre el monolito y los servicios:
-    - (A) HTTP síncrono con tiempos de espera. **Es la propuesta:** es lo que ha planteado el profesor y no añade infraestructura;
+    - (A) HTTP síncrono con tiempos de espera, lo que planteó el profesor;
     - (B) eventos con un broker (RabbitMQ u otro). Se compara y se justifica por qué se descarta, o en qué caso se reconsideraría;
-    - (C) HTTP más el patrón *outbox* sobre el registro de eventos que ya tenemos, para que un servicio caído reciba después lo que se perdió (importante para la auditoría, que no puede perder registros);
+    - (C) HTTP más el patrón *outbox* sobre el registro de eventos que ya tenemos, para que un servicio caído reciba después lo que se perdió (importante para la auditoría, que no puede perder registros). **Es la elegida:** validada el 1 de diciembre (HTTP con *outbox*, sin broker);
   - autenticación entre servicios:
     - (A) cada servicio valida el JWT con el secreto compartido;
     - (B) una pasarela (*gateway*) delante.
@@ -61,7 +61,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
 - **§7.3 Datos:**
   - cómo se introduce el UUID: columna nueva sin cambiar todavía el id interno, o cambiar el id;
   - cómo convive con las URL actuales (`/incidents/{id}`);
-  - una base de datos por servicio.
+  - una base de datos por servicio, cada una en su propio contenedor PostgreSQL.
 - **§7.4 Resiliencia común:** tiempos de espera, reintentos con límite, *circuit breaker* (por ejemplo Resilience4j) y qué degrada en cada caso. Cada servicio la concreta en su DD.
 - **§7.6 Despliegue:** cómo queda Docker Compose con varios servicios y varias bases de datos, y qué ve cada contenedor.
 - **§8 ADR previstos:**
@@ -70,7 +70,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
   - UUID de la incidencia;
   - resiliencia;
   - revisar el ADR-0004 si cambian los eventos.
-- **§11 Pregunta para el profesor:** confirmar que la comunicación por HTTP es lo que espera.
+- **§11:** la comunicación por HTTP con *outbox* quedó validada por el profesor el 1 de diciembre.
 
 ---
 
@@ -87,7 +87,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
   - los formatos reales y el certificado de la FNMT (PR #170);
   - el contexto como "foto" que se calcula al crear la incidencia;
   - las deudas D-UC4 (fechas de observación) y D-UC5 (sin contexto retroactivo).
-- **§3 Objetivos:** qué datos del open data se usan y por qué (el profesor pide elegirlos); la meteorología de la AEMET; el refresco periódico. **No objetivos (propuesta):** predicciones o modelos (RF20, RF25), salvo que el profesor diga lo contrario.
+- **§3 Objetivos:** qué datos del open data se usan y por qué (el profesor pide elegirlos); la meteorología de la AEMET; el refresco periódico. **No objetivos (propuesta):** predicciones o modelos (RF20, RF25) (fuera de alcance, AGENTS.md).
 - **§4 Drivers:**
   - RF23 (contexto externo), RF21, RF22 y RF24;
   - RF26 (degradación controlada: el alta no puede depender de este servicio);
