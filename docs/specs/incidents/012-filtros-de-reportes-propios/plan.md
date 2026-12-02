@@ -43,7 +43,7 @@ La spec aprobada el 30 de noviembre de 2026 fija el alcance. Fernando aprobó es
 - **Archivos** Este `plan.md`, `spec.md` y `CHANGELOG.md` en la entrega conjunta.
 - **Cambio y prueba** Ejecutar la suite completa, registrar para CA1–CA5 los métodos, los comandos y el resultado real. Pasar la spec a `implementada` cuando la evidencia esté completa. La entrada de `[Unreleased]` describe el cambio de API y bandeja en la misma PR.
 - **Verificación desde la raíz** `.\mvnw.cmd -B verify`.
-- [ ] Hecho
+- [x] Hecho. `.\mvnw.cmd -B verify` con Java 17 y PostgreSQL en Testcontainers. 1.583 tests, 0 fallos, 0 errores, 0 omitidos. Incluye la verificación de OpenAPI y de las fronteras entre módulos.
 
 ## Integración y commits
 

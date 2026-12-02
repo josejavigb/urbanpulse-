@@ -36,7 +36,8 @@ Los archivos de la bandeja están en `frontend/src/features/incidents/list/`. Lo
 - **Archivos** `MyIncidentsPage.tsx` y `list.css` si la revisión descubre un defecto, este `plan.md`, `spec.md` y `CHANGELOG.md` en la entrega conjunta.
 - **Criterios y prueba manual** CA2–CA5. Con el backend real en perfil `dev` y dos cuentas ciudadanas de prueba, preparar suficientes reportes propios para dos páginas y reportes de otra cuenta. Entrar en `/incidents`, navegar con Tab y teclado, cambiar estado, categoría y orden, cargar más, limpiar filtros y abrir un reporte. Repetir a 360 px y en escritorio a 1280 px, en claro y oscuro; comprobar foco, etiquetas, ausencia de desbordamiento y recorrido táctil en móvil.
 - **Verificación** Seguir `docs/development.md` para arrancar PostgreSQL y el backend con `dev`; desde `frontend/`, `npm ci`, `npm run dev`, `npm test`, `npm run lint` y `npm run build`. Registrar para CA1–CA5 los tests, los comandos, los resultados y la evidencia manual. Pasar la spec a `implementada` cuando todos los criterios estén verificados.
-- [ ] Hecho
+- [x] Hecho. `npm test -- --maxWorkers=2` con Node 22 pasó 475 tests en 49 archivos. La ejecución inicial en paralelo con Maven registró tiempos de espera. `npm run build` terminó correctamente y `npm run lint` terminó con dos avisos existentes en administración.
+- CA2, CA3 y CA5 verificados con Playwright en Chrome, con PostgreSQL 16 y el backend local en perfil `dev`. A 360 y 1280 px en ambos temas se comprobó el foco por teclado, la paginación, los filtros, el orden, la limpieza, el acceso al detalle y el ancho de la pantalla. A 360 px también se usó interacción táctil. Con una segunda cuenta se comprobó el aislamiento de reportes. CA4 está cubierto por las pruebas de vacío y reintento de la bandeja.
 
 ## Integración y commits
 
