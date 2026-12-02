@@ -358,6 +358,88 @@ class IncidentListIntegrationTest {
                 .extracting(Incident::getId).containsExactly(third, fourth);
     }
 
+    @Test
+    void findMine_httpFilters_keepOwnerAndCriteriaAcrossPages() throws Exception {
+        long reporter = nextUser();
+        long other = nextUser();
+        Instant date = Instant.parse("2026-09-01T10:00:00Z");
+        long lowId = insertFilteredIncident(reporter, 7L, IncidentStatus.IN_PROGRESS, date);
+        insertFilteredIncident(other, 7L, IncidentStatus.IN_PROGRESS, date);
+        long highId = insertFilteredIncident(reporter, 7L, IncidentStatus.IN_PROGRESS, date);
+        insertFilteredIncident(reporter, 8L, IncidentStatus.IN_PROGRESS, date.minusSeconds(1));
+        as(reporter, Role.CITIZEN);
+
+        String path = "/api/v1/incidents?reporter=me&status=IN_PROGRESS&categoryId=7&sort=createdAtAsc&pageSize=1";
+        String first = mvc.perform(get(path)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(first, "$.nextPageToken");
+        assertThat(token).isNotBlank();
+        assertThat(idsOf(first)).containsExactly(lowId);
+
+        String second = mvc.perform(get(path).param("pageToken", token)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(idsOf(second)).containsExactly(highId);
+        assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
+        mvc.perform(get("/api/v1/incidents?reporter=me&categoryId=999999"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    @Test
+    void findMine_httpMismatchedCursors_returnInvalidPageToken() throws Exception {
+        long reporter = nextUser();
+        long other = nextUser();
+        Instant date = Instant.parse("2026-09-01T10:00:00Z");
+        long first = insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        insertFilteredIncident(reporter, 7L, IncidentStatus.REPORTED, date);
+        as(reporter, Role.CITIZEN);
+        String matchingQuery = "status=REPORTED&categoryId=7&sort=createdAtAsc";
+        String path = "/api/v1/incidents?reporter=me&pageSize=1&";
+        String response = mvc.perform(get(path + matchingQuery)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        String token = JsonPath.read(response, "$.nextPageToken");
+        assertThat(token).isNotBlank();
+
+        for (String query : List.of("status=CLOSED&categoryId=7&sort=createdAtAsc",
+                "status=REPORTED&categoryId=8&sort=createdAtAsc", "status=REPORTED&categoryId=7&sort=createdAtDesc")) {
+            mvc.perform(get(path + query).param("pageToken", token))
+                    .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PAGE_TOKEN"));
+        }
+        mvc.perform(get(path + matchingQuery).param("pageToken", new PageCursor(date, first).encode()))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PAGE_TOKEN"));
+        as(other, Role.CITIZEN);
+        mvc.perform(get(path + matchingQuery).param("pageToken", token))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PAGE_TOKEN"));
+    }
+
+    @Test
+    void findMine_httpHistoricalCursor_isAcceptedAndKeepsAuthenticatedOwner() throws Exception {
+        long reporter = nextUser();
+        long other = nextUser();
+        Instant date = Instant.parse("2026-09-01T10:00:00Z");
+        long own = insertFilteredIncident(reporter, null, IncidentStatus.REPORTED, date);
+        long foreign = insertFilteredIncident(other, null, IncidentStatus.REPORTED, date);
+        long boundary = insertFilteredIncident(reporter, null, IncidentStatus.REPORTED, date);
+        String token = new PageCursor(date, boundary).encode();
+
+        assertThat(idsOf(listAs(reporter, 1, token))).containsExactly(own);
+        assertThat(idsOf(listAs(other, 1, token))).containsExactly(foreign);
+        as(reporter, Role.CITIZEN);
+        mvc.perform(get("/api/v1/incidents?reporter=me&sort=createdAtDesc").param("pageToken", token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value((int) own));
+    }
+
+    @Test
+    void findMine_httpWithoutSession_returns401() throws Exception {
+        when(currentUserService.currentUserId()).thenThrow(new UnauthenticatedException());
+
+        mvc.perform(get("/api/v1/incidents?reporter=me"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/incidents?reporter=me&sort=createdAtAsc"))
+                .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
     private long insertFilteredIncident(long reporter, Long categoryId, IncidentStatus status, Instant date) {
         Timestamp timestamp = Timestamp.from(date);
         return jdbc.queryForObject("""
