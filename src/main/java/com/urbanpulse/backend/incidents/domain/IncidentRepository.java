@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.incidents.domain;
 
 import com.urbanpulse.backend.incidents.IncidentPriority;
+import com.urbanpulse.backend.incidents.IncidentMapCandidate;
+import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
 import com.urbanpulse.backend.incidents.IncidentSearchCriteria;
 import com.urbanpulse.backend.incidents.IncidentSearchCursor;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -14,6 +16,38 @@ import java.util.List;
 import java.util.Set;
 
 public interface IncidentRepository extends JpaRepository<Incident, Long> {
+
+    @Query("""
+            select new com.urbanpulse.backend.incidents.IncidentMapCandidate(
+                i.id, i.title, i.status, i.categoryId, i.priority,
+                i.latitude, i.longitude, i.createdAt, i.normalizedAddress)
+            from Incident i
+            where i.latitude between :#{#bounds.minLatitude} and :#{#bounds.maxLatitude}
+              and i.longitude between :#{#bounds.minLongitude} and :#{#bounds.maxLongitude}
+              and i.status in :statuses
+              and (:hasCategory = false or i.categoryId = :categoryId)
+              and (:hasCreatedFrom = false or i.createdAt >= :createdFromInclusive)
+              and (:hasCreatedTo = false or i.createdAt < :createdToExclusive)
+              and (:hasPriority = false or i.priority = :priority)
+              and (:hasExcluded = false or i.id not in :excludedIds)
+            order by case
+                when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.URGENT then 0
+                when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.HIGH then 1
+                when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.MEDIUM then 2
+                when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.LOW then 3
+                else 4 end,
+                i.createdAt asc, i.id asc""")
+    List<IncidentMapCandidate> findMapCandidates(
+            @Param("bounds") GeoBoundingBox bounds,
+            @Param("statuses") Set<IncidentStatus> statuses,
+            @Param("hasCategory") boolean hasCategory, @Param("categoryId") Long categoryId,
+            @Param("hasCreatedFrom") boolean hasCreatedFrom,
+            @Param("createdFromInclusive") Instant createdFromInclusive,
+            @Param("hasCreatedTo") boolean hasCreatedTo,
+            @Param("createdToExclusive") Instant createdToExclusive,
+            @Param("hasPriority") boolean hasPriority, @Param("priority") IncidentPriority priority,
+            @Param("hasExcluded") boolean hasExcluded, @Param("excludedIds") Set<Long> excludedIds,
+            Limit limit);
 
     // Primera pagina y siguientes de "mis incidencias" (spec 004): dos metodos en vez de uno con
     // parametros nulos porque PostgreSQL no infiere el tipo de un parametro nulo.
