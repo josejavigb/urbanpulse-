@@ -29,7 +29,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 - Desmontar al perder acceso al detalle; al cambiar rol, incidencia o revisión cancelar peticiones y reiniciar páginas. No conservar filas del usuario anterior. No modificar sesión, navegación ni cliente común.
 - Tests MSW: los tres roles, ciudadano sin llamadas protegidas, detalle 403/404 sin llamadas adicionales, cambio de incidencia/usuario/rol, respuesta tardía y refresco tras acción. Confirmar que comentarios, adjuntos, historial de estados y contexto continúan disponibles. Cubren CA5, CA6 y CA7; ejecutar también las regresiones existentes del detalle y acciones.
 - Verificar desde `frontend/`: `npm test -- src/features/incidents/detail`.
-- [ ] Hecho
+- [x] Hecho: integración, roles, sesión caducada, cancelación y refresco cubiertos en la suite final; los seis archivos del detalle suman 85 casos.
 
 ### 4. Accesibilidad, verificación completa y entrega
 
@@ -38,15 +38,15 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 - Verificar desde `frontend/`: `npm run lint`, `npm run build`, `npm test`. La generación de tipos usa `npm run generate:api` ya incorporado en build/test; no editar ni versionar tipos generados.
 - Verificar desde la raíz: `./mvnw -B verify`, `git diff --check`, `git diff` y `git status`. No cambiar OpenAPI ni backend para hacer pasar pruebas.
 - Commits pequeños previstos: `feat(frontend): show current incident department`, `feat(frontend): show incident priority history`, `feat(frontend): integrate staff detail history`. Agrupar documentación y tests con su cambio; abrir PR contra `develop` con plantilla, `Refs #205` y revisión del consumo de contratos por José. No hacer merge.
-- [ ] Hecho
+- [x] Hecho: verificaciones locales completas y revisión del diff realizadas; publicación por PR sin merge.
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde; registrar resumen real.
-- [ ] Frontend lint, build y suite completa en verde; registrar resumen real.
-- [ ] Cada criterio tiene tests y evidencia:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1478, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`. Ejecutado con JDK 17 y settings/truststore del entorno; incluye `ModularityTests` y `OpenApiContractTest`.
+- [x] Frontend lint y build terminan con código 0. `npm test -- --maxWorkers=1`: `Test Files 50 passed (50)`, `Tests 501 passed (501)`. Un worker evita solapar las esperas cortas de UI con el trabajo de Maven en este entorno; no se modificaron timeouts ni tests ajenos. Permanecen dos avisos previos de lint en identity y el aviso previo de tamaño del bundle.
+- [x] Cada criterio tiene tests y evidencia:
 
-| Criterio | Evidencia prevista |
+| Criterio | Evidencia verificada |
 |---|---|
 | CA1 | `IncidentDepartment.test.tsx`: activa, cerrada por sustitución, ninguna |
 | CA2 | `IncidentDepartment.test.tsx`: inactivo, nombre fallido e ID conservado |
@@ -57,10 +57,10 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 | CA7 | Tests de bloques y página: respuestas tardías, cambios de identidad y refresco tras acciones |
 | CA8 | Tests de accesibilidad y comprobación visual/manual a 360 px y escritorio en ambos temas |
 
-- [ ] Sin cambios de contrato: `docs/api/openapi.json` no se modifica.
-- [ ] Sin cambios estructurales: no se necesitan ADR ni C4 nuevos.
-- [ ] Revisión de alcance: solo detalle, tests, spec/plan y entrada de CHANGELOG; ningún módulo backend ni acción de otro responsable modificado.
-- [ ] Spec a `implementada` únicamente tras verificar todos los criterios.
+- [x] Sin cambios de contrato: `docs/api/openapi.json` no se modifica. Los tipos se generaron mediante el mecanismo existente de npm.
+- [x] Sin cambios estructurales: no se necesitan ADR ni C4 nuevos.
+- [x] Revisión de alcance: solo detalle, tests, spec/plan y entrada de CHANGELOG; ningún módulo backend ni acción de otro responsable modificado. `git diff --check` en verde; base `develop` comprobada de nuevo en `9e8133e`.
+- [x] Spec a `implementada` tras verificar todos los criterios. Esto no sustituye la revisión humana ni el CI de la PR.
 
 ## ¿Qué haría fallar esto?
 
@@ -75,4 +75,10 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 - Mostrar `Departamento {id}` ante fallo del catálogo es un estado explícito, no un nombre inventado ni un vacío válido. No conserva datos del historial tras denegación.
 - La consulta de asignación está acotada a una fila; prioridad mantiene cursor y seis filas. Sin consultas por actor ni llamadas masivas.
 - No se añade dependencia, endpoint, esquema, índice, caché ni almacenamiento de sesión. No se toca backend, urbancontext, frontend de otros bloques, kit k6 ni restauración de datos.
-- El plan concreta nombres de componentes y comandos; aún no representa implementación ni pruebas ejecutadas.
+- Sin desviaciones funcionales respecto al plan. La única adaptación de ejecución fue limitar los workers de Vitest y separar las suites: la primera ejecución concurrente agotó esperas de UI, que no se reprodujeron en la ejecución final secuencial. No se modificaron componentes, tests ni configuración de otros bloques para resolverlo.
+
+## Comprobación visual realizada
+
+- Chromium instalado en el entorno, con API simulada y datos explícitamente sintéticos: 360 y 1280 px, temas claro y oscuro. Comprobados carga, vacío, error y reintento con Enter; textos largos sin desbordamiento horizontal. Revisadas las capturas móvil/claro y escritorio/oscuro.
+- Sin errores JavaScript ni rutas API inesperadas en los cuatro casos. No se han instalado dependencias ni añadido un runner al proyecto para esta comprobación.
+- Las teselas se bloquearon expresamente durante la prueba visual: no acredita la disponibilidad real de OpenStreetMap ni los datos municipales. Estas verificaciones externas siguen pendientes.

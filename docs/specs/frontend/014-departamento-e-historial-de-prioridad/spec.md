@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: frontend
 rf: [RF06, RF10, RF11, RF12]
 autor: Juanjo
@@ -10,7 +10,7 @@ fecha: 2026-12-02
 
 Issue [#205](https://github.com/josejavigb/urbanpulse-/issues/205), pendiente V1-06 del [reparto](../../../reparto.md). Amplía [frontend/004](../004-detalle-de-incidencia/spec.md). 013 está reservado por la PR #265 para la bandeja ciudadana.
 
-Aprobada por Juanjo en la conversación de trabajo del 2026-12-02. El plan se revisa por separado antes de implementar.
+Aprobada por Juanjo en la conversación de trabajo del 2026-12-02; plan aprobado por separado el mismo día. Implementación y evidencias en [plan.md](plan.md).
 
 ## Objetivo
 
@@ -67,4 +67,4 @@ Cambios previstos solo en `frontend/src/features/incidents/detail/` y sus tests.
 
 ## Preguntas abiertas
 
-Ninguna sobre los contratos existentes. La aprobación de esta spec no presupone la aprobación del plan, de José ni de nuevas políticas de acceso.
+Ninguna sobre los contratos existentes. Implementación pendiente de revisión de José en la PR; no presupone su aprobación ni la de nuevas políticas de acceso.
