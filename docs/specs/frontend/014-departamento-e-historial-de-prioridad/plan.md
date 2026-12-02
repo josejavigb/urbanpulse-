@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 - Ante 401/403/404 no renderizar filas protegidas retenidas por el hook; conservar el tratamiento común de sesión. El reintento sigue el flujo existente; `INVALID_PAGE_TOKEN` reinicia desde la primera página. No modificar el hook compartido ni sus consumidores para esta funcionalidad.
 - Tests MSW: valores nulos, texto seguro, orden, cursor opaco, filas repetidas, fin de página, vacío, fallo inicial y posterior, retirada tras denegación, reintento y cursor inválido. Cubren CA3, CA4 y CA5.
 - Verificar desde `frontend/`: `npm test -- src/features/incidents/detail/IncidentPriorityHistory.test.tsx src/features/incidents/detail/useCursorList.test.ts`.
-- [ ] Hecho
+- [x] Hecho: once casos del componente y tres regresiones existentes del hook. Incluye reinicio tras denegación sin reaparecer filas retenidas.
 
 ### 3. Montaje condicionado por rol y refresco del detalle
 
