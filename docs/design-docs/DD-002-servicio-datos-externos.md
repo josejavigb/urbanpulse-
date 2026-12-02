@@ -4,7 +4,7 @@
 |---|---|
 | Estado | En revisión |
 | Autoría | Juanjo · UrbanPulse |
-| Fecha / última revisión | 2026-11-30 |
+| Fecha / última revisión | 2026-11-30 / 2026-12-02 |
 | Iteración | Segunda iteración: diseño de F4; implementación en la etapa 4, después de validar los DD y sus ADR |
 | Revisores | Fernando y Nacho (revisión técnica realizada); José revisó la integración de auditoría. Coordinación con Javi; validación del profesor pendiente para la sesión del 1 de diciembre |
 | Enlaces | [Issue original #214](https://github.com/josejavigb/urbanpulse-/issues/214) · [PR original #219](https://github.com/josejavigb/urbanpulse-/pull/219) · [Actualización #266](https://github.com/josejavigb/urbanpulse-/issues/266) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto](../reparto.md) · [Pautas](README.md) · [Plantilla](plantilla.md) · [C4 vigente](../architecture/workspace.dsl) · [OpenAPI vigente](../api/openapi.json) |
@@ -280,12 +280,12 @@ AWS se decide al final: variables de entorno, salidas HTTPS autorizadas, almacen
 |---|---|---|---|
 | Extraer catálogo/cálculo; foto y selección locales | Disponibilidad y reutilización probada | Dos modelos de datos y migración | Sí: servicio/BD propia, derivado de DD-001 y este DD; revisar parcialmente ADR-0003 |
 | HTTP desde registro durable con recibo idempotente | Recuperación sin bloquear alta | Entrega al menos una vez y crecimiento de recibos | Sí: comunicación/resiliencia común, ampliación de ADR-0004 |
-| Observaciones AEMET, no predicción | Contexto temporal explícito | Cobertura/edad limitada y clave/cuota | Sí: AEMET y política de frescura/retención |
+| Observaciones AEMET, no predicción | Contexto temporal explícito | Cobertura/edad limitada y clave/cuota | [ADR-0017](../architecture/adrs/0017-incorporar-observaciones-aemet-al-contexto.md), proposed; parámetros y retención pendientes de Q-4/Q-6 |
 | Versión temporal y backfill explícito | Reproducibilidad sin inventar historia | No todos los datos antiguos pueden completarse | Incluir en ADR de contexto/fuentes |
 | Proyección local mínima de distritos | Conserva catálogo/filtro sin petición remota | Copia derivada y coherencia eventual | Sí: revisión parcial de ADR-0015, pendiente de Q-2 |
 | Módulo geográfico mínimo con un solo origen | RF16 y servicio usan la misma geometría | Empaquetado/versionado y pruebas comunes | Sí: revisión parcial de ADR-0006, pendiente de Q-3 |
 
-Son ADR **previstos**, sin número reservado ni fichero aceptado. Se crearán después de validar los DD y enlazarán a DD-002; §12 añadirá sus enlaces de vuelta. No se modifica ningún ADR vigente en esta entrega.
+El [ADR-0017](../architecture/adrs/0017-incorporar-observaciones-aemet-al-contexto.md) desarrolla como **propuesta** la elección de observaciones AEMET; no está aceptado ni implementado. Los demás ADR siguen previstos y se coordinan en #233. Los enlaces son bidireccionales; no se modifica ningún ADR vigente ni se resuelven por anticipado las preguntas abiertas de este DD.
 
 ## 9. Plan de implementación y migración
 
@@ -347,7 +347,7 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 - **Revisión de Fernando:** [aprobación del borrador del 2026-11-27](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6092644334); extracción/refresco y caída de AEMET cubiertos, cuota y cobertura pendientes. Su [petición de ejemplo de dos reportes](https://github.com/josejavigb/urbanpulse-/pull/219#discussion_r4723075537) se incorpora en §7.3 y §10; la elección propuesta para el detalle común aún requiere acuerdo, no se considera resuelta Q-1.
 - **Resolución:** En revisión. Revisión técnica del borrador original realizada e integrada mediante #219. Esta actualización se prepara para la entrega provisional del 30 de noviembre; la validación del profesor está pendiente para la sesión prevista del 1 de diciembre. No consta aceptación arquitectónica ni implementación del microservicio.
 - **Revisión de José (2026-11-27):** [comentario de auditoría](https://github.com/josejavigb/urbanpulse-/pull/219#pullrequestreview-6081920163). Confirma INCIDENT_CREATED y selección auditada en el monolito; DD-003 ya está en develop. Se añade glosario y se retiran cifras piloto no contrastadas de edad/distancia/retención. Cadencias y casos de fallo se mantienen como motivación resumida; su configuración concreta irá a la spec tras validar el DD. Los números de §10 son solo ejemplos de fixture que responden a la petición previa de criterios verificables, no decisiones arquitectónicas ni SLO. No se abre otra entrega provisional.
-- **Decisiones registradas:** ninguna aceptada en esta entrega. ADR previstos en §8: servicio/BD y snapshot, comunicación/resiliencia, AEMET/frescura/retención y revisiones parciales de 0006/0015. Al crearlos se añadirán aquí sus enlaces y cada ADR enlazará a DD-002.
+- **ADR propuesto (2026-12-02):** [0017 — observaciones AEMET](../architecture/adrs/0017-incorporar-observaciones-aemet-al-contexto.md), issue #273. Concreta procedencia temporal, ausencia y foto reproducible; deja abiertos estaciones/cuota/cadencia/retención y contratos transversales. Su revisión no equivale a implementación ni aceptación. Servicio/BD y comunicación se coordinan en #233; geometría/distritos siguen pendientes. El registro de validación #272 se revisa por separado, sin incorporar aquí sus decisiones documentales pendientes.
 - **Diferencias observadas tras implementar:** no procede; solo diseño. Las respuestas a Q-1–Q-9 y cambios de revisión se registrarán aquí antes de pasar a implementación.
 - **Trazabilidad adicional:** [#205](https://github.com/josejavigb/urbanpulse-/issues/205) coordina V1-06/detalle; [#180](https://github.com/josejavigb/urbanpulse-/issues/180) conserva RF08. Experimento 2 con Juanjo, experimento 3 con Javi y kit/observabilidad con Nacho. Según #187 integrado, José asume carga SQL y mediciones del experimento 4; Fernando, índices.
 
