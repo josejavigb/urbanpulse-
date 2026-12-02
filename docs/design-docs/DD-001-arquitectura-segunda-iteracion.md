@@ -65,7 +65,7 @@ Los requisitos nuevos del profesor no caben en esa forma:
 - Los servicios de datos externos y de auditoría deben tener **base de datos independiente**, y hoy comparten la del monolito.
 - La incidencia necesita un **UUID** para seguirla entre servicios; hoy solo tiene un id numérico local.
 - Al haber varios procesos, puede caerse uno de ellos (o la AEMET, o el Ayuntamiento) mientras los demás siguen. Hay que decidir **qué pasa entonces**: hoy no hay tiempos de espera comunes, ni reintentos, ni degradación definida entre servicios.
-- **Toda lectura masiva** debe estar paginada, y quedan cuatro listados sin paginar.
+- **Toda lectura masiva** debe estar paginada, y quedan cuatro listados sin paginar. Tres son catálogos cerrados, que se quedan así (Q-3, decidida en la sección 12); el cuarto se pagina.
 
 **Motivación**
 
@@ -409,7 +409,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | nginx en el contenedor del frontend, en lugar de `vite preview` | Un solo origen y un servidor apto para producción | Una configuración de nginx que mantener | Va en el ADR de servicios |
 | Cabecera `Idempotency-Key` común para las operaciones del usuario que se pueden repetir | Una sola forma de reintentar sin duplicar, en todos los DD | El servidor guarda la clave y la respuesta durante un tiempo | No: se añade al ADR-0008 |
 
-Los ADR derivados se escriben en el hito H4, después de la validación, y cada uno enlazará a este DD. Ninguno está aceptado todavía.
+Los ADR derivados se escriben ahora, después de la validación del 1 de diciembre, y cada uno enlazará a este DD. Ninguno está aceptado todavía.
 
 ## 9. Plan de implementación y migración
 

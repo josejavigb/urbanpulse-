@@ -287,7 +287,7 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 | Tabla de resumen de `search` alimentada por eventos | Indicadores rápidos sin romper las fronteras | Datos duplicados con unos segundos de retraso; ampliar cuatro eventos | Sí: patrón de modelo de lectura en `search`, los eventos nuevos y la ampliación de lo que `search` puede usar de `lifecycle` y del contexto (revisa ADR-0003, ADR-0004, ADR-0014 y ADR-0015) |
 | Mapa con los puntos acotados de la PR #181, en lienzo | Sin trabajo extra en el backend ni dependencias | Puntos solapados; aviso de truncado | No: ya lo cubre ADR-0016 |
 | Gráficas con componentes propios | Sin dependencias | Solo gráficas sencillas | No |
-| Indicadores sin cursor, con grupos acotados | Una sola petición | Excepción a la paginación, justificada por el tamaño fijo | Depende de la Q-3 del DD-001 |
+| Indicadores sin cursor, con grupos acotados | Una sola petición | Excepción a la paginación, justificada por el tamaño fijo | Coherente con la Q-3 del DD-001 (decidida): catálogos cerrados y grupos acotados no se paginan |
 | Filtros en la URL, compartidos por panel, mapa y bandeja | Se conservan al volver y al recargar | Mantener un esquema de filtros común en el frontend | No |
 
 ## 9. Plan de implementación y migración
@@ -296,14 +296,14 @@ Ordenado por las etapas de `docs/reparto.md`:
 
 1. **Etapa 2 (v0.2.0):** pantalla `/map` con el endpoint de la PR #181 (V1-01) y filtros de la bandeja en la URL (V1-07). Cada una con su spec de `frontend`, MSW y sus tests. No necesita nada de este DD salvo el contrato ya acordado.
 2. **Etapa 3:** experimento 3 (pico de altas con lecturas del mapa) sobre la etiqueta congelada.
-3. **Etapa 4, cuando el DD esté aceptado:**
+3. **Etapa 4, cuando el DD tenga sus ADR:**
    1. ampliar los eventos con sus dueños (Fernando, José y Juanjo), cada uno en su PR;
    2. tabla `incident_facts`, proyector y relleno inicial (spec `search/0xx`);
    3. endpoint de indicadores y su contrato;
    4. pantalla `/panel` con las tarjetas, las barras y la serie;
    5. adaptación al DD-004 (`reports` frente a `incidents`) cuando esté implementado.
 
-**Dependencias:** PR #181 fusionada; #225 (relación entre técnicos y departamentos, y evento de asignación) para el alcance del técnico; DD-001 aceptado (UUID, reenvío periódico, foto del contexto); DD-004 aceptado para el paso 3.5. **Impacto en versiones anteriores:** ninguno. La bandeja y el mapa no cambian de contrato y los eventos solo ganan campos.
+**Dependencias:** PR #181 fusionada; #225 (relación entre técnicos y departamentos, y evento de asignación) para el alcance del técnico; ADR del DD-001 (UUID, reenvío periódico, foto del contexto); DD-004 aceptado para el paso 3.5. **Impacto en versiones anteriores:** ninguno. La bandeja y el mapa no cambian de contrato y los eventos solo ganan campos.
 
 ## 10. Estrategia de verificación y evaluación
 
@@ -323,7 +323,7 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 
 | ID | Tipo | Descripción | Impacto | Acción y responsable |
 |---|---|---|---|---|
-| H-1 | Hipótesis | Un retraso de segundos en los indicadores es aceptable para el personal | Si no, haría falta consulta directa (6.1 A) con sus límites | Preguntarlo al profesor (Javi) |
+| H-1 | Hipótesis | Un retraso de segundos en los indicadores es aceptable para el personal | Si no, haría falta consulta directa (6.1 A) con sus límites | Decidido por el equipo: es aceptable (Q-1, sección 12) |
 | H-2 | Hipótesis | 500 puntos en lienzo se pintan con fluidez en un móvil medio | Si no, bajar el límite por defecto o agrupar (6.2 C) | Prueba manual en móvil y experimento 3 (Javi) |
 | R-1 | Riesgo | Ampliar eventos de tres módulos depende de tres personas con mucha carga | Retrasa los indicadores | Cambios pequeños y en PR separadas; se pide pronto (Javi) |
 | R-2 | Riesgo | La carga por SQL del experimento 4 no rellena `incident_facts` | Indicadores vacíos o falsos al medir | Acordado con José: al terminar la carga se lanza el relleno de `search` (Javi y José) |

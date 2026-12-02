@@ -103,7 +103,7 @@ No se afirma un p95 real ni un SLO definitivo. Los tiempos de espera, periodicid
 
 ## 7. Diseño propuesto
 
-Todo este apartado es **[Propuesta]**, condicionado a DD-001 y a validación del profesor.
+Todo este apartado es **[Propuesta]**, condicionado a DD-001. La validación general del profesor (1 de diciembre) no cierra las preguntas Q-1 a Q-8, que decide el equipo.
 
 ### 7.1. Visión y diagramas C4
 
@@ -327,17 +327,17 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 | ID | Tipo | Descripción | Impacto | Acción y responsable |
 |---|---|---|---|---|
 | H-1 | Hipótesis | El registro JDBC puede sostener reintento HTTP y reenvío periódico sin pérdida | La extracción depende de la prueba común, no basta el replay al arrancar actual | Nacho/Juanjo: prueba de concepto H-1 de DD-001 antes de implementar |
-| H-2 | Hipótesis | Una estación cercana representa suficientemente el entorno del reporte | Distancia no equivale a clima exacto en ese punto | Juanjo/profesor: validar cobertura y mostrar procedencia, sin inferir causalidad |
+| H-2 | Hipótesis | Una estación cercana representa suficientemente el entorno del reporte | Distancia no equivale a clima exacto en ese punto | Juanjo/equipo: validar cobertura y mostrar procedencia, sin inferir causalidad |
 | R-1 | Riesgo | Cuota, campos o ventanas temporales AEMET difieren de lo supuesto | Frescura y disponibilidad meteorológica | Validación autenticada, límites configurables y fixtures con metadatos; Juanjo |
 | R-2 | Riesgo | Conservar recibos/ubicaciones sin política de borrado | Coste y privacidad | Resolver horizonte de reenvío y retención antes de producción; equipo |
 | R-3 | Riesgo | Catálogos cambian durante migración o un reintento | Fotografías distintas o pérdida de referencia del activo | Versiones/recibos estables y comparación del corte; Juanjo |
 | Q-1 | Pregunta | DD-004 distingue reporte e incidencia operativa; falta acordar identidad del contexto y referencia del detalle común | El ejemplo R-A/R-B de §7.3 conserva ambas fotos y propone referencia a F-A; no deduplicar por UUID operativo ni dar esa elección por aprobada | Fernando/Nacho/Javi/Juanjo: acordar sobre, clave de foto y referencia; recibos por eventId, sin imponer un reportUuid externo |
 | Q-2 | Pregunta | DD-001 contempla ahora la excepción de la copia de distritos, pendiente de concretar aquí con el consumidor | Sin proyección local la fachada listDistricts dependería del servicio o quedaría vacía al retirar urban_areas | Nacho/Javi/Juanjo: validar proyección mínima y sincronización o rediseño explícito de consumidor antes de migrar |
 | Q-3 | Pregunta | Cómo reutilizar una única geometría Java en dos proyectos | DD-001 evita librería general común; copiar Haversine diverge de ADR-0006 | Nacho/Juanjo: validar módulo mínimo local de geometría o alternativa con un solo origen; ADR posterior |
-| Q-4 | Pregunta | Estaciones, variables, umbrales piloto, retención y cuota reales de AEMET | No hay datos autenticados ni cifras aceptadas que lo cierren | Juanjo/profesor: contrastar muestras/metadata y decidir parámetros |
+| Q-4 | Pregunta | Estaciones, variables, umbrales piloto, retención y cuota reales de AEMET | No hay datos autenticados ni cifras aceptadas que lo cierren | Juanjo/equipo: contrastar muestras/metadata y decidir parámetros |
 | Q-5 | Pregunta | Tipo/versionado y permisos del backfill, y significado de foto retrospectiva | No existe acceso masivo público de P2 para esta tarea | Fernando/Juanjo: acordar contrato paginado y entrega durable; no tocar repositorios de P2 |
 | Q-6 | Pregunta | Horizonte de reenvío y borrado/supresión de recibos | Purgarlos pronto puede cambiar un resultado al repetirse; retenerlos siempre tiene coste | Nacho/Juanjo/equipo: política verificable antes de producción |
-| Q-7 | Pregunta | ¿Se requiere completar meteorología después de una foto degradada ya aceptada? | Reescribirla rompería reproducción y selección; requeriría una revisión explícita/versionada | Profesor/Javi/Juanjo: validar foto inmutable o revisión posterior separada |
+| Q-7 | Pregunta | ¿Se requiere completar meteorología después de una foto degradada ya aceptada? | Reescribirla rompería reproducción y selección; requeriría una revisión explícita/versionada | Javi/Juanjo: validar foto inmutable o revisión posterior separada |
 | Q-8 | Pregunta | Presupuesto total de ciclos de proveedores, distinto del deadline entre servicios ya propuesto en DD-001 | Dos pasos AEMET y esperas pueden superar un timeout por lectura | Nacho/Juanjo: concretar deadline/backoff del refresco en spec y verificar el límite total |
 
 ## 12. Revisión y resultado

@@ -13,7 +13,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
 - **Separar hechos verificados, propuestas y preguntas abiertas.** Los umbrales (SLO) se proponen, no se dan como hechos, salvo que vengan del enunciado o de una medición.
 - **Siempre al menos dos alternativas** comparadas (sección 6), aunque la elección parezca obvia.
 - **Enlaces en los dos sentidos:** cada DD lista los ADR que salen de él (sección 8, "¿Requiere ADR?", y sección 12), y cada ADR nuevo enlaza al DD que lo originó.
-- **Estados:** Borrador → En revisión (revisión cruzada del equipo) → Aceptado (después de validarlo con el profesor). Nadie marca "Aceptado" sin esa validación.
+- **Estados:** Borrador → En revisión (revisión cruzada del equipo, y después la validación del profesor) → Aceptado (cuando, ya validado, se escriben sus ADR derivados). Nadie marca "Aceptado" sin esa validación. La validación se hizo el 1 de diciembre: los siete DD están "En revisión" a la espera de sus ADR.
 - **Las preguntas que surjan en la revisión** van a la sección 11. Cuando se deciden, pasan a la sección 12 con la decisión tomada.
 - Cada DD va en **su propia PR, con su issue**, como siempre. La revisión de la PR es la revisión del equipo.
 
@@ -240,7 +240,7 @@ Puede ser un documento corto: la interfaz `AttachmentStorage` del ADR-0010 ya es
 - **§4 Drivers:** RQ: entorno de observabilidad con k6, Micrometer, logs estructurados, Prometheus y Grafana (requisito del profesor); los cuatro experimentos de la práctica de k6.
 - **SLI y SLO (sección 14 del temario, con la plantilla del documento de SLI/SLO):**
   - qué SLI se miden: latencia p50, p95 y p99 por operación; tasa de errores; disponibilidad de cada servicio; latencia de PostgreSQL; conexiones del pool;
-  - qué SLO se proponen. Son **propuestas** hasta que las validen el equipo y el profesor, y la línea base del experimento 1 las confirme o las corrija;
+  - qué SLO se proponen. Son **propuestas** hasta que la línea base del experimento 1 las confirme o las corrija;
   - qué alertas hay (umbral de advertencia y crítico).
 - **§6 Alternativas:**
   - cómo se exponen las métricas sin abrir `/actuator` a cualquiera: puerto de gestión aparte, red interna de Docker o perfil;
