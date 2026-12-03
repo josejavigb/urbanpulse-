@@ -9,6 +9,10 @@ export type Comment = Required<components['schemas']['CommentResponse']>
 export type Attachment = Required<components['schemas']['AttachmentResponse']>
 export type StatusChange = Required<components['schemas']['StatusChangeResponse']>
 export type Category = components['schemas']['CategoryResponse']
+export type Assignment = components['schemas']['AssignmentResponse']
+export type Department = components['schemas']['DepartmentResponse']
+export type PriorityChange = Required<Omit<components['schemas']['PriorityChangeResponse'], 'oldPriority'>>
+  & { oldPriority?: components['schemas']['PriorityChangeResponse']['oldPriority'] | null }
 export type CursorResult<T> = Omit<components['schemas']['CursorPageCommentResponse'], 'items'> & { items?: T[] }
 
 // Tipos que admite el backend (JPEG, PNG, MP4); los comparten el detalle y el alta (spec frontend/006).
@@ -29,6 +33,8 @@ export function errorMessage(error: unknown) {
 export const detailApi = {
   find: (id: number, signal?: AbortSignal) => apiFetch<Incident>(`/api/v1/incidents/${id}`, { signal }),
   categories: (signal?: AbortSignal) => apiFetch<Category[]>('/api/v1/categories', { signal }),
+  assignments: (id: number, signal?: AbortSignal) => apiFetch<CursorResult<Assignment>>(`/api/v1/incidents/${id}/assignments?pageSize=1`, { signal }),
+  department: (id: number, signal?: AbortSignal) => apiFetch<Department>(`/api/v1/departments/${id}`, { signal }),
   comment: (id: number, body: string) => apiFetch<Comment>(`/api/v1/incidents/${id}/comments`, {
     method: 'POST', body: { body } satisfies components['schemas']['CommentCreateRequest'],
   }),

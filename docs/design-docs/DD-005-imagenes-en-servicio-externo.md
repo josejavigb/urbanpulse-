@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Fernando Pinilla Molina |
-| Fecha / última revisión | 2026-11-29 |
+| Fecha / última revisión | 2026-11-29 / 2026-12-01 |
 | Iteración | Segunda iteración: F2 y resiliencia Q7 |
 | Revisores | Nacho, José y Juanjo |
 | Enlaces | [Issue #191](https://github.com/josejavigb/urbanpulse-/issues/191) · [Plantilla](plantilla.md) · [Reparto](../reparto.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [C4](../architecture/workspace.dsl) · [OpenAPI](../api/openapi.json) |
@@ -112,7 +112,7 @@ Cada fichero tiene una sola reserva y una sola clave de objeto. El adaptador cre
 
 Ante un timeout, un 429 o un 5xx, el cliente consulta el estado de la operación y respeta `Retry-After` si se recibe. P2 concilia el resultado incierto comprobando la misma clave de objeto, la longitud y la huella. Si confirma que el objeto está ausente, el cliente puede reenviar una vez el mismo fichero con la misma `Idempotency-Key`. Ese reenvío es una petición nueva con un único intento del SDK. Si el resultado sigue incierto, la operación queda pendiente de conciliación. Ante errores de formato, permisos o contenido distinto, se muestra el error directamente.
 
-Se propone empezar sin *circuit breaker*. La subida es independiente del alta y los intentos tienen límite. Medir latencia, concurrencia y saturación en la demo. Si una caída sostenida agota el pool o perjudica al alta, revisar la decisión junto al ADR de Resilience4j del DD-001.
+Se propone empezar sin *circuit breaker*. La subida es independiente del alta y los intentos tienen límite. Medir latencia, concurrencia y saturación en la demo. Si una caída sostenida agota el pool o perjudica al alta, revisar la decisión con un ADR de Resilience4j, como prevé el DD-001 (7.4).
 
 ### 7.5. Seguridad
 
@@ -171,16 +171,17 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 
 - **Comentarios de revisión:** Nacho pidió corregir O1, comparar costes y acotar los reintentos. José propuso el almacén local en Compose, la reserva previa y la referencia de privacidad. [Discusión de la PR #213](https://github.com/josejavigb/urbanpulse-/pull/213).
 - **Resolución.** El 29/11 se corrigieron los enlaces y el cálculo de costes de S3 y se justificó la excepción a RQ-04. [Nacho](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104611239), [José](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104716611) y [Juanjo](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104797034) aprobaron la revisión técnica de `3db2277`. Juanjo revisó el contrato de reintento y el acceso desde el detalle. La revisión posterior precisa cómo recuperar el estado si se pierde la respuesta 202. El ensayo con dos instancias en Compose queda pendiente.
-- **Decisiones registradas:** ninguna nueva; se propondrá ADR que sustituya ADR-0010 tras revisión.
+- **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
+- **Decisiones registradas:** ninguna todavía; el ADR que sustituye al ADR-0010 se escribe ahora, tras la validación del 1 de diciembre.
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 
 ## Checklist de aprobación
 
-- [ ] Problema y alcance delimitados.
-- [ ] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
-- [ ] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
-- [ ] Diagramas, datos y contratos coherentes.
-- [ ] Fallos, seguridad, operación y costes considerados en proporción al cambio.
-- [ ] Criterios de aceptación verificables y plan de pruebas reproducible.
-- [ ] Riesgos y cuestiones abiertas explícitos.
+- [x] Problema y alcance delimitados.
+- [x] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
+- [x] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
+- [x] Diagramas, datos y contratos coherentes.
+- [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
+- [x] Criterios de aceptación verificables y plan de pruebas reproducible.
+- [x] Riesgos y cuestiones abiertas explícitos.
 - [x] Revisión técnica de `3db2277` realizada. ADR-0010 enlazado en §2.

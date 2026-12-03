@@ -1,6 +1,6 @@
 # UrbanPulse · Segunda iteración: reparto del trabajo
 
-Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Sustituye al reparto del 2026-11-15
+Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Sustituye al reparto del 2026-11-15 · Última revisión: 2026-12-01
 
 ## Qué cambia respecto al reparto anterior
 
@@ -98,17 +98,17 @@ Los RF que siguen fuera de alcance (informes exportables, asistencia inteligente
 | D2 | DD-003 y DD-002: los eventos que publica el monolito, con el UUID | Fernando (incidencias), José (estados) y DD-001 | Se escribe el contrato del evento en el DD-001 antes de implementar |
 | D3 | Q4 a Q7: el kit de k6 y las métricas | Nacho | Es la primera entrega de Nacho. Mientras tanto, cada uno prepara sus datos y sus endpoints |
 | D4 | Q3 a Q5: la base de datos precargada para las mediciones finales | José (carga por SQL) | Primero los tamaños pequeños. Para ensayar sirve el script de demo actual |
-| D5 | F1: los datos de incidencias normalizadas para los indicadores | Fernando (DD-004) | El panel empieza con el modelo actual y se adapta cuando el DD-004 esté aceptado |
+| D5 | F1: los datos de incidencias normalizadas para los indicadores | Fernando (DD-004) | El panel empieza con el modelo actual y se adapta cuando se implante el DD-004 |
 | D6 | F5: el rol `AUDITOR` en el token | Nacho | Se hace al principio: es un cambio pequeño en `identity` |
 | D7 | Mediciones finales: la aplicación congelada en una etiqueta | Todos | Los cambios del backend entran antes de congelar. Después solo cambios de aspecto |
 
 ## 4. Prioridades: las cuatro etapas
 
-El trabajo se hace en este orden de prioridad. Una etapa puede empezar antes de que acabe la anterior si no depende de ella: por ejemplo, la etapa 2 avanza mientras esperamos a que el profesor valide los diseños.
+El trabajo se hace en este orden de prioridad. Una etapa puede empezar antes de que acabe la anterior si no depende de ella: por ejemplo, la etapa 2 avanza mientras se escriben los ADR derivados.
 
 | Prioridad | Etapa | Qué entra | Termina con |
 |---|---|---|---|
-| 1 | **Documentos** | Los siete Design Docs (el DD-001 primero), su revisión cruzada y su validación con el profesor. Después, los ADR derivados y la actualización de AGENTS.md, `architecture.md` y el modelo C4 | Los DD aceptados por el profesor |
+| 1 | **Documentos** | Los siete Design Docs (el DD-001 primero), su revisión cruzada y su validación con el profesor. Después, los ADR derivados y la actualización de AGENTS.md, `architecture.md` y el modelo C4 | Los DD validados por el profesor (1 de diciembre) y aceptados al escribir sus ADR derivados |
 | 2 | **Terminar la primera versión** | Lo que completa la aplicación actual sin la arquitectura nueva, **sobre todo el mapa**: V1-01, V1-04, V1-05, V1-06, V1-07, V1-08, V1-09, V1-10, V1-17 y V1-18 | Una etiqueta de la primera versión terminada (por ejemplo, `v0.2.0`), congelada |
 | 3 | **Métricas y atributos de calidad** | El entorno de observabilidad (R4), los SLI y SLO (Q1), el kit de k6 (Q2), los cuatro experimentos (Q3 a Q6) con la carga de datos por SQL (V1-16) y el informe (Q8) | El informe de la práctica de k6, medido sobre la etiqueta de la etapa 2 |
 | 4 | **Resto de funcionalidades para la entrega final** | F1 a F5 (panel, imágenes externas, incidencias normalizadas, servicio de datos externos y servicio de auditoría), R1 a R3, las pruebas de resiliencia (Q7) y los pendientes que van con ellas: V1-02, V1-03, V1-11, V1-12, V1-13, V1-14 y V1-15. Al final, el despliegue en AWS | La versión final, desplegada en AWS |
@@ -132,16 +132,16 @@ El trabajo se hace en este orden de prioridad. Una etapa puede empezar antes de 
 | **Jueves 20** | Borrador completo del DD-001: los demás lo necesitan para cerrar sus secciones de comunicación, UUID y resiliencia |
 | **Sábado 22** | Borradores de los DD-002 a DD-007, en su PR |
 | **Domingo 23 y lunes 24** | Revisión cruzada de las PR y ajustes |
-| **Martes 24** | Sesión con el profesor: presentamos los siete DD para que los valide |
-| **Desde el 25** | Etapas 2 y 3: terminar la primera versión (el mapa primero), congelarla y medir. Cada uno empieza su parte de la etapa 4 en cuanto su DD esté aceptado |
-| **Mediados de diciembre** | Entrega final, con la aplicación desplegada en AWS (fecha exacta por confirmar) |
+| **Desde el 25** | Etapas 2 y 3: terminar la primera versión (el mapa primero), congelarla y medir. Cada uno empieza su parte de la etapa 4 en cuanto su DD tenga sus ADR (la validación del profesor ya está hecha) |
+| **Lunes 30 y martes 1 de diciembre** | Entrega de la versión preliminar de los siete DD en el Campus Virtual y sesión de validación con el profesor |
+| **Principios de enero** | Entrega final, con la aplicación desplegada en AWS. No hay entregas intermedias (confirmado por el profesor) |
 
-Las fechas de la semana del 24 son una propuesta. Van justas, sobre todo el DD-001, así que conviene confirmarlas en la reunión de arranque.
+Las fechas hasta el 1 de diciembre ya se han cumplido.
 
 ## 5. Reglas comunes
 
 - **Sigue mandando AGENTS.md:** issue, spec con preguntas abiertas, plan, PR con una revisión y CI en verde. Cada tecnología nueva lleva su ADR.
-- **Primero el diseño:** ningún servicio nuevo se implementa sin su DD aceptado por el profesor.
+- **Primero el diseño:** ningún servicio nuevo se implementa sin su DD validado (1 de diciembre) y sus ADR derivados.
 - **AGENTS.md y los ADR cambian con la segunda iteración:**
   - el ADR-0003 (monolito modular) se sustituye en parte;
   - el ADR-0010 (adjuntos en disco), entero;
@@ -154,5 +154,7 @@ Las fechas de la semana del 24 son una propuesta. Van justas, sobre todo el DD-0
 
 ## 6. Dudas abiertas
 
-1. **El experimento 4:** por la parte más extensa del enunciado, lo tratamos como de volumen de datos. Lo confirmamos con el profesor el martes 24.
-2. **La fecha exacta de la entrega final** (a mediados de diciembre) y si hay alguna entrega intermedia.
+Resueltas con el profesor el 1 de diciembre:
+
+1. **El experimento 4:** sobre todo volumen de datos, aunque los dos enfoques le valen. Se mantiene como volumen.
+2. **La entrega final** es a principios de enero, sin entregas intermedias.
