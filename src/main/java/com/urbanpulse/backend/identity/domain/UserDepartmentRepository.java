@@ -39,11 +39,8 @@ public interface UserDepartmentRepository extends JpaRepository<UserDepartment, 
     List<UserDepartmentName> findActiveDepartmentNames(@Param("userIds") Collection<Long> userIds,
                                                        @Param("role") Role role);
 
-    /** Todas las pertenencias guardadas de un usuario, también a departamentos dados de baja. */
-    @Query("select ud.id.departmentId from UserDepartment ud where ud.id.userId = :userId order by ud.id.departmentId")
-    List<Long> findAllDepartmentIds(@Param("userId") Long userId);
-
+    /** Quita al usuario de esos departamentos; sus demás pertenencias se quedan. */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("delete from UserDepartment ud where ud.id.userId = :userId")
-    void deleteAllByUserId(@Param("userId") Long userId);
+    @Query("delete from UserDepartment ud where ud.id.userId = :userId and ud.id.departmentId in :departmentIds")
+    void deleteMemberships(@Param("userId") Long userId, @Param("departmentIds") Collection<Long> departmentIds);
 }

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -17,6 +18,7 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
 import com.urbanpulse.backend.identity.domain.User;
+import com.urbanpulse.backend.identity.domain.UserDepartment;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
 import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
 import com.urbanpulse.backend.identity.domain.UserRepository;
@@ -24,6 +26,7 @@ import com.urbanpulse.backend.shared.AuditableAction;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.StreamSupport;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -55,7 +58,7 @@ class TechnicianDepartmentServiceTest {
     void setDepartments_replacesThemAndAuditsTheChange() {
         // given: tenía el 1 y pasa a tener el 2 y el 3 (criterios 7 y 8)
         when(departments.findAllById(any())).thenReturn(List.of(department(2L, true), department(3L, true)));
-        when(memberships.findAllDepartmentIds(TECHNICIAN_ID)).thenReturn(List.of(1L));
+        when(memberships.findActiveDepartmentIds(TECHNICIAN_ID, Role.TECHNICIAN)).thenReturn(List.of(1L));
         List<UserDepartmentName> after = List.of(new UserDepartmentName(TECHNICIAN_ID, 2L, "Alumbrado público"));
         when(memberships.findActiveDepartmentNames(List.of(TECHNICIAN_ID), Role.TECHNICIAN)).thenReturn(after);
 
@@ -64,8 +67,8 @@ class TechnicianDepartmentServiceTest {
 
         // then
         assertThat(result).isEqualTo(after);
-        verify(memberships).deleteAllByUserId(TECHNICIAN_ID);
-        verify(memberships).saveAll(anyCollection());
+        verify(memberships).deleteMemberships(TECHNICIAN_ID, List.of(1L));
+        verify(memberships).saveAll(memberships(2L, 3L));
         ArgumentCaptor<AuditableAction> audited = ArgumentCaptor.forClass(AuditableAction.class);
         verify(events).publishEvent(audited.capture());
         assertThat(audited.getValue().action()).isEqualTo("USER_DEPARTMENTS_CHANGED");
@@ -79,13 +82,13 @@ class TechnicianDepartmentServiceTest {
     void setDepartments_withAnEmptyList_removesThemAll() {
         // given: criterio 7, una lista vacía le quita todos
         when(departments.findAllById(any())).thenReturn(List.of());
-        when(memberships.findAllDepartmentIds(TECHNICIAN_ID)).thenReturn(List.of(4L));
+        when(memberships.findActiveDepartmentIds(TECHNICIAN_ID, Role.TECHNICIAN)).thenReturn(List.of(4L));
 
         // when
         service.setDepartments(TECHNICIAN_ID, List.of());
 
         // then
-        verify(memberships).deleteAllByUserId(TECHNICIAN_ID);
+        verify(memberships).deleteMemberships(TECHNICIAN_ID, List.of(4L));
         ArgumentCaptor<AuditableAction> audited = ArgumentCaptor.forClass(AuditableAction.class);
         verify(events).publishEvent(audited.capture());
         assertThat(audited.getValue().detail()).isEqualTo("Departamentos: 4 → ninguno");
@@ -95,15 +98,32 @@ class TechnicianDepartmentServiceTest {
     void setDepartments_withTheSameListAndRepeatedIds_changesAndAuditsNothing() {
         // given: criterios 8 y 10, ya tenía el 2 y el 3, y se envían repetidos
         when(departments.findAllById(any())).thenReturn(List.of(department(2L, true), department(3L, true)));
-        when(memberships.findAllDepartmentIds(TECHNICIAN_ID)).thenReturn(List.of(2L, 3L));
+        when(memberships.findActiveDepartmentIds(TECHNICIAN_ID, Role.TECHNICIAN)).thenReturn(List.of(2L, 3L));
 
         // when
         service.setDepartments(TECHNICIAN_ID, List.of(3L, 2L, 3L));
 
         // then
-        verify(memberships, never()).deleteAllByUserId(any());
+        verify(memberships, never()).deleteMemberships(any(), anyCollection());
         verify(memberships, never()).saveAll(anyCollection());
         verifyNoInteractions(events);
+    }
+
+    @Test
+    void setDepartments_keepingSomeActiveOnes_onlyRemovesAndAddsTheDifference() {
+        // given: tenía el 1 y el 2 activos (y quizá otros inactivos, que la consulta no devuelve) y pasa al 2 y el 3
+        when(departments.findAllById(any())).thenReturn(List.of(department(2L, true), department(3L, true)));
+        when(memberships.findActiveDepartmentIds(TECHNICIAN_ID, Role.TECHNICIAN)).thenReturn(List.of(1L, 2L));
+
+        // when
+        service.setDepartments(TECHNICIAN_ID, List.of(2L, 3L));
+
+        // then
+        verify(memberships).deleteMemberships(TECHNICIAN_ID, List.of(1L));
+        verify(memberships).saveAll(memberships(3L));
+        ArgumentCaptor<AuditableAction> audited = ArgumentCaptor.forClass(AuditableAction.class);
+        verify(events).publishEvent(audited.capture());
+        assertThat(audited.getValue().detail()).isEqualTo("Departamentos: 1, 2 → 2, 3");
     }
 
     @Test
@@ -118,7 +138,7 @@ class TechnicianDepartmentServiceTest {
         when(departments.findAllById(any())).thenReturn(List.of(department(2L, true)));
         assertThatThrownBy(() -> service.setDepartments(TECHNICIAN_ID, List.of(2L, 9L)))
                 .isInstanceOf(InvalidDepartmentException.class);
-        verify(memberships, never()).deleteAllByUserId(any());
+        verify(memberships, never()).deleteMemberships(any(), anyCollection());
         verifyNoInteractions(events);
     }
 
@@ -169,5 +189,14 @@ class TechnicianDepartmentServiceTest {
             department.deactivate();
         }
         return department;
+    }
+
+    /** Las pertenencias nuevas del técnico que se guardan, por id de departamento y en orden. */
+    private static Iterable<UserDepartment> memberships(Long... departmentIds) {
+        return argThat(saved -> saved != null && StreamSupport.stream(saved.spliterator(), false)
+                .map(membership -> membership.getId())
+                .allMatch(id -> id.userId().equals(TECHNICIAN_ID))
+                && StreamSupport.stream(saved.spliterator(), false)
+                .map(membership -> membership.getId().departmentId()).toList().equals(List.of(departmentIds)));
     }
 }

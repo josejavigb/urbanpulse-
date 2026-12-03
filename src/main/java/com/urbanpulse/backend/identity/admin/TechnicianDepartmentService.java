@@ -46,8 +46,9 @@ public class TechnicianDepartmentService {
     }
 
     /**
-     * Sustituye los departamentos del técnico y devuelve los que tiene después, activos y ordenados por nombre.
-     * Los ids repetidos cuentan una sola vez.
+     * Sustituye los departamentos activos del técnico y devuelve los que tiene después, ordenados por nombre. Los ids
+     * repetidos cuentan una sola vez. Las pertenencias a departamentos dados de baja no se tocan: vuelven a contar si
+     * el departamento se reactiva (Q-3).
      */
     @Transactional
     public List<UserDepartmentName> setDepartments(Long userId, Collection<Long> departmentIds) {
@@ -63,10 +64,14 @@ public class TechnicianDepartmentService {
             throw new InvalidDepartmentException();
         }
 
-        Set<Long> before = new TreeSet<>(memberships.findAllDepartmentIds(userId));
+        Set<Long> before = new TreeSet<>(memberships.findActiveDepartmentIds(userId, Role.TECHNICIAN));
         if (!before.equals(requested)) {
-            memberships.deleteAllByUserId(userId);
-            memberships.saveAll(requested.stream().map(id -> UserDepartment.of(userId, id)).toList());
+            List<Long> removed = before.stream().filter(id -> !requested.contains(id)).toList();
+            if (!removed.isEmpty()) {
+                memberships.deleteMemberships(userId, removed);
+            }
+            memberships.saveAll(requested.stream().filter(id -> !before.contains(id))
+                    .map(id -> UserDepartment.of(userId, id)).toList());
             events.publishEvent(AuditableAction.of(actorId, "USER_DEPARTMENTS_CHANGED", "USER", userId,
                     "Departamentos: " + describe(before) + " → " + describe(requested), Instant.now()));
         }

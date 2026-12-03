@@ -46,7 +46,7 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
   - `UserControllerTest` (web): 200 con la respuesta, 401, 403 `FORBIDDEN`, 404, 422 de cada caso y 422 `VALIDATION_ERROR` por `null`, ids no positivos o más de 20 (criterios 7 y 9 a 12);
   - `TechnicianDepartmentsIntegrationTest` (Testcontainers, con la petición HTTP y el token de un `ADMIN`): después del `PUT`, `departmentIdsOf` devuelve los nuevos y hay una fila en `audit_logs` (criterios 7 y 8).
 - Verificar: `./mvnw -Dtest='TechnicianDepartment*Test,UserControllerTest' test`
-- [x] Hecho: `TechnicianDepartmentServiceTest` (7), `UserControllerTest` (11, con los del perfil y el listado) y `TechnicianDepartmentsIntegrationTest` (4, de punta a punta) en verde. Las pertenencias "antes" de la auditoría son todas las guardadas, también las de departamentos dados de baja: si el `ADMIN` envía la lista, sustituye todo lo guardado
+- [x] Hecho: `TechnicianDepartmentServiceTest` (7), `UserControllerTest` (11, con los del perfil y el listado) y `TechnicianDepartmentsIntegrationTest` (4, de punta a punta) en verde. Se compara y se sustituye solo sobre los departamentos activos: las pertenencias a departamentos dados de baja se conservan y vuelven a contar si se reactivan (Q-3). Lo prueban `TechnicianDepartmentsIntegrationTest.setDepartments_keepsTheMembershipsOfDeactivatedDepartments` (`@Tag("regression")`, detectado por `spec-verifier`) y `TechnicianDepartmentServiceTest`, que pasa a 8 tests.
 
 ### 4. Listar técnicos (criterio 13)
 
@@ -90,7 +90,7 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
 
 ## Verificación final
 
-- [x] `./mvnw -B verify` en verde: `Tests run: 1603, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] `./mvnw -B verify` en verde: `Tests run: 1625, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (después de traer `develop` y del arreglo de Q-3)
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 4 → `DatabaseUserDirectoryIntegrationTest`, `UserDepartmentRepositoryIntegrationTest`
   - Criterio 5 → `DatabaseUserDirectoryIntegrationTest` (sin contexto web)

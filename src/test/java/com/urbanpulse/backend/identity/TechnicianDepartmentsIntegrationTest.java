@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -55,12 +56,17 @@ class TechnicianDepartmentsIntegrationTest {
     private JdbcTemplate jdbc;
 
     private final List<Long> created = new ArrayList<>();
+    private final List<Long> createdDepartments = new ArrayList<>();
 
     @AfterEach
     void removeCreatedUsers() {
         for (Long id : created) {
             jdbc.update("DELETE FROM user_departments WHERE user_id = ?", id);
             jdbc.update("DELETE FROM users WHERE id = ?", id);
+        }
+        for (Long id : createdDepartments) {
+            jdbc.update("DELETE FROM user_departments WHERE department_id = ?", id);
+            jdbc.update("DELETE FROM departments WHERE id = ?", id);
         }
     }
 
@@ -91,6 +97,33 @@ class TechnicianDepartmentsIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.departments", hasSize(0)));
         assertThat(directory.departmentIdsOf(technician.getId())).isEmpty();
+    }
+
+    @Test
+    @Tag("regression")
+    void setDepartments_keepsTheMembershipsOfDeactivatedDepartments() throws Exception {
+        // given: el técnico está en Movilidad y en un departamento que después se da de baja (Q-3)
+        User admin = user(Role.ADMIN);
+        User technician = user(Role.TECHNICIAN);
+        Long movilidad = department("Movilidad");
+        Long alumbrado = department("Alumbrado público");
+        Long deactivated = jdbc.queryForObject("INSERT INTO departments (name, active) VALUES (?, true) RETURNING id",
+                Long.class, "Prueba " + UUID.randomUUID());
+        createdDepartments.add(deactivated);
+        mvc.perform(as(admin, put("/api/v1/users/{id}/departments", technician.getId()))
+                        .content("{\"departmentIds\": [" + movilidad + ", " + deactivated + "]}"))
+                .andExpect(status().isOk());
+        jdbc.update("UPDATE departments SET active = false WHERE id = ?", deactivated);
+
+        // when: el ADMIN solo ve y envía los activos
+        mvc.perform(as(admin, put("/api/v1/users/{id}/departments", technician.getId()))
+                        .content("{\"departmentIds\": [" + alumbrado + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.departments[*].name", contains("Alumbrado público")));
+
+        // then: al reactivarlo, vuelve a contar sin que el ADMIN haga nada
+        jdbc.update("UPDATE departments SET active = true WHERE id = ?", deactivated);
+        assertThat(directory.departmentIdsOf(technician.getId())).containsExactlyInAnyOrder(alumbrado, deactivated);
     }
 
     @Test

@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.Role;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -91,19 +92,22 @@ class UserDepartmentRepositoryIntegrationTest {
     }
 
     @Test
-    void deleteAllByUserId_removesOnlyThatUsersMemberships() {
+    void deleteMemberships_removesOnlyThoseOfThatUser() {
         // given
         Long department = department(true);
+        Long other = department(true);
         Long removed = user(Role.TECHNICIAN);
         Long kept = user(Role.TECHNICIAN);
         repository.save(UserDepartment.of(removed, department));
+        repository.save(UserDepartment.of(removed, other));
         repository.save(UserDepartment.of(kept, department));
 
         // when
-        repository.deleteAllByUserId(removed);
+        repository.deleteMemberships(removed, List.of(department));
 
         // then
         assertThat(repository.findUserIdsInActiveDepartment(department, Role.TECHNICIAN)).containsExactly(kept);
+        assertThat(repository.findActiveDepartmentIds(removed, Role.TECHNICIAN)).containsExactly(other);
     }
 
     @Test

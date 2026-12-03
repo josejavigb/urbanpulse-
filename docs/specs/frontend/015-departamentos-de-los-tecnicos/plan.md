@@ -58,7 +58,7 @@ Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departame
 
 ## Verificación final
 
-- [x] `npm run lint`, `npm run build` y `npm test` en verde: `Test Files 52 passed (52)`, `Tests 533 passed (533)`. Backend: `./mvnw -B verify` con `Tests run: 1620, Failures: 0, Errors: 0, Skipped: 0`.
+- [x] `npm run lint`, `npm run build` y `npm test` en verde: `Test Files 52 passed (52)`, `Tests 533 passed (533)`. Backend: `./mvnw -B verify` con `Tests run: 1625, Failures: 0, Errors: 0, Skipped: 0`.
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 y 2 → `ProfilePage.test.tsx`
   - Criterios 3 a 7 → `TechniciansPage.test.tsx`, `AdminHomePage.test.tsx`

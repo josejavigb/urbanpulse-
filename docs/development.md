@@ -132,7 +132,7 @@ Cada técnico de ejemplo pertenece a uno o dos departamentos (spec `identity/011
 | `tecnico8@` | Limpieza y residuos, y Parques y jardines |
 | `tecnico9@` | Aguas y saneamiento, y Movilidad |
 
-El `ADMIN` los cambia con `PUT /api/v1/users/{id}/departments`, y cada técnico ve los suyos en `GET /api/v1/users/me`.
+El `ADMIN` los cambia con `PUT /api/v1/users/{id}/departments` o desde Administración → Técnicos, y cada técnico ve los suyos en `GET /api/v1/users/me` y en su perfil. Los de esta tabla se vuelven a añadir en cada arranque con `dev`, así que uno que quites vuelve al reiniciar; los que añadas se quedan.
 
 Cualquiera puede crear una cuenta de ciudadano desde la aplicación o con `POST /api/v1/auth/register`. Las cuentas de personal, por ahora, son solo estas.
 

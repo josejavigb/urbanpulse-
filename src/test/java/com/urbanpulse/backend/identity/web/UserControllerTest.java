@@ -4,6 +4,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -109,6 +110,19 @@ class UserControllerTest {
     }
 
     @Test
+    void me_asTechnicianWithoutDepartments_returnsAnEmptyList() throws Exception {
+        // given: criterio 14
+        User technician = user(5L, Role.TECHNICIAN);
+        when(authService.currentUser()).thenReturn(technician);
+        when(technicians.departmentsOf(technician)).thenReturn(List.of());
+
+        // when / then
+        mvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.departments", hasSize(0)));
+    }
+
+    @Test
     void me_asOperator_returnsAnEmptyDepartmentList() throws Exception {
         // given: criterio 14, el servicio devuelve vacío para quien no es técnico
         when(authService.currentUser()).thenReturn(user(3L, Role.OPERATOR));
@@ -204,6 +218,29 @@ class UserControllerTest {
         mvc.perform(get("/api/v1/users").param("role", "TECHNICIAN"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void findTechnicians_withoutPageSize_asksForTwenty() throws Exception {
+        // given: criterio 13, el tamaño por defecto es 20
+        when(technicians.findTechnicians(20, null)).thenReturn(new CursorPage<>(List.of(), null));
+
+        // when / then
+        mvc.perform(get("/api/v1/users").param("role", "TECHNICIAN"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items", hasSize(0)));
+        verify(technicians).findTechnicians(20, null);
+    }
+
+    @Test
+    void findTechnicians_withoutToken_returns401() throws Exception {
+        // given: criterio 13
+        when(technicians.findTechnicians(anyInt(), any())).thenThrow(new UnauthenticatedException());
+
+        // when / then
+        mvc.perform(get("/api/v1/users").param("role", "TECHNICIAN"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     private void expectError(int status, String code) throws Exception {

@@ -25,6 +25,7 @@ Va en la misma PR que `identity/011`.
   - **Técnicos** (`/admin/technicians`): pantalla nueva del `ADMIN`. Lista los técnicos con sus departamentos y permite cambiar los de cada uno.
   - Un acceso a "Técnicos" desde el inicio de administración (`/admin`, spec `frontend/008`) y la ruta nueva, solo para `ADMIN`, en `app/access.ts` y `app/routes.tsx`.
   - Los tipos generados de la API, regenerados con la instantánea nueva.
+  - En la auditoría (spec `frontend/008`), el texto de la acción `USER_DEPARTMENTS_CHANGED` y del tipo de recurso `USER`.
 - Fuera de alcance:
   - Crear cuentas de personal o cambiar roles: es la #210.
   - Usar los departamentos para filtrar la bandeja, el mapa o el detalle: lo harán las specs de #225, #192 y `search`.
@@ -32,7 +33,7 @@ Va en la misma PR que `identity/011`.
 
 ## Criterios de aceptación
 
-Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la API simulada con MSW), salvo el 10, que es manual.
+Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la API simulada con MSW), salvo el 9 y el 10. Esos dos se comprueban en la prueba manual, porque los tests no ven estilos ni temas.
 
 ### Perfil
 
