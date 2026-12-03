@@ -219,7 +219,7 @@ En k6, `setup()` se ejecuta **una vez por prueba**, no por usuario virtual:
 | `sli_pg_*`: conexiones, esperas y bloqueos | Conexiones activas y en espera, y por qué esperan; bloqueos entre transacciones | `postgres_exporter` (`pg_stat_activity`, `pg_locks`) |
 | `sli_pg_cache_hit_ratio` | Porcentaje de lecturas que PostgreSQL resuelve desde su memoria (*buffer cache*) sin ir a disco | `postgres_exporter` (`pg_stat_database`) |
 | `sli_pg_seq_vs_idx_scans` | Recorridos secuenciales frente a recorridos por índice, por tabla. Es la medida clave del experimento 4 antes y después de los índices | `postgres_exporter` (`pg_stat_user_tables` y `pg_stat_user_indexes`) |
-| `sli_resilience_*` | Estado de cada *Circuit Breaker* (cerrado, abierto o semiabierto), reintentos, y rechazos del *Rate Limiter* y del *Bulkhead* (DD-001) | Métricas de Resilience4j por Micrometer |
+| `sli_resilience_*` | Estado de cada *Circuit Breaker* (cerrado, abierto o semiabierto), reintentos, y rechazos del *Rate Limiter* y del *Bulkhead* si se llegan a usar (DD-001) | Métricas de Resilience4j por Micrometer |
 | `sli_outbox_pending` y `sli_outbox_oldest_age_seconds` | Por destino (cada listener del registro de eventos: auditoría, contexto, duplicados…): cuántas publicaciones hay incompletas y **cuánto lleva esperando la más antigua** | Métricas propias en `shared`, leídas de `event_publication` |
 | `sli_failed_events_total` | Eventos que otro servicio rechazó de forma definitiva, por destino (tabla de eventos fallidos del DD-001) | Métrica propia en `shared` |
 | `sli_outbox_auth_errors_total` | Rechazos por la clave de servicio (`401`/`403`), que el DD-001 trata como error de configuración | Métrica propia en `shared` |

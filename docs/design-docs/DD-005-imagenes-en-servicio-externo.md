@@ -112,7 +112,7 @@ Cada fichero tiene una sola reserva y una sola clave de objeto. El adaptador cre
 
 Ante un timeout, un 429 o un 5xx, el cliente consulta el estado de la operación y respeta `Retry-After` si se recibe. P2 concilia el resultado incierto comprobando la misma clave de objeto, la longitud y la huella. Si confirma que el objeto está ausente, el cliente puede reenviar una vez el mismo fichero con la misma `Idempotency-Key`. Ese reenvío es una petición nueva con un único intento del SDK. Si el resultado sigue incierto, la operación queda pendiente de conciliación. Ante errores de formato, permisos o contenido distinto, se muestra el error directamente.
 
-Se propone empezar sin *circuit breaker*. La subida es independiente del alta y los intentos tienen límite. Medir latencia, concurrencia y saturación en la demo. Si una caída sostenida agota el pool o perjudica al alta, revisar la decisión con el *Circuit Breaker* de Resilience4j, la librería común que adopta el DD-001 (7.4). El DD-001 propone además un *Bulkhead* para las subidas, cuyo límite se fija aquí con la medición.
+Se propone empezar sin *circuit breaker*. La subida es independiente del alta y los intentos tienen límite. Medir latencia, concurrencia y saturación en la demo. Si una caída sostenida agota el pool o perjudica al alta, revisar la decisión con el *Circuit Breaker* de Resilience4j, la librería común que adopta el DD-001 (7.4). Con la misma medición se decide si hace falta un *Bulkhead* para las subidas, como contempla el DD-001.
 
 ### 7.5. Seguridad
 

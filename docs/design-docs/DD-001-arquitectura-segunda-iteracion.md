@@ -339,12 +339,14 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 
 **Librería común: Resilience4j.** El temario la usa para los cuatro mecanismos de resiliencia, y sus métricas salen solas por Actuator (DD-007). Así no escribimos a mano reintentos ni cortes de circuito en cada servicio. Necesita su ADR (sección 8) y comprobar qué versión funciona con Spring Boot 4 (H-4).
 
+**Se comprometen dos mecanismos;** los otros dos se añaden solo si hacen falta:
+
 | Mecanismo | Pregunta que responde | Dónde se aplica | Configuración de partida (propuesta) |
 |---|---|---|---|
 | ***Retry*** | ¿Repetimos la llamada que acaba de fallar? | Toda llamada HTTP saliente idempotente: entre servicios y a proveedores externos | Como mucho 3 intentos, espera creciente (0,5 s y 1 s) con *jitter* del ±25 %, solo ante errores transitorios (ver abajo) |
 | ***Circuit Breaker*** | ¿Conviene seguir llamando a algo que está fallando? | Cada servicio o proveedor al que se llama: auditoría y datos externos desde el monolito; Ayuntamiento y AEMET desde el servicio de datos externos (DD-002). Para el almacén de imágenes lo decide el DD-005, que propone empezar sin él y decidirlo con la medición | Ventana de 10 llamadas, abre con un 50 % de fallos a partir de 5 llamadas, 10 s abierto y 2 llamadas de prueba. Con el circuito abierto, la publicación queda pendiente y la recoge el reenvío periódico, sin martillear al servicio caído |
-| ***Rate Limiter*** | ¿Cuántas llamadas admitimos por periodo? | A la salida, hacia la AEMET, que tiene cuota (DD-002) | El límite lo fija el DD-002 con la cuota real (su Q-4) |
-| ***Bulkhead*** | ¿Cuántas llamadas simultáneas admitimos? | Las subidas al almacén de imágenes (DD-005), para que un almacén lento no ocupe todos los hilos de Tomcat | Semáforo; el número lo fija el DD-005 con la medición |
+| ***Rate Limiter*** (condicionado) | ¿Cuántas llamadas admitimos por periodo? | Solo si la cuota de la AEMET lo exige: a la salida, hacia la AEMET (DD-002) | Lo decide y lo fija el DD-002 con la cuota real (su Q-4) |
+| ***Bulkhead*** (condicionado) | ¿Cuántas llamadas simultáneas admitimos? | Solo si la medición del DD-005 lo pide: las subidas al almacén de imágenes, para que un almacén lento no ocupe todos los hilos de Tomcat | Semáforo; lo decide y lo fija el DD-005 con la medición |
 
 El *Rate Limiter* a la entrada de nuestra API (por ejemplo, contra abusos en el inicio de sesión) queda fuera de esta iteración; se reconsidera al desplegar en AWS.
 
@@ -437,7 +439,7 @@ El *Rate Limiter* a la entrada de nuestra API (por ejemplo, contra abusos en el 
 | JWT firmado con RS256; los servicios solo tienen la clave pública | Un servicio no puede fabricar tokens | Generar y guardar un par de claves | Sí: modifica el ADR-0001 |
 | Una base de datos por servicio, cada una en su propio contenedor PostgreSQL (validado por el profesor) | Independencia de datos real: si cae una base de datos, las demás siguen | Tres contenedores de base de datos en local y más coste en AWS | Va en el ADR de servicios |
 | Foto del contexto guardada en el monolito | El detalle y los filtros no dependen del servicio | El dato se duplica (a propósito) | Sí: revisa el ADR-0015 |
-| Resiliencia común con Resilience4j (*Retry* con *jitter*, *Circuit Breaker*, *Rate Limiter* y *Bulkhead*), tiempos de espera y reenvío periódico | Mecanismos probados y con métricas, sin escribirlos a mano en cada servicio | Una librería nueva en los tres proyectos y su configuración | Sí: resiliencia |
+| Resiliencia común con Resilience4j (*Retry* con *jitter* y *Circuit Breaker*; *Rate Limiter* y *Bulkhead* solo si la cuota o la medición los piden), tiempos de espera y reenvío periódico | Mecanismos probados y con métricas, sin escribirlos a mano en cada servicio | Una librería nueva en los tres proyectos y su configuración | Sí: resiliencia |
 | Todas las lecturas masivas paginadas; los catálogos cerrados, sin paginar y con tamaño máximo documentado | Cumple el requisito sin cambiar contratos que funcionan | Hay que vigilar que los catálogos sigan siendo pequeños | No (convención de ADR-0008) |
 | nginx en el contenedor del frontend, en lugar de `vite preview` | Un solo origen y un servidor apto para producción | Una configuración de nginx que mantener | Va en el ADR de servicios |
 | Cabecera `Idempotency-Key` común para las operaciones del usuario que se pueden repetir | Una sola forma de reintentar sin duplicar, en todos los DD | El servidor guarda la clave y la respuesta durante un tiempo | No: se añade al ADR-0008 |
@@ -495,7 +497,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 |---|---|---|---|---|
 | H-1 | Hipótesis | Si el listener que envía por HTTP lanza una excepción, Spring Modulith deja la publicación incompleta y se puede reenviar con un reenvío periódico | Si no, el *outbox* hay que hacerlo a mano | Prueba de concepto en el paso 1 (Nacho) |
 | H-2 | Hipótesis | La foto del contexto guardada en el monolito basta para el detalle, la bandeja y el panel | Si no, el panel llamaría al servicio en la petición | Revisarlo con el DD-002 y el DD-006 (Juanjo, Javi) |
-| H-4 | Hipótesis | Hay una versión de Resilience4j que funciona con Spring Boot 4 (el temario usa `resilience4j-spring-boot3`) | Si no, los mismos mecanismos con su núcleo sin el *starter*, o con el `@Retryable` de Spring Framework 7 para los reintentos | Prueba de concepto en el paso 1 (Nacho) |
+| H-4 | Hipótesis | Hay una versión de Resilience4j que funciona con Spring Boot 4 (el temario usa `resilience4j-spring-boot3`) | Si no, los reintentos se hacen con `@Retryable` y el límite de concurrencia con `@ConcurrencyLimit` de Spring Framework 7, sin librerías nuevas. Se pierde el *Circuit Breaker*: el reenvío periódico del registro de eventos cubre su papel en las llamadas entre servicios | Prueba de concepto en el paso 1 (Nacho) |
 | R-1 | Riesgo | Plazo: tres proyectos, cinco personas y la primera versión aún sin terminar | Llegar a la entrega final (principios de enero) sin un servicio terminado | Orden de la sección 9 y transición con `mode=local`, para entregar aunque un servicio no esté completo |
 | R-2 | Riesgo | Duplicados por la entrega al menos una vez | Registros de auditoría repetidos | Idempotencia por `eventId` en todos los receptores, con test |
 | R-3 | Riesgo | Se copian piezas comunes en tres proyectos | Que diverjan (por ejemplo, el formato de errores) | Prueba de contrato en cada servicio y revisión cruzada |
@@ -525,7 +527,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
   - **Entrega final:** a principios de enero, sin entregas intermedias.
   - Además, comentó que bastaba con un DD general. Se mantienen los siete, uno por decisión importante.
   - El resto de preguntas abiertas las decide el equipo.
-- **Temario nuevo (3 de diciembre):** con los documentos de *Transactional Outbox*, arquitecturas orientadas a eventos, gRPC, cachés y resiliencia, el DD-001 nombra el patrón *outbox* con los términos del temario, añade gRPC como alternativa descartada (6.1 D) y adopta Resilience4j como librería común de resiliencia (7.4). Las cachés solo se añaden si una medición lo justifica (DD-007).
+- **Temario nuevo (3 de diciembre):** con los documentos de *Transactional Outbox*, arquitecturas orientadas a eventos, gRPC, cachés y resiliencia, el DD-001 nombra el patrón *outbox* con los términos del temario, añade gRPC como alternativa descartada (6.1 D) y adopta Resilience4j como librería común de resiliencia (7.4): *Retry* y *Circuit Breaker* comprometidos; *Rate Limiter* y *Bulkhead* solo si la cuota de la AEMET o la medición del DD-005 los piden. Las cachés solo se añaden si una medición lo justifica (DD-007).
 - **Decididas por el equipo después de la validación (1 de diciembre):**
   - **Q-3, paginación de catálogos:** los catálogos cerrados (categorías, departamentos y distritos) no se paginan; se documenta su tamaño máximo. El requisito se refiere a las lecturas masivas (7.2).
   - **Q-4, UUID en las URL:** no. El UUID va en los contratos entre servicios y en las respuestas, y las URL siguen con el id numérico (6.2 A).
