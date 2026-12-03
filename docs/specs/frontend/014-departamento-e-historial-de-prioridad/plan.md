@@ -94,3 +94,8 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo en la conversación d
 - Incorporado `develop 01e0032`, que incluye #181. Único conflicto en CHANGELOG; resuelto conservando las entradas del detalle y del mapa. Sin cambios manuales de backend, OpenAPI ni frontend.
 - Tipos regenerados desde el contrato integrado con el mecanismo npm existente. Lint y build correctos; suite completa: **50 archivos y 505 tests aprobados**, sin fallos. `git diff --check` correcto. El CI de la PR vuelve a comprobar la integración completa.
 - #275 sigue pendiente de revisión humana; esta actualización no hace merge ni amplía V1-06.
+
+## Verificación con servicios reales · 2026-12-03
+
+- Comprobadas 16 combinaciones de rol, ancho y tema contra PostgreSQL/backend reales y login por UI. Paginación, departamento inactivo, comentario/PNG autenticado, errores de permisos y 404, refresco, RF08 y resolución desde el panel de P3 verificados sin simular la API.
+- En el build de producción, la resolución mantiene la confirmación y recarga departamento/prioridad una vez tras el detalle validado. Sin cambios de código ni dependencias. Protocolo, límites y capturas en [verificacion-real.md](verificacion-real.md).
