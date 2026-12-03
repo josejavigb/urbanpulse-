@@ -19,7 +19,7 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
   - un departamento con tres técnicos y un operador con fila de pertenencia devuelve solo los tres técnicos; uno inactivo, ninguno (criterio 4);
   - la clave primaria impide la misma pertenencia dos veces.
 - Verificar: `./mvnw -Dtest='UserDepartmentRepositoryIntegrationTest,UserRepositoryIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho: 6 tests nuevos en verde. El test se deshace al terminar (`@Transactional`), porque `DepartmentRepositoryIntegrationTest` cuenta los departamentos activos de la base de datos compartida
 
 ### 2. Fachada para otros módulos (criterios 1 a 6)
 
