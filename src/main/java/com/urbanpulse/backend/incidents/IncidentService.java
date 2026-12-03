@@ -130,6 +130,25 @@ public class IncidentService {
                 incident -> new PageCursor(incident.getCreatedAt(), incident.getId()), this::toSummary);
     }
 
+    @Transactional(readOnly = true)
+    public CursorPage<IncidentSummary> findMine(int pageSize, String pageToken, CitizenReportCriteria criteria) {
+        if (criteria.isHistoricalQuery()) {
+            return findMine(pageSize, pageToken);
+        }
+
+        long reporterId = currentUserService.currentUserId();
+        var cursor = new CitizenReportCursor(reporterId, criteria);
+        PageCursor after = pageToken == null ? null : cursor.decode(pageToken);
+        List<Incident> fetched = incidentRepository.findCitizenReports(reporterId, criteria, after, pageSize + 1);
+        String nextPageToken = null;
+        if (fetched.size() > pageSize) {
+            Incident last = fetched.get(pageSize - 1);
+            nextPageToken = cursor.encode(new PageCursor(last.getCreatedAt(), last.getId()));
+        }
+        List<IncidentSummary> items = fetched.stream().limit(pageSize).map(this::toSummary).toList();
+        return new CursorPage<>(items, nextPageToken);
+    }
+
     /**
      * Lote ordenado de incidencias para que search aplique sus filtros de departamento y distrito.
      * La consulta limita las filas y devuelve una fila adicional para indicar si hay continuación.

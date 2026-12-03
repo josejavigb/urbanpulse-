@@ -1,21 +1,29 @@
 package com.urbanpulse.backend.incidents.domain;
 
+import com.urbanpulse.backend.incidents.CitizenReportCriteria;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentMapCandidate;
 import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
+import com.urbanpulse.backend.shared.PageCursor;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
 import com.urbanpulse.backend.incidents.IncidentSearchCriteria;
 import com.urbanpulse.backend.incidents.IncidentSearchCursor;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import org.springframework.data.domain.Limit;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
-public interface IncidentRepository extends JpaRepository<Incident, Long> {
+public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSpecificationExecutor<Incident> {
 
     @Query("""
             select new com.urbanpulse.backend.incidents.IncidentMapCandidate(
@@ -61,6 +69,36 @@ public interface IncidentRepository extends JpaRepository<Incident, Long> {
     List<Incident> findByReporterIdAfter(@Param("reporterId") Long reporterId,
                                          @Param("createdAt") Instant createdAt,
                                          @Param("id") Long id, Limit limit);
+
+    default List<Incident> findCitizenReports(long reporterId, CitizenReportCriteria criteria,
+                                              PageCursor after, int rowLimit) {
+        boolean ascending = criteria.order() == CitizenReportCriteria.Order.CREATED_AT_ASC;
+        Sort direction = Sort.by(ascending ? Sort.Direction.ASC : Sort.Direction.DESC, "createdAt", "id");
+        Specification<Incident> scope = (root, query, cb) -> {
+            List<Predicate> filters = new ArrayList<>();
+            filters.add(cb.equal(root.get("reporterId"), reporterId));
+            if (criteria.status() != null) {
+                filters.add(cb.equal(root.get("status"), criteria.status()));
+            }
+            if (criteria.categoryId() != null) {
+                filters.add(cb.equal(root.get("categoryId"), criteria.categoryId()));
+            }
+            if (after != null) {
+                Path<Instant> createdAt = root.get("createdAt");
+                Path<Long> id = root.get("id");
+                Predicate dateAfter = ascending ? cb.greaterThan(createdAt, after.createdAt())
+                        : cb.lessThan(createdAt, after.createdAt());
+                Predicate idAfter = ascending ? cb.greaterThan(id, after.id()) : cb.lessThan(id, after.id());
+                // La cota permite empezar el recorrido del índice cerca del cursor.
+                Predicate dateBound = ascending ? cb.greaterThanOrEqualTo(createdAt, after.createdAt())
+                        : cb.lessThanOrEqualTo(createdAt, after.createdAt());
+                filters.add(cb.and(dateBound,
+                        cb.or(dateAfter, cb.and(cb.equal(createdAt, after.createdAt()), idAfter))));
+            }
+            return cb.and(filters.toArray(Predicate[]::new));
+        };
+        return findBy(scope, query -> query.sortBy(direction).limit(rowLimit).all());
+    }
 
     @Query("""
             select i from Incident i

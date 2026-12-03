@@ -1958,6 +1958,48 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "REPORTED",
+                "VALIDATED",
+                "REJECTED",
+                "ASSIGNED",
+                "IN_PROGRESS",
+                "RESOLVED",
+                "REOPENED",
+                "CLOSED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "createdAtDesc",
+              "enum": [
+                "createdAtDesc",
+                "createdAtAsc"
+              ],
+              "pattern": "createdAtDesc|createdAtAsc",
+              "type": "string"
+            }
           }
         ],
         "responses": {
