@@ -46,7 +46,7 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
   - `UserControllerTest` (web): 200 con la respuesta, 401, 403 `FORBIDDEN`, 404, 422 de cada caso y 422 `VALIDATION_ERROR` por `null`, ids no positivos o más de 20 (criterios 7 y 9 a 12);
   - `TechnicianDepartmentsIntegrationTest` (Testcontainers, con la petición HTTP y el token de un `ADMIN`): después del `PUT`, `departmentIdsOf` devuelve los nuevos y hay una fila en `audit_logs` (criterios 7 y 8).
 - Verificar: `./mvnw -Dtest='TechnicianDepartment*Test,UserControllerTest' test`
-- [ ] Hecho
+- [x] Hecho: `TechnicianDepartmentServiceTest` (7), `UserControllerTest` (11, con los del perfil y el listado) y `TechnicianDepartmentsIntegrationTest` (4, de punta a punta) en verde. Las pertenencias "antes" de la auditoría son todas las guardadas, también las de departamentos dados de baja: si el `ADMIN` envía la lista, sustituye todo lo guardado
 
 ### 4. Listar técnicos (criterio 13)
 
@@ -60,14 +60,14 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
   - `UserControllerTest`: 200 con `items` y `nextPageToken`, 422 sin `role` o con otro rol, 400 `INVALID_PAGE_TOKEN`, 401 y 403;
   - `TechnicianQueryIntegrationTest` (Testcontainers): solo técnicos, orden y paso de página con `pageToken`, y departamentos inactivos excluidos.
 - Verificar: `./mvnw -Dtest='TechnicianQuery*Test,UserControllerTest' test`
-- [ ] Hecho
+- [x] Hecho: `TechnicianQueryServiceTest` (3) y los casos del listado en `UserControllerTest`. El de integración va en `TechnicianDepartmentsIntegrationTest` (paso de página con `pageToken` y 403 del operador), en lugar de una clase aparte. Los departamentos inactivos quedan fuera por la misma consulta que ya prueba el paso 1
 
 ### 5. Departamentos en el perfil (criterio 14)
 
 - Ficheros: `identity/web/UserResponse.java` (gana `departments`) y `UserController.me()`, que los lee con `UserDirectory.departmentIdsOf` y los nombres del repositorio de departamentos, ordenados por nombre. Para quien no es técnico, lista vacía sin consultar.
 - Test que lo demuestra: `UserControllerTest` (técnico con departamentos ordenados por nombre, técnico sin departamentos y otros roles con lista vacía) y `AuthIntegrationTest` (el perfil real de un técnico con departamentos).
 - Verificar: `./mvnw -Dtest='UserControllerTest,AuthIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho: el perfil lee los nombres con la misma consulta del listado (`TechnicianQueryService.departmentsOf`), ya ordenada por nombre, en lugar de `departmentIdsOf` más los nombres. Probado en `UserControllerTest` y, con el perfil real de un técnico, en `TechnicianDepartmentsIntegrationTest` (no hacía falta tocar `AuthIntegrationTest`). El registro, que siempre crea un ciudadano, devuelve `departments` vacío
 
 ### 6. Técnicos de ejemplo con departamentos (criterio 15)
 
