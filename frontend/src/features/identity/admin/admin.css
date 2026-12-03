@@ -19,3 +19,8 @@
 .up-admin__entry { margin: 0; overflow-wrap: anywhere; }
 .up-admin__detail { color: var(--up-muted); white-space: pre-wrap; }
 .up-admin__empty { text-align: center; color: var(--up-muted); }
+/* Departamentos de un técnico (spec frontend/015): casillas de 48 px de alto, como los filtros de la bandeja */
+.up-admin__checks { min-width: 0; margin: 0; border: 0; padding: 0; display: grid; gap: 4px; }
+.up-admin__checks legend { margin-bottom: 4px; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
+.up-admin__check { display: flex; align-items: center; gap: 10px; min-height: var(--up-tap); }
+.up-admin__check input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--up-primary); }

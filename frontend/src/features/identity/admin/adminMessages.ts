@@ -17,7 +17,7 @@ export const catalogErrors: Record<string, UserMessage> = {
 export const technicianErrors: Record<string, UserMessage> = {
   INVALID_DEPARTMENT: {
     title: 'Alguno de los departamentos ya no está activo.',
-    detail: 'Cierra el formulario y vuelve a abrirlo para ver los activos.',
+    detail: 'Hemos actualizado la lista: revisa lo marcado y vuelve a guardar.',
   },
   USER_NOT_FOUND: { title: 'Ese técnico ya no existe.', detail: 'Hemos vuelto a cargar la lista.' },
   USER_NOT_TECHNICIAN: { title: 'Esa persona ya no es técnica.', detail: 'Hemos vuelto a cargar la lista.' },

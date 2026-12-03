@@ -36,7 +36,8 @@ Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departame
   - 422 `INVALID_DEPARTMENT` conservando lo marcado, y 404 o 422 `USER_NOT_TECHNICIAN` recargando la lista (criterio 6);
   - error de carga con "Reintentar" (criterio 7).
 - Verificar: `npx vitest run src/features/identity/admin`
-- [ ] Hecho
+- Nota de la build: la ruta de `app/access.ts` y `app/routes.tsx` entra en este paso, porque los tests abren la pantalla con `renderApp`. El paso 4 se queda con el acceso desde `/admin` y los tests de navegación.
+- [x] Hecho
 
 ### 4. Ruta y acceso desde administración (criterios 3, 7 y 8)
 

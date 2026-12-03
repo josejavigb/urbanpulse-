@@ -47,6 +47,11 @@ export type Technician = Required<Omit<Schemas['TechnicianResponse'], 'departmen
 export type TechnicianPage = { items?: Technician[]; nextPageToken?: string | null }
 export const TECHNICIANS_PAGE_SIZE = 20
 
+/** Solo los departamentos activos: son los únicos que admite un técnico (spec identity/011). */
+export function listActiveDepartments(signal?: AbortSignal): Promise<Department[]> {
+  return apiFetch<Department[]>('/api/v1/departments', { signal })
+}
+
 export function fetchTechnicians(pageToken?: string, signal?: AbortSignal): Promise<TechnicianPage> {
   const query = new URLSearchParams({ role: 'TECHNICIAN', pageSize: String(TECHNICIANS_PAGE_SIZE) })
   if (pageToken) query.set('pageToken', pageToken)
