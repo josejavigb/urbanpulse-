@@ -77,7 +77,8 @@ export function TechniciansPage() {
     setRevision(value => value + 1)
   }
 
-  // Si falla, el formulario ya muestra su error y se queda con la lista que tenía
+  // Al abrir el formulario y tras un INVALID_DEPARTMENT: así cada departamento activo del técnico tiene su casilla,
+  // aunque se haya creado o reactivado después de cargar la pantalla. Si falla, se queda la lista que había
   function refreshDepartments() {
     listActiveDepartments().then(setDepartments).catch(() => undefined)
   }
@@ -109,7 +110,7 @@ export function TechniciansPage() {
                 ) : (
                   <div className="up-admin__actions">
                     <Button variant="secondary" aria-label={`Cambiar departamentos de ${technician.fullName}`}
-                      onClick={() => { setEditing(technician.id); setNotice(undefined) }}>Cambiar departamentos</Button>
+                      onClick={() => { setEditing(technician.id); setNotice(undefined); refreshDepartments() }}>Cambiar departamentos</Button>
                   </div>
                 )}
               </li>

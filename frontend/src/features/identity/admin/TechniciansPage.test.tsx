@@ -65,6 +65,24 @@ describe('Técnicos (spec frontend/015)', () => {
     expect(within(group).queryByRole('checkbox', { name: 'Obras' })).not.toBeInTheDocument()
   })
 
+  it('al abrir el formulario vuelve a pedir los departamentos activos, para no quitar uno reactivado (criterio 4)', async () => {
+    const api = technicianApi({ technicians: [ANA, EVA], departments: [AGUA, ALUMBRADO, OBRAS], pageSize: 1 })
+    const user = await open()
+    // Otro ADMIN reactiva Obras después de cargar la pantalla; Eva, que está en él, llega con "Cargar más"
+    api.state.departments[2].active = true
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    await waitFor(() => expect(within(rowOf('Eva')).getByText('Obras')).toBeInTheDocument())
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar departamentos de Eva Técnica' }))
+    const group = screen.getByRole('group', { name: 'Departamentos de Eva Técnica' })
+    expect(await within(group).findByRole('checkbox', { name: 'Obras' })).toBeChecked()
+    await user.click(within(group).getByRole('checkbox', { name: 'Agua y saneamiento' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Departamentos de Eva Técnica guardados.')).toBeInTheDocument()
+    expect(api.requests).toContainEqual({ method: 'PUT', path: '/users/12/departments', body: { departmentIds: [1, 3] } })
+  })
+
   it('guarda los marcados, muestra lo que devuelve la API y avisa (criterio 5)', async () => {
     const api = technicianApi({ technicians: [LUIS], departments: [AGUA, ALUMBRADO] })
     const user = await open()

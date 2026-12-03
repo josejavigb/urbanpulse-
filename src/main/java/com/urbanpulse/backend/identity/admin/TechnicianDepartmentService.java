@@ -54,7 +54,7 @@ public class TechnicianDepartmentService {
     public List<UserDepartmentName> setDepartments(Long userId, Collection<Long> departmentIds) {
         currentUserService.requireAnyRole(Role.ADMIN);
         Long actorId = currentUserService.currentUserId();
-        User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+        User user = userRepository.findForUpdateById(userId).orElseThrow(UserNotFoundException::new);
         if (user.getRole() != Role.TECHNICIAN) {
             throw new UserNotTechnicianException();
         }

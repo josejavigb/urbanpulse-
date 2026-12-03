@@ -51,7 +51,7 @@ class TechnicianDepartmentServiceTest {
     @BeforeEach
     void givenAnAdminAndATechnician() {
         when(currentUser.currentUserId()).thenReturn(ADMIN_ID);
-        when(users.findById(TECHNICIAN_ID)).thenReturn(Optional.of(user(TECHNICIAN_ID, Role.TECHNICIAN)));
+        when(users.findForUpdateById(TECHNICIAN_ID)).thenReturn(Optional.of(user(TECHNICIAN_ID, Role.TECHNICIAN)));
     }
 
     @Test
@@ -145,7 +145,7 @@ class TechnicianDepartmentServiceTest {
     @Test
     void setDepartments_ofAUserWhoIsNotATechnician_throwsUserNotTechnician() {
         // given: criterio 9
-        when(users.findById(2L)).thenReturn(Optional.of(user(2L, Role.OPERATOR)));
+        when(users.findForUpdateById(2L)).thenReturn(Optional.of(user(2L, Role.OPERATOR)));
 
         // when / then
         assertThatThrownBy(() -> service.setDepartments(2L, List.of(1L)))
@@ -156,7 +156,7 @@ class TechnicianDepartmentServiceTest {
     @Test
     void setDepartments_ofAnUnknownUser_throwsUserNotFound() {
         // given: criterio 11
-        when(users.findById(99L)).thenReturn(Optional.empty());
+        when(users.findForUpdateById(99L)).thenReturn(Optional.empty());
 
         // when / then
         assertThatThrownBy(() -> service.setDepartments(99L, List.of(1L)))
@@ -173,7 +173,7 @@ class TechnicianDepartmentServiceTest {
         assertThatThrownBy(() -> service.setDepartments(TECHNICIAN_ID, List.of(1L)))
                 .isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(memberships, events);
-        verify(users, never()).findById(any());
+        verify(users, never()).findForUpdateById(any());
     }
 
     private static User user(long id, Role role) {
