@@ -32,7 +32,7 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
   - criterio 6: `DatabaseUserDirectoryTest` (unitario, con el repositorio simulado que lanza una excepción): la excepción llega al llamante y no se devuelve vacío;
   - `UserDirectoryMockedIntegrationTest`: la aplicación sigue arrancando con `UserDirectory` simulado.
 - Verificar: `./mvnw -Dtest='DatabaseUserDirectory*Test,UserDirectoryMockedIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho: 11 tests en verde (5 nuevos de integración, 2 unitarios del criterio 6 y los que ya había), y `ModularityTests` sigue en verde
 
 ### 3. Fijar los departamentos de un técnico (criterios 7 a 12)
 
