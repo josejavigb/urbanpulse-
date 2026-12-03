@@ -18,6 +18,7 @@ import { IncidentLocation } from './IncidentLocation'
 import { IncidentActions } from './IncidentActions'
 import { IncidentDepartment } from './IncidentDepartment'
 import { IncidentPriorityHistory } from './IncidentPriorityHistory'
+import { IncidentIntervention } from './IncidentIntervention'
 import './incident-detail.css'
 
 /** Contrato de montaje; por defecto usa los componentes de P3 integrados en #131. */
@@ -78,6 +79,7 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
   }, [incident.categoryId])
   const canContribute = incident.status !== 'CLOSED' && incident.status !== 'REJECTED'
     && (user.id === incident.reporterId || user.role === 'OPERATOR' || user.role === 'TECHNICIAN')
+  const technicalWork = user.role === 'TECHNICIAN' && incident.status === 'IN_PROGRESS'
   return <>
     <Card aria-labelledby="incident-title"><h1 id="incident-title">{incident.title}</h1>
       <div className="id-badges"><StatusBadge status={incident.status} />
@@ -87,15 +89,16 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
       <p className="id-muted">{incident.categoryId == null ? 'Sin categoría' : category ?? `Categoría ${incident.categoryId}`} · <time dateTime={incident.createdAt}>{relativeTime(incident.createdAt)}</time></p>
       {categoryFailed && <p className="id-muted" role="status">No se ha podido consultar el nombre de la categoría.</p>}
     </Card>
-    {renderActions?.(incident, reload)}
+    {!technicalWork && renderActions?.(incident, reload)}
+    {user.role === 'TECHNICIAN' && <IncidentIntervention incident={incident} userId={user.id} ready={staffReady} revision={revision} onChanged={reload} />}
     {staffReady && ['OPERATOR', 'TECHNICIAN', 'ADMIN'].includes(user.role) && <>
       <IncidentDepartment key={`department-${revision}`} incidentId={incident.id} />
       <IncidentPriorityHistory key={`priority-${revision}`} incident={incident} currentUserId={user.id} />
     </>}
-    <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={canContribute} onChanged={reload} />
+    <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={canContribute && !technicalWork} onChanged={reload} />
     {user.role === 'OPERATOR' ? <SessionUrbanContext incidentId={incident.id} /> : <IncidentLocation incident={incident} />}
     <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} />
-    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} canContribute={canContribute} onChanged={reload} />
+    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} canContribute={canContribute && !technicalWork} onChanged={reload} />
     <Button variant="secondary" disabled={refreshing} onClick={reload}>Actualizar incidencia</Button>
   </>
 }

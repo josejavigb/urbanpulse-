@@ -48,18 +48,18 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ### 4. Integración en el detalle sin perder borradores
 
-- Ficheros: `IncidentDetailPage.tsx`, `IncidentDetailPage.test.tsx`, `IncidentActions.test.tsx` y `testFixtures.ts`; los componentes anteriores y CSS si hace falta. No modificar `IncidentActions.tsx` ni el panel interno de lifecycle: la selección del montaje se hace en la página propia de P5.
+- Ficheros: `IncidentDetailPage.tsx`, `IncidentInterventionPage.test.tsx` e `IncidentActions.test.tsx`; los componentes anteriores y CSS si hace falta. La integración nueva se prueba en un archivo dedicado, conservando `IncidentDetailPage.test.tsx` y las fixtures comunes sin cambios. No modificar `IncidentActions.tsx` ni el panel interno de lifecycle: la selección del montaje se hace en la página propia de P5.
 - Para TECHNICIAN/IN_PROGRESS, sustituir el montaje genérico de resolver y los formularios separados por la ficha nueva; dejar las listas de comentarios/adjuntos en lectura. Evitar dos botones de resolución o dos editores. Los demás roles/estados conservan su montaje vigente.
 - Mantener el contenedor de intervención estable por incidencia/usuario, sin key por revisión. Se oculta/deshabilita su editor según estado/elegibilidad, pero conserva borrador ante un refresco o fallo temporal y la confirmación al pasar a RESOLVED. Desmontar al perder acceso al detalle o cambiar identidad/incidencia.
 - Separar revisión del detalle y actualización de listas para no destruir el estado local al guardar. Reutilizar el flujo de refresco validado de #275; nunca consultar asignación mientras el detalle esté pendiente o denegado.
 - Adaptar las fixtures del caso técnico de `IncidentActions.test.tsx` para representar una asignación aceptada por ese usuario y el nombre aprobado «Registrar resolución». Conservar las aserciones de token, cuerpo, transición y confirmación: no desactivar ni debilitar regresiones.
 - Tests de página: guardado parcial → refresco → reintento solo del archivo; detalle 500 conserva borrador pero no permite enviar; 403/404 lo retira; sesión/ID distintos no lo heredan; respuesta tardía no habilita acciones; resolución conserva confirmación. Regresiones de propietario ciudadano, otros roles, adjuntos, contexto, departamento y prioridad. CA1 y CA3–CA9.
 - Verificar desde `frontend/`: `npm test -- src/features/incidents/detail` y después `npm run lint`, `npm run build`, `npm test`.
-- [ ] Hecho
+- [x] Hecho: 133 tests del detalle y 549 del frontend completos en verde; lint/build correctos. Se mantienen payload, token, transición y confirmación de las regresiones existentes.
 
 ### 5. Comprobación real, documentación y PR
 
-- Ficheros: spec/plan presentes, `CHANGELOG.md` con entrada acotada al editor; evidencias/capturas bajo este directorio si se generan. No cambiar docs ni contratos de otros bloques.
+- Ficheros: spec/plan presentes, `CHANGELOG.md` con entrada acotada al editor y `docs/specs/frontend/deuda-tecnica.md` (D-F1 resuelta y D-F3 explícita); evidencias/capturas bajo este directorio si se generan. No cambiar docs ni contratos de otros bloques.
 - Verificar con PostgreSQL 16 y backend reales en una base aislada: crear/asignar/empezar trabajo por API, guardar «Falta una pieza» y PNG desde UI sin cambiar estado, comprobar persistencia y resolver solo con el técnico propietario. Repetir móvil/escritorio y ambos temas, controles por teclado y textos largos.
 - Probar en MSW los fallos parciales y el resultado de escritura desconocido sin provocar errores artificiales en backend. La prueba real no acredita por sí sola el ámbito futuro #192 ni completa el acceso desde «Mis trabajos».
 - Ejecutar `./mvnw -B verify`; registrar resumen real junto con lint/build/suite frontend y matriz de criterios. Generar tipos mediante npm; OpenAPI backend no cambia y no se edita a mano. Revisar `git diff --check`, `git diff`, `git status` y base actualizada.
@@ -74,7 +74,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 | Criterio | Tests previstos |
 |---|---|
-| CA1 | `useTechnicianAssignment.test.ts` y `IncidentDetailPage.test.tsx`: acceso/asignación y montaje |
+| CA1 | `useTechnicianAssignment.test.ts` y `IncidentInterventionPage.test.tsx`: acceso/asignación y montaje |
 | CA2 | `useInterventionDraft.test.ts` y `IncidentIntervention.test.tsx`: entradas, límites, MIME y doble envío |
 | CA3 | Hook y página: campos confirmados, listas y ausencia de transición al guardar |
 | CA4 | Hook y página: fallo parcial, archivo conservado y comentario enviado una sola vez |
@@ -101,4 +101,12 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - La infraestructura actual no ofrece idempotencia de POST ni transacción comentario/adjunto: la UI conserva confirmaciones y hace explícito el resultado incierto. No promete evitar duplicados después de un reenvío manual de una respuesta perdida.
 - #275 debe llegar a `develop` antes de implementar para aprovechar el detalle revisado; este plan no autoriza su merge. #192/#204 y #198 siguen bajo sus responsables y no se implementan aquí.
 - No se añade runner, librería, caché global, API, almacenamiento persistente del borrador ni tecnología nueva. No se preparan experimentos ni se hacen mediciones finales.
-- Todos los pasos son pendientes: este documento describe implementación y pruebas futuras, no resultados ya ejecutados.
+- Los pasos se marcan completados únicamente con sus comprobaciones; las verificaciones globales se registran con la base concreta usada.
+
+## Evidencia durante la implementación
+
+- Asignación y borrador: 28 casos en verde. Editor/resolución: 10 casos. Integración nueva: seis casos; detalle completo: 133 tests.
+- Suite frontend completa: `Test Files 54 passed (54)`, `Tests 549 passed (549)`. Lint/build correctos, con dos avisos previos de lint en identity y el aviso previo de tamaño del bundle.
+- Producción con PostgreSQL/backend reales: 32 combinaciones visuales, visita con comentario/PNG sin cambiar estado, refresco del borrador y resolución por propietario comprobados. [Protocolo, capturas y límites](verificacion-real.md).
+- Ajustes internos respecto al listado inicial: archivo separado `IncidentInterventionPage.test.tsx` para mantener intactas las regresiones originales; corrección CSS propia de un desbordamiento a 320 px detectado en la comprobación real. Sin cambios de contrato ni de módulos ajenos.
+- Sobre la base inicial `f38c957`, `./mvnw -B verify`: **1566 tests, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. Tras detectar la integración de #276, se actualiza la rama y se verificará de nuevo la combinación final antes de publicar.
