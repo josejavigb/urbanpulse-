@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: frontend
 rf: [RF05, RF12, RF13]
 autor: Juanjo
@@ -73,4 +73,4 @@ Solo archivos del detalle y sus tests. Reutilizar `detailApi`, adjuntos/descarga
 
 ## Preguntas abiertas
 
-Ninguna sobre las tres decisiones aprobadas. La integración con #192/#204 y la evolución de adjuntos #198 siguen siendo dependencias de sus responsables; esta aprobación no cambia sus contratos ni autoriza modificar esos bloques. La implementación seguirá el plan aprobado una vez satisfecha su dependencia inicial de #275.
+Ninguna sobre las tres decisiones aprobadas. La integración con #192/#204 y la evolución de adjuntos #198 siguen siendo dependencias de sus responsables; esta aprobación no cambia sus contratos ni autoriza modificar esos bloques. La dependencia inicial de #275 quedó satisfecha antes de implementar. Implementación verificada sobre `develop a46d601`: 1583 tests backend y 558 frontend, lint/build correctos y comprobación real documentada en el [plan](plan.md) y la [evidencia](verificacion-real.md). Pendiente de revisión humana y CI de la PR; no cierra todo #231.

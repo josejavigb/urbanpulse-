@@ -27,6 +27,8 @@ La primera pasada detectó un desbordamiento previo de la rejilla del detalle pa
 
 Los fallos parciales, respuestas perdidas, cambio de sesión entre POST, validaciones, doble envío, 403/404/500 del detalle y conservación de nota ante errores de resolución se verifican mediante Vitest/Testing Library/MSW en las cuatro clases nuevas. No se inyectaron fallos artificiales en el backend real ni se atribuye atomicidad a comentario/archivo.
 
+Una regresión adicional reproduce un 409 al resolver y el refresco posterior a `RESOLVED` por otra operación: la nota continúa visible, incluso al volver al editor, con nuevos envíos bloqueados y sin confirmación falsa de éxito. Se verificó primero el fallo y después el arreglo con MSW; no se presenta como prueba concurrente contra el backend real.
+
 ## Repetición manual
 
 1. Preparar PostgreSQL 16 vacío y almacenamiento temporal; arrancar con perfil `dev` según [development.md](../../../development.md), usando conexión/puertos aislados.

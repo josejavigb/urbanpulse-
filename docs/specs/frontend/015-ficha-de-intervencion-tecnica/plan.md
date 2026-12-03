@@ -44,7 +44,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Tras éxito, conservar la confirmación, mostrar el estado recibido y pedir refresco; ante 403/409/422 conservar nota y mostrar el error correspondiente, sin transición optimista. El técnico ajeno no obtiene un control nuevo de resolución.
 - Tests Testing Library/MSW: etiquetas, validación, éxito parcial, solo operación pendiente, bloqueo de resolución con borrador, descarte explícito, cancelar conservando nota/archivo, payload de resolución, errores y confirmación tras éxito. CA2–CA7 y CA9.
 - Verificar desde `frontend/`: `npm test -- src/features/incidents/detail/IncidentIntervention.test.tsx`.
-- [x] Hecho: 10 casos de editor y resolución en verde; nota controlada, borrador y éxito parcial comprobados.
+- [x] Hecho: 11 casos de editor y resolución; incluye la regresión de resolución concurrente: tras 409 y refresco a `RESOLVED`, la nota sigue visible, sin permitir envíos ni mostrar éxito propio.
 
 ### 4. Integración en el detalle sin perder borradores
 
@@ -65,12 +65,12 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Ejecutar `./mvnw -B verify`; registrar resumen real junto con lint/build/suite frontend y matriz de criterios. Generar tipos mediante npm; OpenAPI backend no cambia y no se edita a mano. Revisar `git diff --check`, `git diff`, `git status` y base actualizada.
 - Commits pequeños previstos: `feat(frontend): model technician intervention drafts`, `feat(frontend): add technician intervention editor`, `feat(frontend): integrate technician work detail`. Documentación y tests junto a su cambio.
 - Abrir PR con la plantilla contra `develop`, `Refs #231`, alcance parcial explícito y revisión de José/Fernando. No cerrar #231 ni hacer merge automáticamente.
-- [ ] Hecho
+- [x] Hecho: comprobación real, suites completas sobre `develop a46d601`, documentación y commits preparados; publicación con plantilla, sin merge automático.
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify`, lint, build y suite frontend completos en verde; añadir resultados reales.
-- [ ] Matriz criterio → evidencia:
+- [x] `./mvnw -B verify`: 1583 tests, cero fallos/errores/omitidos; lint/build correctos y suite frontend: 558 tests en 55 archivos. Base final `develop a46d601`; tipos regenerados por los scripts npm existentes. Avisos previos: dos de lint en identity y tamaño del bundle.
+- [x] Matriz criterio → evidencia:
 
 | Criterio | Tests previstos |
 |---|---|
@@ -84,9 +84,9 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 | CA8 | Hook/página: refresco, permisos perdidos, respuesta tardía y sesión cambiada entre POST |
 | CA9 | Tests accesibles y comprobación visual real a 320/390/768/1366 px, ambos temas y teclado |
 
-- [ ] Contrato, C4 y esquema sin cambios; no requiere ADR nuevo ni migración.
-- [ ] Solo archivos declarados del detalle, sus tests y documentación; ninguna modificación interna de otros bloques.
-- [ ] Spec a `implementada` únicamente tras verificar los criterios; revisión y CI de PR no se sustituyen por ello.
+- [x] Contrato, C4 y esquema sin cambios; no requiere ADR nuevo ni migración.
+- [x] Solo archivos declarados del detalle, sus tests y documentación; ninguna modificación interna de otros bloques.
+- [x] Spec a `implementada` tras verificar los criterios; revisión y CI de PR no se sustituyen por ello.
 
 ## ¿Qué haría fallar esto?
 
@@ -99,7 +99,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 ## Riesgos y notas
 
 - La infraestructura actual no ofrece idempotencia de POST ni transacción comentario/adjunto: la UI conserva confirmaciones y hace explícito el resultado incierto. No promete evitar duplicados después de un reenvío manual de una respuesta perdida.
-- #275 debe llegar a `develop` antes de implementar para aprovechar el detalle revisado; este plan no autoriza su merge. #192/#204 y #198 siguen bajo sus responsables y no se implementan aquí.
+- La dependencia inicial de #275 quedó satisfecha antes de implementar mediante el merge autorizado por Juanjo. #192/#204 y #198 siguen bajo sus responsables y no se implementan aquí.
 - No se añade runner, librería, caché global, API, almacenamiento persistente del borrador ni tecnología nueva. No se preparan experimentos ni se hacen mediciones finales.
 - Los pasos se marcan completados únicamente con sus comprobaciones; las verificaciones globales se registran con la base concreta usada.
 
@@ -109,4 +109,5 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Suite frontend completa: `Test Files 54 passed (54)`, `Tests 549 passed (549)`. Lint/build correctos, con dos avisos previos de lint en identity y el aviso previo de tamaño del bundle.
 - Producción con PostgreSQL/backend reales: 32 combinaciones visuales, visita con comentario/PNG sin cambiar estado, refresco del borrador y resolución por propietario comprobados. [Protocolo, capturas y límites](verificacion-real.md).
 - Ajustes internos respecto al listado inicial: archivo separado `IncidentInterventionPage.test.tsx` para mantener intactas las regresiones originales; corrección CSS propia de un desbordamiento a 320 px detectado en la comprobación real. Sin cambios de contrato ni de módulos ajenos.
-- Sobre la base inicial `f38c957`, `./mvnw -B verify`: **1566 tests, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. Tras detectar la integración de #276, se actualiza la rama y se verificará de nuevo la combinación final antes de publicar.
+- Verificación final frontend sobre `a46d601`: **558 tests en 55 archivos**, lint/build correctos. Incluye la nota conservada tras resolución concurrente; los ejemplos de errores usan los códigos reales de ProblemDetail. Los 549 tests de la primera pasada corresponden a la base inicial, no sustituyen esta repetición final.
+- Sobre la base inicial `f38c957`, `./mvnw -B verify`: **1566 tests, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. Tras integrar `develop a46d601` (#276), la combinación final vuelve a pasar: **1583 tests, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. El único conflicto fue en `CHANGELOG.md`; se conservaron las entradas de las tres entregas.
