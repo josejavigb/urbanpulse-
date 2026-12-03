@@ -53,12 +53,13 @@ Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departame
 - Ficheros: `frontend/README.md` (la ruta nueva), la tabla de rutas de la spec `frontend/001`, y las specs `identity/011` y `frontend/015` a `implementada`.
 - Prueba manual: con el backend real y Chromium a 360 px, el `ADMIN` cambia los departamentos de un técnico y ese técnico los ve en su perfil. Sin desplazamiento horizontal, con botones de al menos 48 px, en tema claro y oscuro.
 - Verificar: `cd frontend && npm ci && npm run lint && npm run build && npm test`, y `./mvnw -B verify`.
-- [ ] Hecho
+- Prueba manual (2026-12-03, Chromium a 360 px, perfil `dev`): el `ADMIN` añade Movilidad a `tecnico3@urbanpulse.dev` desde Administración → Técnicos, y ese técnico ve "Alumbrado público, Movilidad" en su perfil. Sin desplazamiento horizontal y con todos los botones y casillas de al menos 48 px de alto, en tema claro y oscuro.
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint`, `npm run build` y `npm test` en verde (pega el resumen)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `npm run lint`, `npm run build` y `npm test` en verde: `Test Files 52 passed (52)`, `Tests 533 passed (533)`. Backend: `./mvnw -B verify` con `Tests run: 1620, Failures: 0, Errors: 0, Skipped: 0`.
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 y 2 → `ProfilePage.test.tsx`
   - Criterios 3 a 7 → `TechniciansPage.test.tsx`, `AdminHomePage.test.tsx`
   - Criterio 8 → `navigation.test.tsx`

@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada        # borrador | aprobada | implementada
 modulo: frontend
 rf: [RF02, RF11]        # pendiente de la v1 V1-04
 autor: Ignacio
