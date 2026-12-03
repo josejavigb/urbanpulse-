@@ -13,7 +13,7 @@ Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departame
   - Los datos de prueba de MSW que simulan `/users/me` ganan `departments` donde haga falta.
 - Test que lo demuestra: `npm run build` (los tipos compilan) y los tests existentes en verde con el `departments` nuevo.
 - Verificar: `cd frontend && npm run lint && npm run build && npx vitest run src/features/identity src/session`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Departamentos en el perfil (criterios 1 y 2)
 
