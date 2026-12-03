@@ -44,7 +44,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Tras éxito, conservar la confirmación, mostrar el estado recibido y pedir refresco; ante 403/409/422 conservar nota y mostrar el error correspondiente, sin transición optimista. El técnico ajeno no obtiene un control nuevo de resolución.
 - Tests Testing Library/MSW: etiquetas, validación, éxito parcial, solo operación pendiente, bloqueo de resolución con borrador, descarte explícito, cancelar conservando nota/archivo, payload de resolución, errores y confirmación tras éxito. CA2–CA7 y CA9.
 - Verificar desde `frontend/`: `npm test -- src/features/incidents/detail/IncidentIntervention.test.tsx`.
-- [ ] Hecho
+- [x] Hecho: 10 casos de editor y resolución en verde; nota controlada, borrador y éxito parcial comprobados.
 
 ### 4. Integración en el detalle sin perder borradores
 

@@ -6,6 +6,7 @@
 .id-muted, .id-detail small { color: var(--up-muted); }
 .id-prose { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
 .id-detail form { display: grid; gap: 12px; margin-top: 20px; }
+.id-intervention fieldset { display: grid; gap: 12px; min-width: 0; border: 0; margin: 0; padding: 0; }
 .id-detail input[type=file] { min-height: var(--up-tap); max-width: 100%; padding: 10px; border: 1px solid var(--up-border); border-radius: var(--up-radius-sm); box-sizing: border-box; }
 .id-timeline { list-style: none; padding: 0; margin: 0; }
 .id-timeline li { position: relative; padding: 0 0 24px 28px; min-width: 0; }

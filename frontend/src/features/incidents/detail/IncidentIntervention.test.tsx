@@ -1,0 +1,132 @@
+import { render, screen, waitFor } from '@testing-library/react'
+import { File as NodeFile } from 'node:buffer'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { server, startApiServer } from '../../../test/server'
+import { IncidentIntervention } from './IncidentIntervention'
+import { incident, problem } from './testFixtures'
+import type { Incident } from './detailApi'
+
+startApiServer()
+beforeEach(async () => {
+  const form = await new Response('a=b', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }).formData()
+  vi.stubGlobal('FormData', form.constructor); vi.stubGlobal('File', NodeFile)
+  server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 3, endedAt: null }] })))
+})
+afterEach(() => vi.unstubAllGlobals())
+const detail = { ...incident, status: 'IN_PROGRESS', locationSource: 'MANUAL', accuracyMeters: 0, normalizedAddress: '' } as Incident
+function mount(onChanged = vi.fn()) {
+  return { ...render(<IncidentIntervention incident={detail} userId={3} ready revision={0} onChanged={onChanged} />), onChanged }
+}
+describe('Ficha de intervención', () => {
+  it('solo la asignación propia habilita el editor y conserva campos durante un refresco', async () => {
+    const view = mount()
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Falta una pieza')
+    view.rerender(<IncidentIntervention incident={detail} userId={3} ready={false} revision={1} onChanged={view.onChanged} />)
+    expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Falta una pieza')
+    expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeDisabled()
+    view.rerender(<IncidentIntervention incident={detail} userId={3} ready revision={1} onChanged={view.onChanged} />)
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Falta una pieza')
+  })
+  it('asignación ajena no habilita guardar ni resolver', async () => {
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ technicianId: 4, endedAt: null }] })))
+    mount()
+    await screen.findByText('Este trabajo no está aceptado por tu usuario.')
+    expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeDisabled()
+  })
+  it('valida vacío y registra una visita sin resolver', async () => {
+    const comment = vi.fn(() => HttpResponse.json({ id: 8 }, { status: 201 }))
+    const resolve = vi.fn(() => HttpResponse.json({ ...detail, status: 'RESOLVED' }))
+    server.use(http.post('*/api/v1/incidents/42/comments', comment), http.post('*/api/v1/incidents/42:resolve', resolve))
+    const { onChanged } = mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar intervención' }))
+    await screen.findByText('Añade un comentario o un archivo.')
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Falta una pieza')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar intervención' }))
+    await screen.findByText('Intervención guardada. El trabajo sigue en curso.')
+    expect(comment).toHaveBeenCalledTimes(1)
+    expect(resolve).not.toHaveBeenCalled()
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+  it('archivo fallido muestra parcial y reintenta solo evidencia', async () => {
+    let fail = true
+    const comment = vi.fn(() => HttpResponse.json({ id: 8 }))
+    server.use(http.post('*/api/v1/incidents/42/comments', comment),
+      http.post('*/api/v1/incidents/42/attachments', () => fail ? problem(413, 'PAYLOAD_TOO_LARGE') : HttpResponse.json({ id: 9 })))
+    mount()
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Visita')
+    await userEvent.upload(screen.getByLabelText('Evidencia de intervención'), new NodeFile(['png'], 'visita.png', { type: 'image/png' }) as unknown as File)
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar intervención' }))
+    await screen.findByText('Comentario guardado. La evidencia sigue pendiente.')
+    await screen.findByText('El archivo supera los 20 MB.')
+    expect(screen.getByLabelText('Comentario de intervención')).toBeDisabled()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar evidencia' }))
+    await screen.findByText('Intervención guardada. El trabajo sigue en curso.')
+    expect(comment).toHaveBeenCalledTimes(1)
+  })
+  it('respuesta perdida ofrece comprobar historial sin repetir el POST', async () => {
+    const comment = vi.fn(() => HttpResponse.error())
+    server.use(http.post('*/api/v1/incidents/42/comments', comment))
+    const { onChanged } = mount()
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Visita')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar intervención' }))
+    await screen.findByText('Resultado sin confirmar. Comprueba el historial antes de repetir el envío.')
+    await userEvent.click(screen.getByRole('button', { name: 'Comprobar historial' }))
+    expect(comment).toHaveBeenCalledTimes(1)
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+  it('bloquea resolución con borrador; cancelar conserva nota y descartar es explícito', async () => {
+    const resolve = vi.fn(() => HttpResponse.json({ ...detail, status: 'RESOLVED' }))
+    server.use(http.post('*/api/v1/incidents/42:resolve', resolve))
+    mount()
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Borrador')
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
+    await screen.findByText('Guarda o descarta el borrador antes de registrar la resolución.')
+    expect(screen.queryByLabelText('Nota de resolución')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Borrador')
+    await userEvent.click(screen.getByRole('button', { name: 'Descartar borrador' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
+    await userEvent.type(screen.getByLabelText('Nota de resolución'), 'Reparación realizada')
+    await userEvent.click(screen.getByRole('button', { name: 'Volver al editor' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
+    expect(screen.getByLabelText('Nota de resolución')).toHaveValue('Reparación realizada')
+    expect(resolve).not.toHaveBeenCalled()
+  })
+  it.each([403, 409, 422])('error %s al resolver conserva nota y no inventa éxito', async status => {
+    server.use(http.post('*/api/v1/incidents/42:resolve', () => problem(status, status === 403 ? 'FORBIDDEN' : 'VALIDATION_ERROR')))
+    mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
+    await userEvent.type(screen.getByLabelText('Nota de resolución'), 'Nota que se conserva')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar resolución' }))
+    await screen.findByRole('alert')
+    expect(screen.getByLabelText('Nota de resolución')).toHaveValue('Nota que se conserva')
+    expect(screen.queryByText('Incidencia resuelta.')).not.toBeInTheDocument()
+  })
+  it('resuelve con el contrato real de P3 y mantiene confirmación tras el refresco', async () => {
+    const resolve = vi.fn(async ({ request }: { request: Request }) => {
+      expect(await request.json()).toEqual({ reason: 'Trabajo completado' })
+      return HttpResponse.json({ ...detail, status: 'RESOLVED' })
+    })
+    server.use(http.post('*/api/v1/incidents/42:resolve', resolve))
+    const view = mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
+    await userEvent.type(screen.getByLabelText('Nota de resolución'), 'Trabajo completado')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar resolución' }))
+    await screen.findByText('Incidencia resuelta.')
+    view.rerender(<IncidentIntervention incident={{ ...detail, status: 'RESOLVED' }} userId={3} ready revision={1} onChanged={view.onChanged} />)
+    expect(screen.getByText('Incidencia resuelta.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Comentario de intervención')).not.toBeInTheDocument()
+    expect(view.onChanged).toHaveBeenCalledTimes(1)
+  })
+})
