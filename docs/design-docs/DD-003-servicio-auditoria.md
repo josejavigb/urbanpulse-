@@ -2,11 +2,11 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de la validación del profesor |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | José Javier (P3 · `lifecycle`) |
-| Fecha / última revisión | 2026-11-21 / 2026-11-30 |
+| Fecha / última revisión | 2026-11-21 / 2026-12-01 |
 | Iteración | Segunda iteración: servicio de auditoría con base de datos propia, panel de análisis y rol de auditor (F5) |
-| Revisores | Nacho (la auditoría actual y los roles están en `identity`) y Javi (paneles), y Fernando en la última revisión; después, validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
+| Revisores | Nacho (la auditoría actual y los roles están en `identity`) y Javi (paneles), y Fernando en la última revisión; validado por el profesor en la sesión del 1 de diciembre (versión preliminar entregada en el Campus Virtual el 30 de noviembre) |
 | Enlaces | [Issue #215](https://github.com/josejavigb/urbanpulse-/issues/215) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-006](DD-006-panel-operacion.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Reparto de los DD](README.md) · Spec [identity/008](../specs/identity/008-registro-de-auditoria/spec.md) · Spec [frontend/008](../specs/frontend/008-pantallas-de-administracion/spec.md) · ADR [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md) |
 
 ## 1. Resumen ejecutivo
@@ -106,7 +106,7 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 | RQ-6 | Privacidad | Los mínimos datos personales en la base de datos de auditoría, y los que se pueden borrar, separados del registro | Del ciudadano solo se guarda el id; del personal, el id, el rol y el nombre, que son lo necesario para saber quién hizo cada cambio y se conservan durante el plazo que fije la normativa (Q-4). Los textos libres van en una tabla aparte que se puede borrar sin tocar el registro. Revisión del esquema | Alta |
 | RQ-7 | Calidad (fiabilidad) | Con el servicio en pie, la auditoría no se queda atrás | El SLO del DD-007: un evento llega al servicio en menos de 1 minuto (`sli_outbox_oldest_age_seconds` < 60 s). Se mide con la antigüedad del evento pendiente más viejo, y hay alertas de eventos pendientes y fallidos | Media |
 | RC-1 | Restricción | Lo que fija el DD-001: envío por HTTP desde el registro de eventos, formato común de los eventos, UUID, tokens firmados con RS256 y sin Spring Security | Revisión cruzada con el DD-001 | Alta |
-| RC-2 | Restricción | La solución más sencilla que cumpla y entrega a mediados de diciembre | Ninguna tecnología nueva fuera de las del DD-001, y cada una con su ADR | Alta |
+| RC-2 | Restricción | La solución más sencilla que cumpla y entrega final a principios de enero (confirmada por el profesor) | Ninguna tecnología nueva fuera de las del DD-001, y cada una con su ADR | Alta |
 
 ## 5. Arquitectura actual y dependencias
 
@@ -178,7 +178,7 @@ Un matiz: los contadores se pueden ir sumando con cada evento, pero la mediana y
 ### 7.1. Visión y diagramas C4
 
 - **Contexto (L1):** aparece un actor nuevo, el auditor. El resto, sin cambios.
-- **Contenedores (L2):** un contenedor nuevo, el servicio de auditoría (Spring Boot), con su propia base de datos `audit`. El monolito le envía eventos por una ruta interna, y la aplicación web le hace las consultas del panel. El modelo C4 del repositorio se actualizará con los ADR, después de la validación.
+- **Contenedores (L2):** un contenedor nuevo, el servicio de auditoría (Spring Boot), con su propia base de datos `audit`, en su propio contenedor PostgreSQL (`audit-db`). El monolito le envía eventos por una ruta interna, y la aplicación web le hace las consultas del panel. El modelo C4 del repositorio se actualiza con los ADR, tras la validación del 1 de diciembre.
 
 ```mermaid
 flowchart LR
@@ -318,11 +318,11 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 
 ### 7.6. Operación y despliegue
 
-- Un contenedor más en Docker Compose, con su base de datos lógica `audit` en el mismo PostgreSQL (DD-001). Configuración por variables de entorno: la conexión a la base de datos, la clave pública de los tokens y la clave de servicio.
+- Un contenedor más en Docker Compose, con su base de datos `audit` en su propio contenedor PostgreSQL (`audit-db`, DD-001). Configuración por variables de entorno: la conexión a la base de datos, la clave pública de los tokens y la clave de servicio.
 - Comprobación de salud para que Docker Compose sepa cuándo está listo, y métricas según el DD-007. Además, el monolito publica cuántos eventos de auditoría tiene pendientes de enviar, cuánto lleva esperando el más antiguo y cuántos han fallado, para ver enseguida si la auditoría se está quedando atrás.
-- **SLO y alertas:** los del DD-007. Un evento llega en menos de 1 minuto con el servicio en pie (RQ-7). Hay una advertencia si hay eventos pendientes durante 10 minutos y una alerta crítica ante cualquier evento fallido.
+- **SLO y alertas:** los del DD-007. Un evento llega en menos de 1 minuto con el servicio en pie (RQ-7). Hay una advertencia si el evento pendiente más antiguo pasa de 60 s durante 5 minutos, y una alerta crítica si pasa de 10 minutos o ante cualquier evento fallido.
 - Cada evento recibido deja una línea en el log con su identificador y su tipo, sin datos personales.
-- En AWS es un contenedor más; la base de datos va en la misma instancia que las demás para no multiplicar el coste (DD-001).
+- En AWS es un contenedor más, y su base de datos va en su propia instancia o contenedor, como pidió el profesor en la validación (DD-001).
 
 ## 8. Decisiones y trade-offs
 
@@ -351,7 +351,7 @@ Se hace en la etapa 4 del reparto, después de terminar la primera versión y de
 6. **Traspaso:** se copia `audit_logs` al servicio, la pantalla de auditoría del administrador pasa a leer del servicio y se retira la tabla local con una migración nueva. *Se puede enseñar:* la historia anterior de la demo dentro del panel nuevo.
 7. **Pruebas de resiliencia** con el servicio caído (sección 10). *Se puede enseñar:* parar el servicio, seguir usando la aplicación y ver que al volver no falta ningún registro.
 
-Todos los pasos son de la etapa 4 del reparto. Fecha objetivo: la entrega final, a mediados de diciembre (fecha exacta por confirmar, según el reparto); el resto de fechas se fija cuando se confirme.
+Todos los pasos son de la etapa 4 del reparto. Fecha objetivo: la entrega final, a principios de enero, sin entregas intermedias (confirmado por el profesor).
 
 **Dependencias:** el paso 1 bloquea los demás. El panel (paso 5) se puede empezar antes con datos simulados.
 
@@ -386,7 +386,7 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 | H-1 | Hipótesis | El registro de eventos reintenta el envío cuando el servicio no responde (H-1 del DD-001) | Si no, se podrían perder registros | Se comprueba en el paso 1 del DD-001 (Nacho) |
 | R-1 | Riesgo | Un error de código descuadra las tablas resumen | Indicadores falsos | Reconstrucción a partir del registro, y una prueba que compara los resúmenes con el cálculo directo sobre el registro (José) |
 | R-2 | Riesgo | Un evento mal formado se rechaza y no se reintenta | No se pierde, porque queda en la tabla de eventos fallidos del monolito, pero falta en la auditoría hasta que alguien lo corrige y lo reenvía | El monolito ya valida cada evento al crearlo; además, prueba de contrato, métrica de eventos fallidos y reenvío seguro, porque el servicio descarta los repetidos (José) |
-| R-3 | Riesgo | Plazo: el servicio depende de piezas de otros (RS256, rol de auditor, UUID) | Llegar a diciembre sin el servicio | Servicio mínimo primero y transición que permite seguir con `audit_logs` (José) |
+| R-3 | Riesgo | Plazo: el servicio depende de piezas de otros (RS256, rol de auditor, UUID) | Llegar a la entrega final (principios de enero) sin el servicio | Servicio mínimo primero y transición que permite seguir con `audit_logs` (José) |
 | R-5 | Riesgo | La mediana y el p90 del tiempo en cada estado se calculan en cada consulta y podrían ir lentos con muchos datos | El panel no cumple el RQ-5 | Se mide con la carga del experimento 4. Si no cumple, se guarda cada día cuántos periodos caen en cada tramo de duración (menos de 1 hora, de 1 a 24 horas, de 1 a 7 días…), y con esos tramos, que sí se pueden ir sumando, se sacan percentiles aproximados (José) |
 
 **Resueltas**
@@ -408,8 +408,8 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
   - Lo que la auditoría necesita de los eventos de unir y separar del DD-004 revisado (los dos UUID, el actor y el motivo, que va como texto libre) y cómo afectan al registro y a las tablas resumen.
   - Revisión final antes de la entrega (José): los índices y la ventaja de las tablas resumen frente a calcular al consultar quedan como hipótesis que se comprueban al medir el RQ-5, y los umbrales del RQ-5 y el RQ-7 son ya los SLO del DD-007.
   - De Javi: qué enseña cada panel, las decisiones sobre duplicados, la mediana y el p90 en lugar de la media, los rechazos por duplicado aparte, los días en hora de Madrid y las gráficas sin librería.
-- **Resolución:** revisión del equipo terminada (Nacho y Javi en las PR #218 y #222, Fernando en la #250). En revisión hasta la validación del profesor en la sesión del 1 de diciembre.
-- **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben después de la validación.
+- **Resolución:** Revisión del equipo terminada (Nacho y Javi en las PR #218 y #222, Fernando en la #250). Validado por el profesor en la sesión del 1 de diciembre: le vale HTTP con outbox, pide un contenedor para cada base de datos (7.6) y la entrega final es a principios de enero.
+- **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben ahora, tras la validación del 1 de diciembre.
 - **Diferencias observadas tras implementar:** no aplica todavía.
 
 ## Checklist de aprobación
@@ -421,4 +421,4 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben después de la validación).
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben ahora, tras la validación del 1 de diciembre).

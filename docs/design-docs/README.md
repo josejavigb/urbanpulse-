@@ -1,6 +1,6 @@
 # UrbanPulse · Segunda iteración: Design Docs
 
-Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Plantilla: `docs/design-docs/plantilla.md` (la que nos ha dado el profesor)
+Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Plantilla: `docs/design-docs/plantilla.md` (la que nos ha dado el profesor) · Última revisión: 2026-12-01
 
 ## Para qué sirve este documento
 
@@ -13,7 +13,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
 - **Separar hechos verificados, propuestas y preguntas abiertas.** Los umbrales (SLO) se proponen, no se dan como hechos, salvo que vengan del enunciado o de una medición.
 - **Siempre al menos dos alternativas** comparadas (sección 6), aunque la elección parezca obvia.
 - **Enlaces en los dos sentidos:** cada DD lista los ADR que salen de él (sección 8, "¿Requiere ADR?", y sección 12), y cada ADR nuevo enlaza al DD que lo originó.
-- **Estados:** Borrador → En revisión (revisión cruzada del equipo) → Aceptado (después de validarlo con el profesor). Nadie marca "Aceptado" sin esa validación.
+- **Estados:** Borrador → En revisión (revisión cruzada del equipo, y después la validación del profesor) → Aceptado (cuando, ya validado, se escriben sus ADR derivados). Nadie marca "Aceptado" sin esa validación. La validación se hizo el 1 de diciembre: los siete DD están "En revisión" a la espera de sus ADR.
 - **Las preguntas que surjan en la revisión** van a la sección 11. Cuando se deciden, pasan a la sección 12 con la decisión tomada.
 - Cada DD va en **su propia PR, con su issue**, como siempre. La revisión de la PR es la revisión del equipo.
 
@@ -51,9 +51,9 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
   - RC-01: solución más sencilla que cumpla los atributos de calidad (enunciado).
 - **§6 Alternativas mínimas a comparar:**
   - comunicación entre el monolito y los servicios:
-    - (A) HTTP síncrono con tiempos de espera. **Es la propuesta:** es lo que ha planteado el profesor y no añade infraestructura;
+    - (A) HTTP síncrono con tiempos de espera, lo que planteó el profesor;
     - (B) eventos con un broker (RabbitMQ u otro). Se compara y se justifica por qué se descarta, o en qué caso se reconsideraría;
-    - (C) HTTP más el patrón *outbox* sobre el registro de eventos que ya tenemos, para que un servicio caído reciba después lo que se perdió (importante para la auditoría, que no puede perder registros);
+    - (C) HTTP más el patrón *outbox* sobre el registro de eventos que ya tenemos, para que un servicio caído reciba después lo que se perdió (importante para la auditoría, que no puede perder registros). **Es la elegida:** validada el 1 de diciembre (HTTP con *outbox*, sin broker);
   - autenticación entre servicios:
     - (A) cada servicio valida el JWT con el secreto compartido;
     - (B) una pasarela (*gateway*) delante.
@@ -61,7 +61,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
 - **§7.3 Datos:**
   - cómo se introduce el UUID: columna nueva sin cambiar todavía el id interno, o cambiar el id;
   - cómo convive con las URL actuales (`/incidents/{id}`);
-  - una base de datos por servicio.
+  - una base de datos por servicio, cada una en su propio contenedor PostgreSQL.
 - **§7.4 Resiliencia común:** tiempos de espera, reintentos con límite, *circuit breaker* (por ejemplo Resilience4j) y qué degrada en cada caso. Cada servicio la concreta en su DD.
 - **§7.6 Despliegue:** cómo queda Docker Compose con varios servicios y varias bases de datos, y qué ve cada contenedor.
 - **§8 ADR previstos:**
@@ -70,7 +70,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
   - UUID de la incidencia;
   - resiliencia;
   - revisar el ADR-0004 si cambian los eventos.
-- **§11 Pregunta para el profesor:** confirmar que la comunicación por HTTP es lo que espera.
+- **§11:** la comunicación por HTTP con *outbox* quedó validada por el profesor el 1 de diciembre.
 
 ---
 
@@ -87,7 +87,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
   - los formatos reales y el certificado de la FNMT (PR #170);
   - el contexto como "foto" que se calcula al crear la incidencia;
   - las deudas D-UC4 (fechas de observación) y D-UC5 (sin contexto retroactivo).
-- **§3 Objetivos:** qué datos del open data se usan y por qué (el profesor pide elegirlos); la meteorología de la AEMET; el refresco periódico. **No objetivos (propuesta):** predicciones o modelos (RF20, RF25), salvo que el profesor diga lo contrario.
+- **§3 Objetivos:** qué datos del open data se usan y por qué (el profesor pide elegirlos); la meteorología de la AEMET; el refresco periódico. **No objetivos (propuesta):** predicciones o modelos (RF20, RF25) (fuera de alcance, AGENTS.md).
 - **§4 Drivers:**
   - RF23 (contexto externo), RF21, RF22 y RF24;
   - RF26 (degradación controlada: el alta no puede depender de este servicio);
@@ -240,7 +240,7 @@ Puede ser un documento corto: la interfaz `AttachmentStorage` del ADR-0010 ya es
 - **§4 Drivers:** RQ: entorno de observabilidad con k6, Micrometer, logs estructurados, Prometheus y Grafana (requisito del profesor); los cuatro experimentos de la práctica de k6.
 - **SLI y SLO (sección 14 del temario, con la plantilla del documento de SLI/SLO):**
   - qué SLI se miden: latencia p50, p95 y p99 por operación; tasa de errores; disponibilidad de cada servicio; latencia de PostgreSQL; conexiones del pool;
-  - qué SLO se proponen. Son **propuestas** hasta que las validen el equipo y el profesor, y la línea base del experimento 1 las confirme o las corrija;
+  - qué SLO se proponen. Son **propuestas** hasta que la línea base del experimento 1 las confirme o las corrija;
   - qué alertas hay (umbral de advertencia y crítico).
 - **§6 Alternativas:**
   - cómo se exponen las métricas sin abrir `/actuator` a cualquiera: puerto de gestión aparte, red interna de Docker o perfil;
@@ -267,9 +267,11 @@ Puede ser un documento corto: la interfaz `AttachmentStorage` del ADR-0010 ya es
 
 Después de H4 empieza la implementación, con spec y plan por funcionalidad como hasta ahora.
 
-## Preguntas para el profesor (sesión del martes 1 de diciembre)
+## Preguntas para el profesor (respondidas en la sesión del martes 1 de diciembre)
 
-1. ¿Le parece bien un DD por cambio (los siete que proponemos)?
-2. ¿La comunicación entre servicios por HTTP es lo que espera?
-3. El experimento 4 de la práctica se contradice (lectura y escritura frente a volumen de datos). Lo tratamos como de volumen: ¿es correcto?
-4. ¿Cuál es la fecha exacta de la entrega final? ¿Hay alguna entrega intermedia?
+1. **¿Le parece bien un DD por cambio (los siete que proponemos)?** Le bastaba con un DD general, pero se quedan los siete.
+2. **¿La comunicación entre servicios por HTTP es lo que espera?** Sí: HTTP con *outbox* le vale. Además, pidió **un contenedor para cada base de datos** (DD-001 y DD-002).
+3. **El experimento 4, ¿lectura y escritura o volumen de datos?** Sobre todo volumen, pero los dos le valen: la práctica es una guía de experimentos.
+4. **¿Fecha de la entrega final y entregas intermedias?** Principios de enero, sin entregas intermedias.
+
+El resto de preguntas abiertas de cada DD las decide el equipo.
