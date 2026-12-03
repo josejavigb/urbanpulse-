@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departame
 - Ficheros: `features/identity/ProfilePage.tsx`, con la fila "Departamentos" solo para `TECHNICIAN`, o "Sin departamento". El tipo del usuario de la sesión gana `departments` (`session/`).
 - Test que lo demuestra: `ProfilePage.test.tsx`: técnico con dos departamentos, técnico sin departamentos y operador sin la fila.
 - Verificar: `npx vitest run src/features/identity/ProfilePage.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Pantalla de técnicos: lista y formulario (criterios 3 a 7 y 9)
 
