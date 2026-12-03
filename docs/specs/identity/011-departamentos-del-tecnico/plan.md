@@ -74,7 +74,7 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
 - Ficheros: `src/main/resources/db/seed/afterMigrate.sql`. Cada uno de los 9 técnicos recibe uno o dos departamentos por nombre (no por id), con `on conflict do nothing`. Cada departamento queda con al menos un técnico y `tecnico@` tiene dos.
 - Test que lo demuestra: `DevSeedIntegrationTest`: todos los técnicos tienen al menos un departamento, los seis departamentos tienen al menos un técnico, hay uno con dos, y aplicar el seed dos veces no duplica nada.
 - Verificar: `./mvnw -Dtest=DevSeedIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho: 18 tests en verde (2 nuevos). Tres técnicos tienen dos departamentos (`tecnico@`, `tecnico8@` y `tecnico9@`); el test de "dos veces" vuelve a aplicar el seed con `ResourceDatabasePopulator`
 
 ### 7. Contrato, documentación y cierre (criterio 16)
 
