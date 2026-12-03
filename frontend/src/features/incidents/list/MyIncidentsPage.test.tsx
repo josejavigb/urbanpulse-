@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -19,7 +19,7 @@ const FAROLA = incident(42, 'Farola apagada en Larios')
 const PAPELERA = incident(43, 'Papelera rota', { status: 'REPORTED', categoryId: null })
 const CONTENEDOR = incident(44, 'Contenedor desbordado', { categoryId: 9 })
 
-type Reply = { items: IncidentSummary[]; nextPageToken: string | null } | ((token: string | null) => Response | Promise<Response>)
+type Reply = { items: IncidentSummary[]; nextPageToken: string | null } | ((token: string | null, criteria: URLSearchParams) => Response | Promise<Response>)
 
 // GET /incidents: guarda los parametros de cada peticion y responde con una pagina, o con lo que decida la funcion
 function incidentsRespond(reply: Reply) {
@@ -27,7 +27,7 @@ function incidentsRespond(reply: Reply) {
   server.use(http.get('*/api/v1/incidents', ({ request }) => {
     const params = new URL(request.url).searchParams
     requests.push(params)
-    return typeof reply === 'function' ? reply(params.get('pageToken')) : HttpResponse.json(reply)
+    return typeof reply === 'function' ? reply(params.get('pageToken'), params) : HttpResponse.json(reply)
   }))
   return { requests, tokens: () => requests.map(params => params.get('pageToken')) }
 }
@@ -47,6 +47,119 @@ const problem = (status: number, code: string) => HttpResponse.json({ status, co
 const cards = () => within(screen.getByRole('list')).getAllByRole('link')
 // El nombre accesible de cada tarjeta es su titulo
 const cardNames = () => cards().map(card => card.getAttribute('aria-labelledby')).map(id => document.getElementById(id!)?.textContent)
+
+describe('Filtros de Mis incidencias (spec frontend/013)', () => {
+  it('cambia cada criterio desde la primera página y conserva todos al pedir la siguiente', async () => {
+    const incidents = incidentsRespond(token => HttpResponse.json(token
+      ? { items: [PAPELERA], nextPageToken: null }
+      : { items: [FAROLA], nextPageToken: 'siguiente' }))
+    const categories = categoriesRespond()
+    renderApp('/incidents', 'CITIZEN')
+    const user = userEvent.setup()
+    const more = () => screen.getByRole('button', { name: 'Cargar más incidencias' })
+
+    await user.click(await screen.findByRole('button', { name: 'Cargar más incidencias' }))
+    await screen.findByRole('link', { name: PAPELERA.title })
+
+    await user.selectOptions(screen.getByLabelText('Estado'), 'ASSIGNED')
+    await waitFor(() => expect(more()).toBeEnabled())
+    await user.selectOptions(screen.getByLabelText('Categoría'), '2')
+    await waitFor(() => expect(incidents.requests.at(-1)?.get('categoryId')).toBe('2'))
+    await user.selectOptions(screen.getByLabelText('Orden'), 'createdAtAsc')
+    await waitFor(() => expect(incidents.requests.at(-1)?.get('sort')).toBe('createdAtAsc'))
+    await waitFor(() => expect(more()).toBeEnabled())
+    expect(cardNames()).toEqual([FAROLA.title])
+    expect(incidents.tokens()).toEqual([null, 'siguiente', null, null, null])
+
+    await user.click(more())
+    await screen.findByRole('link', { name: PAPELERA.title })
+    expect(Object.fromEntries(incidents.requests.at(-1)!)).toEqual({
+      reporter: 'me', status: 'ASSIGNED', categoryId: '2', sort: 'createdAtAsc',
+      pageSize: '20', pageToken: 'siguiente',
+    })
+    expect(screen.queryByRole('button', { name: 'Cargar más incidencias' })).not.toBeInTheDocument()
+    expect(categories.calls).toBe(1)
+  })
+
+  it.each(['primera página', 'cargar más'])('ignora una respuesta tardía de %s al cambiar de filtro', async kind => {
+    let finishPrevious: (response: Response) => void = () => {}
+    const previous = new Promise<Response>(resolve => { finishPrevious = resolve })
+    const incidents = incidentsRespond((token, criteria) => {
+      if (criteria.has('status')) return HttpResponse.json({ items: [PAPELERA], nextPageToken: null })
+      if (kind === 'primera página' || token === 'tercera') return previous
+      return HttpResponse.json(token
+        ? { items: [CONTENEDOR], nextPageToken: 'tercera' }
+        : { items: [FAROLA], nextPageToken: 'segunda' })
+    })
+    categoriesRespond()
+    renderApp('/incidents', 'CITIZEN')
+    const user = userEvent.setup()
+
+    if (kind === 'cargar más') {
+      await user.click(await screen.findByRole('button', { name: 'Cargar más incidencias' }))
+      await screen.findByRole('link', { name: CONTENEDOR.title })
+      await user.click(screen.getByRole('button', { name: 'Cargar más incidencias' }))
+      await waitFor(() => expect(incidents.tokens()).toEqual([null, 'segunda', 'tercera']))
+    } else {
+      await waitFor(() => expect(incidents.tokens()).toEqual([null]))
+    }
+
+    const status = screen.getByLabelText('Estado')
+    await user.selectOptions(status, 'REPORTED')
+    await screen.findByRole('link', { name: PAPELERA.title })
+    expect(status).toHaveFocus()
+    expect(incidents.requests.at(-1)?.has('pageToken')).toBe(false)
+    await act(async () => {
+      finishPrevious(HttpResponse.json({ items: [FAROLA], nextPageToken: 'obsoleto' }))
+      await previous
+    })
+    expect(cardNames()).toEqual([PAPELERA.title])
+    expect(screen.queryByRole('button', { name: 'Cargar más incidencias' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('distingue el vacío filtrado y conserva el orden cuando se limpian filtros', async () => {
+    const incidents = incidentsRespond((_token, criteria) => HttpResponse.json({
+      items: criteria.has('status') ? [] : [FAROLA], nextPageToken: null,
+    }))
+    categoriesRespond()
+    renderApp('/incidents', 'CITIZEN')
+    const user = userEvent.setup()
+
+    await user.selectOptions(await screen.findByLabelText('Orden'), 'createdAtAsc')
+    await user.selectOptions(screen.getByLabelText('Estado'), 'CLOSED')
+    expect(await screen.findByText('No hay incidencias que coincidan con los filtros.')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Crear incidencia' })).not.toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }))
+    await screen.findByRole('link', { name: FAROLA.title })
+    expect(screen.getByLabelText('Orden')).toHaveValue('createdAtAsc')
+    expect(incidents.requests.at(-1)?.get('sort')).toBe('createdAtAsc')
+    expect(incidents.requests.at(-1)?.has('status')).toBe(false)
+  })
+
+  it('reintenta la búsqueda con la selección vigente', async () => {
+    let filtered = 0
+    const incidents = incidentsRespond((_token, criteria) => {
+      if (criteria.has('status') && ++filtered === 1) return problem(500, 'INTERNAL_ERROR')
+      return HttpResponse.json({ items: [FAROLA], nextPageToken: null })
+    })
+    categoriesRespond()
+    renderApp('/incidents', 'CITIZEN')
+    const user = userEvent.setup()
+    await screen.findByRole('link', { name: FAROLA.title })
+
+    await user.selectOptions(screen.getByLabelText('Estado'), 'ASSIGNED')
+    await screen.findByRole('alert')
+    expect(screen.queryByText('No hay incidencias que coincidan con los filtros.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reintentar incidencias' }))
+
+    await screen.findByRole('link', { name: FAROLA.title })
+    expect(screen.getByLabelText('Estado')).toHaveValue('ASSIGNED')
+    expect(incidents.requests.slice(-2).map(query => [query.get('status'), query.get('pageToken')]))
+      .toEqual([['ASSIGNED', null], ['ASSIGNED', null]])
+  })
+})
 
 describe('MyIncidentsPage (spec frontend/005)', () => {
   it('lista las incidencias en el orden de la API con su estado, su categoría y "Actualizada …", pidiendo reporter=me y pageSize=20 (criterio 1)', async () => {

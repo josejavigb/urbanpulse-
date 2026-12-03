@@ -1,4 +1,11 @@
 /* Mis incidencias (spec frontend/005, maqueta 04-mis-incidencias). Colores, radios y alto táctil con variables --up-*. */
+.up-incident-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: 12px;
+}
+.up-incident-filters .up-field { min-width: 0; }
+.up-incident-filters select { width: 100%; }
 .up-incident-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
 .up-incident-card {
   display: block; min-height: var(--up-tap);
