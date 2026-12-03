@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Borrador de intervención técnica y verificación de asignación en el detalle (spec `frontend/015`, issue #231): guardado secuencial de comentario/evidencia con éxito parcial explícito, sin repetir operaciones confirmadas ni prometer atomicidad.
 - Departamento asignado e historial paginado de prioridad en el detalle para personal (spec `frontend/014`, issue #205), con consulta de asignación acotada, nombre de departamentos inactivos y errores/reintentos independientes. Al refrescar, ambos bloques esperan a que el detalle vuelva a validar el acceso.
 - Endpoint geográfico RF08 `GET /api/v1/search/map-incidents` (spec `search/008`, issue #180): selección limitada de incidencias por área y filtros, con prioridad, coordenadas y truncado explícito; excepción de cursor documentada en ADR-0016, aceptado tras las revisiones humanas enlazadas. De momento solo para `OPERATOR` y `ADMIN`: `TECHNICIAN` recibe 403 hasta que exista su ámbito por departamento (deuda D-S2). El mapa no muestra las incidencias confirmadas como duplicado de otra.
 - Propuesta de ADR-0017 derivada de DD-002: observaciones AEMET con procedencia temporal, ausencia explícita y contexto reproducible; fuente futura identificada en C4, sin implementar integración ni aceptar nuevas decisiones (issue #273).

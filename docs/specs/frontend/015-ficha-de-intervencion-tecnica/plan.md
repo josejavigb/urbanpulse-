@@ -1,0 +1,104 @@
+# Plan · 015 · Ficha de intervención técnica
+
+Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la conversación de trabajo. Refs #231: entrega parcial del editor en el detalle, no cierre automático del issue.
+
+## Pasos
+
+### 0. Confirmar la base de integración
+
+- La rama sale de `develop 829582c`; no incorporar por cuenta propia la rama de #275 ni modificarla para esta funcionalidad.
+- Antes de implementar, comprobar que #275 esté integrada en `develop` y actualizar esta rama. Reutilizar sus tipos/cliente de asignaciones, su control de refresco y sus listas. #275 ya tiene CI verde y aprobación de Fernando, pero el merge necesita autorización explícita y no forma parte de este plan.
+- Si llegan cambios de #192/#198, revisar los contratos reales antes de continuar; no simular su seguridad en producción.
+- Juanjo autorizó expresamente el merge tras comprobar la aprobación y todos los checks verdes: #275 integrada en `develop f38c957`; rama actualizada por fast-forward antes de implementar. No se ha fusionado ninguna otra PR como parte de esta entrega.
+- Ficheros: ninguno funcional en este paso. Test: comprobar base, árbol limpio, spec/plan de #275 y contratos de asignación/resolución presentes.
+- Verificar: `git fetch origin develop:refs/remotes/origin/develop`, `git log`, `git status`, lectura del contrato generado. No hace falta ejecutar suites para esta comprobación documental.
+- [x] Hecho: base `f38c957`, aprobación y contratos comprobados antes de implementar.
+
+### 1. Confirmar la asignación del técnico
+
+- Ficheros nuevos en `frontend/src/features/incidents/detail/`: `useTechnicianAssignment.ts` y `useTechnicianAssignment.test.ts`.
+- Usar `detailApi.assignments` y el DTO generado que aporta #275: última fila con `pageSize=1`, `endedAt` nulo y `technicianId` igual al usuario. No inferir aceptación desde categoría, estado o autor, ni recorrer el historial completo.
+- Consultar solo para TECHNICIAN/IN_PROGRESS después del detalle validado. La elegibilidad depende también de la incidencia, identidad y revisión actuales: al comenzar un refresco se deshabilita sin esperar a una respuesta antigua. Cancelar/descartar consultas anteriores.
+- Mantener carga, asignación no propia, error y reintento diferenciados. 401 usa la sesión común; 403/404 retiran autorización visual. No modificar la consulta del departamento de #275 ni introducir caché/refactor transversal para compartirla.
+- Tests MSW: propietario, otro técnico, sin asignación, fila terminada, técnico nulo, fallo/reintento, roles ajenos, detalle pendiente/denegado y respuesta tardía tras cambio de usuario/incidencia/revisión. CA1 y CA8.
+- Verificar desde `frontend/`: `npm test -- src/features/incidents/detail/useTechnicianAssignment.test.ts`.
+- [x] Hecho: 11 casos en verde.
+
+### 2. Estado local y guardado secuencial de la visita
+
+- Ficheros nuevos: `useInterventionDraft.ts` y `useInterventionDraft.test.ts`, en el directorio del detalle. Consumir `detailApi.comment`, `detailApi.upload` y `ALLOWED_ATTACHMENT_TYPES` existentes, sin añadir endpoints ni dependencias.
+- Estado local por incidencia/usuario: texto, archivo, envío en curso, confirmaciones, error parcial/ambiguo. Texto de hasta 2000 caracteres; archivo no vacío JPEG/PNG/MP4 hasta 20 MB; al menos uno obligatorio. El mismo guardado no se inicia dos veces.
+- Enviar comentario y esperar confirmación antes del archivo; omitir cada operación vacía. Tras confirmar comentario, conservar su resultado como guardado y bloquear su reenvío en ese ciclo, aunque falle/cambie el archivo. Limpiar únicamente campos confirmados; una nueva visita empieza tras completar o descartar expresamente el resto de la anterior.
+- Un fallo de comentario no dispara subida; uno de archivo conserva ese archivo y el éxito parcial. Un resultado desconocido por transporte no se reenvía automáticamente: mostrar advertencia y ofrecer consultar las listas antes de que el usuario decida repetir. No deducir éxito comparando textos iguales ni inventar idempotencia.
+- Comprobar que componente/sesión/incidencia siguen vigentes después de cada `await` y antes de iniciar el siguiente POST. Si cambian mientras se confirma el comentario, no subir después el archivo con la nueva sesión. Cancelar una consulta no equivale a revertir una escritura ya recibida por el servidor.
+- Tests MSW: texto/archivo/ambos, límites y MIME, doble envío, orden, fallo inicial, fallo parcial y reintento sin repetir comentario, respuesta perdida sin reintento automático, respuesta tardía y cambio de sesión entre los dos POST. Comprobar que guardar no llama a `:resolve` ni a otras transiciones. CA2–CA5 y CA8.
+- Verificar desde `frontend/`: `npm test -- src/features/incidents/detail/useInterventionDraft.test.ts`.
+- [x] Hecho: 17 casos en verde; los cambios de identidad/permisos durante la secuencia no disparan el siguiente POST.
+
+### 3. Editor y resolución separada
+
+- Ficheros nuevos: `IncidentIntervention.tsx`, `IncidentResolutionForm.tsx` y `IncidentIntervention.test.tsx` en el directorio del detalle; estilos limitados a `incident-detail.css`.
+- Reutilizar Card, Button, TextField, Alert, tokens y mensajes comunes. Editor visible según maqueta y etiquetas claras para guardado completo, parcial o incierto. Listas y descargas siguen usando sus componentes vigentes.
+- «Registrar resolución» es una acción independiente. Con texto/archivo pendiente, no envía y permite volver al editor o descartar expresamente; no borra automáticamente. Con borrador limpio, nota obligatoria hasta 2000 caracteres y confirmación del servidor.
+- Usar el cliente público `runAction(id, 'resolve', reason)` de lifecycle sin modificar P3. La nota vive en el estado del nuevo contenedor para conservarla al cancelar; no modificar `ReasonForm` de José para añadir un contrato controlado. El nuevo formulario solo gestiona presentación/validación del contrato existente.
+- Tras éxito, conservar la confirmación, mostrar el estado recibido y pedir refresco; ante 403/409/422 conservar nota y mostrar el error correspondiente, sin transición optimista. El técnico ajeno no obtiene un control nuevo de resolución.
+- Tests Testing Library/MSW: etiquetas, validación, éxito parcial, solo operación pendiente, bloqueo de resolución con borrador, descarte explícito, cancelar conservando nota/archivo, payload de resolución, errores y confirmación tras éxito. CA2–CA7 y CA9.
+- Verificar desde `frontend/`: `npm test -- src/features/incidents/detail/IncidentIntervention.test.tsx`.
+- [ ] Hecho
+
+### 4. Integración en el detalle sin perder borradores
+
+- Ficheros: `IncidentDetailPage.tsx`, `IncidentDetailPage.test.tsx`, `IncidentActions.test.tsx` y `testFixtures.ts`; los componentes anteriores y CSS si hace falta. No modificar `IncidentActions.tsx` ni el panel interno de lifecycle: la selección del montaje se hace en la página propia de P5.
+- Para TECHNICIAN/IN_PROGRESS, sustituir el montaje genérico de resolver y los formularios separados por la ficha nueva; dejar las listas de comentarios/adjuntos en lectura. Evitar dos botones de resolución o dos editores. Los demás roles/estados conservan su montaje vigente.
+- Mantener el contenedor de intervención estable por incidencia/usuario, sin key por revisión. Se oculta/deshabilita su editor según estado/elegibilidad, pero conserva borrador ante un refresco o fallo temporal y la confirmación al pasar a RESOLVED. Desmontar al perder acceso al detalle o cambiar identidad/incidencia.
+- Separar revisión del detalle y actualización de listas para no destruir el estado local al guardar. Reutilizar el flujo de refresco validado de #275; nunca consultar asignación mientras el detalle esté pendiente o denegado.
+- Adaptar las fixtures del caso técnico de `IncidentActions.test.tsx` para representar una asignación aceptada por ese usuario y el nombre aprobado «Registrar resolución». Conservar las aserciones de token, cuerpo, transición y confirmación: no desactivar ni debilitar regresiones.
+- Tests de página: guardado parcial → refresco → reintento solo del archivo; detalle 500 conserva borrador pero no permite enviar; 403/404 lo retira; sesión/ID distintos no lo heredan; respuesta tardía no habilita acciones; resolución conserva confirmación. Regresiones de propietario ciudadano, otros roles, adjuntos, contexto, departamento y prioridad. CA1 y CA3–CA9.
+- Verificar desde `frontend/`: `npm test -- src/features/incidents/detail` y después `npm run lint`, `npm run build`, `npm test`.
+- [ ] Hecho
+
+### 5. Comprobación real, documentación y PR
+
+- Ficheros: spec/plan presentes, `CHANGELOG.md` con entrada acotada al editor; evidencias/capturas bajo este directorio si se generan. No cambiar docs ni contratos de otros bloques.
+- Verificar con PostgreSQL 16 y backend reales en una base aislada: crear/asignar/empezar trabajo por API, guardar «Falta una pieza» y PNG desde UI sin cambiar estado, comprobar persistencia y resolver solo con el técnico propietario. Repetir móvil/escritorio y ambos temas, controles por teclado y textos largos.
+- Probar en MSW los fallos parciales y el resultado de escritura desconocido sin provocar errores artificiales en backend. La prueba real no acredita por sí sola el ámbito futuro #192 ni completa el acceso desde «Mis trabajos».
+- Ejecutar `./mvnw -B verify`; registrar resumen real junto con lint/build/suite frontend y matriz de criterios. Generar tipos mediante npm; OpenAPI backend no cambia y no se edita a mano. Revisar `git diff --check`, `git diff`, `git status` y base actualizada.
+- Commits pequeños previstos: `feat(frontend): model technician intervention drafts`, `feat(frontend): add technician intervention editor`, `feat(frontend): integrate technician work detail`. Documentación y tests junto a su cambio.
+- Abrir PR con la plantilla contra `develop`, `Refs #231`, alcance parcial explícito y revisión de José/Fernando. No cerrar #231 ni hacer merge automáticamente.
+- [ ] Hecho
+
+## Verificación final
+
+- [ ] `./mvnw -B verify`, lint, build y suite frontend completos en verde; añadir resultados reales.
+- [ ] Matriz criterio → evidencia:
+
+| Criterio | Tests previstos |
+|---|---|
+| CA1 | `useTechnicianAssignment.test.ts` y `IncidentDetailPage.test.tsx`: acceso/asignación y montaje |
+| CA2 | `useInterventionDraft.test.ts` y `IncidentIntervention.test.tsx`: entradas, límites, MIME y doble envío |
+| CA3 | Hook y página: campos confirmados, listas y ausencia de transición al guardar |
+| CA4 | Hook y página: fallo parcial, archivo conservado y comentario enviado una sola vez |
+| CA5 | Hook/editor: resultado desconocido, aviso y ausencia de reintento automático |
+| CA6 | Editor/página: bloqueo, descarte, cancelación y borrador aislado por identidad |
+| CA7 | Editor/página y regresiones de acciones: payload, 403/409/422, estado/confirmación tras éxito |
+| CA8 | Hook/página: refresco, permisos perdidos, respuesta tardía y sesión cambiada entre POST |
+| CA9 | Tests accesibles y comprobación visual real a 320/390/768/1366 px, ambos temas y teclado |
+
+- [ ] Contrato, C4 y esquema sin cambios; no requiere ADR nuevo ni migración.
+- [ ] Solo archivos declarados del detalle, sus tests y documentación; ninguna modificación interna de otros bloques.
+- [ ] Spec a `implementada` únicamente tras verificar los criterios; revisión y CI de PR no se sustituyen por ello.
+
+## ¿Qué haría fallar esto?
+
+- Reenviar comentario confirmado al fallar la foto → test de reintento con contador de POST por operación.
+- Subir un archivo con otra sesión tras una respuesta tardía → test que cambia usuario entre los POST y exige cero subidas del ciclo anterior.
+- Perder borrador por key de revisión o cambio de panel → tests de refresco/fallo temporal y cancelación de resolución.
+- Afirmar atomicidad o agrupar mensajes/fotos sin vínculo de servidor → revisión de payloads, textos y listas; no se crea un identificador de intervención.
+- Confundir una asignación antigua con permiso vigente → tests de elegibilidad vinculada a detalle/usuario/revisión y 403 real del backend para otro técnico al resolver.
+
+## Riesgos y notas
+
+- La infraestructura actual no ofrece idempotencia de POST ni transacción comentario/adjunto: la UI conserva confirmaciones y hace explícito el resultado incierto. No promete evitar duplicados después de un reenvío manual de una respuesta perdida.
+- #275 debe llegar a `develop` antes de implementar para aprovechar el detalle revisado; este plan no autoriza su merge. #192/#204 y #198 siguen bajo sus responsables y no se implementan aquí.
+- No se añade runner, librería, caché global, API, almacenamiento persistente del borrador ni tecnología nueva. No se preparan experimentos ni se hacen mediciones finales.
+- Todos los pasos son pendientes: este documento describe implementación y pruebas futuras, no resultados ya ejecutados.
