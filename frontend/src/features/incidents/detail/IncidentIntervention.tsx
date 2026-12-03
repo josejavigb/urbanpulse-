@@ -25,7 +25,7 @@ export function IncidentIntervention({ incident, userId, ready, revision, onChan
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => { if (!draft.file && input.current) input.current.value = '' }, [draft.file])
-  if (incident.status !== 'IN_PROGRESS' && !resolvedHere) return null
+  if (incident.status !== 'IN_PROGRESS' && !resolvedHere && !draft.hasDraft && !resolutionOpen && !note) return null
   async function resolve(reason: string) {
     if (!allowed || draft.hasDraft || draft.busy) return
     try {
@@ -41,7 +41,9 @@ export function IncidentIntervention({ incident, userId, ready, revision, onChan
     {resolvedHere ? <Alert tone="info" message={{ title: 'Incidencia resuelta.' }} /> : <>
       <div aria-live="polite">
         {assignment.status === 'loading' && <p role="status">Comprobando asignación…</p>}
-        {assignment.status === 'unavailable' && <p role="status">Espera a que se valide el detalle del trabajo.</p>}
+        {assignment.status === 'unavailable' && <p role="status">{ready && incident.status !== 'IN_PROGRESS'
+          ? 'El trabajo ya no está en curso. El borrador se conserva sin enviarlo.'
+          : 'Espera a que se valide el detalle del trabajo.'}</p>}
         {assignment.status === 'other' && <p>Este trabajo no está aceptado por tu usuario.</p>}
         {assignment.status === 'error' && <Alert message={errorMessage(assignment.error)}>
           <Button variant="secondary" onClick={assignment.retry}>Reintentar asignación del trabajo</Button></Alert>}
@@ -64,6 +66,7 @@ export function IncidentIntervention({ incident, userId, ready, revision, onChan
           setBlocked(false); setResolutionOpen(true)
         }}>Registrar resolución</Button>
       </>}
+      {!resolutionOpen && incident.status !== 'IN_PROGRESS' && note && <p className="id-prose">Nota conservada: {note}</p>}
       {draft.hasDraft && <Button variant="secondary" disabled={draft.busy} onClick={() => { draft.discard(); setBlocked(false) }}>Descartar borrador</Button>}
       <div aria-live="polite">
         {blocked && <p role="status">Guarda o descarta el borrador antes de registrar la resolución.</p>}

@@ -26,7 +26,8 @@ describe('Asignación de la ficha técnica', () => {
   })
   it.each([401, 403, 404, 500])('error %s no habilita ni se confunde con asignación ajena; reintenta', async status => {
     let fail = true
-    server.use(http.get('*/api/v1/incidents/42/assignments', () => fail ? problem(status, 'FORBIDDEN') : HttpResponse.json({ items: [assignment] })))
+    const code = status === 401 ? 'UNAUTHENTICATED' : status === 403 ? 'FORBIDDEN' : status === 404 ? 'INCIDENT_NOT_FOUND' : 'INTERNAL_ERROR'
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => fail ? problem(status, code) : HttpResponse.json({ items: [assignment] })))
     const { result } = renderHook(() => useTechnicianAssignment(42, 3, true, 0))
     await waitFor(() => expect(result.current.status).toBe('error'))
     expect(result.current.error).toBeTruthy()
