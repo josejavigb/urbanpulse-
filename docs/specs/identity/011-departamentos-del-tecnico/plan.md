@@ -86,22 +86,22 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
   - `CHANGELOG.md`.
 - Test que lo demuestra: `OpenApiContractTest` y `ModularityTests`.
 - Verificar: `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho: el contrato solo añade (dos rutas nuevas, `departments` en el perfil y sus esquemas). El método del listado se llama `findTechnicians` para no quitarle a la auditoría el `operationId` `find`
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1603, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 4 → `DatabaseUserDirectoryIntegrationTest`, `UserDepartmentRepositoryIntegrationTest`
   - Criterio 5 → `DatabaseUserDirectoryIntegrationTest` (sin contexto web)
   - Criterio 6 → `DatabaseUserDirectoryTest`
   - Criterios 7 a 12 → `TechnicianDepartmentServiceTest`, `UserControllerTest`, `TechnicianDepartmentsIntegrationTest`
-  - Criterio 13 → `TechnicianQueryServiceTest`, `UserControllerTest`, `TechnicianQueryIntegrationTest`
-  - Criterio 14 → `UserControllerTest`, `AuthIntegrationTest`
+  - Criterio 13 → `TechnicianQueryServiceTest`, `UserControllerTest`, `TechnicianDepartmentsIntegrationTest`
+  - Criterio 14 → `UserControllerTest`, `TechnicianDepartmentsIntegrationTest`
   - Criterio 15 → `DevSeedIntegrationTest`
   - Criterio 16 → `ModularityTests`, `OpenApiContractTest`, `./mvnw -B verify`
-- [ ] `docs/api/openapi.json` regenerado
-- [ ] `workspace.dsl` y ADR: no cambia la estructura (todo dentro de `identity`)
+- [x] `docs/api/openapi.json` regenerado
+- [x] `workspace.dsl` y ADR: no cambia la estructura (todo dentro de `identity`)
 
 ## ¿Qué haría fallar esto?
 
