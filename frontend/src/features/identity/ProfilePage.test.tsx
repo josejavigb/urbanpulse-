@@ -17,21 +17,21 @@ describe('Perfil', () => {
     expect(screen.getByText('Técnico', { selector: 'dd' })).toBeInTheDocument()
   })
 
-  it('el técnico ve sus departamentos en el orden de la API (criterio 1 de frontend/015)', async () => {
+  it('el técnico ve sus departamentos en el orden de la API (criterio 1 de frontend/016)', async () => {
     renderApp('/profile', 'TECHNICIAN')
 
     expect(await screen.findByText('Departamentos')).toBeInTheDocument()
     expect(screen.getByText('Alumbrado público, Vía pública', { selector: 'dd' })).toBeInTheDocument()
   })
 
-  it('el técnico sin departamentos ve "Sin departamento" (criterio 1 de frontend/015)', async () => {
+  it('el técnico sin departamentos ve "Sin departamento" (criterio 1 de frontend/016)', async () => {
     server.use(http.get('*/api/v1/users/me', () => HttpResponse.json({ ...users.TECHNICIAN, departments: [] })))
     renderApp('/profile', 'TECHNICIAN')
 
     expect(await screen.findByText('Sin departamento', { selector: 'dd' })).toBeInTheDocument()
   })
 
-  it('quien no es técnico no ve la fila "Departamentos" (criterio 2 de frontend/015)', async () => {
+  it('quien no es técnico no ve la fila "Departamentos" (criterio 2 de frontend/016)', async () => {
     renderApp('/profile', 'OPERATOR')
 
     expect(await screen.findByText('Operador de ejemplo')).toBeInTheDocument()

@@ -10,7 +10,7 @@ const sections = [
   { to: '/admin/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
 ]
 
-/** El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, y a Técnicos (spec frontend/015). */
+/** El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, y a Técnicos (spec frontend/016). */
 export function AdminHomePage() {
   return (
     <Page title="Administración">

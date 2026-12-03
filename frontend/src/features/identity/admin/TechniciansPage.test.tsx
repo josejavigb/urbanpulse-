@@ -24,7 +24,7 @@ async function open() {
   return userEvent.setup()
 }
 
-describe('Técnicos (spec frontend/015)', () => {
+describe('Técnicos (spec frontend/016)', () => {
   it('lista los técnicos con su nombre, su correo y sus departamentos, o "Sin departamento" (criterio 3)', async () => {
     technicianApi({ technicians: [ANA, LUIS], departments: [AGUA, ALUMBRADO] })
     await open()

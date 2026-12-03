@@ -41,7 +41,7 @@ export function searchAuditLogs(filters: AuditFilters, pageToken?: string, signa
   return apiFetch<AuditPage>(`/api/v1/audit-logs?${query}`, { signal })
 }
 
-// Técnicos y sus departamentos (spec frontend/015, API de la spec identity/011)
+// Técnicos y sus departamentos (spec frontend/016, API de la spec identity/011)
 export type DepartmentSummary = Required<Schemas['DepartmentSummary']>
 export type Technician = Required<Omit<Schemas['TechnicianResponse'], 'departments'>> & { departments: DepartmentSummary[] }
 export type TechnicianPage = { items?: Technician[]; nextPageToken?: string | null }

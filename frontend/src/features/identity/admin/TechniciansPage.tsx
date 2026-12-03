@@ -16,7 +16,7 @@ const departmentNames = (departments: DepartmentSummary[]) =>
   departments.length ? departments.map(department => department.name).join(', ') : 'Sin departamento'
 
 /**
- * Los técnicos con sus departamentos, y el formulario para cambiarlos (spec frontend/015, criterios 3 a 7). La lista
+ * Los técnicos con sus departamentos, y el formulario para cambiarlos (spec frontend/016, criterios 3 a 7). La lista
  * va por páginas, con "Cargar más"; los departamentos activos se piden una vez, junto a la primera página.
  */
 export function TechniciansPage() {

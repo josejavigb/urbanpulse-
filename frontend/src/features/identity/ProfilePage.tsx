@@ -7,7 +7,7 @@ import './identity.css'
 
 /**
  * Perfil (spec frontend/001): quién eres y salir. Al salir, RequireSession lleva a /login. El técnico ve además sus
- * departamentos, en el orden de la API (spec frontend/015).
+ * departamentos, en el orden de la API (spec frontend/016).
  */
 export function ProfilePage() {
   const { user, logout } = useSession()

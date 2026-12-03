@@ -1,6 +1,6 @@
 # Plan · 011 · Departamentos de cada técnico
 
-Spec: [spec.md](spec.md) · Pantallas: [frontend/015](../../frontend/015-departamentos-de-los-tecnicos/plan.md), en la misma PR, después de este plan.
+Spec: [spec.md](spec.md) · Pantallas: [frontend/016](../../frontend/016-departamentos-de-los-tecnicos/plan.md), en la misma PR, después de este plan.
 
 Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
 
@@ -106,7 +106,7 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
 ## ¿Qué haría fallar esto?
 
 - La migración choca con otra de la misma fecha en otra rama → Flyway falla al arrancar. Se ve en los tests de integración, y se cambia la fecha.
-- Cambia el JSON de `/users/me` y algún test del frontend lo simula sin `departments` → lo detecta el paso 1 del plan de `frontend/015`, que regenera los tipos.
+- Cambia el JSON de `/users/me` y algún test del frontend lo simula sin `departments` → lo detecta el paso 1 del plan de `frontend/016`, que regenera los tipos.
 - `DevSeedIntegrationTest` depende de los nombres de los seis departamentos sembrados → si alguien los renombra en otra migración, el seed no los encuentra. Se ve en ese test.
 - El listado de técnicos recibe un cursor de otro listado → `PageCursor` lo acepta, porque tiene el mismo formato, y solo da una página rara. Es igual en el resto de listados que usan `PageCursor`, así que no se trata aquí.
 

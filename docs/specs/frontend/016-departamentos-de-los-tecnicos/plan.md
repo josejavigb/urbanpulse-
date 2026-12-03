@@ -1,4 +1,4 @@
-# Plan · 015 · Departamentos de los técnicos en la aplicación
+# Plan · 016 · Departamentos de los técnicos en la aplicación
 
 Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departamentos-del-tecnico/plan.md), que va antes en la misma PR.
 
@@ -50,7 +50,7 @@ Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departame
 
 ### 5. Cierre y prueba manual (criterio 10)
 
-- Ficheros: `frontend/README.md` (la ruta nueva), la tabla de rutas de la spec `frontend/001`, y las specs `identity/011` y `frontend/015` a `implementada`.
+- Ficheros: `frontend/README.md` (la ruta nueva), la tabla de rutas de la spec `frontend/001`, y las specs `identity/011` y `frontend/016` a `implementada`.
 - Prueba manual: con el backend real y Chromium a 360 px, el `ADMIN` cambia los departamentos de un técnico y ese técnico los ve en su perfil. Sin desplazamiento horizontal, con botones de al menos 48 px, en tema claro y oscuro.
 - Verificar: `cd frontend && npm ci && npm run lint && npm run build && npm test`, y `./mvnw -B verify`.
 - Prueba manual (2026-12-03, Chromium a 360 px, perfil `dev`): el `ADMIN` añade Movilidad a `tecnico3@urbanpulse.dev` desde Administración → Técnicos, y ese técnico ve "Alumbrado público, Movilidad" en su perfil. Sin desplazamiento horizontal y con todos los botones y casillas de al menos 48 px de alto, en tema claro y oscuro.

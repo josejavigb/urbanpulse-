@@ -31,7 +31,7 @@ Es la parte de `identity` del pendiente V1-04. La usan la #225 de José (cola y 
 - Fuera de alcance:
   - Aplicar el alcance por departamento: aceptar trabajo y avisos (#225, `lifecycle`), acceso a incidencias (#192, `incidents`), bandeja y mapa (`search`). Cada uno en su spec.
   - Crear cuentas de personal: es la #210. Esta spec solo da departamentos a técnicos que ya existen.
-  - Las pantallas (los departamentos en el perfil y la gestión de técnicos en administración): van en la spec `frontend/015`, en la misma PR.
+  - Las pantallas (los departamentos en el perfil y la gestión de técnicos en administración): van en la spec `frontend/016`, en la misma PR.
   - Equipos o cuadrillas dentro de un departamento (D-L4): siguen fuera.
   - Departamentos en el token JWT: no se guardan ahí (ver Supuestos).
 
@@ -157,5 +157,5 @@ Datos de ejemplo del perfil `dev`: se añaden en `db/seed/afterMigrate.sql` (spe
 Ninguna. Resueltas el 2026-12-03:
 
 - **Q-1. Endpoint del `ADMIN`:** entra ya, sin esperar a la #210, para que la #225 y la #192 se puedan probar con datos reales.
-- **Q-2. Pantallas:** entran en esta misma PR, en la spec `frontend/015`. Los cambios de estilo de la base del frontend (spec `frontend/012`, PR #255) ya están integrados. Para que el `ADMIN` pueda elegir al técnico hace falta el listado del criterio 13.
+- **Q-2. Pantallas:** entran en esta misma PR, en la spec `frontend/016`. Los cambios de estilo de la base del frontend (spec `frontend/012`, PR #255) ya están integrados. Para que el `ADMIN` pueda elegir al técnico hace falta el listado del criterio 13.
 - **Q-3. Departamento dado de baja:** sus técnicos dejan de contar en él. La pertenencia se conserva en la tabla, pero la fachada, el listado y el perfil solo devuelven los departamentos activos. Si se reactiva, vuelve a contar sin que el `ADMIN` tenga que hacer nada.

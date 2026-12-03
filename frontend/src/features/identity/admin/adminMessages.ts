@@ -13,7 +13,7 @@ export const catalogErrors: Record<string, UserMessage> = {
   CATEGORY_NOT_FOUND: { title: 'Esa categoría ya no existe.', detail: 'Vuelve a cargar la lista.' },
 }
 
-// Los textos de los code al guardar los departamentos de un técnico (spec frontend/015, criterio 6)
+// Los textos de los code al guardar los departamentos de un técnico (spec frontend/016, criterio 6)
 export const technicianErrors: Record<string, UserMessage> = {
   INVALID_DEPARTMENT: {
     title: 'Alguno de los departamentos ya no está activo.',

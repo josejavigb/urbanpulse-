@@ -22,7 +22,7 @@ type Props = {
 }
 
 /**
- * Los departamentos de un técnico, con una casilla por departamento activo (spec frontend/015, criterios 4 a 6). Si
+ * Los departamentos de un técnico, con una casilla por departamento activo (spec frontend/016, criterios 4 a 6). Si
  * falla al guardar, el error va junto al formulario y lo marcado se conserva.
  */
 export function TechnicianDepartmentsForm({ technician, departments, onSaved, onGone, onDepartmentsOutdated, onCancel }: Props) {

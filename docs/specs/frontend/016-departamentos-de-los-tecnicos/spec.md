@@ -6,7 +6,7 @@ autor: Ignacio
 fecha: 2026-12-03
 ---
 
-# 015 · Departamentos de los técnicos en la aplicación
+# 016 · Departamentos de los técnicos en la aplicación
 
 Issue: #235
 

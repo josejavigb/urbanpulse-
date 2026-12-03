@@ -7,7 +7,7 @@ import { server, startApiServer } from '../../../test/server'
 startApiServer()
 
 describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
-  it('lleva a Departamentos, Categorías, Técnicos (spec frontend/015, criterio 3) y Auditoría', async () => {
+  it('lleva a Departamentos, Categorías, Técnicos (spec frontend/016, criterio 3) y Auditoría', async () => {
     const router = renderApp('/admin', 'ADMIN')
     await screen.findByRole('heading', { level: 1, name: 'Administración' })
 
