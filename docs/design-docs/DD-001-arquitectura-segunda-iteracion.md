@@ -4,7 +4,7 @@
 |---|---|
 | Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
-| Fecha / última revisión | 2026-11-18 / 2026-12-01 |
+| Fecha / última revisión | 2026-11-18 / 2026-12-03 |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
 | Revisores | Todo el equipo; validado por el profesor en la sesión del 1 de diciembre (versión preliminar entregada en el Campus Virtual el 30 de noviembre) |
 | Enlaces | Issue #188 · PR #189 · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
@@ -40,7 +40,9 @@ Este DD es la visión general de la segunda iteración: fija lo que comparten to
 | Monolito | La aplicación Spring Boot actual, con `identity`, `incidents`, `lifecycle`, `search` y `urbancontext` |
 | Servicio | Un proceso aparte, con su contenedor y su base de datos: el de datos externos y el de auditoría |
 | Registro de eventos | La tabla `event_publication` de Spring Modulith (ADR-0004), donde se guarda cada evento en la misma transacción que el cambio que lo produce |
-| *Outbox* | El patrón de enviar a otro servicio lo que ya está guardado en el registro de eventos, después del commit, y reintentarlo hasta que llegue |
+| *Outbox* (*Transactional Outbox*) | El patrón de guardar el evento en la misma transacción que el cambio de negocio y enviarlo después con un proceso recuperable. Aquí la tabla *outbox* es el registro de eventos de Spring Modulith (7.4) |
+| Consistencia eventual | Los datos de otro servicio (la auditoría, los indicadores del panel) pueden ir unos segundos por detrás del monolito, y convergen cuando llegan los eventos |
+| Resilience4j | Librería de resiliencia para Java que da *Retry*, *Circuit Breaker*, *Rate Limiter* y *Bulkhead* (7.4) |
 | Sobre de eventos | El formato común de todo evento que sale del monolito (7.2) |
 | Foto del contexto | La copia del contexto urbano de una incidencia que guarda el monolito al crearla (7.3) |
 | Tabla de eventos fallidos | Tabla del monolito donde quedan los eventos que otro servicio rechazó de forma definitiva, para revisarlos a mano (7.4) |
@@ -144,10 +146,11 @@ Hay cuatro decisiones independientes. Cada una con sus alternativas.
 | A | HTTP síncrono con tiempos de espera, llamado en la misma petición del usuario | Lo más sencillo. Lo que ha planteado el profesor. Sin infraestructura nueva | Si el servicio está caído, la acción del usuario falla o se pierde el registro. La auditoría no puede perder registros (RF-02) | Ninguna medición; es el comportamiento conocido de HTTP |
 | B | Eventos con un broker (RabbitMQ, Kafka…) | Desacopla en el tiempo. El broker guarda los mensajes si el consumidor está caído | Una pieza más que desplegar, vigilar y pagar en AWS. Nadie del equipo lo ha usado en el proyecto. Contradice RC-01 si hay una opción más sencilla que cumple | Ninguna |
 | C | HTTP, pero enviado **desde un listener del registro de eventos** que ya tenemos (patrón *outbox*) | Ninguna pieza nueva. El evento se guarda en la misma transacción que el cambio. Si el envío falla, la publicación queda incompleta y se reintenta. Reutiliza la idempotencia que ya exigimos (ADR-0004) | Entrega al menos una vez: el receptor tiene que descartar duplicados. Retraso de segundos o minutos mientras el receptor está caído. Hay que programar el reenvío periódico (hoy solo se reenvía al arrancar) | El registro ya funciona en producción local desde #82. Hay que comprobar el reintento con un fallo HTTP (H-1) |
+| D | **gRPC** en lugar de REST para las llamadas internas (contrato `.proto`, Protobuf sobre HTTP/2) | Mensajes binarios más pequeños y contrato con generación de código | Las llamadas son pocas y pequeñas, así que la ganancia de rendimiento no se notaría. El frontend necesita REST igualmente, porque el navegador no habla gRPC sin una capa extra. Ya tenemos contratos OpenAPI y su prueba en el CI. Depurar y observar binarios es más difícil. Y no quita la dependencia síncrona: seguirían haciendo falta plazos y reintentos | El temario: gRPC no es siempre más rápido que REST, y REST se recomienda para el navegador y para operaciones CRUD |
 
 **Criterios de comparación:** no perder registros (RF-02), que el usuario no note la caída de otro servicio (RQ-02, RQ-03), la sencillez (RC-01) y el plazo (RC-02).
 
-**Elección propuesta:** **C para lo que sale del monolito y no puede perderse** (auditoría y contexto de la incidencia), y **A para las consultas** que hace el frontend a cada servicio (el panel de auditoría lee del servicio de auditoría). B queda descartada en esta iteración: C da la misma garantía de entrega sin una pieza nueva. **Se reconsideraría** si hubiera varios consumidores del mismo evento en procesos distintos o si el volumen de eventos hiciera lento el registro JDBC (lo diría la medición del DD-007).
+**Elección propuesta:** **C para lo que sale del monolito y no puede perderse** (auditoría y contexto de la incidencia), y **A para las consultas** que hace el frontend a cada servicio (el panel de auditoría lee del servicio de auditoría). B queda descartada en esta iteración: C da la misma garantía de entrega sin una pieza nueva. Además, el temario desaconseja una arquitectura orientada a eventos completa en un monolito modular, y la justifica solo cuando hay varios consumidores de dominios distintos o picos que absorber. D también queda descartada: REST basta para el volumen que tenemos y es lo que ya usa el frontend. **Se reconsideraría** si hubiera varios consumidores del mismo evento en procesos distintos o si el volumen de eventos hiciera lento el registro JDBC (lo diría la medición del DD-007).
 
 ### 6.2. Cómo se introduce el UUID de la incidencia
 
@@ -325,7 +328,25 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | Servicio de imágenes caído | Lo decide el DD-005 (es la única llamada externa en la petición del usuario) | — |
 | Monolito caído | No se puede usar la aplicación. El panel de auditoría sigue leyendo lo que ya tiene | — |
 
+**El patrón *outbox*, con los nombres del temario** **[Propuesta, validada el 1 de diciembre]**
+
+- ***Transactional Outbox*:** el cambio de negocio y el evento pendiente se guardan en la misma transacción local. La tabla *outbox* es el registro de eventos de Spring Modulith (`event_publication`, ADR-0004), así que no hace falta una tabla nueva.
+- ***Polling Publisher*:** el listener envía el evento después del commit y, si falla, el reenvío periódico (cada 15 s) lo vuelve a intentar. Es la variante del temario que consulta la tabla cada cierto tiempo, pero publicando por HTTP en vez de en un broker.
+- ***Idempotent Consumer*:** cada receptor descarta los duplicados por `eventId`, porque la entrega es al menos una vez.
+- **Consistencia eventual:** la auditoría y los indicadores del panel pueden ir unos segundos por detrás; lo que el usuario hace en el monolito nunca espera a otro servicio.
+
 **Mecanismos comunes** **[Propuesta]**
+
+**Librería común: Resilience4j.** El temario la usa para los cuatro mecanismos de resiliencia, y sus métricas salen solas por Actuator (DD-007). Así no escribimos a mano reintentos ni cortes de circuito en cada servicio. Necesita su ADR (sección 8) y comprobar qué versión funciona con Spring Boot 4 (H-4).
+
+| Mecanismo | Pregunta que responde | Dónde se aplica | Configuración de partida (propuesta) |
+|---|---|---|---|
+| ***Retry*** | ¿Repetimos la llamada que acaba de fallar? | Toda llamada HTTP saliente idempotente: entre servicios y a proveedores externos | Como mucho 3 intentos, espera creciente (0,5 s y 1 s) con *jitter* del ±25 %, solo ante errores transitorios (ver abajo) |
+| ***Circuit Breaker*** | ¿Conviene seguir llamando a algo que está fallando? | Cada servicio o proveedor al que se llama: auditoría y datos externos desde el monolito; Ayuntamiento y AEMET desde el servicio de datos externos (DD-002). Para el almacén de imágenes lo decide el DD-005, que propone empezar sin él y decidirlo con la medición | Ventana de 10 llamadas, abre con un 50 % de fallos a partir de 5 llamadas, 10 s abierto y 2 llamadas de prueba. Con el circuito abierto, la publicación queda pendiente y la recoge el reenvío periódico, sin martillear al servicio caído |
+| ***Rate Limiter*** | ¿Cuántas llamadas admitimos por periodo? | A la salida, hacia la AEMET, que tiene cuota (DD-002) | El límite lo fija el DD-002 con la cuota real (su Q-4) |
+| ***Bulkhead*** | ¿Cuántas llamadas simultáneas admitimos? | Las subidas al almacén de imágenes (DD-005), para que un almacén lento no ocupe todos los hilos de Tomcat | Semáforo; el número lo fija el DD-005 con la medición |
+
+El *Rate Limiter* a la entrada de nuestra API (por ejemplo, contra abusos en el inicio de sesión) queda fuera de esta iteración; se reconsidera al desplegar en AWS.
 
 - **Tiempos de espera en las llamadas entre servicios** (RQ-04), configurables por variable de entorno y ajustados después con la medición:
   - **por intento:** 2 s para conectar y 5 s para leer la respuesta;
@@ -334,7 +355,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
   Estas llamadas van siempre en segundo plano (desde el registro de eventos), nunca en la petición de un usuario, así que ese plazo no lo nota nadie.
 
   El cliente municipal que ya existe (`MunicipalSourceClient`, con 3 s y 5 s) no cambia: bajarlo exige probarlo antes con el servidor del Ayuntamiento (DD-002).
-- **Qué se reintenta dentro de una llamada:** solo las operaciones idempotentes, y solo ante:
+- **Qué reintenta el *Retry*:** solo las operaciones idempotentes, y solo ante:
   - errores de red;
   - respuestas 5xx;
   - `408`;
@@ -353,7 +374,6 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
   - **Eventos fallidos:** se borran de su tabla cuando se reenvían con éxito después de corregir la causa. Los que nadie reenvía se borran a los **30 días** (propuesta), y en el log solo queda su `eventId`.
   - Esto no cambia lo que ya guardan las tablas propias de cada módulo (por ejemplo, el motivo en `status_changes`): su retención la decide su dueño.
 - **Idempotencia:** todo receptor descarta duplicados por `eventId`. La auditoría ya lo hace con `event_id` único. El servicio de datos externos descarta duplicados por `eventId` (el detalle, en el DD-002), y el monolito guarda una sola foto del contexto por incidencia.
-- **Corte de circuito (*circuit breaker*):** solo hace falta donde hay llamadas en la petición del usuario: hoy, solo el servicio de imágenes (DD-005). Si el DD-005 lo necesita, se propone Resilience4j con su ADR. Para los reintentos simples, Spring Framework 7 ya trae `@Retryable`, sin librerías nuevas; queda por comprobar en la implementación.
 - **Orden:** no se garantiza. Cada evento lleva su `occurredAt`, y el panel de auditoría ordena por ese instante, no por el de llegada.
 - **Salud:** cada servicio expone `/actuator/health`. Docker Compose lo usa para `depends_on: condition: service_healthy`. El detalle, en el DD-007.
 
@@ -417,7 +437,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | JWT firmado con RS256; los servicios solo tienen la clave pública | Un servicio no puede fabricar tokens | Generar y guardar un par de claves | Sí: modifica el ADR-0001 |
 | Una base de datos por servicio, cada una en su propio contenedor PostgreSQL (validado por el profesor) | Independencia de datos real: si cae una base de datos, las demás siguen | Tres contenedores de base de datos en local y más coste en AWS | Va en el ADR de servicios |
 | Foto del contexto guardada en el monolito | El detalle y los filtros no dependen del servicio | El dato se duplica (a propósito) | Sí: revisa el ADR-0015 |
-| Tiempos de espera, reintentos limitados y reenvío periódico | Resiliencia sin librerías nuevas | Configuración que mantener | Sí: resiliencia |
+| Resiliencia común con Resilience4j (*Retry* con *jitter*, *Circuit Breaker*, *Rate Limiter* y *Bulkhead*), tiempos de espera y reenvío periódico | Mecanismos probados y con métricas, sin escribirlos a mano en cada servicio | Una librería nueva en los tres proyectos y su configuración | Sí: resiliencia |
 | Todas las lecturas masivas paginadas; los catálogos cerrados, sin paginar y con tamaño máximo documentado | Cumple el requisito sin cambiar contratos que funcionan | Hay que vigilar que los catálogos sigan siendo pequeños | No (convención de ADR-0008) |
 | nginx en el contenedor del frontend, en lugar de `vite preview` | Un solo origen y un servidor apto para producción | Una configuración de nginx que mantener | Va en el ADR de servicios |
 | Cabecera `Idempotency-Key` común para las operaciones del usuario que se pueden repetir | Una sola forma de reintentar sin duplicar, en todos los DD | El servidor guarda la clave y la respuesta durante un tiempo | No: se añade al ADR-0008 |
@@ -428,7 +448,7 @@ Los ADR derivados se escriben ahora, después de la validación del 1 de diciemb
 
 El orden respeta las etapas del [reparto](../reparto.md): primero se termina la primera versión (etapa 2) y después se construye esto (etapa 4). Cada paso es una spec con su plan y su PR, como hasta ahora.
 
-1. **Base común (Nacho).** Los ADR de la sección 8. El JWT con RS256 y el rol `AUDITOR` en `identity`. El reenvío periódico del registro de eventos y la tabla de eventos fallidos. Docker Compose con una base de datos por servicio y nginx en el frontend.
+1. **Base común (Nacho).** Los ADR de la sección 8. El JWT con RS256 y el rol `AUDITOR` en `identity`. El reenvío periódico del registro de eventos, la tabla de eventos fallidos y la configuración común de Resilience4j. Docker Compose con una base de datos por servicio y nginx en el frontend.
 2. **UUID de la incidencia (Fernando).** Migración, campo `uuid` en la API y en los eventos que salen. **Va primero entre los servicios**, porque los dos lo usan.
 3. **Servicio de auditoría (José), en paralelo con el anterior:**
    1. El servicio recibe los eventos (`POST /internal/v1/audit-events`) y el monolito se los envía, **sin dejar todavía de guardarlos en local**. Se comparan los dos durante unos días de pruebas.
@@ -460,6 +480,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 | RQ-03 | Parar el servicio de datos externos y crear incidencias; simular la caída de la AEMET | Docker Compose local | Todas responden `201`; el contexto se completa al volver | Script y su salida |
 | RQ-04 | Receptor lento simulado (responde a los 10 s) | Test de integración | Cada intento se corta a los 5 s de lectura; como mucho 3 intentos; la llamada termina antes de 15 s en total; la petición del usuario no espera | Test |
 | RQ-04 | Receptor que responde `429` con `Retry-After` | Test de integración | Se reintenta tras la espera indicada, sin pasar del plazo total | Test |
+| RQ-02 | Receptor que falla 5 veces seguidas | Test de integración | El *Circuit Breaker* se abre, las siguientes llamadas fallan al momento sin llegar al receptor, las publicaciones quedan pendientes y se entregan al cerrarse el circuito | Test y métricas de Resilience4j |
 | RQ-02 | Receptor que responde `400` | Test de integración | El evento queda en la tabla de fallidos y la publicación se completa; en el log solo `eventId`, `type` y código | Test |
 | RQ-02 | Receptor que responde `400` y falla el guardado en la tabla de fallidos | Test de integración | La publicación sigue incompleta y el evento no se pierde | Test |
 | RQ-02 | Receptor que responde `401` (clave de servicio errónea) | Test de integración | La publicación sigue incompleta y salta la alerta; nada va a la tabla de fallidos | Test |
@@ -474,6 +495,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 |---|---|---|---|---|
 | H-1 | Hipótesis | Si el listener que envía por HTTP lanza una excepción, Spring Modulith deja la publicación incompleta y se puede reenviar con un reenvío periódico | Si no, el *outbox* hay que hacerlo a mano | Prueba de concepto en el paso 1 (Nacho) |
 | H-2 | Hipótesis | La foto del contexto guardada en el monolito basta para el detalle, la bandeja y el panel | Si no, el panel llamaría al servicio en la petición | Revisarlo con el DD-002 y el DD-006 (Juanjo, Javi) |
+| H-4 | Hipótesis | Hay una versión de Resilience4j que funciona con Spring Boot 4 (el temario usa `resilience4j-spring-boot3`) | Si no, los mismos mecanismos con su núcleo sin el *starter*, o con el `@Retryable` de Spring Framework 7 para los reintentos | Prueba de concepto en el paso 1 (Nacho) |
 | R-1 | Riesgo | Plazo: tres proyectos, cinco personas y la primera versión aún sin terminar | Llegar a la entrega final (principios de enero) sin un servicio terminado | Orden de la sección 9 y transición con `mode=local`, para entregar aunque un servicio no esté completo |
 | R-2 | Riesgo | Duplicados por la entrega al menos una vez | Registros de auditoría repetidos | Idempotencia por `eventId` en todos los receptores, con test |
 | R-3 | Riesgo | Se copian piezas comunes en tres proyectos | Que diverjan (por ejemplo, el formato de errores) | Prueba de contrato en cada servicio y revisión cruzada |
@@ -503,6 +525,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
   - **Entrega final:** a principios de enero, sin entregas intermedias.
   - Además, comentó que bastaba con un DD general. Se mantienen los siete, uno por decisión importante.
   - El resto de preguntas abiertas las decide el equipo.
+- **Temario nuevo (3 de diciembre):** con los documentos de *Transactional Outbox*, arquitecturas orientadas a eventos, gRPC, cachés y resiliencia, el DD-001 nombra el patrón *outbox* con los términos del temario, añade gRPC como alternativa descartada (6.1 D) y adopta Resilience4j como librería común de resiliencia (7.4). Las cachés solo se añaden si una medición lo justifica (DD-007).
 - **Decididas por el equipo después de la validación (1 de diciembre):**
   - **Q-3, paginación de catálogos:** los catálogos cerrados (categorías, departamentos y distritos) no se paginan; se documenta su tamaño máximo. El requisito se refiere a las lecturas masivas (7.2).
   - **Q-4, UUID en las URL:** no. El UUID va en los contratos entre servicios y en las respuestas, y las URL siguen con el id numérico (6.2 A).

@@ -252,7 +252,7 @@ sequenceDiagram
 
 La versión revisada de DD-001 propone para HTTP entre servicios 2 s/5 s por intento, hasta tres intentos y un deadline total de 15 s que puede cortar antes de agotarlos. Se hereda como propuesta común, pendiente de ADR y medición; no se aplica automáticamente a ciclos de proveedores. El cliente municipal actual tiene **3 s/5 s fijos**; reducir su conexión requiere prueba contra el Ayuntamiento. AEMET puede exigir dos descargas: su presupuesto de ciclo y backoff se concretarán en spec y Q-8, sin mantener transacciones de BD durante red o espera.
 
-Reintentos limitados solo para errores transitorios e idempotentes; validación, credenciales y conflicto no se reintentan ciegamente. El reenvío periódico del registro depende de la prueba H-1 de DD-001, no existe hoy. Si hay error permanente, conservar evidencia para intervención/reprocesado sin descartar el evento. No instalar Resilience4j ni un broker en este diseño: la necesidad de un patrón adicional se decide con el ADR común.
+Reintentos limitados solo para errores transitorios e idempotentes; validación, credenciales y conflicto no se reintentan ciegamente. El reenvío periódico del registro depende de la prueba H-1 de DD-001, no existe hoy. Si hay error permanente, conservar evidencia para intervención/reprocesado sin descartar el evento. Sin broker. Los reintentos, el *Circuit Breaker* hacia el Ayuntamiento y la AEMET, y el *Rate Limiter* hacia la AEMET usan Resilience4j, la librería común que adopta el DD-001 (7.4); los límites concretos se fijan aquí con la cuota real (Q-4).
 
 ### 7.5. Seguridad
 

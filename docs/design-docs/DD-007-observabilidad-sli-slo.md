@@ -4,7 +4,7 @@
 |---|---|
 | Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Nacho |
-| Fecha / última revisión | 2026-11-26 / 2026-12-01 |
+| Fecha / última revisión | 2026-11-26 / 2026-12-03 |
 | Iteración | Segunda iteración: poder medir los atributos de calidad de la aplicación y fijar los objetivos que se comprueban en la práctica de k6 |
 | Revisores | José y Juanjo; validado por el profesor en la sesión del 1 de diciembre (versión preliminar entregada en el Campus Virtual el 30 de noviembre) |
 | Enlaces | Issue #217 · PR #220 · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
@@ -70,6 +70,7 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 - N3. **No hay avisos a nadie** (correo, Slack o guardias). Las alertas se ven en Grafana y Prometheus; no hay nadie de guardia.
 - N4. **No hay SLA:** no hay clientes externos ni penalizaciones, como explica el temario.
 - N5. **No hay observabilidad de AWS** (CloudWatch). Se decide al desplegar.
+- N6. **No hay cachés** (Redis, Caffeine ni cachés HTTP) en esta iteración. Como dice el temario, una caché solo se añade si una medición lo justifica. Si los experimentos señalan una lectura cara y repetida (por ejemplo, los indicadores del panel o los catálogos), se propone con su ADR y se mide antes y después: aciertos, p95 y p99, carga de la base de datos y evicciones.
 
 **Dentro del alcance:** métricas, logs y alertas del monolito y de los dos servicios nuevos; el entorno de Prometheus y Grafana; los SLI y SLO; el kit común de k6; y el experimento 1.
 
@@ -142,12 +143,23 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 
 **Elección propuesta:** **B.** La máquina de medición se decide en la etapa 3. Si se puede, k6 corre en otra máquina distinta de la aplicación; si no, se limita la CPU de cada contenedor y se dice en el informe.
 
+### 6.5. Cómo se observa PostgreSQL por dentro
+
+El temario enlaza un [mapa de la observabilidad de PostgreSQL](https://github.com/meob/pg-observability-map) que relaciona cada parte interna de la base de datos con la vista que la mide.
+
+| Alternativa | Descripción | Ventajas | Inconvenientes / riesgos |
+|---|---|---|---|
+| A | Solo desde la aplicación (el pool de conexiones) y `pg_stat_statements` consultado al terminar cada repetición | Nada que añadir | No se ve en el tiempo qué pasa dentro de la base de datos durante la carga: esperas, bloqueos, aciertos de su caché o si las consultas usan los índices |
+| B | **`postgres_exporter`** (exportador oficial de la comunidad de Prometheus) leyendo las vistas `pg_stat_*`, con un panel de base de datos en Grafana | Las métricas de la base de datos en el mismo eje de tiempo que las de k6 y las de la aplicación. Muy útil para el experimento 4: recorridos secuenciales frente a recorridos por índice, antes y después de añadir índices | Un contenedor más en el perfil `observability` |
+
+**Elección propuesta:** **B.** Hay un exportador para cada base de datos que se quiera observar; en las mediciones, al menos la del monolito, que es la que se carga. Las vistas que se usan, y para qué, están en la tabla de SLI (7.2).
+
 ## 7. Diseño propuesto
 
 ### 7.1. Visión y diagramas C4
 
 - **Contexto (L1):** sin cambios.
-- **Contenedores (L2):** aparecen Prometheus, Grafana y k6, en sus perfiles de Docker Compose. No forman parte de la aplicación: son herramientas de operación. En `workspace.dsl` se dibujan con un tag `Operación`, en el hito H4.
+- **Contenedores (L2):** aparecen Prometheus, Grafana, `postgres_exporter` y k6, en sus perfiles de Docker Compose. No forman parte de la aplicación: son herramientas de operación. En `workspace.dsl` se dibujan con un tag `Operación`, en el hito H4.
 
 ```mermaid
 flowchart LR
@@ -159,6 +171,8 @@ flowchart LR
     P -->|lee| A
     P -->|lee| E
     G[Grafana<br/>perfil observability] -->|consulta| P
+    X[postgres_exporter<br/>perfil observability] -->|lee vistas pg_stat_*| DB[(PostgreSQL del monolito)]
+    P -->|lee| X
     M -.->|logs JSON en stdout| L[docker compose logs + jq]
     A -.-> L
     E -.-> L
@@ -202,6 +216,10 @@ En k6, `setup()` se ejecuta **una vez por prueba**, no por usuario virtual:
 | `sli_db_pool_pending` y `sli_db_pool_acquire_p95` | Peticiones esperando una conexión del pool y cuánto esperan (p95, con su histograma activado) | Micrometer (`hikaricp.connections.pending` y `hikaricp.connections.acquire`) |
 | Diagnóstico de consultas (no es un SLI) | Tiempo medio y total, y número de llamadas, de cada consulta en PostgreSQL. Sirve para encontrar las consultas caras (experimento 4), **no para un percentil**: `pg_stat_statements` solo da agregados | `pg_stat_statements`, consultado al terminar cada repetición (H-4) |
 | `sli_jvm` | CPU, memoria, GC e hilos ocupados de Tomcat | Micrometer (JVM y Tomcat) |
+| `sli_pg_*`: conexiones, esperas y bloqueos | Conexiones activas y en espera, y por qué esperan; bloqueos entre transacciones | `postgres_exporter` (`pg_stat_activity`, `pg_locks`) |
+| `sli_pg_cache_hit_ratio` | Porcentaje de lecturas que PostgreSQL resuelve desde su memoria (*buffer cache*) sin ir a disco | `postgres_exporter` (`pg_stat_database`) |
+| `sli_pg_seq_vs_idx_scans` | Recorridos secuenciales frente a recorridos por índice, por tabla. Es la medida clave del experimento 4 antes y después de los índices | `postgres_exporter` (`pg_stat_user_tables` y `pg_stat_user_indexes`) |
+| `sli_resilience_*` | Estado de cada *Circuit Breaker* (cerrado, abierto o semiabierto), reintentos, y rechazos del *Rate Limiter* y del *Bulkhead* (DD-001) | Métricas de Resilience4j por Micrometer |
 | `sli_outbox_pending` y `sli_outbox_oldest_age_seconds` | Por destino (cada listener del registro de eventos: auditoría, contexto, duplicados…): cuántas publicaciones hay incompletas y **cuánto lleva esperando la más antigua** | Métricas propias en `shared`, leídas de `event_publication` |
 | `sli_failed_events_total` | Eventos que otro servicio rechazó de forma definitiva, por destino (tabla de eventos fallidos del DD-001) | Métrica propia en `shared` |
 | `sli_outbox_auth_errors_total` | Rechazos por la clave de servicio (`401`/`403`), que el DD-001 trata como error de configuración | Métrica propia en `shared` |
@@ -254,6 +272,8 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 | Registro de eventos | `sli_outbox_oldest_age_seconds > 60` durante 5 min | `> 600` (10 min) |
 | Eventos fallidos (4xx, DD-001) | — | Cualquier aumento de `sli_failed_events_total` |
 | Clave de servicio mal configurada | — | Cualquier aumento de `sli_outbox_auth_errors_total` |
+| *Circuit Breaker* abierto | Abierto durante 1 min | Abierto durante 10 min |
+| Conexiones de PostgreSQL | Más del 80 % de `max_connections` durante 5 min | Más del 95 % durante 2 min |
 
 **Contrato del kit de k6 (Q2)**
 
@@ -308,6 +328,7 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 |---|---|---|
 | `prometheus` (versión fija) | `observability` | `127.0.0.1:9090` |
 | `grafana` (versión fija) | `observability` | `127.0.0.1:3000` |
+| `postgres-exporter` (versión fija, uno por base de datos observada) | `observability` | ninguno |
 | `k6` (`grafana/k6`, versión fija) | `loadtest` | ninguno |
 
 - **Configuración, en `observability/`:**
@@ -319,7 +340,8 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 - **Paneles previstos:**
   - uno por servicio: latencia p50/p95/p99 por ruta, peticiones/s, errores, pool de conexiones, JVM y Tomcat;
   - uno de experimento: las métricas de k6 sobre las del servidor;
-  - uno de resiliencia: `sli_monitoring_up`, el registro de eventos por destino (pendientes y antigüedad del más antiguo), los eventos fallidos y los errores de clave de servicio.
+  - uno de resiliencia: `sli_monitoring_up`, el registro de eventos por destino (pendientes y antigüedad del más antiguo), los eventos fallidos y los errores de clave de servicio, y los estados y rechazos de Resilience4j;
+  - uno de base de datos: conexiones, esperas, bloqueos, aciertos de caché y recorridos por índice frente a secuenciales.
 - **Servicios nuevos (DD-002 y DD-003):** traen lo mismo desde el primer día: Actuator, el puerto de gestión, los logs JSON y el registro de Prometheus. Es parte de la base común del DD-001.
 - **AWS (al final):** Prometheus y Grafana se pueden llevar tal cual en un contenedor, o sustituir por los servicios gestionados. Se decide al desplegar (N5).
 
@@ -331,6 +353,8 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 | Puerto de gestión solo en la red interna | Métricas no expuestas, sin Spring Security | Para verlas a mano hay que pasar por Prometheus o Grafana | En el mismo ADR |
 | Logs JSON con el formato de Spring Boot; `show-sql` solo en `dev` | Logs filtrables sin librerías | Menos legibles en crudo | En el mismo ADR |
 | Prometheus y Grafana en perfiles de Compose, con la configuración versionada | Entorno reproducible, sin estorbar al arranque normal | Dos contenedores más al medir | En el mismo ADR |
+| `postgres_exporter` y un panel de base de datos | Ver dentro de PostgreSQL durante la carga, sobre todo en el experimento 4 | Un contenedor más al medir | En el mismo ADR |
+| Sin cachés salvo que la medición lo justifique | Ninguna complejidad que no se haya demostrado útil | Si alguna lectura es cara, se nota en los experimentos antes de arreglarla | No; si se añade una caché, con su ADR |
 | k6 en contenedor con versión fija, con resumen JSON y *remote write* | Resultados comparables y evolución en el tiempo | k6 compite por CPU si va en la misma máquina | En el mismo ADR |
 | SLI y SLO por tipo de operación, propuestos hasta que la línea base los confirme | Criterio de aprobado para los experimentos | Puede que haya que corregirlos | No: se documentan aquí y en el informe |
 | Restaurar la base de datos y esperar al reposo antes de cada repetición; muestras en bruto y `meta.json` por repetición | Repeticiones comparables y análisis por ventanas aunque falle Prometheus | Cada repetición tarda algo más (H-5) | No: es parte del kit |
@@ -350,7 +374,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
    - las métricas de negocio, con Fernando (`incidents`) y José (`lifecycle`);
    - un test de integración que comprueba que `/actuator/prometheus` responde en el puerto de gestión y no en el de la API.
 3. **Logs y perfil de medición:** JSON fuera de `dev`, `show-sql` solo en `dev` y el perfil `perf`. Un test comprueba que una línea lleva `requestId` y no lleva el UUID de la incidencia.
-4. **Entorno:** Prometheus, Grafana, reglas y paneles en `observability/`, con los perfiles de Compose.
+4. **Entorno:** Prometheus, Grafana, `postgres_exporter`, reglas y paneles en `observability/`, con los perfiles de Compose.
 5. **Kit de k6** (fases, submétricas, muestras en bruto, `meta.json`, restauración y espera al reposo) y una prueba de humo de 10 s con 1 usuario virtual, que también se ejecuta en el CI contra el backend del job. Con esto se desbloquean los experimentos 2, 3 y 4 (D3 del reparto).
 6. **Experimento 1, la línea base:** 10 usuarios virtuales y 2 min por operación, tres repeticiones, tabla y revisión de los SLO.
 7. **Servicios nuevos:** lo mismo, cuando existan (etapa 4).
@@ -384,7 +408,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 | H-1 | Hipótesis | Los SLO propuestos son alcanzables con 10 usuarios virtuales en un portátil | Si no, el experimento 1 los corrige y se documenta por qué | Experimento 1 (Nacho) |
 | H-2 | Hipótesis | Los histogramas de Micrometer no cambian la latencia de forma apreciable | Si la cambian, se dejan solo percentiles en el cliente (k6) | RQ-06 (Nacho) |
 | H-3 | Hipótesis | La salida *remote write* de k6 y el receptor de Prometheus funcionan con las versiones que fijemos | Si no, se pierde la vista en directo en Grafana, pero no el análisis: las ventanas y los percentiles se calculan con las muestras en bruto de cada repetición (7.2) | Paso 4 (Nacho) |
-| H-4 | Hipótesis | `pg_stat_statements` se puede activar en la imagen `postgres:16` con una opción de arranque | Si no, el diagnóstico de consultas del experimento 4 se hace con `EXPLAIN ANALYZE` de las consultas principales. No afecta a ningún SLO | Paso 4 (Nacho) |
+| H-4 | Hipótesis | `pg_stat_statements` se puede activar en la imagen `postgres:16` con una opción de arranque | Si no, el diagnóstico de consultas del experimento 4 se hace con `EXPLAIN ANALYZE` de las consultas principales y con las vistas que ya lee `postgres_exporter`. No afecta a ningún SLO | Paso 4 (Nacho) |
 | H-5 | Hipótesis | Restaurar la base de datos de referencia antes de cada repetición tarda poco (por ejemplo, con una base de plantilla de PostgreSQL) | Si tarda mucho, las tres repeticiones alargan cada experimento | Paso 5 (Nacho y José) |
 | R-1 | Riesgo | Medir en portátiles, con k6 y la aplicación en la misma máquina | Resultados con ruido y poco comparables entre personas | Una sola máquina de referencia para el informe; CPU limitada por contenedor; tres repeticiones con rango |
 | R-2 | Riesgo | Los experimentos dependen de la carga por SQL y del kit | Retraso en cadena de la etapa 3 | El kit va primero, con la prueba de humo. Para ensayar, el generador de la demo |
@@ -412,6 +436,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 - **Validación del profesor (sesión del 1 de diciembre de 2026):**
   - **Q-4, experimento 4:** sobre todo volumen de datos, pero los dos enfoques le valen. La práctica es una guía de experimentos, no una lista cerrada. Se mantiene como volumen, con la carga por SQL de José.
   - El resto de preguntas abiertas las decide el equipo.
+- **Temario nuevo (3 de diciembre):** con el mapa de la observabilidad de PostgreSQL y los documentos de resiliencia y cachés, el DD-007 añade `postgres_exporter` y un panel de base de datos (6.5), las métricas de Resilience4j del DD-001, y deja las cachés condicionadas a la medición (N6).
 - **Decididas por el equipo después de la validación (1 de diciembre):**
   - **Q-1, logs:** JSON consultables con `jq`. Loki queda como mejora opcional si sobra tiempo al final, con su ADR (N2).
   - **Q-2, SLO:** se mantienen los propuestos como hipótesis, con el 99,5 % de disponibilidad. Los confirma o corrige la línea base del experimento 1 (7.2).
