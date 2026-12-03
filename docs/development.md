@@ -114,9 +114,25 @@ Uno por rol, y más personal para repartir el trabajo de la demo. Todos tienen l
 | `ciudadano@urbanpulse.dev` | `CITIZEN` | Crear incidencias, adjuntar fotos, comentar, consultar las suyas y reabrirlas |
 | `operador@urbanpulse.dev` | `OPERATOR` | Validar, rechazar, pedir información, asignar, priorizar y cerrar |
 | `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar y resolver las incidencias asignadas |
-| `admin@urbanpulse.dev` | `ADMIN` | Gestionar categorías y departamentos y consultar la auditoría |
+| `admin@urbanpulse.dev` | `ADMIN` | Gestionar categorías, departamentos y los departamentos de los técnicos, y consultar la auditoría |
 | De `operador2@` a `operador4@urbanpulse.dev` | `OPERATOR` | Lo mismo que `operador@` |
 | De `tecnico2@` a `tecnico9@urbanpulse.dev` | `TECHNICIAN` | Lo mismo que `tecnico@` |
+
+Cada técnico de ejemplo pertenece a uno o dos departamentos (spec `identity/011`), y cada departamento tiene al menos uno:
+
+| Técnico | Departamentos |
+|---|---|
+| `tecnico@` | Alumbrado público y Vía pública |
+| `tecnico2@` | Aguas y saneamiento |
+| `tecnico3@` | Alumbrado público |
+| `tecnico4@` | Limpieza y residuos |
+| `tecnico5@` | Movilidad |
+| `tecnico6@` | Parques y jardines |
+| `tecnico7@` | Vía pública |
+| `tecnico8@` | Limpieza y residuos, y Parques y jardines |
+| `tecnico9@` | Aguas y saneamiento, y Movilidad |
+
+El `ADMIN` los cambia con `PUT /api/v1/users/{id}/departments`, y cada técnico ve los suyos en `GET /api/v1/users/me`.
 
 Cualquiera puede crear una cuenta de ciudadano desde la aplicación o con `POST /api/v1/auth/register`. Las cuentas de personal, por ahora, son solo estas.
 

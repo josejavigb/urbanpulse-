@@ -40,7 +40,7 @@ class UserController {
 
     // Solo ADMIN (lo exige el servicio): los técnicos con sus departamentos, paginados por cursor (spec identity/011)
     @GetMapping
-    CursorPage<TechnicianResponse> find(@Valid @ModelAttribute @ParameterObject UserListQuery query) {
+    CursorPage<TechnicianResponse> findTechnicians(@Valid @ModelAttribute @ParameterObject UserListQuery query) {
         CursorPage<TechnicianQueryService.TechnicianView> page =
                 technicians.findTechnicians(query.pageSize(), query.pageToken());
         return new CursorPage<>(page.items().stream().map(TechnicianResponse::from).toList(), page.nextPageToken());
