@@ -46,7 +46,7 @@ Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departame
   - `AdminHomePage.test.tsx`: el acceso nuevo, y que un 401 al cargar "Técnicos" cierra la sesión;
   - `navigation.test.tsx`: `CITIZEN`, `OPERATOR` y `TECHNICIAN` vuelven a su inicio desde `/admin/technicians`.
 - Verificar: `npx vitest run src/app src/features/identity/admin`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Cierre y prueba manual (criterio 10)
 
