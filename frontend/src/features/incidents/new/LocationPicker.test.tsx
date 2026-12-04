@@ -73,7 +73,7 @@ describe('LocationPicker', () => {
     expect(latitude()).toHaveValue('36.720100')
     expect(longitude()).toHaveValue('-4.420300')
     expect(screen.getByText(/Origen:/)).toHaveTextContent('Origen: GPS (± 12 m).')
-    expect(leaflet.setView).toHaveBeenCalledWith([36.7201, -4.4203], 16)
+    expect(leaflet.setView).toHaveBeenCalledWith([36.7201, -4.4203], 16, { animate: false })
     expect(screen.getByTestId('marker')).toHaveAttribute('data-center', '36.7201,-4.4203')
     expect(last()).toMatchObject({ source: 'GPS', accuracyMeters: 12.4 })
   })
@@ -145,7 +145,7 @@ describe('LocationPicker', () => {
     expect(last()).toMatchObject({ latitude: '36,72', longitude: '-4,42', source: 'MANUAL' })
     expect(last().accuracyMeters).toBeUndefined()
     expect(screen.getByTestId('marker')).toHaveAttribute('data-center', '36.72,-4.42')
-    expect(leaflet.setView).toHaveBeenLastCalledWith([36.72, -4.42], 16)
+    expect(leaflet.setView).toHaveBeenLastCalledWith([36.72, -4.42], 16, { animate: false })
     expect(screen.getByText(/Origen:/)).toHaveTextContent('Origen: Coordenadas.')
   })
 
