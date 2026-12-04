@@ -10,6 +10,12 @@ import java.util.List;
 public interface DuplicateCandidateRepository extends JpaRepository<DuplicateCandidate, UUID> {
     List<DuplicateCandidate> findByOriginalIncidentId(Long originalIncidentId);
 
+    /** Incidencias que un operador confirmó como duplicado de otra; el mapa no las muestra (RF08). */
+    @Query("""
+            select distinct d.duplicateIncidentId from DuplicateCandidate d
+            where d.status = com.urbanpulse.backend.search.domain.CandidateStatus.CONFIRMED""")
+    List<Long> findConfirmedDuplicateIncidentIds();
+
     boolean existsByOriginalIncidentIdAndDuplicateIncidentId(
             Long originalIncidentId, Long duplicateIncidentId);
 

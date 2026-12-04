@@ -13,6 +13,8 @@ Preparación de #192. El primer paso resuelve dependencias. Los pasos de código
 - Verificar: Revisar #235, #225 y #181 en GitHub y contrastar las dependencias con ADR-0003. Registrar el acuerdo y presentar spec y plan para aprobación.
 - [ ] Hecho
 
+Mientras se acuerda el contrato, Fernando puede preparar en pruebas los casos CA1–CA5 con pertenencias y asignaciones sintéticas. Los dobles se limitan a las pruebas. Nacho aporta las pertenencias (#235, PR #280) y José confirma la fuente de la asignación (#225). La activación en servidor requiere una decisión de arquitectura compatible con ADR-0003 y la validación con ambas fuentes reales.
+
 ### 2. Proteger la consulta directa (30–60 min)
 
 - Ficheros: IncidentService.java y sus consumidores de detalle. Mantener los usos internos de findById que no representan una petición del usuario.
@@ -30,7 +32,7 @@ Preparación de #192. El primer paso resuelve dependencias. Los pasos de código
 ### 4. Verificar el contrato consumidor y la modularidad (30–60 min)
 
 - Ficheros: Fachada pública acordada en incidents y sus pruebas. Confirmar con Juanjo si la ampliación se integra en `IncidentService.findForMap(IncidentMapCriteria)` o en un contrato público equivalente.
-- Prueba y resultado esperado: CA5. P2 prueba la consulta de su fachada con `bbox`, filtros y ámbito aplicados antes de ordenar y limitar. Juanjo verifica la petición HTTP al mapa en la rama de #181. Casos separados:
+- Prueba y resultado esperado: CA5. P2 prueba la consulta de su fachada con `bbox`, filtros y ámbito aplicados antes de ordenar y limitar. Juanjo verifica la petición HTTP al mapa en el mapa integrado por #181. Casos separados:
   1. Más puntos ajenos que `limit` preceden en el orden al único punto visible que cumple el área y los filtros. Incluir un punto del mismo ámbito fuera del área y otro que no cumple los filtros. Devuelve solo la coincidencia con `truncated=false`.
   2. Más de `limit` puntos visibles cumplen los filtros. Devuelve los primeros `limit` y `truncated=true`.
   3. Todos los puntos que cumplen los filtros son ajenos. Devuelve una lista vacía y `truncated=false`.

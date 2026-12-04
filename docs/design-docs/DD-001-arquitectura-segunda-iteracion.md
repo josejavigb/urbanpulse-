@@ -2,11 +2,11 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de la validación del profesor |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Nacho (coordina). Cada dueño de servicio revisa y completa su parte: Juanjo (datos externos), José (auditoría), Fernando (UUID de la incidencia) |
-| Fecha / última revisión | 2026-11-18 / 2026-11-30 |
+| Fecha / última revisión | 2026-11-18 / 2026-12-01 |
 | Iteración | Segunda iteración: pasar del monolito modular de `v0.1.0` a un monolito con dos servicios propios, con trazabilidad y resiliencia |
-| Revisores | Todo el equipo; después, validación del profesor (versión preliminar en el Campus Virtual hasta el lunes 30 de noviembre; sesión de laboratorio del martes 1 de diciembre) |
+| Revisores | Todo el equipo; validado por el profesor en la sesión del 1 de diciembre (versión preliminar entregada en el Campus Virtual el 30 de noviembre) |
 | Enlaces | Issue #188 · PR #189 · [Reparto de los DD](README.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) · [Modelo C4](../architecture/workspace.dsl) |
 
 > Cómo leerlo: **[Hecho]** es algo comprobado en el código o en el enunciado; **[Propuesta]** es lo que proponemos y se puede discutir; las preguntas abiertas están en la sección 11. Los umbrales numéricos son propuestas hasta que se midan (DD-007).
@@ -17,7 +17,21 @@ El profesor pide dos servicios nuevos con base de datos propia (datos externos y
 
 Proponemos **mantener el monolito para el núcleo** (identidad, incidencias, ciclo de vida y búsqueda) y **sacar dos servicios**: datos externos (a partir de `urbancontext`) y auditoría (a partir de `identity`). Se comunican por **HTTP**. Lo que no puede perderse (los registros de auditoría y el contexto de cada incidencia) sale del monolito por el **registro de eventos que ya tenemos** (ADR-0004), que reintenta lo que falló: es el patrón *outbox* sin infraestructura nueva. El **UUID entra como columna nueva** de la incidencia, sin cambiar el id numérico ni las URL.
 
-La razón principal: **ninguna petición de un usuario depende de que otro servicio esté en pie**, y no añadimos broker ni pasarela. El riesgo principal es el plazo: tres proyectos que construir, probar y desplegar antes de mediados de diciembre.
+La razón principal: **ninguna petición de un usuario depende de que otro servicio esté en pie**, y no añadimos broker ni pasarela. El riesgo principal es el plazo: tres proyectos que construir, probar y desplegar antes de la entrega final, a principios de enero.
+
+### Mapa de los DD
+
+Este DD es la visión general de la segunda iteración: fija lo que comparten todos los servicios. Los demás concretan cada cambio importante sobre esa base, uno por DD, como pide el temario. Se pueden leer por separado, pero conviene empezar por este.
+
+| DD | Qué decide | Responsable |
+|---|---|---|
+| [DD-001](DD-001-arquitectura-segunda-iteracion.md) | Arquitectura común: monolito más dos servicios, HTTP con *outbox*, UUID de la incidencia, autenticación entre servicios, resiliencia, paginación y despliegue | Nacho |
+| [DD-002](DD-002-servicio-datos-externos.md) | Servicio de datos externos: datos abiertos de Málaga y meteorología de la AEMET, refresco periódico y contexto de cada incidencia | Juanjo |
+| [DD-003](DD-003-servicio-auditoria.md) | Servicio de auditoría: registro de todos los cambios de cada incidencia, panel de análisis y rol `AUDITOR` | José |
+| [DD-004](DD-004-incidencias-normalizadas.md) | Incidencias normalizadas: varios reportes de ciudadanos en una incidencia, con unión, separación y trazabilidad | Fernando |
+| [DD-005](DD-005-imagenes-en-servicio-externo.md) | Imágenes fuera del disco del servidor: almacén de objetos compatible con S3, subida mediada por el backend y recuperación ante fallos | Fernando |
+| [DD-006](DD-006-panel-operacion.md) | Panel de operación: mapa, indicadores y filtros compartidos para el personal | Javi |
+| [DD-007](DD-007-observabilidad-sli-slo.md) | Observabilidad, SLI y SLO: métricas, logs estructurados, Prometheus, Grafana y el kit común de k6 | Nacho |
 
 ### Glosario
 
@@ -65,7 +79,7 @@ Los requisitos nuevos del profesor no caben en esa forma:
 - Los servicios de datos externos y de auditoría deben tener **base de datos independiente**, y hoy comparten la del monolito.
 - La incidencia necesita un **UUID** para seguirla entre servicios; hoy solo tiene un id numérico local.
 - Al haber varios procesos, puede caerse uno de ellos (o la AEMET, o el Ayuntamiento) mientras los demás siguen. Hay que decidir **qué pasa entonces**: hoy no hay tiempos de espera comunes, ni reintentos, ni degradación definida entre servicios.
-- **Toda lectura masiva** debe estar paginada, y quedan cuatro listados sin paginar.
+- **Toda lectura masiva** debe estar paginada, y quedan cuatro listados sin paginar. Tres son catálogos cerrados, que se quedan así (Q-3, decidida en la sección 12); el cuarto se pagina.
 
 **Motivación**
 
@@ -103,9 +117,9 @@ Los DD-002 a DD-007 dan por supuesto cómo hablan los servicios, cómo se identi
 | RQ-02 | Calidad (disponibilidad) | El servicio de auditoría está caído mientras se crean y gestionan incidencias | Las peticiones del usuario siguen respondiendo 2xx. Al volver el servicio, llegan todos los registros, sin duplicados (mismo número de `eventId` distintos que acciones). Prueba con `docker compose stop` y un test de integración | Alta |
 | RQ-03 | Calidad (disponibilidad) | El servicio de datos externos, la AEMET o el Ayuntamiento no responden | La incidencia se crea igual. El contexto queda pendiente y se completa al volver. Si una fuente falla al refrescar, se sirven los últimos datos buenos marcados como degradados | Alta |
 | RQ-04 | Calidad (rendimiento) | Una dependencia lenta no debe bloquear al que la llama | Toda llamada HTTP entre servicios tiene un tiempo de espera por intento y un plazo total. Propuesta: 2 s de conexión y 5 s de lectura por intento, como mucho 3 intentos y 15 s en total, que se ajustarán con la medición (DD-007) | Media |
-| RQ-05 | Calidad (escalabilidad) | Toda lectura masiva paginada (enunciado) | Ningún listado devuelve una colección sin límite. Revisión del contrato OpenAPI de cada servicio | Alta |
+| RQ-05 | Calidad (escalabilidad) | Toda lectura masiva paginada (enunciado) | Ninguna lectura masiva devuelve una colección sin límite: o va paginada, o es un catálogo cerrado con su tamaño máximo documentado. Revisión del contrato OpenAPI de cada servicio | Alta |
 | RC-01 | Restricción | La solución más sencilla que cumpla los atributos de calidad medidos (enunciado y AGENTS.md) | Cada tecnología nueva tiene ADR. Este DD no añade broker ni pasarela | Alta |
-| RC-02 | Restricción | Cinco personas y entrega final a mediados de diciembre | Plan de la sección 9 dentro del reparto | Alta |
+| RC-02 | Restricción | Cinco personas y entrega final a principios de enero (confirmado por el profesor), sin entregas intermedias | Plan de la sección 9 dentro del reparto | Alta |
 | RC-03 | Restricción | AWS al final, con un nivel gratuito limitado | Pocas piezas que desplegar. Pendiente de confirmar las condiciones de la cuenta (sección 11) | Media |
 | RC-04 | Restricción | Sin Spring Security (ADR-0007 rechazado) | La verificación del JWT en los servicios no usa Spring Security | Alta |
 
@@ -181,7 +195,6 @@ flowchart LR
     U[Usuarios<br/>ciudadano, operador, técnico,<br/>administrador, auditor] --> W[Aplicación web<br/>React, servida por nginx]
     W -->|/api| M[Monolito<br/>identity, incidents, lifecycle,<br/>search, urbancontext]
     W -->|/audit/api| A[Servicio de auditoría]
-    W -.->|/external-data/api<br/>si el DD-002 lo necesita| E[Servicio de datos externos]
     M -->|HTTP desde el registro<br/>de eventos: outbox| A
     M -->|HTTP desde el registro<br/>de eventos: contexto| E
     M --- MDB[(BD monolito)]
@@ -260,13 +273,13 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 | Auditoría | `POST /internal/v1/audit-events` (idempotente por `eventId`) | Monolito, desde el registro de eventos | DD-003 |
 | Auditoría | `GET /audit/api/v1/audit-events?incidentUuid=…` y las del panel (paginadas). Dentro del servicio son `/api/v1/...`; el prefijo `/audit` lo pone el *proxy* (6.4) | Frontend, roles `AUDITOR` y `ADMIN` | DD-003 |
 | Datos externos | Contexto de un punto en un instante: ubicación, UUID de la incidencia e instante, y devuelve barrio, distrito, activos cercanos y tiempo | Monolito, desde el registro de eventos | DD-002 |
-| Datos externos | Consultas de catálogo, si el panel las necesita (paginadas) | Frontend | DD-002 y DD-006 |
+| Datos externos | `GET /internal/v1/districts` (paginada), para la copia local de distritos | Monolito, en segundo plano | DD-002 (Q-2) |
 
 **Regla de paginación (RQ-05)**
 
 - Todo listado nuevo, en cualquier servicio, va paginado por cursor.
 - En el monolito se pagina `GET /search/duplicates/{incidentId}`.
-- Para los catálogos cerrados (`categories`, `departments`, `districts`), la propuesta es paginarlos también. Así se cumple el requisito sin excepciones, y el frontend pide la primera página con `pageSize=100`. Si el profesor acepta una excepción para catálogos acotados, nos ahorramos ese cambio (Q-3).
+- Los catálogos cerrados (`categories`, `departments`, `districts`) **no se paginan**: no son lecturas masivas, porque los crea el administrador o vienen de una fuente fija y tienen pocas decenas de elementos. Su tamaño máximo se documenta en el contrato OpenAPI. Si alguno creciera, se pagina (Q-3, decidida por el equipo).
 
 ### 7.3. Modelo y gestión de datos
 
@@ -274,10 +287,9 @@ Hoy `AuditableAction` ya lleva casi todo esto. La propuesta es un sobre común p
 
 Cada servicio es un proceso aparte, en su propio contenedor, y solo se comunica con el monolito por HTTP (6.1). Lo que se decide aquí es solo dónde guarda cada uno sus datos.
 
-- Cada servicio tiene su propia base de datos lógica, su usuario y su contraseña, y su propio Flyway. Ningún servicio tiene credenciales de la base de otro.
-- En local, **un solo contenedor PostgreSQL con tres bases de datos** (`urbanpulse`, `audit`, `external_data`), creadas por un script de inicio.
-- En AWS, lo mismo en una sola instancia de base de datos, para no multiplicar el coste.
-- Si el profesor entiende "independiente" como un servidor de base de datos por servicio, en Compose basta con tres contenedores; el código no cambia, solo la URL (pregunta Q-9 del DD-002).
+- Cada servicio tiene su propia base de datos, en su propio contenedor, con su usuario y su contraseña, y su propio Flyway. Ningún servicio tiene credenciales de la base de otro.
+- **Cada base de datos en su propio contenedor PostgreSQL** (`postgres`, `audit-db` y `external-data-db`), como pidió el profesor en la validación. Cada servicio solo conoce la URL de la suya.
+- En AWS, una instancia (o un contenedor) de base de datos por servicio. El coste se revisa con las condiciones de la cuenta (Q-5).
 
 **Titularidad de los datos**
 
@@ -375,7 +387,9 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 
 | Contenedor | Perfil | Qué ve |
 |---|---|---|
-| `postgres` (3 bases de datos) | siempre | — |
+| `postgres` (base de datos del monolito) | siempre | — |
+| `audit-db` (base de datos de la auditoría) | `app` | — |
+| `external-data-db` (base de datos de los datos externos) | `app` | — |
 | `mailpit` | siempre | — |
 | `backend` (monolito) | `app` | Su base de datos, SMTP, y las rutas internas de los dos servicios |
 | `audit-service` | `app` | Su base de datos |
@@ -386,7 +400,7 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 **AWS (al final, N2):**
 
 - Cada contenedor pasa tal cual.
-- Las tres bases de datos, en una instancia gestionada.
+- Cada base de datos, en su propia instancia gestionada o contenedor.
 - Las rutas, en el mismo nginx o en las reglas del balanceador.
 - El coste y el servicio concreto (ECS, una sola máquina con Compose…) se deciden cuando toque, con su ADR.
 
@@ -401,20 +415,20 @@ Guardar la foto del contexto en el monolito es lo que permite que el detalle de 
 | Sobre común de eventos con `eventId`, `type`, `version` e `incidentUuid` | Un solo formato que entienden todos | Hay que versionarlo | Va en el ADR de comunicación |
 | UUID como columna nueva; el `Long` sigue en las URL | Cambio pequeño y reversible | Dos identificadores que convivir | Sí: identificador de la incidencia |
 | JWT firmado con RS256; los servicios solo tienen la clave pública | Un servicio no puede fabricar tokens | Generar y guardar un par de claves | Sí: modifica el ADR-0001 |
-| Una base de datos lógica por servicio, en un mismo servidor PostgreSQL | Independencia de datos sin multiplicar el coste | Comparten la máquina: si cae el servidor, caen todas | Va en el ADR de servicios |
+| Una base de datos por servicio, cada una en su propio contenedor PostgreSQL (validado por el profesor) | Independencia de datos real: si cae una base de datos, las demás siguen | Tres contenedores de base de datos en local y más coste en AWS | Va en el ADR de servicios |
 | Foto del contexto guardada en el monolito | El detalle y los filtros no dependen del servicio | El dato se duplica (a propósito) | Sí: revisa el ADR-0015 |
 | Tiempos de espera, reintentos limitados y reenvío periódico | Resiliencia sin librerías nuevas | Configuración que mantener | Sí: resiliencia |
-| Todos los listados paginados, también los catálogos | Cumple el requisito sin excepciones | Cambio de contrato en tres rutas y en el frontend | No (convención de ADR-0008) |
+| Todas las lecturas masivas paginadas; los catálogos cerrados, sin paginar y con tamaño máximo documentado | Cumple el requisito sin cambiar contratos que funcionan | Hay que vigilar que los catálogos sigan siendo pequeños | No (convención de ADR-0008) |
 | nginx en el contenedor del frontend, en lugar de `vite preview` | Un solo origen y un servidor apto para producción | Una configuración de nginx que mantener | Va en el ADR de servicios |
 | Cabecera `Idempotency-Key` común para las operaciones del usuario que se pueden repetir | Una sola forma de reintentar sin duplicar, en todos los DD | El servidor guarda la clave y la respuesta durante un tiempo | No: se añade al ADR-0008 |
 
-Los ADR derivados se escriben en el hito H4, después de la validación, y cada uno enlazará a este DD. Ninguno está aceptado todavía.
+Los ADR derivados se escriben ahora, después de la validación del 1 de diciembre, y cada uno enlazará a este DD. Ninguno está aceptado todavía.
 
 ## 9. Plan de implementación y migración
 
 El orden respeta las etapas del [reparto](../reparto.md): primero se termina la primera versión (etapa 2) y después se construye esto (etapa 4). Cada paso es una spec con su plan y su PR, como hasta ahora.
 
-1. **Base común (Nacho).** Los ADR de la sección 8. El JWT con RS256 y el rol `AUDITOR` en `identity`. El reenvío periódico del registro de eventos y la tabla de eventos fallidos. Docker Compose con tres bases de datos y nginx en el frontend.
+1. **Base común (Nacho).** Los ADR de la sección 8. El JWT con RS256 y el rol `AUDITOR` en `identity`. El reenvío periódico del registro de eventos y la tabla de eventos fallidos. Docker Compose con una base de datos por servicio y nginx en el frontend.
 2. **UUID de la incidencia (Fernando).** Migración, campo `uuid` en la API y en los eventos que salen. **Va primero entre los servicios**, porque los dos lo usan.
 3. **Servicio de auditoría (José), en paralelo con el anterior:**
    1. El servicio recibe los eventos (`POST /internal/v1/audit-events`) y el monolito se los envía, **sin dejar todavía de guardarlos en local**. Se comparan los dos durante unos días de pruebas.
@@ -432,7 +446,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 
 - Las URL y los ids actuales no cambian.
 - Los tokens emitidos antes del cambio a RS256 dejan de valer: como mucho, una hora de sesión.
-- Los catálogos (`categories`, `departments`, `districts`) pasan a paginarse, si se confirma Q-3, y el frontend se ajusta en la misma PR.
+- Los catálogos (`categories`, `departments`, `districts`) no cambian: siguen sin paginar (Q-3).
 
 **Reversión:** con `mode=local` en cada propiedad de la transición, mientras exista la tabla local.
 
@@ -449,7 +463,7 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 | RQ-02 | Receptor que responde `400` | Test de integración | El evento queda en la tabla de fallidos y la publicación se completa; en el log solo `eventId`, `type` y código | Test |
 | RQ-02 | Receptor que responde `400` y falla el guardado en la tabla de fallidos | Test de integración | La publicación sigue incompleta y el evento no se pierde | Test |
 | RQ-02 | Receptor que responde `401` (clave de servicio errónea) | Test de integración | La publicación sigue incompleta y salta la alerta; nada va a la tabla de fallidos | Test |
-| RQ-05 | Revisión de cada contrato OpenAPI | CI | Ningún listado sin `pageToken` | Prueba de contrato |
+| RQ-05 | Revisión de cada contrato OpenAPI | CI | Ninguna lectura masiva sin `pageToken`; los catálogos cerrados, con su tamaño máximo documentado | Prueba de contrato |
 | Rendimiento | k6 sobre la creación de incidencias, con y sin los servicios en pie | Máquina de medición (DD-007) | Mismo p95 con el servicio caído (umbral en el DD-007) | Informe de k6 |
 
 **Qué solo se puede validar en la nube:** la latencia de red real entre servicios y el comportamiento del balanceador. En local medimos la lógica y la resiliencia. Las cifras de latencia de AWS serán otras y se medirán al desplegar.
@@ -460,13 +474,10 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 |---|---|---|---|---|
 | H-1 | Hipótesis | Si el listener que envía por HTTP lanza una excepción, Spring Modulith deja la publicación incompleta y se puede reenviar con un reenvío periódico | Si no, el *outbox* hay que hacerlo a mano | Prueba de concepto en el paso 1 (Nacho) |
 | H-2 | Hipótesis | La foto del contexto guardada en el monolito basta para el detalle, la bandeja y el panel | Si no, el panel llamaría al servicio en la petición | Revisarlo con el DD-002 y el DD-006 (Juanjo, Javi) |
-| R-1 | Riesgo | Plazo: tres proyectos, cinco personas y la primera versión aún sin terminar | Llegar a diciembre sin un servicio terminado | Orden de la sección 9 y transición con `mode=local`, para entregar aunque un servicio no esté completo |
+| R-1 | Riesgo | Plazo: tres proyectos, cinco personas y la primera versión aún sin terminar | Llegar a la entrega final (principios de enero) sin un servicio terminado | Orden de la sección 9 y transición con `mode=local`, para entregar aunque un servicio no esté completo |
 | R-2 | Riesgo | Duplicados por la entrega al menos una vez | Registros de auditoría repetidos | Idempotencia por `eventId` en todos los receptores, con test |
 | R-3 | Riesgo | Se copian piezas comunes en tres proyectos | Que diverjan (por ejemplo, el formato de errores) | Prueba de contrato en cada servicio y revisión cruzada |
 | R-4 | Riesgo | Más tiempo de CI con tres proyectos | PR más lentas | Ejecutar cada proyecto solo si cambian sus ficheros |
-| Q-1 | Pregunta (profesor) | ¿La comunicación por HTTP, con el *outbox* para lo que no puede perderse, es lo que espera? ¿O prefiere ver un broker? | Si quiere un broker, cambia 6.1 y la topología | Sesión con el profesor (Nacho) |
-| Q-3 | Pregunta (profesor) | ¿Hay que paginar también los catálogos pequeños y cerrados (categorías, departamentos, distritos)? | Tres cambios de contrato más | Sesión con el profesor (Nacho) |
-| Q-4 | Pregunta (profesor) | ¿Basta con el UUID en los contratos entre servicios y en la respuesta, o lo quiere también en las URL? | Si lo quiere en las URL, pasamos a 6.2 C | Sesión con el profesor (Fernando) |
 | Q-5 | Pregunta (equipo) | ¿Qué condiciones tiene la cuenta de AWS que vamos a usar (créditos, instancias gratuitas)? | Cambia cuántas instancias de base de datos podemos tener | Antes del despliegue (Nacho) |
 
 ## 12. Revisión y resultado
@@ -486,7 +497,17 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
   - **UUID en los logs:** no se escribe. Correlación por `requestId` y `eventId` (7.5).
   - **Retención en el monolito:** los eventos entregados se borran del registro y los fallidos, al reenviarse o a los 30 días (7.4).
   - **Rutas del servicio de datos externos:** el DD-002 no añade rutas públicas, así que nginx solo reparte `/api` y `/audit/api` (7.6).
-- **Resolución:** pendiente.
+- **Validación del profesor (sesión del 1 de diciembre de 2026):**
+  - **Q-1, comunicación:** HTTP con *outbox* le vale. Se mantiene 6.1 C; no hace falta broker.
+  - **Base de datos independiente** (Q-9 del DD-002, antes Q-2 de este DD): **un contenedor para cada base de datos**, no una base lógica en un servidor compartido. Cambian 7.3, 7.6 y la sección 8.
+  - **Entrega final:** a principios de enero, sin entregas intermedias.
+  - Además, comentó que bastaba con un DD general. Se mantienen los siete, uno por decisión importante.
+  - El resto de preguntas abiertas las decide el equipo.
+- **Decididas por el equipo después de la validación (1 de diciembre):**
+  - **Q-3, paginación de catálogos:** los catálogos cerrados (categorías, departamentos y distritos) no se paginan; se documenta su tamaño máximo. El requisito se refiere a las lecturas masivas (7.2).
+  - **Q-4, UUID en las URL:** no. El UUID va en los contratos entre servicios y en las respuestas, y las URL siguen con el id numérico (6.2 A).
+  - Sigue abierta la Q-5 (condiciones de la cuenta de AWS), que se resuelve antes del despliegue.
+- **Resolución:** revisado por el equipo y validado en la sesión del 1 de diciembre, con los cambios anteriores.
 - **Decisiones registradas:** ninguna todavía. ADR previstos en la sección 8.
 - **Diferencias observadas tras implementar:** —
 
@@ -499,4 +520,4 @@ El orden respeta las etapas del [reparto](../reparto.md): primero se termina la 
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben después de la validación).
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben ahora, tras la validación del 1 de diciembre).

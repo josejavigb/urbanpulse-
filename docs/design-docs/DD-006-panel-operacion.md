@@ -2,9 +2,9 @@
 
 | Metadato | Valor |
 |---|---|
-| Estado | En revisión; pendiente de la validación del profesor |
+| Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Javi |
-| Fecha / última revisión | 2026-11-26 / 2026-11-30 |
+| Fecha / última revisión | 2026-11-26 / 2026-12-01 |
 | Iteración | Segunda iteración: F1 (panel de operación), con los pendientes V1-01, V1-02, V1-03 y V1-07 |
 | Revisores | Juanjo (endpoint del mapa) y Fernando (datos de la incidencia y DD-004) |
 | Enlaces | Issue #216 · [Reparto de los DD](README.md) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · [DD-004](DD-004-incidencias-normalizadas.md) · [DD-007](DD-007-observabilidad-sli-slo.md) · [Endpoint del mapa, PR #181](https://github.com/josejavigb/urbanpulse-/pull/181) · Maqueta e integración #204 y #201 · ADR [0003](../architecture/adrs/0003-monolito-modular-por-dominio.md), [0004](../architecture/adrs/0004-eventos-de-dominio-en-proceso.md), [0008](../architecture/adrs/0008-convenciones-api-rest-y-contrato-openapi.md), [0012](../architecture/adrs/0012-frontend-web-react-typescript-con-leaflet.md), [0014](../architecture/adrs/0014-permitir-que-search-consulte-las-asignaciones-de-lifecycle.md), [0015](../architecture/adrs/0015-permitir-que-search-consulte-el-contexto-urbano.md) |
@@ -133,7 +133,7 @@ Hay tres decisiones: cómo se calculan los indicadores, cómo se pinta el mapa y
 | A | **Componentes propios:** tarjetas con cifras, barras horizontales en CSS y una línea en SVG para la evolución semanal | Sin dependencias; con los estilos y la accesibilidad de la guía visual | Hay que escribirlos y probarlos. Solo para gráficas sencillas |
 | B | **Una librería de gráficas** (Recharts, Chart.js…) | Muchas gráficas hechas, con interacción | Dependencia nueva (necesita ADR); más peso en el móvil; hay que adaptarla a la guía visual |
 
-**Elección propuesta:** **A.** Los indicadores son pocos y sencillos: cifras, barras por categoría o distrito y una serie semanal. Si el profesor pide gráficas más ricas, se reconsidera B con su ADR.
+**Elección propuesta:** **A.** Los indicadores son pocos y sencillos: cifras, barras por categoría o distrito y una serie semanal. Si hacen falta gráficas más ricas, se reconsidera B con su ADR.
 
 ## 7. Diseño propuesto
 
@@ -201,7 +201,7 @@ Respuesta:
 }
 ```
 
-- **Sin paginar, pero acotado:** cada grupo tiene como mucho tantos elementos como estados, categorías, prioridades o distritos hay (catálogos cerrados, decenas), y la serie como mucho 53 puntos. Si el profesor no acepta esta excepción a RQ-05, se aplica lo que decida para los catálogos (Q-3 del DD-001).
+- **Sin paginar, pero acotado:** cada grupo tiene como mucho tantos elementos como estados, categorías, prioridades o distritos hay (catálogos cerrados, decenas), y la serie como mucho 53 puntos. Es la regla de la Q-3 del DD-001 (decidida por el equipo): los grupos acotados y los catálogos cerrados no se paginan, y su tamaño máximo se documenta en el contrato.
 - **`dataAsOf`:** el instante del último evento aplicado en la tabla de resumen. La pantalla muestra "Datos actualizados hace …".
 - **`reports` frente a `incidents`:** hasta el DD-004 valen lo mismo. Con el DD-004, `incidents` cuenta las incidencias operativas y `reports` los reportes de los ciudadanos (Q-2).
 - **`inResolution`:** `ASSIGNED` e `IN_PROGRESS`. **`open`:** `REPORTED`, `VALIDATED` y `REOPENED`.
@@ -287,7 +287,7 @@ Son eventos internos del monolito (ADR-0004), no los que salen hacia otros servi
 | Tabla de resumen de `search` alimentada por eventos | Indicadores rápidos sin romper las fronteras | Datos duplicados con unos segundos de retraso; ampliar cuatro eventos | Sí: patrón de modelo de lectura en `search`, los eventos nuevos y la ampliación de lo que `search` puede usar de `lifecycle` y del contexto (revisa ADR-0003, ADR-0004, ADR-0014 y ADR-0015) |
 | Mapa con los puntos acotados de la PR #181, en lienzo | Sin trabajo extra en el backend ni dependencias | Puntos solapados; aviso de truncado | No: ya lo cubre ADR-0016 |
 | Gráficas con componentes propios | Sin dependencias | Solo gráficas sencillas | No |
-| Indicadores sin cursor, con grupos acotados | Una sola petición | Excepción a la paginación, justificada por el tamaño fijo | Depende de la Q-3 del DD-001 |
+| Indicadores sin cursor, con grupos acotados | Una sola petición | Excepción a la paginación, justificada por el tamaño fijo | Coherente con la Q-3 del DD-001 (decidida): catálogos cerrados y grupos acotados no se paginan |
 | Filtros en la URL, compartidos por panel, mapa y bandeja | Se conservan al volver y al recargar | Mantener un esquema de filtros común en el frontend | No |
 
 ## 9. Plan de implementación y migración
@@ -296,14 +296,14 @@ Ordenado por las etapas de `docs/reparto.md`:
 
 1. **Etapa 2 (v0.2.0):** pantalla `/map` con el endpoint de la PR #181 (V1-01) y filtros de la bandeja en la URL (V1-07). Cada una con su spec de `frontend`, MSW y sus tests. No necesita nada de este DD salvo el contrato ya acordado.
 2. **Etapa 3:** experimento 3 (pico de altas con lecturas del mapa) sobre la etiqueta congelada.
-3. **Etapa 4, cuando el DD esté aceptado:**
+3. **Etapa 4, cuando el DD tenga sus ADR:**
    1. ampliar los eventos con sus dueños (Fernando, José y Juanjo), cada uno en su PR;
    2. tabla `incident_facts`, proyector y relleno inicial (spec `search/0xx`);
    3. endpoint de indicadores y su contrato;
    4. pantalla `/panel` con las tarjetas, las barras y la serie;
    5. adaptación al DD-004 (`reports` frente a `incidents`) cuando esté implementado.
 
-**Dependencias:** PR #181 fusionada; #225 (relación entre técnicos y departamentos, y evento de asignación) para el alcance del técnico; DD-001 aceptado (UUID, reenvío periódico, foto del contexto); DD-004 aceptado para el paso 3.5. **Impacto en versiones anteriores:** ninguno. La bandeja y el mapa no cambian de contrato y los eventos solo ganan campos.
+**Dependencias:** PR #181 fusionada; #225 (relación entre técnicos y departamentos, y evento de asignación) para el alcance del técnico; ADR del DD-001 (UUID, reenvío periódico, foto del contexto); DD-004 aceptado para el paso 3.5. **Impacto en versiones anteriores:** ninguno. La bandeja y el mapa no cambian de contrato y los eventos solo ganan campos.
 
 ## 10. Estrategia de verificación y evaluación
 
@@ -323,23 +323,23 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 
 | ID | Tipo | Descripción | Impacto | Acción y responsable |
 |---|---|---|---|---|
-| H-1 | Hipótesis | Un retraso de segundos en los indicadores es aceptable para el personal | Si no, haría falta consulta directa (6.1 A) con sus límites | Preguntarlo al profesor (Javi) |
+| H-1 | Hipótesis | Un retraso de segundos en los indicadores es aceptable para el personal | Si no, haría falta consulta directa (6.1 A) con sus límites | Decidido por el equipo: es aceptable (Q-1, sección 12) |
 | H-2 | Hipótesis | 500 puntos en lienzo se pintan con fluidez en un móvil medio | Si no, bajar el límite por defecto o agrupar (6.2 C) | Prueba manual en móvil y experimento 3 (Javi) |
 | R-1 | Riesgo | Ampliar eventos de tres módulos depende de tres personas con mucha carga | Retrasa los indicadores | Cambios pequeños y en PR separadas; se pide pronto (Javi) |
 | R-2 | Riesgo | La carga por SQL del experimento 4 no rellena `incident_facts` | Indicadores vacíos o falsos al medir | Acordado con José: al terminar la carga se lanza el relleno de `search` (Javi y José) |
 | R-3 | Riesgo | El DD-004 cambia lo que es "una incidencia" después de implementar el panel | Recuentos que cambian de significado | Contrato con `reports` e `incidents` desde el principio (Javi y Fernando) |
-| Q-1 | Pregunta (profesor) | ¿Le valen indicadores con unos segundos de retraso y la fecha de los datos a la vista? | Elección de 6.1 | Sesión con el profesor (Javi) |
 | Q-2 | Pregunta (equipo) | Con el DD-004, ¿los indicadores cuentan incidencias operativas, reportes o los dos? ¿Cómo se cuentan las separaciones? | Contrato de `totals` | Con Fernando (Q-3 del DD-004) |
-| Q-3 | Pregunta (equipo) | ¿El técnico ve los indicadores de todo o solo de su departamento? | Filtro implícito por rol | **Resuelta (2026-11-30):** solo los de su departamento (7.5), en línea con la #225 y el mínimo de permisos de la PR #181 |
 | R-4 | Riesgo | `incidentIdsAssignedTo` devuelve todos los ID de un departamento (deuda D-L8) | Con muchos casos asignados, la consulta del técnico se encarece | Medirlo en el experimento 4; si hace falta, paginarlo con José en `lifecycle` (Javi y José) |
 | Q-4 | Pregunta (equipo) | ¿Se añade `districtId` al mapa cuando exista la tabla de resumen? | Cambio compatible del contrato de la PR #181 | Con Juanjo |
 
 ## 12. Revisión y resultado
 
-- **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Nacho (2026-11-27): ampliación de ADR-0014 y ADR-0015 (RC-02 y 8), sin UUID en `incident_facts`, nombres de los filtros en la URL, clave tras el DD-004 y `limit=500`. Pendientes Juanjo y Fernando.
+- **Comentarios de revisión:** José (2026-11-27): fecha por dato en `incident_facts` (7.3 y 7.4), método de `lifecycle` para el relleno, relleno tras la carga por SQL (R-2) y propuesta para la Q-3. Nacho (2026-11-27): ampliación de ADR-0014 y ADR-0015 (RC-02 y 8), sin UUID en `incident_facts`, nombres de los filtros en la URL, clave tras el DD-004 y `limit=500`. Fernando aprobó la PR #221.
 - **Decisión del equipo (2026-11-30):** Q-3 resuelta. El técnico solo ve los indicadores de su departamento (7.5, RQ-07).
 - **Revisión del 2026-11-30:** José aprobó tras ajustar el índice y el evento de asignación. Juanjo pidió separar el permiso de la frescura de la tabla, el contrato de `departmentId` y la prueba de RQ-07 (7.2, 7.5 y 10). Nacho, los mismos puntos más el número de eventos (8), la fecha y el estado.
-- **Resolución:** pendiente de la validación del profesor.
+- **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
+- **Q-1, decidida por el equipo:** valen los indicadores con unos segundos de retraso, con la fecha de los datos (`dataAsOf`) a la vista. Se mantiene la elección C de 6.1.
+- **Resolución:** revisión del equipo terminada y validado en la sesión del 1 de diciembre.
 - **Decisiones registradas:** ninguna todavía. ADR previstos: modelo de lectura de `search` con los eventos nuevos; aceptar ADR-0016 (PR #181).
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 
@@ -352,4 +352,4 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 - [x] Fallos, seguridad, operación y costes considerados en proporción al cambio.
 - [x] Criterios de aceptación verificables y plan de pruebas reproducible.
 - [x] Riesgos y cuestiones abiertas explícitos.
-- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben después de la validación).
+- [x] Revisión técnica realizada; ADR enlazados cuando corresponde (los de la sección 8 se escriben ahora, tras la validación del 1 de diciembre).

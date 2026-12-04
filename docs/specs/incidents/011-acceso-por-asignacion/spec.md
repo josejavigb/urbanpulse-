@@ -57,6 +57,12 @@ P1 es propietario de las pertenencias y P3 de las asignaciones. P2 conserva repo
 
 Juanjo revisó en `f0b86ea` los requisitos que RF08 exige a la consulta y los seis escenarios de prueba del mapa. La matriz de permisos y la fachada concreta siguen pendientes del acuerdo entre P1, P2 y P3. [Revisión de RF08](https://github.com/josejavigb/urbanpulse-/pull/265#pullrequestreview-6112210930).
 
+## Integración que se puede preparar ya
+
+La PR [#280](https://github.com/josejavigb/urbanpulse-/pull/280) implementa la consulta de pertenencias de #235. Hasta que se integre, las pruebas de P2 pueden cubrir pertenencia múltiple, vacía y revocada con datos sintéticos. Para la asignación vigente de #225, P2 puede preparar casos de prueba de reasignación y pérdida de acceso sin importar código de P3. La fuente de producción sigue pendiente de acuerdo con José. Una llamada directa de P2 a P3 contradice la dirección permitida por ADR-0003 y AGENTS.md. Si se propone esa dependencia, hay que resolver el ciclo y aprobar un ADR antes de integrarla. Para una proyección por eventos, el acuerdo debe garantizar que una revocación confirmada ya surte efecto en la siguiente lectura.
+
+El mapa de #181 ya está en `develop`. P4 podrá probarlo contra la decisión real de #192 cuando estén integradas ambas fuentes. D-22 permanece abierta hasta validar los permisos con datos reales.
+
 ## Supuestos
 
 - [CONFIRMADO] La revisión de #181 requiere aplicar el ámbito antes de `limit + 1`. Un filtro del navegador no protege la petición directa.
