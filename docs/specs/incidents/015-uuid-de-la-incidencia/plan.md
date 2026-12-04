@@ -84,16 +84,16 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 - Ficheros: `frontend/src/features/incidents/list/IncidentCard.test.tsx` (fixture `incident()`, línea 10) y `frontend/src/features/incidents/list/MyIncidentsPage.test.tsx` (función `incident`, línea 14): añadir `uuid` con un UUID de prueba. `frontend/src/api/generated/api.d.ts` se regenera con `npm run generate:api` y no se sube. `detail/testFixtures.ts` no está tipado y no cambia. No se toca ningún componente.
 - Test que lo demuestra (criterio 9): `npm run build` ejecuta `tsc` tras regenerar los tipos y falla si algún fixture tipado como `IncidentSummary` no lleva `uuid` (es obligatorio porque `IncidentSummary` e `Incident` son `Required<...>` del esquema). Los tests de `IncidentCard` y `MyIncidentsPage` siguen en verde: sin cambio de comportamiento. Requiere el paso 3 hecho (`openapi.json` regenerado).
 - Verificar: `cd frontend; npm ci; npm run lint; npm run build; npm test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. ADR-0018
 
-- Ficheros: `docs/architecture/adrs/0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md` (el último existente es el 0017), con la plantilla de `docs/architecture/adrs/template.md` y la skill `adr`, y su línea en `docs/architecture/adrs/README.md`. Añadir el ADR a la lista de vigentes de `AGENTS.md` (sección "Decisiones").
-- Contenido: contexto (DD-001 §6.2 y DD-004 §8), decisión (columna `uuid` única e inmutable, el `Long` sigue como clave y en las URL; `IncidentCreated` lleva `incidentUuid`; fachada `uuidOf`/`idOf`), alternativas (DD-001: B, C) y consecuencias. Estado `accepted`. Revisión de @IgnacioUMA.
+- Ficheros: `docs/architecture/adrs/0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md` (el último existente es el 0017), con la plantilla de `docs/architecture/adrs/template.md` y la skill `adr`, y su línea en `docs/architecture/adrs/README.md`. Se añade a la lista de vigentes de `AGENTS.md` solo al aceptarse (dos aprobaciones en la PR).
+- Contenido: contexto (DD-001 §6.2 y DD-004 §8), decisión (columna `uuid` única e inmutable, el `Long` sigue como clave y en las URL; `IncidentCreated` lleva `incidentUuid`; fachada `uuidOf`/`idOf`), alternativas (DD-001: B, C) y consecuencias. Estado `proposed` hasta su aprobación. Revisión de @IgnacioUMA.
 - `docs/architecture/workspace.dsl`: **no necesita cambio**. No hay contenedores ni relaciones nuevas; el módulo `incidents` y sus relaciones con `search` y `urbancontext` (líneas 43, 99 y 102) siguen igual.
 - Test que lo demuestra: criterio 8 (docs); no hay test automático. `ModularityTests` no cambia y se ejecuta en la verificación final.
 - Verificar: `.\mvnw.cmd -Dtest=ModularityTests test` y revisión de enlaces del índice.
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Cierre
 

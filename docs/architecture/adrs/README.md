@@ -25,6 +25,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0015](0015-permitir-que-search-consulte-el-contexto-urbano.md) | `search` lista distritos y filtra lotes acotados mediante `UrbanContextService` (RF07) | accepted (2026-11-02) | P4, P5 |
 | [0016](0016-permitir-respuesta-acotada-sin-cursor-para-el-mapa.md) | RF08 devuelve puntos limitados y truncado explícito, como excepción exclusiva al cursor de ADR-0008 | accepted (2026-12-02) | search, incidents, frontend |
 | [0017](0017-incorporar-observaciones-aemet-al-contexto.md) | Observaciones AEMET con procedencia temporal y foto reproducible, derivado de DD-002 | proposed | urbancontext |
+| [0018](0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md) | Columna `uuid` estable e inmutable en `incidents`, junto al `Long` (que sigue como clave y en las URL); `IncidentCreated` lleva `incidentUuid`; fachada `uuidOf`/`idOf`. Deriva de DD-001 §6.2 y DD-004 §8 | proposed | incidents (P2) |
 
 0016 pertenece a la [PR #181](https://github.com/josejavigb/urbanpulse-/pull/181), todavía sin integrar; su aceptación documental no fusiona esa PR. 0017 sigue como propuesta independiente.
 
