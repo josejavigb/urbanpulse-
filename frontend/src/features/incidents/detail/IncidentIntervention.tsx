@@ -13,7 +13,10 @@ import { useTechnicianAssignment } from './useTechnicianAssignment'
 export function IncidentIntervention({ incident, userId, ready, revision, onChanged }: {
   incident: Incident; userId: number; ready: boolean; revision: number; onChanged: () => void
 }) {
-  const [resolvedHere, setResolvedHere] = useState(false)
+  const [resolution, setResolution] = useState<{ before: string; confirmed?: string }>()
+  // Mantener la confirmación durante el refresco pendiente, no para versiones posteriores del trabajo.
+  const resolvedHere = resolution !== undefined && (incident.updatedAt === resolution.before
+    || (incident.status === 'RESOLVED' && incident.updatedAt === resolution.confirmed))
   const [resolutionOpen, setResolutionOpen] = useState(false)
   const [note, setNote] = useState('')
   const [blocked, setBlocked] = useState(false)
@@ -29,9 +32,9 @@ export function IncidentIntervention({ incident, userId, ready, revision, onChan
   async function resolve(reason: string) {
     if (!allowed || draft.hasDraft || draft.busy) return
     try {
-      await runAction(incident.id, 'resolve', reason)
+      const result = await runAction(incident.id, 'resolve', reason)
       if (!mounted.current) return
-      setResolvedHere(true); setResolutionOpen(false); onChanged()
+      setResolution({ before: incident.updatedAt, confirmed: result.updatedAt }); setResolutionOpen(false); onChanged()
     } catch (failure) {
       if (mounted.current && failure instanceof ApiError && [401, 403, 404, 409].includes(failure.status)) onChanged()
       throw failure

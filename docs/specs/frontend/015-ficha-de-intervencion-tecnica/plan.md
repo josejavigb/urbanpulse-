@@ -44,7 +44,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Tras éxito, conservar la confirmación, mostrar el estado recibido y pedir refresco; ante 403/409/422 conservar nota y mostrar el error correspondiente, sin transición optimista. El técnico ajeno no obtiene un control nuevo de resolución.
 - Tests Testing Library/MSW: etiquetas, validación, éxito parcial, solo operación pendiente, bloqueo de resolución con borrador, descarte explícito, cancelar conservando nota/archivo, payload de resolución, errores y confirmación tras éxito. CA2–CA7 y CA9.
 - Verificar desde `frontend/`: `npm test -- src/features/incidents/detail/IncidentIntervention.test.tsx`.
-- [x] Hecho: 11 casos de editor y resolución; incluye la regresión de resolución concurrente: tras 409 y refresco a `RESOLVED`, la nota sigue visible, sin permitir envíos ni mostrar éxito propio.
+- [x] Hecho: 12 casos de editor y resolución; incluye resolución concurrente y nuevo trabajo en curso sin observar los estados intermedios. Tras 409 y refresco a `RESOLVED`, la nota sigue visible, sin permitir envíos ni mostrar éxito propio.
 
 ### 4. Integración en el detalle sin perder borradores
 
@@ -69,7 +69,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Verificación final
 
-- [x] `./mvnw -B verify`: 1583 tests, cero fallos/errores/omitidos; lint/build correctos y suite frontend: 558 tests en 55 archivos. Base final `develop a46d601`; tipos regenerados por los scripts npm existentes. Avisos previos: dos de lint en identity y tamaño del bundle.
+- [x] `./mvnw -B verify`: 1583 tests, cero fallos/errores/omitidos; lint/build correctos y suite frontend: 560 tests en 55 archivos (revisión del 4 de diciembre). Base final `develop a46d601`; tipos regenerados por los scripts npm existentes. Avisos previos: dos de lint en identity y tamaño del bundle.
 - [x] Matriz criterio → evidencia:
 
 | Criterio | Tests previstos |
@@ -80,7 +80,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 | CA4 | Hook y página: fallo parcial, archivo conservado y comentario enviado una sola vez |
 | CA5 | Hook/editor: resultado desconocido, aviso y ausencia de reintento automático |
 | CA6 | Editor/página: bloqueo, descarte, cancelación y borrador aislado por identidad |
-| CA7 | Editor/página y regresiones de acciones: payload, 403/409/422, estado/confirmación tras éxito |
+| CA7 | Editor/página y regresiones de acciones: payload, 403/409/422, estado/confirmación tras éxito, reapertura y nuevo inicio sin salir del detalle |
 | CA8 | Hook/página: refresco, permisos perdidos, respuesta tardía y sesión cambiada entre POST |
 | CA9 | Tests accesibles y comprobación visual real a 320/390/768/1366 px, ambos temas y teclado |
 
@@ -104,6 +104,16 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Los pasos se marcan completados únicamente con sus comprobaciones; las verificaciones globales se registran con la base concreta usada.
 
 ## Evidencia durante la implementación
+
+### Revisión de Fernando · 2026-12-04
+
+- [Observación de #279](https://github.com/josejavigb/urbanpulse-/pull/279#pullrequestreview-6192767669): la bandera permanente de éxito impedía volver a intervenir tras resolver → reabrir → reasignar → empezar.
+- Primero se reprodujo el fallo en `IncidentInterventionPage.test.tsx`: al volver a `IN_PROGRESS` seguía visible la confirmación y faltaba el editor. La corrección guarda el `updatedAt` previo y el confirmado por `:resolve`; conserva el éxito mientras llega el refresco y en esa versión resuelta, pero deja de bloquear versiones posteriores.
+- Se conserva el montaje y el estado del borrador; no se añade una key por revisión, no se cambian contratos ni módulos ajenos. El recorrido de página comprueba un nuevo guardado y su borrador tras refrescar. Una segunda regresión de componente cubre saltar directamente al nuevo `IN_PROGRESS`, sin observar reapertura/asignación, y que otro refresco no reactive el aviso antiguo.
+- Las pruebas de esta revisión son MSW/Testing Library, no una nueva ejecución concurrente con servicios reales. Los resultados del 3 de diciembre de abajo se conservan como evidencia histórica.
+- Verificación backend repetida el 4 de diciembre sobre `develop a46d601`: `./mvnw -B verify`, **1583 tests, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**.
+- La primera suite frontend en paralelo con Maven terminó con 559 tests aprobados y un fallo de espera de `InboxPage.test.tsx:67` (bandeja, archivo ajeno sin modificar). La repetición sin concurrencia pasó ese test. Al ampliar el nuevo test para pulsar «Empezar», se corrigieron sus rutas MSW con expresiones exactas: `:start` y `:resolve` no deben interpretarse como parámetros intercambiables.
+- Verificación definitiva sin Maven en paralelo: **560 tests en 55 archivos, todos en verde**, lint y build correctos. No se modificaron aserciones, timeouts ni código de la bandeja. Los dos tests nuevos comprueban la observación de Fernando; no hay desviación funcional respecto al plan.
 
 - Asignación y borrador: 28 casos en verde. Editor/resolución: 10 casos. Integración nueva: seis casos; detalle completo: 133 tests.
 - Suite frontend completa: `Test Files 54 passed (54)`, `Tests 549 passed (549)`. Lint/build correctos, con dos avisos previos de lint en identity y el aviso previo de tamaño del bundle.

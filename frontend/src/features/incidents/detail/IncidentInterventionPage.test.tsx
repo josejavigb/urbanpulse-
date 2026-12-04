@@ -22,6 +22,57 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 describe('Intervención integrada en el detalle', () => {
+  it('regression: resolver, reabrir, reasignar y empezar permite otra intervención sin salir del detalle', async () => {
+    let current = { ...incident, status: 'IN_PROGRESS', updatedAt: '2026-12-04T10:00:00Z' }
+    let assignmentId = 8
+    const assignments = vi.fn(() => HttpResponse.json({ items: [{ id: assignmentId, technicianId: 3, departmentId: 7, endedAt: null }] }))
+    const comment = vi.fn(() => HttpResponse.json({ id: 99 }, { status: 201 }))
+    const resolve = vi.fn(() => {
+      current = { ...current, status: 'RESOLVED', updatedAt: '2026-12-04T10:01:00Z' }
+      return HttpResponse.json(current)
+    })
+    const start = vi.fn(() => {
+      current = { ...current, status: 'IN_PROGRESS', updatedAt: '2026-12-04T10:04:00Z' }
+      return HttpResponse.json(current)
+    })
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json(current)),
+      http.get('*/api/v1/incidents/42/assignments', assignments),
+      http.post('*/api/v1/incidents/42/comments', comment),
+      http.post(/\/api\/v1\/incidents\/42:resolve$/, resolve),
+      http.post(/\/api\/v1\/incidents\/42:start$/, start))
+    renderApp('/incidents/42', 'TECHNICIAN')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
+    await userEvent.type(screen.getByLabelText('Nota de resolución'), 'Reparación realizada')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar resolución' }))
+    await screen.findByText('Incidencia resuelta.')
+    await screen.findByText('Resuelta', { selector: '.up-badge' })
+    for (const [status, updatedAt] of [
+      ['REOPENED', '2026-12-04T10:02:00Z'],
+      ['ASSIGNED', '2026-12-04T10:03:00Z'],
+    ]) {
+      current = { ...current, status, updatedAt }
+      if (status === 'ASSIGNED') assignmentId = 9
+      await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
+      await waitFor(() => expect(screen.queryByText('Actualizando incidencia…')).not.toBeInTheDocument())
+    }
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }))
+    expect(start).not.toHaveBeenCalled()
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    expect(start).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Incidencia resuelta.')).not.toBeInTheDocument()
+    expect(assignments.mock.calls.length).toBeGreaterThan(1)
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Nueva visita tras reapertura')
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeEnabled())
+    expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Nueva visita tras reapertura')
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar intervención' }))
+    await screen.findByText('Intervención guardada. El trabajo sigue en curso.')
+    expect(comment).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeEnabled())
+    expect(resolve).toHaveBeenCalledTimes(1)
+  })
   it('sustituye los formularios y resolución genéricos conservando las listas y ubicación', async () => {
     renderApp('/incidents/42', 'TECHNICIAN')
     await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())

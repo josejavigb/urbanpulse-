@@ -148,4 +148,28 @@ describe('Ficha de intervención', () => {
     expect(screen.getByText('Nota conservada: Nota conservada tras conflicto')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeDisabled()
   })
+  it('regression: detecta un nuevo trabajo en curso aunque no observe los estados intermedios', async () => {
+    const confirmedAt = '2026-12-04T10:01:00Z'
+    const assignments = vi.fn(() => HttpResponse.json({ items: [{ technicianId: 3, endedAt: null }] }))
+    server.use(http.get('*/api/v1/incidents/42/assignments', assignments),
+      http.post('*/api/v1/incidents/42:resolve', () => HttpResponse.json({ ...detail, status: 'RESOLVED', updatedAt: confirmedAt })))
+    const view = mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
+    await userEvent.type(screen.getByLabelText('Nota de resolución'), 'Primera reparación')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar resolución' }))
+    await screen.findByText('Incidencia resuelta.')
+    const resolved = { ...detail, status: 'RESOLVED', updatedAt: confirmedAt } as Incident
+    view.rerender(<IncidentIntervention incident={resolved} userId={3} ready revision={1} onChanged={view.onChanged} />)
+    expect(screen.getByText('Incidencia resuelta.')).toBeInTheDocument()
+    view.rerender(<IncidentIntervention incident={{ ...detail, updatedAt: '2026-12-04T10:04:00Z' }} userId={3} ready revision={2} onChanged={view.onChanged} />)
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    expect(screen.queryByText('Incidencia resuelta.')).not.toBeInTheDocument()
+    expect(assignments).toHaveBeenCalledTimes(2)
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Nueva visita')
+    view.rerender(<IncidentIntervention incident={{ ...detail, updatedAt: '2026-12-04T10:04:00Z' }} userId={3} ready={false} revision={3} onChanged={view.onChanged} />)
+    expect(screen.queryByText('Incidencia resuelta.')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Nueva visita')
+    expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeDisabled()
+  })
 })

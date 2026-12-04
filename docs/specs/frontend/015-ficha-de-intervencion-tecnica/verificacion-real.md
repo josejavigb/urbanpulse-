@@ -29,6 +29,8 @@ Los fallos parciales, respuestas perdidas, cambio de sesión entre POST, validac
 
 Una regresión adicional reproduce un 409 al resolver y el refresco posterior a `RESOLVED` por otra operación: la nota continúa visible, incluso al volver al editor, con nuevos envíos bloqueados y sin confirmación falsa de éxito. Se verificó primero el fallo y después el arreglo con MSW; no se presenta como prueba concurrente contra el backend real.
 
+La revisión del 4 de diciembre añade dos regresiones MSW: resolver → reabrir → reasignar → empezar desde la misma página, y volver directamente a un nuevo `IN_PROGRESS` sin observar los estados intermedios. El `updatedAt` confirmado delimita la vigencia del aviso de éxito; se comprueban la consulta de asignación, el editor habilitado y la conservación del nuevo borrador al refrescar. Estas pruebas amplían la cobertura automatizada, no la matriz real descrita arriba.
+
 ## Repetición manual
 
 1. Preparar PostgreSQL 16 vacío y almacenamiento temporal; arrancar con perfil `dev` según [development.md](../../../development.md), usando conexión/puertos aislados.
