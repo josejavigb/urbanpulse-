@@ -80,7 +80,7 @@ public class IncidentService {
         Incident savedIncident = incidentRepository.save(incident);
         eventPublisher.publishEvent(new IncidentCreated(
                 savedIncident.getId(), savedIncident.getLatitude(), savedIncident.getLongitude(),
-                savedIncident.getCreatedAt()));
+                savedIncident.getCreatedAt(), savedIncident.getUuid()));
 
         return toResponse(savedIncident);
     }

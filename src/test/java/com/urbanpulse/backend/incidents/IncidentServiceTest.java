@@ -379,6 +379,7 @@ class IncidentServiceTest {
         verifyNoMoreInteractions(eventPublisher);
         assertThat(eventCaptor.getValue()).isInstanceOf(IncidentCreated.class);
         IncidentCreated event = (IncidentCreated) eventCaptor.getValue();
+        assertThat(event.incidentUuid()).isNotNull().isEqualTo(saved.getUuid());
         assertThat(event.latitude()).isEqualTo(saved.getLatitude());
         assertThat(event.longitude()).isEqualTo(saved.getLongitude());
         assertThat(event.createdAt()).isEqualTo(saved.getCreatedAt());

@@ -67,7 +67,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
     4. Espera a que todas las filas vuelvan a tener `completion_date` y comprueba que no hay una fila incompleta ni un fallo de listener en P4 (`duplicate_candidates` sin error) ni en P5 (`urban_contexts` con la fila de la incidencia).
   - Si el paso 3 sale rojo porque la deserialización no admite el campo ausente, se **para** y se propone un cambio del plan (p. ej. `@JsonIgnoreProperties`/valor por defecto en el record o un constructor de compatibilidad); no se improvisa.
 - Verificar: `.\mvnw.cmd -Dtest='IncidentCreatedEventIntegrationTest,IncidentCreatedLegacyEventIntegrationTest,IncidentServiceTest' test` (junto con el paso 5).
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Cambios en otros bloques: construcciones de `IncidentCreated` en tests de P4 y P5
 
@@ -77,7 +77,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 - Cambio: añadir un quinto argumento `UUID` a cada construcción. No cambia ninguna lógica de producción de esos módulos ni se tocan sus aserciones. Es **el mismo commit que el paso 4** para que compile.
 - Test que lo demuestra (criterios 7 y 8): los propios tests de esos ficheros siguen en verde, y `IncidentCreatedDuplicateListenerTest.on_incidentCreated_delegatesToDetectionService` demuestra que el listener de P4 tolera el evento.
 - Verificar: `.\mvnw.cmd -Dtest='DuplicateDetectionServiceTest,IncidentCreatedDuplicateListenerTest,ContextResolverTest,UrbanContext*Test,UrbanContextOperatorConcurrencyTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Frontend: tipos y fixtures
 

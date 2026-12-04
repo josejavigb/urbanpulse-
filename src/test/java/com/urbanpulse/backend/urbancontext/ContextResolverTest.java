@@ -11,7 +11,7 @@ import static org.assertj.core.api.Assertions.*;
 class ContextResolverTest {
     private static final Instant NOW = Instant.parse("2026-10-27T10:00:00Z");
     private final ContextResolver resolver = new ContextResolver(new GeoJsonCatalogParser());
-    private final IncidentCreated event = new IncidentCreated(1L, 36.72, -4.42, NOW.minusSeconds(10));
+    private final IncidentCreated event = new IncidentCreated(1L, 36.72, -4.42, NOW.minusSeconds(10), UUID.randomUUID());
 
     @Test
     void resolve_missingSources_returnsUnavailableWithTraceability() {
