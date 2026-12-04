@@ -21,8 +21,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Los técnicos con sus departamentos, para el ADMIN (spec identity/011, criterio 13), y los departamentos de un
- * usuario para su perfil (criterio 14).
+ * Los técnicos con sus departamentos, para el ADMIN (spec identity/011, criterios 13 y 17), y los departamentos de
+ * un usuario para su perfil (criterio 14).
  */
 @Service
 public class TechnicianQueryService {
@@ -69,6 +69,20 @@ public class TechnicianQueryService {
         return new CursorPage<>(page.items().stream()
                 .map(user -> new TechnicianView(user, departments.getOrDefault(user.getId(), List.of())))
                 .toList(), page.nextPageToken());
+    }
+
+    /**
+     * Los departamentos activos de un técnico en este momento, ordenados por nombre: la pantalla del ADMIN parte de
+     * ellos al abrir el formulario, no de la fila que cargó antes (criterio 17).
+     */
+    @Transactional(readOnly = true)
+    public List<UserDepartmentName> technicianDepartments(Long userId) {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        User user = userRepository.findById(userId).orElseThrow(UserNotFoundException::new);
+        if (user.getRole() != Role.TECHNICIAN) {
+            throw new UserNotTechnicianException();
+        }
+        return memberships.findActiveDepartmentNames(List.of(userId), Role.TECHNICIAN);
     }
 
     /** Los departamentos activos del usuario, ordenados por nombre. Vacío si no es técnico, sin consultar. */

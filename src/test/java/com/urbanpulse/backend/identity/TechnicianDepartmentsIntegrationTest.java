@@ -127,6 +127,25 @@ class TechnicianDepartmentsIntegrationTest {
     }
 
     @Test
+    void technicianDepartments_asAdmin_returnsTheCurrentActiveOnes() throws Exception {
+        // given: criterio 17. Otro ADMIN le acaba de poner dos departamentos
+        User admin = user(Role.ADMIN);
+        User technician = user(Role.TECHNICIAN);
+        mvc.perform(as(user(Role.ADMIN), put("/api/v1/users/{id}/departments", technician.getId()))
+                        .content("{\"departmentIds\": [" + department("Vía pública") + ", "
+                                + department("Aguas y saneamiento") + "]}"))
+                .andExpect(status().isOk());
+
+        // when / then
+        mvc.perform(as(admin, get("/api/v1/users/{id}/departments", technician.getId())))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(technician.getId()))
+                .andExpect(jsonPath("$.departments[*].name", contains("Aguas y saneamiento", "Vía pública")));
+        mvc.perform(as(user(Role.OPERATOR), get("/api/v1/users/{id}/departments", technician.getId())))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void me_asTechnician_returnsTheDepartmentsOrderedByName() throws Exception {
         // given: criterio 14
         User admin = user(Role.ADMIN);

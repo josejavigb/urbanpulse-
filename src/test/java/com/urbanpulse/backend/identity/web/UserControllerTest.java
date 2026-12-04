@@ -176,6 +176,35 @@ class UserControllerTest {
     }
 
     @Test
+    void technicianDepartments_returns200WithTheCurrentOnes() throws Exception {
+        // given: criterio 17
+        when(technicians.technicianDepartments(5L)).thenReturn(List.of(
+                new UserDepartmentName(5L, 2L, "Alumbrado público"), new UserDepartmentName(5L, 4L, "Movilidad")));
+
+        // when / then
+        mvc.perform(get("/api/v1/users/5/departments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(5))
+                .andExpect(jsonPath("$.departments[0].id").value(2))
+                .andExpect(jsonPath("$.departments[1].name").value("Movilidad"));
+    }
+
+    @Test
+    void technicianDepartments_mapsTheDomainErrors() throws Exception {
+        // given: criterio 17, con los errores de los criterios 9, 11 y 12
+        when(technicians.technicianDepartments(5L)).thenThrow(new UserNotTechnicianException(),
+                new UserNotFoundException(), new UnauthenticatedException(), new ForbiddenException());
+
+        // when / then
+        for (Object[] expected : new Object[][] {{422, "USER_NOT_TECHNICIAN"}, {404, "USER_NOT_FOUND"},
+                {401, "UNAUTHENTICATED"}, {403, "FORBIDDEN"}}) {
+            mvc.perform(get("/api/v1/users/5/departments"))
+                    .andExpect(status().is((Integer) expected[0]))
+                    .andExpect(jsonPath("$.code").value(expected[1]));
+        }
+    }
+
+    @Test
     void findTechnicians_returnsAPageWithTheirDepartments() throws Exception {
         // given: criterio 13
         User technician = user(5L, Role.TECHNICIAN);

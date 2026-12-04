@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.identity.admin;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
@@ -18,11 +20,13 @@ import com.urbanpulse.backend.identity.domain.UserRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** El listado de técnicos y los departamentos del perfil (spec identity/011, criterios 13 y 14). */
+/** El listado de técnicos, los departamentos de uno y los del perfil (spec identity/011, criterios 13, 14 y 17). */
 class TechnicianQueryServiceTest {
 
     private final UserRepository users = mock(UserRepository.class);
@@ -68,6 +72,40 @@ class TechnicianQueryServiceTest {
         // when / then: criterio 14
         assertThat(service.departmentsOf(user(3L, Role.OPERATOR))).isEmpty();
         verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void technicianDepartments_returnsTheActiveOnesOfThatTechnician() {
+        // given: criterio 17
+        when(users.findById(5L)).thenReturn(Optional.of(user(5L, Role.TECHNICIAN)));
+        List<UserDepartmentName> current = List.of(new UserDepartmentName(5L, 4L, "Movilidad"));
+        when(memberships.findActiveDepartmentNames(List.of(5L), Role.TECHNICIAN)).thenReturn(current);
+
+        // when / then
+        assertThat(service.technicianDepartments(5L)).isEqualTo(current);
+        verify(currentUser).requireAnyRole(Role.ADMIN);
+    }
+
+    @Test
+    void technicianDepartments_ofAnUnknownUserOrNotATechnician_throws() {
+        // given: criterio 17, con los errores de los criterios 9 y 11
+        when(users.findById(99L)).thenReturn(Optional.empty());
+        when(users.findById(3L)).thenReturn(Optional.of(user(3L, Role.OPERATOR)));
+
+        // when / then
+        assertThatThrownBy(() -> service.technicianDepartments(99L)).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.technicianDepartments(3L)).isInstanceOf(UserNotTechnicianException.class);
+        verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void technicianDepartments_withoutTheAdminRole_isForbiddenBeforeReadingAnything() {
+        // given: criterio 17, con el 403 del criterio 12
+        Mockito.doThrow(new ForbiddenException()).when(currentUser).requireAnyRole(Role.ADMIN);
+
+        // when / then
+        assertThatThrownBy(() -> service.technicianDepartments(5L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(users, memberships);
     }
 
     private static User user(long id, Role role) {

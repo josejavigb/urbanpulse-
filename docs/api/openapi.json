@@ -4480,6 +4480,35 @@
       }
     },
     "/api/v1/users/{id}/departments": {
+      "get": {
+        "operationId": "technicianDepartments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDepartmentsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      },
       "put": {
         "operationId": "setDepartments",
         "parameters": [

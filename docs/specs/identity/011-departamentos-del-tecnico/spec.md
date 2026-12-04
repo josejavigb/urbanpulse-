@@ -56,6 +56,7 @@ Cada criterio se convertirá en al menos un test.
 10. Dado un departamento inexistente o inactivo en la lista, cuando el `ADMIN` la envía, entonces responde 422 `INVALID_DEPARTMENT` (el mismo código que al crear una categoría, spec `identity/006`) y no cambia nada. Un id repetido cuenta una sola vez.
 11. Dado un usuario que no existe, cuando el `ADMIN` envía la petición, entonces responde 404 `USER_NOT_FOUND`.
 12. Dado que no hay token, cuando se llama al endpoint de gestión, entonces responde 401; con un token que no es de `ADMIN`, 403 `FORBIDDEN`.
+17. Dado un `ADMIN` y un técnico, cuando pide `GET /api/v1/users/{id}/departments`, entonces recibe sus departamentos activos en ese momento, con la misma forma que la respuesta del `PUT` y ordenados por nombre. La pantalla los pide al abrir el formulario, para no partir de una fila antigua (revisión de la PR #280). Los errores son los del criterio 9 (422 `USER_NOT_TECHNICIAN`), el 11 (404 `USER_NOT_FOUND`) y el 12 (401 y 403 `FORBIDDEN`).
 
 13. Dado un `ADMIN`, cuando pide `GET /api/v1/users?role=TECHNICIAN`, entonces recibe los técnicos (id, nombre, correo y departamentos activos), los más recientes primero, paginados por cursor (`pageSize` de 1 a 100, por defecto 20, y `pageToken`, ADR-0008). Con otro valor de `role`, o sin él, responde 422 `VALIDATION_ERROR`: por ahora solo se listan técnicos, y la #210 ampliará la lista al resto del personal. Sin token, 401; con un token que no es de `ADMIN`, 403 `FORBIDDEN`.
 
@@ -75,6 +76,7 @@ Cada criterio se convertirá en al menos un test.
 
 | Método | Ruta | Rol | Petición | Respuesta | Errores |
 |---|---|---|---|---|---|
+| GET | `/api/v1/users/{id}/departments` | ADMIN | — | 200 `UserDepartmentsResponse` | 401, 403 `FORBIDDEN`, 404 `USER_NOT_FOUND`, 422 `USER_NOT_TECHNICIAN` |
 | PUT | `/api/v1/users/{id}/departments` | ADMIN | `UserDepartmentsRequest` | 200 `UserDepartmentsResponse` | 401, 403 `FORBIDDEN`, 404 `USER_NOT_FOUND`, 422 `USER_NOT_TECHNICIAN`, 422 `INVALID_DEPARTMENT`, 422 `VALIDATION_ERROR` |
 | GET | `/api/v1/users?role=TECHNICIAN&pageSize&pageToken` | ADMIN | — | 200 `CursorPage<TechnicianResponse>` | 401, 403 `FORBIDDEN`, 400 `INVALID_PAGE_TOKEN`, 422 `VALIDATION_ERROR` |
 | GET | `/api/v1/users/me` | cualquier usuario con token | — | 200 `UserResponse` (gana `departments`) | 401 |
@@ -147,6 +149,7 @@ Datos de ejemplo del perfil `dev`: se añaden en `db/seed/afterMigrate.sql` (spe
 - `[CONFIRMADO]` Un técnico puede pertenecer a varios departamentos, o a ninguno (criterios del issue #235).
 - `[INFERIDO]` Los departamentos no van en el token JWT. Se leen en cada petición, para que un cambio del `ADMIN` se note al momento, también en sesiones abiertas (lo que pide la spec `incidents/011`). Cuesta una consulta pequeña por petición que los necesite, sobre una clave primaria.
 - `[INFERIDO]` Solo los `TECHNICIAN` tienen departamentos. Operadores y administradores ven todo (DD-006), así que no los necesitan.
+- `[CONFIRMADO]` Si dos `ADMIN` guardan a la vez los departamentos del mismo técnico, gana el último: el bloqueo del técnico evita que se mezclen las dos listas, pero no hay control de versión. Queda como deuda D-I4 (decisión del 2026-12-04, revisión de la PR #280).
 - `[INFERIDO]` Los endpoints van bajo `/users`. La #210 (alta de personal) ampliará el listado a operadores y administradores y reutilizará la gestión de departamentos.
 - `[INFERIDO]` El listado de técnicos usa el cursor común `shared.PageCursor` (fecha de alta e id), como los demás listados.
 - `[INFERIDO]` El límite de 20 departamentos por petición es holgado (hay 6) y evita peticiones sin límite.

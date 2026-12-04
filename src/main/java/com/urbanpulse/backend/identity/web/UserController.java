@@ -46,6 +46,13 @@ class UserController {
         return new CursorPage<>(page.items().stream().map(TechnicianResponse::from).toList(), page.nextPageToken());
     }
 
+    // Solo ADMIN: los departamentos activos del técnico en este momento (spec identity/011, criterio 17)
+    @GetMapping("/{id}/departments")
+    UserDepartmentsResponse technicianDepartments(@PathVariable Long id) {
+        return new UserDepartmentsResponse(id, technicians.technicianDepartments(id).stream()
+                .map(DepartmentSummary::from).toList());
+    }
+
     // Solo ADMIN: la lista sustituye a los departamentos que tenía el técnico (spec identity/011)
     @PutMapping("/{id}/departments")
     UserDepartmentsResponse setDepartments(@PathVariable Long id, @Valid @RequestBody UserDepartmentsRequest request) {
