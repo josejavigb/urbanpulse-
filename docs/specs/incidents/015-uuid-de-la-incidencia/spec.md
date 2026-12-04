@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: incidents
 rf: [RF03, RF18]
 autor: Fernando Pinilla Molina
@@ -28,6 +28,8 @@ Esta spec:
   - `incidentUuid` en `IncidentCreated`;
   - métodos de la fachada para traducir entre los dos identificadores;
   - la compatibilidad con la carga SQL y con los eventos ya guardados;
+  - el ADR-0018 (en esta misma PR);
+  - la actualización de los tipos y fixtures del frontend, sin cambio de comportamiento;
   - el CHANGELOG y la deuda.
 - **Fuera de alcance:**
   - rutas con UUID (`/incidents/{uuid}`): el DD-001 las descarta en esta iteración (alternativa C);
@@ -44,7 +46,7 @@ Solo se añaden campos; nada se retira ni cambia de tipo.
 |---|---|
 | `POST /api/v1/incidents` (201) | `IncidentResponse` gana `uuid` (string, formato `uuid`) |
 | `GET /api/v1/incidents/{id}` | Igual |
-| `GET /api/v1/incidents?reporter=me` | `IncidentSummary` gana `uuid` (pregunta abierta 2) |
+| `GET /api/v1/incidents?reporter=me` | `IncidentSummary` gana `uuid` (decisión 2) |
 
 `docs/api/openapi.json` se regenera.
 
@@ -80,7 +82,8 @@ Solo se añaden campos; nada se retira ni cambia de tipo.
    - Las rutas numéricas, los cursores y los enlaces actuales no cambian.
    - `OpenApiContractTest` solo muestra campos añadidos.
    - `VolumeDataIntegrationTest` y `volume.mjs generate`/`verify` siguen pasando.
-   - `./mvnw -B verify` y los tests del frontend están en verde. El frontend acepta el campo nuevo sin cambios.
+   - `./mvnw -B verify` y los tests del frontend están en verde (`npm ci`, `npm run lint`, `npm run build` y `npm test`).
+9. **Frontend.** Tras regenerar los tipos, `uuid` es obligatorio en `Incident` e `IncidentSummary`, y los fixtures tipados lo incluyen. El frontend no muestra el uuid ni cambia de comportamiento.
 
 ## Eventos (ADR-0004)
 
@@ -93,9 +96,12 @@ Migración nueva `V<yyyyMMddHHmm>__incidents_add_uuid.sql`, con la columna, su v
 
 ## Impacto en otros módulos
 
-- **P4 y P5:** el registro `IncidentCreated` gana un componente. Si construyen el evento a mano en sus tests, hay que añadirlo. Se declara en el plan y se les pide revisión.
+- **P4 y P5 (cambios en tests de otros bloques):** el registro `IncidentCreated` gana un componente, así que hay que actualizar las construcciones `new IncidentCreated(` en sus tests (9 ficheros, 17 construcciones). No cambia la lógica de producción de esos módulos. Se pide revisión a sus dueños.
+  - `search` (P4), 2 ficheros: `DuplicateDetectionServiceTest` (6), `IncidentCreatedDuplicateListenerTest` (1).
+  - `urbancontext` (P5), 7 ficheros: `ContextResolverTest` (1), `UrbanContextAuthenticatedHttpTest` (1), `UrbanContextConcurrencyTest` (2), `UrbanContextHttpIntegrationTest` (1), `UrbanContextIntegrationTest` (2), `UrbanContextOperatorConcurrencyTest` (2), `UrbanContextRestartIntegrationTest` (1).
+  - Revisión: Juanjo (@juanjosolerg) para `urbancontext` y Javi (@Javier-Hernando) para `search`, según `docs/reparto.md`.
 - **P1 y P3:** pueden usar `uuidOf` cuando el sobre de eventos lo necesite; no cambia nada suyo.
-- **Frontend:** nada obligatorio. Los tipos se regeneran desde el contrato.
+- **Frontend:** no muestra el uuid ni cambia de comportamiento. Los tipos se regeneran desde el contrato (`npm run generate:api`, que también se ejecuta antes de `dev`, `build` y `test`; `api.d.ts` no se sube). Como `Incident` (`features/incidents/detail/detailApi.ts`) e `IncidentSummary` (`features/incidents/list/myIncidentsApi.ts`) son `Required<...>` del esquema, `uuid` pasa a ser obligatorio y se añade a los fixtures tipados como `IncidentSummary`: `IncidentCard.test.tsx` y `MyIncidentsPage.test.tsx`. El fixture de `detail/testFixtures.ts` no está tipado y no lo exige. `InboxIncident` (bandeja, P4) no cambia.
 - **Comunicación:** al aprobar la spec, se avisa a José y a Juanjo del contrato.
 
 ## Supuestos
@@ -103,21 +109,13 @@ Migración nueva `V<yyyyMMddHHmm>__incidents_add_uuid.sql`, con la columna, su v
 - `[CONFIRMADO]` DD-001 §6.2 elige la alternativa A: columna `uuid` nueva, con el `Long` como clave y en las URL. El DD-001 está integrado (PR #189) y validado por el profesor el 1/12.
 - `[CONFIRMADO]` DD-001 §7.2: los eventos internos pueden seguir llevando el `Long`, y añaden el UUID solo los que lo necesiten para salir. El detalle lo decide esta spec.
 - `[CONFIRMADO]` `gen_random_uuid()` existe en PostgreSQL 16 sin extensiones.
-- `[PENDIENTE]` La tabla de decisiones del DD-004 (§8) dice que el UUID adicional "requiere ADR, coordinado con DD-001". Ver la pregunta abierta 1.
+- `[CONFIRMADO]` La tabla de decisiones del DD-004 (§8) dice que el UUID adicional "requiere ADR, coordinado con DD-001". Se cubre con el ADR-0018 de esta PR (decisión 1).
 
-## Preguntas abiertas
+## Decisiones
 
-1. **ADR del identificador.**
-   - **A (recomendada):** escribir en esta misma PR, con la skill `adr`, un ADR corto "UUID estable de la incidencia junto al id numérico". Se pide la revisión de Nacho como coordinador del DD-001.
-   - **B:** esperar a que Nacho lo incluya en el ADR de comunicación del DD-001. Esta spec queda bloqueada hasta entonces.
-2. **Dónde aparece el `uuid` en la API.**
-   - **A (recomendada):** en `IncidentResponse` (alta y detalle) y en `IncidentSummary` (Mis incidencias), que son de P2.
-   - **B:** solo en `IncidentResponse`.
+Respuestas de Fernando, 2026-12-04.
 
-   Los DTO de la bandeja y del mapa son de P4: si los quieren, lo deciden en su spec.
-3. **Qué eventos de P2 llevan el UUID.**
-   - **A (recomendada):** solo `IncidentCreated`, porque es el único que sale hacia el servicio de datos externos (contexto).
-   - **B:** también `CommentAdded`.
-4. **Enlace con la issue.**
-   - **A (recomendada):** `Closes #196` si los criterios se cumplen. El consumo en los otros servicios va en las issues de José y Juanjo.
-   - **B:** `Refs #196`.
+1. **ADR:** se escribe en esta misma PR, con la skill `adr`, el ADR-0018 "UUID estable de la incidencia junto al id numérico", porque el DD-004 lo exige y así no se bloquea la spec. Se pide la revisión de Nacho (@IgnacioUMA) como coordinador del DD-001.
+2. **Dónde aparece el `uuid`:** en `IncidentResponse` (alta y detalle) y en `IncidentSummary` (Mis incidencias), que son de P2. Los DTO de la bandeja y del mapa son de P4: lo deciden en su spec.
+3. **Eventos:** solo `IncidentCreated` lleva `incidentUuid`, porque es el único que sale hacia el servicio de datos externos.
+4. **Issue:** la PR usa `Closes #196`. El consumo en los otros servicios va en las issues de José y Juanjo.
