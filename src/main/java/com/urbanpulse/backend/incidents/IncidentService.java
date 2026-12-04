@@ -351,6 +351,7 @@ public class IncidentService {
 
         return new IncidentSummary(
                 incident.getId(),
+                incident.getUuid(),
                 incident.getTitle(),
                 incident.getStatus(),
                 incident.getCategoryId(),
@@ -374,6 +375,7 @@ public class IncidentService {
 
         return new IncidentResponse(
                 incident.getId(),
+                incident.getUuid(),
                 incident.getReporterId(),
                 incident.getTitle(),
                 incident.getDescription(),

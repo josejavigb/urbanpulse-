@@ -19,6 +19,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -159,7 +160,7 @@ class DuplicateDetectionServiceTest {
 
     // La incidencia nueva del evento, con su categoría: el evento no la trae y el servicio la lee de incidents
     private void givenNewIncidentOfCategory(Long incidentId, Long categoryId) {
-        when(incidentService.findById(incidentId)).thenReturn(new IncidentResponse(incidentId, 1L, "Farola apagada",
+        when(incidentService.findById(incidentId)).thenReturn(new IncidentResponse(incidentId, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), 1L, "Farola apagada",
                 null, categoryId, 36.7196, -4.4214, LocationSource.GPS, 10.0, null, IncidentStatus.REPORTED, null,
                 NOW, NOW));
     }

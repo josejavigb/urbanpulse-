@@ -695,6 +695,10 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "type": "string"
           }
         },
         "type": "object"
@@ -731,6 +735,10 @@
           },
           "updatedAt": {
             "format": "date-time",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
             "type": "string"
           }
         },

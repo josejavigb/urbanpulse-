@@ -53,7 +53,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `git diff docs/api/openapi.json` (revisar que solo hay campos añadidos)
   - `.\mvnw.cmd -Dtest=OpenApiContractTest test`
   - Además, `.\mvnw.cmd -DskipTests test-compile` para confirmar que compila todo el árbol de tests de lifecycle y search.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. `incidentUuid` en `IncidentCreated` y compatibilidad con eventos antiguos
 
