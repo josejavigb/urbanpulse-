@@ -36,6 +36,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -635,6 +636,84 @@ class IncidentServiceTest {
 
         // then
         assertThat(response.reporterId()).isEqualTo(7L);
+        verifyNoInteractions(currentUserService);
+    }
+
+    @Test
+    void uuidOf_withKnownId_returnsUuid() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);
+        Incident incident = incidentOf(7L);
+        when(repository.findById(1L)).thenReturn(Optional.of(incident));
+
+        // when
+        UUID uuid = service.uuidOf(1L);
+
+        // then
+        assertThat(uuid).isNotNull().isEqualTo(incident.getUuid());
+    }
+
+    @Test
+    void idOf_withKnownUuid_returnsId() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);
+        Incident incident = incidentOf(7L);
+        ReflectionTestUtils.setField(incident, "id", 42L);
+        when(repository.findByUuid(incident.getUuid())).thenReturn(Optional.of(incident));
+
+        // when
+        Long id = service.idOf(incident.getUuid());
+
+        // then
+        assertThat(id).isEqualTo(42L);
+    }
+
+    @Test
+    void uuidOf_withUnknownId_throwsIncidentNotFound() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);
+        when(repository.findById(99L)).thenReturn(Optional.empty());
+
+        // when
+        IncidentNotFoundException exception =
+                catchThrowableOfType(() -> service.uuidOf(99L), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+        assertThat(exception.getMessage()).contains("99");
+    }
+
+    @Test
+    void idOf_withUnknownUuid_throwsIncidentNotFound() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);
+        UUID unknown = UUID.randomUUID();
+        when(repository.findByUuid(unknown)).thenReturn(Optional.empty());
+
+        // when
+        IncidentNotFoundException exception =
+                catchThrowableOfType(() -> service.idOf(unknown), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+        assertThat(exception.getMessage()).contains(unknown.toString());
+    }
+
+    @Test
+    void uuidOfAndIdOf_withoutSession_doNotTouchCurrentUserService() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService);
+        Incident incident = incidentOf(7L);
+        when(repository.findById(1L)).thenReturn(Optional.of(incident));
+        when(repository.findByUuid(incident.getUuid())).thenReturn(Optional.of(incident));
+
+        // when
+        service.uuidOf(1L);
+        service.idOf(incident.getUuid());
+
+        // then
         verifyNoInteractions(currentUserService);
     }
 

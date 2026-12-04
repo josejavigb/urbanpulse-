@@ -32,7 +32,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `IncidentServiceTest`: `uuidOf_withKnownId_returnsUuid`, `idOf_withKnownUuid_returnsId`, `uuidOf_withUnknownId_throwsIncidentNotFound`, `idOf_withUnknownUuid_throwsIncidentNotFound`, `uuidOfAndIdOf_withoutSession_doNotTouchCurrentUserService` (`verifyNoInteractions(currentUserService)`).
   - `IncidentUuidIntegrationTest`: `idOf_uuidOf_areInverseWithoutSession` (crea una incidencia, no simula `CurrentUserService`, comprueba `idOf(uuidOf(id)) == id` y `uuidOf(idOf(uuid)) == uuid`).
 - Verificar: `.\mvnw.cmd -Dtest='IncidentServiceTest,IncidentUuidIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. `uuid` en la API y contrato OpenAPI
 

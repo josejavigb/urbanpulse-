@@ -27,6 +27,9 @@ class IncidentUuidIntegrationTest {
     private IncidentRepository repository;
 
     @Autowired
+    private IncidentService incidentService;
+
+    @Autowired
     private JdbcTemplate jdbc;
 
     // Criterios 2 y 4: el alta asigna un UUID y la lectura posterior devuelve el mismo
@@ -96,6 +99,18 @@ class IncidentUuidIntegrationTest {
         Incident reloaded = repository.findById(saved.getId()).orElseThrow();
         assertThat(reloaded.getPriority()).isEqualTo(IncidentPriority.HIGH);
         assertThat(reloaded.getUuid()).isEqualTo(uuid);
+    }
+
+    // Criterio 5: uuidOf e idOf son inversos y funcionan sin usuario en sesión (CurrentUserService real, sin token)
+    @Test
+    void idOf_uuidOf_areInverseWithoutSession() {
+        Incident saved = repository.save(newIncident());
+
+        UUID uuid = incidentService.uuidOf(saved.getId());
+
+        assertThat(uuid).isEqualTo(saved.getUuid());
+        assertThat(incidentService.idOf(uuid)).isEqualTo(saved.getId());
+        assertThat(incidentService.uuidOf(incidentService.idOf(uuid))).isEqualTo(uuid);
     }
 
     private static Incident newIncident() {
