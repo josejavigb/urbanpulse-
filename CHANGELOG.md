@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Vista previa local de la bandeja ciudadana, el alta y el detalle con fallos reproducibles de red y adjuntos (spec `frontend/017`, #208).
 - Filtros de estado y categoría y orden por fecha en «Mis incidencias» (specs `incidents/012` y `frontend/013`, issue #193). La API filtra y ordena los reportes del ciudadano antes de paginar y la bandeja reinicia la búsqueda al cambiar los criterios.
 - Endpoint geográfico RF08 `GET /api/v1/search/map-incidents` (spec `search/008`, issue #180): selección limitada de incidencias por área y filtros, con prioridad, coordenadas y truncado explícito; excepción de cursor documentada en ADR-0016, aceptado tras las revisiones humanas enlazadas. De momento solo para `OPERATOR` y `ADMIN`: `TECHNICIAN` recibe 403 hasta que exista su ámbito por departamento (deuda D-S2). El mapa no muestra las incidencias confirmadas como duplicado de otra.
 - Propuesta de ADR-0017 derivada de DD-002: observaciones AEMET con procedencia temporal, ausencia explícita y contexto reproducible; fuente futura identificada en C4, sin implementar integración ni aceptar nuevas decisiones (issue #273).

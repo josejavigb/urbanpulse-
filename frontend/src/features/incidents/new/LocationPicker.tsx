@@ -41,7 +41,10 @@ function FollowPoint({ value }: { value: LocationValue }) {
   const latitude = point?.[0]
   const longitude = point?.[1]
   useEffect(() => {
-    if (latitude !== undefined && longitude !== undefined && value.source !== 'MAP') map.setView([latitude, longitude], 16)
+    if (latitude !== undefined && longitude !== undefined && value.source !== 'MAP') {
+      // Al enviar el formulario enseguida, el mapa puede desmontarse antes de que termine el zoom.
+      map.setView([latitude, longitude], 16, { animate: false })
+    }
   }, [map, latitude, longitude, value.source])
   return null
 }
