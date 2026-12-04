@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Page } from '../../../app/Page'
 import { messageForError } from '../../../lib/errors'
 import type { UserMessage } from '../../../lib/errors'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
-import { fetchTechnicians, listActiveDepartments } from './adminApi'
-import type { Department, DepartmentSummary, Technician } from './adminApi'
+import { fetchTechnicians } from './adminApi'
+import type { DepartmentSummary, Technician } from './adminApi'
 import { LoadState } from './CatalogPageState'
 import { TechnicianDepartmentsForm } from './TechnicianDepartmentsForm'
 import './admin.css'
@@ -17,11 +17,10 @@ const departmentNames = (departments: DepartmentSummary[]) =>
 
 /**
  * Los técnicos con sus departamentos, y el formulario para cambiarlos (spec frontend/016, criterios 3 a 7). La lista
- * va por páginas, con "Cargar más"; los departamentos activos se piden una vez, junto a la primera página.
+ * va por páginas, con "Cargar más"; el formulario pide al abrirse los departamentos activos y los del técnico.
  */
 export function TechniciansPage() {
   const [technicians, setTechnicians] = useState<Technician[]>()
-  const [departments, setDepartments] = useState<Department[]>()
   const [loadError, setLoadError] = useState<unknown>()
   const [nextPageToken, setNextPageToken] = useState<string>()
   const [loadingMore, setLoadingMore] = useState(false)
@@ -38,11 +37,10 @@ export function TechniciansPage() {
     // Al reintentar se ve "Cargando…", no el error anterior
     setLoadError(undefined)
     setMoreError(undefined)
-    Promise.all([fetchTechnicians(undefined, controller.signal), listActiveDepartments(controller.signal)])
-      .then(([page, active]) => {
+    fetchTechnicians(undefined, controller.signal)
+      .then(page => {
         setTechnicians(page.items ?? [])
         setNextPageToken(page.nextPageToken ?? undefined)
-        setDepartments(active)
       })
       .catch(failure => { if (!controller.signal.aborted) setLoadError(failure) })
     return () => controller.abort()
@@ -65,22 +63,21 @@ export function TechniciansPage() {
     }
   }
 
-  function saved(technician: Technician, departmentsNow: DepartmentSummary[]) {
-    setTechnicians(current => current?.map(candidate => candidate.id === technician.id ? { ...candidate, departments: departmentsNow } : candidate))
-    setEditing(undefined)
-    setNotice({ tone: 'info', message: { title: `Departamentos de ${technician.fullName} guardados.` } })
-  }
+  // Estables: el formulario los usa dentro de su efecto de carga
+  const updateRow = useCallback((technicianId: number, departmentsNow: DepartmentSummary[]) => {
+    setTechnicians(current => current?.map(candidate => candidate.id === technicianId ? { ...candidate, departments: departmentsNow } : candidate))
+  }, [])
 
-  function gone(message: UserMessage) {
+  const gone = useCallback((message: UserMessage) => {
     setEditing(undefined)
     setNotice({ tone: 'error', message })
     setRevision(value => value + 1)
-  }
+  }, [])
 
-  // Al abrir el formulario y tras un INVALID_DEPARTMENT: así cada departamento activo del técnico tiene su casilla,
-  // aunque se haya creado o reactivado después de cargar la pantalla. Si falla, se queda la lista que había
-  function refreshDepartments() {
-    listActiveDepartments().then(setDepartments).catch(() => undefined)
+  function saved(technician: Technician, departmentsNow: DepartmentSummary[]) {
+    updateRow(technician.id, departmentsNow)
+    setEditing(undefined)
+    setNotice({ tone: 'info', message: { title: `Departamentos de ${technician.fullName} guardados.` } })
   }
 
   const retry = () => setRevision(value => value + 1)
@@ -90,7 +87,7 @@ export function TechniciansPage() {
       <div aria-live="polite">{notice && <Alert tone={notice.tone} message={notice.message} />}</div>
       {/* Si falla la recarga, la lista anterior se queda, con el error y "Reintentar" */}
       {technicians && loadError ? <LoadState error={loadError} onRetry={retry} /> : null}
-      {!technicians || !departments ? <LoadState error={loadError} onRetry={retry} /> : (
+      {!technicians ? <LoadState error={loadError} onRetry={retry} /> : (
         <>
           {technicians.length === 0 && <p className="up-admin__empty">No hay técnicos.</p>}
           <ul className="up-admin__list" aria-label="Técnicos">
@@ -104,13 +101,13 @@ export function TechniciansPage() {
                   </div>
                 </div>
                 {editing === technician.id ? (
-                  <TechnicianDepartmentsForm technician={technician} departments={departments}
+                  <TechnicianDepartmentsForm technician={technician} onLoaded={updateRow}
                     onSaved={departmentsNow => saved(technician, departmentsNow)} onGone={gone}
-                    onDepartmentsOutdated={refreshDepartments} onCancel={() => setEditing(undefined)} />
+                    onCancel={() => setEditing(undefined)} />
                 ) : (
                   <div className="up-admin__actions">
                     <Button variant="secondary" aria-label={`Cambiar departamentos de ${technician.fullName}`}
-                      onClick={() => { setEditing(technician.id); setNotice(undefined); refreshDepartments() }}>Cambiar departamentos</Button>
+                      onClick={() => { setEditing(technician.id); setNotice(undefined) }}>Cambiar departamentos</Button>
                   </div>
                 )}
               </li>

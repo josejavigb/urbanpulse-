@@ -58,6 +58,12 @@ export function fetchTechnicians(pageToken?: string, signal?: AbortSignal): Prom
   return apiFetch<TechnicianPage>(`/api/v1/users?${query}`, { signal })
 }
 
+/** Los departamentos activos del técnico en este momento (spec identity/011, criterio 17). */
+export function fetchTechnicianDepartments(id: number, signal?: AbortSignal): Promise<DepartmentSummary[]> {
+  return apiFetch<{ departments?: DepartmentSummary[] }>(`/api/v1/users/${id}/departments`, { signal })
+    .then(response => response.departments ?? [])
+}
+
 /** Sustituye todos los departamentos del técnico; con la lista vacía lo deja sin ninguno (spec identity/011). */
 export function saveTechnicianDepartments(id: number, departmentIds: number[]): Promise<DepartmentSummary[]> {
   return apiFetch<{ departments?: DepartmentSummary[] }>(`/api/v1/users/${id}/departments`, { method: 'PUT', body: { departmentIds } })

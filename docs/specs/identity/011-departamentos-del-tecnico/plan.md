@@ -88,9 +88,16 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
 - Verificar: `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y después `./mvnw -B verify`.
 - [x] Hecho: el contrato solo añade (dos rutas nuevas, `departments` en el perfil y sus esquemas). El método del listado se llama `findTechnicians` para no quitarle a la auditoría el `operationId` `find`
 
+### 8. Departamentos actuales de un técnico (criterio 17; revisión de la PR #280)
+
+- Ficheros: `TechnicianQueryService.technicianDepartments(userId)` (`requireAnyRole(ADMIN)`, 404 y 422 como en el `PUT`); `UserController`: `GET /api/v1/users/{id}/departments`; `docs/api/openapi.json` regenerado (solo añade); D-I4 en `docs/specs/identity/deuda-tecnica.md`.
+- Test que lo demuestra: `TechnicianQueryServiceTest` (+3), `UserControllerTest` (+2) y `TechnicianDepartmentsIntegrationTest` (+1).
+- Verificar: `./mvnw -Dtest='TechnicianQueryServiceTest,UserControllerTest,TechnicianDepartmentsIntegrationTest,OpenApiContractTest' test`
+- [x] Hecho
+
 ## Verificación final
 
-- [x] `./mvnw -B verify` en verde: `Tests run: 1625, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (después de traer `develop` y del arreglo de Q-3)
+- [x] `./mvnw -B verify` en verde: `Tests run: 1631, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (con el paso 8)
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 4 → `DatabaseUserDirectoryIntegrationTest`, `UserDepartmentRepositoryIntegrationTest`
   - Criterio 5 → `DatabaseUserDirectoryIntegrationTest` (sin contexto web)

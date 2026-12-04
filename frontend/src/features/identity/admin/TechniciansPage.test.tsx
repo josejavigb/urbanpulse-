@@ -65,22 +65,30 @@ describe('Técnicos (spec frontend/016)', () => {
     expect(within(group).queryByRole('checkbox', { name: 'Obras' })).not.toBeInTheDocument()
   })
 
-  it('al abrir el formulario vuelve a pedir los departamentos activos, para no quitar uno reactivado (criterio 4)', async () => {
-    const api = technicianApi({ technicians: [ANA, EVA], departments: [AGUA, ALUMBRADO, OBRAS], pageSize: 1 })
+  it('al abrir el formulario parte de los departamentos actuales del técnico, no de la fila (criterio 4, revisión de #280)', async () => {
+    const api = technicianApi({ technicians: [EVA, LUIS], departments: [AGUA, ALUMBRADO, OBRAS] })
     const user = await open()
-    // Otro ADMIN reactiva Obras después de cargar la pantalla; Eva, que está en él, llega con "Cargar más"
+    expect(within(rowOf('Eva')).getByText('Sin departamento')).toBeInTheDocument()
+    // Otro ADMIN reactiva Obras, en el que Eva ya estaba, y pone a Luis en Agua y saneamiento
     api.state.departments[2].active = true
-    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
-    await waitFor(() => expect(within(rowOf('Eva')).getByText('Obras')).toBeInTheDocument())
+    api.state.technicians[1].departmentIds = [AGUA.id]
 
     await user.click(screen.getByRole('button', { name: 'Cambiar departamentos de Eva Técnica' }))
-    const group = screen.getByRole('group', { name: 'Departamentos de Eva Técnica' })
-    expect(await within(group).findByRole('checkbox', { name: 'Obras' })).toBeChecked()
-    await user.click(within(group).getByRole('checkbox', { name: 'Agua y saneamiento' }))
-    await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
+    const group = await screen.findByRole('group', { name: 'Departamentos de Eva Técnica' })
+    expect(within(group).getByRole('checkbox', { name: 'Obras' })).toBeChecked()
+    expect(within(rowOf('Eva')).getByText('Obras', { selector: '.up-admin__meta' })).toBeInTheDocument()
+    await user.click(within(group).getByRole('checkbox', { name: 'Alumbrado público' }))
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
     expect(await screen.findByText('Departamentos de Eva Técnica guardados.')).toBeInTheDocument()
-    expect(api.requests).toContainEqual({ method: 'PUT', path: '/users/12/departments', body: { departmentIds: [1, 3] } })
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar departamentos de Luis Técnico' }))
+    expect(await screen.findByRole('checkbox', { name: 'Agua y saneamiento' })).toBeChecked()
+    await user.click(screen.getByRole('button', { name: 'Guardar' }))
+    expect(await screen.findByText('Departamentos de Luis Técnico guardados.')).toBeInTheDocument()
+
+    expect(api.requests.filter(request => request.method === 'PUT').map(request => request.body))
+      .toEqual([{ departmentIds: [2, 3] }, { departmentIds: [1] }])
   })
 
   it('guarda los marcados, muestra lo que devuelve la API y avisa (criterio 5)', async () => {
@@ -150,27 +158,39 @@ describe('Técnicos (spec frontend/016)', () => {
   it.each([
     ['404 USER_NOT_FOUND', 'Ese técnico ya no existe.', []],
     ['422 USER_NOT_TECHNICIAN', 'Esa persona ya no es técnica.', [ANA.id]],
-  ])('con %s lo explica y vuelve a cargar la lista (criterio 6)', async (_, message, notTechnicians) => {
-    const api = technicianApi({ technicians: [ANA, LUIS], departments: [AGUA, ALUMBRADO], notTechnicians })
+  ])('con %s al guardar lo explica y vuelve a cargar la lista (criterio 6)', async (_, message, notTechnicians) => {
+    const api = technicianApi({ technicians: [ANA, LUIS], departments: [AGUA, ALUMBRADO] })
     const user = await open()
     await user.click(screen.getByRole('button', { name: 'Cambiar departamentos de Ana Técnica' }))
+    await screen.findByRole('group', { name: 'Departamentos de Ana Técnica' })
     // Ana deja de estar en la lista: se ha borrado o ya no es técnica
     api.state.technicians = api.state.technicians.filter(technician => technician.id !== ANA.id)
+    api.state.notTechnicians.push(...notTechnicians)
 
     await user.click(screen.getByRole('button', { name: 'Guardar' }))
 
     expect(await screen.findByText(message)).toBeInTheDocument()
     await waitFor(() => expect(rows()).toHaveLength(1))
     expect(rowOf('Luis')).toBeDefined()
-    expect(api.requests.filter(request => request.method === 'GET')).toHaveLength(2)
+    expect(screen.queryByRole('group')).not.toBeInTheDocument()
+    expect(api.requests.filter(request => request.path.startsWith('/users?'))).toHaveLength(2)
   })
 
-  it.each([
-    ['la lista', '*/api/v1/users'],
-    ['los departamentos', '*/api/v1/departments'],
-  ])('si %s no carga, muestra el error con "Reintentar" (criterio 7)', async (_, endpoint) => {
+  it('si el técnico ya no está al abrir el formulario, lo explica y vuelve a cargar la lista (criterio 6)', async () => {
+    const api = technicianApi({ technicians: [ANA, LUIS], departments: [AGUA, ALUMBRADO] })
+    const user = await open()
+    api.state.technicians = api.state.technicians.filter(technician => technician.id !== ANA.id)
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar departamentos de Ana Técnica' }))
+
+    expect(await screen.findByText('Ese técnico ya no existe.')).toBeInTheDocument()
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(api.requests.some(request => request.method === 'PUT')).toBe(false)
+  })
+
+  it('si la lista no carga, muestra el error con "Reintentar" (criterio 7)', async () => {
     technicianApi({ technicians: [ANA], departments: [AGUA, ALUMBRADO] })
-    server.use(http.get(endpoint, () => HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR' }, { status: 500 }), { once: true }))
+    server.use(http.get('*/api/v1/users', () => HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR' }, { status: 500 }), { once: true }))
     renderApp('/admin/technicians', 'ADMIN')
     const user = userEvent.setup()
 
@@ -179,6 +199,22 @@ describe('Técnicos (spec frontend/016)', () => {
 
     expect(await screen.findByRole('list', { name: 'Técnicos' })).toBeInTheDocument()
     expect(screen.queryByText('Ha fallado algo en el servidor.')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['los departamentos activos', '*/api/v1/departments'],
+    ['los del técnico', '*/api/v1/users/:id/departments'],
+  ])('si %s no cargan al abrir el formulario, muestra el error con "Reintentar" y no deja guardar (criterio 7)', async (_, endpoint) => {
+    technicianApi({ technicians: [ANA], departments: [AGUA, ALUMBRADO] })
+    server.use(http.get(endpoint, () => HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR' }, { status: 500 }), { once: true }))
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Cambiar departamentos de Ana Técnica' }))
+
+    expect(await screen.findByText('Ha fallado algo en el servidor.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    expect(await screen.findByRole('checkbox', { name: 'Agua y saneamiento' })).toBeChecked()
   })
 
   it('con un error de red al cargar también ofrece "Reintentar" (criterio 7)', async () => {

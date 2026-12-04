@@ -56,9 +56,22 @@ Spec: [spec.md](spec.md) · Backend: [identity/011](../../identity/011-departame
 - Prueba manual (2026-12-03, Chromium a 360 px, perfil `dev`): el `ADMIN` añade Movilidad a `tecnico3@urbanpulse.dev` desde Administración → Técnicos, y ese técnico ve "Alumbrado público, Movilidad" en su perfil. Sin desplazamiento horizontal y con todos los botones y casillas de al menos 48 px de alto, en tema claro y oscuro.
 - [x] Hecho
 
+### 6. Partir de los departamentos actuales al abrir el formulario (criterios 4, 6 y 7; revisión de la PR #280)
+
+- Motivo: Fernando detectó que las casillas salían de la fila cargada al entrar. Un departamento reactivado o añadido por otro `ADMIN` después aparecía desmarcado y se borraba al guardar.
+- Ficheros:
+  - backend: `GET /api/v1/users/{id}/departments` (criterio 17 de `identity/011`);
+  - `adminApi.ts`: `fetchTechnicianDepartments`;
+  - `TechnicianDepartmentsForm.tsx`: al abrirse pide los activos y los del técnico, parte de ellos y actualiza la fila; mientras cargan no deja guardar; los errores de carga, con "Reintentar"; 404 y 422 `USER_NOT_TECHNICIAN` recargan la lista;
+  - `TechniciansPage.tsx`: deja de pedir los departamentos al entrar;
+  - `technicianTestApi.ts`: el `GET` simulado.
+- Test que lo demuestra: `TechniciansPage.test.tsx`, con el recorrido de Fernando (departamento reactivado y departamento añadido por otro `ADMIN`), que estaba en rojo antes del arreglo; el 404 al abrir; y los errores de carga en el formulario.
+- Verificar: `cd frontend && npm run lint && npm run build && npm test`
+- [x] Hecho
+
 ## Verificación final
 
-- [x] `npm run lint`, `npm run build` y `npm test` en verde: `Test Files 52 passed (52)`, `Tests 534 passed (534)`. Backend: `./mvnw -B verify` con `Tests run: 1625, Failures: 0, Errors: 0, Skipped: 0`.
+- [x] `npm run lint`, `npm run build` y `npm test` en verde: `Test Files 52 passed (52)`, `Tests 536 passed (536)`. Backend: `./mvnw -B verify` con `Tests run: 1631, Failures: 0, Errors: 0, Skipped: 0`.
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 y 2 → `ProfilePage.test.tsx`
   - Criterios 3 a 7 → `TechniciansPage.test.tsx`, `AdminHomePage.test.tsx`
