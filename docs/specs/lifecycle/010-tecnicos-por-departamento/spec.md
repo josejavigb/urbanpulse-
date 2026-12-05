@@ -29,6 +29,7 @@ Es la parte de `lifecycle` del pendiente V1-04 (`docs/reparto.md`).
   - El evento público nuevo `IncidentAssigned`, publicado por `AssignmentService.assign` al asignar y al reasignar.
   - Un listener nuevo en `NotificationListener` que avisa a los técnicos del departamento, con correo según su preferencia (spec `lifecycle/005`).
   - `scripts/demo-data`: el técnico que empieza una incidencia es de su departamento (lo pide la spec `identity/011`).
+  - En el frontend, la pantalla de acciones del personal (spec `frontend/002`) oculta "Empezar" a un técnico cuando el departamento de la asignación activa no está entre los suyos (decisión P-2).
   - La deuda: D-L5 se cierra y D-L4 se actualiza, en `docs/specs/lifecycle/deuda-tecnica.md`.
 - Fuera de alcance:
   - La cola del técnico en la bandeja (`search`): ver "Preguntas abiertas", P-1.
@@ -36,7 +37,6 @@ Es la parte de `lifecycle` del pendiente V1-04 (`docs/reparto.md`).
   - Reasignar una incidencia ya empezada (D-L7).
   - El acceso del personal a las incidencias por departamento (#192, `incidents`), el mapa y los indicadores del técnico (D-S2 y DD-006, `search`).
   - La tabla de resumen `incident_facts` del DD-006: la hace `search` con el evento de esta spec.
-  - Cambios en la pantalla: ver P-2.
 
 ## Criterios de aceptación
 
@@ -55,7 +55,7 @@ Cada criterio se convertirá en al menos un test.
 
 **Evento de asignación**
 
-9. Dado un operador que asigna una incidencia en `VALIDATED` o `REOPENED` al departamento A, cuando se confirma la transacción, entonces se publica `IncidentAssigned` con el id de la incidencia, A y el mismo instante que el `StatusChange` de la asignación. `IncidentStatusChanged` y la auditoría se siguen publicando como hoy.
+9. Dado un operador que asigna una incidencia en `VALIDATED` o `REOPENED` al departamento A, cuando se confirma la transacción, entonces se publica `IncidentAssigned` con el id de la incidencia, A y como `occurredAt` el instante en que empieza la asignación nueva (`startedAt` de la asignación). Al asignar coincide con el del `StatusChange`; al reasignar no hay `StatusChange`. `IncidentStatusChanged` y la auditoría se siguen publicando como hoy.
 10. Dado un operador que reasigna una incidencia en `ASSIGNED` del departamento A al B, cuando se confirma, entonces se publica `IncidentAssigned` con B. Como hoy, no se publica `IncidentStatusChanged`.
 11. Dado que `:assign` falla (403, 404, 409, 422 `INVALID_DEPARTMENT` o el choque del índice único), entonces no se publica `IncidentAssigned`.
 
@@ -65,16 +65,23 @@ Cada criterio se convertirá en al menos un test.
 13. Dado ese mismo evento entregado dos veces (entrega al menos una vez, ADR-0004), cuando se procesa la segunda vez, entonces no se crea ningún aviso más ni se envía ningún correo más. La clave de idempotencia sale solo de campos del evento.
 14. Dado un técnico del departamento con el correo activado (spec `lifecycle/005`), cuando recibe el aviso, entonces el aviso nace en `PENDING` y se envía el correo como en los demás avisos, una sola vez. Un técnico con el correo desactivado solo recibe el aviso en la app.
 15. Dado un departamento sin técnicos, o dado de baja cuando se procesa el evento, entonces no se crea ningún aviso y el evento se da por procesado.
-16. Dado una reasignación de A a B, entonces se avisa a los técnicos de B. A los de A no se les avisa de nada (P-3).
+16. Dado una reasignación de A a B, entonces se avisa a los técnicos de B. A los de A no se les avisa de nada (decisión P-3).
 17. Dado que la consulta de los técnicos del departamento falla, entonces el listener falla, no se crea ningún aviso parcial que impida reintentar y la publicación queda incompleta para reenviarse (ADR-0004). Al reenviarla, los técnicos que ya tenían el aviso no reciben otro (criterio 13).
 
 **Datos de demo**
 
 18. Dado el perfil `dev` con los técnicos de ejemplo de la spec `identity/011`, cuando se ejecuta `node scripts/demo-data/generate.mjs`, entonces cada incidencia que se empieza la empieza un técnico de su departamento asignado, y ninguna petición `:start` recibe 403. Los tests de `scripts/demo-data` lo comprueban.
 
+**Botón "Empezar" en la pantalla (decisión P-2)**
+
+19. Dado un técnico cuyos departamentos (los de `GET /api/v1/users/me`, spec `identity/011`) no incluyen el departamento de la asignación activa, cuando ve una incidencia en `ASSIGNED`, entonces no se muestra "Empezar".
+20. Dado un técnico de ese departamento, entonces sí se muestra "Empezar".
+21. Dado un técnico sin departamentos, entonces no se muestra "Empezar".
+22. Dado que falla la carga de `/users/me` o la del departamento de la asignación, entonces no se muestra "Empezar" y la pantalla no se rompe. El servidor sigue protegiendo con 403 (criterio 2). Tests con Vitest, Testing Library y MSW.
+
 **General**
 
-19. Tests unitarios (`StatusChangeService`, `AssignmentService`, `NotificationListener` con `UserDirectory` simulado), web (403 `FORBIDDEN` en `:start` con ProblemDetail) e integración con Testcontainers (el flujo asignar → aviso a los técnicos → empezar con un técnico de otro departamento y con uno del suyo, y la reasignación). Después, `ModularityTests`, `OpenApiContractTest` y `./mvnw -B verify` pasan enteros.
+23. Tests unitarios (`StatusChangeService`, `AssignmentService`, `NotificationListener` con `UserDirectory` simulado), web (403 `FORBIDDEN` en `:start` con ProblemDetail) e integración con Testcontainers (el flujo asignar → aviso a los técnicos → empezar con un técnico de otro departamento y con uno del suyo, y la reasignación). Después, `ModularityTests`, `OpenApiContractTest` y `./mvnw -B verify` pasan enteros.
 
 ## Contrato (ADR-0008)
 
@@ -91,7 +98,8 @@ No cambia ninguna ruta, DTO ni código de error: `:start` ya documenta 403 `FORB
   ```java
   /**
    * Una incidencia se ha asignado o reasignado a un departamento (spec lifecycle/010). Se publica dentro de la
-   * transacción de :assign. occurredAt es el instante del StatusChange de la asignación.
+   * transacción de :assign. occurredAt es el instante en que empieza la asignación nueva (startedAt de la
+   * asignación): al asignar coincide con el del StatusChange; al reasignar no hay StatusChange.
    */
   public record IncidentAssigned(Long incidentId, Long departmentId, Instant occurredAt) {}
   ```
@@ -106,9 +114,10 @@ Ninguna tabla ni columna nueva. Los avisos usan la tabla `notifications` y su í
 
 ## Impacto en otros módulos
 
-- **identity (Ignacio, PR #280):** solo se usan `UserDirectory.departmentIdsOf` y `technicianIdsIn`, ya públicos. P3 → P1 está permitido. No se cambia nada de `identity`. Esta spec no puede pasar a build hasta que se fusione la #280.
+- **identity (Ignacio, PR #280):** solo se usan `UserDirectory.departmentIdsOf` y `technicianIdsIn`, ya públicos. P3 → P1 está permitido. No se cambia nada de `identity`.
 - **search (Javi y Juanjo):** el evento `IncidentAssigned` es el "evento de asignación" que pide el DD-006 (7.2) para `department_id` de `incident_facts`. Lo revisa Javi. El permiso del técnico en el panel no sale del evento sino de las fuentes vigentes (DD-006, 7.5), como ya dice el DD. La cola del técnico en la bandeja es de `search`: P-1.
 - **incidents (Fernando, #192):** ninguno directo. Su alcance por departamento usará la misma fachada de `identity`.
+- **frontend (pantalla de acciones del personal, spec `frontend/002`, de `lifecycle`):** oculta "Empezar" según la decisión P-2. Usa el departamento asignado que ya muestra el detalle (#275, Juanjo), sin cambiar su componente, y los `departments` de `GET /api/v1/users/me`.
 - **`scripts/demo-data`:** el plan elige el técnico entre los del departamento asignado. Para saberlo, el script lee `departments` de `GET /api/v1/users/me` con el token de cada técnico (spec `identity/011`, criterio 14).
 - **`scripts/volume-data`:** no cambia. La carga por SQL no pasa por `:start` ni publica eventos.
 
@@ -123,16 +132,19 @@ Ninguna tabla ni columna nueva. Los avisos usan la tabla `notifications` y su í
 - `[INFERIDO]` Reasignar al mismo departamento publica otro evento y vuelve a avisar: es una acción nueva del operador, con su motivo.
 - `[INFERIDO]` El texto del aviso es "Nueva incidencia asignada a tu departamento: <título>", en `NotificationMessages`, sin el nombre del departamento (evita otra consulta a `identity`).
 
+## Decisiones
+
+- **P-2. Botón "Empezar" en la pantalla (José, spec `frontend/002`).** Se oculta "Empezar" a un técnico cuando el departamento de la asignación activa no está entre sus departamentos (los de `GET /api/v1/users/me`, spec `identity/011`). El servidor sigue protegiendo con 403. Va en esta misma spec y PR, porque la pantalla de acciones del personal es de `lifecycle` (spec `frontend/002`).
+- **P-3. Aviso al departamento anterior en una reasignación (José).** Al reasignar solo se avisa al departamento nuevo. Al anterior no, para no generar avisos sin acción.
+
 ## Preguntas abiertas
 
 - **P-1. Cola del técnico (dueño: Javi, `search`, spec `search/007`).** Hoy no la calcula `lifecycle`: es la bandeja de `search` (`StaffIncidentInboxService`), que al técnico le enseña por defecto todas las incidencias en `ASSIGNED`, de cualquier departamento. V1-04 pide la cola por departamento. ¿La acota `search` a los departamentos del técnico, con `UserDirectory.departmentIdsOf` y `AssignmentService.incidentIdsAssignedTo` (ya permitido por ADR-0014), en una spec de `search`? Esta spec no lo decide ni lo implementa.
-- **P-2. Botón "Empezar" en la pantalla (dueño: José, spec `frontend/002`).** Con esta spec, un técnico ve "Empezar" en incidencias de otros departamentos y recibe 403 al pulsarlo. ¿Se oculta en el cliente con `departments` de `/users/me` y el departamento de la asignación activa, en una spec de `frontend` aparte, o basta con el 403 mientras P-1 limite la cola?
-- **P-3. Aviso al departamento anterior en una reasignación (dueño: José, a confirmar con el equipo).** Esta spec solo avisa al departamento nuevo. ¿Hace falta avisar también a los técnicos del anterior de que ya no es suya?
 - **P-4. D-L4: asignar a un técnico concreto y equipos (dueño: el equipo).** El RF11 del enunciado permite asignar a "departamento, equipo o técnico". Con esta spec se cubren el departamento y el técnico que acepta, pero no que el operador asigne directamente a un técnico ni los equipos. Se decide con el equipo; mientras, D-L4 sigue abierta.
 
 ## Deuda técnica
 
-Se actualiza `docs/specs/lifecycle/deuda-tecnica.md` en esta misma PR, en la fase de build (después de fusionar la #280, que toca la misma fila):
+Se actualiza `docs/specs/lifecycle/deuda-tecnica.md` en esta misma PR, en la fase de build:
 
 - **D-L5: cerrada** con esta spec. El técnico solo empieza incidencias de sus departamentos y se avisa al departamento al asignar. La cola por departamento queda en P-1 (`search`).
 - **D-L4: sigue abierta** y se actualiza: el RF11 permite asignar a "departamento, equipo o técnico"; con esta spec se cubren el departamento y el técnico al aceptar, pero no asignar directamente a un técnico ni los equipos. Se decide con el equipo (P-4).
