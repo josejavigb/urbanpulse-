@@ -39,7 +39,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `src/test/java/com/urbanpulse/backend/incidents/storage/InMemoryObjectAttachmentStorageContractTest.java` (subclase de `AttachmentStorageContractTest`).
 - Test que lo demuestra (criterio 1): los mismos casos del paso 1, ahora contra el doble. Además, `InMemoryObjectAttachmentStorageContractTest.store_existingKey_doesNotOverwrite` (creación condicional del doble) y `failOn_delete_throwsAttachmentStorageUnavailable`.
 - Verificar: `.\mvnw.cmd -B -Dtest='InMemoryObjectAttachmentStorageContractTest,LocalFileSystemAttachmentStorageContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Migración y entidad
 
