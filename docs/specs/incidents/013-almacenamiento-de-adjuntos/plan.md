@@ -83,7 +83,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `.\mvnw.cmd -Dtest=OpenApiContractTest -DupdateSnapshot=true test`
   - `git diff docs/api/openapi.json` (solo las dos respuestas 503 en los dos caminos)
   - `.\mvnw.cmd -B -Dtest=OpenApiContractTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Integración de punta a punta con el proveedor simulado
 
