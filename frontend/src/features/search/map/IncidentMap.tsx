@@ -16,7 +16,7 @@ const OSM_ATTRIBUTION = '&copy; <a href="https://www.openstreetmap.org/copyright
 export type PointShape = 'open' | 'working' | 'done'
 
 /** Forma de cada estado: pendiente de atender, en resolución o terminada (decisión 4). */
-export const shapeOf: Record<IncidentStatus, PointShape> = {
+const shapeOf: Record<IncidentStatus, PointShape> = {
   REPORTED: 'open',
   VALIDATED: 'open',
   REOPENED: 'open',
@@ -44,7 +44,7 @@ type Props = {
 function MoveReporter({ onMove }: { onMove: Props['onMove'] }) {
   const map = useMap()
   const report = useRef(onMove)
-  report.current = onMove
+  useEffect(() => { report.current = onMove })
 
   function current() {
     const bounds = map.getBounds()

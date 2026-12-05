@@ -36,30 +36,30 @@ export function MapPage() {
   const [initialView] = useState(() => viewFromParams(searchParams))
   const view = useRef<MapView>(initialView)
   const [bounds, setBounds] = useState<MapBounds>()
-  const [response, setResponse] = useState<MapResponse>()
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<unknown>()
+  // El resultado guarda la consulta a la que responde: si no es la actual, se está cargando
+  const [result, setResult] = useState<{ key: string; response?: MapResponse; error?: unknown }>()
   const [revision, setRevision] = useState(0)
   const [tilesFailed, setTilesFailed] = useState(false)
   const [focus, setFocus] = useState<FocusRequest>()
   const [names, setNames] = useState<FilterNames>(EMPTY_NAMES)
   const check: BoundsCheck | undefined = bounds && checkBounds(bounds)
+  const requestKey = bounds && check === 'ok' ? `${JSON.stringify(bounds)}|${queryKey}|${revision}` : undefined
+  const current = result && result.key === requestKey ? result : undefined
+  const loading = requestKey !== undefined && current === undefined
+  const response = current?.response
+  const error = current?.error
 
   useEffect(() => {
-    if (!bounds || checkBounds(bounds) !== 'ok') return
+    if (!bounds || !requestKey) return
     const request = new AbortController()
-    setLoading(true)
-    setError(undefined)
-    searchMap(bounds, appliedFilters, request.signal).then(result => {
-      if (!request.signal.aborted) setResponse(result)
+    searchMap(bounds, appliedFilters, request.signal).then(found => {
+      if (!request.signal.aborted) setResult({ key: requestKey, response: found })
     }).catch(failure => {
-      if (!request.signal.aborted) setError(failure)
-    }).finally(() => {
-      if (!request.signal.aborted) setLoading(false)
+      if (!request.signal.aborted) setResult({ key: requestKey, error: failure })
     })
     // Una respuesta que llega tarde no pisa a la nueva (criterio 3)
     return () => request.abort()
-  }, [bounds, appliedFilters, revision])
+  }, [bounds, appliedFilters, requestKey])
 
   // Los catálogos solo hacen falta para nombrar un filtro activo de ese tipo (decisión 7)
   const needsCategories = Boolean(appliedFilters.categoryId)
@@ -101,14 +101,15 @@ export function MapPage() {
 
   function select(id: number, fromList = false) {
     writeUrl(appliedFilters, id)
-    const point = response?.items.find(item => item.id === id)
+    const point = points.find(item => item.id === id)
     if (fromList && point) {
       setFocus(current => ({ latitude: point.latitude, longitude: point.longitude, sequence: (current?.sequence ?? 0) + 1 }))
     }
   }
 
   // Con una zona que no se puede consultar no se dejan los puntos de la anterior
-  const points = check === 'ok' ? response?.items ?? [] : []
+  // Mientras carga la zona nueva se dejan los puntos de la anterior, para que el mapa no parpadee
+  const points = check === 'ok' ? (response ?? result?.response)?.items ?? [] : []
   const selected = points.find(point => point.id === selectedId)
   const activeFilters = describeFilters(appliedFilters, names)
   const onlyListFilters = Boolean(appliedFilters.districtId || appliedFilters.departmentId)
@@ -162,9 +163,9 @@ export function MapPage() {
             <div role="status" className="up-map__status">
               {check === 'too-large' && 'Acerca el mapa para ver las incidencias de la zona.'}
               {check === 'ok' && loading && 'Cargando incidencias…'}
-              {check === 'ok' && !loading && !error && response && points.length === 0
+              {check === 'ok' && response && points.length === 0
                 && 'No hay incidencias en esta zona con estos filtros.'}
-              {check === 'ok' && !loading && response?.truncated
+              {check === 'ok' && response?.truncated
                 && `Se muestran ${points.length} incidencias y hay más: acerca el mapa o filtra.`}
             </div>
             {tilesFailed && (

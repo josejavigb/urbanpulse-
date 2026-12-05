@@ -27,7 +27,7 @@ export const protectedRoutes = [
 /** Disponibilidad en la navegación; no cambia los permisos ni el acceso directo a una ruta. */
 export function isNavigationAvailable(path: string): boolean {
   const route = protectedRoutes.find(candidate => candidate.path === path)
-  return route !== undefined && (!('available' in route) || route.available)
+  return route !== undefined && (route as { available?: boolean }).available !== false
 }
 
 /** El inicio de cada rol: el ciudadano, sus incidencias; el administrador, la administración (spec frontend/008); el resto del personal, la bandeja. */
