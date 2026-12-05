@@ -30,12 +30,35 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
 
     /**
      * Reserva el envío del correo: pasa de PENDING a SENDING y devuelve 1, o 0 si ya estaba reservado o decidido
-     * (spec lifecycle/008, D-L12). Solo un proceso puede reservarlo.
+     * (spec lifecycle/008, D-L12). Solo un proceso puede reservarlo. Guarda el instante de la reserva (issue #260).
      */
     @Modifying
-    @Query(value = "update notifications set email_status = 'SENDING' where id = :id and email_status = 'PENDING'",
-            nativeQuery = true)
+    @Query(value = """
+            update notifications set email_status = 'SENDING', email_claimed_at = now()
+            where id = :id and email_status = 'PENDING'""", nativeQuery = true)
     int claimEmail(@Param("id") Long id);
+
+    /**
+     * Ids de los correos que llevan en SENDING más de esos segundos desde la reserva (issue #260, D-L20). El instante
+     * es el de la base de datos, el mismo que guarda claimEmail.
+     */
+    @Query(value = """
+            select id from notifications
+            where email_status = 'SENDING' and email_claimed_at < now() - make_interval(secs => :seconds)
+            order by id""", nativeQuery = true)
+    List<Long> findEmailIdsSendingLongerThan(@Param("seconds") long seconds);
+
+    /** Pasa un correo de SENDING a SENT; devuelve 0 si ya estaba decidido (issue #260). */
+    @Modifying
+    @Query(value = "update notifications set email_status = 'SENT' where id = :id and email_status = 'SENDING'",
+            nativeQuery = true)
+    int markSendingEmailSent(@Param("id") Long id);
+
+    /** Pasa un correo de SENDING a FAILED; devuelve 0 si ya estaba decidido (issue #260). */
+    @Modifying
+    @Query(value = "update notifications set email_status = 'FAILED' where id = :id and email_status = 'SENDING'",
+            nativeQuery = true)
+    int failSendingEmail(@Param("id") Long id);
 
     /**
      * Primera página de los avisos de un usuario, del más reciente al más antiguo (criterio 6). La siguiente la da
