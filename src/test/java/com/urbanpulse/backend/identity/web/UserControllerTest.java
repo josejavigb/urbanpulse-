@@ -206,6 +206,34 @@ class UserControllerTest {
     }
 
     @Test
+    void findStaffUser_returns200WithTheAccount() throws Exception {
+        // given: criterio 12 de identity/012
+        when(staff.findStaffUser(3L)).thenReturn(new StaffView(user(3L, Role.OPERATOR), List.of()));
+
+        // when / then
+        mvc.perform(get("/api/v1/users/3"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(3))
+                .andExpect(jsonPath("$.role").value("OPERATOR"))
+                .andExpect(jsonPath("$.departments", hasSize(0)));
+    }
+
+    @Test
+    void findStaffUser_mapsTheErrors() throws Exception {
+        // given: criterios 12 y 13
+        when(staff.findStaffUser(3L)).thenThrow(new UserNotFoundException(), new UnauthenticatedException(),
+                new ForbiddenException());
+
+        // when / then
+        for (Object[] expected : new Object[][] {{404, "USER_NOT_FOUND"}, {401, "UNAUTHENTICATED"},
+                {403, "FORBIDDEN"}}) {
+            mvc.perform(get("/api/v1/users/3"))
+                    .andExpect(status().is((Integer) expected[0]))
+                    .andExpect(jsonPath("$.code").value(expected[1]));
+        }
+    }
+
+    @Test
     void findStaff_withARole_returnsThatPageWithRoleAndDepartments() throws Exception {
         // given: criterios 10 y 11 de identity/012 (y 13 de identity/011, con role=TECHNICIAN)
         User technician = user(5L, Role.TECHNICIAN);

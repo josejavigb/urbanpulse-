@@ -80,6 +80,19 @@ public class StaffQueryService {
     }
 
     /**
+     * Una cuenta de personal con sus departamentos activos (spec identity/012, criterio 12). Un ciudadano o un id que
+     * no existe dan USER_NOT_FOUND: el ADMIN solo consulta personal.
+     */
+    @Transactional(readOnly = true)
+    public StaffView findStaffUser(Long userId) {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        User user = userRepository.findById(userId)
+                .filter(candidate -> STAFF_ROLES.contains(candidate.getRole()))
+                .orElseThrow(UserNotFoundException::new);
+        return new StaffView(user, departmentsOf(user));
+    }
+
+    /**
      * Los departamentos activos de un técnico en este momento, ordenados por nombre: la pantalla del ADMIN parte de
      * ellos al abrir el formulario, no de la fila que cargó antes (criterio 17).
      */

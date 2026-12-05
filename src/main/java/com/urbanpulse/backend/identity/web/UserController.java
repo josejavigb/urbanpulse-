@@ -48,6 +48,12 @@ class UserController {
         return new CursorPage<>(page.items().stream().map(StaffUserResponse::from).toList(), page.nextPageToken());
     }
 
+    // Solo ADMIN: una cuenta de personal, con la misma forma que en el listado (spec identity/012). Es el Location del alta
+    @GetMapping("/{id}")
+    StaffUserResponse findStaffUser(@PathVariable Long id) {
+        return StaffUserResponse.from(staff.findStaffUser(id));
+    }
+
     // Solo ADMIN: los departamentos activos del técnico en este momento (spec identity/011, criterio 17)
     @GetMapping("/{id}/departments")
     UserDepartmentsResponse technicianDepartments(@PathVariable Long id) {

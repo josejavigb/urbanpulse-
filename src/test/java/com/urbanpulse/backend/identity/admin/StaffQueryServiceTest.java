@@ -108,6 +108,44 @@ class StaffQueryServiceTest {
         verifyNoInteractions(users, memberships);
     }
 
+    @Test
+    void findStaffUser_returnsAStaffAccountWithItsDepartments() {
+        // given: criterio 12 de identity/012
+        when(users.findById(5L)).thenReturn(Optional.of(user(5L, Role.TECHNICIAN)));
+        List<UserDepartmentName> current = List.of(new UserDepartmentName(5L, 4L, "Movilidad"));
+        when(memberships.findActiveDepartmentNames(List.of(5L), Role.TECHNICIAN)).thenReturn(current);
+
+        // when
+        StaffQueryService.StaffView view = service.findStaffUser(5L);
+
+        // then
+        assertThat(view.user().getId()).isEqualTo(5L);
+        assertThat(view.departments()).isEqualTo(current);
+        verify(currentUser).requireAnyRole(Role.ADMIN);
+    }
+
+    @Test
+    void findStaffUser_ofACitizenOrAnUnknownUser_throwsUserNotFound() {
+        // given: criterio 12, el ADMIN solo consulta personal
+        when(users.findById(1L)).thenReturn(Optional.of(user(1L, Role.CITIZEN)));
+        when(users.findById(99L)).thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> service.findStaffUser(1L)).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.findStaffUser(99L)).isInstanceOf(UserNotFoundException.class);
+        verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void findStaffUser_withoutTheAdminRole_isForbiddenBeforeReadingAnything() {
+        // given: criterio 13
+        Mockito.doThrow(new ForbiddenException()).when(currentUser).requireAnyRole(Role.ADMIN);
+
+        // when / then
+        assertThatThrownBy(() -> service.findStaffUser(5L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(users, memberships);
+    }
+
     private static User user(long id, Role role) {
         User user = User.register("persona" + id + "@ejemplo.es", "hash", "Persona " + id, role, Instant.now());
         ReflectionTestUtils.setField(user, "id", id);

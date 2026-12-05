@@ -25,7 +25,7 @@ Todo queda dentro de `identity`. Los cambios en código existente de la spec `id
 - Ficheros: `StaffQueryService.findStaffUser(Long userId)`: `requireAnyRole(ADMIN)`; 404 `USER_NOT_FOUND` si no existe o es ciudadano; la cuenta con sus departamentos. `UserController`: `GET /api/v1/users/{id}`.
 - Test que lo demuestra: `StaffQueryServiceTest` (personal, ciudadano, inexistente y sin rol `ADMIN` antes de leer nada) y `UserControllerTest` (200, 404, 401 y 403).
 - Verificar: `./mvnw -Dtest='StaffQueryServiceTest,UserControllerTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Alta de una cuenta de personal (criterios 1 a 9)
 
