@@ -108,7 +108,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `.\mvnw.cmd -B verify`
   - `.\mvnw.cmd -Dtest=OpenApiContractTest -DupdateSnapshot=true test` (solo si queda diferencia) y `git diff docs/api/openapi.json`
   - Subagente `spec-verifier` con la ruta de la spec y después `/code-review` sobre el diff.
-- [ ] Hecho
+- [x] Hecho
 
 ## Cambios en otros bloques
 
@@ -129,11 +129,11 @@ Ninguno. `AttachmentStorage`, `Attachment` y `AttachmentService` solo se usan de
 
 ## Verificación final
 
-- [ ] `.\mvnw.cmd -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test (tabla anterior)
-- [ ] `docs/api/openapi.json` regenerado y con solo las dos respuestas 503 añadidas
-- [ ] `workspace.dsl` y ADR sin cambios: no hay contenedores, relaciones ni decisión nueva (el ADR-0010 sigue aceptado y el derivado del DD-005 queda fuera)
-- [ ] D-24 añadida y D-12 actualizada en `docs/specs/incidents/deuda-tecnica.md`; entrada en `[Unreleased]` de `CHANGELOG.md`
+- [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1623, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (2026-12-05)
+- [x] Cada criterio de aceptación tiene su test (tabla anterior)
+- [x] `docs/api/openapi.json` regenerado y con solo las dos respuestas 503 añadidas
+- [x] `workspace.dsl` y ADR sin cambios: no hay contenedores, relaciones ni decisión nueva (el ADR-0010 sigue aceptado y el derivado del DD-005 queda fuera)
+- [x] D-24 añadida y D-12 actualizada en `docs/specs/incidents/deuda-tecnica.md`; entrada en `[Unreleased]` de `CHANGELOG.md`
 - [ ] `spec-verifier` y `/code-review` sin hallazgos abiertos
 
 ## ¿Qué haría fallar esto?
