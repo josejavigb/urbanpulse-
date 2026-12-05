@@ -6,6 +6,7 @@ import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
+import com.urbanpulse.backend.incidents.storage.AttachmentStorageSelector;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -33,14 +34,14 @@ public class AttachmentService {
 
     private final IncidentService incidentService;
     private final AttachmentRepository attachmentRepository;
-    private final AttachmentStorage storage;
+    private final AttachmentStorageSelector storages;
     private final CurrentUserService currentUserService;
 
     public AttachmentService(IncidentService incidentService, AttachmentRepository attachmentRepository,
-                             AttachmentStorage storage, CurrentUserService currentUserService) {
+                             AttachmentStorageSelector storages, CurrentUserService currentUserService) {
         this.incidentService = incidentService;
         this.attachmentRepository = attachmentRepository;
-        this.storage = storage;
+        this.storages = storages;
         this.currentUserService = currentUserService;
     }
 
@@ -67,6 +68,8 @@ public class AttachmentService {
                 .orElseThrow(() -> new AttachmentTypeNotAllowedException(declaredContentType));
 
         String storageKey = UUID.randomUUID().toString();
+        // Se escribe en el almacen activo y el rollback borra de ese mismo, aunque el activo cambie entre medias.
+        AttachmentStorage storage = storages.active();
         StoredContent stored = storage.store(storageKey, in);
         // No dejar ficheros huerfanos si la transaccion se deshace (spec 005; deuda D-14 para caidas del proceso).
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
@@ -122,7 +125,7 @@ public class AttachmentService {
             throw new AttachmentNotFoundException(attachmentId);
         }
         return new AttachmentContent(
-                storage.load(attachment.getStorageKey()),
+                storages.forLocation(attachment.getStorageLocation()).load(attachment.getStorageKey()),
                 attachment.getContentType(),
                 attachment.getSizeBytes(),
                 "attachment-" + attachmentId + "." + extensionOf(attachment.getContentType()));

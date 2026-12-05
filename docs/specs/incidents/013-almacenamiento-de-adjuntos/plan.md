@@ -69,7 +69,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - Criterio 8: ampliar `upload_whenTransactionRollsBack_deletesStoredFile` y añadir `upload_withActiveObject_whenRollsBack_deletesFromObjectNotLocal`; `upload_whenTransactionCommits_keepsStoredFile` se conserva.
   - Los tests existentes de `AttachmentServiceTest` (spec 005 y 008) siguen en verde.
 - Verificar: `.\mvnw.cmd -B -Dtest='AttachmentServiceTest,AttachmentIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Respuesta 503 en el controlador y contrato OpenAPI
 
