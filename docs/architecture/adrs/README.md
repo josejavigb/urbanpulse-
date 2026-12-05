@@ -25,6 +25,8 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0015](0015-permitir-que-search-consulte-el-contexto-urbano.md) | `search` lista distritos y filtra lotes acotados mediante `UrbanContextService` (RF07) | accepted (2026-11-02) | P4, P5 |
 | [0016](0016-permitir-respuesta-acotada-sin-cursor-para-el-mapa.md) | RF08 devuelve puntos limitados y truncado explícito, como excepción exclusiva al cursor de ADR-0008 | accepted (2026-12-02) | search, incidents, frontend |
 | [0017](0017-incorporar-observaciones-aemet-al-contexto.md) | Observaciones AEMET con procedencia temporal y foto reproducible, derivado de DD-002 | proposed | urbancontext |
+| [0020](0020-servicio-de-auditoria-con-base-de-datos-propia.md) | Servicio de auditoría con su propia base de datos (`audit-db`), alimentado por HTTP desde el registro de eventos del monolito; registro de solo añadir y tablas resumen como modelo de lectura de CQRS, derivado de DD-003 | proposed | Servicio de auditoría, identity, frontend |
+| [0021](0021-rol-auditor-de-solo-lectura.md) | Rol `AUDITOR`, de solo lectura de la auditoría; con `ADMIN`, los únicos que acceden al panel de auditoría, derivado de DD-003 | proposed | identity, frontend |
 
 0016 pertenece a la [PR #181](https://github.com/josejavigb/urbanpulse-/pull/181), todavía sin integrar; su aceptación documental no fusiona esa PR. 0017 sigue como propuesta independiente.
 
