@@ -282,7 +282,6 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
-  // El ADMIN empieza en /admin (spec frontend/008): lo prueba navigation.test.tsx
   it.each<Role>(['OPERATOR', 'TECHNICIAN'])(
     'el personal (%s) acaba en /inbox y consulta la bandeja, no el listado ciudadano (criterio 7)',
     async role => {
@@ -308,6 +307,15 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
       })
     },
   )
+
+  it('el ADMIN acaba en /admin, su inicio (spec frontend/008), y no consulta el listado ciudadano (criterio 7)', async () => {
+    const incidents = incidentsRespond({ items: [FAROLA], nextPageToken: null })
+    const router = renderApp('/incidents', 'ADMIN')
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin')
+    expect(incidents.requests).toHaveLength(0)
+  })
 
   it('la carga y el error se anuncian en una región aria-live, y la pantalla ya no es un hueco (criterio 8)', async () => {
     let release!: () => void
