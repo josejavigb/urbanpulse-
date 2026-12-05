@@ -46,7 +46,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `IncidentControllerTest`: ampliar `create_withValidRequest_returns201WithLocation` y `getIncident_withExistingId_returns200` con `jsonPath("$.uuid")`, y `findMine_withDefaults_returns200WithPage` con `jsonPath("$.items[0].uuid")`.
   - `IncidentApiIntegrationTest.create_thenGetLocation_returnsSameIncident`: el 201 y el GET devuelven el mismo `uuid`, y es un UUID válido y no nulo.
   - `IncidentListIntegrationTest.findMine_with25Incidents_returnsNewest20AndThenRemaining5`: cada elemento lleva `uuid`.
-  - `OpenApiContractTest`: tras regenerar, el diff de `docs/api/openapi.json` solo añade `uuid` (`format: uuid`, en `required`) a `IncidentResponse` e `IncidentSummary`.
+  - `OpenApiContractTest`: tras regenerar, el diff de `docs/api/openapi.json` solo añade `uuid` (`format: uuid`; la instantánea no usa `required`, lo obligatorio sale del `Required<...>` del frontend) a `IncidentResponse` e `IncidentSummary`.
 - Verificar:
   - `.\mvnw.cmd -Dtest='IncidentControllerTest,IncidentApiIntegrationTest,IncidentListIntegrationTest' test`
   - `.\mvnw.cmd -Dtest=OpenApiContractTest -DupdateSnapshot=true test`
@@ -81,7 +81,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 
 ### 6. Frontend: tipos y fixtures
 
-- Ficheros: `frontend/src/features/incidents/list/IncidentCard.test.tsx` (fixture `incident()`, línea 10) y `frontend/src/features/incidents/list/MyIncidentsPage.test.tsx` (función `incident`, línea 14): añadir `uuid` con un UUID de prueba. `frontend/src/api/generated/api.d.ts` se regenera con `npm run generate:api` y no se sube. `detail/testFixtures.ts` no está tipado y no cambia. No se toca ningún componente.
+- Ficheros: `frontend/src/features/incidents/list/IncidentCard.test.tsx` (fixture `incident()`, línea 10) y `frontend/src/features/incidents/list/MyIncidentsPage.test.tsx` (función `incident`, línea 14) y `frontend/src/features/incidents/detail/IncidentPriorityHistory.test.tsx` (pasa el fixture como `Incident` tipado; lo señaló `tsc`): añadir `uuid` con un UUID de prueba. `frontend/src/api/generated/api.d.ts` se regenera con `npm run generate:api` y no se sube. `detail/testFixtures.ts` no está tipado y no cambia. No se toca ningún componente.
 - Test que lo demuestra (criterio 9): `npm run build` ejecuta `tsc` tras regenerar los tipos y falla si algún fixture tipado como `IncidentSummary` no lleva `uuid` (es obligatorio porque `IncidentSummary` e `Incident` son `Required<...>` del esquema). Los tests de `IncidentCard` y `MyIncidentsPage` siguen en verde: sin cambio de comportamiento. Requiere el paso 3 hecho (`openapi.json` regenerado).
 - Verificar: `cd frontend; npm ci; npm run lint; npm run build; npm test`
 - [x] Hecho
@@ -105,7 +105,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `cd frontend; npm ci; npm run lint; npm run build; npm test`
   - `VolumeDataIntegrationTest` va dentro de `verify`; comprobar que sigue en verde. Si hay base de datos de la carga disponible, `node scripts/volume-data/volume.mjs generate` y `verify` (criterio 8).
   - Subagente `spec-verifier` con la ruta de la spec y después `/code-review` sobre el diff.
-- [ ] Hecho
+- [x] Hecho
 
 ## Cambios en otros bloques
 
@@ -133,11 +133,11 @@ El plan toca tests de bloques ajenos solo para que compilen tras añadir un comp
 
 ## Verificación final
 
-- [ ] `.\mvnw.cmd -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test (tabla anterior)
-- [ ] `docs/api/openapi.json` regenerado y con solo campos añadidos
-- [ ] ADR-0018 escrito y en el índice; `workspace.dsl` sin cambios
-- [ ] `node --test 'scripts/volume-data/**/*.test.mjs'` y frontend en verde
+- [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1597, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (2026-12-05)
+- [x] Cada criterio de aceptación tiene su test (tabla anterior)
+- [x] `docs/api/openapi.json` regenerado y con solo campos añadidos
+- [x] ADR-0018 escrito (`proposed`, pendiente de la revisión de @IgnacioUMA) y en el índice; `workspace.dsl` sin cambios
+- [x] `node --test 'scripts/volume-data/**/*.test.mjs'` 71/71; frontend `lint` y `build` correctos y `npx vitest run --maxWorkers=2` 513/513. Con el paralelismo por defecto fallan 4 o 5 tests por tiempo, también sin esta rama (problema previo, #157)
 - [ ] `spec-verifier` y `/code-review` sin hallazgos abiertos
 
 ## ¿Qué haría fallar esto?
@@ -149,7 +149,6 @@ El plan toca tests de bloques ajenos solo para que compilen tras añadir un comp
 
 ## Riesgos y notas
 
-- **Contradicción con la spec:** la sección "Impacto en otros módulos" solo cuenta las 17 construcciones de `IncidentCreated`. Añadir `uuid` a `IncidentResponse` e `IncidentSummary` rompe además 12 construcciones posicionales en 11 tests (4 en P2, 7 en `lifecycle`/P3 y 1 en `search`; lista en el paso 3). Hay que avisar a José (dueño de `lifecycle`) y actualizar la spec antes de aprobar el plan.
-- El paso 1 que ya existe cubre el valor por defecto, pero el criterio 1 pide filas con el esquema anterior: falta el test en `DatabaseMigrationTest`.
-- `idOf` obliga a añadir un constructor `IncidentNotFoundException(UUID)` y `findByUuid` en `IncidentRepository` (interno de P2), no mencionados en la spec.
-- Orden de commits sugerido: 1) pasos 1 y 2 (`feat(incidents): add stable incident uuid`), 2) paso 3 con la instantánea y los tests de otros bloques, 3) pasos 4 y 5 juntos, 4) paso 6, 5) ADR y cierre.
+- Resuelto al implementar: la spec ya recoge los constructores de `IncidentResponse` de `lifecycle` (P3) y `search`; el criterio 1 tiene su test en `DatabaseMigrationTest`; `findByUuid` y el constructor `IncidentNotFoundException(UUID)` son internos de P2.
+- `IncidentNotFoundException(UUID)` no incluye el UUID en el mensaje, para no escribirlo en los logs (DD-001 §7.5).
+- `volume.mjs generate`/`verify` contra una base real no se ha ejecutado; lo cubre `VolumeDataIntegrationTest`, que ejecuta el mismo SQL.

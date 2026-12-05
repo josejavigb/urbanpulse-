@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada       # borrador | aprobada | implementada
 modulo: incidents
 rf: [RF03, RF18]
 autor: Fernando Pinilla Molina
