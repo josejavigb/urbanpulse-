@@ -53,4 +53,4 @@ Datos sintéticos y API real; borrador seleccionado antes de guardar:
 
 - La disponibilidad real de las fuentes municipales y las teselas sigue pendiente por el 403 del proxy del entorno. Se bloquearon las teselas durante la navegación; la ubicación y el estado degradado siguen visibles. No se valida AEMET.
 - La ficha respeta los contratos actuales; #192/#204 y #198 siguen bajo sus responsables. No implementa el ámbito técnico futuro, una nueva bandeja ni almacenamiento externo.
-- Resultado desconocido de POST: no hay reenvío automático ni promesa de exactamente una escritura ante un reenvío manual. Se conserva el éxito confirmado y se indica comprobar el historial (D-F3). El control visual de resolución según asignación resuelve D-F1; el servidor sigue siendo la autoridad.
+- Resultado desconocido de POST: no hay reenvío automático ni promesa de exactamente una escritura ante un reenvío manual. Se conserva el éxito confirmado y se indica comprobar el historial (D-F4, renombrada para no colisionar con la deuda del mapa de #304). El control visual de resolución según asignación resuelve D-F1; el servidor sigue siendo la autoridad.

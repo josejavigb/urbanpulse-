@@ -59,7 +59,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ### 5. Comprobación real, documentación y PR
 
-- Ficheros: spec/plan presentes, `CHANGELOG.md` con entrada acotada al editor y `docs/specs/frontend/deuda-tecnica.md` (D-F1 resuelta y D-F3 explícita); evidencias/capturas bajo este directorio si se generan. No cambiar docs ni contratos de otros bloques.
+- Ficheros: spec/plan presentes, `CHANGELOG.md` con entrada acotada al editor y `docs/specs/frontend/deuda-tecnica.md` (D-F1 resuelta y D-F4 explícita); evidencias/capturas bajo este directorio si se generan. No cambiar docs ni contratos de otros bloques.
 - Verificar con PostgreSQL 16 y backend reales en una base aislada: crear/asignar/empezar trabajo por API, guardar «Falta una pieza» y PNG desde UI sin cambiar estado, comprobar persistencia y resolver solo con el técnico propietario. Repetir móvil/escritorio y ambos temas, controles por teclado y textos largos.
 - Probar en MSW los fallos parciales y el resultado de escritura desconocido sin provocar errores artificiales en backend. La prueba real no acredita por sí sola el ámbito futuro #192 ni completa el acceso desde «Mis trabajos».
 - Ejecutar `./mvnw -B verify`; registrar resumen real junto con lint/build/suite frontend y matriz de criterios. Generar tipos mediante npm; OpenAPI backend no cambia y no se edita a mano. Revisar `git diff --check`, `git diff`, `git status` y base actualizada.
@@ -69,7 +69,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Verificación final
 
-- [x] `./mvnw -B verify`: 1635 tests, cero fallos/errores/omitidos; lint/build correctos y suite frontend: 586 tests en 56 archivos (revisión del 5 de diciembre). Base final `develop 602ef34`; tipos regenerados por los scripts npm existentes. Avisos ajenos: tres de lint en identity y tamaño del bundle.
+- [x] `./mvnw -B verify` sobre `602ef34`: 1635 tests, cero fallos/errores/omitidos. Tras integrar #299 (`52510a8`), backend/OpenAPI idénticos y frontend repetido: lint/build correctos y 586 tests en 56 archivos. Tipos regenerados por los scripts npm existentes. Avisos ajenos: tres de lint en identity y tamaño del bundle.
 - [x] Matriz criterio → evidencia:
 
 | Criterio | Tests previstos |
@@ -104,6 +104,13 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Los pasos se marcan completados únicamente con sus comprobaciones; las verificaciones globales se registran con la base concreta usada.
 
 ## Evidencia durante la implementación
+
+### Compatibilidad con #299 y revisión consumidora de #304 · 2026-12-05
+
+- Rama actualizada sin conflictos con `develop 52510a8` (#299). Solo cambia la configuración compartida de tests frontend; código, contrato y pruebas backend son idénticos a `602ef34`, cuya suite completa de 1635 tests ya pasó en esta revisión.
+- Lectura del cliente de #304 desde el contrato RF08: ruta y tipos generados, bbox, filtros admitidos, límite 500, petición en `moveend`, cancelación de consultas anteriores y aviso de truncado. No se modifica la pantalla ni se afirma una nueva prueba real de teselas o una ejecución integrada de ambas ramas.
+- La PR #304 propone `D-F3` para filtros ausentes del mapa. La deuda propia de visita/respuesta perdida se renombra de `D-F3` a `D-F4`, con sus referencias, para mantener IDs únicos al integrar ambas entregas. No cambia la decisión ni se edita el trabajo de Javi.
+- Comprobación tras #299: **586 tests en 56 archivos, lint y build correctos**. `git diff --quiet 602ef34 HEAD -- src pom.xml mvnw .mvn docs/api/openapi.json` confirma que backend y contrato no han cambiado; no se repite Maven por un ajuste exclusivo de configuración frontend/documentación. Referencias de deuda revisadas y `git diff --check` correcto.
 
 ### Revisión de José y Fernando · 2026-12-05
 
