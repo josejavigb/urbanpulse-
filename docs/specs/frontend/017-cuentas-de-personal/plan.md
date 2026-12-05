@@ -37,7 +37,8 @@ Spec: [spec.md](spec.md) · Backend: [identity/012](../../identity/012-cuentas-d
   - 422 `INVALID_DEPARTMENT`: el error junto a las casillas, los activos se vuelven a pedir y el siguiente envío ya no lleva el dado de baja (criterio 7);
   - error de red o 5xx al crear, conservando lo escrito (criterio 8).
 - Verificar: `npx vitest run src/features/identity/admin`
-- [ ] Hecho
+- Nota de la build: la ruta de `app/access.ts` y `app/routes.tsx` entra en este paso, porque los tests abren la pantalla con `renderApp`. El paso 3 se queda con el acceso desde `/admin` y los tests de navegación.
+- [x] Hecho
 
 ### 3. Ruta y acceso desde administración (criterios 1, 2 y 9)
 
