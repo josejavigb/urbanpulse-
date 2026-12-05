@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada         # borrador | aprobada | implementada
 modulo: incidents
 rf: [RF05, RF02]
 autor: Fernando Pinilla Molina
@@ -46,28 +46,30 @@ No cambian las rutas, los parámetros ni los DTO. Solo se añade una respuesta d
 | `POST /api/v1/incidents/{id}/attachments` | Nuevo error **503 `ATTACHMENT_STORAGE_UNAVAILABLE`** (ProblemDetail) si el almacén falla al escribir. No se guardan metadatos ni se toca la incidencia. El resto de respuestas (201, 401, 403, 404, 409, 413, 422) no cambia |
 | `GET /api/v1/attachments/{attachmentId}/content` | Nuevo error **503 `ATTACHMENT_STORAGE_UNAVAILABLE`** si el almacén del adjunto no responde. Un ciudadano ajeno sigue recibiendo **404 `ATTACHMENT_NOT_FOUND`** antes de consultar el almacén |
 
-`docs/api/openapi.json` se regenera si el snapshot cambia.
+El 503 añade una respuesta a las dos operaciones del contrato OpenAPI. Hoy el contrato de adjuntos solo declara el 200 y el 201, sin errores, así que el 503 se declara con `@ApiResponse` en `AttachmentController` (como en `lifecycle/web/AssignmentController`) y `docs/api/openapi.json` se regenera (`OpenApiContractTest` falla si no coincide). El diff solo debe añadir esas dos respuestas.
 
 ## Diseño
 
-- **Puerto.** `AttachmentStorage` conserva `store`, `load` y `delete`. Su contrato se fija con una batería abstracta de tests (`AttachmentStorageContractTest`) que ejecutan el adaptador de disco y el doble:
+- **Puerto.** `AttachmentStorage` conserva `store`, `load` y `delete` y añade `location()`, la ubicación que sirve. Su contrato se fija con una batería abstracta de tests (`AttachmentStorageContractTest`) que ejecutan el adaptador de disco y el doble:
   - guardar y leer los mismos bytes con el SHA-256 correcto;
-  - leer una clave inexistente da un error identificable;
+  - leer una clave inexistente da `AttachmentContentMissingException` (decisión 5): no es una `DomainException`, así que la descarga responde 500 `INTERNAL_ERROR` sin detalles. Es una inconsistencia del servidor que no se debe reintentar, a diferencia del 503;
   - borrar es idempotente;
   - no se puede escribir fuera del espacio de claves;
-  - un fallo del almacén se traduce en `AttachmentStorageUnavailableException`, no en `IOException` ni en `UncheckedIOException`.
+  - un fallo del almacén al escribir, leer o borrar se traduce en `AttachmentStorageUnavailableException` (un `DomainException` 503 `ATTACHMENT_STORAGE_UNAVAILABLE`), no en `IOException` ni en `UncheckedIOException`;
+  - **`load` abre el flujo dentro de la propia llamada.** Hoy `LocalFileSystemAttachmentStorage.load` devuelve un `PathResource` perezoso (`LocalFileSystemAttachmentStorage.java:46`) y `AttachmentController.download` responde 200 con él (`AttachmentController.java:73-82`): un fallo al leer saldría con la cabecera 200 ya enviada. El contrato exige que el fallo se detecte antes de responder: `load` comprueba que el contenido se puede abrir y, si no, lanza `AttachmentStorageUnavailableException`. El `Resource` devuelto sigue siendo releíble para que Spring atienda `Range`. Un fallo a mitad de la transferencia, con el 200 ya enviado, queda fuera (#200).
 - **Ubicación del adjunto.**
   - Nueva columna `storage_location` en `attachments`, con los valores `LOCAL` y `OBJECT`.
   - Las filas existentes reciben `LOCAL` en la propia migración.
   - El enumerado vive en `incidents.domain`.
 - **Selección del almacén.**
-  - Un componente de `incidents.storage` elige el adaptador por ubicación. La escritura usa el almacén configurado como activo y la lectura usa el de la fila.
+  - Un componente de `incidents.storage` (`AttachmentStorageSelector`) elige el adaptador por ubicación, de forma explícita. La escritura usa el almacén configurado como activo (`urbanpulse.storage.active-location`, por defecto `LOCAL`) y la lectura usa el de la fila.
   - En la aplicación solo hay disco, así que el activo es `LOCAL` y el comportamiento visible no cambia.
+  - **El rollback del alta y el borrado usan la `storage_location` con la que se escribió.** Hoy `AttachmentService.upload` borra con `storage.delete(storageKey)` sin saber en qué almacén escribió (`AttachmentService.java:69-79`). La subida guarda la ubicación del adaptador que escribió y el borrado posterior va a ese mismo adaptador, aunque el activo cambie entre medias.
 - **Proveedor simulado.**
   - `InMemoryObjectAttachmentStorage`, solo en `src/test`. Simula un almacén de objetos privado: claves opacas, creación condicional (no sobrescribe un objeto existente) y fallos que el test puede provocar en `store`, `load` y `delete`.
   - En los tests de integración se registra como almacén `OBJECT` activo.
 - **Fallo al subir.**
-  - Si `store` falla, `AttachmentService.upload` no guarda la fila y responde 503.
+  - Si `store` falla, `AttachmentService.upload` no guarda la fila y responde 503 `ATTACHMENT_STORAGE_UNAVAILABLE`.
   - La transacción del alta ya se confirmó en su propia petición, así que no se ve afectada.
   - Repetir el mismo fichero en otra petición crea un único adjunto nuevo. Evitar el duplicado cuando el primer intento sí se guardó es cosa de #199 y #200.
 
@@ -76,7 +78,7 @@ No cambian las rutas, los parámetros ni los DTO. Solo se añade una respuesta d
 Cada criterio tiene al menos un test.
 
 1. **Contrato del puerto.**
-   - **Dado** el adaptador de disco y el proveedor simulado, **cuando** se ejecuta `AttachmentStorageContractTest`, **entonces** ambos cumplen los mismos casos: ida y vuelta de bytes con su SHA-256, clave inexistente, borrado idempotente, claves fuera del espacio permitido y fallo del almacén traducido a `AttachmentStorageUnavailableException`.
+   - **Dado** el adaptador de disco y el proveedor simulado, **cuando** se ejecuta `AttachmentStorageContractTest`, **entonces** ambos cumplen los mismos casos: ida y vuelta de bytes con su SHA-256, clave inexistente (`AttachmentContentMissingException`), borrado idempotente, claves fuera del espacio permitido y fallo del almacén traducido a `AttachmentStorageUnavailableException`, incluido el fallo de `load` detectado dentro de la propia llamada y no al leer el `Resource`.
    - El test actual del adaptador de disco se conserva.
 2. **Adjuntos existentes.** **Dada** una base de datos migrada con adjuntos anteriores, **entonces** todos tienen `storage_location = LOCAL` y se siguen descargando con los mismos bytes y el mismo SHA-256.
 3. **Lectura de anteriores y nuevos.** **Dado** el almacén activo `OBJECT` (proveedor simulado) y un adjunto anterior en `LOCAL`, **cuando** se sube un adjunto nuevo a la misma incidencia, **entonces**:
@@ -93,10 +95,10 @@ Cada criterio tiene al menos un test.
    - se crea un único adjunto nuevo;
    - la incidencia y el primer adjunto no se repiten ni cambian;
    - el listado muestra exactamente dos.
-7. **Almacén caído al descargar.** **Dado** un adjunto en `OBJECT` y el proveedor simulado sin responder a `load`, **cuando** el dueño lo descarga, **entonces** recibe 503 `ATTACHMENT_STORAGE_UNAVAILABLE`, nunca un 500 ni un cuerpo vacío con 200.
+7. **Almacén caído al descargar.** **Dado** un adjunto en `OBJECT` y el proveedor simulado sin responder a `load`, **cuando** el dueño lo descarga, **entonces** recibe 503 `ATTACHMENT_STORAGE_UNAVAILABLE` con ProblemDetail y `requestId`, nunca un 500 ni un cuerpo vacío con 200. El fallo se produce en `load`, antes de enviar la cabecera (criterio 1).
 8. **Sin regresión.**
    - Siguen en verde los tests de la spec 005 y la 008, `ModularityTests`, `OpenApiContractTest` (con el snapshot regenerado si cambia) y la suite completa (`./mvnw -B verify`).
-   - El rollback del alta sigue borrando el fichero del almacén en el que se escribió.
+   - El rollback del alta sigue borrando el fichero, y lo borra del almacén y con la `storage_location` con que se escribió (con el activo `OBJECT` borra del doble, no del disco).
 
 ## Eventos (ADR-0004)
 
@@ -104,40 +106,38 @@ Ninguno.
 
 ## Datos (ADR-0005)
 
-- **Migración nueva:** `V<yyyyMMddHHmm>__incidents_add_attachment_storage_location.sql`, que añade `storage_location varchar(16) not null default 'LOCAL'` con un `check` de los valores permitidos.
+- **Migración nueva:** `V202612051000__incidents_add_attachment_storage_location.sql`, posterior a `V202612031200` (PR #280) y a `V202612041800` (PR #284, spec `incidents/015`), que añade `storage_location varchar(16) not null default 'LOCAL'` con un `check` de los valores permitidos.
 - No se edita ninguna migración integrada.
 - `ddl-auto: validate` tiene que seguir arrancando.
 
 ## Impacto en otros módulos
 
 - Ninguno en el código.
-- Contrato: un código de error nuevo en dos rutas de P2. El frontend ya muestra cualquier `code` desconocido con `messageForError`. Si se quiere un texto propio, va en una issue aparte de frontend.
+- Contrato: un código de error nuevo en dos rutas de P2 y `docs/api/openapi.json` regenerado. El frontend ya muestra cualquier `code` desconocido con `messageForError`. Si se quiere un texto propio, va en una issue aparte de frontend.
 
 ## Deuda técnica (`docs/specs/incidents/deuda-tecnica.md`)
 
-| ID | Decisión | Criterio de retirada | Se resuelve con |
-|---|---|---|---|
-| D-24 (nueva) | El almacén `OBJECT` solo existe como doble de pruebas; en la aplicación el activo sigue siendo `LOCAL` | Adaptador real cumpliendo el mismo `AttachmentStorageContractTest` contra un SeaweedFS o S3 en Testcontainers | ADR derivado del DD-005 y su adaptador (#198 o issue siguiente) |
-| D-12 | Se actualiza: el código ya permite otro almacén, pero en la aplicación sigue en disco | El mismo que D-24 | El mismo que D-24 |
+| ID | Decisión | Por qué | Riesgo si no se revisa | Revisar cuando | Se resuelve con | Origen (spec) | Estado |
+|---|---|---|---|---|---|---|---|
+| D-24 (nueva) | El almacén `OBJECT` solo existe como doble de pruebas; en la aplicación el activo sigue siendo `LOCAL` | El adaptador real depende del ADR derivado del DD-005, aún sin escribir | El contrato del puerto se prueba solo contra un doble y puede no reflejar a SeaweedFS o S3 | Se apruebe el ADR derivado del DD-005 | Adaptador real que cumpla el mismo `AttachmentStorageContractTest` contra SeaweedFS o S3 en Testcontainers (#198 o la issue siguiente) | spec 013 | Abierta |
+| D-12 (se actualiza) | El código ya permite otro almacén, pero en la aplicación los adjuntos siguen en disco local | Igual que D-24 | Con varias instancias o en AWS los ficheros no se comparten | Igual que D-24 | Igual que D-24 | spec 005 y 013 | Abierta |
+
+D-24 está libre: el último ID de `docs/specs/incidents/deuda-tecnica.md` en `develop` es D-23.
 
 ## Supuestos
 
 - `[CONFIRMADO]` El DD-005 fue validado por el profesor el 1/12. Su ADR aún no existe y el ADR-0010 sigue aceptado.
 - `[CONFIRMADO]` Las subidas son peticiones independientes del alta (spec `frontend/006`): repetir una no repite la incidencia.
 - `[CONFIRMADO]` La descarga ya responde 404 a un ciudadano ajeno antes de leer el fichero (`AttachmentService.loadContent`).
+- `[CONFIRMADO]` `AttachmentStorage.load` devuelve un `Resource` y el adaptador de disco un `PathResource` perezoso; el controlador responde 200 con él sin abrirlo (`AttachmentController.java:73-82`).
 - `[INFERIDO]` Hoy un fallo de escritura acaba como `UncheckedIOException` y 500 `INTERNAL_ERROR`. Lo confirma el test del paso 1 antes de cambiarlo.
 
-## Preguntas abiertas
+## Decisiones
 
-1. **Cómo sabe cada adjunto dónde vive.**
-   - **A (recomendada):** columna `storage_location` y selección explícita. Es lo que pide el DD-005 §7.3 y permite migrar y volver atrás fila a fila.
-   - **B:** sin columna: leer del almacén activo y, si no está, del disco. No cambia el esquema, pero cada lectura de un adjunto antiguo cuesta dos accesos y un fichero perdido se confunde con uno antiguo.
-2. **Código del fallo de almacén.**
-   - **A (recomendada):** 503 `ATTACHMENT_STORAGE_UNAVAILABLE` en la subida y en la descarga. Es un error reconocible y reintentable que el cliente distingue de un fallo general.
-   - **B:** mantener 500 `INTERNAL_ERROR`. No cambia el contrato, pero el cliente no sabe que puede reintentar.
-3. **Dónde vive el proveedor simulado.**
-   - **A (recomendada):** solo en `src/test`. La aplicación no carga código de pruebas y no se adelanta nada al ADR.
-   - **B:** también en `src/main`, tras un perfil `demo`, para enseñarlo sin SeaweedFS. Añade código que no usa la aplicación real.
-4. **Enlace con la issue.**
-   - **A (recomendada):** `Refs #198`. #198 habla de servir las evidencias desde un almacenamiento externo, y eso necesita el ADR y el adaptador real. La issue sigue abierta.
-   - **B:** `Closes #198`, porque sus criterios literales (lectura de anteriores y nuevos, 404 a terceros, reintento sin repetir el alta, contrato en el CI con un proveedor simulado) quedan cubiertos. El adaptador real iría en una issue nueva.
+Respuestas de Fernando, 2026-12-04.
+
+1. **Cómo sabe cada adjunto dónde vive:** columna `storage_location` y selección explícita del adaptador por adjunto (DD-005 §7.3). Permite migrar y volver atrás fila a fila, y evita leer dos veces o confundir un fichero perdido con uno antiguo.
+2. **Código del fallo de almacén:** 503 `ATTACHMENT_STORAGE_UNAVAILABLE` en la subida y en la descarga. Es reintentable y el cliente lo distingue de un 500.
+3. **Proveedor simulado:** vive solo en `src/test`. La aplicación no carga código de pruebas ni adelanta nada al ADR.
+4. **Enlace con la issue:** la PR usa `Refs #198`. El adaptador real necesita el ADR derivado del DD-005, así que la issue sigue abierta.
+5. **Fichero perdido en un almacén disponible:** `load` lanza `AttachmentContentMissingException` y la descarga responde 500 `INTERNAL_ERROR`. No es reintentable, así que no comparte el 503; tampoco 404, que se confundiría con el de terceros. No cambia el contrato OpenAPI. Decidido por Fernando el 2026-12-05.
