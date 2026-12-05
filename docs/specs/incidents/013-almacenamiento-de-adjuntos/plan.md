@@ -53,7 +53,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `AttachmentTest.store_withLocation_keepsStorageLocation`.
   - Arranque con `ddl-auto: validate`: lo ejercita cualquier `@SpringBootTest` (`AttachmentIntegrationTest`).
 - Verificar: `.\mvnw.cmd -B -Dtest='DatabaseMigrationTest,AttachmentTest,AttachmentIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Selector de almacén y `AttachmentService`
 

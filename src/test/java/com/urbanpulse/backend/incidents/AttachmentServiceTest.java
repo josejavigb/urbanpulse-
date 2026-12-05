@@ -6,6 +6,7 @@ import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
+import com.urbanpulse.backend.incidents.domain.StorageLocation;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -394,7 +395,7 @@ class AttachmentServiceTest {
     }
 
     private static Attachment attachmentOf() {
-        return Attachment.store(42L, 7L, UUID.randomUUID().toString(), AttachmentType.JPEG,
+        return Attachment.store(42L, 7L, UUID.randomUUID().toString(), StorageLocation.LOCAL, AttachmentType.JPEG,
                 new StoredContent(4L, SHA256), Instant.parse("2026-10-25T13:40:00Z"));
     }
 

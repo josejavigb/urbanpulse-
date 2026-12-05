@@ -79,7 +79,8 @@ public class AttachmentService {
         });
 
         Attachment saved = attachmentRepository.save(Attachment.store(
-                incidentId, currentUserService.currentUserId(), storageKey, type, stored, Instant.now()));
+                incidentId, currentUserService.currentUserId(), storageKey, storage.location(), type, stored,
+                Instant.now()));
         return toResponse(saved);
     }
 
