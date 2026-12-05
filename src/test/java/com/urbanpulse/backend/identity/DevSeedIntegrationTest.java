@@ -23,6 +23,8 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ResourceDatabasePopulator;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -90,5 +92,39 @@ class DevSeedIntegrationTest {
 
         // then
         assertThat(applied).isNotEmpty().allSatisfy(script -> assertThat(schemaScripts).contains(script));
+    }
+
+    @Test
+    void devProfile_givesEveryTechnicianADepartmentAndEveryDepartmentATechnician() {
+        // when / then: spec identity/011, criterio 15
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM users u
+                WHERE u.email LIKE 'tecnico%@urbanpulse.dev'
+                  AND NOT EXISTS (SELECT 1 FROM user_departments ud WHERE ud.user_id = u.id)""", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM departments d
+                WHERE NOT EXISTS (SELECT 1 FROM user_departments ud WHERE ud.department_id = d.id)""", Integer.class))
+                .isZero();
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM user_departments ud JOIN users u ON u.id = ud.user_id
+                WHERE u.email = 'tecnico@urbanpulse.dev'""", Integer.class))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void devProfile_seedTwice_duplicatesNothing() {
+        // given
+        Integer users = jdbc.queryForObject("SELECT count(*) FROM users", Integer.class);
+        Integer memberships = jdbc.queryForObject("SELECT count(*) FROM user_departments", Integer.class);
+
+        // when: spec identity/011, criterio 15, el seed se vuelve a aplicar (como en cada arranque)
+        new ResourceDatabasePopulator(new ClassPathResource("db/seed/afterMigrate.sql"))
+                .execute(jdbc.getDataSource());
+
+        // then
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(users);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM user_departments", Integer.class))
+                .isEqualTo(memberships);
     }
 }
