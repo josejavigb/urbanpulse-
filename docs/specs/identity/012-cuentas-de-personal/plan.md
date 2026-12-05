@@ -59,19 +59,19 @@ Todo queda dentro de `identity`. Los cambios en código existente de la spec `id
   - `CHANGELOG.md`: entrada en `[Unreleased]` → `Added`.
 - Test que lo demuestra: `OpenApiContractTest`, `ModularityTests` y la suite completa.
 - Verificar: `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`, y después `./mvnw -B verify`.
-- [ ] Hecho
+- [x] Hecho: `Tests run: 1659, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`. El contrato quita `TechnicianResponse` y `CursorPageTechnicianResponse`, añade `CreateStaffUserRequest`, `StaffUserResponse` y `CursorPageStaffUserResponse`, cambia el listado (`findStaff`, `role` opcional) y añade `POST /users` y `GET /users/{id}`.
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega el resumen)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1659, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1, 2, 4, 7, 8 y 9 → `StaffAccountServiceTest`, `UserControllerTest`
   - Criterios 2, 3, 4, 5 y 7 → `StaffAccountsIntegrationTest`
   - Criterio 6 → `UserControllerTest`
   - Criterios 10, 11 y 13 → `StaffQueryServiceTest`, `UserControllerTest`, `StaffAccountsIntegrationTest`
   - Criterio 12 → `StaffQueryServiceTest`, `UserControllerTest`
   - Criterio 14 → `OpenApiContractTest`, `ModularityTests`, verify
-- [ ] La contraseña no aparece en ninguna respuesta, log ni detalle de auditoría (lo comprueban los tests del criterio 1 y del 4)
+- [x] La contraseña no aparece en ninguna respuesta, log ni detalle de auditoría (lo comprueban los tests del criterio 1 y del 4)
 
 ## ¿Qué haría fallar esto?
 
