@@ -1,19 +1,31 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
+import java.time.Duration;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mail.MailSendException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -29,6 +41,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class StuckSendingEmailTaskIntegrationTest {
 
     private static final AtomicLong NEXT_USER = new AtomicLong(260_000);
+    private static final String ADDRESS = "ciudadano260@urbanpulse.dev";
 
     @Autowired
     private StuckSendingEmailTask task;
@@ -80,6 +93,58 @@ class StuckSendingEmailTaskIntegrationTest {
         assertThat(jdbc.queryForObject("""
                 select email_claimed_at > now() - interval '1 minute' from notifications
                 where id = ? and email_status = 'SENDING'""", Boolean.class, pending)).isTrue();
+    }
+
+    @Test
+    @Tag("regression")
+    void lateSentResult_afterTheTaskFailedTheEmail_keepsFailedAndLogsIt(CapturedOutput output) {
+        // given: mientras el envío está en curso, otra parte (la tarea) pasa el correo de SENDING a FAILED
+        long notificationId = notification("PENDING", "null");
+        JavaMailSender mailSender = mock(JavaMailSender.class);
+        doAnswer(invocation -> failWhileSending(notificationId)).when(mailSender).send(any(SimpleMailMessage.class));
+
+        // when: el envío termina bien después
+        assertThatNoException().isThrownBy(() -> listener(mailSender).on(new NotificationCreated(notificationId)));
+
+        // then: sigue en FAILED, con una línea de log que da el id y nunca la dirección
+        assertThat(emailStatusOf(notificationId)).isEqualTo("FAILED");
+        assertThat(output).contains("Correo de la notificacion " + notificationId
+                + " enviado aunque ya constaba como fallido").doesNotContain(ADDRESS);
+    }
+
+    @Test
+    @Tag("regression")
+    void lateFailedResult_afterTheTaskFailedTheEmail_keepsFailed() {
+        // given: igual, pero el envío termina en fallo
+        long notificationId = notification("PENDING", "null");
+        JavaMailSender mailSender = mock(JavaMailSender.class);
+        doAnswer(invocation -> {
+            failWhileSending(notificationId);
+            throw new MailSendException("SMTP caído");
+        }).when(mailSender).send(any(SimpleMailMessage.class));
+
+        // when / then
+        assertThatNoException().isThrownBy(() -> listener(mailSender).on(new NotificationCreated(notificationId)));
+        assertThat(emailStatusOf(notificationId)).isEqualTo("FAILED");
+    }
+
+    /** El listener con la base real; se llama directamente, sin @Async, para ver si lanza. */
+    private EmailNotificationListener listener(JavaMailSender mailSender) {
+        UserDirectory userDirectory = mock(UserDirectory.class);
+        when(userDirectory.emailOf(any())).thenReturn(Optional.of(ADDRESS));
+        @SuppressWarnings("unchecked")
+        ObjectProvider<JavaMailSender> provider = mock(ObjectProvider.class);
+        when(provider.getIfAvailable()).thenReturn(mailSender);
+        return new EmailNotificationListener(notificationRepository, userDirectory, provider, transactionManager,
+                "no-reply@urbanpulse.dev", 3, Duration.ZERO);
+    }
+
+    /** Lo que hace la tarea con un correo atascado: de SENDING a FAILED, en su propia transacción. */
+    private Object failWhileSending(long notificationId) {
+        int failed = new TransactionTemplate(transactionManager)
+                .execute(status -> notificationRepository.failSendingEmail(notificationId));
+        assertThat(failed).isEqualTo(1);
+        return null;
     }
 
     /** Inserta una notificación con su entrega por correo y el instante de la reserva (una expresión SQL). */
