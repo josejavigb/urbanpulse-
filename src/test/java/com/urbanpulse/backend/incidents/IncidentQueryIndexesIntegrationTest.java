@@ -115,6 +115,46 @@ class IncidentQueryIndexesIntegrationTest {
                 .containsExactlyElementsOf(expected));
     }
 
+    @Test
+    void migration_createsOnlyTheApprovedIndexes() {
+        // given / when
+        List<String> indexes = jdbc.queryForList(
+                "select indexname from pg_indexes where schemaname = 'public' and tablename = 'incidents' "
+                        + "order by indexname", String.class);
+
+        // then
+        assertThat(indexes).containsExactlyInAnyOrder("incidents_pkey", "incidents_reporter_created_idx",
+                "incidents_priority_rank_created_idx", "incidents_created_idx", "incidents_lat_lon_idx");
+    }
+
+    @Test
+    void priorityRank_isGeneratedAndNotWritten() {
+        // given: una incidencia nueva, sin prioridad. Se borra al acabar para no cambiar las consultas de la línea base.
+        Long reporter = jdbc.queryForObject("select min(id) from users", Long.class);
+        Incident incident = incidents.save(Incident.report(new ReportIncidentCommand("Rango de prioridad", null, null,
+                36.72, -4.42, LocationSource.MAP, null), reporter, REFERENCE));
+        Long id = incident.getId();
+        try {
+            // then: sin prioridad vale 4, y Hibernate no escribió la columna (si lo hubiera hecho, PostgreSQL habría
+            // rechazado el INSERT de una columna generada)
+            assertThat(rankInDatabase(id)).isEqualTo(4);
+            assertThat(incidents.findById(id).orElseThrow().getPriorityRank()).isEqualTo((short) 4);
+
+            // when / then: cada cambio de prioridad deja el rango del CASE de las consultas
+            for (IncidentPriority priority : IncidentPriority.values()) {
+                Incident current = incidents.findById(id).orElseThrow();
+                current.changePriority(priority, REFERENCE.plusSeconds(60));
+                incidents.save(current);
+
+                assertThat(rankInDatabase(id)).as("priority_rank con %s", priority).isEqualTo(rank(priority));
+                assertThat(incidents.findById(id).orElseThrow().getPriorityRank())
+                        .isEqualTo((short) rank(priority));
+            }
+        } finally {
+            jdbc.update("delete from incidents where id = ?", id);
+        }
+    }
+
     // ---------------------------------------------------------------- las consultas
 
     /** Cada consulta con su nombre, en un orden fijo, y con los ids que devuelve. */
@@ -311,6 +351,10 @@ class IncidentQueryIndexesIntegrationTest {
             case MEDIUM -> 2;
             case LOW -> 3;
         };
+    }
+
+    int rankInDatabase(Long id) {
+        return jdbc.queryForObject("select priority_rank from incidents where id = ?", Integer.class, id);
     }
 
     static PageCursor cursorOf(Incident incident) {

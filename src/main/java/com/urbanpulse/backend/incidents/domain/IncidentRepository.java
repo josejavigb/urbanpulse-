@@ -38,13 +38,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
               and (:hasCreatedTo = false or i.createdAt < :createdToExclusive)
               and (:hasPriority = false or i.priority = :priority)
               and (:hasExcluded = false or i.id not in :excludedIds)
-            order by case
-                when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.URGENT then 0
-                when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.HIGH then 1
-                when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.MEDIUM then 2
-                when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.LOW then 3
-                else 4 end,
-                i.createdAt asc, i.id asc""")
+            order by i.priorityRank, i.createdAt asc, i.id asc""")
     List<IncidentMapCandidate> findMapCandidates(
             @Param("bounds") GeoBoundingBox bounds,
             @Param("statuses") Set<IncidentStatus> statuses,
@@ -124,30 +118,12 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
               and (:hasCreatedTo = false or i.createdAt < :createdToExclusive)
               and (:hasPriority = false or i.priority = :priority)
               and (:hasCursor = false or
-                   case
-                       when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.URGENT then 0
-                       when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.HIGH then 1
-                       when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.MEDIUM then 2
-                       when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.LOW then 3
-                       else 4
-                   end > :afterPriorityRank or
-                   (case
-                       when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.URGENT then 0
-                       when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.HIGH then 1
-                       when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.MEDIUM then 2
-                       when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.LOW then 3
-                       else 4
-                   end = :afterPriorityRank
+                   i.priorityRank > :afterPriorityRank or
+                   (i.priorityRank = :afterPriorityRank
                    and (i.createdAt > :afterCreatedAt
                         or (i.createdAt = :afterCreatedAt and i.id > :afterId))))
             order by
-                case
-                    when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.URGENT then 0
-                    when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.HIGH then 1
-                    when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.MEDIUM then 2
-                    when i.priority = com.urbanpulse.backend.incidents.IncidentPriority.LOW then 3
-                    else 4
-                end,
+                i.priorityRank,
                 i.createdAt asc,
                 i.id asc""")
     List<Incident> findStaffCandidates(

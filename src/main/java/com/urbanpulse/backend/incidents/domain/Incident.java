@@ -72,6 +72,10 @@ public class Incident {
     @Column(length = 20)
     private IncidentPriority priority;
 
+    // Columna generada por PostgreSQL a partir de priority (spec incidents/014): solo se lee, Hibernate no la escribe.
+    @Column(name = "priority_rank", insertable = false, updatable = false)
+    private Short priorityRank;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
