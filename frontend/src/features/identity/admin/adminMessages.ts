@@ -13,6 +13,19 @@ export const catalogErrors: Record<string, UserMessage> = {
   CATEGORY_NOT_FOUND: { title: 'Esa categoría ya no existe.', detail: 'Vuelve a cargar la lista.' },
 }
 
+// Los textos de los code al guardar los departamentos de un técnico (spec frontend/016, criterio 6)
+export const technicianErrors: Record<string, UserMessage> = {
+  INVALID_DEPARTMENT: {
+    title: 'Alguno de los departamentos ya no está activo.',
+    detail: 'Hemos actualizado la lista: revisa lo marcado y vuelve a guardar.',
+  },
+  USER_NOT_FOUND: { title: 'Ese técnico ya no existe.', detail: 'Hemos vuelto a cargar la lista.' },
+  USER_NOT_TECHNICIAN: { title: 'Esa persona ya no es técnica.', detail: 'Hemos vuelto a cargar la lista.' },
+}
+
+/** Con estos code el técnico ya no está o ha dejado de serlo: la pantalla vuelve a cargar la lista. */
+export const technicianReloadCodes = new Set(['USER_NOT_FOUND', 'USER_NOT_TECHNICIAN'])
+
 /** Cada acción de la auditoría en texto (spec frontend/008, criterio 10). Una acción que no está aquí se muestra con su código. */
 export const auditActions: Record<string, string> = {
   CATEGORY_CREATED: 'Categoría creada',
@@ -33,10 +46,12 @@ export const auditActions: Record<string, string> = {
   INCIDENT_REOPENED: 'Incidencia reabierta',
   INCIDENT_PRIORITY_CHANGED: 'Prioridad cambiada',
   URBAN_CONTEXT_ASSET_SELECTED: 'Activo urbano asociado',
+  USER_DEPARTMENTS_CHANGED: 'Departamentos del técnico cambiados',
 }
 
 export const resourceTypes: Record<string, string> = {
   INCIDENT: 'Incidencia',
   CATEGORY: 'Categoría',
   DEPARTMENT: 'Departamento',
+  USER: 'Usuario',
 }

@@ -75,14 +75,21 @@ class EmailNotificationListener {
         }
         Notification notification = claimed.get();
         EmailStatus result = deliver(notification);
-        transactions.executeWithoutResult(status -> notificationRepository.findById(notification.getId())
-                .ifPresent(stored -> {
-                    if (result == EmailStatus.SENT) {
-                        stored.markEmailSent();
-                    } else {
-                        stored.markEmailFailed();
-                    }
-                }));
+        transactions.executeWithoutResult(status -> saveResult(notification.getId(), result));
+    }
+
+    /**
+     * Guarda el resultado solo si el correo sigue en SENDING. Si otra parte ya decidió la entrega (la tarea de los
+     * correos atascados lo pasó a FAILED, issue #260), el resultado se ignora sin error.
+     */
+    private void saveResult(Long notificationId, EmailStatus result) {
+        if (result == EmailStatus.SENT) {
+            if (notificationRepository.markSendingEmailSent(notificationId) == 0) {
+                log.warn("Correo de la notificacion {} enviado aunque ya constaba como fallido", notificationId);
+            }
+        } else {
+            notificationRepository.failSendingEmail(notificationId);
+        }
     }
 
     /** Pasa la entrega de PENDING a SENDING y devuelve la notificación, o nada si otro proceso ya la tiene. */

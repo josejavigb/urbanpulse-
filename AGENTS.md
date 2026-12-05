@@ -92,7 +92,11 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - `departmentExists(departmentId)`: el departamento existe y está activo.
 
   `GET /api/v1/categories` y `GET /api/v1/departments` los listan sin token. Crearlos, editarlos y darlos de baja (baja lógica) es solo para `ADMIN`. Simula `CatalogService` en tus tests.
-- **Directorio de usuarios (`identity.UserDirectory`, spec `identity/009`):** `emailOf(userId)` da el correo de un usuario (normalizado), o vacío si no existe o el id es `null`. No lee el usuario actual ni exige rol, así que sirve desde un listener. Simúlalo en tus tests con `@MockitoBean`.
+- **Directorio de usuarios (`identity.UserDirectory`, specs `identity/009` e `identity/011`):** no lee el usuario actual ni exige rol, así que sirve desde un listener. Simúlalo en tus tests con `@MockitoBean`.
+  - `emailOf(userId)`: el correo de un usuario (normalizado), o vacío si no existe o el id es `null`.
+  - `departmentIdsOf(userId)`: los departamentos activos de un técnico; vacío si no tiene, no es técnico o no existe.
+  - `technicianIdsIn(departmentId)`: los técnicos de un departamento activo.
+  - Si la consulta falla, lanzan la excepción: nunca devuelven vacío por un error, así que un fallo no se confunde con "sin departamentos". El `ADMIN` gestiona los departamentos de cada técnico con `PUT /api/v1/users/{id}/departments`.
 - **Arranque local:** el backend necesita la variable `JWT_SECRET`. Con el perfil `dev` hay un usuario de ejemplo por rol (`docs/development.md`).
 - **Registro de auditoría (RF18, spec `identity/008`):** implantado. Para dejar constancia de un cambio relevante, publica `shared.AuditableAction` en tu servicio, dentro de la transacción y solo si la acción cambia algo; `identity` lo guarda en `audit_logs` (solo se añaden filas) y el `ADMIN` lo consulta en `GET /api/v1/audit-logs`. Guía en la skill `backend-module`.
 - **Correo (ADR-0013, spec `lifecycle/005`):** cada usuario elige si recibe también por correo sus notificaciones (`GET`/`PUT /api/v1/notification-preferences`, desactivado por defecto). Si lo tiene activo, la notificación nace en `PENDING` y `EmailNotificationListener` la envía con `JavaMailSender` después del commit: reserva el envío (`SENDING`) y lo intenta hasta 3 veces solo si el servidor rechaza la conexión, sin duplicar nunca el correo (`SENT` o `FAILED`, spec `lifecycle/008`). En tus tests, simula `JavaMailSender` con `@MockitoBean`; en local, Mailpit (`docs/development.md`).
