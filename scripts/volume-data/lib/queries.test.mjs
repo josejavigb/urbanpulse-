@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readdir } from 'node:fs/promises'
 import { describe, it } from 'node:test'
 import {
-  buildExecute, countParameters, loadQuerySql, parseContext, QUERIES, QUERIES_DIR, QueryError, selectQueries, sqlLiteral,
+  buildExecute, countParameters, loadQuerySql, parseContext, QUERIES, QUERIES_DIR, QueryError, seedSql, selectQueries,
+  sqlLiteral,
 } from './queries.mjs'
 
 const CONTEXT = {
@@ -53,6 +54,12 @@ describe('SQL de los parámetros', () => {
 
   it('detecta un $n que falta', () => {
     assert.throws(() => countParameters('select $1, $3'), QueryError)
+  })
+
+  it('regresión: la siembra de C5 no repite claves de adjunto aunque la incidencia de C5 esté entre las primeras', () => {
+    const prefixes = [...seedSql({ c5IncidentId: 1 }).matchAll(/'([a-z]+-)' \|\| /g)].map(match => match[1])
+    assert.equal(prefixes.length, 2)
+    assert.notEqual(prefixes[0], prefixes[1])
   })
 
   it('rechaza un contexto sin incidencias', () => {

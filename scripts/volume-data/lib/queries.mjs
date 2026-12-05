@@ -320,7 +320,7 @@ export function seedSql(ctx) {
 select ${target}, 1, 'seed-' || ${target} || '-' || g, 'image/jpeg', 1000, repeat('a', 64), ${ref} - g * interval '1 hour'
 from generate_series(1, 2000) g;
 insert into attachments (incident_id, uploader_id, storage_key, content_type, size_bytes, sha256, created_at)
-select i.id, 1, 'seed-' || i.id || '-' || g, 'image/jpeg', 1000, repeat('a', 64), ${ref} - ((i.id * 7 + g) % 8000) * interval '1 hour'
+select i.id, 1, 'bulk-' || i.id || '-' || g, 'image/jpeg', 1000, repeat('a', 64), ${ref} - ((i.id * 7 + g) % 8000) * interval '1 hour'
 from (select id from incidents order by id limit 5000) i cross join generate_series(1, 20) g;
 insert into comments (incident_id, author_id, body, created_at)
 select ${target}, 1, 'seed ' || g, ${ref} - g * interval '1 hour'
