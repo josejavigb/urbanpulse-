@@ -6,10 +6,11 @@ import './admin.css'
 const sections = [
   { to: '/admin/departments', title: 'Departamentos', detail: 'Crear, renombrar, dar de baja y reactivar.' },
   { to: '/admin/categories', title: 'Categorías', detail: 'Crear, cambiar su nombre o su departamento, dar de baja y reactivar.' },
+  { to: '/admin/technicians', title: 'Técnicos', detail: 'Los departamentos de cada técnico.' },
   { to: '/admin/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
 ]
 
-/** El inicio del administrador (spec frontend/008, criterio 1): accesos a sus tres pantallas. */
+/** El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, y a Técnicos (spec frontend/016). */
 export function AdminHomePage() {
   return (
     <Page title="Administración">

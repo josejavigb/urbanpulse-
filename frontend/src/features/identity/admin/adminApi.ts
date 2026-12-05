@@ -40,3 +40,32 @@ export function searchAuditLogs(filters: AuditFilters, pageToken?: string, signa
   if (pageToken) query.set('pageToken', pageToken)
   return apiFetch<AuditPage>(`/api/v1/audit-logs?${query}`, { signal })
 }
+
+// Técnicos y sus departamentos (spec frontend/016, API de la spec identity/011)
+export type DepartmentSummary = Required<Schemas['DepartmentSummary']>
+export type Technician = Required<Omit<Schemas['TechnicianResponse'], 'departments'>> & { departments: DepartmentSummary[] }
+export type TechnicianPage = { items?: Technician[]; nextPageToken?: string | null }
+export const TECHNICIANS_PAGE_SIZE = 20
+
+/** Solo los departamentos activos: son los únicos que admite un técnico (spec identity/011). */
+export function listActiveDepartments(signal?: AbortSignal): Promise<Department[]> {
+  return apiFetch<Department[]>('/api/v1/departments', { signal })
+}
+
+export function fetchTechnicians(pageToken?: string, signal?: AbortSignal): Promise<TechnicianPage> {
+  const query = new URLSearchParams({ role: 'TECHNICIAN', pageSize: String(TECHNICIANS_PAGE_SIZE) })
+  if (pageToken) query.set('pageToken', pageToken)
+  return apiFetch<TechnicianPage>(`/api/v1/users?${query}`, { signal })
+}
+
+/** Los departamentos activos del técnico en este momento (spec identity/011, criterio 17). */
+export function fetchTechnicianDepartments(id: number, signal?: AbortSignal): Promise<DepartmentSummary[]> {
+  return apiFetch<{ departments?: DepartmentSummary[] }>(`/api/v1/users/${id}/departments`, { signal })
+    .then(response => response.departments ?? [])
+}
+
+/** Sustituye todos los departamentos del técnico; con la lista vacía lo deja sin ninguno (spec identity/011). */
+export function saveTechnicianDepartments(id: number, departmentIds: number[]): Promise<DepartmentSummary[]> {
+  return apiFetch<{ departments?: DepartmentSummary[] }>(`/api/v1/users/${id}/departments`, { method: 'PUT', body: { departmentIds } })
+    .then(response => response.departments ?? [])
+}

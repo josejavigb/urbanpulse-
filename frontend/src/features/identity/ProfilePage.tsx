@@ -5,7 +5,10 @@ import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import './identity.css'
 
-/** Perfil (spec frontend/001): quién eres y salir. Al salir, RequireSession lleva a /login. */
+/**
+ * Perfil (spec frontend/001): quién eres y salir. Al salir, RequireSession lleva a /login. El técnico ve además sus
+ * departamentos, en el orden de la API (spec frontend/016).
+ */
 export function ProfilePage() {
   const { user, logout } = useSession()
   if (!user) return null
@@ -20,6 +23,12 @@ export function ProfilePage() {
           <dd>{user.email}</dd>
           <dt>Rol</dt>
           <dd>{roleLabels[user.role]}</dd>
+          {user.role === 'TECHNICIAN' && (
+            <>
+              <dt>Departamentos</dt>
+              <dd>{user.departments.length ? user.departments.map(department => department.name).join(', ') : 'Sin departamento'}</dd>
+            </>
+          )}
         </dl>
         <Button variant="secondary" block onClick={logout}>Salir</Button>
       </Card>
