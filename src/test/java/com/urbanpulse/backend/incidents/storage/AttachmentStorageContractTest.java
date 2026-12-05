@@ -25,7 +25,10 @@ abstract class AttachmentStorageContractTest {
     /** Siempre la misma instancia durante un test, para que los ganchos de fallo le afecten. */
     protected abstract AttachmentStorage storage();
 
-    /** Hace que el almacen falle en cualquier operacion (escribir, leer y borrar). */
+    /**
+     * Hace que el almacen falle al escribir y al leer. El fallo al borrar no es portable en disco y lo prueba cada
+     * subclase (ver D-24).
+     */
     protected abstract void makeStorageUnavailable() throws IOException;
 
     private static InputStream streamOf(byte[] bytes) {
