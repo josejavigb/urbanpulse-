@@ -41,7 +41,7 @@ function validate(fullName: string, email: string, password: string, role: strin
 
 // departmentIds[0] y similares son errores de la lista de departamentos
 const fieldOf = (field: string): Field | undefined =>
-  field.startsWith('departmentIds') ? 'departmentIds' : field in fieldMessages ? field as Field : undefined
+  field.startsWith('departmentIds') ? 'departmentIds' : Object.hasOwn(fieldMessages, field) ? field as Field : undefined
 
 type Props = {
   /** Los departamentos activos, para las casillas de un técnico */

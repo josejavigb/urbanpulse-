@@ -59,11 +59,11 @@ Todo queda dentro de `identity`. Los cambios en código existente de la spec `id
   - `CHANGELOG.md`: entrada en `[Unreleased]` → `Added`.
 - Test que lo demuestra: `OpenApiContractTest`, `ModularityTests` y la suite completa.
 - Verificar: `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`, y después `./mvnw -B verify`.
-- [x] Hecho: `Tests run: 1659, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`. El contrato quita `TechnicianResponse` y `CursorPageTechnicianResponse`, añade `CreateStaffUserRequest`, `StaffUserResponse` y `CursorPageStaffUserResponse`, cambia el listado (`findStaff`, `role` opcional) y añade `POST /users` y `GET /users/{id}`.
+- [x] Hecho: `Tests run: 1660, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`. El contrato quita `TechnicianResponse` y `CursorPageTechnicianResponse`, añade `CreateStaffUserRequest`, `StaffUserResponse` y `CursorPageStaffUserResponse`, cambia el listado (`findStaff`, `role` opcional) y añade `POST /users` y `GET /users/{id}`.
 
 ## Verificación final
 
-- [x] `./mvnw -B verify` en verde: `Tests run: 1659, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] `./mvnw -B verify` en verde: `Tests run: 1660, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1, 2, 4, 7, 8 y 9 → `StaffAccountServiceTest`, `UserControllerTest`
   - Criterios 2, 3, 4, 5 y 7 → `StaffAccountsIntegrationTest`

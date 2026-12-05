@@ -109,6 +109,14 @@ class StaffQueryServiceTest {
     }
 
     @Test
+    void findStaff_withTheCitizenRole_isRejectedWithoutReading() {
+        // when / then: criterio 10, el listado nunca devuelve ciudadanos
+        assertThatThrownBy(() -> service.findStaff(Role.CITIZEN, 20, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(users, memberships);
+    }
+
+    @Test
     void findStaffUser_returnsAStaffAccountWithItsDepartments() {
         // given: criterio 12 de identity/012
         when(users.findById(5L)).thenReturn(Optional.of(user(5L, Role.TECHNICIAN)));

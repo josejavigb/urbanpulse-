@@ -64,18 +64,16 @@ export function createStaffUser(values: NewStaffUser): Promise<StaffUser> {
 
 // Técnicos y sus departamentos (spec frontend/016, API de la spec identity/011): una cuenta de personal con rol TECHNICIAN
 export type Technician = StaffUser
-export type TechnicianPage = StaffPage
-export const TECHNICIANS_PAGE_SIZE = 20
 
 /** Solo los departamentos activos: son los únicos que admite un técnico (spec identity/011). */
 export function listActiveDepartments(signal?: AbortSignal): Promise<Department[]> {
   return apiFetch<Department[]>('/api/v1/departments', { signal })
 }
 
-export function fetchTechnicians(pageToken?: string, signal?: AbortSignal): Promise<TechnicianPage> {
-  const query = new URLSearchParams({ role: 'TECHNICIAN', pageSize: String(TECHNICIANS_PAGE_SIZE) })
+export function fetchTechnicians(pageToken?: string, signal?: AbortSignal): Promise<StaffPage> {
+  const query = new URLSearchParams({ role: 'TECHNICIAN', pageSize: String(STAFF_PAGE_SIZE) })
   if (pageToken) query.set('pageToken', pageToken)
-  return apiFetch<TechnicianPage>(`/api/v1/users?${query}`, { signal })
+  return apiFetch<StaffPage>(`/api/v1/users?${query}`, { signal })
 }
 
 /** Los departamentos activos del técnico en este momento (spec identity/011, criterio 17). */

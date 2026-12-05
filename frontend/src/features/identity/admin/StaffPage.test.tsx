@@ -74,10 +74,14 @@ describe('Cuentas de personal (spec frontend/017)', () => {
     expect(await screen.findByRole('list', { name: 'Personal' })).toBeInTheDocument()
   })
 
-  it('las casillas de departamentos activos solo salen con Técnico, sin marcar (criterio 3)', async () => {
+  it('las casillas de departamentos activos solo salen con Técnico, sin marcar, y la contraseña va oculta (criterios 3 y 10)', async () => {
     staffApi({ departments: [AGUA, ALUMBRADO, OBRAS] })
     const user = await open()
     expect(screen.queryByRole('group', { name: 'Departamentos' })).not.toBeInTheDocument()
+
+    // La contraseña no se ve en pantalla y el navegador no la autocompleta con la del ADMIN (criterio 10)
+    expect(screen.getByLabelText('Contraseña inicial')).toHaveAttribute('type', 'password')
+    expect(screen.getByLabelText('Contraseña inicial')).toHaveAttribute('autocomplete', 'new-password')
 
     await user.selectOptions(screen.getByLabelText('Rol'), 'TECHNICIAN')
 

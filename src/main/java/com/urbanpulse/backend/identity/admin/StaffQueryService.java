@@ -59,6 +59,9 @@ public class StaffQueryService {
         currentUserService.requireAnyRole(Role.ADMIN);
         PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
 
+        if (role != null && !STAFF_ROLES.contains(role)) {
+            throw new IllegalArgumentException("Solo se listan cuentas de personal: " + role);
+        }
         List<Specification<User>> filters = new ArrayList<>();
         filters.add(role == null
                 ? (root, query, cb) -> root.get("role").in(STAFF_ROLES)

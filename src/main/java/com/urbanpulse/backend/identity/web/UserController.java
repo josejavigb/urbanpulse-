@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -58,6 +59,7 @@ class UserController {
 
     // Solo ADMIN (lo exige el servicio): alta de una cuenta de OPERATOR o TECHNICIAN, este con sus departamentos
     // (spec identity/012). La respuesta nunca lleva la contraseña
+    @ApiResponse(responseCode = "201", description = "Created")
     @PostMapping
     ResponseEntity<StaffUserResponse> createStaffUser(@Valid @RequestBody CreateStaffUserRequest request) {
         StaffUserResponse created = StaffUserResponse.from(staffAccounts.createStaffUser(request.fullName(),
