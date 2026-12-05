@@ -60,12 +60,14 @@ Spec: [spec.md](spec.md) · Backend: [identity/012](../../identity/012-cuentas-d
 
   Sin desplazamiento horizontal y con botones de al menos 48 px.
 - Verificar: `cd frontend && npm ci && npm run lint && npm run build && npm test`, y `./mvnw -B verify`.
-- [ ] Hecho
+- Prueba manual (2026-12-05, Chromium a 360 px, perfil `dev`, tema claro y oscuro): el `ADMIN` crea desde Administración → Cuentas de personal un técnico de Movilidad y un operador. Salen los primeros de la lista, con su rol. Un correo repetido con otras mayúsculas da el error junto al correo. El técnico aparece en Técnicos. Cada uno entra con su contraseña inicial y ve en el perfil su rol, y el técnico, "Movilidad". Sin desplazamiento horizontal y con todos los botones, campos y casillas de al menos 48 px.
+- Nota de la build: con un correo largo, la etiqueta del rol se salía de su tarjeta. Se arregla en `admin.css` (el bloque del nombre puede encogerse y el correo se parte donde haga falta), lo que también vale para las demás listas de administración.
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint`, `npm run build` y `npm test` en verde (pega el resumen)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `npm run lint`, `npm run build` y `npm test` en verde: `Test Files 53 passed (53)`, `Tests 554 passed (554)`. Backend: `./mvnw -B verify` con `Tests run: 1659, Failures: 0, Errors: 0, Skipped: 0`.
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 8 → `StaffPage.test.tsx`; el acceso del criterio 1 y el 401 del 2 → `AdminHomePage.test.tsx`
   - Criterio 9 → `navigation.test.tsx`
   - Criterios 10 y 11 → prueba manual (el 10 también lo cubren los tests de pantalla)
