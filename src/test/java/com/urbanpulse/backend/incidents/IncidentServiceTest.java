@@ -699,7 +699,8 @@ class IncidentServiceTest {
         // then
         assertThat(exception).isNotNull();
         assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
-        assertThat(exception.getMessage()).contains(unknown.toString());
+        // DD-001 §7.5: el UUID no se escribe en los logs
+        assertThat(exception.getMessage()).doesNotContain(unknown.toString());
     }
 
     @Test

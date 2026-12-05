@@ -14,7 +14,8 @@ public class IncidentNotFoundException extends DomainException {
         super(HttpStatus.NOT_FOUND, "INCIDENT_NOT_FOUND", "No existe la incidencia " + id);
     }
 
+    // Sin el UUID en el mensaje: DD-001 §7.5 no permite escribirlo en los logs
     public IncidentNotFoundException(UUID incidentUuid) {
-        super(HttpStatus.NOT_FOUND, "INCIDENT_NOT_FOUND", "No existe la incidencia " + incidentUuid);
+        super(HttpStatus.NOT_FOUND, "INCIDENT_NOT_FOUND", "No existe la incidencia");
     }
 }
