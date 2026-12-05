@@ -1,6 +1,6 @@
 # Decisión de índices (pasos 4 y 6 del plan)
 
-Datos: línea base (`<tamaño>-antes.md`) y medición con la migración (`<tamaño>-despues.md`) en 10.000, 100.000 y 1.000.000 de incidencias, más dos rondas de prueba de candidatos sobre copias de las plantillas de 100.000 y 1.000.000. Todas las tablas son la mediana de tres ejecuciones tras una de calentamiento.
+Datos: línea base (`<tamaño>-antes.md`) y medición con la migración (`<tamaño>-despues.md`) en 10.000, 100.000 y 1.000.000 de incidencias (1.000 no se midió: en 10.000 todas las consultas tardan menos de 12 ms y la curva ya se ve desde ahí), más dos rondas de prueba de candidatos sobre copias de las plantillas de 100.000 y 1.000.000. Todas las tablas son la mediana de tres ejecuciones tras una de calentamiento.
 
 ## Línea base
 
@@ -14,6 +14,8 @@ Entre 10.000 y 100.000 incidencias, C1, C2 y C3 crecen unas diez veces: el coste
 | `(created_at)` | C3 lo usa, pero la ventana de 30 días tiene 82.000 filas en 1.000.000: no mejora (172 → 225 ms) |
 | `(latitude, longitude)` completo | El plan genérico del mapa lo usa con toda la ciudad: 503 → 6.218 ms en 1.000.000 |
 | Parciales con `status in (...abiertos)` | PostgreSQL no puede deducir ese predicado del `status not in (...)` de C3 |
+| `(status, created_at, id)` para C1 (candidato de la spec) | No se probó: no sirve el `ORDER BY` por prioridad (la spec ya lo advertía), así que seguiría habiendo `Sort`. Lo sustituye la decisión 2 |
+| `(reporter_id, status, created_at desc, id desc)` para C4 (candidato de la spec) | No se probó: C4 ya usa `incidents_reporter_created_idx` y tarda menos de 0,4 ms en 1.000.000, con y sin filtro de estado. No hay nada que mejorar |
 | C1 y C2 con `Specification` (decisión 3) | No mejora el plan genérico de C2: la caja y el límite también son parámetros. No entra |
 
 ## Migración elegida
@@ -45,7 +47,8 @@ Todos los índices cumplen el criterio 4 en 100.000 y en 1.000.000. Las mismas f
 
 ## Costes y riesgos aceptados
 
-- **Escrituras:** insertar 10.000 incidencias pasa de 454 a 1.074 ms en 1.000.000 (de 0,05 a 0,11 ms por alta). Los tres índices ocupan 57 MB, y aplicar la migración tarda 12 s.
+- **Escrituras:** insertar 10.000 incidencias pasa de 454 a 1.074 ms en 1.000.000 (de 0,05 a 0,11 ms por alta). Aplicar la migración tarda 12 s.
+- **Tamaño en 1.000.000:** `incidents_priority_rank_created_idx` 38,7 MB, `incidents_open_priority_rank_created_idx` 10,5 MB e `incidents_open_location_idx` 8,1 MB (en 100.000: 5,1, 1,3 y 1,0 MB).
 - **Mapa del centro con filtros:** empeora de 157 a 236 ms. PostgreSQL usa `incidents_open_location_idx` (34.700 abiertas en la caja) y lee 21.500 bloques salteados, casi todos de disco con `shared_buffers` de 128 MB. Queda como D-26.
 - **Planes genéricos:** con `plan_cache_mode = force_generic_plan`, C1 con filtros o con cursor empeora (hasta 574 ms) y C2 sigue en `Seq Scan`. Con el modo por defecto (`auto`), PostgreSQL solo pasa al plan genérico si su coste estimado no supera el de los planes a medida, y aquí lo supera, así que la aplicación sigue con los planes a medida.
 - **k6:** sin carga concurrente todavía (D-25).

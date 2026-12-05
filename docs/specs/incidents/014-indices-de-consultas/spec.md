@@ -79,6 +79,17 @@ Las mediciones con k6 (latencia, throughput, `dropped_iterations` y variabilidad
    - `volume.mjs generate` y `verify` siguen funcionando.
 6. **Entrega a José.** La spec documenta qué etiqueta, tamaño y orden de aplicación de la migración usa José para medir el antes y el después con k6, sin repetir el trabajo de #237.
 
+## Entrega a José (criterio 6)
+
+Para medir con k6 el antes y el después (#195), sin repetir el kit de #237:
+
+- **Migración:** `V202612051200__incidents_add_query_indexes.sql`. Añade la columna generada `priority_rank` y tres índices. Flyway la aplica al arrancar el backend; en 1.000.000 de incidencias tarda unos 12 s.
+- **Antes:** backend y plantillas de `scripts/volume-data` generadas desde `develop` sin esta PR. `generate` crea el esquema con las migraciones de `target/classes`, así que antes de generar hay que ejecutar `./mvnw clean` en la rama que toque (README de `volume-data`).
+- **Después:** el backend de esta PR. Una plantilla del "antes" sirve también: al arrancar el backend sobre la base restaurada, Flyway aplica la migración.
+- **Tamaños:** 10.000, 100.000 y 1.000.000. El millón tarda unos 30 minutos en generarse y ocupa unos 4,3 GB de plantilla más otros tantos de base de trabajo.
+- **Peticiones que deberían cambiar:** la bandeja (`GET /api/v1/search/incidents`), el mapa (`GET /api/v1/search/map-incidents`) y el alta, porque la detección de duplicados va tras el commit. Las cifras con `EXPLAIN` están en `resultados/decision.md`. El mapa del centro con varios filtros empeora (D-26).
+- **Etiqueta de la etapa 2:** la fija José con el kit de #237; esta spec no la define.
+
 ## Contrato (ADR-0008)
 
 Sin cambios.

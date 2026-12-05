@@ -44,7 +44,7 @@ import static org.assertj.core.api.Assertions.fail;
 @Import(TestcontainersConfiguration.class)
 class IncidentQuerySqlCaptureTest {
     private static final Path SCRIPT_DIR = Path.of("scripts/volume-data/sql/explain");
-    private static final String REGENERATE = ".\\mvnw.cmd -Dtest=IncidentQuerySqlCaptureTest -DupdateSnapshot=true test";
+    private static final String REGENERATE = "./mvnw -Dtest=IncidentQuerySqlCaptureTest -DupdateSnapshot=true test";
     private static final Instant NOW = Instant.parse("2026-11-10T09:30:00Z");
     private static final Set<IncidentStatus> STAFF_DEFAULT = EnumSet.of(
             IncidentStatus.REPORTED, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED);

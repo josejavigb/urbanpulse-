@@ -41,7 +41,7 @@ import org.springframework.test.context.DynamicPropertySource;
  * de índices (spec incidents/014, criterio 3). Los ids de cada consulta se guardan en
  * {@code src/test/resources/incidents/query-results-baseline.json}, generado con el código anterior a la migración
  * sobre las 1.000 incidencias de la carga por SQL (spec incidents/010, semilla 42). Si el cambio es intencionado,
- * regenera la línea base con {@code .\mvnw.cmd -Dtest=IncidentQueryIndexesIntegrationTest -DupdateSnapshot=true test}.
+ * regenera la línea base con {@code ./mvnw -Dtest=IncidentQueryIndexesIntegrationTest -DupdateSnapshot=true test}.
  * <p>
  * Los parámetros (categoría, ciudadano, cajas, cursores) salen de la propia carga con SQL determinista, para que cada
  * consulta devuelva filas. Tiene su propia base en el contenedor de {@link VolumeDataIntegrationTest}, porque la carga
@@ -53,7 +53,7 @@ class IncidentQueryIndexesIntegrationTest {
     static final String DB = "query_indexes";
     static final Path BASELINE = Path.of("src", "test", "resources", "incidents", "query-results-baseline.json");
     static final String REGENERATE =
-            ".\\mvnw.cmd -Dtest=IncidentQueryIndexesIntegrationTest -DupdateSnapshot=true test";
+            "./mvnw -Dtest=IncidentQueryIndexesIntegrationTest -DupdateSnapshot=true test";
 
     static final Instant REFERENCE = Instant.parse(VolumeDataIntegrationTest.REFERENCE_DATE + "T00:00:00Z");
     static final Set<IncidentStatus> STAFF_DEFAULT = EnumSet.of(
