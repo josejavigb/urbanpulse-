@@ -25,7 +25,6 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 - Cambio: el test arranca con `TestcontainersConfiguration` y un `StatementInspector` propio (como `IncidentMapQueryIntegrationTest.SqlCapture`), llama a cada método del repositorio con parámetros representativos de la spec y guarda el SQL real con `?` convertidos en `$1`, `$2`... (sin tocar literales). Los ficheros se comparan con lo capturado: si Hibernate genera otro SQL, el test falla y se regenera con `-DupdateSnapshot=true`, como `OpenApiContractTest`. Así los ficheros del script no se quedan desfasados. Los tipos y valores de los parámetros no van en el `.sql`: los fija el paso 2 (`lib/queries.mjs`).
 - Test que lo demuestra: criterio 3 (parte previa: el SQL analizado es el real) y supuesto `[CONFIRMADO]` de la forma de C1 y C2. `IncidentQuerySqlCaptureTest.capture_staffAndMapQueries_matchFilesOfTheScript` (y uno por consulta).
 - Verificar: `.\mvnw.cmd -Dtest=IncidentQuerySqlCaptureTest test` y, para generar los ficheros la primera vez, `.\mvnw.cmd -Dtest=IncidentQuerySqlCaptureTest -DupdateSnapshot=true test`.
-- Modelo: Sonnet high.
 - [x] Hecho
 
 ### 2. `explain.mjs` y sus tests
@@ -42,8 +41,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `explain.test.mjs`: `main` con `psql` simulado devuelve 1 si `restore` se niega (base sin verificar); devuelve 2 con parámetros no válidos; ejecuta 3 veces y descarta la primera; la mediana y el nodo principal salen del JSON del plan; dos ejecuciones con las mismas respuestas producen el mismo resumen (reproducible).
   - `queries.test.mjs`: cada fichero `sql/explain/*.sql` existe y su número de `$n` coincide con el de parámetros del catálogo.
 - Verificar: `node --test 'scripts/volume-data/**/*.test.mjs'`
-- Modelo: Sonnet high.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Línea base (antes de la migración)
 
@@ -62,7 +60,6 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   Orden de los tamaños: 1.000 (si se quiere la curva completa), 10.000 y 100.000 siempre; 1.000.000 si caben 4,3 GB de plantilla más otros 4,3 GB de la base de trabajo y unos 20 minutos de `generate` (README de `volume-data`, "Tiempos"). `generate` solo se repite si la plantilla no existe: las mediciones del "después" reutilizan la misma. Si el millón no cabe, se anota el mayor tamaño medido y se registra en la deuda.
 - Test que lo demuestra: criterio 2 (resultados de C1 a C5 en todos los tamaños que admita la máquina, con la mediana de tres ejecuciones). Se comprueba a mano: un `.md` por tamaño con las cinco consultas, y repetir `explain.mjs --size 10000 --phase antes` da el mismo plan (criterio 1).
 - Verificar: `Get-ChildItem docs\specs\incidents\014-indices-de-consultas\resultados`
-- Modelo: Sonnet low (ejecutar y guardar), Sonnet medium para anotar el equipo.
 - [ ] Hecho
 
 ### 4. Decisión basada en datos
@@ -74,7 +71,6 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `(reporter_id, status, created_at desc, id desc)` para C4: solo si el filtro por estado de un ciudadano con muchos reportes no se resuelve con el índice actual.
 - Test que lo demuestra: criterio 4 (la justificación de cada índice o su descarte con el plan). Revisión humana de Fernando antes de seguir: **para** y espera su visto bueno si algún candidato exige cambiar `Incident` o las consultas de P4.
 - Verificar: revisión de `decision.md` (sin comando).
-- Modelo: Sonnet medium.
 - [ ] Hecho
 
 ### 5. Migración, mapeo y reescritura (solo lo decidido en el paso 4)
@@ -94,7 +90,6 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - Una incidencia que cambia de prioridad (`Incident.changePriority`) y se vuelve a leer, para comprobar que la columna generada la sigue.
   - `ModularityTests` y `OpenApiContractTest` sin cambios.
 - Verificar: `.\mvnw.cmd -Dtest='IncidentQueryIndexesIntegrationTest,IncidentQuerySqlCaptureTest,VolumeDataIntegrationTest,IncidentInboxSearchIntegrationTest,IncidentMapQueryIntegrationTest,ModularityTests,OpenApiContractTest' test`
-- Modelo: Sonnet high.
 - [ ] Hecho
 
 ### 6. Medición después y resultados
@@ -111,7 +106,6 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 - Cambio: por cada índice de la migración, comprobar el criterio 4 en el tamaño de 100.000 o más; si alguno no lo cumple, **sale de la migración** (y se vuelve a ejecutar el paso 5) y se documenta como descartado con su plan. Un candidato descartado por el coste en escrituras va a la deuda con la condición para retomarlo.
 - Test que lo demuestra: criterio 4 y criterio 2 (resultados "antes" y "después" en los mismos tamaños).
 - Verificar: `node scripts\volume-data\volume.mjs verify` sobre la base restaurada (la carga sigue funcionando: criterio 5) y `Get-ChildItem docs\specs\incidents\014-indices-de-consultas\resultados`.
-- Modelo: Sonnet low (ejecutar), Sonnet medium (tabla y descartes).
 - [ ] Hecho
 
 ### 7. Cierre y entrega
@@ -126,7 +120,6 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `node --test 'scripts/volume-data/**/*.test.mjs'`
   - Subagente `spec-verifier` con la ruta de la spec, y después `/code-review` sobre el diff.
 - PR (el equipo decide cuándo): título `feat(incidents): add query indexes` o el tipo que corresponda, `Refs #195`, aviso de que k6 queda para #237 y petición de revisión a @Javier-Hernando si cambian C1 o C2.
-- Modelo: Sonnet medium para CHANGELOG, deuda, spec y plan; Sonnet low para ejecutar los comandos.
 - [ ] Hecho
 
 ## Cambios en otros bloques
