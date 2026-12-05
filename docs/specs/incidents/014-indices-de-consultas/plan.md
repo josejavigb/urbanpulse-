@@ -41,7 +41,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `explain.test.mjs`: `main` con `psql` simulado devuelve 1 si `restore` se niega (base sin verificar); devuelve 2 con parámetros no válidos; ejecuta 3 veces y descarta la primera; la mediana y el nodo principal salen del JSON del plan; dos ejecuciones con las mismas respuestas producen el mismo resumen (reproducible).
   - `queries.test.mjs`: cada fichero `sql/explain/*.sql` existe y su número de `$n` coincide con el de parámetros del catálogo.
 - Verificar: `node --test 'scripts/volume-data/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Línea base (antes de la migración)
 

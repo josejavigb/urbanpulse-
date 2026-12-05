@@ -50,6 +50,15 @@ Todas son opcionales. No hay ninguna contraseña en el repositorio: `psql` se ej
 | `VOLUME_BACKEND_PORT` | `18080` | Puerto de ese backend |
 | `VOLUME_BACKEND_TIMEOUT` | `600` | Segundos que se espera a que responda |
 
+### Planes de las consultas (spec `incidents/014`)
+
+```bash
+node scripts/volume-data/explain.mjs --size 100000 --phase antes --writes
+node scripts/volume-data/explain.mjs --size 100000 --phase despues --writes
+```
+
+Restaura `urbanpulse_ref_<N>` en la base de trabajo (con las mismas comprobaciones que `restore`, así que termina con 1 si la plantilla no está verificada) y ejecuta las consultas C1 a C5 con `EXPLAIN (ANALYZE, BUFFERS)`: una ejecución de calentamiento y la mediana de tres. El SQL es el que genera Hibernate, capturado en `sql/explain/` por `IncidentQuerySqlCaptureTest`. C1 y C2 se miden también con el plan genérico. Con `--phase despues` aplica antes la migración de índices; con `--writes` mide además insertar 10.000 incidencias (se deshace) y el tamaño de cada índice; con `--all`, las 16 formas de C4. Guarda `<N>-<fase>.json` y `.md` en `docs/specs/incidents/014-indices-de-consultas/resultados/`.
+
 ## Qué datos genera
 
 Usuarios, incidencias, historial de estados, asignaciones, prioridades, avisos, candidatos a duplicado y auditoría: las tablas que leen las consultas que se miden. Las categorías y los departamentos son los de Flyway, y los usuarios del perfil `dev` se conservan para iniciar sesión.
