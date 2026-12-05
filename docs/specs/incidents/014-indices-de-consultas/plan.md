@@ -25,7 +25,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 - Cambio: el test arranca con `TestcontainersConfiguration` y un `StatementInspector` propio (como `IncidentMapQueryIntegrationTest.SqlCapture`), llama a cada método del repositorio con parámetros representativos de la spec y guarda el SQL real con `?` convertidos en `$1`, `$2`... (sin tocar literales). Los ficheros se comparan con lo capturado: si Hibernate genera otro SQL, el test falla y se regenera con `-DupdateSnapshot=true`, como `OpenApiContractTest`. Así los ficheros del script no se quedan desfasados. Los tipos y valores de los parámetros no van en el `.sql`: los fija el paso 2 (`lib/queries.mjs`).
 - Test que lo demuestra: criterio 3 (parte previa: el SQL analizado es el real) y supuesto `[CONFIRMADO]` de la forma de C1 y C2. `IncidentQuerySqlCaptureTest.capture_staffAndMapQueries_matchFilesOfTheScript` (y uno por consulta).
 - Verificar: `.\mvnw.cmd -Dtest=IncidentQuerySqlCaptureTest test` y, para generar los ficheros la primera vez, `.\mvnw.cmd -Dtest=IncidentQuerySqlCaptureTest -DupdateSnapshot=true test`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. `explain.mjs` y sus tests
 
