@@ -96,7 +96,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - Criterio 7: `download_whenObjectStoreLoadFails_returns503NotEmpty200`.
   - Criterio 8: `upload_withActiveObject_whenTransactionRollsBack_deletesFromObjectStore` (el doble queda sin objetos).
 - Verificar: `.\mvnw.cmd -B -Dtest=AttachmentStorageLocationIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Cierre
 
