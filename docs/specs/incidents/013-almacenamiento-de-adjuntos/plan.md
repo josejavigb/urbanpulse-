@@ -134,7 +134,7 @@ Ninguno. `AttachmentStorage`, `Attachment` y `AttachmentService` solo se usan de
 - [x] `docs/api/openapi.json` regenerado y con solo las dos respuestas 503 añadidas
 - [x] `workspace.dsl` y ADR sin cambios: no hay contenedores, relaciones ni decisión nueva (el ADR-0010 sigue aceptado y el derivado del DD-005 queda fuera)
 - [x] D-24 añadida y D-12 actualizada en `docs/specs/incidents/deuda-tecnica.md`; entrada en `[Unreleased]` de `CHANGELOG.md`
-- [ ] `spec-verifier` y `/code-review` sin hallazgos abiertos
+- [x] `spec-verifier` (LISTO; dos hallazgos menores corregidos) y `/code-review` (0 violaciones duras, 0 fallos de implementación)
 
 ## ¿Qué haría fallar esto?
 
