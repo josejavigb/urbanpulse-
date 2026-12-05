@@ -48,7 +48,7 @@ Spec: [spec.md](spec.md) · Backend: [identity/012](../../identity/012-cuentas-d
   - `navigation.test.tsx`: `CITIZEN`, `OPERATOR` y `TECHNICIAN` vuelven a su inicio desde `/admin/staff`.
 - Nota: si los tests del paso 2 necesitan abrir la pantalla con `renderApp`, la ruta entra en el paso 2, como en `frontend/016`.
 - Verificar: `npx vitest run src/app src/features/identity/admin`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Cierre y prueba manual (criterios 10 y 11)
 
