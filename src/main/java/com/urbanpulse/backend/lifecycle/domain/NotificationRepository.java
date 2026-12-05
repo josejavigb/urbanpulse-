@@ -48,6 +48,12 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             order by id""", nativeQuery = true)
     List<Long> findEmailIdsSendingLongerThan(@Param("seconds") long seconds);
 
+    /** Pasa un correo de SENDING a SENT; devuelve 0 si ya estaba decidido (issue #260). */
+    @Modifying
+    @Query(value = "update notifications set email_status = 'SENT' where id = :id and email_status = 'SENDING'",
+            nativeQuery = true)
+    int markSendingEmailSent(@Param("id") Long id);
+
     /** Pasa un correo de SENDING a FAILED; devuelve 0 si ya estaba decidido (issue #260). */
     @Modifying
     @Query(value = "update notifications set email_status = 'FAILED' where id = :id and email_status = 'SENDING'",
