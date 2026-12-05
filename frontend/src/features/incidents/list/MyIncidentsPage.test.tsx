@@ -12,7 +12,7 @@ startApiServer()
 const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3_600_000 - 60_000).toISOString()
 
 function incident(id: number, title: string, overrides: Partial<IncidentSummary> = {}): IncidentSummary {
-  return { id, title, status: 'ASSIGNED', categoryId: 2, createdAt: hoursAgo(30), updatedAt: hoursAgo(2), ...overrides }
+  return { id, uuid: '3f2b8c1e-5a4d-4e7b-9c1a-2d6e8f0a1b34', title, status: 'ASSIGNED', categoryId: 2, createdAt: hoursAgo(30), updatedAt: hoursAgo(2), ...overrides }
 }
 
 const FAROLA = incident(42, 'Farola apagada en Larios')
