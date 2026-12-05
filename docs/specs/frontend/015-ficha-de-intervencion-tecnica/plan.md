@@ -49,7 +49,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 ### 4. Integración en el detalle sin perder borradores
 
 - Ficheros: `IncidentDetailPage.tsx`, `IncidentInterventionPage.test.tsx` e `IncidentActions.test.tsx`; los componentes anteriores y CSS si hace falta. La integración nueva se prueba en un archivo dedicado, conservando `IncidentDetailPage.test.tsx` y las fixtures comunes sin cambios. No modificar `IncidentActions.tsx` ni el panel interno de lifecycle: la selección del montaje se hace en la página propia de P5.
-- Para TECHNICIAN/IN_PROGRESS, sustituir el montaje genérico de resolver y los formularios separados por la ficha nueva; dejar las listas de comentarios/adjuntos en lectura. Evitar dos botones de resolución o dos editores. Los demás roles/estados conservan su montaje vigente.
+- Para TECHNICIAN/IN_PROGRESS, sustituir el montaje genérico de resolver por la ficha nueva. Solo con asignación activa propia confirmada, sustituir también los formularios separados de comentarios/adjuntos por el editor; las listas siguen presentes. Los técnicos no asignados conservan las aportaciones genéricas de `incidents/008`; no pueden usar las acciones nuevas de intervención/resolución. Evitar dos editores habilitados para el técnico asignado. Los demás roles/estados conservan su montaje vigente.
 - Mantener el contenedor de intervención estable por incidencia/usuario, sin key por revisión. Se oculta/deshabilita su editor según estado/elegibilidad, pero conserva borrador ante un refresco o fallo temporal y la confirmación al pasar a RESOLVED. Desmontar al perder acceso al detalle o cambiar identidad/incidencia.
 - Separar revisión del detalle y actualización de listas para no destruir el estado local al guardar. Reutilizar el flujo de refresco validado de #275; nunca consultar asignación mientras el detalle esté pendiente o denegado.
 - Adaptar las fixtures del caso técnico de `IncidentActions.test.tsx` para representar una asignación aceptada por ese usuario y el nombre aprobado «Registrar resolución». Conservar las aserciones de token, cuerpo, transición y confirmación: no desactivar ni debilitar regresiones.
@@ -69,7 +69,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Verificación final
 
-- [x] `./mvnw -B verify`: 1583 tests, cero fallos/errores/omitidos; lint/build correctos y suite frontend: 560 tests en 55 archivos (revisión del 4 de diciembre). Base final `develop a46d601`; tipos regenerados por los scripts npm existentes. Avisos previos: dos de lint en identity y tamaño del bundle.
+- [x] `./mvnw -B verify`: 1635 tests, cero fallos/errores/omitidos; lint/build correctos y suite frontend: 586 tests en 56 archivos (revisión del 5 de diciembre). Base final `develop 602ef34`; tipos regenerados por los scripts npm existentes. Avisos ajenos: tres de lint en identity y tamaño del bundle.
 - [x] Matriz criterio → evidencia:
 
 | Criterio | Tests previstos |
@@ -104,6 +104,15 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Los pasos se marcan completados únicamente con sus comprobaciones; las verificaciones globales se registran con la base concreta usada.
 
 ## Evidencia durante la implementación
+
+### Revisión de José y Fernando · 2026-12-05
+
+- `develop` actualizado a `602ef34`: #280 (departamentos de técnicos), #278 (DD) y demás cambios integrados. Actualización sin conflictos; no se ha hecho merge de #279 a `develop`.
+- La observación de ambos revisores restaura el contrato vigente de `incidents/008`, no adopta la política futura de #293. Dos regresiones de página fallaron primero: el técnico no asignado no encontraba los formularios; lo mismo sucedía al fallar la consulta de asignación.
+- `DetailContent` ejecuta la consulta acotada de asignación una vez y comparte el resultado con `IncidentIntervention`. El editor conserva su estado local; los formularios genéricos solo se sustituyen con asignación propia confirmada. No se duplica la consulta del editor ni se reestructura la consulta independiente de departamento. Un detalle pendiente/denegado o con fallo temporal no habilita envíos alternativos.
+- Tests: técnico no asignado envía un comentario y un PNG sin resolver; fallo de asignación mantiene las aportaciones anteriores pero no habilita la intervención; el caso del asignado sigue exigiendo que no haya formularios duplicados. Se refuerza la regresión del detalle 500 para impedir formularios alternativos. El test de componente recibe el resultado del hook mediante un arnés, conservando todas las aserciones anteriores.
+- El formulario de resolución de P3 no se cambia: José coordinará su reutilización en otra entrega, como indicó en la revisión. Sin cambios de contrato, nuevas dependencias, esquema ni código interno de otros módulos.
+- Verificación final sobre `602ef34`: **586 tests frontend en 56 archivos**, lint y build correctos; **1635 tests backend, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. Se ejecutaron las suites completas de forma secuencial. `git diff --check` correcto; el diff frente a `develop` solo incluye detalle y documentación propia. Los resultados del 3 y 4 de diciembre de abajo son históricos.
 
 ### Revisión de Fernando · 2026-12-04
 

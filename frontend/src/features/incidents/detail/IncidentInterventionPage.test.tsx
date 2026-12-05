@@ -22,6 +22,37 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 describe('Intervención integrada en el detalle', () => {
+  it('regression: un técnico no asignado conserva comentarios y adjuntos sin poder registrar una intervención ni resolver', async () => {
+    const comment = vi.fn(() => HttpResponse.json({ id: 99 }, { status: 201 }))
+    const upload = vi.fn(() => HttpResponse.json({ id: 100 }, { status: 201 }))
+    const resolve = vi.fn(() => problem(403, 'FORBIDDEN'))
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 9, departmentId: 7, endedAt: null }] })),
+      http.post(/\/api\/v1\/incidents\/42\/comments$/, comment),
+      http.post(/\/api\/v1\/incidents\/42\/attachments$/, upload),
+      http.post(/\/api\/v1\/incidents\/42:resolve$/, resolve))
+    renderApp('/incidents/42', 'TECHNICIAN')
+    await screen.findByText('Este trabajo no está aceptado por tu usuario.')
+    expect(screen.getByLabelText('Comentario de intervención')).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeDisabled()
+    await userEvent.type(screen.getByLabelText('Nuevo comentario'), 'Información adicional del personal')
+    await userEvent.click(screen.getByRole('button', { name: 'Enviar comentario' }))
+    await waitFor(() => expect(comment).toHaveBeenCalledTimes(1))
+    await userEvent.upload(screen.getByLabelText('Añadir foto o vídeo'), new NodeFile(['png'], 'evidencia.png', { type: 'image/png' }) as unknown as File)
+    await userEvent.click(screen.getByRole('button', { name: 'Añadir archivo' }))
+    await screen.findByText('Archivo añadido.')
+    expect(upload).toHaveBeenCalledTimes(1)
+    expect(resolve).not.toHaveBeenCalled()
+    expect(screen.getByText('En curso', { selector: '.up-badge' })).toBeInTheDocument()
+  })
+  it('regression: un fallo al consultar la asignación no retira los formularios del contrato vigente', async () => {
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => problem(500, 'INTERNAL_ERROR')))
+    renderApp('/incidents/42', 'TECHNICIAN')
+    await screen.findByRole('button', { name: 'Reintentar asignación del trabajo' })
+    expect(screen.getByLabelText('Nuevo comentario')).toBeEnabled()
+    expect(screen.getByLabelText('Añadir foto o vídeo')).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeDisabled()
+  })
   it('regression: resolver, reabrir, reasignar y empezar permite otra intervención sin salir del detalle', async () => {
     let current = { ...incident, status: 'IN_PROGRESS', updatedAt: '2026-12-04T10:00:00Z' }
     let assignmentId = 8
@@ -117,6 +148,8 @@ describe('Intervención integrada en el detalle', () => {
     await screen.findByRole('button', { name: 'Reintentar incidencia' })
     expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Borrador conservado')
     expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeDisabled()
+    expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
     fail = false
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar incidencia' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeEnabled())

@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { server, startApiServer } from '../../../test/server'
-import { IncidentIntervention } from './IncidentIntervention'
+import { IncidentIntervention as Intervention } from './IncidentIntervention'
+import type { ComponentProps } from 'react'
+import { useTechnicianAssignment } from './useTechnicianAssignment'
 import { incident, problem } from './testFixtures'
 import type { Incident } from './detailApi'
 
@@ -16,6 +18,10 @@ beforeEach(async () => {
 })
 afterEach(() => vi.unstubAllGlobals())
 const detail = { ...incident, status: 'IN_PROGRESS', locationSource: 'MANUAL', accuracyMeters: 0, normalizedAddress: '' } as Incident
+function IncidentIntervention({ revision, ...props }: Omit<ComponentProps<typeof Intervention>, 'assignment'> & { revision: number }) {
+  const assignment = useTechnicianAssignment(props.incident.id, props.userId, props.ready && props.incident.status === 'IN_PROGRESS', revision)
+  return <Intervention {...props} assignment={assignment} />
+}
 function mount(onChanged = vi.fn()) {
   return { ...render(<IncidentIntervention incident={detail} userId={3} ready revision={0} onChanged={onChanged} />), onChanged }
 }

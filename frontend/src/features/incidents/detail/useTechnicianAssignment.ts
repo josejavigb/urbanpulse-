@@ -30,3 +30,5 @@ export function useTechnicianAssignment(incidentId: number, userId: number, enab
   const status = !enabled ? 'unavailable' : !current ? 'loading' : current.error ? 'error' : current.own ? 'own' : 'other'
   return { status, error: enabled ? current?.error : undefined, retry }
 }
+
+export type TechnicianAssignment = ReturnType<typeof useTechnicianAssignment>

@@ -8,10 +8,10 @@ import { runAction } from '../../lifecycle/lifecycleApi'
 import { errorMessage, type Incident } from './detailApi'
 import { IncidentResolutionForm } from './IncidentResolutionForm'
 import { useInterventionDraft } from './useInterventionDraft'
-import { useTechnicianAssignment } from './useTechnicianAssignment'
+import type { TechnicianAssignment } from './useTechnicianAssignment'
 
-export function IncidentIntervention({ incident, userId, ready, revision, onChanged }: {
-  incident: Incident; userId: number; ready: boolean; revision: number; onChanged: () => void
+export function IncidentIntervention({ incident, userId, ready, assignment, onChanged }: {
+  incident: Incident; userId: number; ready: boolean; assignment: TechnicianAssignment; onChanged: () => void
 }) {
   const [resolution, setResolution] = useState<{ before: string; confirmed?: string }>()
   // Mantener la confirmación durante el refresco pendiente, no para versiones posteriores del trabajo.
@@ -20,7 +20,6 @@ export function IncidentIntervention({ incident, userId, ready, revision, onChan
   const [resolutionOpen, setResolutionOpen] = useState(false)
   const [note, setNote] = useState('')
   const [blocked, setBlocked] = useState(false)
-  const assignment = useTechnicianAssignment(incident.id, userId, ready && incident.status === 'IN_PROGRESS' && !resolvedHere, revision)
   const allowed = ready && incident.status === 'IN_PROGRESS' && assignment.status === 'own' && !resolvedHere
   const draft = useInterventionDraft(incident.id, userId, allowed, onChanged)
   const fieldId = useId()

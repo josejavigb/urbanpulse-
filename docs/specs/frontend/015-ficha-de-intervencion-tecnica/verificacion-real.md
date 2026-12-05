@@ -31,6 +31,8 @@ Una regresión adicional reproduce un 409 al resolver y el refresco posterior a 
 
 La revisión del 4 de diciembre añade dos regresiones MSW: resolver → reabrir → reasignar → empezar desde la misma página, y volver directamente a un nuevo `IN_PROGRESS` sin observar los estados intermedios. El `updatedAt` confirmado delimita la vigencia del aviso de éxito; se comprueban la consulta de asignación, el editor habilitado y la conservación del nuevo borrador al refrescar. Estas pruebas amplían la cobertura automatizada, no la matriz real descrita arriba.
 
+La revisión del 5 de diciembre restaura los formularios genéricos para técnicos no asignados según `incidents/008`. Se verifica con MSW que pueden enviar comentario y PNG sin habilitar la intervención o resolución, también que un fallo de asignación no elimina esos formularios y que un detalle 500 impide envíos alternativos. No se afirma una nueva ejecución con servicios reales de esos casos.
+
 ## Repetición manual
 
 1. Preparar PostgreSQL 16 vacío y almacenamiento temporal; arrancar con perfil `dev` según [development.md](../../../development.md), usando conexión/puertos aislados.
