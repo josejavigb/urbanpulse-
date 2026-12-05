@@ -24,5 +24,5 @@ create index incidents_open_priority_rank_created_idx on incidents (priority_ran
 create index incidents_open_location_idx on incidents (latitude, longitude)
     where status not in ('RESOLVED', 'CLOSED', 'REJECTED');
 
--- Coste (1.000.000 de incidencias, resultados/decision.md): añadir la columna y los índices tarda unos 13 s; insertar
--- 10.000 incidencias pasa de 454 ms a 382 ms (dentro del ruido de la medición); los tres índices ocupan 57 MB.
+-- Coste (1.000.000 de incidencias, resultados/decision.md): añadir la columna y los índices tarda unos 12 s; insertar
+-- 10.000 incidencias pasa de 454 ms a 1.074 ms (de 0,05 a 0,11 ms por alta); los tres índices ocupan 57 MB.

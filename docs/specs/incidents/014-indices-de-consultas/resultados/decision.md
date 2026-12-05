@@ -1,33 +1,51 @@
-# Decisión de índices (paso 4 del plan)
+# Decisión de índices (pasos 4 y 6 del plan)
 
-Datos: línea base de `10000-antes.md`, `100000-antes.md` y `1000000-antes.md`, más una prueba de los candidatos en una copia de la plantilla de 100.000 incidencias. La prueba se hizo mientras se cargaba el millón, así que sus tiempos son solo orientativos; lo que cuenta de ella es la forma del plan. Las cifras que deciden el criterio 4 son las del paso 6 (`<tamaño>-despues.md`).
+Datos: línea base (`<tamaño>-antes.md`) y medición con la migración (`<tamaño>-despues.md`) en 10.000, 100.000 y 1.000.000 de incidencias, más dos rondas de prueba de candidatos sobre copias de las plantillas de 100.000 y 1.000.000. Todas las tablas son la mediana de tres ejecuciones tras una de calentamiento.
 
-## Línea base en 100.000 incidencias
+## Línea base
 
-| Consulta | Plan | Mediana |
-|---|---|---:|
-| C1 bandeja, primera página | Seq Scan + Sort | 46 ms (genérico 60 ms) |
-| C1 con filtros | Seq Scan + Sort | 30 ms |
-| C1 con cursor | Seq Scan + Sort | 43 ms (genérico 60 ms) |
-| C2 mapa, caja del centro | Seq Scan + Sort | 37 ms |
-| C2 mapa, toda la ciudad | Seq Scan + Sort | 56 ms (genérico 69 ms) |
-| C3 duplicados | Seq Scan | 29 ms |
-| C4 y C5 | Index Scan o Bitmap | < 0,5 ms |
+Entre 10.000 y 100.000 incidencias, C1, C2 y C3 crecen unas diez veces: el coste es lineal con el tamaño de la tabla, porque todas hacen `Seq Scan` (C1 y C2, además, un `Sort` aparte). C4 y C5 ya tenían índice y tardan menos de 0,5 ms en todos los tamaños.
 
-Entre 10.000 y 100.000 incidencias, C1, C2 y C3 crecen unas diez veces: el coste es lineal con el tamaño de la tabla. C4 y C5 ya tienen índice y no cambian. En 1.000.000, C1 tarda de 150 a 400 ms, C2 de 160 a 500 ms y C3 170 ms, todas con `Seq Scan`. Los últimos minutos de esa medición coincidieron con tests de integración en el mismo equipo: sus tiempos pueden estar algo inflados.
+## Candidatos y por qué se descartaron
 
-## Candidatos probados
-
-| Candidato | Efecto en el plan |
+| Candidato | Resultado |
 |---|---|
-| Columna `priority_rank` (decisión 2) e índice `(priority_rank, created_at, id)` | C1 primera página y con cursor y C2 con plan a medida pasan a `Index Scan` en el orden del índice, sin `Sort`: PostgreSQL para en la fila 21 o 501. C1 lo usa también con el plan genérico |
-| Índice `(created_at)` | C3 pasa a `Bitmap Heap Scan` por la ventana de 30 días. C1 con filtro de fechas lo usa como `Bitmap Heap Scan` + `Sort` de pocas filas |
-| Índice `(latitude, longitude)` | Con el plan genérico de C2 en la caja del centro pasa a `Index Scan` + `Sort`. Pendiente de confirmar en el paso 6 |
-| C1 y C2 con `Specification` (decisión 3) | Sin efecto en el plan genérico de C2: aun sin los filtros opcionales sigue en `Seq Scan` + `Sort`, porque el plan genérico tampoco conoce la caja ni el límite, que también son parámetros |
+| `(priority_rank, created_at, id)` completo, solo | Perfecto cuando se piden todos los estados (bandeja del ADMIN, mapa sin filtro), pero con los estados del OPERATOR o del TECHNICIAN recorre muchas cerradas leyendo la tabla fila a fila: C1 con cursor pasó de 266 a 989 ms en 1.000.000 |
+| `(created_at)` | C3 lo usa, pero la ventana de 30 días tiene 82.000 filas en 1.000.000: no mejora (172 → 225 ms) |
+| `(latitude, longitude)` completo | El plan genérico del mapa lo usa con toda la ciudad: 503 → 6.218 ms en 1.000.000 |
+| Parciales con `status in (...abiertos)` | PostgreSQL no puede deducir ese predicado del `status not in (...)` de C3 |
+| C1 y C2 con `Specification` (decisión 3) | No mejora el plan genérico de C2: la caja y el límite también son parámetros. No entra |
 
-## Decisión
+## Migración elegida
 
-- **Entran** la columna generada `priority_rank` y los índices `(priority_rank, created_at, id)` y `(created_at)`. Hay que cambiar el `ORDER BY` de C1 y C2, y el filtro del cursor de C1, para que usen `priority_rank` en lugar del `CASE`. Los resultados y el contrato no cambian, y el test del paso 5 lo comprueba. Revisión de @Javier-Hernando, porque la bandeja y el mapa son de `search`.
-- **A prueba** `(latitude, longitude)`: se queda solo si en el paso 6 cumple el criterio 4 en 100.000 incidencias o más.
-- **No entra** la reescritura con `Specification` (decisión 3): no mejora el plan genérico.
-- **Plan genérico de C2:** sigue en `Seq Scan`. En la aplicación no se espera, porque con `plan_cache_mode = auto` PostgreSQL solo pasa al plan genérico si su coste estimado no supera el de los planes a medida, y aquí lo supera. Se anota como riesgo en la spec.
+`V202612051200__incidents_add_query_indexes.sql`:
+
+- columna generada `priority_rank` (decisión 2), que usan el `ORDER BY` de C1 y C2 y el filtro del cursor de C1;
+- `incidents_priority_rank_created_idx (priority_rank, created_at, id)`, para cuando se piden todos los estados;
+- `incidents_open_priority_rank_created_idx`, el mismo orden con `where status not in ('RESOLVED', 'CLOSED', 'REJECTED')`, para la bandeja del personal y el mapa de las abiertas;
+- `incidents_open_location_idx (latitude, longitude)` con el mismo predicado, para C3. Parcial, para que el plan genérico del mapa no pueda usarlo.
+
+El predicado de los parciales es el mismo texto que el de C3. PostgreSQL deduce de él también los `status in (...)` de la bandeja y del mapa cuando los estados son abiertos.
+
+## Resultado en 1.000.000 de incidencias (plan a medida)
+
+| Consulta | Antes | Después |
+|---|---:|---:|
+| C1 bandeja, primera página | 253 ms | 1,4 ms |
+| C1 con categoría, prioridad y 30 días | 153 ms | 4,7 ms |
+| C1 con cursor | 266 ms | 155 ms (pasa de `Seq Scan` a `Index Scan`) |
+| C2 mapa, caja del centro | 216 ms | 6,3 ms |
+| C2 mapa, toda la ciudad | 301 ms | 1,4 ms |
+| C2 mapa, centro con filtros | 157 ms | **236 ms** |
+| C3 duplicados | 172 ms | 1,0 ms |
+
+Con todos los estados, que es la bandeja del ADMIN y el mapa sin filtro, el índice completo deja C1 en 0,1 ms y C2 en el centro en 6 ms (prueba sobre la copia de 1.000.000; el catálogo del script mide C2 con los cinco estados abiertos).
+
+Todos los índices cumplen el criterio 4 en 100.000 y en 1.000.000. Las mismas filas y el mismo orden los comprueba `IncidentQueryIndexesIntegrationTest`.
+
+## Costes y riesgos aceptados
+
+- **Escrituras:** insertar 10.000 incidencias pasa de 454 a 1.074 ms en 1.000.000 (de 0,05 a 0,11 ms por alta). Los tres índices ocupan 57 MB, y aplicar la migración tarda 12 s.
+- **Mapa del centro con filtros:** empeora de 157 a 236 ms. PostgreSQL usa `incidents_open_location_idx` (34.700 abiertas en la caja) y lee 21.500 bloques salteados, casi todos de disco con `shared_buffers` de 128 MB. Queda como D-26.
+- **Planes genéricos:** con `plan_cache_mode = force_generic_plan`, C1 con filtros o con cursor empeora (hasta 574 ms) y C2 sigue en `Seq Scan`. Con el modo por defecto (`auto`), PostgreSQL solo pasa al plan genérico si su coste estimado no supera el de los planes a medida, y aquí lo supera, así que la aplicación sigue con los planes a medida.
+- **k6:** sin carga concurrente todavía (D-25).

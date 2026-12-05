@@ -23,6 +23,8 @@ node scripts/volume-data/volume.mjs verify urbanpulse_ref_100000      # o en otr
 
 Termina con 0 si todo va bien, 1 si algo falla (una regla incumplida, el backend que no arranca o un error de PostgreSQL) y 2 con parámetros no válidos.
 
+**`generate` crea el esquema con las migraciones de `target/classes`.** Si cambias de rama, ejecuta antes `./mvnw clean`: Maven no borra de `target/` las migraciones que ya no existen en la rama, y la plantilla saldría con el esquema de otra.
+
 **`restore` reemplaza la base de las mediciones, que por defecto es `urbanpulse_bench`, no la de desarrollo (`urbanpulse`).** Cierra las sesiones que tenga abiertas, también las del backend. Para medir, arranca el backend apuntando a esa base: `DB_URL=jdbc:postgresql://localhost:5432/urbanpulse_bench`. Otra base se elige con `VOLUME_WORK_DB` (`DB_NAME` no se lee). La base de desarrollo nunca se reemplaza: `VOLUME_WORK_DB=urbanpulse` se rechaza, igual que una plantilla. `restore` tampoco reemplaza nunca una base del sistema. Solo copia una plantilla verificada: si `verify` encontró alguna regla incumplida al generarla, `restore` se niega antes de tocar la base de mediciones.
 
 Las plantillas generadas antes de este cambio no tienen `verified_at`: vuelve a generarlas.

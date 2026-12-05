@@ -60,7 +60,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   Orden de los tamaños: 1.000 (si se quiere la curva completa), 10.000 y 100.000 siempre; 1.000.000 si caben 4,3 GB de plantilla más otros 4,3 GB de la base de trabajo y unos 20 minutos de `generate` (README de `volume-data`, "Tiempos"). `generate` solo se repite si la plantilla no existe: las mediciones del "después" reutilizan la misma. Si el millón no cabe, se anota el mayor tamaño medido y se registra en la deuda.
 - Test que lo demuestra: criterio 2 (resultados de C1 a C5 en todos los tamaños que admita la máquina, con la mediana de tres ejecuciones). Se comprueba a mano: un `.md` por tamaño con las cinco consultas, y repetir `explain.mjs --size 10000 --phase antes` da el mismo plan (criterio 1).
 - Verificar: `Get-ChildItem docs\specs\incidents\014-indices-de-consultas\resultados`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Decisión basada en datos
 
@@ -71,7 +71,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `(reporter_id, status, created_at desc, id desc)` para C4: solo si el filtro por estado de un ciudadano con muchos reportes no se resuelve con el índice actual.
 - Test que lo demuestra: criterio 4 (la justificación de cada índice o su descarte con el plan). Revisión humana de Fernando antes de seguir: **para** y espera su visto bueno si algún candidato exige cambiar `Incident` o las consultas de P4.
 - Verificar: revisión de `decision.md` (sin comando).
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Migración, mapeo y reescritura (solo lo decidido en el paso 4)
 
@@ -90,7 +90,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - Una incidencia que cambia de prioridad (`Incident.changePriority`) y se vuelve a leer, para comprobar que la columna generada la sigue.
   - `ModularityTests` y `OpenApiContractTest` sin cambios.
 - Verificar: `.\mvnw.cmd -Dtest='IncidentQueryIndexesIntegrationTest,IncidentQuerySqlCaptureTest,VolumeDataIntegrationTest,IncidentInboxSearchIntegrationTest,IncidentMapQueryIntegrationTest,ModularityTests,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Medición después y resultados
 
@@ -106,7 +106,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 - Cambio: por cada índice de la migración, comprobar el criterio 4 en el tamaño de 100.000 o más; si alguno no lo cumple, **sale de la migración** (y se vuelve a ejecutar el paso 5) y se documenta como descartado con su plan. Un candidato descartado por el coste en escrituras va a la deuda con la condición para retomarlo.
 - Test que lo demuestra: criterio 4 y criterio 2 (resultados "antes" y "después" en los mismos tamaños).
 - Verificar: `node scripts\volume-data\volume.mjs verify` sobre la base restaurada (la carga sigue funcionando: criterio 5) y `Get-ChildItem docs\specs\incidents\014-indices-de-consultas\resultados`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Cierre y entrega
 
