@@ -46,6 +46,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Design Docs alineados para la entrega: el DD-002 y el DD-006 usan el reenvío periódico del DD-001 (cada 15 s), el DD-004 pasa a «En revisión» y el DD-006 enlaza a los ficheros de los DD.
 - Validación del profesor del 1 de diciembre (issue #233): HTTP con *outbox* aceptado, un contenedor para cada base de datos, el experimento 4 sobre todo de volumen y la entrega final a principios de enero, sin entregas intermedias. Se registra en los DD-001, DD-002, DD-003 y DD-007, en el reparto de los DD y en el reparto del trabajo. El equipo cierra las demás preguntas del DD-001 y el DD-007: los catálogos cerrados no se paginan, el UUID no va en las URL, logs en JSON sin Loki, se mantienen los SLO propuestos y la base de datos se mide con el pool. Los siete DD quedan en «En revisión» con la validación registrada, y el DD-006 cierra su pregunta para el profesor (indicadores con unos segundos de retraso). El DD-001 añade un mapa de los siete DD como visión general.
 
+### Fixed
+
+- Correos atascados en «enviando» (issue #260, deuda D-L20): si la aplicación caía, o había un error inesperado, mientras enviaba un correo, se quedaba en `SENDING` para siempre. Ahora se guarda cuándo se reservó el envío y una tarea periódica pasa a `FAILED` los que superan `URBANPULSE_MAIL_SENDING_TIMEOUT` (10 min), sin reenviarlos para no duplicarlos.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added
