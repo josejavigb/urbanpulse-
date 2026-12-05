@@ -103,6 +103,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/map` | Mapa de incidencias | `OPERATOR`, `TECHNICIAN`, `ADMIN` | P4 |
 | `/notifications` | Avisos | todos | P3 |
 | `/admin`, `/admin/departments`, `/admin/categories`, `/admin/audit-logs` | Administración: catálogos y auditoría (spec `frontend/008`) | `ADMIN` | P1 |
+| `/admin/technicians` | Técnicos y sus departamentos (spec `frontend/016`) | `ADMIN` | P1 |
 
 Cada dueño sustituye el componente "En construcción" de su ruta por su pantalla, en `src/features/<su módulo>/`. Si necesita otra ruta, la añade a esta tabla en su spec.
 
