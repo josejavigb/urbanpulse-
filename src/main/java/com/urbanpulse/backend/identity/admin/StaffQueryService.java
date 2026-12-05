@@ -15,17 +15,22 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Los técnicos con sus departamentos, para el ADMIN (spec identity/011, criterios 13 y 17), y los departamentos de
- * un usuario para su perfil (criterio 14).
+ * Las cuentas de personal con sus departamentos, para el ADMIN (spec identity/012, criterios 10 a 12), los
+ * departamentos de un técnico (spec identity/011, criterio 17) y los de un usuario para su perfil (criterio 14).
  */
 @Service
-public class TechnicianQueryService {
+public class StaffQueryService {
+
+    /** Los roles del personal: el listado nunca devuelve ciudadanos (spec identity/012, criterio 10). */
+    public static final Set<Role> STAFF_ROLES = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
 
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
@@ -33,28 +38,31 @@ public class TechnicianQueryService {
     private final UserDepartmentRepository memberships;
     private final CurrentUserService currentUserService;
 
-    TechnicianQueryService(UserRepository userRepository, UserDepartmentRepository memberships,
+    StaffQueryService(UserRepository userRepository, UserDepartmentRepository memberships,
                            CurrentUserService currentUserService) {
         this.userRepository = userRepository;
         this.memberships = memberships;
         this.currentUserService = currentUserService;
     }
 
-    /** Un técnico de la página, con sus departamentos activos ordenados por nombre. */
-    public record TechnicianView(User user, List<UserDepartmentName> departments) {
+    /** Una cuenta de personal, con sus departamentos activos ordenados por nombre (vacíos si no es técnico). */
+    public record StaffView(User user, List<UserDepartmentName> departments) {
     }
 
     /**
-     * Los técnicos, del más reciente al más antiguo, paginados por cursor como la auditoría. Los departamentos de
-     * toda la página se leen en una sola consulta. El controlador valida pageSize (1-100).
+     * Las cuentas de personal, de la más reciente a la más antigua, paginadas por cursor como la auditoría. Sin rol,
+     * las de OPERATOR, TECHNICIAN y ADMIN; con rol, solo las de ese. Los departamentos de toda la página se leen en
+     * una sola consulta. El controlador valida el rol y pageSize (1-100).
      */
     @Transactional(readOnly = true)
-    public CursorPage<TechnicianView> findTechnicians(int pageSize, String pageToken) {
+    public CursorPage<StaffView> findStaff(Role role, int pageSize, String pageToken) {
         currentUserService.requireAnyRole(Role.ADMIN);
         PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
 
         List<Specification<User>> filters = new ArrayList<>();
-        filters.add((root, query, cb) -> cb.equal(root.get("role"), Role.TECHNICIAN));
+        filters.add(role == null
+                ? (root, query, cb) -> root.get("role").in(STAFF_ROLES)
+                : (root, query, cb) -> cb.equal(root.get("role"), role));
         if (cursor != null) {
             filters.add((root, query, cb) -> cb.or(cb.lessThan(root.get("createdAt"), cursor.createdAt()),
                     cb.and(cb.equal(root.get("createdAt"), cursor.createdAt()),
@@ -67,7 +75,7 @@ public class TechnicianQueryService {
 
         Map<Long, List<UserDepartmentName>> departments = departmentsOf(page.items().stream().map(User::getId).toList());
         return new CursorPage<>(page.items().stream()
-                .map(user -> new TechnicianView(user, departments.getOrDefault(user.getId(), List.of())))
+                .map(user -> new StaffView(user, departments.getOrDefault(user.getId(), List.of())))
                 .toList(), page.nextPageToken());
     }
 

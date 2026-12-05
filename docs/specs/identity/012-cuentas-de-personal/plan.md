@@ -18,7 +18,7 @@ Todo queda dentro de `identity`. Los cambios en código existente de la spec `id
   - `UserControllerTest`: sin `role` y con cada rol de personal da 200 con `role` en cada cuenta; `role=CITIZEN` u otro valor, 422 `VALIDATION_ERROR`; 401 y 403;
   - `StaffAccountsIntegrationTest` (nuevo, Testcontainers): un ciudadano no sale nunca, sin `role` salen operadores, técnicos y administradores, y con `role=OPERATOR` solo operadores. El paso de página ya lo prueba `TechnicianDepartmentsIntegrationTest`, que sigue en verde con `role=TECHNICIAN`.
 - Verificar: `./mvnw -Dtest='StaffQueryServiceTest,UserControllerTest,StaffAccountsIntegrationTest,TechnicianDepartmentsIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Consulta de una cuenta (criterios 12 y 13)
 

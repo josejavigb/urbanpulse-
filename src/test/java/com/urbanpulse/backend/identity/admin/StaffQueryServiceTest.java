@@ -26,17 +26,17 @@ import org.mockito.Mockito;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** El listado de técnicos, los departamentos de uno y los del perfil (spec identity/011, criterios 13, 14 y 17). */
-class TechnicianQueryServiceTest {
+/** El listado del personal (spec identity/012) y los departamentos de un técnico y del perfil (spec identity/011). */
+class StaffQueryServiceTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final UserDepartmentRepository memberships = mock(UserDepartmentRepository.class);
     private final CurrentUserService currentUser = mock(CurrentUserService.class);
-    private final TechnicianQueryService service = new TechnicianQueryService(users, memberships, currentUser);
+    private final StaffQueryService service = new StaffQueryService(users, memberships, currentUser);
 
     @Test
     @SuppressWarnings("unchecked")
-    void findTechnicians_readsTheDepartmentsOfTheWholePageInOneQuery() {
+    void findStaff_readsTheDepartmentsOfTheWholePageInOneQuery() {
         // given: dos técnicos en la página
         User a = user(1L, Role.TECHNICIAN);
         User b = user(2L, Role.TECHNICIAN);
@@ -45,7 +45,7 @@ class TechnicianQueryServiceTest {
                 new UserDepartmentName(1L, 4L, "Movilidad"), new UserDepartmentName(1L, 6L, "Vía pública")));
 
         // when
-        CursorPage<TechnicianQueryService.TechnicianView> page = service.findTechnicians(20, null);
+        CursorPage<StaffQueryService.StaffView> page = service.findStaff(null, 20, null);
 
         // then: una sola consulta para toda la página, y quien no tiene ninguno sale con la lista vacía
         verify(memberships, times(1)).findActiveDepartmentNames(List.of(1L, 2L), Role.TECHNICIAN);
@@ -55,12 +55,12 @@ class TechnicianQueryServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void findTechnicians_withAnEmptyPage_doesNotQueryDepartments() {
+    void findStaff_withAnEmptyPage_doesNotQueryDepartments() {
         // given
         when(users.findBy(any(Specification.class), any())).thenReturn(List.of());
 
         // when
-        CursorPage<TechnicianQueryService.TechnicianView> page = service.findTechnicians(20, null);
+        CursorPage<StaffQueryService.StaffView> page = service.findStaff(null, 20, null);
 
         // then
         assertThat(page.items()).isEmpty();

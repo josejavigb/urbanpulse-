@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.web;
 
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -18,8 +19,8 @@ import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.identity.admin.TechnicianDepartmentService;
-import com.urbanpulse.backend.identity.admin.TechnicianQueryService;
-import com.urbanpulse.backend.identity.admin.TechnicianQueryService.TechnicianView;
+import com.urbanpulse.backend.identity.admin.StaffQueryService;
+import com.urbanpulse.backend.identity.admin.StaffQueryService.StaffView;
 import com.urbanpulse.backend.identity.admin.UserNotFoundException;
 import com.urbanpulse.backend.identity.admin.UserNotTechnicianException;
 import com.urbanpulse.backend.identity.auth.AuthService;
@@ -47,7 +48,7 @@ class UserControllerTest {
     private AuthService authService;
 
     @MockitoBean
-    private TechnicianQueryService technicians;
+    private StaffQueryService staff;
 
     @MockitoBean
     private TechnicianDepartmentService technicianDepartments;
@@ -97,7 +98,7 @@ class UserControllerTest {
         // given: criterio 14, ordenados por nombre por el servicio
         User technician = user(5L, Role.TECHNICIAN);
         when(authService.currentUser()).thenReturn(technician);
-        when(technicians.departmentsOf(technician)).thenReturn(List.of(
+        when(staff.departmentsOf(technician)).thenReturn(List.of(
                 new UserDepartmentName(5L, 2L, "Alumbrado público"), new UserDepartmentName(5L, 4L, "Movilidad")));
 
         // when / then
@@ -114,7 +115,7 @@ class UserControllerTest {
         // given: criterio 14
         User technician = user(5L, Role.TECHNICIAN);
         when(authService.currentUser()).thenReturn(technician);
-        when(technicians.departmentsOf(technician)).thenReturn(List.of());
+        when(staff.departmentsOf(technician)).thenReturn(List.of());
 
         // when / then
         mvc.perform(get("/api/v1/users/me"))
@@ -178,7 +179,7 @@ class UserControllerTest {
     @Test
     void technicianDepartments_returns200WithTheCurrentOnes() throws Exception {
         // given: criterio 17
-        when(technicians.technicianDepartments(5L)).thenReturn(List.of(
+        when(staff.technicianDepartments(5L)).thenReturn(List.of(
                 new UserDepartmentName(5L, 2L, "Alumbrado público"), new UserDepartmentName(5L, 4L, "Movilidad")));
 
         // when / then
@@ -192,7 +193,7 @@ class UserControllerTest {
     @Test
     void technicianDepartments_mapsTheDomainErrors() throws Exception {
         // given: criterio 17, con los errores de los criterios 9, 11 y 12
-        when(technicians.technicianDepartments(5L)).thenThrow(new UserNotTechnicianException(),
+        when(staff.technicianDepartments(5L)).thenThrow(new UserNotTechnicianException(),
                 new UserNotFoundException(), new UnauthenticatedException(), new ForbiddenException());
 
         // when / then
@@ -205,11 +206,11 @@ class UserControllerTest {
     }
 
     @Test
-    void findTechnicians_returnsAPageWithTheirDepartments() throws Exception {
-        // given: criterio 13
+    void findStaff_withARole_returnsThatPageWithRoleAndDepartments() throws Exception {
+        // given: criterios 10 y 11 de identity/012 (y 13 de identity/011, con role=TECHNICIAN)
         User technician = user(5L, Role.TECHNICIAN);
         String next = new PageCursor(Instant.parse("2026-10-27T09:00:00Z"), 5L).encode();
-        when(technicians.findTechnicians(2, null)).thenReturn(new CursorPage<>(List.of(new TechnicianView(
+        when(staff.findStaff(Role.TECHNICIAN, 2, null)).thenReturn(new CursorPage<>(List.of(new StaffView(
                 technician, List.of(new UserDepartmentName(5L, 4L, "Movilidad")))), next));
 
         // when / then
@@ -218,56 +219,71 @@ class UserControllerTest {
                 .andExpect(jsonPath("$.items[0].id").value(5))
                 .andExpect(jsonPath("$.items[0].fullName").value("Persona 5"))
                 .andExpect(jsonPath("$.items[0].email").value("persona5@ejemplo.es"))
+                .andExpect(jsonPath("$.items[0].role").value("TECHNICIAN"))
                 .andExpect(jsonPath("$.items[0].departments[0].name").value("Movilidad"))
+                .andExpect(jsonPath("$.items[0].password").doesNotExist())
                 .andExpect(jsonPath("$.nextPageToken").value(next));
     }
 
     @Test
-    void findTechnicians_withoutRoleOrWithAnotherRoleOrBadPageSize_returns422() throws Exception {
-        // when / then: criterio 13, por ahora solo se listan técnicos
-        mvc.perform(get("/api/v1/users")).andExpect(status().isUnprocessableContent())
-                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
-        mvc.perform(get("/api/v1/users").param("role", "OPERATOR")).andExpect(status().isUnprocessableContent());
-        mvc.perform(get("/api/v1/users").param("role", "TECHNICIAN").param("pageSize", "101"))
-                .andExpect(status().isUnprocessableContent());
-        verifyNoInteractions(technicians);
+    void findStaff_withoutRole_listsAllStaff() throws Exception {
+        // given: criterio 10, sin role el servicio lista todo el personal
+        when(staff.findStaff(null, 20, null)).thenReturn(new CursorPage<>(List.of(
+                new StaffView(user(4L, Role.ADMIN), List.of()), new StaffView(user(3L, Role.OPERATOR), List.of())),
+                null));
+
+        // when / then
+        mvc.perform(get("/api/v1/users"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].role", contains("ADMIN", "OPERATOR")))
+                .andExpect(jsonPath("$.items[1].departments", hasSize(0)));
     }
 
     @Test
-    void findTechnicians_withAnUnreadableToken_returns400AndWithoutAdmin403() throws Exception {
-        // given: criterio 13
-        when(technicians.findTechnicians(anyInt(), eq("basura")))
-                .thenThrow(new PageCursor.InvalidPageTokenException("basura"));
-        when(technicians.findTechnicians(anyInt(), eq(null))).thenThrow(new ForbiddenException());
+    void findStaff_withEachStaffRole_passesItToTheService() throws Exception {
+        // given: criterio 11
+        when(staff.findStaff(any(), anyInt(), any())).thenReturn(new CursorPage<>(List.of(), null));
 
         // when / then
-        mvc.perform(get("/api/v1/users").param("role", "TECHNICIAN").param("pageToken", "basura"))
+        for (Role role : List.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN)) {
+            mvc.perform(get("/api/v1/users").param("role", role.name())).andExpect(status().isOk());
+            verify(staff).findStaff(role, 20, null);
+        }
+    }
+
+    @Test
+    void findStaff_withCitizenOrAnotherRoleOrBadPageSize_returns422() throws Exception {
+        // when / then: criterio 11, nunca se listan ciudadanos
+        mvc.perform(get("/api/v1/users").param("role", "CITIZEN")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        mvc.perform(get("/api/v1/users").param("role", "ALGUIEN")).andExpect(status().isUnprocessableContent());
+        mvc.perform(get("/api/v1/users").param("pageSize", "101")).andExpect(status().isUnprocessableContent());
+        verifyNoInteractions(staff);
+    }
+
+    @Test
+    void findStaff_withAnUnreadableToken_returns400AndWithoutAdmin403() throws Exception {
+        // given: criterio 13
+        when(staff.findStaff(any(), anyInt(), eq("basura")))
+                .thenThrow(new PageCursor.InvalidPageTokenException("basura"));
+        when(staff.findStaff(any(), anyInt(), eq(null))).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(get("/api/v1/users").param("pageToken", "basura"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_PAGE_TOKEN"));
-        mvc.perform(get("/api/v1/users").param("role", "TECHNICIAN"))
+        mvc.perform(get("/api/v1/users"))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
-    void findTechnicians_withoutPageSize_asksForTwenty() throws Exception {
-        // given: criterio 13, el tamaño por defecto es 20
-        when(technicians.findTechnicians(20, null)).thenReturn(new CursorPage<>(List.of(), null));
-
-        // when / then
-        mvc.perform(get("/api/v1/users").param("role", "TECHNICIAN"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items", hasSize(0)));
-        verify(technicians).findTechnicians(20, null);
-    }
-
-    @Test
-    void findTechnicians_withoutToken_returns401() throws Exception {
+    void findStaff_withoutToken_returns401() throws Exception {
         // given: criterio 13
-        when(technicians.findTechnicians(anyInt(), any())).thenThrow(new UnauthenticatedException());
+        when(staff.findStaff(any(), anyInt(), any())).thenThrow(new UnauthenticatedException());
 
         // when / then
-        mvc.perform(get("/api/v1/users").param("role", "TECHNICIAN"))
+        mvc.perform(get("/api/v1/users"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }

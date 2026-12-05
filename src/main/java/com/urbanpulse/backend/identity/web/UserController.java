@@ -1,7 +1,8 @@
 package com.urbanpulse.backend.identity.web;
 
 import com.urbanpulse.backend.identity.admin.TechnicianDepartmentService;
-import com.urbanpulse.backend.identity.admin.TechnicianQueryService;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.admin.StaffQueryService;
 import com.urbanpulse.backend.identity.auth.AuthService;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -20,13 +21,13 @@ import org.springframework.web.bind.annotation.RestController;
 class UserController {
 
     private final AuthService authService;
-    private final TechnicianQueryService technicians;
+    private final StaffQueryService staff;
     private final TechnicianDepartmentService technicianDepartments;
 
-    UserController(AuthService authService, TechnicianQueryService technicians,
+    UserController(AuthService authService, StaffQueryService staff,
                    TechnicianDepartmentService technicianDepartments) {
         this.authService = authService;
-        this.technicians = technicians;
+        this.staff = staff;
         this.technicianDepartments = technicianDepartments;
     }
 
@@ -35,21 +36,22 @@ class UserController {
     @GetMapping("/me")
     UserResponse me() {
         User user = authService.currentUser();
-        return UserResponse.from(user, technicians.departmentsOf(user));
+        return UserResponse.from(user, staff.departmentsOf(user));
     }
 
-    // Solo ADMIN (lo exige el servicio): los técnicos con sus departamentos, paginados por cursor (spec identity/011)
+    // Solo ADMIN (lo exige el servicio): las cuentas de personal con su rol y sus departamentos, paginadas por cursor
+    // (specs identity/011 e identity/012)
     @GetMapping
-    CursorPage<TechnicianResponse> findTechnicians(@Valid @ModelAttribute @ParameterObject UserListQuery query) {
-        CursorPage<TechnicianQueryService.TechnicianView> page =
-                technicians.findTechnicians(query.pageSize(), query.pageToken());
-        return new CursorPage<>(page.items().stream().map(TechnicianResponse::from).toList(), page.nextPageToken());
+    CursorPage<StaffUserResponse> findStaff(@Valid @ModelAttribute @ParameterObject UserListQuery query) {
+        CursorPage<StaffQueryService.StaffView> page = staff.findStaff(
+                query.role() == null ? null : Role.valueOf(query.role()), query.pageSize(), query.pageToken());
+        return new CursorPage<>(page.items().stream().map(StaffUserResponse::from).toList(), page.nextPageToken());
     }
 
     // Solo ADMIN: los departamentos activos del técnico en este momento (spec identity/011, criterio 17)
     @GetMapping("/{id}/departments")
     UserDepartmentsResponse technicianDepartments(@PathVariable Long id) {
-        return new UserDepartmentsResponse(id, technicians.technicianDepartments(id).stream()
+        return new UserDepartmentsResponse(id, staff.technicianDepartments(id).stream()
                 .map(DepartmentSummary::from).toList());
     }
 
