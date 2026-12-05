@@ -17,7 +17,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 
 ### 1. Migración, entidad y test de integración
 
-- Ficheros: `src/main/resources/db/migration/V202612041800__incidents_add_uuid.sql` (`uuid uuid not null default gen_random_uuid()` y `constraint incidents_uuid_key unique (uuid)`), `src/main/java/com/urbanpulse/backend/incidents/domain/Incident.java` (campo `uuid`, `UUID.randomUUID()` en `report`, getter de Lombok), `src/test/java/com/urbanpulse/backend/incidents/IncidentUuidIntegrationTest.java` y `src/test/java/com/urbanpulse/backend/DatabaseMigrationTest.java`.
+- Ficheros: `src/main/resources/db/migration/V202612051800__incidents_add_uuid.sql` (`uuid uuid not null default gen_random_uuid()` y `constraint incidents_uuid_key unique (uuid)`), `src/main/java/com/urbanpulse/backend/incidents/domain/Incident.java` (campo `uuid`, `UUID.randomUUID()` en `report`, getter de Lombok), `src/test/java/com/urbanpulse/backend/incidents/IncidentUuidIntegrationTest.java` y `src/test/java/com/urbanpulse/backend/DatabaseMigrationTest.java`.
 - Test que lo demuestra:
   - Criterios 2, 3 y 4: `IncidentUuidIntegrationTest` (`save_newIncident_hasUuidAndReloadsTheSame`, `save_twoIncidents_haveDifferentUuid`, `update_uuidAlreadyInUse_isRejectedByDatabase`, `changeStatus_afterSave_keepsUuid`). Añadir ahí un caso `changePriority_afterSave_keepsUuid`: la asignación vive en `lifecycle` y no toca la fila de `incidents`, así que bastan estado y prioridad.
   - Criterio 1: el test actual `insert_withoutUuid_getsDifferentDefaultUuidPerRow` solo prueba el valor por defecto, **no** el relleno de filas anteriores a la migración. Falta un test en `DatabaseMigrationTest`, que ya migra por partes con `flywayFor(schema).target(...)` (líneas 110 y 136): `migrateToUuid_withExistingIncidents_fillsDistinctUuidsAndKeepsThemOnRemigrate`. Migra hasta `target("202611031200")`, inserta 3 incidencias con el esquema anterior, migra del todo y comprueba que los 3 UUID no son nulos y son distintos. Vuelve a ejecutar `migrate()` (no hace nada) y comprueba que son los mismos.
@@ -133,7 +133,7 @@ El plan toca tests de bloques ajenos solo para que compilen tras añadir un comp
 
 ## Verificación final
 
-- [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1597, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (2026-12-05)
+- [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1649, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (2026-12-05, con develop integrado y la migración renombrada a `V202612051800`)
 - [x] Cada criterio de aceptación tiene su test (tabla anterior)
 - [x] `docs/api/openapi.json` regenerado y con solo campos añadidos
 - [x] ADR-0018 escrito (`proposed`, pendiente de la revisión de @IgnacioUMA) y en el índice; `workspace.dsl` sin cambios
