@@ -30,7 +30,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `LocalFileSystemAttachmentStorageTest` se conserva sin debilitarlo; hoy no prueba `load` con una clave inexistente.
   - `load` de una clave inexistente lanza `AttachmentContentMissingException` (nueva, en `incidents.storage`, no `DomainException`: sale como 500 `INTERNAL_ERROR`; decisión 5 de la spec).
 - Verificar: `.\mvnw.cmd -B -Dtest='LocalFileSystemAttachmentStorageContractTest,LocalFileSystemAttachmentStorageTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Proveedor simulado y su batería
 
