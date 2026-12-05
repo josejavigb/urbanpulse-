@@ -38,6 +38,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- DD-003, servicio de auditoría (issue #288): nombra los patrones del temario (*Transactional Outbox* con *Polling Publisher* y las escrituras duales que resuelve, *Idempotent Consumer*, *Event-Carried State Transfer* y consistencia eventual), aclara que las tablas resumen son el modelo de lectura de CQRS y no una caché, y que el registro no es *Event Sourcing*; incorpora el *Circuit Breaker* del monolito hacia la auditoría y su alerta, y el `postgres_exporter` sobre `audit-db` para medir el panel (DD-001 y DD-007, #278); y enlaza los ADR-0020 y ADR-0021. No cambia ninguna decisión.
 - DD-006: el técnico solo ve los indicadores de su departamento (Q-3 resuelta), con el departamento asignado en `incident_facts` y el evento de asignación de la #225.
 - DD-002 actualizado para la entrega provisional del 30 de noviembre: revisiones y dependencias vigentes, ejemplo de reportes unidos sin sobrescribir contexto y decisiones pendientes explícitas, sin implementación ni aceptación arquitectónica (issue #266).
 - Navegación superior por perfil y temas claro y oscuro (spec `frontend/012`, issue #254). La cabecera incorpora la marca de las vistas aprobadas, un selector de tema persistente, la cuenta y la campana con su contador real. En móvil se despliegan los destinos sin perder el estado de la pantalla.
