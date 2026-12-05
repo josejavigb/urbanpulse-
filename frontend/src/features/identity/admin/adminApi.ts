@@ -41,10 +41,30 @@ export function searchAuditLogs(filters: AuditFilters, pageToken?: string, signa
   return apiFetch<AuditPage>(`/api/v1/audit-logs?${query}`, { signal })
 }
 
-// Técnicos y sus departamentos (spec frontend/016, API de la spec identity/011)
+// Cuentas de personal (spec frontend/017, API de la spec identity/012): el listado devuelve operadores, técnicos y
+// administradores, nunca ciudadanos
 export type DepartmentSummary = Required<Schemas['DepartmentSummary']>
-export type Technician = Required<Omit<Schemas['TechnicianResponse'], 'departments'>> & { departments: DepartmentSummary[] }
-export type TechnicianPage = { items?: Technician[]; nextPageToken?: string | null }
+export type StaffRole = 'OPERATOR' | 'TECHNICIAN' | 'ADMIN'
+export type StaffUser = Required<Omit<Schemas['StaffUserResponse'], 'role' | 'departments'>>
+  & { role: StaffRole; departments: DepartmentSummary[] }
+export type StaffPage = { items?: StaffUser[]; nextPageToken?: string | null }
+/** Lo que envía el alta: solo operadores y técnicos, y departamentos solo en los técnicos. */
+export type NewStaffUser = { fullName: string; email: string; password: string; role: 'OPERATOR' | 'TECHNICIAN'; departmentIds: number[] }
+export const STAFF_PAGE_SIZE = 20
+
+export function fetchStaff(pageToken?: string, signal?: AbortSignal): Promise<StaffPage> {
+  const query = new URLSearchParams({ pageSize: String(STAFF_PAGE_SIZE) })
+  if (pageToken) query.set('pageToken', pageToken)
+  return apiFetch<StaffPage>(`/api/v1/users?${query}`, { signal })
+}
+
+export function createStaffUser(values: NewStaffUser): Promise<StaffUser> {
+  return apiFetch<StaffUser>('/api/v1/users', { method: 'POST', body: values })
+}
+
+// Técnicos y sus departamentos (spec frontend/016, API de la spec identity/011): una cuenta de personal con rol TECHNICIAN
+export type Technician = StaffUser
+export type TechnicianPage = StaffPage
 export const TECHNICIANS_PAGE_SIZE = 20
 
 /** Solo los departamentos activos: son los únicos que admite un técnico (spec identity/011). */

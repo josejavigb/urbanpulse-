@@ -15,7 +15,7 @@ Spec: [spec.md](spec.md) · Backend: [identity/012](../../identity/012-cuentas-d
   - `features/identity/admin/adminMessages.ts`: los textos del alta (`EMAIL_ALREADY_REGISTERED` junto al correo, `INVALID_DEPARTMENT` junto a las casillas) y `auditActions.USER_CREATED`.
 - Test que lo demuestra: `npm run build` (los tipos compilan) y los tests de Técnicos y de la auditoría siguen en verde.
 - Verificar: `cd frontend && npm run lint && npm run build && npx vitest run src/features/identity`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Pantalla de cuentas de personal: lista y alta (criterios 1 a 8 y 10)
 
