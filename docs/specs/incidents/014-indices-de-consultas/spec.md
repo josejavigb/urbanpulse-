@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada         # borrador | aprobada | implementada
 modulo: incidents
 rf: [RF06, RF07, RF08, RF16]
 autor: Fernando Pinilla Molina
@@ -42,13 +42,13 @@ Las mediciones con k6 (latencia, throughput, `dropped_iterations` y variabilidad
 |---|---|---|---|---|
 | C1 | Bandeja del personal, primera página y página con cursor | `findStaffCandidates` | P4, `GET /api/v1/search/incidents` | Estados por defecto de cada rol; con y sin categoría y prioridad; rango de 30 días |
 | C2 | Mapa por área visible | `findMapCandidates` | P4, `GET /api/v1/search/map-incidents` (ADR-0016) | Caja del centro de Málaga y caja de toda la ciudad; estados abiertos; límite del endpoint |
-| C3 | Candidatos a duplicado al crear | `findOpenInBoundingBox` | P4, listener de `IncidentCreated` | Caja de 100 m y ventana de 30 días (`DuplicateDetectionService`) |
+| C3 | Candidatos a duplicado al crear | `findOpenInBoundingBox`, por la ruta `DuplicateDetectionService` → `IncidentService.findOpenWithinDistance` → `IncidentRepository.findOpenInBoundingBox` | P4, listener de `IncidentCreated` | Caja de 100 m y ventana de 30 días (`DuplicateDetectionService`) |
 | C4 | Mis incidencias con filtros y orden | `findCitizenReports` | P2, `GET /api/v1/incidents?reporter=me` | Ciudadano con muchos reportes; con y sin estado y categoría; los dos órdenes; página profunda con cursor |
 | C5 | Adjuntos y comentarios de una incidencia | `AttachmentRepository` y `CommentRepository` | P2 | Incidencia con muchos registros. Ya tienen índice: solo se comprueba que lo usan |
 
 ## Diseño
 
-- **SQL real.** Se analiza el SQL que Hibernate genera de verdad (pregunta abierta 1), con los parámetros de la tabla.
+- **SQL real.** Se analiza el SQL que Hibernate genera de verdad (decisión 1), con los parámetros de la tabla.
 - **Script.** `scripts/volume-data/explain.mjs`, junto a la herramienta de la carga:
   - restaura cada tamaño con `volume.mjs restore <N>`;
   - ejecuta cada consulta 3 veces con la caché caliente y descarta la primera;
@@ -57,10 +57,10 @@ Las mediciones con k6 (latencia, throughput, `dropped_iterations` y variabilidad
 - **Tamaños:** 1.000, 10.000, 100.000 y 1.000.000, si la máquina lo permite. Si no, el mayor que quepa, anotado.
 - **Resultados:** se guardan en `docs/specs/incidents/014-indices-de-consultas/resultados/`, con la versión, la semilla, el tamaño, el equipo y la configuración de PostgreSQL.
 - **Índices candidatos.** Son hipótesis: solo entran en la migración los que superen el criterio 4.
-  - `(status, created_at, id)` para C1;
+  - `(status, created_at, id)` para C1. Sirve el filtro por estado y el rango de fechas, pero **no** el `ORDER BY` por prioridad: C1 ordena por la expresión `CASE`, así que seguirá habiendo un `Sort` mientras no se aplique la decisión 2;
   - un índice parcial sobre `(latitude, longitude)` con `where status not in ('RESOLVED','CLOSED','REJECTED')` para C2 y C3;
   - `(reporter_id, status, created_at desc, id desc)` para C4 si el filtro por estado lo justifica;
-  - el orden por prioridad de C1 y C2 (pregunta abierta 2).
+  - el orden por prioridad de C1 y C2 (decisión 2).
 - **Escrituras.** Con y sin los índices nuevos, se mide el tiempo de insertar un lote de 10.000 incidencias y el tamaño en disco de cada índice.
 
 ## Criterios de aceptación
@@ -74,7 +74,7 @@ Las mediciones con k6 (latencia, throughput, `dropped_iterations` y variabilidad
 
    Los candidatos que no lo cumplen se documentan como descartados, con su plan.
 5. **Migración.**
-   - Hay una migración nueva `V<yyyyMMddHHmm>__incidents_add_query_indexes.sql`; no se edita ninguna integrada.
+   - Hay una migración nueva `V202612051200__incidents_add_query_indexes.sql`, posterior a `V202612031200` (PR #280), `V202612041800` (PR #284) y `V202612051000` (PR #282); no se edita ninguna integrada.
    - `./mvnw -B verify` pasa, incluidos `ModularityTests`, `OpenApiContractTest` sin cambios y `VolumeDataIntegrationTest`.
    - `volume.mjs generate` y `verify` siguen funcionando.
 6. **Entrega a José.** La spec documenta qué etiqueta, tamaño y orden de aplicación de la migración usa José para medir el antes y el después con k6, sin repetir el trabajo de #237.
@@ -89,35 +89,31 @@ Ninguno.
 
 ## Datos (ADR-0005)
 
-Solo índices, en una migración nueva de `incidents`. Si se acepta la columna de la pregunta abierta 2, también esa columna, rellenada en la propia migración.
+Solo índices, en una migración nueva de `incidents`. Si se aplica la columna de la decisión 2, también esa columna, rellenada en la propia migración (es generada y almacenada). `Incident` la mapea como columna de solo lectura (`insertable = false, updatable = false`), para que Hibernate no intente escribirla y `ddl-auto: validate` la encuentre.
 
 ## Impacto en otros módulos
 
-- **P4 (Javi):** C1, C2 y C3 son consultas de `incidents` que usa `search`. Si cambia la forma de la consulta (pregunta abierta 3), se le pide revisión.
+- **P4 (Javi):** C1, C2 y C3 son consultas de `incidents` que usa `search`. Si cambia la forma de la consulta (decisión 3), se le pide revisión de @Javier-Hernando, sin tocar código de `search`.
 - **José:** recibe la migración y las condiciones para medir con k6.
 
 ## Deuda técnica
 
 Si algún tamaño no cabe en la máquina, o un candidato se descarta por el coste en las escrituras, se anota en `docs/specs/incidents/deuda-tecnica.md` con el tamaño o la condición que permitiría retomarlo.
 
+Dependencia de compañeros: las mediciones k6 de José (#237, kit común de Nacho) **no bloquean** esta PR. Se deja fuera y se registra como `D-25` (la rama `feature/incident-attachment-storage` ya usa `D-24`): la validación de los índices con carga k6 queda pendiente de #237. Se avisa en la PR.
+
 ## Supuestos
 
+- `[CONFIRMADO]` Se mide sobre el esquema de `develop`, sin la columna `uuid` de la PR #284 (no fusionada). Una columna sin índice no cambia los planes de C1 a C5, así que las mediciones valen también cuando esa PR se fusione.
 - `[CONFIRMADO]` La carga SQL (`scripts/volume-data`) genera de 1.000 a 1.000.000 de incidencias con un año de historia y restaura una base de mediciones aparte (`urbanpulse_bench`).
 - `[CONFIRMADO]` Las consultas C1 y C2 usan filtros opcionales con la forma `(:hasX = false or ...)` y ordenan por una expresión `CASE` de prioridad.
 - `[INFERIDO]` Con filtros opcionales escritos así, PostgreSQL puede elegir un plan genérico que no aproveche los índices después de varias ejecuciones de la misma sentencia preparada. Lo comprueba el script ejecutando cada consulta como sentencia preparada.
 
-## Preguntas abiertas
+## Decisiones
 
-1. **De dónde sale el SQL que se analiza.**
-   - **A (recomendada):** capturar el SQL que genera Hibernate en un test de integración y guardarlo como fichero del script. Es exactamente lo que ejecuta la aplicación.
-   - **B:** escribir a mano un SQL equivalente. Es más legible, pero puede no coincidir con el real.
-2. **Orden por prioridad en C1 y C2.**
-   - **A (recomendada):** una columna generada `priority_rank smallint generated always as (...) stored` y ordenar por ella. Permite un índice compuesto que sirve el orden sin `Sort`.
-   - **B:** un índice de expresión con el mismo `CASE`. Es frágil, porque tiene que coincidir carácter a carácter con lo que genera Hibernate.
-   - **C:** dejar el orden como está e indexar solo los filtros.
-3. **Filtros opcionales de C1 y C2.**
-   - **A (recomendada):** si el script confirma el plan genérico, reescribir esas consultas con `Specification`, como ya hace C4, para que solo lleguen a PostgreSQL los filtros presentes. Sin cambiar resultados ni contrato, y con la revisión de Javi.
-   - **B:** no tocar las consultas y limitarse a los índices.
-4. **Enlace con la issue.**
-   - **A (recomendada):** `Refs #195`, porque la issue se cierra con las mediciones de José.
-   - **B:** `Closes #195`.
+Fernando, 2026-12-04.
+
+1. **SQL que se analiza:** se captura el que genera Hibernate en un test de integración y se guarda como fichero del script. Es exactamente lo que ejecuta la aplicación; un SQL escrito a mano podría no coincidir.
+2. **Orden por prioridad en C1 y C2:** columna generada `priority_rank smallint generated always as (...) stored`, para ordenar sin `Sort` con un índice compuesto, **solo si** la línea base en 100.000 filas o más lo justifica (criterio 4). Si no, se deja el orden como está y se indexan solo los filtros. Un índice de expresión se descarta: tendría que coincidir carácter a carácter con lo que genera Hibernate.
+3. **Filtros opcionales de C1 y C2:** reescribirlas con `Specification`, como C4, para que a PostgreSQL solo lleguen los filtros presentes, **solo si** el script confirma el plan genérico. Sin cambiar resultados ni contrato, y con la revisión de Javi (@Javier-Hernando), porque las usan pantallas de P4.
+4. **Enlace con la issue:** la PR usa `Refs #195`, porque la issue se cierra con las mediciones k6 de José (#237).
