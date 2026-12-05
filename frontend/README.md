@@ -35,7 +35,7 @@ Mientras no haya una elección explícita, la aplicación usa el tema del sistem
 - Ciudadano: Mis incidencias, Nueva, Avisos y Perfil.
 - Operador y técnico: Bandeja, Nueva, Mapa, Avisos y Perfil. Nueva está disponible para todos los roles autorizados, usando el formulario existente de P2.
 - Administrador: Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en `/admin` (spec `frontend/008`): departamentos, categorías, técnicos (spec `frontend/016`) y auditoría.
-- Mapa aparece deshabilitado como «En preparación» mientras P4 no entregue RF08. Su URL directa conserva el placeholder y sus permisos. Al sustituirlo por una pantalla funcional, actualizar `available` en la ruta `/map` de `src/app/access.ts` y sus pruebas de navegación.
+- Mapa (`/map`, spec `frontend/018`) es para `OPERATOR` y `ADMIN`. El técnico no lo tiene hasta que `search` lo limite a sus departamentos (deuda D-S2).
 
 La disponibilidad de un enlace es presentación; no sustituye las guardas de sesión y rol ni los permisos del backend. Las pantallas de negocio, la sesión y los contratos de API conservan sus responsables originales.
 

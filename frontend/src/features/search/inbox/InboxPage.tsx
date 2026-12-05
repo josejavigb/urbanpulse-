@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
+import { canAccess } from '../../../app/access'
 import { Page } from '../../../app/Page'
 import { ApiError } from '../../../api/client'
 import { statusLabels, priorityLabels, type IncidentStatus } from '../../../lib/labels'
@@ -19,7 +20,8 @@ import {
 } from './inboxApi'
 import type { InboxCategory, InboxDepartment, InboxDistrict, InboxFilters, InboxIncident } from './inboxApi'
 import {
-  activeFilterCount, EMPTY_FILTERS, filtersFromParams, filtersToParams, INBOX_PRIORITIES, INBOX_STATUSES,
+  activeFilterCount, describeFilters, EMPTY_FILTERS, filtersFromParams, filtersToParams, INBOX_PRIORITIES,
+  INBOX_STATUSES,
 } from './inboxQuery'
 import './inbox.css'
 
@@ -29,8 +31,6 @@ const DATE_RANGE_ERROR = 'La fecha de inicio no puede ser posterior a la de fin.
 function startsOpen(): boolean {
   return typeof window.matchMedia !== 'function' || window.matchMedia('(min-width: 720px)').matches
 }
-
-type ActiveFilter = { key: string; label: string; without: InboxFilters }
 
 // Lo que ve cada rol sin marcar estados: la bandeja inicial del backend (spec search/007, criterio 1)
 const initialStatusesHint: Record<string, string> = {
@@ -227,39 +227,9 @@ export function InboxPage() {
   const empty = !loading && !error && items.length === 0 && !nextPageToken
   const districtNames = new Map(districtOptions.map(({ value, label }) => [value, label] as const))
   const departmentNames = new Map(departmentOptions.map(({ value, label }) => [value, label] as const))
-  const activeFilters: ActiveFilter[] = [
-    ...appliedFilters.statuses.map(status => ({
-      key: `status-${status}`,
-      label: `Estado: ${statusLabels[status]}`,
-      without: { ...appliedFilters, statuses: appliedFilters.statuses.filter(selected => selected !== status) },
-    })),
-    ...(appliedFilters.categoryId ? [{
-      key: 'category',
-      label: `Categoría: ${categoryNames.get(Number(appliedFilters.categoryId)) ?? appliedFilters.categoryId}`,
-      without: { ...appliedFilters, categoryId: '' },
-    }] : []),
-    ...(appliedFilters.createdFrom ? [{
-      key: 'from', label: `Desde: ${appliedFilters.createdFrom}`, without: { ...appliedFilters, createdFrom: '' },
-    }] : []),
-    ...(appliedFilters.createdTo ? [{
-      key: 'to', label: `Hasta: ${appliedFilters.createdTo}`, without: { ...appliedFilters, createdTo: '' },
-    }] : []),
-    ...(appliedFilters.priority ? [{
-      key: 'priority',
-      label: `Prioridad: ${priorityLabels[appliedFilters.priority]}`,
-      without: { ...appliedFilters, priority: '' as const },
-    }] : []),
-    ...(appliedFilters.districtId ? [{
-      key: 'district',
-      label: `Distrito: ${districtNames.get(appliedFilters.districtId) ?? appliedFilters.districtId}`,
-      without: { ...appliedFilters, districtId: '' },
-    }] : []),
-    ...(appliedFilters.departmentId ? [{
-      key: 'department',
-      label: `Departamento: ${departmentNames.get(appliedFilters.departmentId) ?? appliedFilters.departmentId}`,
-      without: { ...appliedFilters, departmentId: '' },
-    }] : []),
-  ]
+  const activeFilters = describeFilters(appliedFilters, {
+    categories: categoryNames, districts: districtNames, departments: departmentNames,
+  })
   const filterCount = activeFilterCount(appliedFilters)
 
   return (
@@ -337,6 +307,12 @@ export function InboxPage() {
             </Alert>
           )}
         </Card>
+
+        {user && canAccess('/map', user.role) && (
+          <p className="up-inbox__links">
+            <Link to={queryKey ? `/map?${queryKey}` : '/map'}>Ver en el mapa</Link>
+          </p>
+        )}
 
         {activeFilters.length > 0 && (
           <ul className="up-inbox__chips" aria-label="Filtros activos">

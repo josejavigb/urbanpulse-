@@ -12,15 +12,9 @@ import { MyIncidentsPage } from '../features/incidents/list/MyIncidentsPage'
 import { NewIncidentPage } from '../features/incidents/new/NewIncidentPage'
 import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
 import { InboxPage } from '../features/search/inbox/InboxPage'
-import { UnderConstruction } from '../ui/UnderConstruction'
+import { MapPage } from '../features/search/map/MapPage'
 import { protectedRoutes } from './access'
 import { AnonymousOnly, GoHome, RequireRole, RequireSession } from './guards'
-import { Page } from './Page'
-
-// Hueco de una pantalla que aún no existe. Su dueño lo sustituye por la suya en screens (spec frontend/001)
-function placeholder(screen: string) {
-  return <Page title={screen}><UnderConstruction screen={screen} /></Page>
-}
 
 /** La pantalla de cada ruta con sesión (protectedRoutes, en access.ts). */
 const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode> = {
@@ -28,7 +22,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/incidents/new': <NewIncidentPage />, // P2
   '/incidents/:id': <IncidentDetailPage />, // P5, y P3 el panel de acciones
   '/inbox': <InboxPage />, // P4
-  '/map': placeholder('Mapa'), // P4
+  '/map': <MapPage />, // P4
   '/notifications': <NotificationsPage />, // P3
   '/profile': <ProfilePage />, // P1
   '/admin': <AdminHomePage />, // P1

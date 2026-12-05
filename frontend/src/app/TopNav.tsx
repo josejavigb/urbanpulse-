@@ -17,10 +17,16 @@ const citizenItems: Item[] = [
   { to: '/incidents/new', label: 'Nueva', Icon: PlusIcon },
 ]
 
-const staffItems: Item[] = [
+const operatorItems: Item[] = [
   { to: '/inbox', label: 'Bandeja', Icon: ListIcon },
   { to: '/incidents/new', label: 'Nueva', Icon: PlusIcon },
   { to: '/map', label: 'Mapa', Icon: MapIcon },
+]
+
+// Sin mapa hasta que search lo limite a sus departamentos (deuda D-S2, spec frontend/018)
+const technicianItems: Item[] = [
+  { to: '/inbox', label: 'Bandeja', Icon: ListIcon },
+  { to: '/incidents/new', label: 'Nueva', Icon: PlusIcon },
 ]
 
 // El administrador no comunica incidencias: en lugar de "Nueva", su administración (spec frontend/008)
@@ -30,7 +36,9 @@ const adminItems: Item[] = [
   { to: '/map', label: 'Mapa', Icon: MapIcon },
 ]
 
-const itemsOf: Record<Role, Item[]> = { CITIZEN: citizenItems, OPERATOR: staffItems, TECHNICIAN: staffItems, ADMIN: adminItems }
+const itemsOf: Record<Role, Item[]> = {
+  CITIZEN: citizenItems, OPERATOR: operatorItems, TECHNICIAN: technicianItems, ADMIN: adminItems,
+}
 
 // A partir de 100 se ve "99+"; el nombre accesible dice el número real (spec frontend/010, decisión 4)
 const shortCount = (count: number) => (count > 99 ? '99+' : String(count))
