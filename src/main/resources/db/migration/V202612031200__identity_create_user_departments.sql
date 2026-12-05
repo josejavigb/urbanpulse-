@@ -10,6 +10,3 @@ create table user_departments (
     constraint user_departments_user_fkey foreign key (user_id) references users (id),
     constraint user_departments_department_fkey foreign key (department_id) references departments (id)
 );
-
--- Para saber que tecnicos tiene un departamento (los avisos de lifecycle, spec identity/011)
-create index user_departments_department_idx on user_departments (department_id);

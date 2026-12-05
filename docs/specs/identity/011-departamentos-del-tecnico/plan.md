@@ -9,7 +9,7 @@ Todo es de `identity` (P1). Ningún paso toca código de otro bloque.
 ### 1. Tabla y entidad de pertenencias (criterios de datos)
 
 - Ficheros:
-  - `src/main/resources/db/migration/V202612031200__identity_create_user_departments.sql`: la tabla `user_departments` de la spec, con su clave primaria compuesta, sus claves ajenas y el índice por departamento.
+  - `src/main/resources/db/migration/V202612031200__identity_create_user_departments.sql`: la tabla `user_departments` de la spec, con su clave primaria compuesta y sus claves ajenas. Sin índice por departamento, que se quitó en la revisión de la PR #280 porque no estaba medido.
   - `identity/domain/UserDepartment.java` (entidad con clave compuesta `UserDepartmentId`) y `identity/domain/UserDepartmentRepository.java`, con:
     - los ids de los departamentos **activos** de un usuario (unión con `departments`);
     - los ids de los técnicos de un departamento activo (unión con `users` y `departments`, solo `TECHNICIAN`);

@@ -128,10 +128,9 @@ create table user_departments (
     department_id bigint not null references departments (id),
     primary key (user_id, department_id)
 );
-create index user_departments_department_idx on user_departments (department_id);
 ```
 
-Las dos tablas son de `identity`, así que las claves ajenas están permitidas (ADR-0003). Los departamentos no se borran (baja lógica), así que no hace falta `on delete`.
+Las dos tablas son de `identity`, así que las claves ajenas están permitidas (ADR-0003). Sin índice por departamento: con tan pocas filas no aporta, y si algún día hace falta, llega con su medición (revisión de José en la PR #280). Los departamentos no se borran (baja lógica), así que no hace falta `on delete`.
 
 Datos de ejemplo del perfil `dev`: se añaden en `db/seed/afterMigrate.sql` (spec `identity/010`), con `on conflict do nothing`.
 
