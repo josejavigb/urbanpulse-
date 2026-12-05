@@ -396,11 +396,37 @@
         },
         "type": "object"
       },
+      "CursorPageTechnicianResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/TechnicianResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "DepartmentResponse": {
         "properties": {
           "active": {
             "type": "boolean"
           },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DepartmentSummary": {
+        "properties": {
           "id": {
             "format": "int64",
             "type": "integer"
@@ -1088,6 +1114,27 @@
         },
         "type": "object"
       },
+      "TechnicianResponse": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
+            },
+            "type": "array"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "TerritoryMatch": {
         "properties": {
           "externalId": {
@@ -1238,11 +1285,49 @@
         ],
         "type": "object"
       },
+      "UserDepartmentsRequest": {
+        "properties": {
+          "departmentIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "departmentIds"
+        ],
+        "type": "object"
+      },
+      "UserDepartmentsResponse": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
+            },
+            "type": "array"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "UserResponse": {
         "properties": {
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
+            },
+            "type": "array"
           },
           "email": {
             "type": "string"
@@ -4328,6 +4413,60 @@
         ]
       }
     },
+    "/api/v1/users": {
+      "get": {
+        "operationId": "findTechnicians",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "enum": [
+                "TECHNICIAN"
+              ],
+              "pattern": "TECHNICIAN",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageTechnicianResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
     "/api/v1/users/me": {
       "get": {
         "operationId": "me",
@@ -4337,6 +4476,76 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/departments": {
+      "get": {
+        "operationId": "technicianDepartments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDepartmentsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      },
+      "put": {
+        "operationId": "setDepartments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDepartmentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDepartmentsResponse"
                 }
               }
             },

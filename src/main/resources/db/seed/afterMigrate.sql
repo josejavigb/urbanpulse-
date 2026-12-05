@@ -44,3 +44,24 @@ values ('operador2@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfO
        ('tecnico9@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
         'Pilar Rubio Marin', 'TECHNICIAN', now())
 on conflict (email) do nothing;
+
+-- Departamentos de los tecnicos de ejemplo (spec identity/011): cada departamento tiene al menos un tecnico, y tres
+-- tecnicos tienen dos. Se buscan por correo y por nombre del departamento, no por id, para que no dependa del orden de
+-- las migraciones. Un departamento que alguien haya renombrado no se encuentra y simplemente no se asigna.
+insert into user_departments (user_id, department_id)
+select u.id, d.id
+from (values ('tecnico@urbanpulse.dev', 'Vía pública'),
+             ('tecnico@urbanpulse.dev', 'Alumbrado público'),
+             ('tecnico2@urbanpulse.dev', 'Aguas y saneamiento'),
+             ('tecnico3@urbanpulse.dev', 'Alumbrado público'),
+             ('tecnico4@urbanpulse.dev', 'Limpieza y residuos'),
+             ('tecnico5@urbanpulse.dev', 'Movilidad'),
+             ('tecnico6@urbanpulse.dev', 'Parques y jardines'),
+             ('tecnico7@urbanpulse.dev', 'Vía pública'),
+             ('tecnico8@urbanpulse.dev', 'Limpieza y residuos'),
+             ('tecnico8@urbanpulse.dev', 'Parques y jardines'),
+             ('tecnico9@urbanpulse.dev', 'Aguas y saneamiento'),
+             ('tecnico9@urbanpulse.dev', 'Movilidad')) as m (email, department)
+join users u on u.email = m.email
+join departments d on d.name = m.department
+on conflict do nothing;

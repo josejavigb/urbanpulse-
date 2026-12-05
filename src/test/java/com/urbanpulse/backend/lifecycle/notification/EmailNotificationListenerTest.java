@@ -45,7 +45,8 @@ import static org.mockito.Mockito.when;
 /**
  * Envío del correo de una notificación (spec lifecycle/005, criterios 1, 3, 4 y 6; spec lifecycle/008, criterios 5 a
  * 8). JavaMailSender y UserDirectory están simulados; el envío de verdad se prueba con Mailpit en local. La reserva
- * (claimEmail) se simula como en la base: solo reserva una entrega en PENDING.
+ * (claimEmail) y el resultado se simulan como en la base: solo reserva una entrega en PENDING y solo guarda el
+ * resultado si sigue en SENDING.
  */
 @ExtendWith({MockitoExtension.class, OutputCaptureExtension.class})
 class EmailNotificationListenerTest {
@@ -258,12 +259,26 @@ class EmailNotificationListenerTest {
                 mock(PlatformTransactionManager.class), FROM, MAX_ATTEMPTS, Duration.ZERO);
     }
 
-    // Reserva como la base: solo si la entrega está en PENDING; findById sirve a la reserva y al resultado
+    // Reserva y resultado como la base: la reserva pasa de PENDING a SENDING, y el resultado solo se guarda si sigue
+    // en SENDING
     private void givenStored(Notification notification) {
         Long id = notification.getId();
         lenient().when(notificationRepository.findById(id)).thenReturn(Optional.of(notification));
         when(notificationRepository.claimEmail(id))
-                .thenAnswer(invocation -> notification.getEmailStatus() == EmailStatus.PENDING ? 1 : 0);
+                .thenAnswer(invocation -> decideIf(notification, EmailStatus.PENDING, EmailStatus.SENDING));
+        lenient().when(notificationRepository.markSendingEmailSent(id))
+                .thenAnswer(invocation -> decideIf(notification, EmailStatus.SENDING, EmailStatus.SENT));
+        lenient().when(notificationRepository.failSendingEmail(id))
+                .thenAnswer(invocation -> decideIf(notification, EmailStatus.SENDING, EmailStatus.FAILED));
+    }
+
+    // Como un update ... where email_status = from: devuelve las filas cambiadas
+    private static int decideIf(Notification notification, EmailStatus from, EmailStatus to) {
+        if (notification.getEmailStatus() != from) {
+            return 0;
+        }
+        ReflectionTestUtils.setField(notification, "emailStatus", to);
+        return 1;
     }
 
     private static Notification pending() {
