@@ -46,7 +46,7 @@ Todo queda dentro de `identity`. Los cambios en código existente de la spec `id
     - el correo repetido con otras mayúsculas da 409 (criterio 5);
     - un departamento inactivo no crea la cuenta (criterio 7).
 - Verificar: `./mvnw -Dtest='StaffAccountServiceTest,TechnicianDepartmentServiceTest,UserControllerTest,AuthControllerTest,AuthIntegrationTest,StaffAccountsIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Contrato, documentación y suite completa (criterio 14)
 

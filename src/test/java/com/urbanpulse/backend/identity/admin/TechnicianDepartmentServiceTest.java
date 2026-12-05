@@ -46,7 +46,7 @@ class TechnicianDepartmentServiceTest {
     private final CurrentUserService currentUser = mock(CurrentUserService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final TechnicianDepartmentService service =
-            new TechnicianDepartmentService(users, departments, memberships, currentUser, events);
+            new TechnicianDepartmentService(users, new ActiveDepartments(departments), memberships, currentUser, events);
 
     @BeforeEach
     void givenAnAdminAndATechnician() {

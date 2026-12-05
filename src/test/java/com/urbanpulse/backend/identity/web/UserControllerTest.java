@@ -5,11 +5,14 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -19,11 +22,13 @@ import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.identity.admin.TechnicianDepartmentService;
+import com.urbanpulse.backend.identity.admin.StaffAccountService;
 import com.urbanpulse.backend.identity.admin.StaffQueryService;
 import com.urbanpulse.backend.identity.admin.StaffQueryService.StaffView;
 import com.urbanpulse.backend.identity.admin.UserNotFoundException;
 import com.urbanpulse.backend.identity.admin.UserNotTechnicianException;
 import com.urbanpulse.backend.identity.auth.AuthService;
+import com.urbanpulse.backend.identity.auth.EmailAlreadyRegisteredException;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -52,6 +57,9 @@ class UserControllerTest {
 
     @MockitoBean
     private TechnicianDepartmentService technicianDepartments;
+
+    @MockitoBean
+    private StaffAccountService staffAccounts;
 
     @Test
     void me_withValidToken_returnsCurrentUser() throws Exception {
@@ -314,6 +322,85 @@ class UserControllerTest {
         mvc.perform(get("/api/v1/users"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    // --- Alta de cuentas de personal (spec identity/012) ---
+
+    private static final String VALID_STAFF = """
+            {"fullName": "Técnica nueva", "email": "  Tecnica@Ejemplo.ES ", "password": "contrasena-inicial",
+             "role": "TECHNICIAN", "departmentIds": [2, 4]}""";
+
+    @Test
+    void createStaffUser_returns201WithLocationAndWithoutThePassword() throws Exception {
+        // given: criterios 1 y 2. El correo llega normalizado al servicio
+        when(staffAccounts.createStaffUser("Técnica nueva", "tecnica@ejemplo.es", "contrasena-inicial",
+                Role.TECHNICIAN, List.of(2L, 4L))).thenReturn(new StaffView(user(50L, Role.TECHNICIAN),
+                List.of(new UserDepartmentName(50L, 2L, "Alumbrado público"))));
+
+        // when / then
+        mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(VALID_STAFF))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/v1/users/50"))
+                .andExpect(jsonPath("$.id").value(50))
+                .andExpect(jsonPath("$.role").value("TECHNICIAN"))
+                .andExpect(jsonPath("$.departments[0].name").value("Alumbrado público"))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andExpect(jsonPath("$.passwordHash").doesNotExist());
+    }
+
+    @Test
+    void createStaffUser_asOperatorWithoutDepartments_passesNoDepartments() throws Exception {
+        // given: criterio 1
+        when(staffAccounts.createStaffUser(any(), any(), any(), eq(Role.OPERATOR), isNull()))
+                .thenReturn(new StaffView(user(51L, Role.OPERATOR), List.of()));
+
+        // when / then
+        mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content("""
+                        {"fullName": "Operador", "email": "op@ejemplo.es", "password": "contrasena-inicial",
+                         "role": "OPERATOR"}"""))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.departments", hasSize(0)));
+    }
+
+    @Test
+    void createStaffUser_withInvalidFields_returns422WithTheField() throws Exception {
+        // when / then: criterio 6, cada caso con su campo en errors[] y sin llamar al servicio
+        String valid = "\"fullName\": \"A\", \"email\": \"a@b.es\", \"password\": \"12345678\"";
+        String[][] cases = {
+                {"fullName", "{\"fullName\": \"\", \"email\": \"a@b.es\", \"password\": \"12345678\", \"role\": \"OPERATOR\"}"},
+                {"fullName", "{\"fullName\": \"" + "x".repeat(101) + "\", \"email\": \"a@b.es\", \"password\": \"12345678\", \"role\": \"OPERATOR\"}"},
+                {"email", "{\"fullName\": \"A\", \"email\": \"no-es-correo\", \"password\": \"12345678\", \"role\": \"OPERATOR\"}"},
+                {"password", "{\"fullName\": \"A\", \"email\": \"a@b.es\", \"password\": \"1234567\", \"role\": \"OPERATOR\"}"},
+                {"password", "{\"fullName\": \"A\", \"email\": \"a@b.es\", \"password\": \"" + "ñ".repeat(37) + "\", \"role\": \"OPERATOR\"}"},
+                {"role", "{" + valid + "}"},
+                {"role", "{" + valid + ", \"role\": \"ADMIN\"}"},
+                {"role", "{" + valid + ", \"role\": \"CITIZEN\"}"},
+                {"departmentIds", "{" + valid + ", \"role\": \"TECHNICIAN\", \"departmentIds\": [" + "1,".repeat(20) + "1]}"},
+                {"departmentIds[0]", "{" + valid + ", \"role\": \"TECHNICIAN\", \"departmentIds\": [0]}"},
+        };
+        for (String[] invalid : cases) {
+            mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(invalid[1]))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[*].field", contains(invalid[0])));
+        }
+        verifyNoInteractions(staffAccounts);
+    }
+
+    @Test
+    void createStaffUser_mapsTheDomainErrors() throws Exception {
+        // given: criterios 5, 7, 8 y 9
+        when(staffAccounts.createStaffUser(any(), any(), any(), any(), any())).thenThrow(
+                new EmailAlreadyRegisteredException(), new InvalidDepartmentException(),
+                new UserNotTechnicianException(), new UnauthenticatedException(), new ForbiddenException());
+
+        // when / then
+        for (Object[] expected : new Object[][] {{409, "EMAIL_ALREADY_REGISTERED"}, {422, "INVALID_DEPARTMENT"},
+                {422, "USER_NOT_TECHNICIAN"}, {401, "UNAUTHENTICATED"}, {403, "FORBIDDEN"}}) {
+            mvc.perform(post("/api/v1/users").contentType(MediaType.APPLICATION_JSON).content(VALID_STAFF))
+                    .andExpect(status().is((Integer) expected[0]))
+                    .andExpect(jsonPath("$.code").value(expected[1]));
+        }
     }
 
     private void expectError(int status, String code) throws Exception {
