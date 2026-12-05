@@ -124,7 +124,8 @@ class IncidentQueryIndexesIntegrationTest {
 
         // then
         assertThat(indexes).containsExactlyInAnyOrder("incidents_pkey", "incidents_reporter_created_idx",
-                "incidents_priority_rank_created_idx", "incidents_created_idx", "incidents_lat_lon_idx");
+                "incidents_priority_rank_created_idx", "incidents_open_priority_rank_created_idx",
+                "incidents_open_location_idx");
     }
 
     @Test
