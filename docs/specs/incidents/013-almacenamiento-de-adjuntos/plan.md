@@ -44,7 +44,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 ### 3. Migración y entidad
 
 - Ficheros:
-  - `src/main/resources/db/migration/V202612051000__incidents_add_attachment_storage_location.sql`: `alter table attachments add column storage_location varchar(16) not null default 'LOCAL'` y `constraint attachments_storage_location_check check (storage_location in ('LOCAL', 'OBJECT'))`. Posterior a `V202612031200` (PR #280) y a `V202612041800` (PR #284); no se edita ninguna migración integrada.
+  - `src/main/resources/db/migration/V202612051810__incidents_add_attachment_storage_location.sql`: `alter table attachments add column storage_location varchar(16) not null default 'LOCAL'` y `constraint attachments_storage_location_check check (storage_location in ('LOCAL', 'OBJECT'))`. Posterior a `V202612031200` (PR #280) y a `V202612041800` (PR #284); no se edita ninguna migración integrada.
   - `incidents/domain/Attachment.java`: campo `storageLocation` (`@Enumerated(EnumType.STRING)`, `nullable = false`, `length = 16`) y parámetro nuevo en `Attachment.store(...)`.
   - Tests: `DatabaseMigrationTest` y `AttachmentTest`; hay que actualizar las llamadas a `Attachment.store` en `AttachmentTest` y `AttachmentServiceTest` (mecánico).
 - Test que lo demuestra:
@@ -129,7 +129,7 @@ Ninguno. `AttachmentStorage`, `Attachment` y `AttachmentService` solo se usan de
 
 ## Verificación final
 
-- [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1623, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (2026-12-05)
+- [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1675, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (con develop integrado y la migración renombrada a `V202612051810`)
 - [x] Cada criterio de aceptación tiene su test (tabla anterior)
 - [x] `docs/api/openapi.json` regenerado y con solo las dos respuestas 503 añadidas
 - [x] `workspace.dsl` y ADR sin cambios: no hay contenedores, relaciones ni decisión nueva (el ADR-0010 sigue aceptado y el derivado del DD-005 queda fuera)
@@ -141,7 +141,7 @@ Ninguno. `AttachmentStorage`, `Attachment` y `AttachmentService` solo se usan de
 - `load` abre el fichero y el `Resource` devuelto ya no se puede releer para `Range` → se detecta con `AttachmentControllerTest.download_withRange_returns206` y `AttachmentIntegrationTest.download_ownAttachment_returnsSameBytesAndHeaders`.
 - La clave inexistente en `load` acaba en 503 o en un 200 vacío en lugar de 500 → se detecta en el caso `load_unknownKey_failsWithIdentifiableError` del paso 1 y en el test web del paso 5.
 - Un `AttachmentService` con dos adaptadores confunde el de rollback → se detecta con `upload_withActiveObject_whenRollsBack_deletesFromObjectNotLocal`.
-- La migración choca en orden con las de las PR #280 y #284 → se detecta con `DatabaseMigrationTest` y con `.\mvnw.cmd -B verify` al rebasar sobre `develop`; el nombre `V202612051000` es posterior a las dos.
+- La migración choca en orden con las de las PR #280 y #284 → se detecta con `DatabaseMigrationTest` y con `.\mvnw.cmd -B verify` al rebasar sobre `develop`; el nombre `V202612051810` es posterior a las dos.
 - Otro contexto de Spring recoge por error el doble de test → no debería: solo lo registra la `@TestConfiguration` de `AttachmentStorageLocationIntegrationTest`.
 
 ## Riesgos y notas

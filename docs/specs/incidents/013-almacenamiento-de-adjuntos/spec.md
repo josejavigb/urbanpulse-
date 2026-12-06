@@ -106,7 +106,7 @@ Ninguno.
 
 ## Datos (ADR-0005)
 
-- **Migración nueva:** `V202612051000__incidents_add_attachment_storage_location.sql`, posterior a `V202612031200` (PR #280) y a `V202612041800` (PR #284, spec `incidents/015`), que añade `storage_location varchar(16) not null default 'LOCAL'` con un `check` de los valores permitidos.
+- **Migración nueva:** `V202612051810__incidents_add_attachment_storage_location.sql`, posterior a la última de develop (`V202612051200`) y a `V202612051800` (PR #292, spec `incidents/015`), que añade `storage_location varchar(16) not null default 'LOCAL'` con un `check` de los valores permitidos.
 - No se edita ninguna migración integrada.
 - `ddl-auto: validate` tiene que seguir arrancando.
 
