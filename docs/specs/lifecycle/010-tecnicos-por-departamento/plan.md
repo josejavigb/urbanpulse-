@@ -176,7 +176,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
   - `CHANGELOG.md`, `[Unreleased]`: en **Added**, el evento `IncidentAssigned` y los avisos a los técnicos del departamento (spec `lifecycle/010`, #225); en **Changed**, `:start` responde 403 fuera de los departamentos del técnico, el script de demo elige técnicos del departamento y la pantalla oculta "Empezar".
 - Test que lo demuestra: ninguno (documentación); se revisa en la PR.
 - Verificar: `git diff develop -- docs/specs/lifecycle/deuda-tecnica.md CHANGELOG.md`
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. Verificación final y revisión
 
