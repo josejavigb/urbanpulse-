@@ -64,7 +64,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - criterio 7: un cambio confirmado llega al listener **una vez** (`await().atMost(...)` hasta 1 y `during(2 s)` sigue en 1), y la prioridad que el listener lee con `JdbcTemplate` al recibirlo ya es la nueva (decisión 3 del plan); su fila en `event_publication` queda con `completion_date`;
   - criterio 5: con el `CHECK (false) NOT VALID` temporal en `priority_changes` (mismo truco que `PriorityIntegrationTest`), `setPriority` falla, la prioridad no cambia, el listener no recibe nada durante 2 s y no queda ninguna fila de `IncidentPriorityChanged` en `event_publication`. La restricción se quita en un `finally`.
 - Verificar: `./mvnw -Dtest='PriorityChangedEventIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Documentación de cierre
 - Ficheros:
