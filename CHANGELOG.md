@@ -37,6 +37,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- ADR derivados del DD-001, en `proposed` (issue #233): servicios con su propia base de datos y nginx en el frontend (ADR-0022, sustituye en parte al 0003), comunicación por HTTP desde el registro de eventos con un sobre común (ADR-0023, amplía el 0004), tokens firmados con RS256 (ADR-0024, modifica el 0001), resiliencia común con Resilience4j (ADR-0025) y la cabecera `Idempotency-Key` (ADR-0026, complementa el 0008). El modelo C4 añade, como `Futuro`, el rol de auditor, los dos servicios con sus bases de datos y sus relaciones, y la sección 8 del DD-001 enlaza cada ADR.
 - DD-006: el técnico solo ve los indicadores de su departamento (Q-3 resuelta), con el departamento asignado en `incident_facts` y el evento de asignación de la #225.
 - DD-002 actualizado para la entrega provisional del 30 de noviembre: revisiones y dependencias vigentes, ejemplo de reportes unidos sin sobrescribir contexto y decisiones pendientes explícitas, sin implementación ni aceptación arquitectónica (issue #266).
 - Navegación superior por perfil y temas claro y oscuro (spec `frontend/012`, issue #254). La cabecera incorpora la marca de las vistas aprobadas, un selector de tema persistente, la cuenta y la campana con su contador real. En móvil se despliegan los destinos sin perder el estado de la pantalla.

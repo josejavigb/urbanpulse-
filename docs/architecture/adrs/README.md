@@ -25,6 +25,11 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0015](0015-permitir-que-search-consulte-el-contexto-urbano.md) | `search` lista distritos y filtra lotes acotados mediante `UrbanContextService` (RF07) | accepted (2026-11-02) | P4, P5 |
 | [0016](0016-permitir-respuesta-acotada-sin-cursor-para-el-mapa.md) | RF08 devuelve puntos limitados y truncado explícito, como excepción exclusiva al cursor de ADR-0008 | accepted (2026-12-02) | search, incidents, frontend |
 | [0017](0017-incorporar-observaciones-aemet-al-contexto.md) | Observaciones AEMET con procedencia temporal y foto reproducible, derivado de DD-002 | proposed | urbancontext |
+| [0022](0022-separar-auditoria-y-datos-externos-en-servicios.md) | Monolito para el núcleo más dos servicios (auditoría y datos externos), una base de datos por servicio en su contenedor y nginx en el frontend. Deriva del DD-001; **sustituye en parte a 0003** (el monolito deja de ser el único proceso) | proposed | Todos |
+| [0023](0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md) | HTTP enviado desde el registro de eventos (*Transactional Outbox*), reenvío periódico, sobre común con `eventId` e `incidentUuid`, receptores idempotentes, tabla de eventos fallidos y clave de servicio. Deriva del DD-001; **amplía 0004** | proposed | Todos |
+| [0024](0024-firmar-los-tokens-con-rs256.md) | Tokens firmados con RS256: `identity` tiene la clave privada y cada servicio verifica con la pública. Deriva del DD-001; **modifica la firma del token de 0001** | proposed | P1 y servicios |
+| [0025](0025-resiliencia-comun-con-resilience4j.md) | Resilience4j en el monolito y en datos externos: tiempos de espera, *Retry* y *Circuit Breaker*; *Rate Limiter* y *Bulkhead* solo si los piden el DD-002 o el DD-005. Deriva del DD-001 | proposed | Monolito y datos externos |
+| [0026](0026-repetir-operaciones-con-idempotency-key.md) | Cabecera `Idempotency-Key` para repetir sin duplicar las operaciones del usuario que la declaren. Deriva del DD-001; **complementa 0008** | proposed | Todos |
 
 0016 pertenece a la [PR #181](https://github.com/josejavigb/urbanpulse-/pull/181), todavía sin integrar; su aceptación documental no fusiona esa PR. 0017 sigue como propuesta independiente.
 

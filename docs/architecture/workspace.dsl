@@ -27,6 +27,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         tecnico = person "Técnico" "Acepta trabajos, actualiza el progreso y documenta la resolución."
         administrador = person "Administrador" "Gestiona usuarios, roles, categorías, departamentos y fuentes."
         analista = person "Analista" "Explora indicadores, patrones espaciales y resultados de modelos." "Futuro"
+        auditor = person "Auditor" "Consulta y analiza la auditoría de las incidencias; solo lee (DD-003, ADR-0021 propuesto)." "Futuro"
 
         # ------------------------------------------------------------------
         # Sistema en alcance
@@ -49,6 +50,13 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             db = container "Base de datos" "Incidencias, usuarios, historial de estados, activos urbanos y contexto." "PostgreSQL 16" "Database"
 
             adjuntos = container "Almacén de adjuntos" "Fotos y vídeos de las incidencias, fuera de la base relacional (RF05)." "Sistema de ficheros (volumen Docker)" "Storage"
+
+            // Segunda iteración (DD-001, ADR-0022 propuesto): dos servicios con su base de datos, cada una en su
+            // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.
+            auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir y sirve el panel de auditoría (DD-003)." "Spring Boot (Java 17)" "Futuro"
+            auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y tablas resumen del panel." "PostgreSQL 16" "Database,Futuro"
+            externalDataService = container "Servicio de datos externos" "Importa catálogos urbanos y meteorología, y calcula el contexto de cada incidencia (DD-002)." "Spring Boot (Java 17)" "Futuro"
+            externalDataDb = container "Base de datos de datos externos" "Catálogos urbanos, observaciones meteorológicas y contextos calculados." "PostgreSQL 16" "Database,Futuro"
         }
 
         # ------------------------------------------------------------------
@@ -84,6 +92,16 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP"
         correo -> ciudadano "Entrega avisos de cambio de estado" "Email"
 
+        # Segunda iteración (DD-001; ADR-0022 y ADR-0023 propuestos)
+        auditor -> urbanPulse.app "Consulta el panel de auditoría" "" "Futuro"
+        urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, repartido por nginx)" "HTTPS/JSON (REST)" "Futuro"
+        urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
+        urbanPulse.api -> urbanPulse.externalDataService "Pide el contexto de cada incidencia nueva desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
+        urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro y los resúmenes" "JDBC" "Futuro"
+        urbanPulse.externalDataService -> urbanPulse.externalDataDb "Guarda catálogos, observaciones y contextos" "JDBC" "Futuro"
+        urbanPulse.externalDataService -> datosAbiertos "Refresca distritos, barrios y activos urbanos" "HTTPS (CSV/GeoJSON)" "Futuro"
+        urbanPulse.externalDataService -> meteo "Obtiene observaciones meteorológicas" "HTTPS/JSON" "Futuro"
+
         # Relaciones entre bloques del backend (propiedad por bloque en AGENTS.md; eventos en ADR-0004).
         # Se declaran DESPUÉS de las de contenedor para que el diagrama de contenedores
         # conserve las descripciones de arriba en lugar de deducirlas de aquí.
@@ -112,6 +130,8 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api.urbanContextModule -> meteo "Obtiene contexto meteorológico" "HTTPS/JSON" "Futuro"
         urbanPulse.api.incidentsModule -> geocodificador "Normaliza la dirección de la incidencia" "HTTPS/JSON" "Futuro"
         urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
+        urbanPulse.api.identityModule -> urbanPulse.auditService "Envía las AuditableAction con el sobre común (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
+        urbanPulse.api.urbanContextModule -> urbanPulse.externalDataService "Pide el contexto y guarda su foto (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
     }
 
     views {
