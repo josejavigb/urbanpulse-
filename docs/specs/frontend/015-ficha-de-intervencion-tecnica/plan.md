@@ -69,7 +69,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Verificación final
 
-- [x] `./mvnw -B verify` sobre `602ef34`: 1635 tests, cero fallos/errores/omitidos. Tras integrar #299 (`52510a8`), backend/OpenAPI idénticos y frontend repetido: lint/build correctos y 586 tests en 56 archivos. Tipos regenerados por los scripts npm existentes. Avisos ajenos: tres de lint en identity y tamaño del bundle.
+- [x] Integración #309 sobre `984cf93`: `./mvnw -B verify` con **1689 tests, cero fallos/errores/omitidos; BUILD SUCCESS**. Frontend: **591 tests en 56 archivos**, lint/build correctos. Actualización real de BD y fallo/recuperación del almacén también comprobados. Tipos regenerados por los scripts npm existentes; avisos de lint ajenos y tamaño del bundle documentados, sin errores.
 - [x] Matriz criterio → evidencia:
 
 | Criterio | Tests previstos |
@@ -114,8 +114,10 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Documentación: spec/plan, entrada de changelog y aclaración de D-F4. No se modifican backend, migraciones, OpenAPI ni código de otros responsables. El adaptador externo real y la incertidumbre por respuesta perdida siguen fuera de esta corrección.
 - Primera verificación completa sobre `ba86fae` (#291): **591 tests frontend en 56 archivos**, lint/build correctos; **1675 tests backend, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**.
 - Mientras se verificaba, #292 se integró en `develop 984cf93`. Rama actualizada; se restauran únicamente las entradas de changelog ya integradas de #205/#231 que ese merge había eliminado. No se alteran entradas ajenas ni migraciones.
-- **Bloqueo de integración del equipo:** un diagnóstico temporal con PostgreSQL 16 aplica primero las migraciones de `ba86fae` hasta `202612051810`, y después intenta las de `984cf93`. Flyway rechaza la actualización: `Detected resolved migration not applied to database: 202612051800`. La prueba confirma el fallo esperado; no acredita una actualización válida. Su código queda fuera de las ramas publicadas y se retira al terminar. P2 debe acordar la corrección respetando la inmutabilidad de migraciones integradas; no se activa `outOfOrder` ni se cambian reglas de validación desde frontend.
-- Esta corrección se publica en borrador, con frontend verificable, hasta disponer de una base con actualización de BD válida y repetir la suite backend final. Los checklists históricos de #279 de abajo no sustituyen esa verificación pendiente.
+- **Rectificación del diagnóstico de actualización:** la prueba temporal con Flyway directo no cargaba `spring.flyway.out-of-order: true`, configurado en la aplicación desde `d145d49`. Su fallo `Detected resolved migration not applied to database: 202612051800` no reproducía la configuración efectiva de UrbanPulse y no acreditaba un bloqueo de P2. Se retira esa conclusión, también en #309/#231. La configuración y las migraciones de P2 no se modifican.
+- Actualización real y suite backend final completadas: se retira el motivo anterior de borrador y #309 queda preparada para revisión humana, sin merge automático. Las cifras de #279 de abajo se conservan como histórico.
+- Actualización y recuperación reales completadas: aplicación `ba86fae` → código `561d777` sobre la misma BD/archivos, con configuración Flyway existente; UUID aplicado después de almacenamiento y datos anteriores conservados. Subida 503 real por fallo temporal del directorio, recuperación manual con un solo comentario y un solo archivo nuevo. Cuatro variantes visuales sin desbordamiento ni errores JS. [Informe y capturas](verificacion-almacen-real.md). No se mantiene el diagnóstico anterior de bloqueo.
+- Verificación final del código sobre `984cf93`: **1689 tests backend, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. Se conserva la ejecución de **591 tests frontend en 56 archivos**, lint y build del mismo código; después solo se corrigen documentos y se añaden evidencias. Capturas/resultados y enlaces comprobados, recursos aislados retirados, `git diff --check` correcto. Ningún cambio en configuración de Flyway ni migraciones.
 
 ### Compatibilidad con #299 y revisión consumidora de #304 · 2026-12-05
 
