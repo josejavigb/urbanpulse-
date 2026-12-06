@@ -22,7 +22,7 @@ El panel de operación (DD-006) calcula el tiempo de resolución con una tabla d
   - La medición de la consulta con la carga por SQL de 100.000 y 1.000.000 de incidencias (decisión 7).
 - Fuera de alcance:
   - El relleno inicial y la tabla `incident_facts`, que son de `search` (DD-006 7.3, spec `search/0xx`).
-  - El ADR que deja a `search` usar este método: es el ADR-0019 (PR #297), en estado `proposed`.
+  - El ADR que deja a `search` usar este método: es el ADR-0019, aceptado en la #297.
   - Los eventos del panel (`IncidentPriorityChanged`, #257; `IncidentAssigned`, #225).
   - Paginar `AssignmentService.incidentIdsAssignedTo` (deuda D-L8, que esta spec no cambia): el relleno ya no lo necesita, porque cada fila trae su departamento (decisión 8).
   - Índices nuevos, salvo que la medición los justifique (decisión 7).
@@ -49,7 +49,7 @@ El panel de operación (DD-006) calcula el tiempo de resolución con una tabla d
    - Una incidencia reasignada lleva el departamento nuevo: la asignación anterior ya tiene `ended_at`.
    - Las cerradas conservan su asignación activa (spec `002`: una asignación solo termina cuando la sustituye otra), así que llevan ese departamento, igual que `incidentIdsAssignedTo` las incluye.
    - Toda incidencia con asignación tiene al menos un cambio de estado (asignar guarda un `StatusChange` a `ASSIGNED`, también al reasignar), así que la decisión 3 no deja fuera ningún departamento.
-   - Con esto, el relleno de `search` saca el departamento en la misma página, en vez de pedir la lista sin paginar de `incidentIdsAssignedTo` por cada departamento (D-L8). Lo recoge también el ADR-0019 (PR #297).
+   - Con esto, el relleno de `search` saca el departamento en la misma página, en vez de pedir la lista sin paginar de `incidentIdsAssignedTo` por cada departamento (D-L8). Lo recoge también el ADR-0019 (aceptado en la #297).
 9. **Respuestas de Javi a las preguntas de la spec** (su revisión de la #303, 2026-12-05, en la que aprueba la spec):
    1. ¿Le sirve que no aparezcan las incidencias sin ningún cambio de estado? **Sí:** su relleno las deja con las fechas nulas al recorrer `incidents` (decisión 3).
    2. ¿`closedAt` solo con `CLOSED`, o también la fecha del rechazo? **Solo `CLOSED`:** el rechazo ya lo cuenta por el estado (decisión 4).
@@ -107,8 +107,8 @@ Ninguno: sin tablas, columnas ni índices nuevos (decisión 7). Solo una consult
 
 ## Impacto en otros módulos
 
-- **`search` (Javi):** es el único que lo usa, para el relleno inicial de `incident_facts` (DD-006 7.3), también tras la carga por SQL de los experimentos (R-2). Toma de cada fila las fechas y el departamento (decisión 8), sin pedir `incidentIdsAssignedTo` para el relleno. **Depende del ADR-0019 (PR #297):** esta spec puede aprobarse y el método implementarse antes, pero `search` no lo llama hasta que el ADR esté aceptado, porque hoy ADR-0014 solo le deja usar `incidentIdsAssignedTo`.
-- **`lifecycle`:** el README del módulo añade el método a "Lo usa `search`" al implementarlo. "Dependencias permitidas" de `AGENTS.md` y `workspace.dsl` los actualiza el ADR-0019 al aceptarse, no esta spec.
+- **`search` (Javi):** es el único que lo usa, para el relleno inicial de `incident_facts` (DD-006 7.3), también tras la carga por SQL de los experimentos (R-2). Toma de cada fila las fechas y el departamento (decisión 8), sin pedir `incidentIdsAssignedTo` para el relleno. Se lo permite el ADR-0019 (aceptado en la #297), que sustituye al ADR-0014.
+- **`lifecycle`:** el README del módulo añade el método a "Lo usa `search`" al implementarlo. "Dependencias permitidas" de `AGENTS.md` y `workspace.dsl` ya los actualizó la #297 con el ADR-0019, no esta spec.
 - Deuda: D-L8 no cambia, porque es otro método (`incidentIdsAssignedTo`). Esta spec no añade deuda nueva.
 
 ## Supuestos

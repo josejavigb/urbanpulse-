@@ -6,7 +6,7 @@ Spec: [spec.md](spec.md) · Issue: **#258** (una sola PR, la #303, con spec, pla
 
 El relleno inicial de `incident_facts` (DD-006 7.3) necesita, por incidencia, la fecha del primer `RESOLVED`, la del cierre y el departamento de la asignación activa, sin leer tablas de `lifecycle`. Este plan añade `StatusChangeService.resolutionDates(pageSize, pageToken)`, paginado por `incidentId`, sin endpoint ni rol, con una sola consulta sobre `status_changes` y `assignments`, y mide esa consulta con 100.000 y 1.000.000 de incidencias antes de decidir si hace falta algún índice. Sin migraciones (salvo que la medición lo justifique, paso 5) y sin dependencias nuevas en `pom.xml`.
 
-## Hechos comprobados en `develop` (`52510a8`)
+## Hechos comprobados en `develop` (`2170239`)
 
 - **`status_changes`** (`V202610281700__lifecycle_create_status_changes.sql`): `to_status varchar(255)` con `CHECK` de los valores de `IncidentStatus`, guardado con `@Enumerated(STRING)`; índice `status_changes_incident_created_idx (incident_id, created_at desc, id desc)`.
 - **`assignments`** (`V202610301000__lifecycle_create_assignments.sql`): `department_id not null`, `ended_at` nulo en la activa; índice único parcial `assignments_incident_active_idx (incident_id) where ended_at is null`. Una asignación solo termina cuando la sustituye otra (`AssignmentService`, `findByIncidentIdAndEndedAtIsNull(...).end(now)`), así que las cerradas conservan la suya.
@@ -140,7 +140,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - Criterio 10 (medición) → `medicion.md` (paso 5)
   - Criterio 11 (departamento activo, reasignada y cerrada) → `StatusChangeRepositoryIntegrationTest` y `ResolutionDatesIntegrationTest`
 - [ ] `docs/api/openapi.json` sin cambios: no hay endpoint.
-- [ ] `workspace.dsl` y ADR: sin cambios en esta PR. La dependencia `search → lifecycle` por este método la recoge el ADR-0019 (PR #297).
+- [ ] `workspace.dsl` y ADR: sin cambios en esta PR. La dependencia `search → lifecycle` por este método ya la recoge el ADR-0019 (aceptado en la #297), con `AGENTS.md` y `workspace.dsl` al día.
 
 ## ¿Qué haría fallar esto?
 
@@ -154,7 +154,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 
 ## Riesgos y notas
 
-- `search` no puede llamar al método hasta que se acepte el ADR-0019 (PR #297), que ya recoge el departamento de la asignación activa. Implementarlo antes no crea ninguna dependencia nueva.
+- El ADR-0019 (aceptado en la #297) ya deja a `search` llamar al método y recoge el departamento de la asignación activa. Implementarlo no crea ninguna dependencia nueva para `lifecycle`.
 - `generate --size 1000000` tarda varios minutos y necesita espacio en el volumen de Docker. Si la plantilla ya existe y está verificada, basta con `restore`: `generate` la borra y la vuelve a crear.
 - Lo que cambie durante el recorrido lo corrigen los eventos en `search` (DD-006 7.4); este método no da una foto coherente de todas las páginas, solo de cada una (decisión 5 de la spec).
 - Sin deuda técnica nueva. D-L8 (`incidentIdsAssignedTo` sin paginar) no cambia, pero el relleno ya no la usa.
