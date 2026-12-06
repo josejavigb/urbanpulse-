@@ -9,15 +9,15 @@ Desde esta carpeta (`docs/architecture`), en segundo plano para que la consola n
 
 ```powershell
 # PowerShell
-docker run -d --name structurizr -p 8081:8080 -v "${PWD}:/usr/local/structurizr" structurizr/structurizr local
+docker run -d --name structurizr -p 8090:8080 -v "${PWD}:/usr/local/structurizr" structurizr/structurizr local
 ```
 
 ```bat
 :: CMD
-docker run -d --name structurizr -p 8081:8080 -v "%cd%:/usr/local/structurizr" structurizr/structurizr local
+docker run -d --name structurizr -p 8090:8080 -v "%cd%:/usr/local/structurizr" structurizr/structurizr local
 ```
 
-Abre http://localhost:8081. Para ver los cambios, edita `workspace.dsl`, guarda y refresca el navegador. Para pararlo: `docker rm -f structurizr`.
+Abre http://localhost:8090 (no el 8081, que es el puerto de gestión del backend). Para ver los cambios, edita `workspace.dsl`, guarda y refresca el navegador. Para pararlo: `docker rm -f structurizr`.
 
 - Si la página no carga, el error está en `.structurizr/logs/structurizr.log`. Esa carpeta no se sube al repositorio.
 - Si colocas cajas a mano, la posición se guarda en `workspace.json`, que **sí** se versiona.

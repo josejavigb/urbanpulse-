@@ -41,7 +41,7 @@ class OutboxMetricsIntegrationTest {
     }
 
     @Test
-    void refresh_withAnOldIncompletePublication_countsItAndItsAge() {
+    void refresh_withAnOldIncompletePublication_countsItAndItsAge() throws InterruptedException {
         // given: una publicación sin completar de hace 2 minutos
         UUID id = publication(listenerId, "now() - interval '2 minutes'");
 
@@ -50,7 +50,12 @@ class OutboxMetricsIntegrationTest {
 
         // then
         assertThat(gauge("sli_outbox_pending")).isEqualTo(1.0);
-        assertThat(gauge("sli_outbox_oldest_age")).isGreaterThanOrEqualTo(60.0);
+        double age = gauge("sli_outbox_oldest_age");
+        assertThat(age).isGreaterThanOrEqualTo(60.0);
+
+        // and: la antigüedad sigue creciendo sin otro refresco (si el planificador se retrasa, las alertas saltan igual)
+        Thread.sleep(1_100);
+        assertThat(gauge("sli_outbox_oldest_age")).isGreaterThan(age);
 
         // and: al completarla, los dos vuelven a 0 para ese destino
         jdbc.update("update event_publication set completion_date = now() where id = ?", id);
@@ -99,6 +104,7 @@ class OutboxMetricsIntegrationTest {
         assertThat(OutboxMetrics.shortName("com.example.Listener.on(com.example.A, com.example.B)"))
                 .isEqualTo("Listener.on(A,B)");
         assertThat(OutboxMetrics.shortName(listenerId)).isEqualTo(listener);
+        assertThat(OutboxMetrics.shortName("com.example.Listener.on(com.example.A")).isEqualTo("Listener.on");
     }
 
     private UUID publication(String listenerId, String publicationDate) {

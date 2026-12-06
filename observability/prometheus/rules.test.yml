@@ -70,7 +70,7 @@ tests:
       exp_annotations:
         summary: Más del 1 % de respuestas 5xx
         window: 5 min de tasa, sostenido 5 min
-        denominator: todas las respuestas del backend
+        denominator: todas las respuestas de la API (sin /actuator)
         threshold: 1 % (propuesto, DD-007 7.2)
   - eval_time: 11m
     alertname: ServerErrorRateCritical
@@ -81,6 +81,9 @@ tests:
     values: 0+100x12
   - series: http_server_requests_seconds_count{job="backend",status="500",uri="/api/v1/incidents"}
     values: 0+10x12
+  # Las lecturas de Prometheus y el healthcheck no cuentan: con ellas, 10/310 no llegaría al 5 %
+  - series: http_server_requests_seconds_count{job="backend",status="200",uri="/actuator/prometheus"}
+    values: 0+200x12
   alert_rule_test:
   - eval_time: 11m
     alertname: ServerErrorRateCritical
@@ -90,7 +93,7 @@ tests:
       exp_annotations:
         summary: Más del 5 % de respuestas 5xx
         window: 5 min de tasa, sostenido 2 min
-        denominator: todas las respuestas del backend
+        denominator: todas las respuestas de la API (sin /actuator)
         threshold: 5 % (propuesto, DD-007 7.2)
 - interval: 15s
   input_series:

@@ -91,7 +91,7 @@ La API REST no cambia: `/actuator` está solo en el puerto de gestión y no sale
 | `sli_outbox_pending` | *gauge* | `listener` | Publicaciones de `event_publication` con `completion_date` nula, por `listener_id` |
 | `sli_outbox_oldest_age_seconds` | *gauge* | `listener` | Segundos desde la `publication_date` más antigua sin completar, por `listener_id`; 0 si no hay |
 
-Se leen cada 15 s, con su propio planificador, con una consulta agregada (`group by listener_id`) que solo lee las publicaciones sin completar (las completadas no se borran y no se recorren). La etiqueta `listener` es la clase, el método y el tipo de evento, sin paquetes ni datos del evento: `NotificationListener.on(CommentAdded)`. Si dos `listener_id` dieran la misma etiqueta, se suman los pendientes y se toma la mayor antigüedad.
+Se leen cada 15 s, con su propio planificador, con una consulta agregada (`group by listener_id`) que solo lee las publicaciones sin completar (las completadas no se borran y no se recorren). Cada destino tiene sus dos gauges fijos, y la antigüedad se calcula al leerla Prometheus: si un refresco se retrasa o falla, sigue creciendo. La etiqueta `listener` es la clase, el método y el tipo de evento, sin paquetes ni datos del evento: `NotificationListener.on(CommentAdded)`. Si dos `listener_id` dieran la misma etiqueta, se suman los pendientes y se toma la mayor antigüedad.
 
 ## Eventos (ADR-0004)
 
