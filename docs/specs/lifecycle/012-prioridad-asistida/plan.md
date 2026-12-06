@@ -89,7 +89,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - criterio 7: `InOrder` rol → resto; con 401 y 403 no lee, no guarda y no publica;
   - criterios 8 a 10: `forIncident` con `HistoryRoles.staff()`; con sugerencia da `HIGH`; sin categoría o sin sugerencia, `suggestedPriority` nula; el 403 del `CITIZEN` sin leer nada y el 404 de `findById`.
 - Verificar: `./mvnw -Dtest='PrioritySuggestionServiceTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. `PriorityService`: aceptar la sugerencia y `assisted` en el historial (primero el test)
 - Ficheros:
