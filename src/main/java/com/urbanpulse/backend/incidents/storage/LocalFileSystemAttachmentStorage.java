@@ -1,9 +1,12 @@
 package com.urbanpulse.backend.incidents.storage;
 
+import com.urbanpulse.backend.incidents.domain.StorageLocation;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
@@ -30,21 +33,46 @@ class LocalFileSystemAttachmentStorage implements AttachmentStorage {
     }
 
     @Override
+    public StorageLocation location() {
+        return StorageLocation.LOCAL;
+    }
+
+    /**
+     * Un fallo al leer el flujo de entrada (el cliente corta la subida) sigue siendo un UncheckedIOException; un
+     * fallo al escribir en disco es un AttachmentStorageUnavailableException.
+     */
+    @Override
     public StoredContent store(String storageKey, InputStream content) {
         Path target = resolve(storageKey);
         MessageDigest digest = newSha256();
-        try (DigestInputStream in = new DigestInputStream(content, digest)) {
+        InputFailureTracker input = new InputFailureTracker(content);
+        try (DigestInputStream in = new DigestInputStream(input, digest)) {
             long sizeBytes = Files.copy(in, target);
             return new StoredContent(sizeBytes, HexFormat.of().formatHex(digest.digest()));
         } catch (IOException e) {
             deleteQuietly(target);
-            throw new UncheckedIOException("No se pudo guardar el adjunto " + storageKey, e);
+            if (input.failed) {
+                throw new UncheckedIOException("No se pudo leer el adjunto " + storageKey, e);
+            }
+            throw new AttachmentStorageUnavailableException(e);
         }
     }
 
+    /** Abre y cierra el fichero para detectar aqui el fallo; el PathResource devuelto se puede releer. */
     @Override
     public Resource load(String storageKey) {
-        return new PathResource(resolve(storageKey));
+        Path path = resolve(storageKey);
+        try (InputStream ignored = Files.newInputStream(path)) {
+            return new PathResource(path);
+        } catch (NoSuchFileException e) {
+            // Con la raiz rota (no es un directorio) la ausencia del fichero no es una clave desconocida.
+            if (Files.isDirectory(root)) {
+                throw new AttachmentContentMissingException(storageKey);
+            }
+            throw new AttachmentStorageUnavailableException(e);
+        } catch (IOException e) {
+            throw new AttachmentStorageUnavailableException(e);
+        }
     }
 
     @Override
@@ -52,7 +80,7 @@ class LocalFileSystemAttachmentStorage implements AttachmentStorage {
         try {
             Files.deleteIfExists(resolve(storageKey));
         } catch (IOException e) {
-            throw new UncheckedIOException("No se pudo borrar el adjunto " + storageKey, e);
+            throw new AttachmentStorageUnavailableException(e);
         }
     }
 
@@ -70,6 +98,36 @@ class LocalFileSystemAttachmentStorage implements AttachmentStorage {
             return MessageDigest.getInstance("SHA-256");
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 no disponible en la JVM", e);
+        }
+    }
+
+    /** Anota si el IOException vino de leer la entrada, porque Files.copy no distingue lectura de escritura. */
+    private static final class InputFailureTracker extends FilterInputStream {
+
+        private boolean failed;
+
+        InputFailureTracker(InputStream in) {
+            super(in);
+        }
+
+        @Override
+        public int read() throws IOException {
+            try {
+                return super.read();
+            } catch (IOException e) {
+                failed = true;
+                throw e;
+            }
+        }
+
+        @Override
+        public int read(byte[] b, int off, int len) throws IOException {
+            try {
+                return super.read(b, off, len);
+            } catch (IOException e) {
+                failed = true;
+                throw e;
+            }
         }
     }
 

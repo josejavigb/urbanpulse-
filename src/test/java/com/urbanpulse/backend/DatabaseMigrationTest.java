@@ -187,6 +187,61 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void migrate_withExistingAttachments_setsStorageLocationLocalAndKeepsSha256() {
+        // given: una base de datos anterior a la spec incidents/013 (criterio 2), con una incidencia y dos adjuntos.
+        // Va en un esquema aparte para no tocar el que usan el resto de tests.
+        String schema = "legacy_rows";
+        Flyway beforeStorageLocation = flywayFor(schema).target("202611031200").load();
+        try {
+            beforeStorageLocation.migrate();
+            Long incidentId = jdbc.queryForObject("""
+                    INSERT INTO legacy_rows.incidents (reporter_id, title, latitude, longitude, location_source,
+                                                       status, created_at)
+                    VALUES (1, 'Incidencia antigua', 36.7196, -4.4214, 'MAP', 'REPORTED', now())
+                    RETURNING id""", Long.class);
+            String insert = """
+                    INSERT INTO legacy_rows.attachments (incident_id, uploader_id, storage_key, content_type,
+                                                         size_bytes, sha256, created_at)
+                    VALUES (?, 1, ?, ?, ?, ?, now())""";
+            jdbc.update(insert, incidentId, "0f8fad5b-d9cb-469f-a165-70867728950e", "image/jpeg", 1234L,
+                    "a".repeat(64));
+            jdbc.update(insert, incidentId, "1f8fad5b-d9cb-469f-a165-70867728950e", "video/mp4", 5678L,
+                    "b".repeat(64));
+
+            // when
+            flywayFor(schema).load().migrate();
+
+            // then: todas las filas anteriores quedan en LOCAL y el resto de datos no cambia
+            List<Map<String, Object>> rows = jdbc.queryForList("""
+                    SELECT storage_location, storage_key, size_bytes, sha256 FROM legacy_rows.attachments
+                    ORDER BY id""");
+            assertThat(rows).hasSize(2);
+            assertThat(rows.get(0)).containsEntry("storage_location", "LOCAL")
+                    .containsEntry("storage_key", "0f8fad5b-d9cb-469f-a165-70867728950e")
+                    .containsEntry("size_bytes", 1234L).containsEntry("sha256", "a".repeat(64));
+            assertThat(rows.get(1)).containsEntry("storage_location", "LOCAL")
+                    .containsEntry("storage_key", "1f8fad5b-d9cb-469f-a165-70867728950e")
+                    .containsEntry("size_bytes", 5678L).containsEntry("sha256", "b".repeat(64));
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
+        }
+    }
+
+    @Test
+    void attachmentsStorageLocationCheck_afterMigrations_allowsOnlyLocalAndObject() {
+        // igual que con status: validate no mira las CHECK, así que se comprueba aquí
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'attachments_storage_location_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                // literales de la spec 013: el enum StorageLocation es interno de incidents (ADR-0003)
+                List.of("'LOCAL'", "'OBJECT'"));
+    }
+
+    @Test
     void attachmentsSizeBytesCheck_withZero_rejectsRow() {
         // given: una incidencia existente y un adjunto válido salvo el tamaño
         Long incidentId = jdbc.queryForObject("""
