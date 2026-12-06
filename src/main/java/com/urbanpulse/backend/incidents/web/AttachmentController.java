@@ -4,6 +4,8 @@ import com.urbanpulse.backend.incidents.AttachmentContent;
 import com.urbanpulse.backend.incidents.AttachmentResponse;
 import com.urbanpulse.backend.incidents.AttachmentService;
 import com.urbanpulse.backend.shared.CursorPage;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -15,6 +17,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -40,6 +43,8 @@ public class AttachmentController {
      * ni se guarda (ADR-0010): el tipo se valida en el servicio.
      */
     @ApiResponse(responseCode = "201", description = "Created")
+    @ApiResponse(responseCode = "503", description = "El almacen de adjuntos no esta disponible: ATTACHMENT_STORAGE_UNAVAILABLE", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping(path = "/incidents/{id}/attachments", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<AttachmentResponse> upload(@PathVariable Long id, @RequestParam("file") MultipartFile file) {
         AttachmentResponse response;
@@ -69,6 +74,9 @@ public class AttachmentController {
      * Descarga el contenido de un adjunto (spec incidents/005). Al devolver un Resource que no es un flujo,
      * Spring atiende las peticiones Range; nosniff evita que el navegador reinterprete el tipo.
      */
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "503", description = "El almacen de adjuntos no esta disponible: ATTACHMENT_STORAGE_UNAVAILABLE", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/attachments/{attachmentId}/content")
     public ResponseEntity<Resource> download(@PathVariable Long attachmentId) {
         AttachmentContent attachment = attachmentService.loadContent(attachmentId);
