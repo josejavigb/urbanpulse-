@@ -70,6 +70,11 @@ management:
     web:
       exposure:
         include: health,prometheus
+  # La salud dice si la API puede atender (base de datos incluida). El correo es un canal secundario (ADR-0013): un SMTP
+  # caído no debe marcar el backend como caído en Docker Compose (spec shared/001)
+  health:
+    mail:
+      enabled: false
   metrics:
     distribution:
       percentiles-histogram:
