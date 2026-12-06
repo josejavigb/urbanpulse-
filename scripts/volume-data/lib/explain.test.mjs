@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { main, readExplainArgs } from '../explain.mjs'
-import { ArgsError } from './args.mjs'
+import { main, measure, MIGRATED_SQL, readExplainArgs } from '../explain.mjs'
+import { ArgsError, readConfig } from './args.mjs'
 import {
   describePlan, markdown, measureSql, median, parseIndexSizes, parseRuns, RUNS, summarize, WARMUP_RUNS, writesSql,
 } from './explain.mjs'
@@ -54,6 +54,32 @@ describe('base sin verificar (criterio 1)', () => {
     })
     assert.equal(code, 1)
     assert.match(errors[0], /no ha pasado verify/)
+  })
+})
+
+describe('plantilla que ya tiene la migración', () => {
+  const config = readConfig({})
+  const psql = migrated => ({
+    calls: [],
+    async run(database, sql) {
+      this.calls.push(sql)
+      if (sql === MIGRATED_SQL) return migrated ? 't\n' : 'f\n'
+      throw new Error('stop')
+    },
+  })
+  const restored = { restoreImpl: async () => 0 }
+
+  it('en el antes termina con un error claro en vez de medir con los índices', async () => {
+    await assert.rejects(measure({ size: 10000, phase: 'antes' }, { config, psql: psql(true), log: () => {}, ...restored }),
+      /ya tiene la migración/)
+  })
+
+  it('en el después no vuelve a aplicarla', async () => {
+    const fake = psql(true)
+    const logs = []
+    await assert.rejects(measure({ size: 10000, phase: 'despues' }, { config, psql: fake, log: m => logs.push(m), ...restored }), /stop/)
+    assert.match(logs.join('\n'), /no se vuelve a aplicar/)
+    assert.equal(fake.calls.filter(sql => sql.includes('priority_rank smallint')).length, 0)
   })
 })
 

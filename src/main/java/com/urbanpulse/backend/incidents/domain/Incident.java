@@ -72,7 +72,9 @@ public class Incident {
     @Column(length = 20)
     private IncidentPriority priority;
 
-    // Columna generada por PostgreSQL a partir de priority (spec incidents/014): solo se lee, Hibernate no la escribe.
+    // Columna generada por PostgreSQL a partir de priority (spec incidents/014): solo la usan las consultas (orden de la
+    // bandeja y del mapa). Sin getter: tras changePriority, el valor en memoria no se refresca hasta volver a leerla.
+    @Getter(AccessLevel.NONE)
     @Column(name = "priority_rank", insertable = false, updatable = false)
     private Short priorityRank;
 

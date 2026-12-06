@@ -116,16 +116,17 @@ class IncidentQueryIndexesIntegrationTest {
     }
 
     @Test
-    void migration_createsOnlyTheApprovedIndexes() {
+    void migration_createsTheApprovedIndexesAndNotTheDiscardedOnes() {
         // given / when
         List<String> indexes = jdbc.queryForList(
                 "select indexname from pg_indexes where schemaname = 'public' and tablename = 'incidents' "
                         + "order by indexname", String.class);
 
-        // then
-        assertThat(indexes).containsExactlyInAnyOrder("incidents_pkey", "incidents_reporter_created_idx",
-                "incidents_priority_rank_created_idx", "incidents_open_priority_rank_created_idx",
-                "incidents_open_location_idx");
+        // then: los tres aprobados (resultados/decision.md) y ninguno de los descartados. No se compara el conjunto
+        // exacto porque otras specs de incidents añaden sus propios índices (p. ej. el uuid de la spec 015)
+        assertThat(indexes).contains("incidents_priority_rank_created_idx",
+                "incidents_open_priority_rank_created_idx", "incidents_open_location_idx");
+        assertThat(indexes).doesNotContain("incidents_created_idx", "incidents_lat_lon_idx");
     }
 
     @Test
@@ -139,7 +140,6 @@ class IncidentQueryIndexesIntegrationTest {
             // then: sin prioridad vale 4, y Hibernate no escribió la columna (si lo hubiera hecho, PostgreSQL habría
             // rechazado el INSERT de una columna generada)
             assertThat(rankInDatabase(id)).isEqualTo(4);
-            assertThat(incidents.findById(id).orElseThrow().getPriorityRank()).isEqualTo((short) 4);
 
             // when / then: cada cambio de prioridad deja el rango del CASE de las consultas
             for (IncidentPriority priority : IncidentPriority.values()) {
@@ -148,8 +148,6 @@ class IncidentQueryIndexesIntegrationTest {
                 incidents.save(current);
 
                 assertThat(rankInDatabase(id)).as("priority_rank con %s", priority).isEqualTo(rank(priority));
-                assertThat(incidents.findById(id).orElseThrow().getPriorityRank())
-                        .isEqualTo((short) rank(priority));
             }
         } finally {
             jdbc.update("delete from incidents where id = ?", id);

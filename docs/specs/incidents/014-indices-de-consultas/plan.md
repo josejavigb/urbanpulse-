@@ -13,7 +13,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 - `scripts/volume-data` ya tiene: `volume.mjs` (`generate`, `restore`, `verify`), `lib/psql.mjs` (`createPsql(config).run(database, sql, { variables, tuplesOnly })`, por `docker compose exec`), `lib/restore.mjs` (`restore(size, context)`, que se niega si la plantilla no está verificada), `lib/args.mjs` (`readConfig`, `templateName`) y los tests `*.test.mjs`. `restore` copia `urbanpulse_ref_<N>` en `urbanpulse_bench`.
 - **La plantilla se genera con el esquema de ese momento.** Una plantilla `urbanpulse_ref_<N>` ya generada no tiene los índices nuevos: para medir el "después" se aplica el fichero de la migración sobre la base restaurada (paso 6), sin regenerar. Regenerar el millón son 20 minutos.
 - `VolumeDataIntegrationTest` tiene métodos estáticos de paquete reutilizables (`POSTGRES`, `generate(database, size, seed)`, `jdbcFor`, `jdbcUrl`), con 1.000 incidencias de semilla 42.
-- Migraciones recientes: `V202612031200` (PR #280), `V202612041800` (PR #284) y `V202612051000` (PR #282). La nueva es `V202612051200__incidents_add_query_indexes.sql`.
+- Migraciones: la última de develop es `V202612051200` (lifecycle); las de las PR #292 (`V202612051800`, uuid) y #291 (`V202612051810`, adjuntos) van antes. La nueva es `V202612051820__incidents_add_query_indexes.sql`.
 
 ## Pasos
 
@@ -32,7 +32,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 - Ficheros: `scripts/volume-data/explain.mjs`, `scripts/volume-data/lib/queries.mjs` (catálogo C1 a C5: fichero SQL, tipos y valores de los parámetros), `scripts/volume-data/lib/explain.mjs` (ejecutar, medir y resumir), `scripts/volume-data/lib/explain.test.mjs` y `scripts/volume-data/lib/queries.test.mjs`; sección nueva en `scripts/volume-data/README.md`.
 - Cambio:
   - `node scripts\volume-data\explain.mjs --size <N> --phase antes|despues`: restaura `<N>` con `restore` (que se niega si la plantilla no está verificada, y sale con 1: criterio 1), ejecuta `analyze incidents` y, para cada consulta, `PREPARE` + 3 `EXECUTE` con `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`, descartando la primera (caché caliente).
-  - Con `--phase despues`, aplica antes el fichero `V202612051200__incidents_add_query_indexes.sql` con `psql` y anota lo que tarda. Con `--phase antes`, no.
+  - Con `--phase despues`, aplica antes el fichero `V202612051820__incidents_add_query_indexes.sql` con `psql` y anota lo que tarda. Con `--phase antes`, no.
   - C1 y C2 se ejecutan además con `plan_cache_mode = force_generic_plan`, para comprobar el supuesto `[INFERIDO]` del plan genérico (decisión 3).
   - Guarda en `docs/specs/incidents/014-indices-de-consultas/resultados/<tamaño>-<fase>.json` el plan, el tiempo de planificación y ejecución, las filas y los buffers, y en `<tamaño>-<fase>.md` la mediana, el nodo principal (`Seq Scan`, `Index Scan`, `Bitmap Heap Scan`) y si hay `Sort` aparte. Cabecera con la versión del script, la semilla, el tamaño, el equipo, la versión de PostgreSQL y su configuración (`shared_buffers`, `work_mem`, `random_page_cost`).
   - Escrituras: con `--writes`, `EXPLAIN (ANALYZE)` de un `insert ... select` de 10.000 filas copiadas de `incidents` dentro de una transacción que termina en `rollback`, y el tamaño de cada índice (`pg_relation_size`). Se añade a la misma salida.
@@ -76,7 +76,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 ### 5. Migración, mapeo y reescritura (solo lo decidido en el paso 4)
 
 - Ficheros:
-  - `src/main/resources/db/migration/V202612051200__incidents_add_query_indexes.sql`: los índices aprobados, y si aplica la decisión 2, `alter table incidents add column priority_rank smallint generated always as (case priority when 'URGENT' then 0 when 'HIGH' then 1 when 'MEDIUM' then 2 when 'LOW' then 3 else 4 end) stored` con el índice que la usa. El `CASE` es el mismo que el de las consultas.
+  - `src/main/resources/db/migration/V202612051820__incidents_add_query_indexes.sql`: los índices aprobados, y si aplica la decisión 2, `alter table incidents add column priority_rank smallint generated always as (case priority when 'URGENT' then 0 when 'HIGH' then 1 when 'MEDIUM' then 2 when 'LOW' then 3 else 4 end) stored` con el índice que la usa. El `CASE` es el mismo que el de las consultas.
   - Si aplica la decisión 2: `incidents/domain/Incident.java` (campo `priorityRank` con `@Column(name = "priority_rank", insertable = false, updatable = false)`, sin setter) y el `ORDER BY` de C1 y C2 en `IncidentRepository.java`. El filtro del cursor de C1 (`afterPriorityRank`) también pasa a la columna.
   - Si aplica la decisión 3: `IncidentRepository.java` (C1 y C2 pasan a `Specification`, como `findCitizenReports`, con los mismos parámetros y el mismo orden). No se toca ningún fichero de `search`: los contratos de `IncidentService` y de los criterios no cambian.
   - `src/test/java/com/urbanpulse/backend/incidents/IncidentQueryIndexesIntegrationTest.java` (nuevo) y `src/test/resources/incidents/query-results-baseline.json` (nuevo, se genera **antes** de cambiar producción).
@@ -86,7 +86,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   3. Dejar anotado en la migración, como comentario SQL, el coste en escrituras que midió el paso 6.
 - Test que lo demuestra: criterio 3 y criterio 5.
   - `IncidentQueryIndexesIntegrationTest.queries_afterMigration_returnSameRowsInSameOrderAsBaseline` (C1 con y sin filtros y con cursor, C2 con la caja del centro y de toda la ciudad, C3, C4 con los dos órdenes y página profunda, C5).
-  - `IncidentQueryIndexesIntegrationTest.migration_createsOnlyTheApprovedIndexes` (consulta `pg_indexes`) y, si aplica, `priorityRank_isGeneratedAndNotWritten` (insertar y cambiar la prioridad deja el rango coherente y Hibernate no lo escribe).
+  - `IncidentQueryIndexesIntegrationTest.migration_createsTheApprovedIndexesAndNotTheDiscardedOnes` (consulta `pg_indexes`) y, si aplica, `priorityRank_isGeneratedAndNotWritten` (insertar y cambiar la prioridad deja el rango coherente y Hibernate no lo escribe).
   - Una incidencia que cambia de prioridad (`Incident.changePriority`) y se vuelve a leer, para comprobar que la columna generada la sigue.
   - `ModularityTests` y `OpenApiContractTest` sin cambios.
 - Verificar: `.\mvnw.cmd -Dtest='IncidentQueryIndexesIntegrationTest,IncidentQuerySqlCaptureTest,VolumeDataIntegrationTest,IncidentInboxSearchIntegrationTest,IncidentMapQueryIntegrationTest,ModularityTests,OpenApiContractTest' test`
@@ -94,7 +94,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 
 ### 6. Medición después y resultados
 
-- Ficheros: `docs/specs/incidents/014-indices-de-consultas/resultados/<tamaño>-despues.json` y `.md`, y `resultados/README.md` con la tabla antes y después de cada índice y su coste en escrituras (tiempo del lote de 10.000 inserciones y tamaño en disco de cada índice).
+- Ficheros: `docs/specs/incidents/014-indices-de-consultas/resultados/<tamaño>-despues.json` y `.md`, y `resultados/decision.md` con la tabla antes y después de cada índice y su coste en escrituras (tiempo del lote de 10.000 inserciones y tamaño en disco de cada índice).
 - Comandos (mismas plantillas que el paso 3, sin regenerar):
 
   ```powershell
@@ -114,7 +114,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `CHANGELOG.md` (en `[Unreleased]`: **Added** con los índices y, si aplican, la columna `priority_rank` y la reescritura de C1 y C2; spec `incidents/014`, issue #195) y `docs/specs/incidents/014-indices-de-consultas/spec.md` (`estado: implementada`; sección "Entrega a José", criterio 6).
   - `docs/specs/incidents/deuda-tecnica.md`: `D-25` (la validación de los índices con carga k6 queda pendiente de #237, kit común de Nacho; la rama `feature/incident-attachment-storage` ya usa hasta `D-24`, así que si al integrar hay otra entrada con ese ID se renumera) y, si procede, una entrada por candidato descartado o por tamaño que no cupo.
   - Este plan con la evidencia.
-- Entrega a José (criterio 6), como nota en la PR y en la spec: la migración `V202612051200__incidents_add_query_indexes.sql`; las plantillas `urbanpulse_ref_100000` y `urbanpulse_ref_1000000` con `volume.mjs restore`; el orden (restaurar, medir el "antes" con la etiqueta de la etapa 2 sin la migración, aplicar la migración, medir el "después"); y la salida de `explain.mjs`. La etiqueta de la etapa 2 la fija José (no existe todavía en el repositorio): se anota la que elija.
+- Entrega a José (criterio 6), como nota en la PR y en la spec: la migración `V202612051820__incidents_add_query_indexes.sql`; las plantillas `urbanpulse_ref_100000` y `urbanpulse_ref_1000000` con `volume.mjs restore`; el orden (restaurar, medir el "antes" con la etiqueta de la etapa 2 sin la migración, aplicar la migración, medir el "después"); y la salida de `explain.mjs`. La etiqueta de la etapa 2 la fija José (no existe todavía en el repositorio): se anota la que elija.
 - Verificación:
   - `.\mvnw.cmd -B verify`
   - `node --test 'scripts/volume-data/**/*.test.mjs'`
@@ -136,8 +136,8 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 | 1. Reproducible | 2 y 3 | `explain.test.mjs` (código de salida y reproducibilidad); `IncidentQuerySqlCaptureTest` (SQL real); dos ejecuciones de `explain.mjs` con el mismo plan |
 | 2. Línea base | 3 y 6 | `resultados/<tamaño>-antes.*` y `-despues.*` en todos los tamaños que admita la máquina |
 | 3. Mismos resultados | 5 | `IncidentQueryIndexesIntegrationTest.queries_afterMigration_returnSameRowsInSameOrderAsBaseline` |
-| 4. Cada índice se justifica | 4 y 6 | `resultados/decision.md` y `resultados/README.md` (plan o mediana, y coste en escrituras); descartados con su plan |
-| 5. Migración | 5 y 7 | `V202612051200__incidents_add_query_indexes.sql`; `.\mvnw.cmd -B verify` (incluye `ModularityTests`, `OpenApiContractTest`, `VolumeDataIntegrationTest`); `volume.mjs generate` y `verify` |
+| 4. Cada índice se justifica | 4 y 6 | `resultados/decision.md` y `resultados/decision.md` (plan o mediana, y coste en escrituras); descartados con su plan |
+| 5. Migración | 5 y 7 | `V202612051820__incidents_add_query_indexes.sql`; `.\mvnw.cmd -B verify` (incluye `ModularityTests`, `OpenApiContractTest`, `VolumeDataIntegrationTest`); `volume.mjs generate` y `verify` |
 | 6. Entrega a José | 7 | Sección "Entrega a José" en la spec y nota en la PR |
 
 ## Verificación final

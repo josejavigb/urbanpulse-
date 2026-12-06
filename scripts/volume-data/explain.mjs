@@ -18,8 +18,9 @@ import { ROOT } from './lib/template.mjs'
 export const SCRIPT_VERSION = 'explain-1'
 export const RESULTS_DIR = join(ROOT, 'docs', 'specs', 'incidents', '014-indices-de-consultas', 'resultados')
 export const MIGRATION = join(ROOT, 'src', 'main', 'resources', 'db', 'migration',
-  'V202612051200__incidents_add_query_indexes.sql')
+  'V202612051820__incidents_add_query_indexes.sql')
 const PHASES = ['antes', 'despues']
+export const MIGRATED_SQL = "select exists (select 1 from information_schema.columns where table_name = 'incidents' and column_name = 'priority_rank');\n"
 
 export const HELP = `Planes de las consultas de incidents sobre los datos de volumen (spec incidents/014).
 
@@ -66,11 +67,21 @@ function machine() {
 }
 
 /** Restaura, mide y devuelve el informe. Lanza RestoreError, PsqlError, QueryError o ExplainError si algo falla. */
-export async function measure(args, { config, psql, log, now = Date.now, readText = path => readFile(path, 'utf8') }) {
+export async function measure(args, {
+  config, psql, log, now = Date.now, readText = path => readFile(path, 'utf8'), restoreImpl = restore,
+}) {
   const db = config.workDatabase
-  await restore(args.size, { config, psql, log })
+  await restoreImpl(args.size, { config, psql, log })
+  // Una plantilla generada con esta migración ya en target/classes trae los índices: no sirve para el antes, y en el
+  // después no se vuelve a aplicar
+  const migrated = (await psql.run(db, MIGRATED_SQL, { tuplesOnly: true })).trim() === 't'
+  if (migrated && args.phase === 'antes') {
+    throw new ExplainError(`La plantilla ya tiene la migración de índices: para el antes, genérala sin ella (README, ./mvnw clean)`)
+  }
   let migrationMs
-  if (args.phase === 'despues') {
+  if (args.phase === 'despues' && migrated) {
+    log('La plantilla ya tiene la migración de índices: no se vuelve a aplicar')
+  } else if (args.phase === 'despues') {
     let migration
     try {
       migration = await readText(MIGRATION)

@@ -74,7 +74,7 @@ Las mediciones con k6 (latencia, throughput, `dropped_iterations` y variabilidad
 
    Los candidatos que no lo cumplen se documentan como descartados, con su plan.
 5. **Migración.**
-   - Hay una migración nueva `V202612051200__incidents_add_query_indexes.sql`, posterior a `V202612031200` (PR #280), `V202612041800` (PR #284) y `V202612051000` (PR #282); no se edita ninguna integrada.
+   - Hay una migración nueva `V202612051820__incidents_add_query_indexes.sql`, posterior a la última de develop (`V202612051200`) y a las de las PR #292 (`V202612051800`) y #291 (`V202612051810`); no se edita ninguna integrada.
    - `./mvnw -B verify` pasa, incluidos `ModularityTests`, `OpenApiContractTest` sin cambios y `VolumeDataIntegrationTest`.
    - `volume.mjs generate` y `verify` siguen funcionando.
 6. **Entrega a José.** La spec documenta qué etiqueta, tamaño y orden de aplicación de la migración usa José para medir el antes y el después con k6, sin repetir el trabajo de #237.
@@ -83,11 +83,12 @@ Las mediciones con k6 (latencia, throughput, `dropped_iterations` y variabilidad
 
 Para medir con k6 el antes y el después (#195), sin repetir el kit de #237:
 
-- **Migración:** `V202612051200__incidents_add_query_indexes.sql`. Añade la columna generada `priority_rank` y tres índices. Flyway la aplica al arrancar el backend; en 1.000.000 de incidencias tarda unos 12 s.
+- **Migración:** `V202612051820__incidents_add_query_indexes.sql`. Añade la columna generada `priority_rank` y tres índices. Flyway la aplica al arrancar el backend; en 1.000.000 de incidencias tarda unos 12 s.
 - **Antes:** backend y plantillas de `scripts/volume-data` generadas desde `develop` sin esta PR. `generate` crea el esquema con las migraciones de `target/classes`, así que antes de generar hay que ejecutar `./mvnw clean` en la rama que toque (README de `volume-data`).
 - **Después:** el backend de esta PR. Una plantilla del "antes" sirve también: al arrancar el backend sobre la base restaurada, Flyway aplica la migración.
 - **Tamaños:** 10.000, 100.000 y 1.000.000. El millón tarda unos 30 minutos en generarse y ocupa unos 4,3 GB de plantilla más otros tantos de base de trabajo.
 - **Peticiones que deberían cambiar:** la bandeja (`GET /api/v1/search/incidents`), el mapa (`GET /api/v1/search/map-incidents`) y el alta, porque la detección de duplicados va tras el commit. Las cifras con `EXPLAIN` están en `resultados/decision.md`. El mapa del centro con varios filtros empeora (D-26).
+- **Repetir el `EXPLAIN` del antes:** desde esta rama ya no se puede, porque las consultas capturadas en `scripts/volume-data/sql/explain/` usan `priority_rank`. Los `resultados/<tamaño>-antes` se midieron en el commit `f288776`, con el `CASE`. `explain.mjs` termina con error si se pide el antes sobre una plantilla que ya tiene la migración, y en el después no la vuelve a aplicar.
 - **Etiqueta de la etapa 2:** la fija José con el kit de #237; esta spec no la define.
 
 ## Contrato (ADR-0008)
