@@ -73,23 +73,32 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - La spec pasa a `estado: implementada` y este plan queda con los pasos marcados.
 - Test que lo demuestra: ninguno (solo documentación).
 - Verificar: `./mvnw -B verify`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida y compáralo con la línea base del paso 0).
-- [ ] Subagente `spec-verifier` con la ruta de la spec y `/code-review` sobre el diff.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde (pega aquí el resumen de la salida y compáralo con la línea base del paso 0).
+
+  ```
+  [INFO] Tests run: 1696, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] BUILD SUCCESS
+  ```
+
+  Línea base del paso 0: 1635. Esta rama añade 7 tests; el resto los trae `develop`, integrado antes de la verificación (UUID de la incidencia y almacenamiento de adjuntos).
+- [x] Subagente `spec-verifier` con la ruta de la spec y `/code-review` sobre el diff.
+  - `/code-review`: el test del criterio 5 con `CHECK (false)` falla dentro de `save`, antes de publicar, así que no demuestra que el evento solo llegue tras el commit. Se mantiene y se añade `setPriority_publishedButRolledBack_reachesNoListener`: deshace la transacción desde fuera después de publicar, y comprueba que el evento se publicó pero no llegó al listener ni dejó fila en `event_publication`. También, `PriorityServiceTest` vuelve a exigir exactamente las dos publicaciones de un cambio confirmado.
+  - `spec-verifier`: listo, todos los criterios con su test y sin problemas de fronteras.
+- [x] Cada criterio de aceptación tiene su test:
   - Criterio 1 (sin prioridad → `HIGH`) → `PriorityServiceTest` (paso 1) y `PriorityIntegrationTest` (paso 2)
   - Criterio 2 (`MEDIUM → URGENT`) → `PriorityServiceTest` y `PriorityIntegrationTest`
   - Criterio 3 (misma prioridad, 409) → `PriorityServiceTest` y `PriorityIntegrationTest`
   - Criterio 4 (401, 403, 404, 409, 422) → `PriorityServiceTest` (401, 403, 404, 409) y `PriorityIntegrationTest` (422)
-  - Criterio 5 (transacción deshecha) → `PriorityChangedEventIntegrationTest`
+  - Criterio 5 (transacción deshecha) → `PriorityChangedEventIntegrationTest` (fallo del guardado y rollback después de publicar)
   - Criterio 6 (mismo actor e instante que la auditoría) → `PriorityServiceTest` y `PriorityIntegrationTest`
   - Criterio 7 (una vez, después del commit) → `PriorityChangedEventIntegrationTest`
-- [ ] `ModularityTests` en verde: el evento está en el paquete raíz y solo usa `incidents.IncidentPriority`.
-- [ ] `docs/api/openapi.json` sin cambios (`OpenApiContractTest` en verde): no cambia el contrato.
-- [ ] `workspace.dsl` y ADR: sin cambios en esta PR. La dependencia `search → lifecycle` por este evento ya la recoge el ADR-0019 (aceptado en la #297), con `AGENTS.md` y `workspace.dsl` al día.
+- [x] `ModularityTests` en verde: el evento está en el paquete raíz y solo usa `incidents.IncidentPriority`.
+- [x] `docs/api/openapi.json` sin cambios (`OpenApiContractTest` en verde): no cambia el contrato.
+- [x] `workspace.dsl` y ADR: sin cambios en esta PR. La dependencia `search → lifecycle` por este evento ya la recoge el ADR-0019 (aceptado en la #297), con `AGENTS.md` y `workspace.dsl` al día.
 
 ## ¿Qué haría fallar esto?
 
