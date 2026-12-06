@@ -32,7 +32,7 @@ Es la parte de `lifecycle` del pendiente V1-04 (`docs/reparto.md`).
   - En el frontend, la pantalla de acciones del personal (spec `frontend/002`) oculta "Empezar" a un técnico cuando el departamento de la asignación activa no está entre los suyos (decisión P-2).
   - La deuda: D-L5 se cierra y D-L4 se actualiza, en `docs/specs/lifecycle/deuda-tecnica.md`.
 - Fuera de alcance:
-  - La cola del técnico en la bandeja (`search`): ver "Preguntas abiertas", P-1.
+  - La cola del técnico en la bandeja (`search`): ver "Decisiones", P-1.
   - Asignar directamente a un técnico y los equipos o cuadrillas (D-L4, sigue abierta).
   - Reasignar una incidencia ya empezada (D-L7).
   - El acceso del personal a las incidencias por departamento (#192, `incidents`), el mapa y los indicadores del técnico (D-S2 y DD-006, `search`).
@@ -55,8 +55,8 @@ Cada criterio se convertirá en al menos un test.
 
 **Evento de asignación**
 
-9. Dado un operador que asigna una incidencia en `VALIDATED` o `REOPENED` al departamento A, cuando se confirma la transacción, entonces se publica `IncidentAssigned` con el id de la incidencia, A y como `occurredAt` el instante en que empieza la asignación nueva (`startedAt` de la asignación). Al asignar coincide con el del `StatusChange`; al reasignar no hay `StatusChange`. `IncidentStatusChanged` y la auditoría se siguen publicando como hoy.
-10. Dado un operador que reasigna una incidencia en `ASSIGNED` del departamento A al B, cuando se confirma, entonces se publica `IncidentAssigned` con B. Como hoy, no se publica `IncidentStatusChanged`.
+9. Dado un operador que asigna una incidencia en `VALIDATED` o `REOPENED` al departamento A, cuando se confirma la transacción, entonces se publica `IncidentAssigned` con el id de la incidencia, A y como `occurredAt` el instante en que empieza la asignación nueva (`startedAt` de la asignación). Coincide con el `createdAt` del `StatusChange` que se guarda, también al reasignar (`ASSIGNED -> ASSIGNED`). `IncidentStatusChanged` y la auditoría se siguen publicando como hoy.
+10. Dado un operador que reasigna una incidencia en `ASSIGNED` del departamento A al B, cuando se confirma, entonces se publica `IncidentAssigned` con B. Como hoy, se guarda un `StatusChange` `ASSIGNED -> ASSIGNED` pero no se publica `IncidentStatusChanged`.
 11. Dado que `:assign` falla (403, 404, 409, 422 `INVALID_DEPARTMENT` o el choque del índice único), entonces no se publica `IncidentAssigned`.
 
 **Avisos al departamento**
@@ -99,7 +99,8 @@ No cambia ninguna ruta, DTO ni código de error: `:start` ya documenta 403 `FORB
   /**
    * Una incidencia se ha asignado o reasignado a un departamento (spec lifecycle/010). Se publica dentro de la
    * transacción de :assign. occurredAt es el instante en que empieza la asignación nueva (startedAt de la
-   * asignación): al asignar coincide con el del StatusChange; al reasignar no hay StatusChange.
+   * asignación), el mismo que el del StatusChange que se guarda, también al reasignar (ASSIGNED -> ASSIGNED);
+   * al reasignar lo que no se publica es IncidentStatusChanged.
    */
   public record IncidentAssigned(Long incidentId, Long departmentId, Instant occurredAt) {}
   ```
