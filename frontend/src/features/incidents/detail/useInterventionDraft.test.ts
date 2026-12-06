@@ -1,0 +1,146 @@
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { File as NodeFile } from 'node:buffer'
+import { http, HttpResponse } from 'msw'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { server, startApiServer } from '../../../test/server'
+import { useInterventionDraft } from './useInterventionDraft'
+import { problem } from './testFixtures'
+
+startApiServer()
+beforeEach(async () => {
+  // Igual que las pruebas de adjuntos existentes: fetch/MSW requieren streams nativas de Node.
+  const nativeForm = await new Response('a=b', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }).formData()
+  vi.stubGlobal('FormData', nativeForm.constructor); vi.stubGlobal('File', NodeFile)
+})
+afterEach(() => vi.unstubAllGlobals())
+const png = () => new File(['png'], 'visita.png', { type: 'image/png' })
+describe('Borrador de intervención', () => {
+  it.each(['text', 'file', 'both'])('guarda %s sin transición y limpia solo lo confirmado', async kind => {
+    const calls: string[] = []
+    server.use(http.post('*/api/v1/incidents/42/comments', async ({ request }) => {
+      calls.push('comment'); expect(await request.json()).toEqual({ body: 'Falta una pieza' })
+      return HttpResponse.json({ id: 8 }, { status: 201 })
+    }), http.post('*/api/v1/incidents/42/attachments', async ({ request }) => {
+      calls.push('file'); expect((await request.formData()).get('file')).toBeTruthy()
+      return HttpResponse.json({ id: 9 }, { status: 201 })
+    }))
+    const changed = vi.fn()
+    const { result } = renderHook(() => useInterventionDraft(42, 3, true, changed))
+    act(() => { if (kind !== 'file') result.current.changeText('Falta una pieza'); if (kind !== 'text') result.current.changeFile(png()) })
+    await act(async () => { await result.current.save() })
+    expect(calls).toEqual(kind === 'both' ? ['comment', 'file'] : kind === 'text' ? ['comment'] : ['file'])
+    expect(result.current.hasDraft).toBe(false)
+    expect(result.current.message).toMatch(/guardada/)
+    expect(changed).toHaveBeenCalledTimes(1)
+  })
+  it.each(['empty', 'text', 'mime', 'zero', 'size'])('valida %s antes de enviar', async kind => {
+    const post = vi.fn(() => HttpResponse.json({ id: 1 }))
+    server.use(http.post('*/api/v1/incidents/42/:section', post))
+    const { result } = renderHook(() => useInterventionDraft(42, 3, true, vi.fn()))
+    act(() => {
+      if (kind === 'text') result.current.changeText('x'.repeat(2001))
+      if (kind === 'mime') result.current.changeFile(new File(['x'], 'x.exe', { type: 'application/octet-stream' }))
+      if (kind === 'zero') result.current.changeFile(new File([], 'x.png', { type: 'image/png' }))
+      if (kind === 'size') {
+        const file = png(); Object.defineProperty(file, 'size', { value: 20 * 1024 * 1024 + 1 }); result.current.changeFile(file)
+      }
+    })
+    await act(async () => { await result.current.save() })
+    expect(result.current.validation).toBeTruthy()
+    expect(post).not.toHaveBeenCalled()
+  })
+  it('comentario fallido conserva ambos campos y no sube archivo', async () => {
+    const upload = vi.fn(() => HttpResponse.json({ id: 9 }))
+    server.use(http.post('*/api/v1/incidents/42/comments', () => problem(422, 'VALIDATION_ERROR')),
+      http.post('*/api/v1/incidents/42/attachments', upload))
+    const { result } = renderHook(() => useInterventionDraft(42, 3, true, vi.fn()))
+    act(() => { result.current.changeText('Nota'); result.current.changeFile(png()) })
+    await act(async () => { await result.current.save() })
+    expect(result.current.text).toBe('Nota')
+    expect(result.current.file?.name).toBe('visita.png')
+    expect(upload).not.toHaveBeenCalled()
+  })
+  it('éxito parcial reintenta solo archivo y conserva el comentario confirmado', async () => {
+    let fail = true
+    const comment = vi.fn(() => HttpResponse.json({ id: 8 }, { status: 201 }))
+    const upload = vi.fn(() => fail ? problem(500, 'INTERNAL_ERROR') : HttpResponse.json({ id: 9 }, { status: 201 }))
+    server.use(http.post('*/api/v1/incidents/42/comments', comment), http.post('*/api/v1/incidents/42/attachments', upload))
+    const { result } = renderHook(() => useInterventionDraft(42, 3, true, vi.fn()))
+    act(() => { result.current.changeText('Nota'); result.current.changeFile(png()) })
+    await act(async () => { await result.current.save() })
+    expect(result.current.commentSaved).toBe(true)
+    expect(result.current.text).toBe('')
+    expect(result.current.file).toBeTruthy()
+    fail = false
+    await act(async () => { await result.current.save() })
+    expect(comment).toHaveBeenCalledTimes(1)
+    expect(upload).toHaveBeenCalledTimes(2)
+    expect(result.current.hasDraft).toBe(false)
+  })
+  it('resultado desconocido avisa y nunca reenvía automáticamente', async () => {
+    const comment = vi.fn(() => HttpResponse.error())
+    server.use(http.post('*/api/v1/incidents/42/comments', comment))
+    const { result } = renderHook(() => useInterventionDraft(42, 3, true, vi.fn()))
+    act(() => result.current.changeText('Nota'))
+    await act(async () => { await result.current.save() })
+    expect(result.current.uncertain).toBe(true)
+    expect(result.current.text).toBe('Nota')
+    expect(comment).toHaveBeenCalledTimes(1)
+  })
+  it.each(['user', 'incident', 'allowed', 'unmount'])('no inicia archivo tras cambiar %s durante el comentario', async change => {
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const started = vi.fn()
+    const upload = vi.fn(() => HttpResponse.json({ id: 9 }))
+    server.use(http.post('*/api/v1/incidents/42/comments', async () => { started(); await pending; return HttpResponse.json({ id: 8 }, { status: 201 }) }),
+      http.post('*/api/v1/incidents/42/attachments', upload))
+    const changed = vi.fn()
+    const { result, rerender, unmount } = renderHook(({ id, user, allowed }) => useInterventionDraft(id, user, allowed, changed),
+      { initialProps: { id: 42, user: 3, allowed: true } })
+    act(() => { result.current.changeText('Nota'); result.current.changeFile(png()) })
+    let saving!: Promise<void>
+    act(() => { saving = result.current.save() })
+    await waitFor(() => expect(started).toHaveBeenCalled())
+    if (change === 'unmount') unmount()
+    else rerender({ id: change === 'incident' ? 43 : 42, user: change === 'user' ? 4 : 3, allowed: change !== 'allowed' })
+    await act(async () => { release(); await saving })
+    expect(upload).not.toHaveBeenCalled()
+    if (change === 'allowed') {
+      expect(result.current.commentSaved).toBe(true)
+      expect(result.current.file).toBeTruthy()
+    } else expect(changed).not.toHaveBeenCalled()
+  })
+  it('rechaza doble envío y no envía sin asignación confirmada', async () => {
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const comment = vi.fn(async () => { await pending; return HttpResponse.json({ id: 8 }) })
+    server.use(http.post('*/api/v1/incidents/42/comments', comment))
+    const { result, rerender } = renderHook(({ allowed }) => useInterventionDraft(42, 3, allowed, vi.fn()), { initialProps: { allowed: false } })
+    act(() => result.current.changeText('Nota'))
+    await act(async () => { await result.current.save() })
+    expect(comment).not.toHaveBeenCalled()
+    rerender({ allowed: true })
+    let saving!: Promise<void>
+    act(() => { saving = result.current.save(); void result.current.save() })
+    await waitFor(() => expect(comment).toHaveBeenCalledTimes(1))
+    await act(async () => { release(); await saving })
+    expect(comment).toHaveBeenCalledTimes(1)
+  })
+  it('un refresco durante un comentario sin archivo conserva su éxito y permite una nueva visita', async () => {
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const started = vi.fn()
+    server.use(http.post('*/api/v1/incidents/42/comments', async () => { started(); await pending; return HttpResponse.json({ id: 8 }) }))
+    const { result, rerender } = renderHook(({ allowed }) => useInterventionDraft(42, 3, allowed, vi.fn()), { initialProps: { allowed: true } })
+    act(() => result.current.changeText('Primera visita'))
+    let saving!: Promise<void>
+    act(() => { saving = result.current.save() })
+    await waitFor(() => expect(started).toHaveBeenCalled())
+    rerender({ allowed: false })
+    await act(async () => { release(); await saving })
+    rerender({ allowed: true })
+    act(() => result.current.changeText('Segunda visita'))
+    expect(result.current.text).toBe('Segunda visita')
+    expect(result.current.commentSaved).toBe(false)
+  })
+})
