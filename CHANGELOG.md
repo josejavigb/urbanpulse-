@@ -34,6 +34,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Borrador del DD-006 para el panel de operación: indicadores, mapa y bandeja con filtros compartidos, y una tabla de resumen en `search` para los indicadores (issue #216).
 - Borrador del DD-007, observabilidad, SLI y SLO (`docs/design-docs/DD-007-observabilidad-sli-slo.md`): Actuator y Micrometer en un puerto de gestión interno, logs JSON, Prometheus y Grafana en un perfil de Docker Compose, kit común de k6 y SLO propuestos por tipo de operación.
 - Carga de datos por SQL (spec `incidents/010`, issue #194): genera de 1.000 a 1.000.000 de incidencias siempre iguales con la misma semilla, comprueba las reglas del dominio y se restaura en segundos antes de cada repetición; con el tamaño de demo, da a la demo un año de historia (V1-16).
+- ADR-0019 aceptado, que sustituye al ADR-0014 (issue #296): `search` puede usar de `lifecycle` `incidentIdsAssignedTo`, escuchar los eventos de estado, prioridad y asignación para la tabla de resumen del panel (DD-006) y leer paginadas las fechas de resolución y cierre y el departamento de la asignación activa para el relleno inicial (#258). El ámbito del técnico toma sus departamentos de `identity.UserDirectory.departmentIdsOf`, y un fallo de esa consulta es un error, nunca "sin departamentos". `AGENTS.md`, el índice de ADR y `workspace.dsl` citan el 0019. El filtro por lotes de ids queda fuera hasta la medición de la #229.
 
 ### Changed
 
