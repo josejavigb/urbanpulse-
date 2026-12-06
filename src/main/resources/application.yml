@@ -78,6 +78,13 @@ urbanpulse:
   incidents:
     # Espera maxima del bloqueo de fila en los cambios de estado (spec incidents/007, decision 3). Al agotarse: 409 INCIDENT_LOCKED.
     lock-timeout: 3s
+    # Subida de adjuntos con Idempotency-Key (spec incidents/016, T13)
+    attachments:
+      # Tiempo desde el inicio de un intento durante el que se considera en curso: repetir la clave da 409
+      # IDEMPOTENCY_KEY_IN_PROGRESS. Es el plazo de una peticion de subida (DD-005)
+      upload-in-progress-timeout: 2m
+      # Vida de una reserva: pasado este plazo sin completarse, la conciliacion la caduca (EXPIRED)
+      reservation-ttl: 24h
   lifecycle:
     # Cierre automatico de las incidencias resueltas (spec lifecycle/006): dias en RESOLVED sin reabrir antes de cerrarlas
     auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}

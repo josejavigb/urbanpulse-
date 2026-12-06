@@ -117,9 +117,14 @@ public class Attachment {
         return attachment;
     }
 
+    /** La reserva sigue vigente: esta PENDING y no ha caducado. Solo entonces se puede publicar. */
+    public boolean canPublish(Instant now) {
+        return status == AttachmentStatus.PENDING && now.isBefore(expiresAt);
+    }
+
     /** El fichero esta guardado: PENDING pasa a AVAILABLE, y solo mientras la reserva no haya caducado. */
     public void publish(Instant now) {
-        if (status != AttachmentStatus.PENDING || !now.isBefore(expiresAt)) {
+        if (!canPublish(now)) {
             throw new IllegalStateException("No se puede publicar un adjunto " + status + " en " + now);
         }
         status = AttachmentStatus.AVAILABLE;

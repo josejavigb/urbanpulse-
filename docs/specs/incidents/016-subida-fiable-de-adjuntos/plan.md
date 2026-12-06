@@ -157,7 +157,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
     - `upload_sameKeyWithinAttemptLease_throwsInProgress` (3);
     - `upload_expiredKey_throwsUploadExpired` (C2).
 - **Verificar:** `.\mvnw.cmd -B '-Dtest=AttachmentServiceTest,AttachmentServiceIdempotentUploadTest,AttachmentReservationsTest,AttachmentUploadIntegrationTest,AttachmentStorageLocationIntegrationTest,AttachmentIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Contrato HTTP: 202 y consulta de la operación
 

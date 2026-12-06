@@ -116,6 +116,21 @@ class AttachmentTest {
     }
 
     @Test
+    void canPublish_onlyForPendingReservationBeforeExpiry() {
+        // given
+        Instant now = Instant.parse("2026-12-06T10:00:00Z");
+        Instant expiresAt = now.plus(Duration.ofHours(24));
+        Attachment pending = reserved(UUID.randomUUID(), now, expiresAt);
+        Attachment available = reserved(UUID.randomUUID(), now, expiresAt);
+        available.publish(now);
+
+        // when / then
+        assertThat(pending.canPublish(now)).isTrue();
+        assertThat(pending.canPublish(expiresAt)).isFalse();
+        assertThat(available.canPublish(now)).isFalse();
+    }
+
+    @Test
     void publish_fromExpiredOrAvailable_isRejected() {
         // given: una reserva caducada, otra vencida por el reloj y otra ya disponible
         Instant now = Instant.parse("2026-12-06T10:00:00Z");

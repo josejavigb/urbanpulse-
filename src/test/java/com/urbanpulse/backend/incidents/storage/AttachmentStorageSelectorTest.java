@@ -36,6 +36,13 @@ class AttachmentStorageSelectorTest {
     }
 
     @Test
+    void activeLocation_returnsTheConfiguredLocationWithoutAskingTheAdapter() {
+        AttachmentStorageSelector selector = new AttachmentStorageSelector(List.of(object), StorageLocation.OBJECT);
+
+        assertThat(selector.activeLocation()).isEqualTo(StorageLocation.OBJECT);
+    }
+
+    @Test
     void all_returnsEveryAdapter(@TempDir Path tempDir) {
         LocalFileSystemAttachmentStorage local = new LocalFileSystemAttachmentStorage(tempDir);
         AttachmentStorageSelector selector = new AttachmentStorageSelector(List.of(local, object), StorageLocation.LOCAL);

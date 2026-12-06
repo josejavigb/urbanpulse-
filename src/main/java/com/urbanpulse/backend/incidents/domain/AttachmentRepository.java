@@ -7,6 +7,8 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
 public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
 
@@ -27,4 +29,21 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
     List<Attachment> findByIncidentIdAfter(@Param("incidentId") Long incidentId,
                                            @Param("createdAt") Instant createdAt,
                                            @Param("id") Long id, Limit limit);
+
+    // Bloqueos de la subida con clave (spec 016, T5) en SQL nativo: Hibernate 7.2.7 no aplica la espera del bloqueo
+    // en PostgreSQL (IncidentService.lockForUpdate). Sin esperar: si otra transaccion tiene la fila, PostgreSQL
+    // responde lock_not_available (55P03); Hibernate lo convierte en LockTimeoutException y Spring lo traduce a\n    // CannotAcquireLockException (subclase de PessimisticLockingFailureException), comprobado con PostgreSQL 16.
+    @Query(value = """
+            select * from attachments
+            where uploader_id = :uploaderId and incident_id = :incidentId and idempotency_key = :idempotencyKey
+            for update nowait""", nativeQuery = true)
+    Optional<Attachment> lockReservationNowait(@Param("uploaderId") Long uploaderId,
+                                               @Param("incidentId") Long incidentId,
+                                               @Param("idempotencyKey") UUID idempotencyKey);
+
+    @Query(value = "select * from attachments where id = :id for update", nativeQuery = true)
+    Optional<Attachment> lockById(@Param("id") Long id);
+
+    Optional<Attachment> findByUploaderIdAndIncidentIdAndIdempotencyKey(Long uploaderId, Long incidentId,
+                                                                        UUID idempotencyKey);
 }

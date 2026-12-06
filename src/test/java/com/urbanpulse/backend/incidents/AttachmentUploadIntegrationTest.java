@@ -1,12 +1,15 @@
 package com.urbanpulse.backend.incidents;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.incidents.domain.Attachment;
+import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage;
 import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage.Operation;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
@@ -17,6 +20,11 @@ import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,6 +38,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Subida fiable de adjuntos de punta a punta (spec incidents/016): PostgreSQL real, HTTP real con MockMvc y el
@@ -67,6 +77,15 @@ class AttachmentUploadIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private AttachmentService attachmentService;
+
+    @Autowired
+    private AttachmentRepository attachmentRepository;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
     private CurrentUserService currentUserService;
@@ -110,6 +129,135 @@ class AttachmentUploadIntegrationTest {
         assertThat(objectStorage.calls(Operation.LOAD)).isEqualTo(loadsAfterAvailable);
     }
 
+    @Test
+    void upload_sameKeyOtherBytes_throwsReusedWithoutWriting() {
+        // given: una subida con clave ya confirmada
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        AttachmentUploadResponse first = uploadWithKey(incidentId, key, jpeg("primera"));
+        assertThat(first.status()).isEqualTo(AttachmentStatus.AVAILABLE);
+        int storesBefore = objectStorage.calls(Operation.STORE);
+        int objectsBefore = objectStorage.objectCount();
+
+        // when: la misma clave con otros bytes
+        IdempotencyKeyReusedException exception = catchThrowableOfType(
+                () -> uploadWithKey(incidentId, key, jpeg("otra")), IdempotencyKeyReusedException.class);
+
+        // then: 409 sin escribir y la primera subida no cambia
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore);
+        Attachment row = attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(user, incidentId, key)
+                .orElseThrow();
+        assertThat(row.getId()).isEqualTo(first.attachment().id());
+        assertThat(row.getStatus()).isEqualTo(AttachmentStatus.AVAILABLE);
+        assertThat(rowsOf(incidentId)).isEqualTo(1);
+    }
+
+    @Test
+    void upload_sameKeyWhileRowLockedByAnotherTransaction_throwsInProgress() throws Exception {
+        // given: una reserva FAILED (sin bloqueo, se reintentaria) cuya fila tiene bloqueada otra transaccion
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("bloqueada");
+        insertRow(incidentId, user, AttachmentStatus.FAILED, key, bytes, OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(10));
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        Future<?> holder = executor.submit(() -> new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            jdbc.queryForObject("select id from attachments where idempotency_key = ? for update", Long.class, key);
+            locked.countDown();
+            awaitQuietly(release);
+        }));
+        try {
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+            int storesBefore = objectStorage.calls(Operation.STORE);
+
+            // when
+            IdempotencyKeyInProgressException exception = catchThrowableOfType(
+                    () -> uploadWithKey(incidentId, key, bytes), IdempotencyKeyInProgressException.class);
+
+            // then: 409 al momento, sin esperar al bloqueo ni escribir
+            assertThat(exception).isNotNull();
+            assertThat(exception.code()).isEqualTo("IDEMPOTENCY_KEY_IN_PROGRESS");
+            assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+        } finally {
+            release.countDown();
+            holder.get(10, TimeUnit.SECONDS);
+            executor.shutdown();
+        }
+        assertThat(statusOf(user, incidentId, key)).isEqualTo(AttachmentStatus.FAILED);
+    }
+
+    @Test
+    void upload_sameKeyWithinAttemptLease_throwsInProgress() {
+        // given: una reserva PENDING cuyo intento empezo hace un minuto (el plazo es de 2)
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("en curso");
+        insertRow(incidentId, user, AttachmentStatus.PENDING, key, bytes, OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(1));
+        int storesBefore = objectStorage.calls(Operation.STORE);
+        int inspectsBefore = objectStorage.calls(Operation.INSPECT);
+
+        // when
+        IdempotencyKeyInProgressException exception = catchThrowableOfType(
+                () -> uploadWithKey(incidentId, key, bytes), IdempotencyKeyInProgressException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("IDEMPOTENCY_KEY_IN_PROGRESS");
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+        assertThat(objectStorage.calls(Operation.INSPECT)).isEqualTo(inspectsBefore);
+        assertThat(statusOf(user, incidentId, key)).isEqualTo(AttachmentStatus.PENDING);
+    }
+
+    @Test
+    void upload_expiredKey_throwsUploadExpired() {
+        // given
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("caducada");
+        insertRow(incidentId, user, AttachmentStatus.EXPIRED, key, bytes, OffsetDateTime.now(ZoneOffset.UTC).minusHours(25));
+        int storesBefore = objectStorage.calls(Operation.STORE);
+
+        // when
+        AttachmentUploadExpiredException exception = catchThrowableOfType(
+                () -> uploadWithKey(incidentId, key, bytes), AttachmentUploadExpiredException.class);
+
+        // then: EXPIRED es terminal (C2)
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("ATTACHMENT_UPLOAD_EXPIRED");
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+        assertThat(statusOf(user, incidentId, key)).isEqualTo(AttachmentStatus.EXPIRED);
+    }
+
+    private AttachmentUploadResponse uploadWithKey(long incidentId, UUID key, byte[] bytes) {
+        return attachmentService.upload(incidentId, "image/jpeg", new ByteArrayInputStream(bytes), key);
+    }
+
+    private AttachmentStatus statusOf(long uploaderId, long incidentId, UUID key) {
+        return attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(uploaderId, incidentId, key)
+                .orElseThrow().getStatus();
+    }
+
+    private int rowsOf(long incidentId) {
+        return jdbc.queryForObject("select count(*) from attachments where incident_id = ?", Integer.class, incidentId);
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            // Con tope: si el bloqueo no se detectara, la subida esperaria y el test fallaria en vez de colgarse.
+            latch.await(10, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
     private long createIncidentFor(long userId) {
         when(currentUserService.currentUserId()).thenReturn(userId);
         return incidentService.create(new ReportIncidentCommand(
@@ -119,9 +267,17 @@ class AttachmentUploadIntegrationTest {
     // Inserta la fila por JDBC en el estado pedido y deja su objeto en el almacen. Las filas con reserva llevan
     // clave, huella recibida y plazos, como exige el check de la tabla.
     private long insertRow(long incidentId, long uploaderId, AttachmentStatus status, byte[] bytes) {
+        boolean reserved = status != AttachmentStatus.AVAILABLE;
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        return insertRow(incidentId, uploaderId, status, reserved ? UUID.randomUUID() : null, bytes, now.minusMinutes(1));
+    }
+
+    // Igual, con la clave de idempotencia (nula sin reserva) y el inicio del intento indicados.
+    private long insertRow(long incidentId, long uploaderId, AttachmentStatus status, UUID idempotencyKey,
+                           byte[] bytes, OffsetDateTime attemptedAt) {
         String storageKey = UUID.randomUUID().toString();
         StoredContent stored = objectStorage.store(storageKey, new ByteArrayInputStream(bytes));
-        boolean reserved = status != AttachmentStatus.AVAILABLE;
+        boolean reserved = idempotencyKey != null;
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         return jdbc.queryForObject("""
                 insert into attachments (incident_id, uploader_id, storage_key, storage_location, content_type,
@@ -129,8 +285,8 @@ class AttachmentUploadIntegrationTest {
                                          attempted_at, expires_at)
                 values (?, ?, ?, 'OBJECT', 'image/jpeg', ?, ?, ?, ?, ?, ?, ?, ?) returning id
                 """, Long.class, incidentId, uploaderId, storageKey, stored.sizeBytes(), stored.sha256(),
-                now.minusMinutes(1), status.name(), reserved ? UUID.randomUUID() : null,
-                reserved ? stored.sha256() : null, reserved ? now.minusMinutes(1) : null,
+                now.minusMinutes(1), status.name(), idempotencyKey,
+                reserved ? stored.sha256() : null, reserved ? attemptedAt : null,
                 reserved ? now.plusHours(24) : null);
     }
 

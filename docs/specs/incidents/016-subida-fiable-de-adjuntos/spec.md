@@ -79,10 +79,10 @@ Además añade el saneado de EXIF, las cuotas y la política de MOV. La recupera
   | `PENDING` con el intento en curso | Igual | 409 `IDEMPOTENCY_KEY_IN_PROGRESS` |
   | `PENDING` con el intento vencido | Igual | Primero se comprueba el objeto. Si existe y coincide, pasa a `AVAILABLE`. Si no existe, se reenvía una vez con la misma clave física. Si sigue incierto, 202 |
   | `FAILED` | Igual | Se reintenta sobre la misma reserva |
-  | `EXPIRED` | Cualquiera | 409 `ATTACHMENT_UPLOAD_EXPIRED` |
+  | `EXPIRED` | Igual | 409 `ATTACHMENT_UPLOAD_EXPIRED` |
   | Cualquiera | Distinta | 409 `IDEMPOTENCY_KEY_REUSED` |
 
-  El intento en curso se mide desde `attempted_at` (decisión C1).
+  La huella distinta se comprueba primero: con otros bytes la respuesta es siempre `IDEMPOTENCY_KEY_REUSED`, sea cual sea el estado (ADR-0026). El intento en curso se mide desde `attempted_at` (decisión C1).
 - **Saneado:**
   - JPEG: se quitan los segmentos APP1 Exif y XMP, con el GPS, sin recodificar. Si la foto tenía una orientación distinta de la normal, se conserva solo esa etiqueta en un APP1 mínimo, para que no se vea girada (decisión C4).
   - PNG: se quitan los chunks `eXIf` y los de texto con metadatos (`tEXt`, `iTXt` y `zTXt`).
