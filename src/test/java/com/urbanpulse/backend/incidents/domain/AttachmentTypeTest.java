@@ -44,7 +44,6 @@ class AttachmentTypeTest {
                 new byte[0],
                 new byte[] {'f', 't', 'y', 'p', 0x00, 0x00, 0x00, 0x18},
                 isoBmff("heic"),
-                isoBmff("qt  "),
                 isoBmff("M4A "),
                 // "ftyp" pero sin los 4 bytes de la marca principal
                 new byte[] {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p'},
@@ -88,15 +87,38 @@ class AttachmentTypeTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"heic", "heix", "mif1", "qt  ", "M4A ", "M4B ", "M4V ", "dash"})
+    @ValueSource(strings = {"heic", "heix", "mif1", "M4A ", "M4B ", "M4V ", "dash"})
     void detect_withIsoBmffOfAnotherFormat_returnsEmpty(String majorBrand) {
-        // given: HEIC, MOV, audio M4A/M4B, M4V (excluida) y segmentos DASH: tambien llevan ftyp
+        // given: HEIC, audio M4A/M4B, M4V (excluida) y segmentos DASH: tambien llevan ftyp
 
         // when
         Optional<AttachmentType> result = AttachmentType.detect(isoBmff(majorBrand));
 
         // then
         assertThat(result).isEmpty();
+    }
+
+    @Test
+    void detect_withQuickTimeBrand_returnsMov() {
+        // given: ftyp con la marca principal "qt  " de QuickTime (spec incidents/016, decision 4)
+
+        // when
+        Optional<AttachmentType> result = AttachmentType.detect(isoBmff("qt  "));
+
+        // then
+        assertThat(result).contains(AttachmentType.MOV);
+    }
+
+    @Test
+    void matchesDeclared_mov_onlyMatchesVideoQuicktime() {
+        // given: el tipo MOV
+
+        // when / then: solo video/quicktime; un MOV declarado como MP4 no coincide
+        assertThat(AttachmentType.MOV.matchesDeclared("video/quicktime")).isTrue();
+        assertThat(AttachmentType.MOV.matchesDeclared("Video/QuickTime; codecs=avc1")).isTrue();
+        assertThat(AttachmentType.MOV.matchesDeclared("video/mp4")).isFalse();
+        assertThat(AttachmentType.MP4.matchesDeclared("video/quicktime")).isFalse();
+        assertThat(AttachmentType.MOV.matchesDeclared(null)).isFalse();
     }
 
     @Test
@@ -124,6 +146,7 @@ class AttachmentTypeTest {
             case JPEG -> new String[] {"image/jpeg", "jpg"};
             case PNG -> new String[] {"image/png", "png"};
             case MP4 -> new String[] {"video/mp4", "mp4"};
+            case MOV -> new String[] {"video/quicktime", "mov"};
         };
 
         // then

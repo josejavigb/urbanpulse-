@@ -41,6 +41,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -55,7 +56,8 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @SpringBootTest(properties = {
         "urbanpulse.storage.active-location=OBJECT",
-        "urbanpulse.storage.path=target/test-attachments-016"})
+        "urbanpulse.storage.path=target/test-attachments-016",
+        "urbanpulse.incidents.attachments.max-bytes-per-user-per-day=64KB"})
 @AutoConfigureMockMvc
 @Import({TestcontainersConfiguration.class, AttachmentUploadIntegrationTest.ObjectStoreConfiguration.class})
 class AttachmentUploadIntegrationTest {
@@ -436,6 +438,138 @@ class AttachmentUploadIntegrationTest {
                 assertThat(repeated.getResponse().getContentAsString()).isEqualTo(body);
             }
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void upload_overMaxPerIncident_returns422BeforeContactingStorage(boolean withKey) throws Exception {
+        // given: una incidencia con el maximo de 10 adjuntos entre AVAILABLE y PENDING
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        for (int i = 0; i < 8; i++) {
+            insertRow(incidentId, user, AttachmentStatus.AVAILABLE, jpeg("disponible " + i));
+        }
+        for (int i = 0; i < 2; i++) {
+            insertRow(incidentId, user, AttachmentStatus.PENDING, jpeg("pendiente " + i));
+        }
+        int rowsBefore = rowsOf(incidentId);
+        int storesBefore = objectStorage.calls(Operation.STORE);
+        int inspectsBefore = objectStorage.calls(Operation.INSPECT);
+        int objectsBefore = objectStorage.objectCount();
+
+        // when
+        MvcResult result = postFile(user, incidentId, "image/jpeg", "foto.jpg", jpeg("la numero once"),
+                withKey ? UUID.randomUUID() : null);
+
+        // then: 422 sin contactar con el almacen ni crear fila
+        assertThat(result.getResponse().getStatus()).isEqualTo(422);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("ATTACHMENT_QUOTA_EXCEEDED");
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+        assertThat(objectStorage.calls(Operation.INSPECT)).isEqualTo(inspectsBefore);
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore);
+        assertThat(rowsOf(incidentId)).isEqualTo(rowsBefore);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void upload_overDailyBytes_returns422BeforeContactingStorage(boolean withKey) throws Exception {
+        // given: el usuario ya subio 40 KB hoy en otra incidencia y el limite diario de este contexto es de 64 KB
+        long user = NEXT_USER.getAndIncrement();
+        long otherIncident = createIncidentFor(user);
+        insertRow(otherIncident, user, AttachmentStatus.AVAILABLE, jpeg("x".repeat(40_000)));
+        long incidentId = createIncidentFor(user);
+        int rowsBefore = rowsOf(incidentId);
+        int storesBefore = objectStorage.calls(Operation.STORE);
+        int inspectsBefore = objectStorage.calls(Operation.INSPECT);
+
+        // when: otros 30 KB superan el limite
+        MvcResult result = postFile(user, incidentId, "image/jpeg", "foto.jpg", jpeg("y".repeat(30_000)),
+                withKey ? UUID.randomUUID() : null);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(422);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("ATTACHMENT_QUOTA_EXCEEDED");
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+        assertThat(objectStorage.calls(Operation.INSPECT)).isEqualTo(inspectsBefore);
+        assertThat(rowsOf(incidentId)).isEqualTo(rowsBefore);
+        // y un fichero que cabe en lo que queda del dia si se acepta
+        MvcResult fits = postFile(user, incidentId, "image/jpeg", "foto.jpg", jpeg("z".repeat(10_000)), null);
+        assertThat(fits.getResponse().getStatus()).isEqualTo(201);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void upload_failedAndExpiredRows_doNotCountTowardsQuota(boolean withKey) throws Exception {
+        // given: diez filas FAILED o EXPIRED en la incidencia, dos de ellas de 40 KB (80 KB, mas que el limite diario)
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        for (int i = 0; i < 4; i++) {
+            insertRow(incidentId, user, AttachmentStatus.FAILED, jpeg("fallida " + i));
+            insertRow(incidentId, user, AttachmentStatus.EXPIRED, jpeg("caducada " + i));
+        }
+        insertRow(incidentId, user, AttachmentStatus.FAILED, jpeg("x".repeat(40_000)));
+        insertRow(incidentId, user, AttachmentStatus.EXPIRED, jpeg("y".repeat(40_000)));
+
+        // when
+        MvcResult result = postFile(user, incidentId, "image/jpeg", "foto.jpg", jpeg("cabe"),
+                withKey ? UUID.randomUUID() : null);
+
+        // then: no cuentan ni por incidencia ni por bytes
+        assertThat(result.getResponse().getStatus()).isEqualTo(201);
+        assertThat(rowsOf(incidentId)).isEqualTo(11);
+    }
+
+    /**
+     * Fichero real de prueba: {@code src/test/resources/incidents/attachments/sample.mov}, un MOV de QuickTime de
+     * 0,2 s y 16x16 (5 fotogramas grises MJPEG), sin audio ni datos personales, de menos de 5 KB. Empieza por
+     * {@code ftyp} con la marca principal {@code qt  }. Se genero con ffmpeg en Docker, donde {@code <directorio>} es
+     * la ruta absoluta de esa carpeta:
+     * <pre>
+     * docker run --rm -v "&lt;directorio&gt;:/out" linuxserver/ffmpeg -y -f lavfi -i color=c=gray:s=16x16:d=0.2 -an
+     *     -c:v mjpeg -t 0.2 -brand qt -f mov /out/sample.mov
+     * </pre>
+     */
+    @Test
+    void upload_realSmallMov_returns201AndDownloadsSameBytes() throws Exception {
+        // given: el MOV real, declarado como video/quicktime
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        byte[] mov = new ClassPathResource("incidents/attachments/sample.mov").getContentAsByteArray();
+        assertThat(mov.length).isLessThan(5 * 1024);
+
+        // when
+        MvcResult uploaded = postFile(user, incidentId, "video/quicktime", "clip.mov", mov, null);
+
+        // then: se acepta como video/quicktime y se descarga tal cual, sin sanear
+        assertThat(uploaded.getResponse().getStatus()).isEqualTo(201);
+        String body = uploaded.getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(body, "$.contentType")).isEqualTo("video/quicktime");
+        assertThat(JsonPath.<Number>read(body, "$.sizeBytes").intValue()).isEqualTo(mov.length);
+        assertThat(JsonPath.<String>read(body, "$.sha256")).isEqualTo(sha256Of(mov));
+        long id = JsonPath.<Number>read(body, "$.id").longValue();
+        MvcResult download = download(user, id);
+        assertThat(download.getResponse().getStatus()).isEqualTo(200);
+        assertThat(download.getResponse().getContentType()).isEqualTo("video/quicktime");
+        assertThat(download.getResponse().getHeader("Content-Disposition")).contains(".mov");
+        assertThat(download.getResponse().getContentAsByteArray()).isEqualTo(mov);
+    }
+
+    @Test
+    void upload_realMovDeclaredAsMp4_returns422TypeNotAllowed() throws Exception {
+        // given: el MOV real, declarado como video/mp4
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        byte[] mov = new ClassPathResource("incidents/attachments/sample.mov").getContentAsByteArray();
+
+        // when
+        MvcResult result = postFile(user, incidentId, "video/mp4", "clip.mp4", mov, null);
+
+        // then: el tipo detectado (MOV) no coincide con el declarado
+        assertThat(result.getResponse().getStatus()).isEqualTo(422);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("ATTACHMENT_TYPE_NOT_ALLOWED");
     }
 
     private AttachmentUploadResponse uploadWithKey(long incidentId, UUID key, byte[] bytes) {

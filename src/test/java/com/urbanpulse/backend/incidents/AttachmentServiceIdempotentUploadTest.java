@@ -70,6 +70,9 @@ class AttachmentServiceIdempotentUploadTest {
     @Mock
     private AttachmentReservations reservations;
 
+    @Mock
+    private AttachmentQuota quota;
+
     private AttachmentService service;
 
     @BeforeEach
@@ -77,7 +80,7 @@ class AttachmentServiceIdempotentUploadTest {
         when(storage.location()).thenReturn(StorageLocation.OBJECT);
         service = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage), StorageLocation.OBJECT), currentUserService,
-                reservations, Clock.systemUTC());
+                reservations, quota, Clock.systemUTC());
         // El selector pregunta la ubicacion al construirse; esa llamada no cuenta en los verify.
         clearInvocations(storage);
         when(incidentService.findForContribution(42L)).thenReturn(incidentResponse());

@@ -47,16 +47,19 @@ public class AttachmentService {
     private final AttachmentStorageSelector storages;
     private final CurrentUserService currentUserService;
     private final AttachmentReservations reservations;
+    private final AttachmentQuota quota;
     private final Clock clock;
 
     public AttachmentService(IncidentService incidentService, AttachmentRepository attachmentRepository,
                              AttachmentStorageSelector storages, CurrentUserService currentUserService,
-                             AttachmentReservations reservations, @Qualifier("incidentsClock") Clock clock) {
+                             AttachmentReservations reservations, AttachmentQuota quota,
+                             @Qualifier("incidentsClock") Clock clock) {
         this.incidentService = incidentService;
         this.attachmentRepository = attachmentRepository;
         this.storages = storages;
         this.currentUserService = currentUserService;
         this.reservations = reservations;
+        this.quota = quota;
         this.clock = clock;
     }
 
@@ -70,7 +73,8 @@ public class AttachmentService {
      * @throws IncidentNotFoundException si la incidencia no existe o, para un ciudadano, es de otra persona
      * @throws ForbiddenException si es personal que solo puede verla (ADMIN)
      * @throws IncidentNotAcceptingAttachmentsException si la incidencia esta en un estado final
-     * @throws AttachmentTypeNotAllowedException si el fichero no es JPEG, PNG ni MP4, o no coincide con lo declarado
+     * @throws AttachmentTypeNotAllowedException si el fichero no es JPEG, PNG, MP4 ni MOV, o no coincide con lo declarado
+     * @throws AttachmentQuotaExceededException si se supera el maximo de adjuntos de la incidencia o de bytes diarios
      * @throws IdempotencyKeyReusedException si la clave ya se uso con otros bytes
      * @throws IdempotencyKeyInProgressException si otra peticion con la clave sigue en curso
      * @throws AttachmentUploadExpiredException si la reserva de la clave caduco
@@ -129,12 +133,17 @@ public class AttachmentService {
      * @throws IncidentNotFoundException si la incidencia no existe o, para un ciudadano, es de otra persona
      * @throws ForbiddenException si es personal que solo puede verla (ADMIN)
      * @throws IncidentNotAcceptingAttachmentsException si la incidencia esta en un estado final
-     * @throws AttachmentTypeNotAllowedException si el fichero no es JPEG, PNG ni MP4, o no coincide con lo declarado
+     * @throws AttachmentTypeNotAllowedException si el fichero no es JPEG, PNG, MP4 ni MOV, o no coincide con lo declarado
+     * @throws AttachmentQuotaExceededException si se supera el maximo de adjuntos de la incidencia o de bytes diarios
+     *                                          (se responde antes de escribir en el almacen)
      */
     @Transactional
     public AttachmentResponse upload(Long incidentId, String declaredContentType, InputStream content) {
 
         PreparedUpload prepared = prepare(incidentId, declaredContentType, content);
+        Long uploaderId = currentUserService.currentUserId();
+        // Las cuotas se comprueban despues del tipo y antes de contactar con el almacen
+        quota.require(incidentId, uploaderId, prepared.expected().sizeBytes());
 
         String storageKey = UUID.randomUUID().toString();
         // Se escribe en el almacen activo y el rollback borra de ese mismo, aunque el activo cambie entre medias.
@@ -151,8 +160,7 @@ public class AttachmentService {
         });
 
         Attachment saved = attachmentRepository.save(Attachment.store(
-                incidentId, currentUserService.currentUserId(), storageKey, storage.location(), prepared.type(), stored,
-                clock.instant()));
+                incidentId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant()));
         return toResponse(saved);
     }
 

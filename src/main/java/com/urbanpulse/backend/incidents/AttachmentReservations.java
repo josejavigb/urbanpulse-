@@ -36,18 +36,20 @@ class AttachmentReservations {
 
     private final AttachmentRepository attachmentRepository;
     private final TransactionTemplate transactions;
+    private final AttachmentQuota quota;
     private final Clock clock;
     private final Duration uploadInProgressTimeout;
     private final Duration reservationTtl;
 
     AttachmentReservations(AttachmentRepository attachmentRepository, PlatformTransactionManager transactionManager,
-                           @Qualifier("incidentsClock") Clock clock,
+                           AttachmentQuota quota, @Qualifier("incidentsClock") Clock clock,
                            @Value("${urbanpulse.incidents.attachments.upload-in-progress-timeout}")
                            Duration uploadInProgressTimeout,
                            @Value("${urbanpulse.incidents.attachments.reservation-ttl}") Duration reservationTtl) {
         this.attachmentRepository = attachmentRepository;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        this.quota = quota;
         this.clock = clock;
         this.uploadInProgressTimeout = uploadInProgressTimeout;
         this.reservationTtl = reservationTtl;
@@ -61,6 +63,8 @@ class AttachmentReservations {
      * @throws AttachmentUploadExpiredException si la reserva de la clave caduco
      * @throws IdempotencyKeyInProgressException si otra peticion con la clave tiene la fila, la acaba de crear o su
      *                                           intento sigue dentro del plazo
+     * @throws AttachmentQuotaExceededException si una reserva nueva, o una FAILED que se reabre, supera las cuotas.
+     *                                          Una AVAILABLE o un reintento PENDING ya cuentan y no se comprueban
      */
     Reservation reserve(Long incidentId, Long uploaderId, UUID idempotencyKey, PreparedUpload upload,
                         StorageLocation location) {
@@ -70,6 +74,7 @@ class AttachmentReservations {
             if (existing.isPresent()) {
                 return new Reservation(resume(existing.get(), idempotencyKey, upload, now), true);
             }
+            quota.require(incidentId, uploaderId, upload.expected().sizeBytes());
             Attachment reserved = Attachment.reserve(incidentId, uploaderId, UUID.randomUUID().toString(), location,
                     upload.type(), upload.expected(), idempotencyKey, upload.receivedSha256(), now,
                     now.plus(reservationTtl));
@@ -129,6 +134,11 @@ class AttachmentReservations {
             case PENDING, FAILED -> {
                 if (attachment.isAttemptInProgress(now, uploadInProgressTimeout)) {
                     throw new IdempotencyKeyInProgressException(idempotencyKey);
+                }
+                if (attachment.getStatus() == AttachmentStatus.FAILED) {
+                    // Una FAILED no cuenta en la cuota: al reabrirla vuelve a contar, asi que se comprueba antes
+                    quota.require(attachment.getIncidentId(), attachment.getUploaderId(),
+                            upload.expected().sizeBytes());
                 }
                 attachment.retry(now);
                 return attachment;

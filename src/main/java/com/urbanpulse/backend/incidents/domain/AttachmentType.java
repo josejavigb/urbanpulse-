@@ -6,13 +6,15 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Tipos de adjunto admitidos (ADR-0010) y su firma en los primeros bytes del fichero (spec incidents/005).
- * El tipo se decide por el contenido, no por la cabecera Content-Type que envia el cliente.
+ * Tipos de adjunto admitidos (ADR-0010, ampliado con MOV por el ADR-0027) y su firma en los primeros bytes del
+ * fichero (spec incidents/005 y 016). El tipo se decide por el contenido, no por la cabecera Content-Type que
+ * envia el cliente.
  */
 public enum AttachmentType {
     JPEG("image/jpeg", "jpg"),
     PNG("image/png", "png"),
-    MP4("video/mp4", "mp4");
+    MP4("video/mp4", "mp4"),
+    MOV("video/quicktime", "mov");
 
     /** Bytes que hay que leer del principio del fichero para detectar el tipo. */
     public static final int HEADER_LENGTH = 12;
@@ -23,9 +25,11 @@ public enum AttachmentType {
     private static final int MP4_SIGNATURE_OFFSET = 4;
     private static final int MP4_BRAND_OFFSET = 8;
     private static final int MP4_BRAND_LENGTH = 4;
+    /** Marca principal de QuickTime (MOV), tambien tras "ftyp" (spec incidents/016, decision 4). */
+    private static final String MOV_MAJOR_BRAND = "qt  ";
     /**
      * Marcas principales (bytes 8-11 tras "ftyp") de video MP4. "ftyp" lo llevan todos los ficheros ISO-BMFF, asi
-     * que sin la marca se aceptarian HEIC (heic, mif1), MOV (qt  ) y audio (M4A ). Cerrada a proposito: dash
+     * que sin la marca se aceptarian HEIC (heic, mif1) y audio (M4A ). Cerrada a proposito: dash
      * (segmentos de streaming) y "M4V " (iTunes, video/x-m4v) quedan fuera. Un MP4 solo de audio con una de estas
      * marcas pasa: distinguirlo exige leer moov/trak (deuda D-16).
      */
@@ -43,8 +47,8 @@ public enum AttachmentType {
     /**
      * Detecta el tipo a partir de los primeros bytes del fichero.
      *
-     * @return el tipo, o vacio si el contenido no es JPEG, PNG ni MP4 de video (tambien si es demasiado corto:
-     *         un MP4 necesita HEADER_LENGTH bytes para conocer su marca principal)
+     * @return el tipo, o vacio si el contenido no es JPEG, PNG, MP4 de video ni MOV (tambien si es demasiado corto:
+     *         un MP4 o un MOV necesitan HEADER_LENGTH bytes para conocer su marca principal)
      */
     public static Optional<AttachmentType> detect(byte[] header) {
         if (startsWithAt(header, 0, JPEG_SIGNATURE)) {
@@ -53,8 +57,14 @@ public enum AttachmentType {
         if (startsWithAt(header, 0, PNG_SIGNATURE)) {
             return Optional.of(PNG);
         }
-        if (startsWithAt(header, MP4_SIGNATURE_OFFSET, MP4_SIGNATURE) && hasMp4MajorBrand(header)) {
-            return Optional.of(MP4);
+        if (startsWithAt(header, MP4_SIGNATURE_OFFSET, MP4_SIGNATURE)) {
+            String brand = majorBrand(header);
+            if (MP4_MAJOR_BRANDS.contains(brand)) {
+                return Optional.of(MP4);
+            }
+            if (MOV_MAJOR_BRAND.equals(brand)) {
+                return Optional.of(MOV);
+            }
         }
         return Optional.empty();
     }
@@ -76,12 +86,12 @@ public enum AttachmentType {
         return extension;
     }
 
-    private static boolean hasMp4MajorBrand(byte[] header) {
+    // Vacia si el encabezado es demasiado corto para llevar la marca principal
+    private static String majorBrand(byte[] header) {
         if (header.length < MP4_BRAND_OFFSET + MP4_BRAND_LENGTH) {
-            return false;
+            return "";
         }
-        String brand = new String(header, MP4_BRAND_OFFSET, MP4_BRAND_LENGTH, StandardCharsets.ISO_8859_1);
-        return MP4_MAJOR_BRANDS.contains(brand);
+        return new String(header, MP4_BRAND_OFFSET, MP4_BRAND_LENGTH, StandardCharsets.ISO_8859_1);
     }
 
     private static boolean startsWithAt(byte[] header, int offset, byte[] signature) {

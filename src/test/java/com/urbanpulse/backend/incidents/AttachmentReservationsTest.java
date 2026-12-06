@@ -27,8 +27,10 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 /** Decisiones de la reserva que no se pueden provocar con una sola base de datos (spec incidents/016, T5). */
@@ -46,11 +48,14 @@ class AttachmentReservationsTest {
     @Mock
     private PlatformTransactionManager transactionManager;
 
+    @Mock
+    private AttachmentQuota quota;
+
     private AttachmentReservations reservations;
 
     @BeforeEach
     void setUp() {
-        reservations = new AttachmentReservations(attachmentRepository, transactionManager,
+        reservations = new AttachmentReservations(attachmentRepository, transactionManager, quota,
                 Clock.fixed(NOW, ZoneOffset.UTC), LEASE, TTL);
     }
 
@@ -155,6 +160,63 @@ class AttachmentReservationsTest {
         assertThat(reservation.attachment()).isSameAs(available);
         assertThat(available.getStatus()).isEqualTo(AttachmentStatus.AVAILABLE);
         assertThat(available.getAttemptedAt()).isEqualTo(NOW.minus(Duration.ofMinutes(5)));
+    }
+
+    @Test
+    void reserve_withoutRow_requiresQuotaBeforeSaving() {
+        // given: la cuota se supera
+        PreparedUpload upload = upload();
+        when(attachmentRepository.lockReservationNowait(7L, 42L, KEY)).thenReturn(Optional.empty());
+        doThrow(new AttachmentQuotaExceededException("cuota")).when(quota)
+                .require(42L, 7L, upload.expected().sizeBytes());
+
+        // when
+        AttachmentQuotaExceededException exception = catchThrowableOfType(
+                () -> reservations.reserve(42L, 7L, KEY, upload, StorageLocation.OBJECT),
+                AttachmentQuotaExceededException.class);
+
+        // then: no se crea ninguna reserva
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("ATTACHMENT_QUOTA_EXCEEDED");
+        verify(attachmentRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void reserve_failedReservation_requiresQuotaBeforeReopening() {
+        // given: una reserva FAILED y la cuota superada
+        PreparedUpload upload = upload();
+        Attachment failed = reservationOf(upload, NOW.minus(Duration.ofMinutes(5)));
+        failed.fail();
+        when(attachmentRepository.lockReservationNowait(7L, 42L, KEY)).thenReturn(Optional.of(failed));
+        doThrow(new AttachmentQuotaExceededException("cuota")).when(quota)
+                .require(42L, 7L, upload.expected().sizeBytes());
+
+        // when
+        AttachmentQuotaExceededException exception = catchThrowableOfType(
+                () -> reservations.reserve(42L, 7L, KEY, upload, StorageLocation.OBJECT),
+                AttachmentQuotaExceededException.class);
+
+        // then: la fila sigue FAILED
+        assertThat(exception).isNotNull();
+        assertThat(failed.getStatus()).isEqualTo(AttachmentStatus.FAILED);
+    }
+
+    @Test
+    void reserve_availableOrRetriedPendingReservation_doesNotCheckQuota() {
+        // given: una AVAILABLE y una PENDING vencida, que ya cuentan en la cuota
+        PreparedUpload upload = upload();
+        Attachment available = reservationOf(upload, NOW.minus(Duration.ofMinutes(5)));
+        available.publish(NOW.minus(Duration.ofMinutes(4)));
+        Attachment pending = reservationOf(upload, NOW.minus(Duration.ofMinutes(5)));
+        when(attachmentRepository.lockReservationNowait(7L, 42L, KEY))
+                .thenReturn(Optional.of(available), Optional.of(pending));
+
+        // when
+        reservations.reserve(42L, 7L, KEY, upload, StorageLocation.OBJECT);
+        reservations.reserve(42L, 7L, KEY, upload, StorageLocation.OBJECT);
+
+        // then
+        verifyNoInteractions(quota);
     }
 
     private static PreparedUpload upload() {

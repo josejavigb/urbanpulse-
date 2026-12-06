@@ -47,7 +47,8 @@ public class AttachmentController {
      * Sube un adjunto a una incidencia (spec incidents/005). El nombre del fichero que envia el cliente no se usa
      * ni se guarda (ADR-0010): el tipo se valida en el servicio. Con la cabecera opcional Idempotency-Key (spec
      * incidents/016) la subida es idempotente: 201 si el fichero queda guardado, o 202 con la operacion a consultar
-     * si el resultado es incierto. Sin la cabecera, todo sigue igual que en la spec 013.
+     * si el resultado es incierto. Sin la cabecera, todo sigue igual que en la spec 013. Superar las cuotas da 422
+     * antes de contactar con el almacen.
      */
     @ApiResponse(responseCode = "201", description = "Created", content = @Content(
             schema = @Schema(implementation = AttachmentResponse.class)))
@@ -56,6 +57,8 @@ public class AttachmentController {
     @ApiResponse(responseCode = "400", description = "Petición mal formada (id no numérico, falta el fichero o Idempotency-Key no es un UUID): MALFORMED_REQUEST", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "IDEMPOTENCY_KEY_REUSED (la clave ya se uso con otro fichero), IDEMPOTENCY_KEY_IN_PROGRESS (otra peticion con la clave sigue en curso), ATTACHMENT_UPLOAD_EXPIRED (la reserva de la clave caduco) o INCIDENT_NOT_ACCEPTING_ATTACHMENTS", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", description = "ATTACHMENT_TYPE_NOT_ALLOWED (no es JPEG, PNG, MP4 ni MOV, o no coincide con el Content-Type declarado) o ATTACHMENT_QUOTA_EXCEEDED (se supera el maximo de adjuntos de la incidencia o de bytes diarios del usuario)", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "503", description = "El almacen de adjuntos no esta disponible: ATTACHMENT_STORAGE_UNAVAILABLE", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))

@@ -2403,6 +2403,16 @@
             },
             "description": "IDEMPOTENCY_KEY_REUSED (la clave ya se uso con otro fichero), IDEMPOTENCY_KEY_IN_PROGRESS (otra peticion con la clave sigue en curso), ATTACHMENT_UPLOAD_EXPIRED (la reserva de la clave caduco) o INCIDENT_NOT_ACCEPTING_ATTACHMENTS"
           },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "ATTACHMENT_TYPE_NOT_ALLOWED (no es JPEG, PNG, MP4 ni MOV, o no coincide con el Content-Type declarado) o ATTACHMENT_QUOTA_EXCEEDED (se supera el maximo de adjuntos de la incidencia o de bytes diarios del usuario)"
+          },
           "503": {
             "content": {
               "application/problem+json": {

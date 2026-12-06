@@ -85,6 +85,10 @@ urbanpulse:
       upload-in-progress-timeout: 2m
       # Vida de una reserva: pasado este plazo sin completarse, la conciliacion la caduca (EXPIRED)
       reservation-ttl: 24h
+      # Cuotas de subida (spec incidents/016, criterio 8): adjuntos AVAILABLE o PENDING por incidencia y bytes por
+      # usuario en las ultimas 24 h. Superarlas da 422 ATTACHMENT_QUOTA_EXCEEDED
+      max-per-incident: 10
+      max-bytes-per-user-per-day: 200MB
   lifecycle:
     # Cierre automatico de las incidencias resueltas (spec lifecycle/006): dias en RESOLVED sin reabrir antes de cerrarlas
     auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}

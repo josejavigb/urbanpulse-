@@ -240,7 +240,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
 - **Verificar:**
   - `.\mvnw.cmd -B '-Dtest=AttachmentQuotaTest,AttachmentTypeTest,AttachmentServiceTest,AttachmentIntegrationTest,AttachmentUploadIntegrationTest,DatabaseMigrationTest' test`
   - `.\mvnw.cmd -Dtest=OpenApiContractTest -DupdateSnapshot=true test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Conciliación
 

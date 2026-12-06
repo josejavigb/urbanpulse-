@@ -1,11 +1,13 @@
 package com.urbanpulse.backend.incidents.domain;
 
+import com.urbanpulse.backend.incidents.AttachmentStatus;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -47,4 +49,14 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
 
     Optional<Attachment> findByUploaderIdAndIncidentIdAndIdempotencyKey(Long uploaderId, Long incidentId,
                                                                         UUID idempotencyKey);
+
+    // Cuotas de subida (spec 016, T10): adjuntos de una incidencia y bytes de un usuario desde un instante, en los
+    // estados indicados (AVAILABLE y PENDING).
+    long countByIncidentIdAndStatusIn(Long incidentId, Collection<AttachmentStatus> statuses);
+
+    @Query("""
+            select coalesce(sum(a.sizeBytes), 0) from Attachment a
+            where a.uploaderId = :uploaderId and a.createdAt >= :since and a.status in :statuses""")
+    long sumSizeBytesSince(@Param("uploaderId") Long uploaderId, @Param("since") Instant since,
+                           @Param("statuses") Collection<AttachmentStatus> statuses);
 }
