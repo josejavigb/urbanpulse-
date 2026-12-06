@@ -24,6 +24,8 @@ type Result = { notice: string } | { error: UserMessage }
  * "Sin sugerencia", y las dadas de baja que aún tienen una, para poder quitarla. Después de cada cambio, o de un 422
  * INVALID_CATEGORY, se vuelve a pedir todo: la lista solo muestra lo que está guardado.
  */
+const RELOAD_ON = ['INVALID_CATEGORY', 'PRIORITY_SUGGESTION_NOT_FOUND']
+
 export function PrioritySuggestionsPage() {
   const [loaded, setLoaded] = useState<Loaded>()
   const [loadError, setLoadError] = useState<unknown>()
@@ -37,7 +39,12 @@ export function PrioritySuggestionsPage() {
         categories,
         suggestions: new Map(suggestions.map(suggestion => [suggestion.categoryId, suggestion])),
       }))
-      .catch(failure => { if (!controller.signal.aborted) setLoadError(failure) })
+      .catch(failure => {
+        if (controller.signal.aborted) return
+        // Sin la lista anterior a la vista: solo se muestra lo que está guardado (criterio 27)
+        setLoaded(undefined)
+        setLoadError(failure)
+      })
     return () => controller.abort()
   }, [revision])
 
@@ -56,8 +63,8 @@ export function PrioritySuggestionsPage() {
       return true
     } catch (failure) {
       setResult({ error: messageForError(failure, lifecycleMessages) })
-      // La categoría se ha dado de baja mientras tanto: la lista se pone al día
-      if (failure instanceof ApiError && failure.code === 'INVALID_CATEGORY') reload()
+      // La categoría se ha dado de baja, u otro administrador ha quitado la sugerencia: la lista se pone al día
+      if (failure instanceof ApiError && RELOAD_ON.includes(failure.code)) reload()
       return false
     }
   }

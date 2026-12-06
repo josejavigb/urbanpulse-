@@ -51,7 +51,11 @@ function suggestionsApi(categories: Category[], suggestions: Suggestion[], failO
     http.delete('*/api/v1/priority-suggestions/:id', ({ params }) => {
       const id = Number(params.id)
       requests.push({ method: 'DELETE', path: `/priority-suggestions/${id}` })
-      if (failOn.delete) return problem(failOn.delete)
+      if (failOn.delete) {
+        // Como el backend: otro administrador ya la ha quitado
+        if (failOn.delete.code === 'PRIORITY_SUGGESTION_NOT_FOUND') state.suggestions = state.suggestions.filter(suggestion => suggestion.categoryId !== id)
+        return problem(failOn.delete)
+      }
       state.suggestions = state.suggestions.filter(suggestion => suggestion.categoryId !== id)
       return new HttpResponse(null, { status: 204 })
     }),
@@ -146,6 +150,32 @@ describe('Prioridad sugerida (spec lifecycle/012)', () => {
     // Farolas ya está inactiva y sin sugerencia: desaparece al recargar, sin mostrar lo que no se guardó
     await waitFor(() => expect(names()).toEqual(['Fugas']))
     expect(requests.filter(request => request.path === '/priority-suggestions')).toHaveLength(2)
+  })
+
+  it('un 404 al quitar una que otro ya quitó lo explica y vuelve a cargar la lista (criterio 27)', async () => {
+    const requests = suggestionsApi([FUGAS], [suggestionOf(10, 'HIGH')], { delete: { status: 404, code: 'PRIORITY_SUGGESTION_NOT_FOUND' } })
+    await open()
+    const user = userEvent.setup()
+
+    await user.click(within(rowOf('Fugas')).getByRole('button', { name: 'Quitar la prioridad sugerida de Fugas' }))
+    await user.click(within(rowOf('Fugas')).getByRole('button', { name: 'Sí, quitar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Esa categoría ya no tiene prioridad sugerida.')
+    await waitFor(() => expect(within(rowOf('Fugas')).getByText('Sin sugerencia')).toBeInTheDocument())
+    expect(requests.filter(request => request.path === '/priority-suggestions')).toHaveLength(2)
+  })
+
+  it('si falla la recarga después de guardar, no deja a la vista la lista anterior (criterio 27)', async () => {
+    suggestionsApi([FUGAS, FAROLAS], [])
+    await open()
+    server.use(http.get('*/api/v1/priority-suggestions', () => HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR', requestId: 'req-test' }, { status: 500 })))
+    const user = userEvent.setup()
+
+    await user.selectOptions(within(rowOf('Farolas')).getByLabelText('Prioridad sugerida para Farolas'), 'Alta')
+    await user.click(within(rowOf('Farolas')).getByRole('button', { name: 'Fijar la prioridad sugerida de Farolas' }))
+
+    expect(await screen.findByRole('button', { name: 'Reintentar' })).toBeInTheDocument()
+    expect(screen.queryByRole('list', { name: 'Categorías' })).not.toBeInTheDocument()
   })
 
   it('un 403 al cargar dice que no tiene permiso (criterio 27)', async () => {

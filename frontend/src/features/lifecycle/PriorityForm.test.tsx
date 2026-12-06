@@ -109,6 +109,24 @@ describe('PriorityForm: usar la prioridad sugerida (spec lifecycle/012)', () => 
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeInTheDocument()
   })
 
+  it.each(['PRIORITY_SUGGESTION_MISMATCH', 'PRIORITY_SUGGESTION_UNAVAILABLE'])('después de un 422 %s ya no ofrece la sugerencia antigua ni la envía como aceptada (criterio 22)', async code => {
+    suggestionResponds('HIGH')
+    const calls = setPriorityResponds({ status: 422, code })
+    renderForm()
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Usar la sugerida' }))
+    await user.type(screen.getByLabelText('Motivo'), 'Lo que se suele hacer')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await screen.findByRole('alert')
+
+    expect(screen.queryByRole('button', { name: 'Usar la sugerida' })).not.toBeInTheDocument()
+    expect(screen.queryByText('Sugerida: Alta')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect(calls[1].body).not.toHaveProperty('acceptedSuggestion')
+  })
+
   it('sin motivo no envía nada aunque use la sugerida, y pide el motivo (criterio 23)', async () => {
     suggestionResponds('HIGH')
     const calls = setPriorityResponds()

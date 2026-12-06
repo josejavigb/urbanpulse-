@@ -15,6 +15,8 @@ export const lifecycleMessages: Record<string, UserMessage> = {
   PRIORITY_SUGGESTION_UNAVAILABLE: { title: 'La sugerencia ha cambiado. Vuelve a abrir el formulario para ver la actual.' },
   // Al fijar una prioridad sugerida (spec lifecycle/012, criterio 27)
   INVALID_CATEGORY: { title: 'La categoría no existe o está dada de baja.' },
+  // Al quitarla, si otro administrador ya lo ha hecho
+  PRIORITY_SUGGESTION_NOT_FOUND: { title: 'Esa categoría ya no tiene prioridad sugerida.' },
 }
 
 /** Al resolver, el 403 es casi siempre que la empezó otro técnico (decisión 1, deuda D-F1). */

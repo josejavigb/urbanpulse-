@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { ApiError } from '../../api/client'
 import { priorityLabels } from '../../lib/labels'
 import type { IncidentPriority } from '../../lib/labels'
 import { Button } from '../../ui/Button'
@@ -10,6 +11,7 @@ import { ReasonForm } from './ReasonForm'
 type Props = { title: string; incidentId: number; priority?: IncidentPriority; onCancel: () => void; onDone: () => void }
 
 const PRIORITIES = Object.keys(priorityLabels) as IncidentPriority[]
+const SUGGESTION_CHANGED = ['PRIORITY_SUGGESTION_MISMATCH', 'PRIORITY_SUGGESTION_UNAVAILABLE']
 
 /**
  * Cambiar la prioridad (spec frontend/002): una de las cuatro y el motivo. Si se elige la que ya tiene, el backend
@@ -79,7 +81,18 @@ export function PriorityForm({ title, incidentId, priority, onCancel, onDone }: 
         setChosenError(errors.find(violation => violation.field === 'priority')?.message)
         return errors.filter(violation => violation.field !== 'priority')
       }}
-      onSubmit={reason => setPriority(incidentId, chosen as IncidentPriority, reason, accepted)}
+      onSubmit={async reason => {
+        try {
+          return await setPriority(incidentId, chosen as IncidentPriority, reason, accepted)
+        } catch (failure) {
+          // La sugerencia mostrada ya no vale: deja de ofrecerse y no se vuelve a enviar como aceptada (criterio 22)
+          if (failure instanceof ApiError && SUGGESTION_CHANGED.includes(failure.code)) {
+            setSuggested(undefined)
+            setAccepted(undefined)
+          }
+          throw failure
+        }
+      }}
       onCancel={onCancel}
       onDone={onDone}
     />
