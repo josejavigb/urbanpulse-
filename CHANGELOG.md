@@ -50,6 +50,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- Tests del frontend que se quedaban en «Cargando…» con la suite entera en paralelo (issue #157): con la máquina cargada, pintar una pantalla tardaba más de 1 s, la espera por defecto de `findBy*` y `waitFor`. Ahora esperan hasta 5 s (`src/test/setup.ts`), y cada test tiene 15 s. No cambia ninguna comprobación.
 - Correos atascados en «enviando» (issue #260, deuda D-L20): si la aplicación caía, o había un error inesperado, mientras enviaba un correo, se quedaba en `SENDING` para siempre. Ahora se guarda cuándo se reservó el envío y una tarea periódica pasa a `FAILED` los que superan `URBANPULSE_MAIL_SENDING_TIMEOUT` (10 min), sin reenviarlos para no duplicarlos.
 
 ## [0.1.0] - 2026-11-06
