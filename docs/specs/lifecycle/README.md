@@ -151,7 +151,9 @@ Los avisos van después del commit para que un fallo al avisar o al enviar el co
 
 - **Usa `incidents` (P2):** `IncidentService.changeStatus`, `findById`, `findByIdForUpdate`, `findForCurrentUser` y `changePriority`, y escucha su evento `CommentAdded`.
 - **Usa `identity` (P1):** `CurrentUserService` (usuario actual y roles), `CatalogService.departmentExists` y `UserDirectory.emailOf`.
-- **Lo usa `search` (P4):** solo `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, para filtrar por departamento (RF07, ADR-0014). Devuelve los ids, en orden ascendente, de las incidencias cuya asignación activa es de ese departamento, incluidas las cerradas o rechazadas. No pagina (deuda D-L8), no tiene endpoint ni exige rol, y con `null` devuelve una lista vacía.
+- **Lo usa `search` (P4)**, solo con estos dos métodos y los eventos de estado, prioridad y asignación (ADR-0019):
+  - `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, para filtrar por departamento (RF07). Devuelve los ids, en orden ascendente, de las incidencias cuya asignación activa es de ese departamento, incluidas las cerradas o rechazadas. No pagina (deuda D-L8), no tiene endpoint ni exige rol, y con `null` devuelve una lista vacía.
+  - `StatusChangeService.resolutionDates(int pageSize, String pageToken)`, solo para el relleno del panel (DD-006 7.3, spec `013`). Por incidencia con algún cambio de estado, en orden de `incidentId`: la fecha del primer `RESOLVED`, la del `CLOSED` y el departamento de la asignación activa. Paginado por `incidentId` (de 1 a 1.000 por página), sin endpoint ni rol; medido con 100.000 y 1.000.000 de incidencias (`013-fechas-para-el-relleno-del-panel/medicion.md`).
 
 ### Eventos (ADR-0004)
 

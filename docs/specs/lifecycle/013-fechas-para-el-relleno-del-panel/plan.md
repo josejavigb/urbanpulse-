@@ -138,11 +138,11 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - La spec pasa a `estado: implementada` y este plan queda con los pasos marcados.
 - Test que lo demuestra: ninguno (solo documentación).
 - Verificar: `./mvnw -B verify`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida y compáralo con la línea base del paso 0).
+- [x] `./mvnw -B verify` en verde: `Tests run: 1721, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (línea base del paso 0: 1.635; la diferencia son los tests de esta spec y los que han entrado desde `develop`).
 - [ ] Subagente `spec-verifier` con la ruta de la spec y `/code-review` sobre el diff.
 - [ ] Cada criterio de aceptación tiene su test:
   - Criterio 1 (cinco incidencias, fechas y departamento) → `StatusChangeRepositoryIntegrationTest` (paso 2) y `ResolutionDatesIntegrationTest` (paso 4)
