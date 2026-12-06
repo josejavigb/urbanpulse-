@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { IncidentPriority, IncidentStatus, Role } from '../../lib/labels'
 import { SessionProvider } from '../../session/SessionProvider'
 import { useSession } from '../../session/context'
@@ -10,6 +10,11 @@ import { server, startApiServer } from '../../test/server'
 import { StaffActionPanel } from './StaffActionPanel'
 
 startApiServer()
+
+// "Cambiar prioridad" pide la sugerencia de la incidencia (spec lifecycle/012): por defecto, sin sugerencia
+beforeEach(() => {
+  server.use(http.get('*/api/v1/incidents/:id/priority-suggestion', () => HttpResponse.json({ incidentId: 42, categoryId: null, suggestedPriority: null })))
+})
 
 type Call = { path: string; body: unknown }
 

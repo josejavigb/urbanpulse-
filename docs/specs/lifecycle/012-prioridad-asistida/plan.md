@@ -151,7 +151,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - `frontend/src/features/lifecycle/StaffActionPanel.test.tsx`: solo un handler por defecto de `GET …/priority-suggestion` con `suggestedPriority` nula, para que sus tests no dependan de un aviso de MSW. Ninguna expectativa cambia.
 - Test que lo demuestra: `frontend/src/features/lifecycle/PriorityForm.test.tsx` (MSW): criterio 19 (texto, botón, selector en "Alta" y cuerpo con `acceptedSuggestion: true`), criterio 20 (`false` tras cambiar el selector), criterio 21 (sugerencia nula y fallo 500: sin botón y el cambio manual funciona), criterio 22 (los dos 422: el mensaje y el formulario sigue abierto) y criterio 23 (sin motivo no se envía nada).
 - Verificar: `cd frontend && npx vitest run src/features/lifecycle`
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. Frontend: pantalla "Prioridad sugerida" en `/admin` (primero el test)
 - Ficheros:

@@ -10,6 +10,9 @@ export const lifecycleMessages: Record<string, UserMessage> = {
   INCIDENT_NOT_ACCEPTING_PRIORITY: { title: 'Esta incidencia ya no admite cambios de prioridad.', detail: 'Está rechazada o cerrada.' },
   INVALID_DEPARTMENT: { title: 'Ese departamento ya no está disponible.', detail: 'Elige otro de la lista.' },
   INCIDENT_NOT_FOUND: { title: 'No encontramos la incidencia.', detail: 'Puede que no exista o que no sea tuya.' },
+  // La sugerencia aceptada ya no es la de la categoría, o ya no hay (spec lifecycle/012, criterio 22)
+  PRIORITY_SUGGESTION_MISMATCH: { title: 'La sugerencia ha cambiado. Vuelve a abrir el formulario para ver la actual.' },
+  PRIORITY_SUGGESTION_UNAVAILABLE: { title: 'La sugerencia ha cambiado. Vuelve a abrir el formulario para ver la actual.' },
 }
 
 /** Al resolver, el 403 es casi siempre que la empezó otro técnico (decisión 1, deuda D-F1). */
