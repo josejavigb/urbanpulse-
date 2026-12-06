@@ -184,14 +184,14 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
 - Ficheros: `spec.md` (`estado: implementada`) y este plan (casillas).
 - Test que lo demuestra: la suite completa.
 - Verificar: `./mvnw -B verify`; `cd frontend && npm run lint && npm run build && npm test`; `node --test 'scripts/demo-data/**/*.test.mjs'`. Después, el subagente `spec-verifier` con la ruta de la spec y `/code-review` sobre el diff.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Frontend: `npm run lint`, `npm run build` y `npm test` en verde
-- [ ] `node --test 'scripts/demo-data/**/*.test.mjs'` en verde
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 1730, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (línea base: 1635)
+- [x] Frontend: `npm run lint` (sin avisos en lo tocado), `npm run build` y `npm test` en verde: 56 ficheros, 599 tests (línea base: 52 y 537)
+- [x] `node --test 'scripts/demo-data/**/*.test.mjs'` en verde: 43 tests. Ejecución real con el perfil `dev` (base desechable): 300 incidencias, sin errores ni 403
+- [x] Cada criterio de aceptación tiene su test:
   - Criterio 1 → `StatusChangeServiceTest.start_technicianOfTheAssignedDepartment_startsAndAcceptsIt`, `TechnicianDepartmentScopeIntegrationTest.assign_notifiesTheTechniciansOfTheDepartment_thenOnlyOneOfThemCanStart`
   - Criterio 2 → `StatusChangeServiceTest.start_technicianOfAnotherDepartment_throwsForbiddenAndChangesNothing`, `IncidentLifecycleControllerTest.start_outsideTheTechnicianDepartments_returns403ProblemDetail`, `TechnicianDepartmentScopeIntegrationTest`
   - Criterio 3 → `StatusChangeServiceTest.start_technicianOfTwoDepartments_startsTheOneOfTheSecond`
@@ -212,9 +212,9 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
   - Criterio 18 → `plan.test.mjs`, `generate.test.mjs`
   - Criterios 19–22 → `StaffActionPanel.test.tsx`, `lifecycleApi.test.ts`
   - Criterio 23 → todo lo anterior, `ModularityTests`, `OpenApiContractTest` y `./mvnw -B verify`
-- [ ] `docs/api/openapi.json` regenerado (solo cambia la descripción del 403 de `:start`)
-- [ ] `workspace.dsl` y ADR: no cambian (sin módulos, dependencias ni tecnologías nuevas; P3 → P1 ya permitido)
-- [ ] `deuda-tecnica.md` (D-L5 cerrada, D-L4 abierta hasta la #301) y `CHANGELOG.md` actualizados
+- [x] `docs/api/openapi.json` regenerado (solo cambia la descripción del 403 de `:start`)
+- [x] `workspace.dsl` y ADR: no cambian (sin módulos, dependencias ni tecnologías nuevas; P3 → P1 ya permitido)
+- [x] `deuda-tecnica.md` (D-L5 cerrada, D-L4 abierta hasta la #301 y D-L21 nueva por `scripts/volume-data`) y `CHANGELOG.md` actualizados
 
 ## ¿Qué haría fallar esto?
 
