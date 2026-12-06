@@ -136,15 +136,16 @@ Ninguna tabla ni columna nueva. Los avisos usan la tabla `notifications` y su í
 
 - **P-2. Botón "Empezar" en la pantalla (José, spec `frontend/002`).** Se oculta "Empezar" a un técnico cuando el departamento de la asignación activa no está entre sus departamentos (los de `GET /api/v1/users/me`, spec `identity/011`). El servidor sigue protegiendo con 403. Va en esta misma spec y PR, porque la pantalla de acciones del personal es de `lifecycle` (spec `frontend/002`).
 - **P-3. Aviso al departamento anterior en una reasignación (José).** Al reasignar solo se avisa al departamento nuevo. Al anterior no, para no generar avisos sin acción.
+- **P-1. Cola del técnico (Javi, `search`, revisión de la #286).** La cola del técnico en la bandeja (`StaffIncidentInboxService`) la limita Javi en `search`, con una spec aparte, cuando se fusione esta. Esta spec no la implementa.
+- **P-4. D-L4: asignar a un técnico concreto y equipos (el equipo).** El RF11 se completa con la #301: asignar a un técnico concreto o a un equipo del departamento. Esta spec cubre el departamento y el técnico que acepta.
 
 ## Preguntas abiertas
 
-- **P-1. Cola del técnico (dueño: Javi, `search`, spec `search/007`).** Hoy no la calcula `lifecycle`: es la bandeja de `search` (`StaffIncidentInboxService`), que al técnico le enseña por defecto todas las incidencias en `ASSIGNED`, de cualquier departamento. V1-04 pide la cola por departamento. ¿La acota `search` a los departamentos del técnico, con `UserDirectory.departmentIdsOf` y `AssignmentService.incidentIdsAssignedTo` (ya permitido por ADR-0014), en una spec de `search`? Esta spec no lo decide ni lo implementa.
-- **P-4. D-L4: asignar a un técnico concreto y equipos (dueño: el equipo).** El RF11 del enunciado permite asignar a "departamento, equipo o técnico". Con esta spec se cubren el departamento y el técnico que acepta, pero no que el operador asigne directamente a un técnico ni los equipos. Se decide con el equipo; mientras, D-L4 sigue abierta.
+Ninguna.
 
 ## Deuda técnica
 
 Se actualiza `docs/specs/lifecycle/deuda-tecnica.md` en esta misma PR, en la fase de build:
 
 - **D-L5: cerrada** con esta spec. El técnico solo empieza incidencias de sus departamentos y se avisa al departamento al asignar. La cola por departamento queda en P-1 (`search`).
-- **D-L4: sigue abierta** y se actualiza: el RF11 permite asignar a "departamento, equipo o técnico"; con esta spec se cubren el departamento y el técnico al aceptar, pero no asignar directamente a un técnico ni los equipos. Se decide con el equipo (P-4).
+- **D-L4: sigue abierta** hasta la #301, que la cierra, y se actualiza: el RF11 permite asignar a "departamento, equipo o técnico"; con esta spec se cubren el departamento y el técnico al aceptar, pero no asignar directamente a un técnico ni los equipos, que llegan con la #301 (P-4).
