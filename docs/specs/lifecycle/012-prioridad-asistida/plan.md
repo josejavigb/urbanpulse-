@@ -132,7 +132,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 - Ficheros: ninguno (la instantánea ya se regeneró en los pasos 4 y 5, decisión 8).
 - Test que lo demuestra: `OpenApiContractTest` (en verde desde el paso 5) y la compilación del frontend con los tipos generados de la instantánea.
 - Verificar: `./mvnw -Dtest=OpenApiContractTest test` y `cd frontend && npm run generate:api && npm run build`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Frontend: cliente (primero el test)
 - Ficheros:
