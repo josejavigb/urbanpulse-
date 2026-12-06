@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF11, RF14]        # pendiente de la v1 V1-04, parte de lifecycle (deuda D-L4 y D-L5)
 autor: Jose Javier
