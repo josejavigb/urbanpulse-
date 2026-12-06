@@ -359,6 +359,37 @@ class StatusChangeRepositoryIntegrationTest {
         assertThat(onlyOne).extracting(ResolutionDatesRow::incidentId).containsExactly(manyChanges);
     }
 
+    @Test
+    @Transactional
+    void findResolutionDatesAfter_pageInTheMiddle_returnsTheDepartmentOfEachIncidentOfThePage() {
+        // given (criterios 3 y 11, plan decisión 5): asignaciones activas antes y después del cursor, y una sin asignar
+        // en medio; la página empieza en la segunda
+        long before = NEXT_INCIDENT.incrementAndGet();
+        long first = NEXT_INCIDENT.incrementAndGet();
+        long unassigned = NEXT_INCIDENT.incrementAndGet();
+        long reassigned = NEXT_INCIDENT.incrementAndGet();
+        save(before, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        assign(before, 3L, "2026-10-01T09:00:00Z");
+        save(first, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        save(first, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-03T09:00:00Z");
+        assign(first, 4L, "2026-10-01T09:00:00Z");
+        save(unassigned, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, "2026-10-01T09:00:00Z");
+        save(reassigned, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        assign(reassigned, 4L, "2026-10-01T09:00:00Z").end(Instant.parse("2026-10-02T09:00:00Z"));
+        save(reassigned, IncidentStatus.ASSIGNED, IncidentStatus.ASSIGNED, "2026-10-02T09:00:00Z");
+        assignmentRepository.flush();
+        assign(reassigned, 5L, "2026-10-02T09:00:00Z");
+
+        // when
+        List<ResolutionDatesRow> rows = repository.findResolutionDatesAfter(before, Limit.of(10));
+
+        // then: la de antes del cursor no sale, y cada una lleva su departamento activo, no el de otra
+        assertThat(rows).containsExactly(
+                new ResolutionDatesRow(first, Instant.parse("2026-10-03T09:00:00Z"), null, 4L),
+                new ResolutionDatesRow(unassigned, null, null, null),
+                new ResolutionDatesRow(reassigned, null, null, 5L));
+    }
+
     private Assignment assign(long incidentId, long departmentId, String startedAt) {
         return assignmentRepository.save(Assignment.start(incidentId, departmentId, 8L, Instant.parse(startedAt)));
     }
