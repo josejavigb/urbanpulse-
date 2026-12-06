@@ -120,7 +120,7 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
   - `node --test 'scripts/volume-data/**/*.test.mjs'`
   - Subagente `spec-verifier` con la ruta de la spec, y después `/code-review` sobre el diff.
 - PR (el equipo decide cuándo): título `feat(incidents): add query indexes` o el tipo que corresponda, `Refs #195`, aviso de que k6 queda para #237 y petición de revisión a @Javier-Hernando si cambian C1 o C2.
-- [ ] Hecho
+- [x] Hecho
 
 ## Cambios en otros bloques
 
@@ -142,12 +142,12 @@ La spec está aprobada (2026-12-04). Este plan no cambia su alcance. Los comando
 
 ## Verificación final
 
-- [ ] `.\mvnw.cmd -B verify` en verde (pegar aquí el resumen de la salida)
-- [ ] `node --test 'scripts/volume-data/**/*.test.mjs'` en verde
-- [ ] Cada criterio de aceptación tiene su evidencia (tabla anterior)
-- [ ] `docs/api/openapi.json` sin cambios (`OpenApiContractTest` en verde)
-- [ ] `CHANGELOG.md`, `deuda-tecnica.md` (`D-25`) y spec (`estado: implementada`) actualizados
-- [ ] `spec-verifier` y `/code-review` sin hallazgos abiertos
+- [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1658, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (con develop integrado)
+- [x] `node --test 'scripts/volume-data/**/*.test.mjs'` en verde: 94 tests, 94 pass
+- [x] Cada criterio de aceptación tiene su evidencia (tabla anterior; mediciones en `resultados/`)
+- [x] `docs/api/openapi.json` sin cambios (`OpenApiContractTest` en verde)
+- [x] `CHANGELOG.md`, `deuda-tecnica.md` (`D-25`, `D-26` y `D-27`) y spec (`estado: implementada`) actualizados
+- [x] `spec-verifier` y `/code-review`: hallazgos corregidos (versión de la migración, entrega a José, evidencia de candidatos, deuda de planes genéricos, test de índices, getter)
 
 ## ¿Qué haría fallar esto?
 
