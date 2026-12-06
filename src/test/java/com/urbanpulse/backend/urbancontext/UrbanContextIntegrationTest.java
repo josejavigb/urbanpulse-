@@ -43,7 +43,7 @@ class UrbanContextIntegrationTest {
 
     @Test
     void enrich_duplicateEvent_keepsOriginalSnapshotAndObservations() {
-        var event = new IncidentCreated(900001L, 36.72, -4.42, Instant.now());
+        var event = new IncidentCreated(900001L, 36.72, -4.42, Instant.now(), UUID.randomUUID());
         context.enrich(event);
         var original = context.findByIncidentId(event.incidentId());
         context.enrich(event);
@@ -84,7 +84,7 @@ class UrbanContextIntegrationTest {
     @Test
     void selectAsset_candidateOnly_keepsSnapshotAfterCatalogChanges() {
         assets.saveAndFlush(new UrbanAsset("BUS_STOPS", "selection-fixture", "Parada sintética", 36.72, -4.42));
-        context.enrich(new IncidentCreated(900002L, 36.72, -4.42, Instant.now()));
+        context.enrich(new IncidentCreated(900002L, 36.72, -4.42, Instant.now(), UUID.randomUUID()));
         var selection = new UrbanContextResponse.AssetSelection("selection-fixture", UrbanSource.BUS_STOPS);
         assertThat(context.selectAsset(900002L, selection).selectedAsset()).isEqualTo(selection);
         assertThatThrownBy(() -> context.selectAsset(900002L,

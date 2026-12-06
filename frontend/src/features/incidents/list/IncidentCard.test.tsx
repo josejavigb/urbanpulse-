@@ -9,6 +9,7 @@ const TWO_HOURS_AND_A_MINUTE = 2 * 60 * 60_000 + 60_000
 function incident(overrides: Partial<IncidentSummary> = {}): IncidentSummary {
   return {
     id: 42,
+    uuid: '3f2b8c1e-5a4d-4e7b-9c1a-2d6e8f0a1b34',
     title: 'Farola apagada en Larios',
     status: 'ASSIGNED',
     categoryId: 9,
