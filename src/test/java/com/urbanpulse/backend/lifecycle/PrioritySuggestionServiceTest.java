@@ -9,6 +9,7 @@ import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.InvalidCategoryException;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.lifecycle.domain.PrioritySuggestion;

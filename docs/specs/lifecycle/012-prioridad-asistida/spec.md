@@ -149,11 +149,10 @@ public record PriorityChangeResponse(Long id, Long incidentId, Long actorId, Inc
                                      Instant createdAt) {}
 ```
 
-Errores nuevos, cada uno con su excepción que extiende `shared.DomainException`:
+Para la categoría no válida, 422 `INVALID_CATEGORY`, se reutiliza `incidents.InvalidCategoryException` ("La categoría {id} no existe o está dada de baja"), que está en el paquete raíz de `incidents` (sugerencia de Nacho en la #302). Errores nuevos, cada uno con su excepción que extiende `shared.DomainException`:
 
 | Código | HTTP | Mensaje |
 |---|---|---|
-| `INVALID_CATEGORY` | 422 | "La categoría no existe o está dada de baja" |
 | `PRIORITY_SUGGESTION_NOT_FOUND` | 404 | "La categoría no tiene prioridad sugerida" |
 | `PRIORITY_SUGGESTION_UNAVAILABLE` | 422 | "La incidencia no tiene una prioridad sugerida que aceptar" |
 | `PRIORITY_SUGGESTION_MISMATCH` | 422 | "La prioridad no coincide con la sugerida para su categoría" |

@@ -5,6 +5,7 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.InvalidCategoryException;
 import com.urbanpulse.backend.lifecycle.domain.PrioritySuggestion;
 import com.urbanpulse.backend.lifecycle.domain.PrioritySuggestionRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
@@ -62,7 +63,7 @@ public class PrioritySuggestionService {
         currentUserService.requireAnyRole(Role.ADMIN);
         Long actorId = currentUserService.currentUserId();
         if (!catalogService.categoryExists(categoryId)) {
-            throw new InvalidCategoryException();
+            throw new InvalidCategoryException(categoryId);
         }
         // Dos administradores a la vez: el segundo espera y ve lo que ha guardado el primero
         repository.lockForChange(categoryId);

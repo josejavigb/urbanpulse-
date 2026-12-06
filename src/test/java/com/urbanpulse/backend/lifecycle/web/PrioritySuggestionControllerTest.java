@@ -15,7 +15,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentPriority;
-import com.urbanpulse.backend.lifecycle.InvalidCategoryException;
+import com.urbanpulse.backend.incidents.InvalidCategoryException;
 import com.urbanpulse.backend.lifecycle.PrioritySuggestionNotFoundException;
 import com.urbanpulse.backend.lifecycle.PrioritySuggestionResponse;
 import com.urbanpulse.backend.lifecycle.PrioritySuggestionService;
@@ -115,7 +115,7 @@ class PrioritySuggestionControllerTest {
     @Test
     void set_onInactiveCategory_returns422InvalidCategory() throws Exception {
         // given (criterio 3)
-        when(suggestions.set(3L, IncidentPriority.HIGH)).thenThrow(new InvalidCategoryException());
+        when(suggestions.set(3L, IncidentPriority.HIGH)).thenThrow(new InvalidCategoryException(3L));
 
         // when / then
         mvc.perform(set("3", "{\"priority\":\"HIGH\"}"))

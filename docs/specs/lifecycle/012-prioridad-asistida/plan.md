@@ -19,7 +19,7 @@ No hay dependencias nuevas en `pom.xml` ni en `frontend/package.json`, ni índic
   - `PriorityController` (`/api/v1/incidents`) tiene `:set-priority` y `/{id}/priority-changes`, con sus `@ApiResponse`. `SetPriorityRequest(priority, reason)`.
   - `LifecycleOpenApiErrorsIntegrationTest` enumera cada operación de `lifecycle` con sus errores exactos: el 422 de `:set-priority` hoy es solo `VALIDATION_ERROR`.
   - `HistoryRoles.staff()` da `OPERATOR`, `TECHNICIAN` y `ADMIN`.
-- **`incidents`:** `IncidentPriorityChange(oldPriority, incident)`, y `IncidentResponse.categoryId` (nulo si no tiene). `IncidentService.findById` da 404 `INCIDENT_NOT_FOUND`. `incidents.InvalidCategoryException` es interna a su módulo para nosotros: `lifecycle` crea la suya con el mismo `code`.
+- **`incidents`:** `IncidentPriorityChange(oldPriority, incident)`, y `IncidentResponse.categoryId` (nulo si no tiene). `IncidentService.findById` da 404 `INCIDENT_NOT_FOUND`. `incidents.InvalidCategoryException(categoryId)` (422 `INVALID_CATEGORY`) está en el paquete raíz de `incidents`, su API pública, y `lifecycle` la reutiliza (P3 → P2 está permitido; sugerencia de Nacho en la #302).
 - **`identity`:** `CatalogService.categoryExists`, `requireAnyRole`, `currentUserId`. `GET /api/v1/categories?includeInactive=true` solo para `ADMIN`. Los controladores de `identity` crean con `ResponseEntity.created(location)`.
 - **Migraciones:** la última de `develop` es `V202612051200__lifecycle_add_notification_email_claimed_at.sql`.
 - **Frontend:**
@@ -79,11 +79,11 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 - Ficheros (raíz de `lifecycle`):
   - `PrioritySuggestionService.java`: `list()`, `set(categoryId, priority)`, `remove(categoryId)` y `forIncident(incidentId)`, con la auditoría `PRIORITY_SUGGESTION_SET` y `PRIORITY_SUGGESTION_REMOVED` (tipo `CATEGORY`).
   - `PrioritySuggestionResponse.java`, `IncidentPrioritySuggestionResponse.java` y `PrioritySuggestionSetResult.java`.
-  - `InvalidCategoryException.java` (422 `INVALID_CATEGORY`) y `PrioritySuggestionNotFoundException.java` (404 `PRIORITY_SUGGESTION_NOT_FOUND`), que extienden `shared.DomainException`.
+  - `PrioritySuggestionNotFoundException.java` (404 `PRIORITY_SUGGESTION_NOT_FOUND`), que extiende `shared.DomainException`. Para la categoría no válida se reutiliza `incidents.InvalidCategoryException` (422 `INVALID_CATEGORY`).
 - Test que lo demuestra: `lifecycle/PrioritySuggestionServiceTest`, con Mockito:
   - criterio 1: categoría activa sin sugerencia → guarda, `created = true` y publica "sin sugerencia → HIGH";
   - criterio 2: `MEDIUM → HIGH` con `created = false` y su auditoría; la misma prioridad → `created = false`, sin guardar ni publicar;
-  - criterio 3: `categoryExists` falso → `InvalidCategoryException`, sin guardar ni publicar;
+  - criterio 3: `categoryExists` falso → `incidents.InvalidCategoryException`, sin guardar ni publicar;
   - criterio 5: quita y publica "HIGH → sin sugerencia" sin consultar el catálogo; sin sugerencia → 404;
   - criterio 6: `list()` devuelve lo del repositorio en orden;
   - criterio 7: `InOrder` rol → resto; con 401 y 403 no lee, no guarda y no publica;
