@@ -22,8 +22,10 @@ import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -93,6 +95,9 @@ class AttachmentUploadIntegrationTest {
 
     @Autowired
     private AttachmentRepository attachmentRepository;
+
+    @Autowired
+    private AttachmentReconciliationTask task;
 
     @Autowired
     private PlatformTransactionManager transactionManager;
@@ -572,6 +577,192 @@ class AttachmentUploadIntegrationTest {
                 .isEqualTo("ATTACHMENT_TYPE_NOT_ALLOWED");
     }
 
+    // ---- Pruebas de fallo del proveedor (#200, spec incidents/016): cada escenario comprueba, por HTTP y con
+    // Idempotency-Key, las filas por estado, los objetos y las escrituras antes y despues de reintentar o conciliar.
+
+    @Test
+    void failure_connectionRefusedBeforeWriting_returns503FailedAndRetryStoresOnceUnderReservedKey() throws Exception {
+        // given: el almacen rechaza la conexion antes de escribir nada
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("conexion rechazada");
+        int objectsBefore = objectStorage.objectCount();
+        int storesBefore = objectStorage.calls(Operation.STORE);
+        objectStorage.failOn(Operation.STORE);
+
+        // when
+        MvcResult refused = post(user, incidentId, key, bytes);
+
+        // then: 503, la fila queda FAILED con su clave fisica reservada, un solo intento y ningun objeto
+        assertThat(refused.getResponse().getStatus()).isEqualTo(503);
+        assertThat(JsonPath.<String>read(refused.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("ATTACHMENT_STORAGE_UNAVAILABLE");
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("FAILED", 1));
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore + 1);
+        String reservedKey = storageKeyOf(user, incidentId, key);
+        assertThat(objectStorage.inspect(reservedKey)).isEmpty();
+
+        // when: se recupera el proveedor y se reintenta con la misma clave
+        objectStorage.recover();
+        MvcResult retry = post(user, incidentId, key, bytes);
+
+        // then: 201, un unico objeto bajo la clave fisica de la reserva y la fila AVAILABLE
+        assertThat(retry.getResponse().getStatus()).isEqualTo(201);
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("AVAILABLE", 1));
+        assertThat(storageKeyOf(user, incidentId, key)).isEqualTo(reservedKey);
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore + 1);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore + 2);
+        assertThat(objectStorage.inspect(reservedKey)).contains(new StoredContent(bytes.length, sha256Of(bytes)));
+        assertThat(JsonPath.<Number>read(retry.getResponse().getContentAsString(), "$.id").longValue())
+                .isEqualTo(attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(user, incidentId, key)
+                        .orElseThrow().getId());
+
+        // and when: pasa la conciliacion
+        task.reconcile();
+
+        // then: no queda ningun residuo que limpiar
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("AVAILABLE", 1));
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore + 1);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore + 2);
+    }
+
+    @Test
+    void failure_timeoutAfterWriting_returns202AndReconciliationPublishes() throws Exception {
+        // given: una incidencia con una primera foto AVAILABLE
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        assertThat(post(user, incidentId, UUID.randomUUID(), jpeg("primera")).getResponse().getStatus())
+                .isEqualTo(201);
+        int objectsBefore = objectStorage.objectCount();
+        int storesBefore = objectStorage.calls(Operation.STORE);
+        // la segunda subida: el doble guarda los bytes y agota el tiempo
+        objectStorage.timeOutOnStore(StoreTimeout.AFTER_WRITING);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("segunda");
+
+        // when
+        MvcResult uncertain = post(user, incidentId, key, bytes);
+
+        // then: 202 PENDING, el objeto ya esta guardado pero la fila no se publica y el listado solo ve la primera
+        assertThat(uncertain.getResponse().getStatus()).isEqualTo(202);
+        assertThat(JsonPath.<String>read(uncertain.getResponse().getContentAsString(), "$.status"))
+                .isEqualTo("PENDING");
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("AVAILABLE", 1, "PENDING", 1));
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore + 1);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore + 1);
+        assertThat(idsListedFor(user, incidentId)).hasSize(1);
+        assertThat(JsonPath.<String>read(getUpload(user, incidentId, key).getResponse().getContentAsString(),
+                "$.status")).isEqualTo("PENDING");
+
+        // when: se recupera el proveedor, el intento vence y pasa la conciliacion
+        objectStorage.recover();
+        makeAttemptStale(incidentId, key);
+        task.reconcile();
+
+        // then: la consulta da AVAILABLE con el adjunto sin reenviar el fichero ni escribir otra vez
+        MvcResult operation = getUpload(user, incidentId, key);
+        assertThat(operation.getResponse().getStatus()).isEqualTo(200);
+        String body = operation.getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(body, "$.status")).isEqualTo("AVAILABLE");
+        assertThat(JsonPath.<Number>read(body, "$.attachment.id").longValue())
+                .isEqualTo(attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(user, incidentId, key)
+                        .orElseThrow().getId());
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("AVAILABLE", 2));
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore + 1);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore + 1);
+        assertThat(idsListedFor(user, incidentId)).hasSize(2);
+        assertThat(objectStorage.inspect(storageKeyOf(user, incidentId, key)))
+                .contains(new StoredContent(bytes.length, sha256Of(bytes)));
+    }
+
+    @Test
+    void failure_timeoutBeforeWriting_returns202AndRetryAfterLeaseStoresOnce() throws Exception {
+        // given: el doble agota el tiempo antes de guardar los bytes
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("tiempo agotado antes");
+        int objectsBefore = objectStorage.objectCount();
+        int storesBefore = objectStorage.calls(Operation.STORE);
+        objectStorage.timeOutOnStore(StoreTimeout.BEFORE_WRITING);
+
+        // when
+        MvcResult uncertain = post(user, incidentId, key, bytes);
+
+        // then: 202 PENDING sin ningun objeto, un solo intento de escritura
+        assertThat(uncertain.getResponse().getStatus()).isEqualTo(202);
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("PENDING", 1));
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore + 1);
+        String reservedKey = storageKeyOf(user, incidentId, key);
+        assertThat(objectStorage.inspect(reservedKey)).isEmpty();
+
+        // when: se recupera el proveedor, vence el plazo del intento (no el de la conciliacion) y se reintenta
+        objectStorage.recover();
+        endAttemptLease(incidentId, key);
+        task.reconcile();
+        assertThat(statusOf(user, incidentId, key)).isEqualTo(AttachmentStatus.PENDING);
+        MvcResult retry = post(user, incidentId, key, bytes);
+
+        // then: 201, un unico objeto bajo la misma clave fisica y la fila AVAILABLE
+        assertThat(retry.getResponse().getStatus()).isEqualTo(201);
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("AVAILABLE", 1));
+        assertThat(storageKeyOf(user, incidentId, key)).isEqualTo(reservedKey);
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore + 1);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore + 2);
+        assertThat(objectStorage.inspect(reservedKey)).contains(new StoredContent(bytes.length, sha256Of(bytes)));
+
+        // and when: pasa la conciliacion
+        task.reconcile();
+
+        // then: sin residuos
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("AVAILABLE", 1));
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore + 1);
+    }
+
+    @Test
+    void failure_afterRecover_retrySameKeyReturnsSameAttachment() throws Exception {
+        // given: una subida incierta tras guardar los bytes, y el proveedor ya recuperado
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("tras recuperar");
+        objectStorage.timeOutOnStore(StoreTimeout.AFTER_WRITING);
+        assertThat(post(user, incidentId, key, bytes).getResponse().getStatus()).isEqualTo(202);
+        objectStorage.recover();
+        endAttemptLease(incidentId, key);
+        int objectsBefore = objectStorage.objectCount();
+        int storesBefore = objectStorage.calls(Operation.STORE);
+
+        // when: el cliente reintenta con la misma clave y los mismos bytes
+        MvcResult retry = post(user, incidentId, key, bytes);
+
+        // then: 201 con el adjunto de la reserva, sin escribir otra vez, sin filas ni objetos nuevos
+        assertThat(retry.getResponse().getStatus()).isEqualTo(201);
+        String body = retry.getResponse().getContentAsString();
+        assertThat(JsonPath.<Number>read(body, "$.id").longValue())
+                .isEqualTo(attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(user, incidentId, key)
+                        .orElseThrow().getId());
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("AVAILABLE", 1));
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+
+        // and when: lo repite otra vez, y consulta la operacion
+        MvcResult repeated = post(user, incidentId, key, bytes);
+        MvcResult operation = getUpload(user, incidentId, key);
+
+        // then: siempre el mismo adjunto
+        assertThat(repeated.getResponse().getStatus()).isEqualTo(201);
+        assertThat(repeated.getResponse().getContentAsString()).isEqualTo(body);
+        assertThat(JsonPath.<String>read(operation.getResponse().getContentAsString(), "$.status"))
+                .isEqualTo("AVAILABLE");
+        assertThat(rowsByStatus(incidentId)).isEqualTo(Map.of("AVAILABLE", 1));
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+    }
+
     private AttachmentUploadResponse uploadWithKey(long incidentId, UUID key, byte[] bytes) {
         return attachmentService.upload(incidentId, "image/jpeg", new ByteArrayInputStream(bytes), key);
     }
@@ -583,6 +774,40 @@ class AttachmentUploadIntegrationTest {
 
     private int rowsOf(long incidentId) {
         return jdbc.queryForObject("select count(*) from attachments where incident_id = ?", Integer.class, incidentId);
+    }
+
+    // Filas de la incidencia por estado, para comprobar los residuos de cada escenario
+    private Map<String, Integer> rowsByStatus(long incidentId) {
+        Map<String, Integer> counts = new HashMap<>();
+        jdbc.queryForList("select status, count(*) as total from attachments where incident_id = ? group by status",
+                incidentId).forEach(row -> counts.put((String) row.get("status"), ((Number) row.get("total")).intValue()));
+        return counts;
+    }
+
+    private String storageKeyOf(long uploaderId, long incidentId, UUID key) {
+        return attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(uploaderId, incidentId, key)
+                .orElseThrow().getStorageKey();
+    }
+
+    private List<Long> idsListedFor(long userId, long incidentId) throws Exception {
+        List<Number> ids = JsonPath.read(list(userId, incidentId).getResponse().getContentAsString(), "$.items[*].id");
+        return ids.stream().map(Number::longValue).toList();
+    }
+
+    // Vence el plazo del intento en curso (2 min), sin llegar al de la conciliacion (15 min)
+    private void endAttemptLease(long incidentId, UUID key) {
+        moveAttemptBack(incidentId, key, "3 minutes");
+    }
+
+    // El intento queda mas antiguo que reconcile-after (15 min): la conciliacion lo revisa
+    private void makeAttemptStale(long incidentId, UUID key) {
+        moveAttemptBack(incidentId, key, "20 minutes");
+    }
+
+    // El test no tiene reloj simulado: el paso del tiempo se simula con el instante guardado en la fila.
+    private void moveAttemptBack(long incidentId, UUID key, String interval) {
+        jdbc.update("update attachments set attempted_at = attempted_at - cast(? as interval) "
+                + "where incident_id = ? and idempotency_key = ?", interval, incidentId, key);
     }
 
     private static void awaitQuietly(CountDownLatch latch) {

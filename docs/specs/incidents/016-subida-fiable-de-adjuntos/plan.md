@@ -288,7 +288,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
     - un ejemplo de log sin datos sensibles;
     - lo que queda fuera (D-24).
 - **Verificar:** `.\mvnw.cmd -B '-Dtest=AttachmentUploadIntegrationTest,AttachmentReconciliationIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. Contrato OpenAPI, deuda y CHANGELOG
 
