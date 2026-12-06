@@ -6,10 +6,21 @@ import java.util.Set;
 
 /**
  * Quita de las fotos los metadatos de localizacion y de texto (spec incidents/016, criterio 7) sin recodificar la
- * imagen: recorre los segmentos JPEG y los chunks PNG y copia tal cual todo lo demas. Es logica pura, sin Spring.
+ * imagen: recorre los segmentos JPEG y los chunks PNG y copia tal cual lo que hace falta para verla. Es logica pura,
+ * sin Spring.
  *
- * <p>Si la estructura no se puede analizar (fichero cortado, longitudes imposibles, sin firma) devuelve los bytes de
- * entrada sin cambios: el fichero se guarda tal cual. Los videos no se sanean (deuda tecnica de la spec).
+ * <p>JPEG, con una lista blanca en la cabecera (antes del primer SOS): se conservan los segmentos que no son APPn ni
+ * COM (tablas, marcos, DRI...) y, de los APPn, solo APP0 (JFIF/JFXX), el perfil ICC (APP2 "ICC_PROFILE") y Adobe
+ * (APP14, necesario para decodificar CMYK/YCCK). Se quitan el resto de APPn (Exif, XMP, MPF, IPTC/Photoshop...) y los
+ * comentarios COM. Si la orientacion del Exif no es la normal, se conserva solo esa etiqueta en un APP1 minimo
+ * (decision C4). Los datos de escaneo se copian hasta el primer EOI que no sea un byte escapado (FF 00) ni un
+ * reinicio (RST0-RST7), y todo lo que venga despues (imagenes secundarias MPF con su propio Exif, datos anadidos) se
+ * descarta.
+ *
+ * <p>PNG: se quitan los chunks eXIf, tEXt, iTXt y zTXt, y se descarta todo lo que venga tras IEND.
+ *
+ * <p>Si la estructura no se puede analizar (fichero cortado, longitudes imposibles, sin firma, sin EOI/IEND) devuelve
+ * los bytes de entrada sin cambios: el fichero se guarda tal cual. Los videos no se sanean (deuda tecnica de la spec).
  */
 public final class PhotoMetadataStripper {
 
@@ -17,15 +28,19 @@ public final class PhotoMetadataStripper {
     private static final int SOI = 0xD8;
     private static final int EOI = 0xD9;
     private static final int SOS = 0xDA;
+    private static final int APP0 = 0xE0;
     private static final int APP1 = 0xE1;
+    private static final int APP2 = 0xE2;
+    private static final int APP14 = 0xEE;
+    private static final int APP15 = 0xEF;
+    private static final int COM = 0xFE;
     private static final int TEM = 0x01;
     private static final int RST0 = 0xD0;
     private static final int RST7 = 0xD7;
 
     private static final byte[] EXIF_HEADER = "Exif\0\0".getBytes(StandardCharsets.ISO_8859_1);
-    private static final byte[] XMP_HEADER = "http://ns.adobe.com/xap/1.0/\0".getBytes(StandardCharsets.ISO_8859_1);
-    private static final byte[] XMP_EXTENSION_HEADER =
-            "http://ns.adobe.com/xmp/extension/\0".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] ICC_HEADER = "ICC_PROFILE\0".getBytes(StandardCharsets.ISO_8859_1);
+    private static final byte[] ADOBE_HEADER = "Adobe".getBytes(StandardCharsets.ISO_8859_1);
 
     private static final int TAG_ORIENTATION = 0x0112;
     private static final int TYPE_SHORT = 3;
@@ -77,7 +92,9 @@ public final class PhotoMetadataStripper {
                 continue;
             }
             if (marker == EOI) {
-                out.write(in, pos, in.length - pos);
+                // Fin de la imagen principal: lo que venga despues (imagenes MPF, datos anadidos) se descarta
+                out.write(in, pos, 2);
+                removed |= pos + 2 < in.length;
                 return removed ? out.toByteArray() : in;
             }
             if (marker == TEM || marker >= RST0 && marker <= RST7) {
@@ -93,31 +110,61 @@ public final class PhotoMetadataStripper {
             if (length < 2 || end > in.length) {
                 return in;
             }
-            if (marker == APP1 && isMetadataApp1(in, pos + 4, end)) {
+            if (isKeptSegment(in, marker, pos + 4, end)) {
+                out.write(in, pos, end - pos);
+            } else {
                 removed = true;
-                int orientation = orientationOf(in, pos + 4, end);
+                int orientation = marker == APP1 ? orientationOf(in, pos + 4, end) : NORMAL_ORIENTATION;
                 if (orientation != NORMAL_ORIENTATION && !orientationKept) {
                     writeOrientationOnly(out, in, pos + 4, orientation);
                     orientationKept = true;
                 }
-            } else {
-                out.write(in, pos, end - pos);
             }
             pos = end;
             if (marker == SOS) {
-                // Tras SOS vienen los datos de la imagen: se copian sin analizar
-                out.write(in, pos, in.length - pos);
-                return removed ? out.toByteArray() : in;
+                // Los datos de escaneo se copian tal cual hasta el siguiente marcador (otro segmento o el EOI)
+                int scanEnd = scanEnd(in, pos);
+                if (scanEnd < 0) {
+                    return in;
+                }
+                out.write(in, pos, scanEnd - pos);
+                pos = scanEnd;
             }
         }
-        // Sin SOS ni EOI: el fichero esta cortado
+        // Sin EOI: el fichero esta cortado
         return in;
     }
 
-    private static boolean isMetadataApp1(byte[] in, int payloadStart, int end) {
-        return startsWith(in, payloadStart, end, EXIF_HEADER)
-                || startsWith(in, payloadStart, end, XMP_HEADER)
-                || startsWith(in, payloadStart, end, XMP_EXTENSION_HEADER);
+    // Lista blanca de la cabecera: los segmentos que no son APPn ni COM se conservan; de los APPn solo JFIF/JFXX, el
+    // perfil ICC y Adobe (hace falta para decodificar CMYK/YCCK). El resto (Exif, XMP, MPF, IPTC...) se quita.
+    private static boolean isKeptSegment(byte[] in, int marker, int payloadStart, int end) {
+        return switch (marker) {
+            case APP0 -> true;
+            case APP2 -> startsWith(in, payloadStart, end, ICC_HEADER);
+            case APP14 -> startsWith(in, payloadStart, end, ADOBE_HEADER);
+            default -> !(marker >= APP0 && marker <= APP15 || marker == COM);
+        };
+    }
+
+    // Donde acaban los datos de escaneo que empiezan en from: el primer marcador que no es un byte escapado (FF 00),
+    // ni un reinicio (RST0-RST7), ni un relleno (FF FF). -1 si el fichero se corta antes.
+    private static int scanEnd(byte[] in, int from) {
+        int pos = from;
+        while (pos + 1 < in.length) {
+            if (u8(in, pos) != MARKER_PREFIX) {
+                pos++;
+                continue;
+            }
+            int next = u8(in, pos + 1);
+            if (next == 0x00 || next >= RST0 && next <= RST7) {
+                pos += 2;
+            } else if (next == MARKER_PREFIX) {
+                pos++;
+            } else {
+                return pos;
+            }
+        }
+        return -1;
     }
 
     // Orientation del Exif del segmento, o la normal (1) si no es un Exif o no se puede leer la etiqueta
@@ -204,7 +251,8 @@ public final class PhotoMetadataStripper {
             }
             pos = (int) end;
             if (type.equals("IEND")) {
-                out.write(in, pos, in.length - pos);
+                // Fin de la imagen: lo que venga despues del IEND se descarta
+                removed |= pos < in.length;
                 return removed ? out.toByteArray() : in;
             }
         }

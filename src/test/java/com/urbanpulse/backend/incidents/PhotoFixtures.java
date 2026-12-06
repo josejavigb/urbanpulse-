@@ -1,5 +1,7 @@
 package com.urbanpulse.backend.incidents;
 
+import java.awt.color.ColorSpace;
+import java.awt.color.ICC_Profile;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
@@ -25,6 +27,13 @@ public final class PhotoFixtures {
     public static final String EXIF_MARKER = "Exif";
     public static final String XMP_MARKER = "xmpmeta";
     public static final String PNG_TEXT_MARKER = "Comment";
+    /** Textos que solo aparecen en los segmentos APP13 (IPTC) y COM, en lo que va tras el EOI y tras el IEND. */
+    public static final String IPTC_MARKER = "Photoshop 3.0";
+    public static final String COMMENT_MARKER = "ubicacion-en-comentario";
+    public static final String TRAILING_MARKER = "datos-ocultos-tras-el-final";
+    public static final String ICC_MARKER = "ICC_PROFILE";
+    public static final String ADOBE_MARKER = "Adobe";
+    public static final String MPF_MARKER = "MPF";
 
     private static final int SIZE = 8;
     private static final int PNG_SIGNATURE_LENGTH = 8;
@@ -56,22 +65,49 @@ public final class PhotoFixtures {
 
     /** Igual, con la etiqueta Orientation y el orden de bytes del TIFF indicados (orientation nulo: sin etiqueta). */
     public static byte[] jpegWithGpsAndXmp(Integer orientation, ByteOrder order) {
-        byte[] clean = jpeg();
-        int at = 2;
-        if (clean[2] == (byte) 0xFF && clean[3] == (byte) 0xE0) {
-            at += 2 + ((clean[4] & 0xFF) << 8 | clean[5] & 0xFF);
-        }
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        out.write(clean, 0, at);
         byte[] exif = concat("Exif\0\0".getBytes(StandardCharsets.ISO_8859_1), exifTiff(orientation, order, true));
-        writeApp1(out, exif);
         String xml = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
                 + "<rdf:Description xmlns:exif=\"http://ns.adobe.com/exif/1.0/\" exif:GPSLatitude=\"36,43.18N\" "
                 + "exif:GPSLongitude=\"4,26.52W\"/></rdf:RDF></x:xmpmeta>";
-        writeApp1(out, concat("http://ns.adobe.com/xap/1.0/\0".getBytes(StandardCharsets.ISO_8859_1),
-                xml.getBytes(StandardCharsets.UTF_8)));
-        out.write(clean, at, clean.length - at);
-        return out.toByteArray();
+        byte[] xmp = concat("http://ns.adobe.com/xap/1.0/\0".getBytes(StandardCharsets.ISO_8859_1),
+                xml.getBytes(StandardCharsets.UTF_8));
+        return insertAfterJfif(jpeg(), segment(0xE1, exif), segment(0xE1, xmp));
+    }
+
+    /**
+     * La JPEG limpia como la guarda un movil con varias imagenes: un APP2 MPF detras del JFIF y, tras el EOI de la
+     * principal, una segunda JPEG completa con su propio Exif con GPS.
+     */
+    public static byte[] jpegWithMpfSecondaryImage() {
+        byte[] clean = jpeg();
+        byte[] mpf = concat((MPF_MARKER + "\0").getBytes(StandardCharsets.ISO_8859_1), new byte[] {'M', 'M', 0, 42, 0, 0, 0, 8});
+        return concat(insertAfterJfif(clean, segment(0xE2, mpf)), jpegWithGpsAndXmp());
+    }
+
+    /** La JPEG limpia con un APP13 de Photoshop/IPTC y un comentario COM detras del JFIF. */
+    public static byte[] jpegWithApp13IptcAndComment() {
+        byte[] iptc = concat((IPTC_MARKER + "\0").getBytes(StandardCharsets.ISO_8859_1),
+                "8BIM\u0004\u0004\0\0\0\0\0\u0010Malaga 36.7196".getBytes(StandardCharsets.ISO_8859_1));
+        byte[] comment = (COMMENT_MARKER + " 36.7196 -4.4214").getBytes(StandardCharsets.ISO_8859_1);
+        return insertAfterJfif(jpeg(), segment(0xED, iptc), segment(0xFE, comment));
+    }
+
+    /** La JPEG limpia con un APP2 de perfil ICC (sRGB real) y un APP14 Adobe detras del JFIF. */
+    public static byte[] jpegWithIccProfileAndAdobe() {
+        byte[] profile = ICC_Profile.getInstance(ColorSpace.CS_sRGB).getData();
+        byte[] icc = concat((ICC_MARKER + "\0\1\1").getBytes(StandardCharsets.ISO_8859_1), profile);
+        byte[] adobe = concat(ADOBE_MARKER.getBytes(StandardCharsets.ISO_8859_1), new byte[] {0, 100, 0, 0, 0, 0, 1});
+        return insertAfterJfif(jpeg(), segment(0xE2, icc), segment(0xEE, adobe));
+    }
+
+    /** La JPEG limpia con un texto (con GPS) pegado tras su EOI. */
+    public static byte[] jpegWithTrailingData() {
+        return concat(jpeg(), trailingText());
+    }
+
+    /** La PNG limpia con un texto (con GPS) pegado tras su IEND. */
+    public static byte[] pngWithDataAfterIend() {
+        return concat(png(), trailingText());
     }
 
     /**
@@ -131,12 +167,33 @@ public final class PhotoFixtures {
 
     // ---- JPEG ----
 
-    private static void writeApp1(ByteArrayOutputStream out, byte[] payload) {
-        out.write(0xFF);
-        out.write(0xE1);
-        out.write((payload.length + 2) >> 8);
-        out.write((payload.length + 2) & 0xFF);
-        out.writeBytes(payload);
+    private static byte[] segment(int marker, byte[] payload) {
+        byte[] segment = new byte[payload.length + 4];
+        segment[0] = (byte) 0xFF;
+        segment[1] = (byte) marker;
+        segment[2] = (byte) ((payload.length + 2) >> 8);
+        segment[3] = (byte) ((payload.length + 2) & 0xFF);
+        System.arraycopy(payload, 0, segment, 4, payload.length);
+        return segment;
+    }
+
+    // Los segmentos, en orden, justo detras del JFIF de la JPEG limpia
+    private static byte[] insertAfterJfif(byte[] clean, byte[]... segments) {
+        int at = 2;
+        if (clean[2] == (byte) 0xFF && clean[3] == (byte) 0xE0) {
+            at += 2 + ((clean[4] & 0xFF) << 8 | clean[5] & 0xFF);
+        }
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        out.write(clean, 0, at);
+        for (byte[] segment : segments) {
+            out.writeBytes(segment);
+        }
+        out.write(clean, at, clean.length - at);
+        return out.toByteArray();
+    }
+
+    private static byte[] trailingText() {
+        return (TRAILING_MARKER + " GPS 36.7196 -4.4214 " + GPS_MARKER).getBytes(StandardCharsets.ISO_8859_1);
     }
 
     // ---- PNG ----

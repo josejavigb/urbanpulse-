@@ -10,6 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -115,6 +116,113 @@ class PhotoMetadataStripperTest {
                 .isEqualTo(PhotoFixtures.png());
     }
 
+    @Test
+    @Tag("regression")
+    void strip_jpegWithMpfSecondaryImageAfterEoi_dropsEverythingAfterPrimaryEoi() {
+        // given: foto de movil con varias imagenes; la secundaria (tras el EOI de la principal) lleva su Exif con GPS
+        byte[] original = PhotoFixtures.jpegWithMpfSecondaryImage();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.MPF_MARKER)).isTrue();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.EXIF_MARKER)).isTrue();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.GPS_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, original);
+
+        // then: queda solo la imagen principal, sin el APP2 MPF y con los mismos pixeles
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.MPF_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.EXIF_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.GPS_MARKER)).isFalse();
+        assertThat(stripped).isEqualTo(PhotoFixtures.jpeg());
+        assertThat(PhotoFixtures.pixelsOf(stripped)).isEqualTo(PhotoFixtures.pixelsOf(original));
+    }
+
+    @Test
+    @Tag("regression")
+    void strip_jpegWithApp13IptcAndComment_removesThem() {
+        // given
+        byte[] original = PhotoFixtures.jpegWithApp13IptcAndComment();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.IPTC_MARKER)).isTrue();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.COMMENT_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, original);
+
+        // then
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.IPTC_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.COMMENT_MARKER)).isFalse();
+        assertThat(stripped).isEqualTo(PhotoFixtures.jpeg());
+        assertThat(PhotoFixtures.pixelsOf(stripped)).isEqualTo(PhotoFixtures.pixelsOf(original));
+    }
+
+    @Test
+    @Tag("regression")
+    void strip_jpegWithIccProfileAndAdobe_keepsThem() {
+        // given: un perfil de color y el APP14 Adobe, que hacen falta para ver bien los colores
+        byte[] original = PhotoFixtures.jpegWithIccProfileAndAdobe();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.ICC_MARKER)).isTrue();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.ADOBE_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, original);
+
+        // then: no se toca nada y los pixeles coinciden
+        assertThat(stripped).isEqualTo(original);
+        assertThat(PhotoFixtures.pixelsOf(stripped)).isEqualTo(PhotoFixtures.pixelsOf(original));
+    }
+
+    @Test
+    @Tag("regression")
+    void strip_jpegWithTrailingDataAfterEoi_dropsIt() {
+        // given
+        byte[] original = PhotoFixtures.jpegWithTrailingData();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.TRAILING_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, original);
+
+        // then
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.TRAILING_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.GPS_MARKER)).isFalse();
+        assertThat(stripped).isEqualTo(PhotoFixtures.jpeg());
+    }
+
+    @Test
+    @Tag("regression")
+    void strip_jpegWithEscapedFfAndRestartMarkersInScan_stopsAtTheRealEoi() {
+        // given: datos de escaneo con FF 00 (byte escapado, aunque lo siga un D9) y un RST, y datos tras el EOI real
+        byte[] original = bytes(0xFF, 0xD8,
+                0xFF, 0xFE, 0x00, 0x04, 'h', 'i',
+                0xFF, 0xDA, 0x00, 0x04, 0x01, 0x02,
+                0x11, 0xFF, 0x00, 0xD9, 0xFF, 0xD0, 0x22, 0xFF, 0xFF,
+                0xFF, 0xD9,
+                0xFF, 0xD8, 'g', 'p', 's');
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, original);
+
+        // then: sin el COM, con los datos de escaneo completos hasta el primer EOI real y nada despues
+        assertThat(stripped).isEqualTo(bytes(0xFF, 0xD8,
+                0xFF, 0xDA, 0x00, 0x04, 0x01, 0x02,
+                0x11, 0xFF, 0x00, 0xD9, 0xFF, 0xD0, 0x22, 0xFF, 0xFF,
+                0xFF, 0xD9));
+    }
+
+    @Test
+    @Tag("regression")
+    void strip_pngWithDataAfterIend_dropsIt() {
+        // given
+        byte[] original = PhotoFixtures.pngWithDataAfterIend();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.TRAILING_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.PNG, original);
+
+        // then
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.TRAILING_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.GPS_MARKER)).isFalse();
+        assertThat(stripped).isEqualTo(PhotoFixtures.png());
+    }
+
     static Stream<Arguments> malformedImages() {
         byte[] jpeg = PhotoFixtures.jpegWithGpsAndXmp();
         byte[] png = PhotoFixtures.pngWithExifAndText();
@@ -200,6 +308,14 @@ class PhotoMetadataStripperTest {
         assertThat(PhotoFixtures.pixelsOf(firstPng)).isEqualTo(PhotoFixtures.pixelsOf(png));
         assertThat(jpeg).isEqualTo(PhotoFixtures.jpegWithGpsAndXmp(8, ByteOrder.BIG_ENDIAN));
         assertThat(png).isEqualTo(PhotoFixtures.pngWithExifAndText());
+    }
+
+    private static byte[] bytes(int... values) {
+        byte[] result = new byte[values.length];
+        for (int i = 0; i < values.length; i++) {
+            result[i] = (byte) values[i];
+        }
+        return result;
     }
 
     private static byte[] withText(byte[] header, String text) {
