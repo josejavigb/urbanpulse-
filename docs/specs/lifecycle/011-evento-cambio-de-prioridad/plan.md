@@ -32,7 +32,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 - Test que lo demuestra: ninguno (preparación).
 - `git fetch origin && git merge origin/develop` en `feature/priority-changed-event`. Spec en `estado: aprobada` (hecho con este plan).
 - Verificar: `./mvnw -B verify` como línea base: anotar el número de tests.
-- [ ] Hecho
+- [x] Hecho: 1635 tests, `BUILD SUCCESS`.
 
 ### 1. El evento y su publicación en `PriorityService` (primero el test)
 - Ficheros:
@@ -46,7 +46,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - criterio 3: `PriorityUnchangedException` (409) → `never().publishEvent(any(IncidentPriorityChanged.class))`;
   - criterio 4: 401, 403, 404 y 409 `INCIDENT_NOT_ACCEPTING_PRIORITY` → ningún `IncidentPriorityChanged` (se amplían los parametrizados que ya existen).
 - Verificar: `./mvnw -Dtest='PriorityServiceTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Publicación contra PostgreSQL (primero el test)
 - Ficheros: `lifecycle/PriorityIntegrationTest.java` (solo tests).

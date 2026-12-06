@@ -43,6 +43,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
@@ -108,6 +109,53 @@ class PriorityServiceTest {
     }
 
     @Test
+    void setPriority_withoutPreviousPriority_publishesPriorityChangedAfterTheAudit() {
+        // given (spec 011, criterio 1)
+        givenChange(null, IncidentPriority.HIGH);
+
+        // when
+        service.setPriority(42L, IncidentPriority.HIGH, REASON);
+
+        // then: guardar → auditoría → evento (decisión 1 del plan)
+        InOrder order = inOrder(repository, eventPublisher);
+        order.verify(repository).save(any(PriorityChange.class));
+        order.verify(eventPublisher).publishEvent(any(AuditableAction.class));
+        order.verify(eventPublisher).publishEvent(any(IncidentPriorityChanged.class));
+        PriorityChange saved = savedChange();
+        assertThat(publishedPriorityChanged()).isEqualTo(new IncidentPriorityChanged(42L, null,
+                IncidentPriority.HIGH, OPERATOR_ID, saved.getCreatedAt()));
+    }
+
+    @Test
+    void setPriority_fromMediumToUrgent_publishesBothPriorities() {
+        // given (spec 011, criterio 2)
+        givenChange(IncidentPriority.MEDIUM, IncidentPriority.URGENT);
+
+        // when
+        service.setPriority(42L, IncidentPriority.URGENT, REASON);
+
+        // then
+        IncidentPriorityChanged event = publishedPriorityChanged();
+        assertThat(event.oldPriority()).isEqualTo(IncidentPriority.MEDIUM);
+        assertThat(event.newPriority()).isEqualTo(IncidentPriority.URGENT);
+    }
+
+    @Test
+    void setPriority_publishesTheEventWithTheSameActorAndInstantAsTheAudit() {
+        // given (spec 011, criterio 6)
+        givenChange(IncidentPriority.LOW, IncidentPriority.HIGH);
+
+        // when
+        service.setPriority(42L, IncidentPriority.HIGH, REASON);
+
+        // then
+        AuditableAction audit = publishedAudit();
+        IncidentPriorityChanged event = publishedPriorityChanged();
+        assertThat(event.actorId()).isEqualTo(audit.actorId());
+        assertThat(event.occurredAt()).isEqualTo(audit.occurredAt());
+    }
+
+    @Test
     void setPriority_fromMediumToUrgent_recordsBothAndAuditsTheChange() {
         // given (criterio 2)
         givenChange(IncidentPriority.MEDIUM, IncidentPriority.URGENT);
@@ -147,6 +195,8 @@ class PriorityServiceTest {
         // when / then
         assertThat(catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON))).isSameAs(error);
         verifyNoInteractions(incidentService, repository, eventPublisher);
+        // spec 011, criterio 4: ni auditoría ni IncidentPriorityChanged
+        verify(eventPublisher, never()).publishEvent(any(IncidentPriorityChanged.class));
     }
 
     static Stream<Arguments> rejectedChanges() {
@@ -166,6 +216,8 @@ class PriorityServiceTest {
         assertThat(catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON))).isSameAs(error);
         verify(repository, never()).save(any());
         verifyNoInteractions(eventPublisher);
+        // spec 011, criterios 3 y 4: ni auditoría ni IncidentPriorityChanged
+        verify(eventPublisher, never()).publishEvent(any(IncidentPriorityChanged.class));
     }
 
     @ParameterizedTest
@@ -246,10 +298,20 @@ class PriorityServiceTest {
     }
 
     private AuditableAction publishedAudit() {
+        return publishedOnce(AuditableAction.class);
+    }
+
+    private IncidentPriorityChanged publishedPriorityChanged() {
+        return publishedOnce(IncidentPriorityChanged.class);
+    }
+
+    /** El único evento publicado de ese tipo; falla si hay cero o más de uno. */
+    private <T> T publishedOnce(Class<T> type) {
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher).publishEvent(captor.capture());
-        assertThat(captor.getValue()).isInstanceOf(AuditableAction.class);
-        return (AuditableAction) captor.getValue();
+        verify(eventPublisher, atLeastOnce()).publishEvent(captor.capture());
+        List<T> events = captor.getAllValues().stream().filter(type::isInstance).map(type::cast).toList();
+        assertThat(events).hasSize(1);
+        return events.get(0);
     }
 
     private static PriorityChange changeOf(Long id) {
