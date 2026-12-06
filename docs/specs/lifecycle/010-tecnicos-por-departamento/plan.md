@@ -55,7 +55,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
 - Test que lo demuestra: ninguno (línea base).
 - Comprobar que la spec `identity/011` (#280) sigue en `develop` y que `UserDirectory` no ha cambiado de firma.
 - Verificar: `./mvnw -B verify` y `cd frontend && npm ci && npm test`; anotar el número de tests.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Texto y clave del aviso nuevo
 
@@ -67,7 +67,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
   - `NotificationMessagesTest.assignedToDepartment_includesTheTitle`.
   - `EventKeysTest`: la clave de `IncidentAssigned` sale solo de sus tres campos; dos eventos iguales dan la misma clave; con otro departamento u otro `occurredAt`, otra; con ids de 19 cifras cabe en 120 caracteres.
 - Verificar: `./mvnw -Dtest='NotificationMessagesTest,EventKeysTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. `:start` solo en los departamentos del técnico (criterios 1–7)
 
