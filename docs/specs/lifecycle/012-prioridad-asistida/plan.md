@@ -192,9 +192,21 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 
 ## Verificación final
 
-- [x] `./mvnw -B verify` en verde: `Tests run: 1779, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (línea base del paso 0: 1635; la diferencia incluye lo que trajo `develop` con #291 y #292).
-- [x] `npm run lint`, `npm run build` y `npm test` en verde en `frontend/`: 59 ficheros, 614 tests (línea base: 52 y 537).
-- [ ] Subagente `spec-verifier` con la ruta de la spec, y después `/code-review` sobre el diff.
+- [x] `./mvnw -B verify` en verde: `Tests run: 1784, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS, después de los arreglos de la revisión (línea base del paso 0: 1635; la diferencia incluye lo que trajo `develop` con #291 y #292).
+- [x] `npm run lint`, `npm run build` y `npm test` en verde en `frontend/`: 59 ficheros, 618 tests (línea base: 52 y 537).
+- [x] Subagente `spec-verifier` con la ruta de la spec, y después `/code-review` sobre el diff.
+  - `spec-verifier`: listo, los 29 criterios con su test y solo hallazgos menores.
+  - `/code-review` encontró dos carreras y se han arreglado, cada una con su test:
+    - Dos administradores a la vez sobre la misma categoría daban 500. Ahora `set` y `remove` toman un bloqueo consultivo de PostgreSQL por categoría (`pg_advisory_xact_lock`), sin tablas ni índices nuevos, y el segundo espera y ve lo que ha guardado el primero.
+    - Al aceptar la sugerida, `requireSuggested` toma el mismo bloqueo, compartido, para que la sugerencia no cambie antes de confirmar.
+    - Lo prueba `PrioritySuggestionConcurrencyIntegrationTest`.
+  - En el frontend:
+    - Un 404 al quitar recarga la lista y lo explica.
+    - Si falla la recarga, no queda a la vista la lista anterior.
+    - Después de un 422 de sugerencia, el formulario deja de ofrecer la sugerencia antigua.
+  - Quedan sin cambiar, por estar fuera de la spec:
+    - El botón "Usar la sugerida" se muestra aunque la sugerida sea la prioridad actual. El backend responde 409 `PRIORITY_UNCHANGED`, como en el cambio manual.
+    - El botón sigue activo mientras se envía.
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 y 2 → `PrioritySuggestionServiceTest`, `PrioritySuggestionControllerTest`, `PrioritySuggestionIntegrationTest`
   - Criterio 3 → `PrioritySuggestionServiceTest`, `PrioritySuggestionControllerTest`
