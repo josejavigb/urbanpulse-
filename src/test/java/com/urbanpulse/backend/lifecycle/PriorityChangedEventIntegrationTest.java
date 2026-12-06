@@ -15,6 +15,10 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
 import java.util.List;
@@ -34,6 +38,7 @@ import static org.mockito.Mockito.when;
  */
 @SpringBootTest
 @Import({TestcontainersConfiguration.class, PriorityChangedEventIntegrationTest.RecordingListener.class})
+@RecordApplicationEvents
 class PriorityChangedEventIntegrationTest {
 
     private static final AtomicLong NEXT_USER = new AtomicLong(14_000);
@@ -52,6 +57,12 @@ class PriorityChangedEventIntegrationTest {
 
     @Autowired
     private RecordingListener listener;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
+
+    @Autowired
+    private ApplicationEvents events;
 
     @MockitoBean
     private CurrentUserService currentUserService;
@@ -77,6 +88,27 @@ class PriorityChangedEventIntegrationTest {
         // el registro de publicaciones (ADR-0004) da la entrega por completada
         await().atMost(MAX_WAIT).until(() -> completedPublicationsOf(incidentId) == 1);
         assertThat(publicationsOf(incidentId)).isEqualTo(1);
+    }
+
+    @Test
+    void setPriority_publishedButRolledBack_reachesNoListener() {
+        // given (criterio 5): el rollback se fuerza desde una transacción externa, después de publicar. Si fallara el
+        // propio guardado no se publicaría nada y el test no demostraría que el evento solo llega tras el commit.
+        long incidentId = validatedIncidentWith("MEDIUM");
+        asOperator();
+
+        // when
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
+            priorityService.setPriority(incidentId, IncidentPriority.URGENT, REASON);
+            status.setRollbackOnly();
+        });
+
+        // then: se publicó, pero la prioridad no cambia y ningún consumidor lo recibe
+        assertThat(events.stream(IncidentPriorityChanged.class).filter(event -> event.incidentId() == incidentId))
+                .hasSize(1);
+        assertThat(priorityOf(incidentId)).isEqualTo("MEDIUM");
+        await().during(QUIET).atMost(QUIET.plusSeconds(1)).until(() -> receivedFor(incidentId).isEmpty());
+        assertThat(publicationsOf(incidentId)).isZero();
     }
 
     @Test

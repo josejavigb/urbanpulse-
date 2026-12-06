@@ -43,10 +43,10 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -305,10 +305,13 @@ class PriorityServiceTest {
         return publishedOnce(IncidentPriorityChanged.class);
     }
 
-    /** El único evento publicado de ese tipo; falla si hay cero o más de uno. */
+    /**
+     * El único evento publicado de ese tipo. Un cambio confirmado publica exactamente dos eventos (auditoría y
+     * IncidentPriorityChanged): falla si hay otro más o si falta alguno.
+     */
     private <T> T publishedOnce(Class<T> type) {
         ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(eventPublisher, atLeastOnce()).publishEvent(captor.capture());
+        verify(eventPublisher, times(2)).publishEvent(captor.capture());
         List<T> events = captor.getAllValues().stream().filter(type::isInstance).map(type::cast).toList();
         assertThat(events).hasSize(1);
         return events.get(0);
