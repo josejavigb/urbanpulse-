@@ -9,7 +9,7 @@ import { incident, problem } from './testFixtures'
 startApiServer()
 const change = { id: 2, incidentId: 42, oldPriority: 'LOW', newPriority: 'HIGH', actorId: 3,
   reason: 'Mayor riesgo', createdAt: '2026-12-01T10:00:00Z' }
-const detail = { ...incident, status: 'RESOLVED' as const, priority: 'MEDIUM' as const,
+const detail = { ...incident, uuid: '3f2b8c1e-5a4d-4e7b-9c1a-2d6e8f0a1b34', status: 'RESOLVED' as const, priority: 'MEDIUM' as const,
   locationSource: 'MANUAL' as const, accuracyMeters: 0, normalizedAddress: 'Calle de prueba' }
 const mount = () => render(<IncidentPriorityHistory incident={detail} currentUserId={3} />)
 

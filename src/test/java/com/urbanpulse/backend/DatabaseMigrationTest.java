@@ -18,6 +18,7 @@ import javax.sql.DataSource;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -155,6 +156,37 @@ class DatabaseMigrationTest {
                     WHERE table_schema = 'legacy_rows' AND table_name = 'incidents' AND column_name = 'category_id'""");
             assertThat(categoryId).containsEntry("data_type", "bigint").containsEntry("is_nullable", "YES");
             assertThat(jdbc.queryForObject("SELECT category_id FROM legacy_rows.incidents", Long.class)).isNull();
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
+        }
+    }
+
+    @Test
+    void migrateToUuid_withExistingIncidents_fillsDistinctUuidsAndKeepsThemOnRemigrate() {
+        // given: una base de datos anterior a la spec incidents/015 (criterio 1), con dos incidencias ya guardadas.
+        // Va en un esquema aparte para no tocar el que usan el resto de tests.
+        String schema = "legacy_rows";
+        Flyway beforeUuid = flywayFor(schema).target("202611031200").load();
+        try {
+            beforeUuid.migrate();
+            for (int i = 0; i < 2; i++) {
+                jdbc.update("""
+                        INSERT INTO legacy_rows.incidents
+                            (reporter_id, title, latitude, longitude, location_source, status, created_at)
+                        VALUES (1, 'Incidencia antigua', 36.7196, -4.4214, 'MAP', 'REPORTED', now())""");
+            }
+
+            // when
+            flywayFor(schema).load().migrate();
+
+            // then: cada fila tiene su UUID, no nulo y distinto
+            List<UUID> uuids = jdbc.queryForList("SELECT uuid FROM legacy_rows.incidents ORDER BY id", UUID.class);
+            assertThat(uuids).hasSize(2).doesNotContainNull().doesNotHaveDuplicates();
+
+            // y una segunda migración (o un reinicio) no los cambia
+            flywayFor(schema).load().migrate();
+            assertThat(jdbc.queryForList("SELECT uuid FROM legacy_rows.incidents ORDER BY id", UUID.class))
+                    .containsExactlyElementsOf(uuids);
         } finally {
             jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
         }
