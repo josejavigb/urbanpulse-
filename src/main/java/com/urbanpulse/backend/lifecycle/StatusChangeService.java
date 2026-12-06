@@ -9,15 +9,18 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.IncidentStatusTransition;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
+import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 
 /**
  * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Cada acción exige su rol al
@@ -29,6 +32,9 @@ import java.time.Instant;
 public class StatusChangeService {
 
     private static final Role[] HISTORY_ROLES = {Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
+
+    /** Máximo de incidencias por página de resolutionDates (spec 013, decisión 6). */
+    private static final int MAX_RESOLUTION_DATES_PAGE_SIZE = 1000;
 
     private final IncidentService incidentService;
     private final CurrentUserService currentUserService;
@@ -184,6 +190,33 @@ public class StatusChangeService {
                 (after, limit) -> statusChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
                         after.id(), limit),
                 change -> new PageCursor(change.getCreatedAt(), change.getId()), this::toResponse);
+    }
+
+    /**
+     * Fechas de resolución y cierre y departamento activo de cada incidencia con algún cambio de estado, en orden
+     * ascendente de incidentId y paginadas por él (spec 013). Solo lo usa el relleno del panel de search (ADR-0019),
+     * que no tiene petición: no exige rol ni lee el usuario actual. Una transacción por página.
+     *
+     * @param pageSize  incidencias por página, de 1 a 1.000
+     * @param pageToken token de la página anterior, o null para la primera
+     * @throws IllegalArgumentException si pageSize está fuera de rango
+     * @throws PageCursor.InvalidPageTokenException si el token no se puede decodificar
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<IncidentResolutionDates> resolutionDates(int pageSize, String pageToken) {
+
+        if (pageSize < 1 || pageSize > MAX_RESOLUTION_DATES_PAGE_SIZE) {
+            throw new IllegalArgumentException("pageSize debe estar entre 1 y " + MAX_RESOLUTION_DATES_PAGE_SIZE
+                    + ": " + pageSize);
+        }
+        long afterIncidentId = pageToken == null ? 0L : IncidentIdPageToken.decode(pageToken);
+        List<ResolutionDatesRow> fetched = statusChangeRepository.findResolutionDatesAfter(afterIncidentId,
+                Limit.of(pageSize + 1));
+        boolean hasNext = fetched.size() > pageSize;
+        List<ResolutionDatesRow> rows = hasNext ? fetched.subList(0, pageSize) : fetched;
+        String nextPageToken = hasNext ? IncidentIdPageToken.encode(rows.get(pageSize - 1).incidentId()) : null;
+        return new CursorPage<>(rows.stream().map(row -> new IncidentResolutionDates(row.incidentId(),
+                row.firstResolvedAt(), row.closedAt(), row.departmentId())).toList(), nextPageToken);
     }
 
     /** Exige el rol de la acción y aplica la transición con el usuario actual como actor. */

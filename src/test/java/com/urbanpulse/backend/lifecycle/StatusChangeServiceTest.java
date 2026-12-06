@@ -13,6 +13,7 @@ import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
+import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -672,6 +674,109 @@ class StatusChangeServiceTest {
         verifyNoInteractions(eventPublisher, currentUserService);
     }
 
+    // Fechas del relleno del panel (spec 013)
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1001})
+    void resolutionDates_withPageSizeOutOfRange_throwsWithoutQuerying(int pageSize) {
+        // when (criterio 7)
+        Throwable thrown = catchThrowable(() -> service.resolutionDates(pageSize, null));
+
+        // then
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(repository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 1000})
+    void resolutionDates_withPageSizeAtTheLimits_queriesPageSizePlusOne(int pageSize) {
+        // given
+        when(repository.findResolutionDatesAfter(any(), any())).thenReturn(List.of());
+
+        // when
+        service.resolutionDates(pageSize, null);
+
+        // then
+        verify(repository).findResolutionDatesAfter(0L, Limit.of(pageSize + 1));
+    }
+
+    @Test
+    void resolutionDates_withUndecodableToken_throwsWithoutQuerying() {
+        // when (criterio 7)
+        Throwable thrown = catchThrowable(() -> service.resolutionDates(2, "no es un token"));
+
+        // then
+        assertThat(thrown).isInstanceOf(PageCursor.InvalidPageTokenException.class);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void resolutionDates_withoutCurrentUser_doesNotReadCurrentUserService() {
+        // given (criterio 8): tarea sin petición
+        when(repository.findResolutionDatesAfter(any(), any())).thenReturn(List.of(row(1L)));
+
+        // when
+        service.resolutionDates(2, null);
+
+        // then
+        verifyNoInteractions(currentUserService);
+    }
+
+    @Test
+    void resolutionDates_withMoreRowsThanPageSize_returnsPageSizeAndTokenOfTheLastReturned() {
+        // given (criterio 3): se leen pageSize + 1 filas
+        when(repository.findResolutionDatesAfter(0L, Limit.of(3))).thenReturn(List.of(row(4L), row(9L), row(12L)));
+
+        // when
+        CursorPage<IncidentResolutionDates> page = service.resolutionDates(2, null);
+
+        // then
+        assertThat(page.items()).extracting(IncidentResolutionDates::incidentId).containsExactly(4L, 9L);
+        assertThat(page.nextPageToken()).isEqualTo(IncidentIdPageToken.encode(9L));
+    }
+
+    @Test
+    void resolutionDates_withPageSizeRowsOrFewer_returnsNoNextToken() {
+        // given
+        when(repository.findResolutionDatesAfter(0L, Limit.of(3))).thenReturn(List.of(row(4L), row(9L)));
+
+        // when
+        CursorPage<IncidentResolutionDates> page = service.resolutionDates(2, null);
+
+        // then
+        assertThat(page.items()).hasSize(2);
+        assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    void resolutionDates_withToken_queriesAfterItsIncidentId() {
+        // given
+        when(repository.findResolutionDatesAfter(9L, Limit.of(3))).thenReturn(List.of(row(12L)));
+
+        // when
+        CursorPage<IncidentResolutionDates> page = service.resolutionDates(2, IncidentIdPageToken.encode(9L));
+
+        // then
+        assertThat(page.items()).extracting(IncidentResolutionDates::incidentId).containsExactly(12L);
+        assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    void resolutionDates_eachRow_becomesItsDtoWithTheSameValues() {
+        // given
+        Instant resolvedAt = Instant.parse("2026-10-05T10:00:00.123456Z");
+        Instant closedAt = Instant.parse("2026-10-06T10:00:00Z");
+        when(repository.findResolutionDatesAfter(0L, Limit.of(3))).thenReturn(List.of(
+                new ResolutionDatesRow(4L, resolvedAt, closedAt, 3L), new ResolutionDatesRow(9L, null, null, null)));
+
+        // when
+        CursorPage<IncidentResolutionDates> page = service.resolutionDates(2, null);
+
+        // then
+        assertThat(page.items()).containsExactly(new IncidentResolutionDates(4L, resolvedAt, closedAt, 3L),
+                new IncidentResolutionDates(9L, null, null, null));
+    }
+
     private void perform(LifecycleAction action) {
         switch (action) {
             case VALIDATE -> service.validate(42L, "motivo");
@@ -719,6 +824,10 @@ class StatusChangeServiceTest {
         List<T> ofType = captor.getAllValues().stream().filter(type::isInstance).map(type::cast).toList();
         assertThat(ofType).hasSize(1);
         return ofType.get(0);
+    }
+
+    private static ResolutionDatesRow row(Long incidentId) {
+        return new ResolutionDatesRow(incidentId, null, null, null);
     }
 
     private static StatusChange changeOf(Long id) {

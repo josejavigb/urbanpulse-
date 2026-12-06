@@ -72,7 +72,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - criterio 3 (parte unitaria): sin token pide `afterIncidentId = 0` y `Limit.of(pageSize + 1)`; con `pageSize + 1` filas devuelve `pageSize` y el token del último `incidentId` devuelto; con `pageSize` filas o menos, `nextPageToken` nulo; con token, pide `afterIncidentId` = el id del token;
   - cada `ResolutionDatesRow` se convierte en un `IncidentResolutionDates` con los mismos cuatro valores.
 - Verificar: `./mvnw -Dtest='StatusChangeServiceTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Recorrido de punta a punta (primero el test)
 - Ficheros: `lifecycle/ResolutionDatesIntegrationTest.java` (nuevo, solo test).
