@@ -118,7 +118,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - `LifecycleOpenApiErrorsIntegrationTest`: las 4 operaciones nuevas con sus errores de la tabla de la spec, y el 422 de `:set-priority` con `VALIDATION_ERROR`, `PRIORITY_SUGGESTION_UNAVAILABLE` y `PRIORITY_SUGGESTION_MISMATCH`.
 - Contrato: se regenera `docs/api/openapi.json` con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` (decisión 8). Solo deben cambiar: las 4 operaciones nuevas, `acceptedSuggestion` en `SetPriorityRequest`, los esquemas `SetPrioritySuggestionRequest`, `PrioritySuggestionResponse` e `IncidentPrioritySuggestionResponse`, y los 422 de `:set-priority`.
 - Verificar: `./mvnw -Dtest='PrioritySuggestionControllerTest,PriorityControllerTest,LifecycleOpenApiErrorsIntegrationTest,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Integración de punta a punta
 - Ficheros: solo los tests de este paso.
