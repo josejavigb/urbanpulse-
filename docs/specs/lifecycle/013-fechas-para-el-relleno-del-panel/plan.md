@@ -143,8 +143,8 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 ## Verificación final
 
 - [x] `./mvnw -B verify` en verde: `Tests run: 1721, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (línea base del paso 0: 1.635; la diferencia son los tests de esta spec y los que han entrado desde `develop`).
-- [ ] Subagente `spec-verifier` con la ruta de la spec y `/code-review` sobre el diff.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] Subagente `spec-verifier` con la ruta de la spec (LISTO, sin hallazgos críticos ni importantes) y `/code-review` sobre el diff (tres detalles menores: el token solo acepta la forma de `encode`, con su test, y el README recoge el ámbito del técnico del ADR-0019; el cursor que no vuelve atrás es la decisión 5 de la spec).
+- [x] Cada criterio de aceptación tiene su test:
   - Criterio 1 (cinco incidencias, fechas y departamento) → `StatusChangeRepositoryIntegrationTest` (paso 2) y `ResolutionDatesIntegrationTest` (paso 4)
   - Criterio 2 (sin cambios no aparece) → `StatusChangeRepositoryIntegrationTest` y `ResolutionDatesIntegrationTest`
   - Criterio 3 (tamaño de página en incidencias) → `StatusChangeRepositoryIntegrationTest`, `StatusChangeServiceTest` y `ResolutionDatesIntegrationTest`
@@ -156,8 +156,8 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - Criterio 9 (fronteras y contrato) → `ModularityTests` y `OpenApiContractTest`
   - Criterio 10 (medición) → `medicion.md` (paso 5)
   - Criterio 11 (departamento activo, reasignada y cerrada) → `StatusChangeRepositoryIntegrationTest` y `ResolutionDatesIntegrationTest`
-- [ ] `docs/api/openapi.json` sin cambios: no hay endpoint.
-- [ ] `workspace.dsl` y ADR: sin cambios en esta PR. La dependencia `search → lifecycle` por este método ya la recoge el ADR-0019 (aceptado en la #297), con `AGENTS.md` y `workspace.dsl` al día.
+- [x] `docs/api/openapi.json` sin cambios: no hay endpoint.
+- [x] `workspace.dsl` y ADR: sin cambios en esta PR. La dependencia `search → lifecycle` por este método ya la recoge el ADR-0019 (aceptado en la #297), con `AGENTS.md` y `workspace.dsl` al día.
 
 ## ¿Qué haría fallar esto?
 
