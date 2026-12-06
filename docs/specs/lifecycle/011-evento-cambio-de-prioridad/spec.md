@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF10]
 autor: Jose Javier
@@ -43,6 +43,7 @@ Leer la auditoría no sirve (alternativa descartada en la issue): mezclaría el 
 6. **Entrega al menos una vez.** El registro JDBC de publicaciones (ADR-0004, #82) reenvía al arrancar las publicaciones incompletas. Cada consumidor debe ser idempotente y tolerar que lleguen desordenados. El DD-006 (7.4) ya lo resuelve así: actualiza la prioridad solo si `occurredAt` es posterior a su `priority_at`.
 7. **El orden lo da `occurredAt`.** Dos cambios de la misma incidencia nunca se solapan: `changePriority` lee la incidencia con bloqueo de fila (spec 004, decisión 7), así que el segundo empieza después del commit del primero y su `occurredAt` es posterior.
 8. **`actorId` nunca es nulo.** Solo un `OPERATOR` fija la prioridad; no hay cambio de prioridad del sistema (a diferencia del cierre por plazo de la spec 006). `oldPriority` es nula cuando la incidencia no tenía prioridad.
+9. **Los campos del evento bastan al panel.** Javi lo confirmó en su revisión de la #289 (2026-12-05): el panel solo usa `incidentId`, `newPriority` y `occurredAt` (este, para descartar repetidos o atrasados contra `priority_at`), y no necesita el id del `PriorityChange` ni el motivo. El evento mantiene `oldPriority` y `actorId`: salen del mismo `PriorityChange` sin coste y siguen el patrón de `IncidentStatusChanged` (`fromStatus`, `actorId`).
 
 ## Criterios de aceptación
 
@@ -98,7 +99,7 @@ Ninguno. Sin migraciones. El registro de publicaciones (`event_publication`) ya 
 1. `[CONFIRMADO]` La prioridad solo cambia por `PriorityService.setPriority` (spec 004): no hay otro sitio que tenga que publicar el evento.
 2. `[CONFIRMADO]` El registro JDBC de publicaciones está activo (#82) y `@ApplicationModuleListener` es asíncrono y se ejecuta después del commit (#77, ADR-0004).
 3. `[CONFIRMADO]` El DD-006 (7.3 y 7.4) solo guarda la prioridad actual y su instante (`priority`, `priority_at`) y ordena por el instante del evento.
-4. `[INFERIDO]` El panel no necesita el motivo ni el id del `PriorityChange`: le basta con `occurredAt` para ordenar y descartar repetidos (decisión 6). Lo confirma Javi en la revisión (pregunta 1).
+4. `[CONFIRMADO]` El panel no necesita el motivo ni el id del `PriorityChange`: le basta con `occurredAt` para ordenar y descartar repetidos (decisiones 6 y 9, revisión de Javi en la #289).
 
 ## Deuda técnica que introduce esta spec
 
@@ -106,4 +107,4 @@ Ninguna.
 
 ## Preguntas abiertas
 
-1. **Javi (DD-006):** ¿te basta con `incidentId`, `oldPriority`, `newPriority`, `actorId` y `occurredAt`? ¿Necesitas algo más, como el id del `PriorityChange` o el motivo?
+Ninguna. La de los campos del evento está resuelta en la decisión 9.
