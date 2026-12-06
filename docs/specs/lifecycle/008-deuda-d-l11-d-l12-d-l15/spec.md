@@ -52,6 +52,8 @@ Cerrar tres deudas de `lifecycle` (`deuda-tecnica.md`):
    - **Sin transacción ni conexión durante los intentos.** El listener del correo deja `@ApplicationModuleListener`, que abre una transacción para todo el método, y pasa a `@Async` + `@TransactionalEventListener` sin transacción propia. El registro de publicaciones sigue marcando el evento como completado. Solo hay dos transacciones cortas: la reserva (con la lectura de la notificación) y el resultado (`SENT` o `FAILED`). El bucle de intentos y las esperas van fuera de ellas.
    - Las transiciones `markEmailSent`/`markEmailFailed` de `Notification` se aceptan desde `PENDING` o `SENDING`. Una entrega ya decidida no cambia.
    - **Limitación nueva.** Si la aplicación cae, o hay un error inesperado, entre la reserva y el resultado, el correo se queda en `SENDING` y no se envía nunca: como mucho se pierde un correo, nunca se duplica. El aviso en la app sigue siendo la garantía. Se registra como D-L20.
+
+     > Actualizada por la #260 (D-L20): al reservar se guarda el instante (`email_claimed_at`), y una tarea periódica pasa a `FAILED`, sin reenviarlos, los correos que llevan en `SENDING` más de `urbanpulse.mail.sending-timeout` (10 min). Un correo atascado ya no se queda en `SENDING` para siempre, y sigue sin duplicarse.
    - La migración `V202611031200__lifecycle_add_sending_email_status.sql` amplía el `check` de `email_status` con `SENDING`. `email_status` no sale en la API, así que el contrato no cambia.
 
 ## Impacto en otros módulos

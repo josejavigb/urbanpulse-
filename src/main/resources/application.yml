@@ -73,6 +73,8 @@ urbanpulse:
   storage:
     # Directorio de los ficheros de los adjuntos (ADR-0010). Se crea al arrancar si no existe.
     path: ${URBANPULSE_STORAGE_PATH:./data/attachments}
+    # Almacen donde se escriben los adjuntos nuevos (spec incidents/013): LOCAL (disco) u OBJECT. Cada adjunto se lee del suyo.
+    active-location: LOCAL
   incidents:
     # Espera maxima del bloqueo de fila en los cambios de estado (spec incidents/007, decision 3). Al agotarse: 409 INCIDENT_LOCKED.
     lock-timeout: 3s
@@ -87,3 +89,9 @@ urbanpulse:
     # Intentos por correo y espera entre ellos; solo se reintenta si no se pudo conectar con el servidor (spec lifecycle/008)
     max-attempts: ${URBANPULSE_MAIL_MAX_ATTEMPTS:3}
     retry-delay: ${URBANPULSE_MAIL_RETRY_DELAY:2s}
+    # Tiempo en SENDING tras el que un correo pasa a FAILED, sin reenviarlo (issue #260, D-L20). Un envio tarda como
+    # mucho ~3 min (conexiones a la base de datos, intentos, esperas y tiempos de espera del SMTP): 10 min deja margen.
+    # Si se suben max-attempts, retry-delay o los tiempos de espera de spring.mail, revisa este valor.
+    sending-timeout: ${URBANPULSE_MAIL_SENDING_TIMEOUT:10m}
+    # Cuando busca la tarea los correos atascados: cron de Spring; "-" la desactiva
+    sending-timeout-cron: ${URBANPULSE_MAIL_SENDING_TIMEOUT_CRON:0 */5 * * * *}

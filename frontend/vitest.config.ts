@@ -9,5 +9,8 @@ export default defineConfig({
     environment: 'jsdom',
     include: ['src/**/*.test.{ts,tsx}'],
     setupFiles: ['src/test/setup.ts'],
+    // Por encima de la espera de findBy* y waitFor (5 s, src/test/setup.ts), para que un test con varias esperas no se
+    // corte antes de que Testing Library diga qué no encuentra (issue #157)
+    testTimeout: 15000,
   },
 })

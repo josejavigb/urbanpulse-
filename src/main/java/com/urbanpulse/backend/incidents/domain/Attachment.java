@@ -3,6 +3,8 @@ package com.urbanpulse.backend.incidents.domain;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -39,6 +41,10 @@ public class Attachment {
     @Column(nullable = false, length = 36)
     private String storageKey;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 16)
+    private StorageLocation storageLocation;
+
     @Column(nullable = false, length = 50)
     private String contentType;
 
@@ -54,14 +60,17 @@ public class Attachment {
 
     /**
      * Unica forma de crear un adjunto: guarda el tipo detectado por el contenido (no el declarado) y los datos
-     * calculados al escribir el fichero. createdAt se trunca a microsegundos, como en Incident.
+     * calculados al escribir el fichero. storageLocation es el almacen donde quedo el fichero. createdAt se trunca
+     * a microsegundos, como en Incident.
      */
-    public static Attachment store(Long incidentId, Long uploaderId, String storageKey, AttachmentType type,
-                                   StoredContent stored, Instant createdAt) {
+    public static Attachment store(Long incidentId, Long uploaderId, String storageKey,
+                                   StorageLocation storageLocation, AttachmentType type, StoredContent stored,
+                                   Instant createdAt) {
         Attachment attachment = new Attachment();
         attachment.incidentId = incidentId;
         attachment.uploaderId = uploaderId;
         attachment.storageKey = storageKey;
+        attachment.storageLocation = storageLocation;
         attachment.contentType = type.contentType();
         attachment.sizeBytes = stored.sizeBytes();
         attachment.sha256 = stored.sha256();

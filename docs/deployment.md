@@ -62,6 +62,8 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `URBANPULSE_MAIL_FROM` | `no-reply@urbanpulse.dev` | Remitente de los correos |
 | `URBANPULSE_MAIL_MAX_ATTEMPTS` | `3` | Intentos por correo cuando el servidor SMTP rechaza la conexión (spec `lifecycle/008`) |
 | `URBANPULSE_MAIL_RETRY_DELAY` | `2s` | Espera entre esos intentos |
+| `URBANPULSE_MAIL_SENDING_TIMEOUT` | `10m` | Tiempo en `SENDING` tras el que un correo pasa a `FAILED`, sin reenviarlo (issue #260). Revísalo si subes los intentos, la espera o los tiempos de espera del SMTP |
+| `URBANPULSE_MAIL_SENDING_TIMEOUT_CRON` | `0 */5 * * * *` | Cuándo busca la tarea los correos atascados en `SENDING`: cron de Spring; `-` la desactiva |
 
 Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_SECRET`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le fija el perfil `dev`. Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
 
