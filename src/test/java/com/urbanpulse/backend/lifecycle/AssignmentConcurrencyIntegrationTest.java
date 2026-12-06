@@ -174,6 +174,43 @@ class AssignmentConcurrencyIntegrationTest {
         });
     }
 
+    @Test
+    void start_twoTechniciansOfTheSameDepartment_oneGets200AndTheOther409() throws Exception {
+        // given (spec 010, criterio 8): dos técnicos del departamento; el primero empieza y retiene el bloqueo
+        long id = incidentIn(IncidentStatus.VALIDATED);
+        assignmentService.assign(id, department, "Primera");
+        long first = 7301L;
+        long second = 7302L;
+        ThreadLocal<Long> technician = new ThreadLocal<>();
+        when(currentUserService.currentUserId()).thenAnswer(invocation -> technician.get());
+        when(userDirectory.departmentIdsOf(first)).thenReturn(Set.of(department));
+        when(userDirectory.departmentIdsOf(second)).thenReturn(Set.of(department));
+        CountDownLatch aLocked = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        Future<IncidentResponse> a = inTransaction(() -> {
+            technician.set(first);
+            IncidentResponse result = statusChangeService.start(id);
+            aLocked.countDown();
+            await(releaseA);
+            return result;
+        });
+        await(aLocked);
+
+        // when: el segundo técnico empieza a la vez, espera el bloqueo y el primero confirma
+        Future<IncidentResponse> b = inTransaction(() -> {
+            technician.set(second);
+            return statusChangeService.start(id);
+        });
+        awaitAnotherTransactionWaitingForLock();
+        releaseA.countDown();
+
+        // then: el primero la empieza y el segundo, que ya la ve IN_PROGRESS, recibe el 409
+        assertThat(a.get(20, TimeUnit.SECONDS).status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(failureOf(b)).isInstanceOf(InvalidStatusTransitionException.class);
+        assertThat(activeAssignmentsOf(id)).singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("technician_id", first));
+    }
+
     private long incidentIn(IncidentStatus status) {
         long id = incidentService.create(new ReportIncidentCommand(
                 "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();

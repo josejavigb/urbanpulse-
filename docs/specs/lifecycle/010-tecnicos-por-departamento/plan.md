@@ -143,7 +143,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
   - `AssignmentConcurrencyIntegrationTest.start_twoTechniciansOfTheSameDepartment_oneGets200AndTheOther409` (criterio 8).
   - `VolumeDataIntegrationTest.smoke_validTransitionsOnSampleIncidents_succeed` sigue en verde.
 - Verificar: `./mvnw -Dtest='TechnicianDepartmentScopeIntegrationTest,AssignmentConcurrencyIntegrationTest,VolumeDataIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Datos de demo (criterio 18)
 
