@@ -8,6 +8,8 @@ import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.lifecycle.domain.PriorityChange;
 import com.urbanpulse.backend.lifecycle.domain.PriorityChangeRepository;
+import com.urbanpulse.backend.lifecycle.domain.PrioritySuggestion;
+import com.urbanpulse.backend.lifecycle.domain.PrioritySuggestionRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -18,46 +20,72 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 
 /**
- * Prioridad manual de una incidencia (spec lifecycle/004, RF10): fijarla con un motivo y consultar su historial. Las
- * reglas de la incidencia (estado final y prioridad repetida) las comprueba IncidentService.changePriority; aquí se
- * exige el rol, se guarda el PriorityChange y se audita.
+ * Prioridad de una incidencia (spec lifecycle/004, RF10): fijarla con un motivo, a mano o aceptando la sugerida para
+ * su categoría (spec lifecycle/012), y consultar su historial. Las reglas de la incidencia (estado final y prioridad
+ * repetida) las comprueba IncidentService.changePriority; aquí se exige el rol, se comprueba la sugerencia aceptada,
+ * se guarda el PriorityChange y se audita.
  */
 @Service
 public class PriorityService {
 
     static final String AUDIT_ACTION = "INCIDENT_PRIORITY_CHANGED";
+    static final String ASSISTED_SUFFIX = " (asistida)";
 
     private final IncidentService incidentService;
     private final CurrentUserService currentUserService;
     private final PriorityChangeRepository priorityChangeRepository;
+    private final PrioritySuggestionRepository prioritySuggestionRepository;
     private final ApplicationEventPublisher eventPublisher;
 
     public PriorityService(IncidentService incidentService, CurrentUserService currentUserService,
                            PriorityChangeRepository priorityChangeRepository,
+                           PrioritySuggestionRepository prioritySuggestionRepository,
                            ApplicationEventPublisher eventPublisher) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
         this.priorityChangeRepository = priorityChangeRepository;
+        this.prioritySuggestionRepository = prioritySuggestionRepository;
         this.eventPublisher = eventPublisher;
     }
 
     /**
      * Fija la prioridad de una incidencia con motivo. El cambio, el historial y la auditoría van en una transacción
      * (decisión 8): si falla el guardado del PriorityChange, la prioridad no cambia. Orden de errores (decisión 10):
-     * rol (401, 403) y después los de changePriority (404, 409).
+     * rol (401, 403) y después los de changePriority (404, 409). Con acceptedSuggestion = true (spec lifecycle/012,
+     * decisiones 6 y 9), la sugerencia de la categoría se comprueba después de changePriority, con la incidencia que
+     * devuelve: si no la hay o no coincide, 422 y se deshace todo. Nulo vale false.
      */
     @Transactional
-    public IncidentResponse setPriority(Long incidentId, IncidentPriority priority, String reason) {
+    public IncidentResponse setPriority(Long incidentId, IncidentPriority priority, String reason,
+                                        Boolean acceptedSuggestion) {
 
         currentUserService.requireAnyRole(Role.OPERATOR);
         Long actorId = currentUserService.currentUserId();
         IncidentPriorityChange change = incidentService.changePriority(incidentId, priority);
+        boolean assisted = Boolean.TRUE.equals(acceptedSuggestion);
+        if (assisted) {
+            requireSuggested(change.incident().categoryId(), priority);
+        }
         PriorityChange saved = priorityChangeRepository.save(PriorityChange.record(incidentId, actorId,
-                change.oldPriority(), priority, reason, false, Instant.now()));
+                change.oldPriority(), priority, reason, assisted, Instant.now()));
         // El motivo no va en el detalle: ya está en priority_changes (decisión 9)
+        String detail = priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority();
         eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
-                priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
+                assisted ? detail + ASSISTED_SUFFIX : detail, saved.getCreatedAt()));
         return change.incident();
+    }
+
+    /** Exige que la categoría tenga sugerencia y que sea la prioridad pedida (spec lifecycle/012, criterios 12 y 13). */
+    private void requireSuggested(Long categoryId, IncidentPriority priority) {
+        if (categoryId == null) {
+            throw new PrioritySuggestionUnavailableException();
+        }
+        IncidentPriority suggested = prioritySuggestionRepository.findById(categoryId)
+                .map(PrioritySuggestion::getPriority)
+                .orElseThrow(PrioritySuggestionUnavailableException::new);
+        if (suggested != priority) {
+            throw new PrioritySuggestionMismatchException();
+        }
     }
 
     /**
@@ -95,6 +123,7 @@ public class PriorityService {
                 change.getOldPriority(),
                 change.getNewPriority(),
                 change.getReason(),
+                change.isAssisted(),
                 change.getCreatedAt()
         );
     }

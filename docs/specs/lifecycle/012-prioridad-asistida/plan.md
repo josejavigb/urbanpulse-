@@ -105,7 +105,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - criterio 17: `history` devuelve `assisted` de cada fila.
 - Contrato: `assisted` en `PriorityChangeResponse` cambia el esquema, así que se regenera `docs/api/openapi.json` con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` (decisión 8). Solo debe cambiar `assisted` en `PriorityChangeResponse`.
 - Verificar: `./mvnw -Dtest='PriorityServiceTest,ModularityTests,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Controladores (primero el test)
 - Ficheros:

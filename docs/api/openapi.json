@@ -827,6 +827,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "assisted": {
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"

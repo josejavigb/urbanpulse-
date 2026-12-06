@@ -15,6 +15,8 @@ import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.PriorityUnchangedException;
 import com.urbanpulse.backend.lifecycle.domain.PriorityChange;
 import com.urbanpulse.backend.lifecycle.domain.PriorityChangeRepository;
+import com.urbanpulse.backend.lifecycle.domain.PrioritySuggestion;
+import com.urbanpulse.backend.lifecycle.domain.PrioritySuggestionRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.DomainException;
@@ -26,6 +28,8 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -38,6 +42,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -56,6 +61,7 @@ class PriorityServiceTest {
 
     private static final Long OPERATOR_ID = 7L;
     private static final String REASON = "Afecta al tráfico";
+    private static final Long CATEGORY_ID = 3L;
 
     @Mock
     private IncidentService incidentService;
@@ -69,11 +75,14 @@ class PriorityServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private PrioritySuggestionRepository suggestions;
+
     private PriorityService service;
 
     @BeforeEach
     void setUp() {
-        service = new PriorityService(incidentService, currentUserService, repository, eventPublisher);
+        service = new PriorityService(incidentService, currentUserService, repository, suggestions, eventPublisher);
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
         when(repository.save(any(PriorityChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -84,7 +93,7 @@ class PriorityServiceTest {
         givenChange(null, IncidentPriority.HIGH);
 
         // when
-        IncidentResponse response = service.setPriority(42L, IncidentPriority.HIGH, REASON);
+        IncidentResponse response = service.setPriority(42L, IncidentPriority.HIGH, REASON, null);
 
         // then
         PriorityChange saved = savedChange();
@@ -113,7 +122,7 @@ class PriorityServiceTest {
         givenChange(IncidentPriority.MEDIUM, IncidentPriority.URGENT);
 
         // when
-        service.setPriority(42L, IncidentPriority.URGENT, REASON);
+        service.setPriority(42L, IncidentPriority.URGENT, REASON, null);
 
         // then
         assertThat(savedChange().getOldPriority()).isEqualTo(IncidentPriority.MEDIUM);
@@ -126,7 +135,7 @@ class PriorityServiceTest {
         givenChange(null, IncidentPriority.HIGH);
 
         // when
-        service.setPriority(42L, IncidentPriority.HIGH, REASON);
+        service.setPriority(42L, IncidentPriority.HIGH, REASON, null);
 
         // then
         InOrder order = inOrder(currentUserService, incidentService);
@@ -145,7 +154,7 @@ class PriorityServiceTest {
         doThrow(error).when(currentUserService).requireAnyRole(Role.OPERATOR);
 
         // when / then
-        assertThat(catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON))).isSameAs(error);
+        assertThat(catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON, null))).isSameAs(error);
         verifyNoInteractions(incidentService, repository, eventPublisher);
     }
 
@@ -163,9 +172,140 @@ class PriorityServiceTest {
         when(incidentService.changePriority(42L, IncidentPriority.HIGH)).thenThrow(error);
 
         // when / then
-        assertThat(catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON))).isSameAs(error);
+        assertThat(catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON, null))).isSameAs(error);
         verify(repository, never()).save(any());
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void setPriority_acceptingTheSuggestion_savesAssistedChangeAndAuditsIt() {
+        // given (spec lifecycle/012, criterio 11)
+        givenChange(null, IncidentPriority.HIGH, CATEGORY_ID);
+        givenSuggestion(IncidentPriority.HIGH);
+
+        // when
+        IncidentResponse response = service.setPriority(42L, IncidentPriority.HIGH, REASON, true);
+
+        // then
+        PriorityChange saved = savedChange();
+        assertThat(saved.isAssisted()).isTrue();
+        assertThat(saved.getNewPriority()).isEqualTo(IncidentPriority.HIGH);
+        assertThat(saved.getReason()).isEqualTo(REASON);
+        AuditableAction audit = publishedAudit();
+        assertThat(audit.action()).isEqualTo("INCIDENT_PRIORITY_CHANGED");
+        assertThat(audit.detail()).isEqualTo("sin prioridad → HIGH (asistida)");
+        assertThat(response.priority()).isEqualTo(IncidentPriority.HIGH);
+    }
+
+    @Test
+    void setPriority_acceptingTheSuggestion_readsItAfterChangingThePriority() {
+        // given (spec lifecycle/012, decisión 9): la categoría es la de la incidencia que devuelve changePriority
+        givenChange(IncidentPriority.LOW, IncidentPriority.HIGH, CATEGORY_ID);
+        givenSuggestion(IncidentPriority.HIGH);
+
+        // when
+        service.setPriority(42L, IncidentPriority.HIGH, REASON, true);
+
+        // then
+        InOrder order = inOrder(currentUserService, incidentService, suggestions, repository, eventPublisher);
+        order.verify(currentUserService).requireAnyRole(Role.OPERATOR);
+        order.verify(incidentService).changePriority(42L, IncidentPriority.HIGH);
+        order.verify(suggestions).findById(CATEGORY_ID);
+        order.verify(repository).save(any(PriorityChange.class));
+        order.verify(eventPublisher).publishEvent(any(AuditableAction.class));
+    }
+
+    @Test
+    void setPriority_acceptingADifferentPriority_throws422MismatchAndSavesNothing() {
+        // given (spec lifecycle/012, criterio 12): la sugerida es HIGH y se pide URGENT
+        givenChange(null, IncidentPriority.URGENT, CATEGORY_ID);
+        givenSuggestion(IncidentPriority.HIGH);
+
+        // when
+        Throwable error = catchThrowable(() -> service.setPriority(42L, IncidentPriority.URGENT, REASON, true));
+
+        // then
+        assertThat(error).isInstanceOf(PrioritySuggestionMismatchException.class);
+        assertThat(((DomainException) error).code()).isEqualTo("PRIORITY_SUGGESTION_MISMATCH");
+        assertThat(((DomainException) error).status().value()).isEqualTo(422);
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void setPriority_acceptingOnIncidentWithoutCategory_throws422UnavailableAndSavesNothing() {
+        // given (spec lifecycle/012, criterio 13)
+        givenChange(null, IncidentPriority.HIGH, null);
+
+        // when
+        Throwable error = catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON, true));
+
+        // then
+        assertThat(error).isInstanceOf(PrioritySuggestionUnavailableException.class);
+        assertThat(((DomainException) error).code()).isEqualTo("PRIORITY_SUGGESTION_UNAVAILABLE");
+        assertThat(((DomainException) error).status().value()).isEqualTo(422);
+        verify(repository, never()).save(any());
+        verifyNoInteractions(suggestions, eventPublisher);
+    }
+
+    @Test
+    void setPriority_acceptingOnCategoryWithoutSuggestion_throws422UnavailableAndSavesNothing() {
+        // given (spec lifecycle/012, criterio 13)
+        givenChange(null, IncidentPriority.HIGH, CATEGORY_ID);
+        when(suggestions.findById(CATEGORY_ID)).thenReturn(Optional.empty());
+
+        // when
+        Throwable error = catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON, true));
+
+        // then
+        assertThat(error).isInstanceOf(PrioritySuggestionUnavailableException.class);
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(booleans = false)
+    void setPriority_withoutAccepting_isManualEvenAgainstTheSuggestion(Boolean acceptedSuggestion) {
+        // given (spec lifecycle/012, criterio 14): la categoría sugiere HIGH y se fija URGENT a mano
+        givenChange(null, IncidentPriority.URGENT, CATEGORY_ID);
+        givenSuggestion(IncidentPriority.HIGH);
+
+        // when
+        service.setPriority(42L, IncidentPriority.URGENT, REASON, acceptedSuggestion);
+
+        // then
+        assertThat(savedChange().isAssisted()).isFalse();
+        assertThat(publishedAudit().detail()).isEqualTo("sin prioridad → URGENT");
+        verifyNoInteractions(suggestions);
+    }
+
+    @ParameterizedTest
+    @MethodSource("rejectedChanges")
+    void setPriority_acceptingWhenTheIncidentRejectsTheChange_propagatesBeforeReadingTheSuggestion(
+            DomainException error) {
+        // given (spec lifecycle/012, criterio 16): los 404 y 409 de changePriority van antes que los 422
+        when(incidentService.changePriority(42L, IncidentPriority.HIGH)).thenThrow(error);
+
+        // when / then
+        assertThat(catchThrowable(() -> service.setPriority(42L, IncidentPriority.HIGH, REASON, true)))
+                .isSameAs(error);
+        verifyNoInteractions(suggestions, eventPublisher);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void history_withAssistedAndManualChanges_returnsAssistedOfEach() {
+        // given (spec lifecycle/012, criterio 17)
+        when(incidentService.findById(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(21)))
+                .thenReturn(List.of(changeOf(2L, true), changeOf(1L)));
+
+        // when
+        CursorPage<PriorityChangeResponse> page = service.history(42L, 20, null);
+
+        // then
+        assertThat(page.items()).extracting(PriorityChangeResponse::assisted).containsExactly(true, false);
     }
 
     @ParameterizedTest
@@ -239,6 +379,16 @@ class PriorityServiceTest {
                 .thenReturn(new IncidentPriorityChange(oldPriority, incident(newPriority)));
     }
 
+    private void givenChange(IncidentPriority oldPriority, IncidentPriority newPriority, Long categoryId) {
+        when(incidentService.changePriority(42L, newPriority))
+                .thenReturn(new IncidentPriorityChange(oldPriority, incident(newPriority, categoryId)));
+    }
+
+    private void givenSuggestion(IncidentPriority priority) {
+        when(suggestions.findById(CATEGORY_ID)).thenReturn(Optional.of(PrioritySuggestion.create(CATEGORY_ID,
+                priority, 9L, Instant.parse("2026-12-01T10:00:00Z"))));
+    }
+
     private PriorityChange savedChange() {
         ArgumentCaptor<PriorityChange> captor = ArgumentCaptor.forClass(PriorityChange.class);
         verify(repository).save(captor.capture());
@@ -253,15 +403,23 @@ class PriorityServiceTest {
     }
 
     private static PriorityChange changeOf(Long id) {
+        return changeOf(id, false);
+    }
+
+    private static PriorityChange changeOf(Long id, boolean assisted) {
         PriorityChange change = PriorityChange.record(42L, OPERATOR_ID, IncidentPriority.MEDIUM,
-                IncidentPriority.URGENT, REASON, false, Instant.parse("2026-10-30T10:00:00Z"));
+                IncidentPriority.URGENT, REASON, assisted, Instant.parse("2026-10-30T10:00:00Z"));
         ReflectionTestUtils.setField(change, "id", id);
         return change;
     }
 
     private static IncidentResponse incident(IncidentPriority priority) {
+        return incident(priority, null);
+    }
+
+    private static IncidentResponse incident(IncidentPriority priority, Long categoryId) {
         Instant now = Instant.parse("2026-10-30T09:30:00Z");
-        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
+        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", categoryId, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, IncidentStatus.VALIDATED, priority, now, now);
     }
 }

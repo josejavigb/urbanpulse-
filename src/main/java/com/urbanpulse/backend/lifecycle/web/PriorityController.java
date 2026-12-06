@@ -50,7 +50,7 @@ public class PriorityController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping("/{id}:set-priority")
     public IncidentResponse setPriority(@PathVariable Long id, @Valid @RequestBody SetPriorityRequest request) {
-        return priorities.setPriority(id, request.priority(), request.reason());
+        return priorities.setPriority(id, request.priority(), request.reason(), null);
     }
 
     /** Historial de prioridad, del cambio más reciente al más antiguo, paginado por cursor (criterio 7). */

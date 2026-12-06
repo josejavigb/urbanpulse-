@@ -55,7 +55,7 @@ class PriorityControllerTest {
     @Test
     void setPriority_withValidRequest_returns200WithIncident() throws Exception {
         // given (criterio 1)
-        when(priorities.setPriority(42L, IncidentPriority.HIGH, REASON)).thenReturn(incident());
+        when(priorities.setPriority(42L, IncidentPriority.HIGH, REASON, null)).thenReturn(incident());
 
         // when / then
         mvc.perform(setPriority("{\"priority\":\"HIGH\",\"reason\":\"" + REASON + "\"}"))
@@ -63,7 +63,7 @@ class PriorityControllerTest {
                 .andExpect(jsonPath("$.id").value(42))
                 .andExpect(jsonPath("$.priority").value("HIGH"));
 
-        verify(priorities).setPriority(42L, IncidentPriority.HIGH, REASON);
+        verify(priorities).setPriority(42L, IncidentPriority.HIGH, REASON, null);
     }
 
     @Test
@@ -116,7 +116,7 @@ class PriorityControllerTest {
     void setPriority_whenServiceFails_returnsItsStatusAndCode(DomainException error, int status, String code)
             throws Exception {
         // given (criterios 4, 5 y 6)
-        when(priorities.setPriority(any(), any(), any())).thenThrow(error);
+        when(priorities.setPriority(any(), any(), any(), any())).thenThrow(error);
 
         // when / then
         mvc.perform(setPriority("{\"priority\":\"HIGH\",\"reason\":\"" + REASON + "\"}"))
@@ -193,6 +193,6 @@ class PriorityControllerTest {
     }
 
     private static PriorityChangeResponse change() {
-        return new PriorityChangeResponse(5L, 42L, 7L, IncidentPriority.MEDIUM, IncidentPriority.URGENT, REASON, NOW);
+        return new PriorityChangeResponse(5L, 42L, 7L, IncidentPriority.MEDIUM, IncidentPriority.URGENT, REASON, false, NOW);
     }
 }
