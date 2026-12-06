@@ -33,6 +33,11 @@ public class AttachmentStorageSelector {
         return byLocation.get(activeLocation);
     }
 
+    /** Todos los almacenes configurados, uno por ubicacion: la conciliacion los recorre (spec incidents/016). */
+    public List<AttachmentStorage> all() {
+        return List.copyOf(byLocation.values());
+    }
+
     /**
      * Almacen de una ubicacion guardada en un adjunto.
      *

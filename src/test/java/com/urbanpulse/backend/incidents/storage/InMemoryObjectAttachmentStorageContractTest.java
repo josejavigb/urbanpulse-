@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.urbanpulse.backend.incidents.domain.StorageLocation;
 import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage.Operation;
+import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage.StoreTimeout;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.net.SocketTimeoutException;
 import org.junit.jupiter.api.Test;
 
 class InMemoryObjectAttachmentStorageContractTest extends AttachmentStorageContractTest {
@@ -20,7 +22,7 @@ class InMemoryObjectAttachmentStorageContractTest extends AttachmentStorageContr
 
     @Override
     protected void makeStorageUnavailable() {
-        storage.failOn(Operation.STORE, Operation.LOAD, Operation.DELETE);
+        storage.failOn(Operation.STORE, Operation.LOAD, Operation.DELETE, Operation.INSPECT);
     }
 
     @Test
@@ -61,5 +63,47 @@ class InMemoryObjectAttachmentStorageContractTest extends AttachmentStorageContr
         assertThat(storage.objectCount()).isEqualTo(1);
         assertThat(storage.calls(Operation.STORE)).isEqualTo(2);
         assertThat(storage.calls(Operation.LOAD)).isZero();
+    }
+
+    // --- Resultado incierto (spec incidents/016, T1) ---
+
+    @Test
+    void timeOutOnStoreAfterWriting_keepsObjectAndThrowsOutcomeUnknown() {
+        storage.timeOutOnStore(StoreTimeout.AFTER_WRITING);
+
+        assertThatThrownBy(() -> storage.store(KEY, new ByteArrayInputStream(new byte[] {1, 2, 3})))
+                .isInstanceOf(AttachmentStorageOutcomeUnknownException.class);
+
+        assertThat(storage.objectCount()).isEqualTo(1);
+        assertThat(storage.inspect(KEY)).hasValueSatisfying(content -> assertThat(content.sizeBytes()).isEqualTo(3));
+    }
+
+    @Test
+    void timeOutOnStoreBeforeWriting_storesNothingAndThrowsOutcomeUnknown() {
+        storage.timeOutOnStore(StoreTimeout.BEFORE_WRITING);
+
+        assertThatThrownBy(() -> storage.store(KEY, new ByteArrayInputStream(new byte[] {1, 2, 3})))
+                .isInstanceOf(AttachmentStorageOutcomeUnknownException.class);
+
+        assertThat(storage.objectCount()).isZero();
+        assertThat(storage.inspect(KEY)).isEmpty();
+
+        // recover() quita el tiempo agotado: la misma clave se guarda una sola vez.
+        storage.recover();
+        storage.store(KEY, new ByteArrayInputStream(new byte[] {1, 2, 3}));
+        assertThat(storage.objectCount()).isEqualTo(1);
+        assertThat(storage.calls(Operation.STORE)).isEqualTo(2);
+    }
+
+    /** Quien no distingue el resultado incierto sigue respondiendo 503, como en incidents/013. */
+    @Test
+    void outcomeUnknown_isAttachmentStorageUnavailable() {
+        storage.timeOutOnStore(StoreTimeout.AFTER_WRITING);
+
+        assertThatThrownBy(() -> storage.store(KEY, new ByteArrayInputStream(new byte[] {1})))
+                .isInstanceOf(AttachmentStorageUnavailableException.class)
+                .satisfies(e -> assertThat(((AttachmentStorageUnavailableException) e).code())
+                        .isEqualTo("ATTACHMENT_STORAGE_UNAVAILABLE"))
+                .hasCauseInstanceOf(SocketTimeoutException.class);
     }
 }

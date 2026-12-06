@@ -1,8 +1,10 @@
 package com.urbanpulse.backend.incidents.storage;
 
 import com.urbanpulse.backend.incidents.domain.StorageLocation;
+import java.nio.file.Path;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -31,6 +33,14 @@ class AttachmentStorageSelectorTest {
 
         assertThat(selector.active()).isSameAs(object);
         assertThat(selector.forLocation(StorageLocation.OBJECT)).isSameAs(object);
+    }
+
+    @Test
+    void all_returnsEveryAdapter(@TempDir Path tempDir) {
+        LocalFileSystemAttachmentStorage local = new LocalFileSystemAttachmentStorage(tempDir);
+        AttachmentStorageSelector selector = new AttachmentStorageSelector(List.of(local, object), StorageLocation.LOCAL);
+
+        assertThat(selector.all()).containsExactlyInAnyOrder(local, object);
     }
 
     @Test

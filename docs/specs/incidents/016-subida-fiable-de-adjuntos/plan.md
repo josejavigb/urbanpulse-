@@ -110,7 +110,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
   - `LocalFileSystemAttachmentStorageTest.store_successOrFailure_leavesNoTemporaryFile` y `keysOlderThan_ignoresTemporaryFiles`.
   - `AttachmentStorageSelectorTest.all_returnsEveryAdapter`.
 - **Verificar:** `.\mvnw.cmd -B '-Dtest=LocalFileSystemAttachmentStorageContractTest,InMemoryObjectAttachmentStorageContractTest,LocalFileSystemAttachmentStorageTest,AttachmentStorageSelectorTest,AttachmentStorageLocationIntegrationTest,AttachmentIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Reserva e `Idempotency-Key` en el servicio
 
