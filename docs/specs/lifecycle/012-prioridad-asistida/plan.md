@@ -73,7 +73,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - `DatabaseMigrationTest`: `priority_suggestions` sin FK, solo la PK como índice, columnas no nulas y la `CHECK` admite los cuatro valores de `IncidentPriority` y rechaza otro.
   - `lifecycle/domain/PrioritySuggestionRepositoryIntegrationTest`: guarda, sustituye, borra y lista por `categoryId` ascendente.
 - Verificar: `./mvnw -Dtest='PrioritySuggestionTest,DatabaseMigrationTest,PrioritySuggestionRepositoryIntegrationTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. `PrioritySuggestionService` y sus excepciones (primero el test)
 - Ficheros (raíz de `lifecycle`):

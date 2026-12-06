@@ -627,6 +627,65 @@ class DatabaseMigrationTest {
         assertThat(indexes).containsExactlyInAnyOrder("priority_changes_pkey", "priority_changes_incident_created_idx");
     }
 
+    @Test
+    void prioritySuggestions_afterMigrations_haveNoForeignKeysAndNoNullableColumns() {
+        // category_id y updated_by son de identity: se referencian por id, sin FK (ADR-0003, spec lifecycle/012)
+        // when
+        Integer foreignKeys = jdbc.queryForObject("""
+                SELECT count(*) FROM pg_constraint
+                WHERE conrelid = 'priority_suggestions'::regclass AND contype = 'f'""", Integer.class);
+        List<String> notNull = jdbc.queryForList("""
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'priority_suggestions' AND is_nullable = 'NO'""",
+                String.class);
+
+        // then
+        assertThat(foreignKeys).isZero();
+        assertThat(notNull).containsExactlyInAnyOrder("category_id", "priority", "updated_by", "updated_at");
+    }
+
+    @Test
+    void prioritySuggestions_afterMigrations_haveOnlyThePrimaryKeyAsIndex() {
+        // sin índices nuevos (spec lifecycle/012, decisión 11): se lee por category_id, que es la PK
+        // when
+        List<String> indexes = jdbc.queryForList(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'priority_suggestions'",
+                String.class);
+        String primaryKey = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'priority_suggestions_pkey'",
+                String.class);
+
+        // then
+        assertThat(indexes).containsExactly("priority_suggestions_pkey");
+        assertThat(primaryKey).isEqualTo("PRIMARY KEY (category_id)");
+    }
+
+    @Test
+    void prioritySuggestionsCheck_afterMigrations_allowsEveryIncidentPriority() {
+        // validate no mira las CHECK: si IncidentPriority gana un valor sin migración, lo adelanta al CI
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'priority_suggestions_priority_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                Arrays.stream(IncidentPriority.values()).map(priority -> "'" + priority.name() + "'").toList());
+    }
+
+    @Test
+    void prioritySuggestionsCheck_withUnknownPriority_rejectsRow() {
+        // given: una fila válida salvo la prioridad
+        String insert = """
+                INSERT INTO priority_suggestions (category_id, priority, updated_by, updated_at)
+                VALUES (-1, ?, 1, now())""";
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(insert, "BANANA"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("priority_suggestions_priority_check");
+    }
+
     private FluentConfiguration flywayFor(String schema) {
         return Flyway.configure().dataSource(dataSource).schemas(schema).locations("classpath:db/migration");
     }
