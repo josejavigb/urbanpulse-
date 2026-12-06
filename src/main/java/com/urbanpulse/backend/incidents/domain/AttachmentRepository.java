@@ -3,6 +3,7 @@ package com.urbanpulse.backend.incidents.domain;
 import com.urbanpulse.backend.incidents.AttachmentStatus;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -49,6 +50,38 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
 
     Optional<Attachment> findByUploaderIdAndIncidentIdAndIdempotencyKey(Long uploaderId, Long incidentId,
                                                                         UUID idempotencyKey);
+
+    // Conciliacion (spec 016, T11), en SQL nativo como los bloqueos anteriores. Con SKIP LOCKED, una fila que tiene
+    // otra transaccion (un reintento o la conciliacion de otra instancia) se salta y se revisa en la proxima pasada.
+
+    /** Caduca las reservas PENDING y FAILED cuyo plazo ha vencido (expires_at, como Attachment.canPublish). */
+    @Modifying
+    @Query(value = """
+            update attachments set status = 'EXPIRED'
+            where id in (select id from attachments
+                         where status in ('PENDING', 'FAILED') and expires_at <= :now
+                         for update skip locked)""", nativeQuery = true)
+    int expireReservations(@Param("now") Instant now);
+
+    @Query(value = """
+            select id from attachments
+            where status = 'PENDING' and attempted_at < :cutoff
+            order by attempted_at, id
+            limit :limit""", nativeQuery = true)
+    List<Long> findStalePendingIds(@Param("cutoff") Instant cutoff, @Param("limit") int limit);
+
+    /** Bloquea la reserva si sigue PENDING con el intento anterior a cutoff; vacio si cambio o la tiene otro. */
+    @Query(value = """
+            select * from attachments
+            where id = :id and status = 'PENDING' and attempted_at < :cutoff
+            for update skip locked""", nativeQuery = true)
+    Optional<Attachment> lockStalePending(@Param("id") Long id, @Param("cutoff") Instant cutoff);
+
+    /** De las claves fisicas indicadas, las que tienen una fila viva (cualquier estado salvo EXPIRED). */
+    @Query(value = """
+            select storage_key from attachments
+            where storage_key in (:keys) and status <> 'EXPIRED'""", nativeQuery = true)
+    List<String> findLiveStorageKeys(@Param("keys") Collection<String> keys);
 
     // Cuotas de subida (spec 016, T10): adjuntos de una incidencia y bytes de un usuario desde un instante, en los
     // estados indicados (AVAILABLE y PENDING).

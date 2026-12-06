@@ -270,7 +270,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
     - `lateWrite_onAvailable_doesNotReplaceObject` (5).
   - `AttachmentReconciliationTaskTest.constructor_withReconcileAfterNotAboveLease_fails`.
 - **Verificar:** `.\mvnw.cmd -B '-Dtest=AttachmentReconciliationIntegrationTest,AttachmentReconciliationTaskTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Pruebas de fallo (#200) y `verificacion.md`
 

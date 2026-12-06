@@ -7,6 +7,7 @@ import java.io.UncheckedIOException;
 import java.net.SocketTimeoutException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumMap;
 import java.util.HexFormat;
@@ -69,6 +70,11 @@ public class InMemoryObjectAttachmentStorage implements AttachmentStorage {
     /** Llamadas recibidas por la operacion, tambien las que fallaron. */
     public int calls(Operation operation) {
         return calls.get(operation).get();
+    }
+
+    /** Hace el objeto mas antiguo (resta la duracion a su instante de guardado), para el plazo de gracia de la conciliacion. */
+    public void backdate(String storageKey, Duration by) {
+        objects.computeIfPresent(storageKey, (key, object) -> new StoredObject(object.bytes(), object.storedAt().minus(by)));
     }
 
     /** Objetos guardados ahora mismo. */

@@ -15,7 +15,7 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
-  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle y urbancontext: con 2 hilos, una
+  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext e incidents: con 2 hilos, una
   # importacion larga no retrasa el cierre automatico (spec lifecycle/008, D-L15)
   task:
     scheduling:
@@ -89,6 +89,13 @@ urbanpulse:
       # usuario en las ultimas 24 h. Superarlas da 422 ATTACHMENT_QUOTA_EXCEEDED
       max-per-incident: 10
       max-bytes-per-user-per-day: 200MB
+      # Conciliacion (spec incidents/016, T11): resuelve las reservas PENDING cuyo intento empezo hace mas de
+      # reconcile-after, que debe ser mayor que upload-in-progress-timeout (se comprueba al arrancar), y borra los
+      # objetos sin fila viva mas antiguos que orphan-grace
+      reconcile-after: 15m
+      orphan-grace: 24h
+      # Cuando corre la conciliacion: cron de Spring; "-" la desactiva
+      reconcile-cron: ${URBANPULSE_ATTACHMENTS_RECONCILE_CRON:0 */10 * * * *}
   lifecycle:
     # Cierre automatico de las incidencias resueltas (spec lifecycle/006): dias en RESOLVED sin reabrir antes de cerrarlas
     auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}
