@@ -45,7 +45,8 @@ Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca c�
   - `StructuredLogIntegrationTest` con `OutputCaptureExtension`: con `perf`, la línea de log de una petición es JSON válido con `requestId` igual al `X-Request-ID` de la respuesta; con `dev`, texto con el `requestId` en el patrón (criterio 6).
 - Verificar: `./mvnw -Dtest='LoggingProfilesTest,StructuredLogIntegrationTest' test`
 - Riesgo: si Spring Boot no permite desactivar el formato estructurado en `dev` con un valor vacío, se invierte: texto por defecto y JSON en `perf` y en el perfil del contenedor. Se anota aquí si pasa.
-- [ ] Hecho
+- Nota de la build: se invirtió. Con JSON por defecto, los tests (que arrancan sin perfil) escriben JSON y `ApiExceptionHandlerTest` busca el `requestId` en el formato de texto. Así que: texto por defecto, JSON con `perf` y con `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`, que pone Docker Compose (paso 4). `LoggingProfilesTest` carga solo la configuración, sin reiniciar el sistema de logs, y `StructuredLogIntegrationTest` cierra su contexto al terminar.
+- [x] Hecho
 
 ### 4. Prometheus, exportador y Docker Compose (criterios 8, 9, 10 y 12)
 

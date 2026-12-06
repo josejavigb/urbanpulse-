@@ -37,7 +37,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate # el esquema lo crea Flyway (ADR-0005); Hibernate solo comprueba que coincide
-    show-sql: true
+    show-sql: false # solo en dev (spec shared/001): escribir cada consulta cuesta en las mediciones
     properties:
       hibernate:
         format_sql: true
@@ -79,6 +79,11 @@ management:
 logging:
   pattern:
     level: "%5p [%X{requestId:-}]" # cada linea de log lleva el X-Request-ID de su peticion (spec identity/002)
+  # Texto por defecto (desarrollo y tests). JSON con el perfil perf y en Docker, con LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs
+  # (ADR-0027, spec shared/001); el requestId va entonces como campo del MDC
+  structured:
+    format:
+      console: ${LOGGING_STRUCTURED_FORMAT_CONSOLE:}
 
 springdoc:
   swagger-ui:

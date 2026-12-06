@@ -47,8 +47,8 @@ Cada criterio se convertirá en al menos un test, salvo los marcados como manual
 
 **Logs**
 
-6. Dado el perfil `perf` (o ningún perfil), cuando una petición escribe una línea de log, entonces la línea es un objeto JSON con el mensaje, el nivel y el `requestId` de la petición. Con el perfil `dev` solo, sigue en texto con el `requestId` en el patrón, como hoy. *Integración con `OutputCaptureExtension`.*
-7. Dado ningún perfil, o el perfil `perf`, entonces `spring.jpa.show-sql` es `false`; con `dev` solo, `true`. Con `dev,perf`, `false`, porque `perf` va detrás y manda. *Test de configuración.*
+6. Dado el perfil `perf`, o la variable `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` (la que pone Docker Compose al backend), cuando una petición escribe una línea de log, entonces la línea es un objeto JSON con el mensaje, el nivel y el `requestId` de la petición. Sin perfil o con `dev`, sigue en texto con el `requestId` en el patrón, como hoy. *Integración con `OutputCaptureExtension`.* (Ajuste de la build: el JSON por defecto rompía los tests que leen el log en texto, así que se aplicó la alternativa prevista en el plan.)
+7. Dado ningún perfil, o el perfil `perf`, entonces `spring.jpa.show-sql` es `false`; con `dev` solo, `true`. Con `dev,perf`, `false`, porque `perf` va detrás y manda. El formato es texto sin perfil y con `dev`, y JSON (`ecs`) con `perf` o con la variable. *Test de configuración.*
 
 **Entorno**
 
@@ -78,7 +78,7 @@ La API REST no cambia: `/actuator` está solo en el puerto de gestión y no sale
 | `management.endpoints.web.exposure.include` | `health,prometheus` | `application.yml` |
 | `management.metrics.distribution.percentiles-histogram` | `http.server.requests` y `hikaricp.connections.acquire` | `application.yml` |
 | `server.tomcat.mbeanregistry.enabled` | `true`, para las métricas de Tomcat | `application.yml` |
-| `logging.structured.format.console` | `ecs` (JSON), salvo en `dev` | `application.yml`, `application-dev.yml`, `application-perf.yml` |
+| `logging.structured.format.console` | vacío (texto) por defecto; `ecs` (JSON) con `perf` o con `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` | `application.yml` y `application-perf.yml`; la variable, en `docker-compose.yml` |
 | `spring.jpa.show-sql` | `false`; `true` en `dev` | `application.yml` y `application-dev.yml` |
 | `GRAFANA_ADMIN_PASSWORD` | sin valor por defecto | `.env`, documentada en `docs/deployment.md` |
 
@@ -103,7 +103,7 @@ Sin migraciones. `event_publication` ya existe (ADR-0004). Prometheus guarda sus
 
 - **`shared` (Nacho):** las métricas del registro de eventos.
 - **Configuración común (`application*.yml`, `pom.xml`, `docker-compose.yml`, `Dockerfile` si hace falta):** las dependencias de Actuator y del registro de Prometheus, el puerto de gestión, los logs y el perfil `perf`.
-- **Todos:** quien arranque el backend sin el perfil `dev` deja de ver las consultas SQL y verá los logs en JSON. En Docker, el backend sigue con `dev` y logs en texto; para medir se arranca con `dev,perf`.
+- **Todos:** quien arranque el backend sin el perfil `dev` deja de ver las consultas SQL. En Docker, el backend sigue con `dev` y los logs pasan a JSON por la variable; para medir se arranca con `dev,perf`.
 - **Fernando y José:** las métricas de negocio quedan para sus módulos, como issues aparte.
 - **Juanjo y Javi:** el panel y el *remote write* son los que usarán sus experimentos (#237).
 
@@ -112,7 +112,7 @@ Sin migraciones. `event_publication` ya existe (ADR-0004). Prometheus guarda sus
 - `[CONFIRMADO]` Las decisiones de diseño son las del DD-007, validado el 1 de diciembre, y las recoge el ADR-0027.
 - `[INFERIDO]` La carpeta de specs transversales es `docs/specs/shared/`, porque lo que cambia es de P1 (`shared` y la configuración común).
 - `[INFERIDO]` El formato JSON es `ecs` (Elastic Common Schema), uno de los que trae Spring Boot. Cualquiera de los tres vale para `jq`.
-- `[INFERIDO]` Por defecto (sin perfil) los logs salen en JSON, igual que con `perf`: así cualquier arranque que no sea de desarrollo, como el despliegue, ya es estructurado.
+- `[CONFIRMADO]` Por defecto los logs siguen en texto, para no cambiar los tests ni el desarrollo local. El JSON lo activan el perfil `perf` y la variable `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`, que pone Docker Compose y que tendrá que poner el despliegue (ajuste de la build, alternativa prevista en el plan).
 
 ## Preguntas abiertas
 
