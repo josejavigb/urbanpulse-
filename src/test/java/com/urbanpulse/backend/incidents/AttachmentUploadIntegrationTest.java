@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
@@ -12,6 +13,7 @@ import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage;
 import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage.Operation;
+import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage.StoreTimeout;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -34,6 +36,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -236,6 +239,155 @@ class AttachmentUploadIntegrationTest {
         assertThat(statusOf(user, incidentId, key)).isEqualTo(AttachmentStatus.EXPIRED);
     }
 
+    @Test
+    void upload_secondPhotoTimesOutAfterStoring_returns202PendingAndKeepsIncidentAndFirstPhoto() throws Exception {
+        // given: una incidencia con una primera foto AVAILABLE
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        MvcResult first = post(user, incidentId, UUID.randomUUID(), jpeg("primera"));
+        assertThat(first.getResponse().getStatus()).isEqualTo(201);
+        long firstId = JsonPath.<Number>read(first.getResponse().getContentAsString(), "$.id").longValue();
+        IncidentResponse incidentBefore = incidentService.findForCurrentUser(incidentId);
+        int objectsBefore = objectStorage.objectCount();
+        // el doble guarda los bytes y despues agota el tiempo: el resultado es incierto
+        objectStorage.timeOutOnStore(StoreTimeout.AFTER_WRITING);
+        UUID key = UUID.randomUUID();
+
+        // when
+        MvcResult second = post(user, incidentId, key, jpeg("segunda"));
+
+        // then: 202 con la operacion PENDING y su Location
+        assertThat(second.getResponse().getStatus()).isEqualTo(202);
+        assertThat(second.getResponse().getHeader("Location"))
+                .endsWith("/api/v1/incidents/" + incidentId + "/attachment-uploads/" + key);
+        String body = second.getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(body, "$.idempotencyKey")).isEqualTo(key.toString());
+        assertThat(JsonPath.<String>read(body, "$.status")).isEqualTo("PENDING");
+        // la incidencia y la primera foto no cambian, y el listado solo muestra la primera
+        assertThat(incidentService.findForCurrentUser(incidentId)).isEqualTo(incidentBefore);
+        List<Number> ids = JsonPath.read(list(user, incidentId).getResponse().getContentAsString(), "$.items[*].id");
+        assertThat(ids.stream().map(Number::longValue)).containsExactly(firstId);
+        assertThat(statusOf(user, incidentId, key)).isEqualTo(AttachmentStatus.PENDING);
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore + 1);
+    }
+
+    @Test
+    void upload_sameKeySameBytes_returns201SameAttachmentWithoutWriting() throws Exception {
+        // given
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("repetida");
+        MvcResult first = post(user, incidentId, key, bytes);
+        assertThat(first.getResponse().getStatus()).isEqualTo(201);
+        int rowsBefore = rowsOf(incidentId);
+        int objectsBefore = objectStorage.objectCount();
+        int storesBefore = objectStorage.calls(Operation.STORE);
+
+        // when
+        MvcResult repeated = post(user, incidentId, key, bytes);
+
+        // then: el mismo adjunto, sin filas ni objetos nuevos y sin escribir
+        assertThat(repeated.getResponse().getStatus()).isEqualTo(201);
+        assertThat(repeated.getResponse().getContentAsString()).isEqualTo(first.getResponse().getContentAsString());
+        assertThat(repeated.getResponse().getHeader("Location")).isEqualTo(first.getResponse().getHeader("Location"));
+        assertThat(rowsOf(incidentId)).isEqualTo(rowsBefore);
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+    }
+
+    @Test
+    void upload_sameKeyOtherBytes_returns409ReusedWithoutWriting() throws Exception {
+        // given
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        assertThat(post(user, incidentId, key, jpeg("original")).getResponse().getStatus()).isEqualTo(201);
+        int rowsBefore = rowsOf(incidentId);
+        int objectsBefore = objectStorage.objectCount();
+        int storesBefore = objectStorage.calls(Operation.STORE);
+
+        // when
+        MvcResult reused = post(user, incidentId, key, jpeg("distinta"));
+
+        // then
+        assertThat(reused.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(reused.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("IDEMPOTENCY_KEY_REUSED");
+        assertThat(rowsOf(incidentId)).isEqualTo(rowsBefore);
+        assertThat(objectStorage.objectCount()).isEqualTo(objectsBefore);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+    }
+
+    @Test
+    void upload_sameKeyWhileInProgress_returns409InProgress() throws Exception {
+        // given: una reserva PENDING cuyo intento empezo hace un minuto (el plazo es de 2)
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("en curso");
+        insertRow(incidentId, user, AttachmentStatus.PENDING, key, bytes, OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(1));
+        int storesBefore = objectStorage.calls(Operation.STORE);
+
+        // when
+        MvcResult inProgress = post(user, incidentId, key, bytes);
+
+        // then
+        assertThat(inProgress.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(inProgress.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("IDEMPOTENCY_KEY_IN_PROGRESS");
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(storesBefore);
+        assertThat(statusOf(user, incidentId, key)).isEqualTo(AttachmentStatus.PENDING);
+    }
+
+    @Test
+    void upload_sameKeyOtherUser_isAnIndependentUpload() throws Exception {
+        // given: dos ciudadanos con la misma clave, cada uno en su incidencia
+        long userA = NEXT_USER.getAndIncrement();
+        long incidentA = createIncidentFor(userA);
+        long userB = NEXT_USER.getAndIncrement();
+        long incidentB = createIncidentFor(userB);
+        UUID key = UUID.randomUUID();
+        byte[] bytes = jpeg("misma clave");
+
+        // when
+        MvcResult uploadA = post(userA, incidentA, key, bytes);
+        MvcResult uploadB = post(userB, incidentB, key, bytes);
+
+        // then: dos adjuntos distintos, cada uno con su fila y su objeto
+        assertThat(uploadA.getResponse().getStatus()).isEqualTo(201);
+        assertThat(uploadB.getResponse().getStatus()).isEqualTo(201);
+        long idA = JsonPath.<Number>read(uploadA.getResponse().getContentAsString(), "$.id").longValue();
+        long idB = JsonPath.<Number>read(uploadB.getResponse().getContentAsString(), "$.id").longValue();
+        assertThat(idA).isNotEqualTo(idB);
+        assertThat(statusOf(userA, incidentA, key)).isEqualTo(AttachmentStatus.AVAILABLE);
+        assertThat(statusOf(userB, incidentB, key)).isEqualTo(AttachmentStatus.AVAILABLE);
+        assertThat(jdbc.queryForObject("select count(distinct storage_key) from attachments where idempotency_key = ?",
+                Integer.class, key)).isEqualTo(2);
+    }
+
+    @Test
+    void getUpload_asOtherCitizenOrUnknownKey_returns404AttachmentUploadNotFound() throws Exception {
+        // given: una subida del ciudadano A
+        long userA = NEXT_USER.getAndIncrement();
+        long incidentA = createIncidentFor(userA);
+        long userB = NEXT_USER.getAndIncrement();
+        UUID key = UUID.randomUUID();
+        assertThat(post(userA, incidentA, key, jpeg("de A")).getResponse().getStatus()).isEqualTo(201);
+
+        // when / then: el autor la consulta sin reenviar el fichero
+        MvcResult own = getUpload(userA, incidentA, key);
+        assertThat(own.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(own.getResponse().getContentAsString(), "$.status")).isEqualTo("AVAILABLE");
+        assertThat(JsonPath.<Number>read(own.getResponse().getContentAsString(), "$.attachment.id")).isNotNull();
+        // otro ciudadano con la misma clave, y el autor con una clave que no existe: el mismo 404
+        for (MvcResult notFound : List.of(getUpload(userB, incidentA, key), getUpload(userA, incidentA, UUID.randomUUID()))) {
+            assertThat(notFound.getResponse().getStatus()).isEqualTo(404);
+            assertThat(JsonPath.<String>read(notFound.getResponse().getContentAsString(), "$.code"))
+                    .isEqualTo("ATTACHMENT_UPLOAD_NOT_FOUND");
+        }
+    }
+
     private AttachmentUploadResponse uploadWithKey(long incidentId, UUID key, byte[] bytes) {
         return attachmentService.upload(incidentId, "image/jpeg", new ByteArrayInputStream(bytes), key);
     }
@@ -288,6 +440,19 @@ class AttachmentUploadIntegrationTest {
                 now.minusMinutes(1), status.name(), idempotencyKey,
                 reserved ? stored.sha256() : null, reserved ? attemptedAt : null,
                 reserved ? now.plusHours(24) : null);
+    }
+
+    // Subida por HTTP como el usuario indicado, con la cabecera Idempotency-Key
+    private MvcResult post(long userId, long incidentId, UUID key, byte[] bytes) throws Exception {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        MockMultipartFile file = new MockMultipartFile("file", "foto.jpg", "image/jpeg", bytes);
+        return mvc.perform(multipart("/api/v1/incidents/{id}/attachments", incidentId).file(file)
+                .header("Idempotency-Key", key.toString())).andReturn();
+    }
+
+    private MvcResult getUpload(long userId, long incidentId, UUID key) throws Exception {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        return mvc.perform(get("/api/v1/incidents/{id}/attachment-uploads/{key}", incidentId, key)).andReturn();
     }
 
     private MvcResult list(long userId, long incidentId) throws Exception {

@@ -32,7 +32,8 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
 
     // Bloqueos de la subida con clave (spec 016, T5) en SQL nativo: Hibernate 7.2.7 no aplica la espera del bloqueo
     // en PostgreSQL (IncidentService.lockForUpdate). Sin esperar: si otra transaccion tiene la fila, PostgreSQL
-    // responde lock_not_available (55P03); Hibernate lo convierte en LockTimeoutException y Spring lo traduce a\n    // CannotAcquireLockException (subclase de PessimisticLockingFailureException), comprobado con PostgreSQL 16.
+    // responde lock_not_available (55P03); Hibernate lo convierte en LockTimeoutException y Spring lo traduce a
+    // CannotAcquireLockException (subclase de PessimisticLockingFailureException), comprobado con PostgreSQL 16.
     @Query(value = """
             select * from attachments
             where uploader_id = :uploaderId and incident_id = :incidentId and idempotency_key = :idempotencyKey

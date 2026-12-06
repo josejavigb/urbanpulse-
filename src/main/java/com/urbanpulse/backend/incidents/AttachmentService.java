@@ -105,6 +105,23 @@ public class AttachmentService {
     }
 
     /**
+     * Estado de una subida con clave del usuario actual (spec incidents/016), sin reenviar el fichero. Solo lee: nunca
+     * concilia ni toca el almacen. Una subida FAILED lleva el codigo ATTACHMENT_UPLOAD_FAILED (reenviar con la misma
+     * clave); EXPIRED se devuelve con su estado.
+     *
+     * @throws AttachmentUploadNotFoundException si la clave no existe en la incidencia o es de otra persona
+     */
+    @Transactional(readOnly = true)
+    public AttachmentUploadResponse findUpload(Long incidentId, UUID idempotencyKey) {
+
+        // Sin sesion: 401 antes de revelar si la subida existe
+        Long uploaderId = currentUserService.currentUserId();
+        return attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(uploaderId, incidentId, idempotencyKey)
+                .map(attachment -> uploadResponse(idempotencyKey, attachment))
+                .orElseThrow(() -> new AttachmentUploadNotFoundException(idempotencyKey));
+    }
+
+    /**
      * Guarda el fichero y sus metadatos. El tipo se decide por los primeros bytes y debe coincidir con el
      * Content-Type declarado. El fichero se escribe antes del commit; si la transaccion se deshace, se borra.
      *
@@ -230,7 +247,8 @@ public class AttachmentService {
     private AttachmentUploadResponse uploadResponse(UUID idempotencyKey, Attachment attachment) {
         AttachmentResponse response = attachment.getStatus() == AttachmentStatus.AVAILABLE
                 ? toResponse(attachment) : null;
-        return new AttachmentUploadResponse(idempotencyKey, attachment.getStatus(), response, null);
+        String code = attachment.getStatus() == AttachmentStatus.FAILED ? "ATTACHMENT_UPLOAD_FAILED" : null;
+        return new AttachmentUploadResponse(idempotencyKey, attachment.getStatus(), response, code);
     }
 
     private static String extensionOf(String contentType) {

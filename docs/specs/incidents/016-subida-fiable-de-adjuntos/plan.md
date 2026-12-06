@@ -195,7 +195,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
   - `.\mvnw.cmd -B '-Dtest=AttachmentControllerTest,AttachmentUploadIntegrationTest' test`
   - `.\mvnw.cmd -Dtest=OpenApiContractTest -DupdateSnapshot=true test`
   - `git diff docs/api/openapi.json`: el 201 no cambia y no aparece un 200.
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Saneado de EXIF
 
