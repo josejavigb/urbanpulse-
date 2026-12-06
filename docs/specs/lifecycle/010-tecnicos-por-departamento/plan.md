@@ -16,7 +16,7 @@ Este plan:
 
 **Sin migraciones, sin tablas, sin columnas y sin índices nuevos.** Los avisos usan `notifications` y su clave única `(event_key, recipient_id)`. Sin dependencias nuevas en `pom.xml` ni en `frontend/package.json`.
 
-## Hechos comprobados en `develop` (52510a8)
+## Hechos comprobados en `develop` (2170239)
 
 - **`identity.UserDirectory` (spec `identity/011`, PR #280, fusionada):**
   - `Set<Long> departmentIdsOf(Long userId)`: departamentos **activos** del técnico; vacío si no tiene, no es técnico o no existe.
@@ -27,6 +27,7 @@ Este plan:
 - **`AssignmentService.assign`:** rol → `departmentExists` (422) → `moveToAssigned` (bloqueo, 404, 409) → `recordAssignment`. `replaceActiveAssignment` crea la `Assignment` con `startedAt = now` y `recordAssignment` guarda el `StatusChange` con el mismo `now`. Las dos fábricas truncan a micros, así que `startedAt` y `createdAt` coinciden.
   - **Ojo:** al reasignar **sí** se guarda un `StatusChange` `ASSIGNED -> ASSIGNED` (lo comprueba `AssignmentConcurrencyIntegrationTest`); lo que no se publica es `IncidentStatusChanged`. La frase de la spec "al reasignar no hay StatusChange" no coincide con el código, pero no cambia nada de este plan: `occurredAt` es `startedAt` en los dos casos (ver "Riesgos y notas").
 - **`NotificationListener`:** `@ApplicationModuleListener` (asíncrono, transacción propia, registro JDBC de ADR-0004). `insertAndQueueEmail` ya hace el `insertIfAbsent`, el `PENDING` según la preferencia y `NotificationCreated` solo si la fila es nueva. `EventKeys` deriva las claves de campos del evento. `event_key` es `varchar(120)`: `IncidentAssigned:<id>:<id>:<Instant>` cabe (< 90 caracteres).
+- **ADR-0019 (aceptado, sustituye a 0014):** `search` podrá escuchar `IncidentAssigned` para la tabla de resumen del panel (DD-006) y aplicará cada evento solo si su `occurredAt` es posterior al guardado (`department_at`). El permiso del técnico en el panel no sale del evento sino de `UserDirectory.departmentIdsOf` e `incidentIdsAssignedTo`. No cambia nada de este plan, pero obliga a que `occurredAt` crezca con cada asignación de una misma incidencia.
 - **Contrato:** `IncidentLifecycleController` documenta el 403 de `:start` como "Rol no permitido: FORBIDDEN". `LifecycleOpenApiErrorsIntegrationTest` comprueba los códigos de cada operación, que no cambian.
 - **Tests que hoy llaman a `:start` con un técnico sin departamento** (darán 403 tras el paso 2): `StatusChangeServiceTest`, `StatusChangeIntegrationTest`, `AssignmentIntegrationTest`, `AssignmentConcurrencyIntegrationTest` y `incidents/VolumeDataIntegrationTest` (este último con `tecnico@urbanpulse.dev` real sobre incidencias al azar en `ASSIGNED`).
 - **`scripts/demo-data`:** `buildPlan` recibe `technicians` (un número) y elige el técnico al azar con `random.int(0, technicians - 1)`. El seed del perfil `dev` (`afterMigrate.sql`) da al menos un técnico a cada departamento.
@@ -105,6 +106,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
     - `assign_fromValidated_publishesIncidentAssignedWithTheStartOfTheAssignment` (criterio 9): `occurredAt` igual a `startedAt` de la asignación guardada y al `createdAt` del `StatusChange`; siguen `IncidentStatusChanged` y la auditoría.
     - `assign_fromReopened_publishesIncidentAssigned` (criterio 9).
     - `reassign_publishesIncidentAssignedWithTheNewDepartmentAndNoStatusChangedEvent` (criterio 10).
+    - `reassign_publishesALaterOccurredAtThanThePreviousAssignment` (ADR-0019: `search` descarta un evento con `occurredAt` anterior al guardado).
     - Criterio 11, un test por fallo: 403, 422 `INVALID_DEPARTMENT`, 404, 409 y choque del índice (`AssignmentConflictException`): ningún `IncidentAssigned` publicado.
   - `AssignmentIntegrationTest` (con `@RecordApplicationEvents`, como ya hace): asignar y reasignar publican un `IncidentAssigned` cada uno con el departamento correcto; un `:assign` con 409 no publica ninguno.
 - Verificar: `./mvnw -Dtest='AssignmentServiceTest,AssignmentIntegrationTest' test`
@@ -230,5 +232,5 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
 - **Frase de la spec sobre la reasignación:** el criterio 9 y el javadoc del evento dicen "al reasignar no hay StatusChange", pero el código guarda `ASSIGNED -> ASSIGNED` (sin `IncidentStatusChanged`). No afecta a la implementación; se propone corregir la frase de la spec en la revisión.
 - **Avisos a técnicos que entran después:** se avisa a los técnicos que tiene el departamento al procesar el evento (supuesto de la spec). Aceptado: es un aviso, no un permiso.
 - **Carga de avisos:** un departamento con muchos técnicos genera un aviso (y quizá un correo) por técnico y asignación. Con los volúmenes de la v1 (decenas de técnicos) no es un problema.
-- **Consumidores futuros de `IncidentAssigned`** (`search`, DD-006): deben ser idempotentes (ADR-0004); el evento no lleva actor ni departamento anterior.
+- **Consumidores de `IncidentAssigned`** (`search`, DD-006, ADR-0019): idempotentes y ordenados por `occurredAt` (ADR-0004 y ADR-0019); el evento no lleva actor ni departamento anterior. Si dos asignaciones de la misma incidencia tuvieran el mismo `occurredAt` (reloj con poca resolución), `search` se quedaría con la primera: el bloqueo de fila de `:assign` las serializa y `Instant.now()` va en micros, y el test de la reasignación lo comprueba.
 - **P-1 (cola del técnico)** no se toca aquí: hasta la spec de `search`, la bandeja sigue enseñando al técnico todas las `ASSIGNED`, aunque solo pueda empezar las suyas.
