@@ -8,7 +8,7 @@ fecha: 2026-12-05
 
 # 012 · Prioridad asistida por categoría
 
-Issue: #300 · Depende de la spec `lifecycle/004` (prioridad manual, implementada) · Toca la pantalla de prioridad del panel de acciones del personal (spec `frontend/002`) · Cierra la deuda D-L6
+Issue: #300 · Depende de la spec `lifecycle/004` (prioridad manual, implementada) · Toca la pantalla de prioridad del panel de acciones del personal (spec `frontend/002`) y añade una pantalla en `/admin` (spec `frontend/008`) · Cierra la deuda D-L6
 
 ## Objetivo
 
@@ -28,13 +28,14 @@ El RF10 pide prioridad "manual o asistida", guardando siempre la justificación,
   - La columna nueva `priority_changes.assisted` y el campo `assisted` en `PriorityChangeResponse`.
   - La auditoría (RF18) de los cambios de sugerencia y de los cambios de prioridad asistidos.
   - En el frontend, el botón "Usar la sugerida" en `PriorityForm` (panel de acciones del personal).
+  - En el frontend, la pantalla "Prioridad sugerida" (`/admin/priority-suggestions`, solo `ADMIN`), como la de categorías (spec `frontend/008`): lista cada categoría activa con su sugerencia o "Sin sugerencia", y permite fijarla, cambiarla y quitarla. Las sugerencias de una categoría dada de baja (decisión 4) aparecen también, marcadas "Inactiva" y solo con "Quitar".
+  - En el frontend, los textos de las acciones de auditoría nuevas en `auditActions` (`frontend/src/features/identity/admin/adminMessages.ts`): `PRIORITY_SUGGESTION_SET` ("Prioridad sugerida fijada") y `PRIORITY_SUGGESTION_REMOVED` ("Prioridad sugerida quitada").
   - Cerrar la D-L6 y actualizar la línea del RF10 en `.agents/context/domain.md`, en la fase de build.
 - Fuera de alcance:
   - Cualquier modelo, predicción o aprendizaje a partir del historial: es el RF20, fuera de la v1.
   - Aplicar la sugerencia sola al crear o validar la incidencia: la prioridad la sigue fijando siempre un `OPERATOR` (spec `lifecycle/004`, decisión 2).
   - Sugerencias por otros criterios (departamento, distrito, contexto urbano).
   - Cambiar las rutas `/categories` o la entidad `Category` de `identity`.
-  - La pantalla de administración de sugerencias: el `ADMIN` las gestiona por la API (deuda D-L21).
   - Mostrar "asistida" en el historial de prioridad del detalle (spec `frontend/014`): el dato llega en la respuesta, y la pantalla la decide su dueño.
   - Añadir `assisted` al evento `IncidentPriorityChanged` (spec `lifecycle/011`, decisión 10).
   - Índices nuevos (decisión 11).
@@ -42,7 +43,7 @@ El RF10 pide prioridad "manual o asistida", guardando siempre la justificación,
 ## Decisiones de diseño
 
 1. **La sugerencia vive en `lifecycle`, no en la categoría.** Es una regla de cómo se prioriza, no un dato del catálogo. Guardarla en `Category` cambiaría una entidad de `identity` (alternativa descartada en la issue). `lifecycle` la referencia por `categoryId`, sin clave ajena (ADR-0003).
-2. **Una sugerencia por categoría, que se sustituye o se quita.** `PUT` la crea o la cambia (idempotente) y `DELETE` la quita. Sin historial propio: los cambios quedan en la auditoría (decisión 8).
+2. **Una sugerencia por categoría, que se sustituye o se quita.** `PUT` la crea (201 con `Location` a la misma ruta) o la sustituye (200, también si ya era la misma), y es idempotente: repetirlo deja el mismo estado. `DELETE` la quita. Sin historial propio: los cambios quedan en la auditoría (decisión 8).
 3. **Solo se fija para una categoría activa** (`CatalogService.categoryExists`); si no, 422 `INVALID_CATEGORY`, el mismo código que `incidents` usa para una categoría no válida. Quitarla no comprueba la categoría, para poder limpiar la de una categoría dada de baja.
 4. **Una sugerencia ya fijada sigue valiendo si la categoría se da de baja.** Las incidencias antiguas conservan su categoría inactiva (como `departmentOf`) y siguen necesitando prioridad. El `ADMIN` puede quitarla si ya no sirve. Así no se consulta el catálogo en cada lectura.
 5. **Solo el `ADMIN` gestiona las sugerencias** (`requireAnyRole(Role.ADMIN)`); el resto de roles, 403. **El personal** (`OPERATOR`, `TECHNICIAN`, `ADMIN`) consulta la sugerencia de una incidencia, como el historial de prioridad (spec `lifecycle/004`, decisión 6). El `CITIZEN`, 403.
@@ -63,8 +64,8 @@ Cada criterio se convertirá en al menos un test. Backend: unitarios de los serv
 
 ### Gestión de sugerencias (`ADMIN`)
 
-1. Dado una categoría activa sin sugerencia, cuando un `ADMIN` fija `HIGH`, entonces responde 200 con `categoryId`, `priority = HIGH`, `updatedBy` y `updatedAt`, la sugerencia queda guardada y se publica `PRIORITY_SUGGESTION_SET` con "sin sugerencia → HIGH". *Unitario, web e integración.*
-2. Dado una categoría con sugerencia `MEDIUM`, cuando un `ADMIN` fija `HIGH`, entonces queda `HIGH` y se audita "MEDIUM → HIGH". Si fija otra vez `MEDIUM` cuando ya es `MEDIUM`, responde 200 y no se audita nada. *Unitario e integración.*
+1. Dado una categoría activa sin sugerencia, cuando un `ADMIN` fija `HIGH`, entonces responde 201 con `Location` a `/api/v1/priority-suggestions/{categoryId}` y con `categoryId`, `priority = HIGH`, `updatedBy` y `updatedAt`, la sugerencia queda guardada y se publica `PRIORITY_SUGGESTION_SET` con "sin sugerencia → HIGH". *Unitario, web e integración.*
+2. Dado una categoría con sugerencia `MEDIUM`, cuando un `ADMIN` fija `HIGH`, entonces responde 200 (sin `Location`), queda `HIGH` y se audita "MEDIUM → HIGH". Si fija otra vez `MEDIUM` cuando ya es `MEDIUM`, responde 200 y no se audita nada. *Unitario, web e integración.*
 3. Dado una categoría inactiva o que no existe, cuando un `ADMIN` fija una sugerencia, entonces responde 422 `INVALID_CATEGORY` y no se guarda ni se audita nada. *Unitario y web.*
 4. Dado una petición sin prioridad, responde 422 `VALIDATION_ERROR`; con una prioridad que no existe, o con un `categoryId` que no es un número, 400 `MALFORMED_REQUEST`. *Web.*
 5. Dado una categoría con sugerencia, cuando un `ADMIN` la quita, entonces responde 204, deja de haber sugerencia y se publica `PRIORITY_SUGGESTION_REMOVED` con "HIGH → sin sugerencia", aunque la categoría esté inactiva. Dado una categoría sin sugerencia, cuando la quita, entonces responde 404 `PRIORITY_SUGGESTION_NOT_FOUND`. *Unitario, web e integración.*
@@ -99,6 +100,15 @@ Cada criterio se convertirá en al menos un test. Backend: unitarios de los serv
 22. Dado una respuesta 422 `PRIORITY_SUGGESTION_MISMATCH` o `PRIORITY_SUGGESTION_UNAVAILABLE`, cuando llega, entonces muestra "La sugerencia ha cambiado. Vuelve a abrir el formulario para ver la actual." y no cierra el formulario.
 23. Dado que el motivo está vacío, cuando pulsa "Usar la sugerida" y envía, entonces no se envía nada y pide el motivo, como en la spec `frontend/002`.
 
+### Frontend (pantalla "Prioridad sugerida" en `/admin`, Vitest + Testing Library + MSW)
+
+24. Dado un `ADMIN` en `/admin/priority-suggestions`, cuando carga, entonces ve el nombre de cada categoría activa (`GET /api/v1/categories?includeInactive=true`) con su prioridad sugerida en texto ("Alta") o "Sin sugerencia" (`GET /api/v1/priority-suggestions`). Una sugerencia de una categoría dada de baja aparece con el nombre de la categoría y "Inactiva", solo con "Quitar".
+25. Dado una categoría sin sugerencia, cuando el `ADMIN` elige una prioridad y la fija, entonces se envía `PUT /api/v1/priority-suggestions/{categoryId}` con esa prioridad, la lista la muestra y sale un aviso de éxito. Dado una categoría con sugerencia, cuando la cambia, entonces la lista muestra la nueva.
+26. Dado una categoría con sugerencia, cuando el `ADMIN` pulsa "Quitar" y lo confirma, entonces se envía `DELETE /api/v1/priority-suggestions/{categoryId}` y la categoría pasa a "Sin sugerencia".
+27. Dado una respuesta 422 `INVALID_CATEGORY` al fijar, entonces ve "La categoría no existe o está dada de baja." y la lista se vuelve a cargar; dado un 403 `FORBIDDEN` al cargar, fijar o quitar, entonces ve "No tienes permiso." (`FORBIDDEN` de `lib/errors.ts`). En ningún caso la lista muestra un cambio que no se ha guardado.
+28. Dado un `CITIZEN`, un `OPERATOR` o un `TECHNICIAN`, cuando abre `/admin/priority-suggestions`, entonces el guardia de rutas lo lleva a su inicio (spec `frontend/008`, criterio 2). Dado un `ADMIN` en `/admin`, entonces ve el acceso "Prioridad sugerida".
+29. Dado entradas de auditoría con `PRIORITY_SUGGESTION_SET` y `PRIORITY_SUGGESTION_REMOVED`, cuando el `ADMIN` abre `/admin/audit-logs`, entonces ve "Prioridad sugerida fijada" y "Prioridad sugerida quitada" (spec `frontend/008`, criterio 10).
+
 Las fronteras de módulo las sigue verificando `ModularityTests`, y el contrato, `OpenApiContractTest`.
 
 ## Contrato (ADR-0008)
@@ -106,14 +116,14 @@ Las fronteras de módulo las sigue verificando `ModularityTests`, y el contrato,
 | Método | Ruta | Rol | Petición | Respuesta | Errores |
 |---|---|---|---|---|---|
 | GET | `/api/v1/priority-suggestions` | `ADMIN` | — | 200 `List<PrioritySuggestionResponse>` | 401, 403 `FORBIDDEN` |
-| PUT | `/api/v1/priority-suggestions/{categoryId}` | `ADMIN` | `SetPrioritySuggestionRequest` | 200 `PrioritySuggestionResponse` | 400 `MALFORMED_REQUEST`, 401, 403 `FORBIDDEN`, 422 `INVALID_CATEGORY` o `VALIDATION_ERROR` |
+| PUT | `/api/v1/priority-suggestions/{categoryId}` | `ADMIN` | `SetPrioritySuggestionRequest` | 201 `PrioritySuggestionResponse` con `Location` si la crea; 200 `PrioritySuggestionResponse` si la sustituye o ya era la misma | 400 `MALFORMED_REQUEST`, 401, 403 `FORBIDDEN`, 422 `INVALID_CATEGORY` o `VALIDATION_ERROR` |
 | DELETE | `/api/v1/priority-suggestions/{categoryId}` | `ADMIN` | — | 204 | 400 `MALFORMED_REQUEST`, 401, 403 `FORBIDDEN`, 404 `PRIORITY_SUGGESTION_NOT_FOUND` |
 | GET | `/api/v1/incidents/{id}/priority-suggestion` | `OPERATOR`, `TECHNICIAN`, `ADMIN` | — | 200 `IncidentPrioritySuggestionResponse` | 400 `MALFORMED_REQUEST`, 401, 403 `FORBIDDEN`, 404 `INCIDENT_NOT_FOUND` |
 | POST | `/api/v1/incidents/{id}:set-priority` (cambia) | `OPERATOR` | `SetPriorityRequest` con `acceptedSuggestion` | 200 `IncidentResponse` | Los de la spec `lifecycle/004` y 422 `PRIORITY_SUGGESTION_UNAVAILABLE` o `PRIORITY_SUGGESTION_MISMATCH` |
 | GET | `/api/v1/incidents/{id}/priority-changes` (cambia) | Como en la spec `lifecycle/004` | — | 200 `CursorPage<PriorityChangeResponse>` con `assisted` | Como en la spec `lifecycle/004` |
 
 - El listado no se pagina: tiene como mucho una fila por categoría, un catálogo cerrado de decenas, como `GET /categories` (regla de la Q-3 del DD-001).
-- `PUT` es idempotente y responde 200 tanto al crear como al cambiar: la sugerencia se identifica por la categoría, no tiene id propio, así que no hay `Location` nuevo que devolver.
+- `PUT` es idempotente: repetir la misma petición deja el mismo estado. Responde 201 cuando la categoría no tenía sugerencia y la crea, con `Location` a la misma ruta (la sugerencia se identifica por la categoría, sin id propio), como pide ADR-0008 para una creación; 200 cuando sustituye la que había o ya era la misma.
 - `acceptedSuggestion` es opcional: si falta o es `null`, vale `false`. Los clientes de ahora siguen funcionando igual.
 
 ```java
@@ -173,11 +183,15 @@ Dos migraciones nuevas de `lifecycle` en `src/main/resources/db/migration/`. El 
 
 ## Impacto en otros módulos
 
-- **P1 (`identity`), Nacho:** solo se usa lo que ya es público. `CatalogService.categoryExists` al fijar la sugerencia, `CurrentUserService.requireAnyRole` y `currentUserId`, y la auditoría con `AuditableAction`, que `identity` guarda sin cambios. No se toca `/categories` ni `Category`. Lo revisa en esta PR por el uso del catálogo y de la auditoría.
+- **P1 (`identity`), Nacho:** solo se usa lo que ya es público. `CatalogService.categoryExists` al fijar la sugerencia, `CurrentUserService.requireAnyRole` y `currentUserId`, y la auditoría con `AuditableAction`, que `identity` guarda sin cambios. No se toca `/categories` ni `Category`. Lo revisa en esta PR por el uso del catálogo y de la auditoría, y por estos cambios en su frontend, que se le declaran:
+  - `frontend/src/features/identity/admin/adminMessages.ts`: las dos entradas nuevas de `auditActions` (`PRIORITY_SUGGESTION_SET` y `PRIORITY_SUGGESTION_REMOVED`), sugerencia suya, con su test en `AuditLogPage.test.tsx`.
+  - `frontend/src/features/identity/admin/AdminHomePage.tsx`: el acceso "Prioridad sugerida" en la lista de secciones de `/admin`, con su test en `AdminHomePage.test.tsx`.
+  - No cambian los componentes de categorías (`CategoriesPage`, `CatalogForm`, `CatalogItem`, `useCatalog`) ni `adminApi.ts`: la pantalla nueva vive en `lifecycle` y pide las categorías con su propio cliente.
 - **P2 (`incidents`):** ninguno. Se usa `IncidentResponse.categoryId`, que devuelve `IncidentService.changePriority` y `findById`.
 - **P4 (`search`), Javi:** ninguno. El evento de la spec `lifecycle/011` no cambia (decisión 10).
 - **Frontend (`frontend/src/features/lifecycle/`):** `PriorityForm.tsx`, `lifecycleApi.ts` y sus tests, que son del panel de acciones de `lifecycle` (spec `frontend/002`). `StaffActionPanel` no cambia sus props: la sugerencia se pide por el id de la incidencia. El historial del detalle (spec `frontend/014`, Juanjo) no se toca.
-- **Documentación, en la fase de build:** `docs/specs/lifecycle/deuda-tecnica.md` (cerrar D-L6 y abrir D-L21), la línea del RF10 de `.agents/context/domain.md` ("solo prioridad manual; la asistida es predicción" pasa a decir que la asistida por categoría está en la v1 y la predicción es el RF20) y `CHANGELOG.md`.
+- **Frontend, la pantalla de administración:** `frontend/src/features/lifecycle/admin/` (página, cliente y tests), de `lifecycle`. La ruta `/admin/priority-suggestions` (solo `ADMIN`, dueño P3) se añade en `frontend/src/app/access.ts`, `frontend/src/app/routes.tsx` y la tabla "Rutas" de la spec `frontend/001`, como cada ruta nueva.
+- **Documentación, en la fase de build:** `docs/specs/lifecycle/deuda-tecnica.md` (cerrar D-L6), la línea del RF10 de `.agents/context/domain.md` ("solo prioridad manual; la asistida es predicción" pasa a decir que la asistida por categoría está en la v1 y la predicción es el RF20) y `CHANGELOG.md`.
 
 ## Supuestos
 
@@ -185,12 +199,10 @@ Dos migraciones nuevas de `lifecycle` en `src/main/resources/db/migration/`. El 
 2. `[CONFIRMADO]` `CatalogService.categoryExists` da `false` para una categoría inactiva, inexistente o `null` (spec `identity/006`).
 3. `[CONFIRMADO]` La tabla de resumen del DD-006 (7.2 a 7.4) solo guarda la prioridad actual y su instante: no necesita `assisted`.
 4. `[CONFIRMADO]` Las categorías son un catálogo cerrado de decenas: el listado de sugerencias no necesita paginación ni índices.
-5. `[INFERIDO]` El `ADMIN` puede gestionar las sugerencias por la API (Swagger) mientras no haya pantalla (D-L21), como hizo con las categorías antes de la spec `frontend/008`.
-
 ## Deuda técnica
 
 - **Se cierra D-L6** (en la fase de build): la prioridad asistida existe, con una sugerencia por categoría. La predicción sigue siendo el RF20.
-- **Se abre D-L21** (en la fase de build): sin pantalla de administración de las sugerencias. Por qué: el alcance de la #300 es el flujo del operador. Riesgo: en la demo, el `ADMIN` tiene que usar la API. Revisar cuando: se amplíen las pantallas de administración (spec `frontend/008`). Se resuelve con una pantalla en `/admin`.
+- No se abre ninguna deuda nueva: la pantalla de administración de las sugerencias entra en esta spec.
 
 ## Preguntas abiertas
 
