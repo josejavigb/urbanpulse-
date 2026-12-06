@@ -85,7 +85,13 @@ Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca c�
   - Issues propuestos para Fernando y José con las métricas de negocio: se los paso a Nacho para que los cree.
 - Test que lo demuestra: la prueba de humo manual del criterio 13 (capturas de Grafana con k6 y Micrometer y la salida de `jq`) y `./mvnw -B verify` (criterio 14).
 - Verificar: `docker compose --profile app --profile observability up -d`, `docker compose --profile loadtest run --rm k6 run /scripts/smoke/smoke.js` y `./mvnw -B verify`.
-- [ ] Hecho
+- Notas de la build:
+  - **La salud no depende del correo.** En la prueba de humo, sin Mailpit, el indicador del correo de Actuator dejaba `/actuator/health` en `DOWN` (503) y el backend en `unhealthy`. Con ADR-0013 el correo es un canal secundario, así que `management.health.mail.enabled: false`. Lo cubre `HealthWithoutMailIntegrationTest` (`@Tag("regression")`), en rojo antes del cambio.
+  - **k6 escribe siempre en Prometheus:** `K6_OUT=experimental-prometheus-rw` en el servicio, sin flags en el comando.
+  - **C4:** los cuatro contenedores con el tag `Operación` salen solo en la vista nueva `Operacion`; las demás vistas excluyen el tag y quedan iguales (comparado con la exportación JSON de Structurizr antes y después).
+  - **Prueba de humo (criterio 13):** con la pila arrancada, k6 hizo 8103 peticiones sin fallos; Prometheus leía `backend`, `postgres` y `prometheus`; el p95 de `login` era 0,60 s en k6 y 0,59 s en el servidor; y `jq` encontró por su `X-Request-ID` la línea JSON del aviso de acceso denegado del `setup()`.
+  - **Entorno de la build:** `docker compose build` no funciona aquí (Maven, dentro de la imagen, no tiene salida a internet). La prueba de humo usó el `.jar` compilado fuera, montado en `eclipse-temurin:17-jre`. Con `--build` en una máquina normal no hace falta.
+- [x] Hecho
 
 ## Verificación final
 

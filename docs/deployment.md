@@ -64,6 +64,9 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `URBANPULSE_MAIL_RETRY_DELAY` | `2s` | Espera entre esos intentos |
 | `URBANPULSE_MAIL_SENDING_TIMEOUT` | `10m` | Tiempo en `SENDING` tras el que un correo pasa a `FAILED`, sin reenviarlo (issue #260). Revísalo si subes los intentos, la espera o los tiempos de espera del SMTP |
 | `URBANPULSE_MAIL_SENDING_TIMEOUT_CRON` | `0 */5 * * * *` | Cuándo busca la tarea los correos atascados en `SENDING`: cron de Spring; `-` la desactiva |
+| `MANAGEMENT_PORT` | `8081` | Puerto de gestión: `/actuator/health` y `/actuator/prometheus`, y nada más (ADR-0027). No se publica fuera de la red de Docker |
+| `LOGGING_STRUCTURED_FORMAT_CONSOLE` | vacío (texto) | `ecs` escribe cada línea de log como JSON, con el `requestId` como campo. Docker Compose lo pone en el backend; el perfil `perf` también |
+| `GRAFANA_ADMIN_PASSWORD` | **ninguno: obligatorio con `--profile observability`** | Contraseña del usuario `admin` de Grafana. Sin ella, Grafana no arranca. Es un secreto: solo en `.env` |
 
 Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_SECRET`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le fija el perfil `dev`. Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
 
@@ -74,6 +77,17 @@ Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose -
   - Crea un usuario de ejemplo por rol, con la contraseña `urbanpulse-dev`. Están en `src/main/resources/db/seed/`, un callback de Flyway que no queda en el historial de migraciones.
   - Envía el correo a Mailpit (`localhost:1025`).
   - **No lo uses fuera de local.**
+- **`perf`:** para las mediciones (ADR-0027). Logs en JSON y sin escribir cada consulta SQL (`show-sql` solo está activo en `dev`). Se combina con `dev` (`dev,perf`) para tener los usuarios de ejemplo.
+
+### Observabilidad
+
+Métricas, alertas y paneles del monolito (ADR-0027, spec `shared/001`). Cómo usarlos en local: [development.md](development.md#observabilidad-prometheus-grafana-y-k6).
+
+- **Puerto de gestión:** Actuator responde en `MANAGEMENT_PORT` (8081), no en el de la API, y solo con `health` y `prometheus`. El *healthcheck* del backend en Docker Compose usa `/actuator/health`. La salud no depende del correo: un SMTP caído no marca el backend como caído.
+- **Perfiles de Docker Compose:**
+  - `observability`: Prometheus (`prom/prometheus:v3.5.0`, 15 días de retención), Grafana (`grafana/grafana:12.1.1`) y el exportador de PostgreSQL (`prometheuscommunity/postgres-exporter:v0.17.1`). Prometheus y Grafana solo escuchan en `127.0.0.1`; el exportador no publica puertos.
+  - `loadtest`: k6 (`grafana/k6:1.2.2`), que envía sus métricas a Prometheus por *remote write*.
+- **Configuración:** `observability/prometheus/` (lectura cada 15 s, alertas en `rules.yml` y sus tests en `rules.test.yml`) y `observability/grafana/` (fuente de datos y paneles, cargados al arrancar). Los umbrales de las alertas son propuestas del DD-007, hasta medirlos.
 
 ### Correo
 
@@ -101,6 +115,7 @@ El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, dist
 - **Web:** HTTPS, y el proxy de `/api` en el servidor web.
 - **Mapas:** las teselas públicas de OpenStreetMap valen para la v1 y las demos, no para tráfico real (ADR-0012).
 - **Perfil:** nunca el perfil `dev`.
+- **Observabilidad:** el puerto de gestión, Prometheus y Grafana nunca abiertos a internet, y `GRAFANA_ADMIN_PASSWORD` como secreto del entorno.
 
 ## Integración y entrega continuas
 
@@ -110,6 +125,7 @@ El CI está en `.github/workflows/ci.yml` (ADR-0011).
 - **Jobs en paralelo:**
   - **`build`:** `./mvnw -B verify`, con PostgreSQL real gracias a Testcontainers. Comprueba también que `.claude/` está sincronizado con `.agents/`.
   - **`frontend`:** con Node 22, ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test` en `frontend/`.
+  - **`observability`:** `promtool` comprueba la configuración de Prometheus y ejecuta los tests de las alertas; además, que ningún panel de Grafana convierte la ausencia de datos en cero (`vector(0)`) y que Prometheus, Grafana y el exportador solo arrancan con `--profile observability`.
   - **`urbancontext-ui`** (`.github/workflows/urbancontext-ui.yml`): las comprobaciones propias del mapa de contexto de P5. Solo se ejecuta cuando cambian sus ficheros.
 - **Resultados:** el informe de tests sale en la pestaña *Checks* del PR. Si falla, los informes se descargan de la ejecución, en *Actions*, como artefacto `test-reports`.
 - **Entrega:** cada push a `main` deja el `.jar` como artefacto `urbanpulse-backend-<commit>` durante 30 días. Todavía no hay despliegue automático.

@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: shared          # transversal: configuración del monolito, shared y Docker Compose
 rf: []                  # R4 y Q1 del reparto; DD-007
 autor: Ignacio
@@ -19,7 +19,7 @@ Que el monolito exponga sus métricas y escriba logs estructurados, y que haya u
 - Incluye:
   - **Métricas del monolito:** Actuator, Micrometer y el registro de Prometheus. Puerto de gestión 8081, con solo `health` y `prometheus`. Histogramas de `http.server.requests` y de `hikaricp.connections.acquire`, métricas de la JVM y de Tomcat.
   - **Métricas del registro de eventos** en `shared`: `sli_outbox_pending` y `sli_outbox_oldest_age_seconds`, por destino (cada listener).
-  - **Logs:** JSON con el formato estructurado de Spring Boot, salvo en `dev`, que sigue en texto. `show-sql` solo en `dev`. El perfil `perf` para medir (`dev,perf`).
+  - **Logs:** JSON con el formato estructurado de Spring Boot con el perfil `perf` y en Docker; texto en el resto, `dev` incluido. `show-sql` solo en `dev`. El perfil `perf` para medir (`dev,perf`).
   - **Entorno, en `observability/`, con el perfil `observability` de Docker Compose:** Prometheus (con el receptor de *remote write* para k6), Grafana y `postgres_exporter` de la base de datos del monolito.
   - **Reglas de alerta** de los SLI que ya existen y **paneles** de servicio, de base de datos y de resiliencia, este último con lo que hay hoy.
   - **Docker Compose:** el *healthcheck* del backend con `/actuator/health` en el puerto de gestión.
@@ -76,6 +76,7 @@ La API REST no cambia: `/actuator` está solo en el puerto de gestión y no sale
 |---|---|---|
 | `management.server.port` | `8081` | `application.yml` |
 | `management.endpoints.web.exposure.include` | `health,prometheus` | `application.yml` |
+| `management.health.mail.enabled` | `false`: la salud no depende del correo, un canal secundario (ADR-0013) | `application.yml` |
 | `management.metrics.distribution.percentiles-histogram` | `http.server.requests` y `hikaricp.connections.acquire` | `application.yml` |
 | `server.tomcat.mbeanregistry.enabled` | `true`, para las métricas de Tomcat | `application.yml` |
 | `logging.structured.format.console` | vacío (texto) por defecto; `ecs` (JSON) con `perf` o con `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs` | `application.yml` y `application-perf.yml`; la variable, en `docker-compose.yml` |
