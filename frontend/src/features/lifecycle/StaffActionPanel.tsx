@@ -54,6 +54,8 @@ const DONE: Record<StaffAction, string> = {
   reopen: 'Incidencia reabierta.',
 }
 
+const DEPARTMENT_CHECK_FAILED: UserMessage = { title: 'No se ha podido comprobar tu departamento.' }
+
 /**
  * Las acciones del ciclo de vida para el personal, dentro del detalle de la incidencia (spec frontend/002, maquetas
  * 07 y 12). Solo aparecen las que el rol puede hacer en ese estado; el detalle lo monta para OPERATOR y TECHNICIAN,
@@ -70,7 +72,7 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
     setSelected(null)
   }
 
-  const canStart = useCanStart(incidentId, user?.role === 'TECHNICIAN' && status === 'ASSIGNED',
+  const [canStart, retryCanStart] = useCanStart(incidentId, user?.role === 'TECHNICIAN' && status === 'ASSIGNED',
     user?.departments.flatMap(department => department.id ?? []) ?? [])
 
   if (!user || (user.role !== 'OPERATOR' && user.role !== 'TECHNICIAN')) return null
@@ -117,7 +119,14 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
       {/* La región aria-live está siempre: un lector de pantalla anuncia el texto cuando aparece dentro */}
       <div aria-live="polite">{done ? <Alert tone="info" message={done} /> : null}</div>
       {canStart === 'loading' ? <p className="up-lifecycle__hint">Comprobando tu departamento…</p> : null}
-      {canStart === 'loading' && actions.length === 0 ? null : actions.length === 0
+      {canStart === 'error'
+        ? (
+          <Alert message={DEPARTMENT_CHECK_FAILED}>
+            <Button variant="secondary" onClick={retryCanStart}>Reintentar</Button>
+          </Alert>
+        )
+        : null}
+      {(canStart === 'loading' || canStart === 'error') && actions.length === 0 ? null : actions.length === 0
         ? <p className="up-lifecycle__hint">No hay acciones para este estado.</p>
         : (
           <div className="up-lifecycle__actions">
@@ -144,25 +153,29 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
 
 /**
  * Si el técnico puede empezar la incidencia: solo si el departamento de la asignación activa es uno de los suyos (spec
- * lifecycle/010, decisión P-2). 'loading' mientras se consulta; false si no aplica, no hay asignación activa o la
- * consulta falla. Solo decide qué se enseña: el servidor sigue respondiendo 403 fuera de sus departamentos.
+ * lifecycle/010, decisión P-2). 'loading' mientras se consulta, 'error' si la consulta falla (con un reintento) y false
+ * si no aplica o no hay asignación activa. Solo decide qué se enseña: el servidor sigue respondiendo 403 fuera de sus
+ * departamentos.
  */
-function useCanStart(incidentId: number, enabled: boolean, departmentIds: number[]): boolean | 'loading' {
-  const [result, setResult] = useState<{ key: string; departmentId: number | null } | null>(null)
-  const key = `${incidentId}:${enabled}`
+function useCanStart(incidentId: number, enabled: boolean, departmentIds: number[]): [boolean | 'loading' | 'error', () => void] {
+  const [result, setResult] = useState<{ key: string; departmentId: number | null; failed?: boolean } | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const key = `${incidentId}:${enabled}:${attempt}`
   useEffect(() => {
     if (!enabled) return
     const request = new AbortController()
     activeDepartmentId(incidentId, request.signal)
       .then(departmentId => { if (!request.signal.aborted) setResult({ key, departmentId }) })
-      .catch(() => { if (!request.signal.aborted) setResult({ key, departmentId: null }) })
+      .catch(() => { if (!request.signal.aborted) setResult({ key, departmentId: null, failed: true }) })
     // Al salir de ASSIGNED se olvida: si vuelve, se consulta otra vez (pudo reasignarse a otro departamento)
     return () => {
       request.abort()
       setResult(null)
     }
   }, [incidentId, enabled, key])
-  if (!enabled) return false
-  if (result?.key !== key) return 'loading'
-  return result.departmentId !== null && departmentIds.includes(result.departmentId)
+  const retry = () => setAttempt(value => value + 1)
+  if (!enabled) return [false, retry]
+  if (result?.key !== key) return ['loading', retry]
+  if (result.failed) return ['error', retry]
+  return [result.departmentId !== null && departmentIds.includes(result.departmentId), retry]
 }

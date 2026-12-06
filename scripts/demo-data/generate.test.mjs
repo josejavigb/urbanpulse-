@@ -38,7 +38,8 @@ describe('punto de entrada', () => {
       calls.push([init?.method, path, init?.headers?.Authorization])
       if (path === '/api/v1/categories') {
         return json([{ id: 1, name: 'Alumbrado público', departmentId: 2, active: true },
-          { id: 2, name: 'Parques y jardines', departmentId: 5, active: true }])
+          { id: 2, name: 'Parques y jardines', departmentId: 5, active: true },
+          { id: 3, name: 'Arbolado', departmentId: 5, active: true }])
       }
       if (path === '/api/v1/auth/login') return json({ accessToken: `token-${JSON.parse(init.body).email}` })
       if (path === '/api/v1/users/me') return json({ id: 1, role: 'TECHNICIAN', departments: [{ id: 2, name: 'Alumbrado público' }] })
@@ -52,6 +53,8 @@ describe('punto de entrada', () => {
     assert.ok(me.every(([method, , authorization]) => method === 'GET' && authorization?.startsWith('Bearer token-tecnico')))
     assert.ok(!calls.some(([, path]) => path === '/api/v1/auth/register'), 'no registra ciudadanos')
     assert.match(io.out.join('\n'), /El departamento 5 .*no tiene técnicos/)
+    assert.equal(io.out.filter(line => line.includes('El departamento 5')).length, 1, 'una línea por departamento')
+    assert.match(io.out.join('\n'), /«Parques y jardines», «Arbolado»/)
   })
 
   it('--help enseña la ayuda y no llama a la API (criterio 8)', async () => {

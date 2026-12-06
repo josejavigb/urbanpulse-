@@ -29,7 +29,7 @@ Este plan:
 - **`NotificationListener`:** `@ApplicationModuleListener` (asíncrono, transacción propia, registro JDBC de ADR-0004). `insertAndQueueEmail` ya hace el `insertIfAbsent`, el `PENDING` según la preferencia y `NotificationCreated` solo si la fila es nueva. `EventKeys` deriva las claves de campos del evento. `event_key` es `varchar(120)`: `IncidentAssigned:<id>:<id>:<Instant>` cabe (< 90 caracteres).
 - **ADR-0019 (aceptado, sustituye a 0014):** `search` podrá escuchar `IncidentAssigned` para la tabla de resumen del panel (DD-006) y aplicará cada evento solo si su `occurredAt` es posterior al guardado (`department_at`). El permiso del técnico en el panel no sale del evento sino de `UserDirectory.departmentIdsOf` e `incidentIdsAssignedTo`. No cambia nada de este plan, pero obliga a que `occurredAt` crezca con cada asignación de una misma incidencia.
 - **Contrato:** `IncidentLifecycleController` documenta el 403 de `:start` como "Rol no permitido: FORBIDDEN". `LifecycleOpenApiErrorsIntegrationTest` comprueba los códigos de cada operación, que no cambian.
-- **Tests que hoy llaman a `:start` con un técnico sin departamento** (darán 403 tras el paso 2): `StatusChangeServiceTest`, `StatusChangeIntegrationTest`, `AssignmentIntegrationTest`, `AssignmentConcurrencyIntegrationTest` y `incidents/VolumeDataIntegrationTest` (este último con `tecnico@urbanpulse.dev` real sobre incidencias al azar en `ASSIGNED`).
+- **Tests que hoy llaman a `:start` con un técnico sin departamento** (darán 403 tras el paso 2): `StatusChangeServiceTest`, `StatusChangeIntegrationTest`, `AssignmentIntegrationTest`, `AssignmentConcurrencyIntegrationTest` y `incidents/VolumeDataIntegrationTest` (este último con `tecnico@urbanpulse.dev` real sobre incidencias al azar en `ASSIGNED`). En el build, `StatusChangeIntegrationTest` no ha hecho falta cambiarlo: sus `:start` dan 409 o 403 antes de llegar al departamento.
 - **`scripts/demo-data`:** `buildPlan` recibe `technicians` (un número) y elige el técnico al azar con `random.int(0, technicians - 1)`. El seed del perfil `dev` (`afterMigrate.sql`) da al menos un técnico a cada departamento.
 - **Frontend:** `StaffActionPanel` pinta las acciones de `availableActions(status, role)`; el técnico en `ASSIGNED` ve `start`. El departamento activo lo carga `IncidentDepartment` (de `incidents`, #275) con `GET /api/v1/incidents/{id}/assignments?pageSize=1`, sin exponerlo.
 
@@ -73,7 +73,8 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
 
 - Ficheros:
   - `lifecycle/StatusChangeService.java`: `UserDirectory` en el constructor; `start` según la decisión 1; javadoc actualizado (ya no "cualquier TECHNICIAN").
-  - Adaptar (decisión 6) `StatusChangeServiceTest` (constructor y stubs), `StatusChangeIntegrationTest`, `AssignmentIntegrationTest` y `AssignmentConcurrencyIntegrationTest`: `@MockitoBean UserDirectory` con el departamento del técnico.
+  - Adaptar (decisión 6) `StatusChangeServiceTest` (constructor y stubs), `AssignmentIntegrationTest` y `AssignmentConcurrencyIntegrationTest`: `@MockitoBean UserDirectory` con el departamento del técnico. `StatusChangeIntegrationTest` no lo necesita (ver "Hechos comprobados").
+  - En el build, la muestra de `incidents/VolumeDataIntegrationTest` (paso 6) se adelanta a este paso, para que el proyecto no quede en rojo entre los pasos 2 y 6.
 - Test que lo demuestra (primero), en `StatusChangeServiceTest` con `UserDirectory` simulado:
   - `start_technicianOfTheAssignedDepartment_startsAndAcceptsIt` (criterio 1).
   - `start_technicianOfAnotherDepartment_throwsForbiddenAndChangesNothing` (criterio 2): `never()` sobre `changeStatus`, `save`, `publishEvent` y `acceptBy`.

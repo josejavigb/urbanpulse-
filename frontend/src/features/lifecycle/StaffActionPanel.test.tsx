@@ -158,6 +158,22 @@ describe('StaffActionPanel: "Empezar" solo en los departamentos del técnico (sp
 
     expect(await actionButtons()).toEqual([])
     expect(screen.getByText('Técnico')).toBeInTheDocument()
+    expect(await screen.findByText('No se ha podido comprobar tu departamento.')).toBeInTheDocument()
+    expect(screen.queryByText('No hay acciones para este estado.')).not.toBeInTheDocument()
+  })
+
+  it('tras un fallo al cargar el departamento, "Reintentar" lo vuelve a pedir', async () => {
+    assignmentsRespond('error')
+    renderPanel('TECHNICIAN', 'ASSIGNED')
+    const user = userEvent.setup()
+    await screen.findByText('No se ha podido comprobar tu departamento.')
+
+    const assignments = assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null }])
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+
+    expect(await screen.findByRole('button', { name: 'Empezar' })).toBeInTheDocument()
+    expect(assignments.count).toBe(1)
+    expect(screen.queryByText('No se ha podido comprobar tu departamento.')).not.toBeInTheDocument()
   })
 
   it('si falla /users/me no pinta nada y no rompe (criterio 22)', async () => {

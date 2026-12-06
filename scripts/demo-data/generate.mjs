@@ -70,8 +70,10 @@ export async function main(argv, { log = console.log, error = console.error, fet
   }
   const uncovered = categories.filter(category => !technicianDepartments.some(ids => ids.includes(category.departmentId)))
   if (uncovered.length > 0) {
-    for (const category of uncovered) {
-      error(`El departamento ${category.departmentId} (categoría «${category.name}») no tiene técnicos: nadie podría empezar sus incidencias.`)
+    // Una línea por departamento, con todas sus categorías
+    for (const [departmentId, list] of Map.groupBy(uncovered, category => category.departmentId)) {
+      const names = list.map(category => `«${category.name}»`).join(', ')
+      error(`El departamento ${departmentId} (categorías ${names}) no tiene técnicos: nadie podría empezar sus incidencias.`)
     }
     error('Asigna un técnico a cada departamento (PUT /api/v1/users/{id}/departments) y vuelve a intentarlo.')
     return 1

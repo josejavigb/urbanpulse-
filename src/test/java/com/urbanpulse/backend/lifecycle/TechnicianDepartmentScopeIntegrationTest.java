@@ -15,6 +15,7 @@ import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.shared.AuditableAction;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -32,6 +34,8 @@ import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Técnicos limitados a sus departamentos de punta a punta (spec lifecycle/010, criterios 1, 2, 5, 10, 12, 16 y 23):
@@ -61,6 +65,12 @@ class TechnicianDepartmentScopeIntegrationTest {
 
     @Autowired
     private ApplicationEvents events;
+
+    @Autowired
+    private ApplicationEventPublisher publisher;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
     private CurrentUserService currentUserService;
@@ -168,6 +178,23 @@ class TechnicianDepartmentScopeIntegrationTest {
         assertThat(afterReassign).isEqualTo(200);
         assertThat(activeAssignmentOf(incidentId)).containsEntry("department_id", departmentC)
                 .containsEntry("technician_id", technicianC);
+    }
+
+    @Test
+    void incidentAssigned_toADepartmentOutOfServiceWhenProcessed_notifiesNobody() {
+        // given (criterio 15): el departamento tiene un técnico, pero está de baja cuando se procesa el evento
+        long department = department();
+        long technician = technicianIn(department);
+        long incidentId = incidentIn(IncidentStatus.ASSIGNED);
+        jdbc.update("update departments set active = false where id = ?", department);
+
+        // when
+        new TransactionTemplate(transactionManager).executeWithoutResult(status ->
+                publisher.publishEvent(new IncidentAssigned(incidentId, department, Instant.now())));
+
+        // then: identity no da técnicos de un departamento de baja; durante un rato no aparece ningún aviso
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3))
+                .until(() -> noticesOf(technician, incidentId) == 0);
     }
 
     private long department() {
