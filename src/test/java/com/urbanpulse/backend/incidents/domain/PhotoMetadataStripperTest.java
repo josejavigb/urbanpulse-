@@ -1,0 +1,225 @@
+package com.urbanpulse.backend.incidents.domain;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.urbanpulse.backend.incidents.PhotoFixtures;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+
+/** Saneado de metadatos de las fotos (spec incidents/016, criterio 7): logica pura, sin Spring. */
+class PhotoMetadataStripperTest {
+
+    private static final int SIGNATURE_LENGTH = 8;
+    private static final int APP1 = 0xE1;
+
+    @Test
+    void strip_jpegWithExifGpsAndXmp_removesThemAndKeepsPixels() {
+        // given: una foto con Exif (con GPS) y XMP insertados detras del JFIF
+        byte[] clean = PhotoFixtures.jpeg();
+        byte[] original = PhotoFixtures.jpegWithGpsAndXmp();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.EXIF_MARKER)).isTrue();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.GPS_MARKER)).isTrue();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.XMP_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, original);
+
+        // then: sin metadatos, con el resto de segmentos y los datos de imagen sin cambios, y los mismos pixeles
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.EXIF_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.GPS_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.XMP_MARKER)).isFalse();
+        assertThat(stripped).isEqualTo(clean);
+        assertThat(PhotoFixtures.pixelsOf(stripped)).isEqualTo(PhotoFixtures.pixelsOf(original));
+    }
+
+    static Stream<ByteOrder> byteOrders() {
+        return Stream.of(ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN);
+    }
+
+    @ParameterizedTest
+    @MethodSource("byteOrders")
+    void strip_jpegWithOrientation_keepsOnlyOrientation(ByteOrder order) {
+        // given: una foto girada (Orientation = 6) con GPS en el mismo Exif
+        byte[] original = PhotoFixtures.jpegWithGpsAndXmp(6, order);
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, original);
+
+        // then: un unico APP1, con el mismo orden de bytes y solo la etiqueta Orientation, sin GPS ni XMP
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.GPS_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.XMP_MARKER)).isFalse();
+        List<byte[]> app1 = app1Payloads(stripped);
+        assertThat(app1).hasSize(1);
+        ByteBuffer exif = ByteBuffer.wrap(app1.get(0));
+        byte[] header = new byte[6];
+        exif.get(header);
+        assertThat(header).isEqualTo("Exif\0\0".getBytes(StandardCharsets.ISO_8859_1));
+        assertThat(new String(new byte[] {exif.get(6), exif.get(7)}, StandardCharsets.US_ASCII))
+                .isEqualTo(order == ByteOrder.BIG_ENDIAN ? "MM" : "II");
+        ByteBuffer tiff = exif.slice(6, app1.get(0).length - 6).order(order);
+        assertThat(tiff.getShort(2)).isEqualTo((short) 42);
+        int ifd0 = tiff.getInt(4);
+        assertThat(tiff.getShort(ifd0)).isEqualTo((short) 1);
+        assertThat(tiff.getShort(ifd0 + 2) & 0xFFFF).isEqualTo(0x0112);
+        assertThat(tiff.getShort(ifd0 + 10)).isEqualTo((short) 6);
+        assertThat(tiff.getInt(ifd0 + 2 + 12)).isZero();
+        assertThat(tiff.limit()).isEqualTo(ifd0 + 2 + 12 + 4);
+        assertThat(PhotoFixtures.pixelsOf(stripped)).isEqualTo(PhotoFixtures.pixelsOf(original));
+    }
+
+    @Test
+    void strip_jpegWithNormalOrientation_dropsTheExifCompletely() {
+        // given: Orientation = 1 (la normal), con GPS
+        byte[] original = PhotoFixtures.jpegWithGpsAndXmp(1, ByteOrder.LITTLE_ENDIAN);
+
+        // when / then: no queda ningun Exif
+        assertThat(PhotoMetadataStripper.strip(AttachmentType.JPEG, original)).isEqualTo(PhotoFixtures.jpeg());
+    }
+
+    @Test
+    void strip_pngWithExifAndTextChunks_removesThemAndKeepsPixels() {
+        // given: una PNG con eXIf (con GPS), tEXt, iTXt y zTXt
+        byte[] clean = PhotoFixtures.png();
+        byte[] original = PhotoFixtures.pngWithExifAndText();
+        assertThat(PhotoFixtures.contains(original, "eXIf")).isTrue();
+        assertThat(PhotoFixtures.contains(original, "tEXt")).isTrue();
+        assertThat(PhotoFixtures.contains(original, PhotoFixtures.GPS_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.PNG, original);
+
+        // then: los chunks restantes, con su CRC, quedan tal cual
+        for (String chunk : List.of("eXIf", "tEXt", "iTXt", "zTXt", PhotoFixtures.PNG_TEXT_MARKER,
+                PhotoFixtures.GPS_MARKER)) {
+            assertThat(PhotoFixtures.contains(stripped, chunk)).as(chunk).isFalse();
+        }
+        assertThat(stripped).isEqualTo(clean);
+        assertThat(PhotoFixtures.pixelsOf(stripped)).isEqualTo(PhotoFixtures.pixelsOf(original));
+    }
+
+    @Test
+    void strip_imageWithoutMetadata_returnsSameBytes() {
+        // given / when / then
+        assertThat(PhotoMetadataStripper.strip(AttachmentType.JPEG, PhotoFixtures.jpeg()))
+                .isEqualTo(PhotoFixtures.jpeg());
+        assertThat(PhotoMetadataStripper.strip(AttachmentType.PNG, PhotoFixtures.png()))
+                .isEqualTo(PhotoFixtures.png());
+    }
+
+    static Stream<Arguments> malformedImages() {
+        byte[] jpeg = PhotoFixtures.jpegWithGpsAndXmp();
+        byte[] png = PhotoFixtures.pngWithExifAndText();
+        int exifStart = 2 + 2 + ((jpeg[4] & 0xFF) << 8 | jpeg[5] & 0xFF);
+        int exifEnd = exifStart + 2 + ((jpeg[exifStart + 2] & 0xFF) << 8 | jpeg[exifStart + 3] & 0xFF);
+        int xmpEnd = exifEnd + 2 + ((jpeg[exifEnd + 2] & 0xFF) << 8 | jpeg[exifEnd + 3] & 0xFF);
+        int pngTextStart = SIGNATURE_LENGTH + 25;
+        byte[] jpegBadLength = jpeg.clone();
+        jpegBadLength[exifStart + 2] = (byte) 0xFF;
+        jpegBadLength[exifStart + 3] = (byte) 0xFF;
+        byte[] jpegTinyLength = jpeg.clone();
+        jpegTinyLength[exifStart + 2] = 0;
+        jpegTinyLength[exifStart + 3] = 1;
+        byte[] jpegNoMarker = jpeg.clone();
+        jpegNoMarker[exifStart] = 0x12;
+        byte[] pngBadLength = png.clone();
+        pngBadLength[pngTextStart] = (byte) 0x7F;
+        byte[] pngNegativeLength = png.clone();
+        pngNegativeLength[pngTextStart] = (byte) 0xFF;
+        byte[] pngNoSignature = png.clone();
+        pngNoSignature[1] = 'X';
+        return Stream.of(
+                Arguments.of("jpeg cortado dentro del Exif", AttachmentType.JPEG, Arrays.copyOf(jpeg, exifStart + 20)),
+                Arguments.of("jpeg cortado entre segmentos, antes del SOS", AttachmentType.JPEG, Arrays.copyOf(jpeg, xmpEnd)),
+                Arguments.of("jpeg con la longitud del segmento imposible", AttachmentType.JPEG, jpegBadLength),
+                Arguments.of("jpeg con la longitud del segmento menor que 2", AttachmentType.JPEG, jpegTinyLength),
+                Arguments.of("jpeg sin marcador entre segmentos", AttachmentType.JPEG, jpegNoMarker),
+                Arguments.of("jpeg sin SOI", AttachmentType.JPEG, new byte[] {1, 2, 3, 4, 5, 6}),
+                Arguments.of("jpeg solo con SOI", AttachmentType.JPEG, new byte[] {(byte) 0xFF, (byte) 0xD8}),
+                Arguments.of("jpeg de prueba con texto", AttachmentType.JPEG,
+                        new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 'f', 'o', 't', 'o'}),
+                Arguments.of("jpeg vacio", AttachmentType.JPEG, new byte[0]),
+                Arguments.of("png cortada dentro de un chunk", AttachmentType.PNG, Arrays.copyOf(png, pngTextStart + 20)),
+                Arguments.of("png sin IEND", AttachmentType.PNG, Arrays.copyOf(png, png.length - 12)),
+                Arguments.of("png con la longitud del chunk imposible", AttachmentType.PNG, pngBadLength),
+                Arguments.of("png con la longitud del chunk negativa", AttachmentType.PNG, pngNegativeLength),
+                Arguments.of("png sin firma", AttachmentType.PNG, pngNoSignature),
+                Arguments.of("png de prueba con texto", AttachmentType.PNG, withText(
+                        new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}, "datos de prueba")),
+                Arguments.of("png solo con la firma", AttachmentType.PNG,
+                        new byte[] {(byte) 0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A}),
+                Arguments.of("png vacia", AttachmentType.PNG, new byte[0]));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("malformedImages")
+    void strip_truncatedOrMalformedImage_returnsSameBytes(String description, AttachmentType type, byte[] input) {
+        // given: una estructura que no se puede analizar
+
+        // when
+        byte[] result = PhotoMetadataStripper.strip(type, input);
+
+        // then: se guarda tal cual
+        assertThat(result).isEqualTo(input);
+    }
+
+    @Test
+    void strip_video_returnsSameBytes() {
+        // given: un MP4 (ftyp + mdat) con un atom que parece un APP1
+        byte[] video = {0x00, 0x00, 0x00, 0x18, 'f', 't', 'y', 'p', 'i', 's', 'o', 'm', 0, 0, 0, 0,
+                'i', 's', 'o', 'm', 'm', 'p', '4', '2', 'E', 'x', 'i', 'f'};
+
+        // when / then
+        assertThat(PhotoMetadataStripper.strip(AttachmentType.MP4, video)).isEqualTo(video);
+    }
+
+    @Test
+    void strip_sameInput_isDeterministic() {
+        // given
+        byte[] jpeg = PhotoFixtures.jpegWithGpsAndXmp(8, ByteOrder.BIG_ENDIAN);
+        byte[] png = PhotoFixtures.pngWithExifAndText();
+
+        // when
+        byte[] firstJpeg = PhotoMetadataStripper.strip(AttachmentType.JPEG, jpeg);
+        byte[] secondJpeg = PhotoMetadataStripper.strip(AttachmentType.JPEG, jpeg);
+        byte[] firstPng = PhotoMetadataStripper.strip(AttachmentType.PNG, png);
+        byte[] secondPng = PhotoMetadataStripper.strip(AttachmentType.PNG, png);
+
+        // then: los mismos bytes, que se ven igual que la original, y la entrada no se modifica
+        assertThat(secondJpeg).isEqualTo(firstJpeg);
+        assertThat(secondPng).isEqualTo(firstPng);
+        assertThat(PhotoFixtures.pixelsOf(firstJpeg)).isEqualTo(PhotoFixtures.pixelsOf(jpeg));
+        assertThat(PhotoFixtures.pixelsOf(firstPng)).isEqualTo(PhotoFixtures.pixelsOf(png));
+        assertThat(jpeg).isEqualTo(PhotoFixtures.jpegWithGpsAndXmp(8, ByteOrder.BIG_ENDIAN));
+        assertThat(png).isEqualTo(PhotoFixtures.pngWithExifAndText());
+    }
+
+    private static byte[] withText(byte[] header, String text) {
+        byte[] data = text.getBytes(StandardCharsets.US_ASCII);
+        byte[] bytes = Arrays.copyOf(header, header.length + data.length);
+        System.arraycopy(data, 0, bytes, header.length, data.length);
+        return bytes;
+    }
+
+    // Los payloads de los APP1 de una JPEG, antes de SOS (los segmentos de la fixture son los que se esperan)
+    private static List<byte[]> app1Payloads(byte[] jpeg) {
+        List<byte[]> payloads = new ArrayList<>();
+        int pos = 2;
+        while (pos + 4 <= jpeg.length && (jpeg[pos + 1] & 0xFF) != 0xDA) {
+            int length = (jpeg[pos + 2] & 0xFF) << 8 | jpeg[pos + 3] & 0xFF;
+            if ((jpeg[pos + 1] & 0xFF) == APP1) {
+                payloads.add(Arrays.copyOfRange(jpeg, pos + 4, pos + 2 + length));
+            }
+            pos += 2 + length;
+        }
+        return payloads;
+    }
+}

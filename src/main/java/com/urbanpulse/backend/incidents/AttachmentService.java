@@ -5,6 +5,7 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
+import com.urbanpulse.backend.incidents.domain.PhotoMetadataStripper;
 import com.urbanpulse.backend.incidents.storage.AttachmentObjectAlreadyExistsException;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorageOutcomeUnknownException;
@@ -203,7 +204,7 @@ public class AttachmentService {
                 "attachment-" + attachmentId + "." + extensionOf(attachment.getContentType()));
     }
 
-    // Comun a los dos caminos: acceso, estado de la incidencia, tipo real y huella de los bytes recibidos
+    // Comun a los dos caminos: acceso, estado de la incidencia, tipo real, saneado de metadatos y huellas
     private PreparedUpload prepare(Long incidentId, String declaredContentType, InputStream content) {
 
         IncidentResponse incident = incidentService.findForContribution(incidentId);
@@ -216,7 +217,8 @@ public class AttachmentService {
         AttachmentType type = AttachmentType.detect(header)
                 .filter(detected -> detected.matchesDeclared(declaredContentType))
                 .orElseThrow(() -> new AttachmentTypeNotAllowedException(declaredContentType));
-        return PreparedUpload.of(type, received);
+        // La huella del objeto es la de los bytes saneados; la de lo recibido identifica la subida al repetir la clave
+        return PreparedUpload.of(type, received, PhotoMetadataStripper.strip(type, received));
     }
 
     private static byte[] readAll(InputStream content) {

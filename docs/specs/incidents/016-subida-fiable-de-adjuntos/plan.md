@@ -217,7 +217,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
     - `strip_sameInput_isDeterministic`.
   - `AttachmentUploadIntegrationTest.upload_jpegAndPngWithGps_storeAndDownloadWithoutMetadata`, con y sin clave: la descarga sin `Exif` ni GPS, los píxeles iguales y `sha256` igual a lo descargado.
 - **Verificar:** `.\mvnw.cmd -B '-Dtest=PhotoMetadataStripperTest,AttachmentUploadIntegrationTest,AttachmentIntegrationTest,AttachmentStorageLocationIntegrationTest,AttachmentServiceTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Cuotas y MOV
 

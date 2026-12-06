@@ -17,9 +17,12 @@ import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage.
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -30,6 +33,8 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -388,6 +393,51 @@ class AttachmentUploadIntegrationTest {
         }
     }
 
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void upload_jpegAndPngWithGps_storeAndDownloadWithoutMetadata(boolean withKey) throws Exception {
+        // given: una JPEG y una PNG con GPS en sus metadatos, subidas con y sin Idempotency-Key
+        long user = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(user);
+        byte[] jpeg = PhotoFixtures.jpegWithGpsAndXmp();
+        byte[] png = PhotoFixtures.pngWithExifAndText();
+
+        for (Object[] photo : new Object[][] {{"image/jpeg", "foto.jpg", jpeg}, {"image/png", "foto.png", png}}) {
+            byte[] original = (byte[]) photo[2];
+            UUID key = withKey ? UUID.randomUUID() : null;
+
+            // when
+            MvcResult uploaded = postFile(user, incidentId, (String) photo[0], (String) photo[1], original, key);
+
+            // then: 201 y el objeto guardado y la descarga no llevan Exif, GPS ni XMP ni texto
+            assertThat(uploaded.getResponse().getStatus()).isEqualTo(201);
+            String body = uploaded.getResponse().getContentAsString();
+            long id = JsonPath.<Number>read(body, "$.id").longValue();
+            byte[] downloaded = download(user, id).getResponse().getContentAsByteArray();
+            for (String marker : List.of(PhotoFixtures.EXIF_MARKER, PhotoFixtures.GPS_MARKER, PhotoFixtures.XMP_MARKER,
+                    PhotoFixtures.PNG_TEXT_MARKER, "eXIf", "tEXt")) {
+                assertThat(PhotoFixtures.contains(downloaded, marker)).as(photo[1] + " " + marker).isFalse();
+            }
+            // la imagen se ve igual, y la huella y el tamano son los de los bytes saneados
+            assertThat(PhotoFixtures.pixelsOf(downloaded)).isEqualTo(PhotoFixtures.pixelsOf(original));
+            assertThat(downloaded.length).isLessThan(original.length);
+            assertThat(JsonPath.<String>read(body, "$.sha256")).isEqualTo(sha256Of(downloaded));
+            assertThat(JsonPath.<Number>read(body, "$.sizeBytes").intValue()).isEqualTo(downloaded.length);
+            String storageKey = jdbc.queryForObject("select storage_key from attachments where id = ?", String.class, id);
+            assertThat(objectStorage.load(storageKey).getContentAsByteArray()).isEqualTo(downloaded);
+            if (withKey) {
+                // la fila guarda la huella de lo recibido, distinta de la del objeto saneado
+                String receivedSha256 = jdbc.queryForObject(
+                        "select received_sha256 from attachments where id = ?", String.class, id);
+                assertThat(receivedSha256).isEqualTo(sha256Of(original)).isNotEqualTo(sha256Of(downloaded));
+                // repetir la subida con la misma clave y los mismos bytes recibidos devuelve el mismo adjunto
+                MvcResult repeated = postFile(user, incidentId, (String) photo[0], (String) photo[1], original, key);
+                assertThat(repeated.getResponse().getStatus()).isEqualTo(201);
+                assertThat(repeated.getResponse().getContentAsString()).isEqualTo(body);
+            }
+        }
+    }
+
     private AttachmentUploadResponse uploadWithKey(long incidentId, UUID key, byte[] bytes) {
         return attachmentService.upload(incidentId, "image/jpeg", new ByteArrayInputStream(bytes), key);
     }
@@ -448,6 +498,26 @@ class AttachmentUploadIntegrationTest {
         MockMultipartFile file = new MockMultipartFile("file", "foto.jpg", "image/jpeg", bytes);
         return mvc.perform(multipart("/api/v1/incidents/{id}/attachments", incidentId).file(file)
                 .header("Idempotency-Key", key.toString())).andReturn();
+    }
+
+    // Subida por HTTP del tipo indicado, con Idempotency-Key solo si se da una clave
+    private MvcResult postFile(long userId, long incidentId, String contentType, String filename, byte[] bytes,
+                               UUID key) throws Exception {
+        when(currentUserService.currentUserId()).thenReturn(userId);
+        MockMultipartFile file = new MockMultipartFile("file", filename, contentType, bytes);
+        var request = multipart("/api/v1/incidents/{id}/attachments", incidentId).file(file);
+        if (key != null) {
+            request.header("Idempotency-Key", key.toString());
+        }
+        return mvc.perform(request).andReturn();
+    }
+
+    private static String sha256Of(byte[] bytes) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private MvcResult getUpload(long userId, long incidentId, UUID key) throws Exception {

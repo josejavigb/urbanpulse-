@@ -15,8 +15,14 @@ record PreparedUpload(AttachmentType type, byte[] bytes, StoredContent expected,
 
     /** Sin saneado, lo que se escribe es lo recibido: las dos huellas coinciden. */
     static PreparedUpload of(AttachmentType type, byte[] received) {
-        String sha256 = sha256Of(received);
-        return new PreparedUpload(type, received, new StoredContent(received.length, sha256), sha256);
+        return of(type, received, received);
+    }
+
+    /** Lo que se escribe son los bytes saneados: la huella esperada es la suya y la de la subida, la de lo recibido. */
+    static PreparedUpload of(AttachmentType type, byte[] received, byte[] sanitized) {
+        String sanitizedSha256 = sha256Of(sanitized);
+        String receivedSha256 = sanitized == received ? sanitizedSha256 : sha256Of(received);
+        return new PreparedUpload(type, sanitized, new StoredContent(sanitized.length, sanitizedSha256), receivedSha256);
     }
 
     private static String sha256Of(byte[] bytes) {
