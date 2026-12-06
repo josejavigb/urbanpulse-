@@ -17,7 +17,8 @@ Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca c�
   - tras un `GET /api/v1/incidents/{id}`, hay buckets con `uri="/api/v1/incidents/{id}"` y ninguno con el id dentro (criterio 3);
   - están `hikaricp_connections_acquire_seconds_bucket`, `jvm_memory_used_bytes`, `jvm_gc_pause_seconds` y `tomcat_threads_busy_threads` (criterio 4).
 - Verificar: `./mvnw -Dtest='ManagementEndpointsIntegrationTest,OpenApiContractTest,ModularityTests' test`
-- [ ] Hecho
+- Nota de la build: en los tests el puerto de gestión es aleatorio (`management.server.port=0` en `src/test/resources/application.properties`). En `application.yml` se lee de `MANAGEMENT_PORT` (8081 por defecto). El criterio 4 comprueba `jvm_gc_memory_allocated_bytes_total` en lugar de `jvm_gc_pause_seconds`, que solo aparece tras la primera pausa del GC.
+- [x] Hecho
 
 ### 2. Métricas del registro de eventos (criterio 5)
 

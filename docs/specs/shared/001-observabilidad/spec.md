@@ -42,7 +42,7 @@ Cada criterio se convertirá en al menos un test, salvo los marcados como manual
 1. Dado el monolito arrancado, cuando se pide `/actuator/prometheus` o `/actuator/health` en el puerto de gestión (8081), entonces responden `200`; en el puerto de la API (8080) responden `404`. *Integración (RQ-05).*
 2. Dado el puerto de gestión, cuando se piden `/actuator/env`, `/actuator/heapdump`, `/actuator/loggers` o `/actuator/beans`, entonces responden `404`. *Integración.*
 3. Dado una petición a `GET /api/v1/incidents/{id}`, cuando se leen las métricas, entonces hay buckets de `http_server_requests_seconds` con la etiqueta `uri="/api/v1/incidents/{id}"` (la plantilla, nunca el id). *Integración.*
-4. Dado el monolito arrancado, cuando se leen las métricas, entonces están los buckets de `hikaricp_connections_acquire_seconds` y las métricas de la JVM (`jvm_memory_used_bytes`, `jvm_gc_pause_seconds`) y de Tomcat (`tomcat_threads_busy_threads`). *Integración.*
+4. Dado el monolito arrancado, cuando se leen las métricas, entonces están los buckets de `hikaricp_connections_acquire_seconds` y las métricas de la JVM (`jvm_memory_used_bytes` y `jvm_gc_memory_allocated_bytes_total`; `jvm_gc_pause_seconds` solo aparece tras la primera pausa del GC, ajuste de la build) y de Tomcat (`tomcat_threads_busy_threads`). *Integración.*
 5. Dado una publicación incompleta del registro de eventos con más de 1 minuto de antigüedad, cuando se leen las métricas, entonces `sli_outbox_pending{listener="…"}` vale 1 para su destino y `sli_outbox_oldest_age_seconds` de ese destino es al menos 60. Sin publicaciones incompletas, los dos valen 0 para cada destino con publicaciones registradas. La etiqueta es el identificador del listener, nunca datos del evento. *Integración.*
 
 **Logs**
