@@ -37,7 +37,7 @@ No hay dependencias nuevas en `pom.xml` ni en `frontend/package.json`, ni índic
 5. **`PriorityController` gana `GET /incidents/{id}/priority-suggestion`**, que llama a `PrioritySuggestionService.forIncident`; las rutas de `/priority-suggestions` van en un `PrioritySuggestionController` nuevo.
 6. **Frontend: `acceptedSuggestion` solo se envía si se usó el botón.** Sin pulsar "Usar la sugerida", el cuerpo sigue siendo `{ priority, reason }` (el backend lo toma como `false`), así que el test actual de `StaffActionPanel` no cambia. Pulsado, va `true`; pulsado y cambiado el selector, va `false` (criterio 20).
 7. **La pantalla de administración vive en `frontend/src/features/lifecycle/admin/`**, con su propio cliente (`prioritySuggestionsApi.ts`) que pide `GET /api/v1/categories?includeInactive=true` y `GET /api/v1/priority-suggestions`. No importa nada de `features/identity/admin` salvo `admin.css` para el mismo aspecto; si eso no basta, se usan los componentes de `ui/`.
-8. **Instantánea OpenAPI en el paso 7:** entre los pasos 4 y 7, `OpenApiContractTest` está en rojo a propósito (el esquema de `PriorityChangeResponse` cambia en el 4). Los demás tests, en verde en cada paso.
+8. **Instantánea OpenAPI en cada paso que cambia el contrato:** `OpenApiContractTest` no está nunca en rojo (AGENTS.md: no se avanza con un test en rojo). Los pasos 4 (`assisted` en `PriorityChangeResponse`) y 5 (rutas nuevas y `acceptedSuggestion`) regeneran `docs/api/openapi.json` con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y lo suben en su commit. El paso 7 solo comprueba el cliente generado.
 
 ## Pasos
 
@@ -102,7 +102,8 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - criterio 14: `null` y `false`, con o sin sugerencia y con una prioridad distinta de la sugerida → `assisted = false`, el detalle de siempre y sin leer la sugerencia;
   - criterio 16: los 409 de `changePriority` llegan antes y la sugerencia no se lee (`verifyNoInteractions` del repositorio);
   - criterio 17: `history` devuelve `assisted` de cada fila.
-- Verificar: `./mvnw -Dtest='PriorityServiceTest,ModularityTests' test` (`OpenApiContractTest` en rojo hasta el paso 7, decisión 8)
+- Contrato: `assisted` en `PriorityChangeResponse` cambia el esquema, así que se regenera `docs/api/openapi.json` con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` (decisión 8). Solo debe cambiar `assisted` en `PriorityChangeResponse`.
+- Verificar: `./mvnw -Dtest='PriorityServiceTest,ModularityTests,OpenApiContractTest' test`
 - [ ] Hecho
 
 ### 5. Controladores (primero el test)
@@ -114,7 +115,8 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - `lifecycle/web/PrioritySuggestionControllerTest` (`@WebMvcTest`): criterio 1 (201 y `Location`), criterio 2 (200 sin `Location`), criterio 3 (422 `INVALID_CATEGORY`), criterio 4 (sin prioridad 422; `"BANANA"` y `categoryId` no numérico 400, sin llamar al servicio), criterio 5 (204 y 404), criterio 6 (lista en orden), criterio 7 (401 y 403 en las tres rutas).
   - `PriorityControllerTest`: criterios 8 y 10 (200, 401, 403, 404 y id no numérico 400), criterio 12 y 13 (los dos 422 nuevos como ProblemDetail), criterio 14 (sin el campo llega `null` al servicio), criterio 15 (con `acceptedSuggestion = true` y motivo vacío o en blanco, 422 sin llamar al servicio) y criterio 17 (`$.items[0].assisted`).
   - `LifecycleOpenApiErrorsIntegrationTest`: las 4 operaciones nuevas con sus errores de la tabla de la spec, y el 422 de `:set-priority` con `VALIDATION_ERROR`, `PRIORITY_SUGGESTION_UNAVAILABLE` y `PRIORITY_SUGGESTION_MISMATCH`.
-- Verificar: `./mvnw -Dtest='PrioritySuggestionControllerTest,PriorityControllerTest,LifecycleOpenApiErrorsIntegrationTest' test`
+- Contrato: se regenera `docs/api/openapi.json` con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` (decisión 8). Solo deben cambiar: las 4 operaciones nuevas, `acceptedSuggestion` en `SetPriorityRequest`, los esquemas `SetPrioritySuggestionRequest`, `PrioritySuggestionResponse` e `IncidentPrioritySuggestionResponse`, y los 422 de `:set-priority`.
+- Verificar: `./mvnw -Dtest='PrioritySuggestionControllerTest,PriorityControllerTest,LifecycleOpenApiErrorsIntegrationTest,OpenApiContractTest' test`
 - [ ] Hecho
 
 ### 6. Integración de punta a punta
@@ -125,10 +127,9 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 - Verificar: `./mvnw -Dtest='PrioritySuggestionIntegrationTest,PriorityIntegrationTest' test`
 - [ ] Hecho
 
-### 7. Instantánea OpenAPI
-- Ficheros: `docs/api/openapi.json`.
-- Test que lo demuestra: `OpenApiContractTest`.
-- `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`. Solo deben cambiar: las 4 operaciones nuevas, `acceptedSuggestion` en `SetPriorityRequest`, `assisted` en `PriorityChangeResponse`, los esquemas `SetPrioritySuggestionRequest`, `PrioritySuggestionResponse` e `IncidentPrioritySuggestionResponse`, y los 422 de `:set-priority`.
+### 7. Comprobación del cliente generado
+- Ficheros: ninguno (la instantánea ya se regeneró en los pasos 4 y 5, decisión 8).
+- Test que lo demuestra: `OpenApiContractTest` (en verde desde el paso 5) y la compilación del frontend con los tipos generados de la instantánea.
 - Verificar: `./mvnw -Dtest=OpenApiContractTest test` y `cd frontend && npm run generate:api && npm run build`
 - [ ] Hecho
 
@@ -214,7 +215,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - Criterios 24 a 27 → `PrioritySuggestionsPage.test.tsx`
   - Criterio 28 → `navigation.test.tsx`, `AdminHomePage.test.tsx`
   - Criterio 29 → `AuditLogPage.test.tsx`
-- [ ] `docs/api/openapi.json` regenerado (paso 7).
+- [ ] `docs/api/openapi.json` regenerado (pasos 4 y 5) y el cliente generado compila (paso 7).
 - [ ] `workspace.dsl` y ADR: no cambian (ni contenedores ni dependencias entre módulos nuevas).
 
 ## ¿Qué haría fallar esto?
@@ -224,12 +225,15 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 - Se audita al fijar la misma sugerencia o se audita un cambio rechazado por la sugerencia → `@RecordApplicationEvents` en las integraciones (criterios 2 y 12).
 - La comprobación de la sugerencia, antes de `changePriority` → `InOrder` en `PriorityServiceTest` (criterio 16).
 - `LifecycleOpenApiErrorsIntegrationTest` falla porque las operaciones nuevas no documentan exactamente sus errores → se ve en el paso 5.
+- Un paso cambia el contrato sin regenerar la instantánea → `OpenApiContractTest` en rojo en el comando de verificación de los pasos 4 y 5 (decisión 8).
+- La instantánea regenerada trae cambios ajenos al plan → se revisa su diff en los pasos 4 y 5 antes del commit.
 - Un cuerpo de `:set-priority` con `acceptedSuggestion: false` siempre rompería la expectativa actual de `StaffActionPanel.test.tsx` → la decisión 6 lo evita, y ese test sigue igual.
 - Un índice nuevo por accidente → `DatabaseMigrationTest` (pasos 1 y 2).
 
 ## Riesgos y notas
 
 - **Migraciones:** si `develop` integra otra migración posterior a `V202612061210` antes que esta PR, se renombran las dos de este plan (aún no integradas) a un instante posterior; lo vigila el protocolo de `git merge origin/develop`.
+- **Instantánea OpenAPI:** se regenera dos veces (pasos 4 y 5). Si `develop` cambia `docs/api/openapi.json` mientras tanto, después del `git merge origin/develop` se vuelve a regenerar en lugar de resolver el conflicto a mano, y se revisa que solo cambie lo de este plan.
 - **Cambios en P1:** `adminMessages.ts` y `AdminHomePage.tsx` son de Nacho: los revisa en la #302. No se tocan los componentes de categorías ni `adminApi.ts`.
 - **Spec `lifecycle/011` (#289):** si se integra antes, `IncidentPriorityChanged` se publica igual, sin `assisted` (decisión 10 de la spec); `setPriority` lo publica solo cuando el cambio se guarda, después de la comprobación de la sugerencia.
 - **Doble petición en el formulario:** abrir "Cambiar prioridad" hace un `GET` más; si falla o tarda, el formulario funciona sin el botón (criterio 21).
