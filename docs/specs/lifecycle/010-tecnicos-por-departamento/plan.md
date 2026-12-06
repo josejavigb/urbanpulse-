@@ -127,7 +127,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
     - `onIncidentAssigned_afterAFailedAttempt_retryDoesNotDuplicate` (criterio 17: un técnico ya tenía el aviso; al reenviar no recibe otro).
     - `publish_inRolledBackTransaction_notifiesNoTechnician` (criterio 11 visto desde el listener).
 - Verificar: `./mvnw -Dtest='NotificationListenerTest,NotificationListenerIntegrationTest,EmailNotificationIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Flujo completo con `identity` real (criterios 5, 8 y 23) y `VolumeDataIntegrationTest`
 
