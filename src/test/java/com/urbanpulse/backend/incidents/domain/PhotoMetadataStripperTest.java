@@ -21,6 +21,7 @@ class PhotoMetadataStripperTest {
 
     private static final int SIGNATURE_LENGTH = 8;
     private static final int APP1 = 0xE1;
+    private static final int PNG_CHUNK_OVERHEAD = 12;
 
     @Test
     void strip_jpegWithExifGpsAndXmp_removesThemAndKeepsPixels() {
@@ -223,6 +224,83 @@ class PhotoMetadataStripperTest {
         assertThat(stripped).isEqualTo(PhotoFixtures.png());
     }
 
+    @Test
+    @Tag("regression")
+    void strip_jpegWithGpsAndNoEoi_stillRemovesHeaderMetadata() {
+        // given: una foto con Exif (con GPS) y XMP a la que le falta el EOI final
+        byte[] clean = PhotoFixtures.jpeg();
+        byte[] original = PhotoFixtures.jpegWithGpsAndXmp();
+        byte[] noEoi = Arrays.copyOf(original, original.length - 2);
+        assertThat(PhotoFixtures.contains(noEoi, PhotoFixtures.GPS_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, noEoi);
+
+        // then: sin Exif, GPS ni XMP, y con los bytes de escaneo tal cual (sin truncar)
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.EXIF_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.GPS_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.XMP_MARKER)).isFalse();
+        assertThat(stripped).isEqualTo(Arrays.copyOf(clean, clean.length - 2));
+    }
+
+    @Test
+    @Tag("regression")
+    void strip_jpegWithGpsCutInTheMiddleOfTheScan_stillRemovesHeaderMetadata() {
+        // given: la misma foto cortada unos bytes despues de empezar los datos de escaneo
+        byte[] clean = PhotoFixtures.jpeg();
+        byte[] original = PhotoFixtures.jpegWithGpsAndXmp();
+        int scanBytes = 5;
+        byte[] cut = Arrays.copyOf(original, scanStart(original) + scanBytes);
+        assertThat(PhotoFixtures.contains(cut, PhotoFixtures.GPS_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.JPEG, cut);
+
+        // then: sin metadatos y con los bytes de escaneo que habia, ni uno mas ni uno menos
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.EXIF_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.GPS_MARKER)).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.XMP_MARKER)).isFalse();
+        assertThat(stripped).isEqualTo(Arrays.copyOf(clean, scanStart(clean) + scanBytes));
+    }
+
+    @Test
+    @Tag("regression")
+    void strip_pngWithExifAndNoIend_stillRemovesMetadataChunks() {
+        // given: una PNG con eXIf (con GPS) y chunks de texto a la que le falta el IEND
+        byte[] clean = PhotoFixtures.png();
+        byte[] original = PhotoFixtures.pngWithExifAndText();
+        byte[] noIend = Arrays.copyOf(original, original.length - PNG_CHUNK_OVERHEAD);
+        assertThat(PhotoFixtures.contains(noIend, PhotoFixtures.GPS_MARKER)).isTrue();
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.PNG, noIend);
+
+        // then: sin chunks de metadatos y con el resto de chunks tal cual
+        for (String chunk : List.of("eXIf", "tEXt", "iTXt", "zTXt", PhotoFixtures.PNG_TEXT_MARKER,
+                PhotoFixtures.GPS_MARKER)) {
+            assertThat(PhotoFixtures.contains(stripped, chunk)).as(chunk).isFalse();
+        }
+        assertThat(stripped).isEqualTo(Arrays.copyOf(clean, clean.length - PNG_CHUNK_OVERHEAD));
+    }
+
+    @Test
+    @Tag("regression")
+    void strip_pngWithExifAndIendCutInTheMiddle_stillRemovesMetadataChunks() {
+        // given: la misma PNG cortada dentro del IEND
+        byte[] clean = PhotoFixtures.png();
+        byte[] original = PhotoFixtures.pngWithExifAndText();
+        int kept = 5;
+        byte[] cut = Arrays.copyOf(original, original.length - PNG_CHUNK_OVERHEAD + kept);
+
+        // when
+        byte[] stripped = PhotoMetadataStripper.strip(AttachmentType.PNG, cut);
+
+        // then: sin metadatos y con los bytes que habia del IEND
+        assertThat(PhotoFixtures.contains(stripped, "eXIf")).isFalse();
+        assertThat(PhotoFixtures.contains(stripped, PhotoFixtures.GPS_MARKER)).isFalse();
+        assertThat(stripped).isEqualTo(Arrays.copyOf(clean, clean.length - PNG_CHUNK_OVERHEAD + kept));
+    }
+
     static Stream<Arguments> malformedImages() {
         byte[] jpeg = PhotoFixtures.jpegWithGpsAndXmp();
         byte[] png = PhotoFixtures.pngWithExifAndText();
@@ -256,7 +334,6 @@ class PhotoMetadataStripperTest {
                         new byte[] {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 'f', 'o', 't', 'o'}),
                 Arguments.of("jpeg vacio", AttachmentType.JPEG, new byte[0]),
                 Arguments.of("png cortada dentro de un chunk", AttachmentType.PNG, Arrays.copyOf(png, pngTextStart + 20)),
-                Arguments.of("png sin IEND", AttachmentType.PNG, Arrays.copyOf(png, png.length - 12)),
                 Arguments.of("png con la longitud del chunk imposible", AttachmentType.PNG, pngBadLength),
                 Arguments.of("png con la longitud del chunk negativa", AttachmentType.PNG, pngNegativeLength),
                 Arguments.of("png sin firma", AttachmentType.PNG, pngNoSignature),
@@ -323,6 +400,15 @@ class PhotoMetadataStripperTest {
         byte[] bytes = Arrays.copyOf(header, header.length + data.length);
         System.arraycopy(data, 0, bytes, header.length, data.length);
         return bytes;
+    }
+
+    // Donde empiezan los datos de escaneo: justo despues de la cabecera del SOS
+    private static int scanStart(byte[] jpeg) {
+        int pos = 2;
+        while ((jpeg[pos + 1] & 0xFF) != 0xDA) {
+            pos += 2 + ((jpeg[pos + 2] & 0xFF) << 8 | jpeg[pos + 3] & 0xFF);
+        }
+        return pos + 2 + ((jpeg[pos + 2] & 0xFF) << 8 | jpeg[pos + 3] & 0xFF);
     }
 
     // Los payloads de los APP1 de una JPEG, antes de SOS (los segmentos de la fixture son los que se esperan)

@@ -19,8 +19,12 @@ import java.util.Set;
  *
  * <p>PNG: se quitan los chunks eXIf, tEXt, iTXt y zTXt, y se descarta todo lo que venga tras IEND.
  *
- * <p>Si la estructura no se puede analizar (fichero cortado, longitudes imposibles, sin firma, sin EOI/IEND) devuelve
- * los bytes de entrada sin cambios: el fichero se guarda tal cual. Los videos no se sanean (deuda tecnica de la spec).
+ * <p>Falla cerrado para los metadatos: en cuanto se reconoce la cabecera (JPEG hasta el primer SOS, PNG con su firma y
+ * su primer chunk), los metadatos se quitan siempre. Si despues el fichero no se puede seguir analizando (sin EOI o
+ * IEND porque esta cortado, longitudes imposibles), se devuelve lo saneado hasta ahi y el resto de bytes tal cual, sin
+ * truncar, porque no se sabe donde acaba la imagen. Solo si la cabecera misma no se puede analizar (sin SOI ni firma,
+ * longitudes imposibles antes del SOS, primer chunk ilegible) se devuelven los bytes de entrada sin cambios y el
+ * fichero se guarda tal cual. Los videos no se sanean (deuda tecnica de la spec).
  */
 public final class PhotoMetadataStripper {
 
@@ -56,7 +60,7 @@ public final class PhotoMetadataStripper {
 
     /**
      * @return los bytes sin metadatos, o los mismos bytes si no hay nada que quitar, si el tipo no es una foto o si la
-     *         estructura no se puede analizar
+     *         cabecera no se puede analizar
      */
     public static byte[] strip(AttachmentType type, byte[] bytes) {
         return switch (type) {
@@ -76,13 +80,11 @@ public final class PhotoMetadataStripper {
         out.write(in, 0, 2);
         boolean removed = false;
         boolean orientationKept = false;
+        boolean headerParsed = false;
         int pos = 2;
         while (pos < in.length) {
-            if (u8(in, pos) != MARKER_PREFIX) {
-                return in;
-            }
-            if (pos + 1 >= in.length) {
-                return in;
+            if (u8(in, pos) != MARKER_PREFIX || pos + 1 >= in.length) {
+                return unparsable(in, out, pos, headerParsed);
             }
             int marker = u8(in, pos + 1);
             if (marker == MARKER_PREFIX) {
@@ -103,12 +105,12 @@ public final class PhotoMetadataStripper {
                 continue;
             }
             if (marker == SOI || marker == 0x00 || pos + 4 > in.length) {
-                return in;
+                return unparsable(in, out, pos, headerParsed);
             }
             int length = u8(in, pos + 2) << 8 | u8(in, pos + 3);
             int end = pos + 2 + length;
             if (length < 2 || end > in.length) {
-                return in;
+                return unparsable(in, out, pos, headerParsed);
             }
             if (isKeptSegment(in, marker, pos + 4, end)) {
                 out.write(in, pos, end - pos);
@@ -122,17 +124,30 @@ public final class PhotoMetadataStripper {
             }
             pos = end;
             if (marker == SOS) {
-                // Los datos de escaneo se copian tal cual hasta el siguiente marcador (otro segmento o el EOI)
+                // La cabecera ya esta saneada. Los datos de escaneo se copian tal cual hasta el siguiente marcador
+                // (otro segmento o el EOI); si el fichero se corta antes, el resto sigue tal cual
+                headerParsed = true;
                 int scanEnd = scanEnd(in, pos);
                 if (scanEnd < 0) {
-                    return in;
+                    return unparsable(in, out, pos, true);
                 }
                 out.write(in, pos, scanEnd - pos);
                 pos = scanEnd;
             }
         }
         // Sin EOI: el fichero esta cortado
-        return in;
+        return unparsable(in, out, pos, headerParsed);
+    }
+
+    // Lo que se devuelve cuando el analisis se detiene en from: con la cabecera ya saneada (lista blanca aplicada), lo
+    // saneado mas el resto de bytes tal cual, sin truncar porque no se sabe donde acaba la imagen; si la cabecera no se
+    // pudo analizar, la entrada sin cambios.
+    private static byte[] unparsable(byte[] in, ByteArrayOutputStream out, int from, boolean headerParsed) {
+        if (!headerParsed) {
+            return in;
+        }
+        out.write(in, from, in.length - from);
+        return out.toByteArray();
     }
 
     // Lista blanca de la cabecera: los segmentos que no son APPn ni COM se conservan; de los APPn solo JFIF/JFXX, el
@@ -233,17 +248,16 @@ public final class PhotoMetadataStripper {
         ByteArrayOutputStream out = new ByteArrayOutputStream(in.length);
         out.write(in, 0, PNG_SIGNATURE.length);
         boolean removed = false;
+        boolean chunkParsed = false;
         int pos = PNG_SIGNATURE.length;
         while (pos + PNG_CHUNK_OVERHEAD <= in.length) {
             long length = u32(in, pos, true);
             long end = pos + PNG_CHUNK_OVERHEAD + length;
-            if (end > in.length) {
-                return in;
-            }
-            String type = chunkType(in, pos + 4);
+            String type = end > in.length ? null : chunkType(in, pos + 4);
             if (type == null) {
-                return in;
+                return unparsable(in, out, pos, chunkParsed);
             }
+            chunkParsed = true;
             if (PNG_METADATA_CHUNKS.contains(type)) {
                 removed = true;
             } else {
@@ -257,7 +271,7 @@ public final class PhotoMetadataStripper {
             }
         }
         // Sin IEND: el fichero esta cortado
-        return in;
+        return unparsable(in, out, pos, chunkParsed);
     }
 
     // El tipo del chunk (cuatro letras ASCII), o null si no lo es

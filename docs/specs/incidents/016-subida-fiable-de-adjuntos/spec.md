@@ -87,7 +87,7 @@ Además añade el saneado de EXIF, las cuotas y la política de MOV. La recupera
   - JPEG, sin recodificar y con una lista de lo que se permite: se conservan APP0 (JFIF), el perfil de color (APP2 `ICC_PROFILE`), APP14 Adobe y los segmentos de la imagen. Se quitan el resto de APPn (Exif y XMP con el GPS, MPF, IPTC…) y los comentarios, y se descarta todo lo que venga tras el final de la imagen principal: ahí guardan los móviles las imágenes secundarias, con su propio EXIF. Si la foto tenía una orientación distinta de la normal, se conserva solo esa etiqueta en un APP1 mínimo, para que no se vea girada (decisión C4).
   - PNG: se quitan los chunks `eXIf` y los de texto con metadatos (`tEXt`, `iTXt` y `zTXt`), y se descarta lo que venga tras `IEND`.
   - La huella del objeto es la de los bytes saneados.
-  - Un fichero cuya estructura no se puede analizar se guarda tal cual.
+  - Si la cabecera se reconoce pero el fichero está cortado, se quitan igualmente los metadatos y se conserva el resto tal cual. Solo se guarda tal cual un fichero cuya cabecera no se puede analizar (queda como deuda).
   - Los vídeos no se sanean y queda como deuda (decisión 4).
 - **Conciliación.** Una tarea programada (`@Scheduled`, idempotente, con bloqueo de fila) revisa las reservas `PENDING` antiguas:
   - si el objeto está y coincide, pasa a `AVAILABLE`;
