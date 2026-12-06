@@ -64,6 +64,25 @@ Se combinó en una copia de trabajo aislada nuestra revisión `deb1b51` (#309) c
 
 Esta evidencia acredita compatibilidad del código combinado y de sus pruebas automatizadas. No cierra el recorrido desde «Mis trabajos», la autorización definitiva del técnico (#192/#293), ni #231. #304 y #309 siguen requiriendo su revisión/integración humana. La copia temporal se retiró al terminar.
 
+## Regresión real del contexto del detalle · 2026-12-06
+
+Comprobación adicional de #205 sobre `98a3140`, con PostgreSQL 16 nuevo, API/JWT reales y el build de producción. No se interceptaron peticiones API. Se prepararon dos incidencias sintéticas dentro de Málaga y **un activo de prueba identificado como `SYNTHETIC-P5-1`**, sin inventar barrios/distritos ni presentarlo como un dato municipal verificado. Solo la fuente de ese activo tenía vigencia local, por lo que la calidad esperada era `DEGRADED`.
+
+| Comprobación | Resultado |
+|---|---|
+| Alta y enriquecimiento asíncrono | Dos contextos persistidos para dos incidencias; un candidato cercano y ninguno para la segunda |
+| Elección explícita | Ningún activo elegido inicialmente; selección desde la UI confirmada por API y conservada tras recargar |
+| Procedencia y degradación | Se muestran fuente, identificador, fechas locales y observación municipal ausente; no se fabrica una fecha de observación |
+| Contexto protegido | Sin token: 401. ADMIN, CITIZEN y TECHNICIAN: 403 `FORBIDDEN`, sin `nearbyAssets` en el error; se mantiene el contrato vigente de acceso exclusivo OPERATOR |
+| Sin activo | El mensaje de ausencia de candidatos y el reporte siguen visibles |
+| Caída aislada del contexto | Renombrar temporalmente `urban_contexts` en la BD de prueba provoca 500 `INTERNAL_ERROR` sin nombre de tabla en la respuesta; el reporte principal y el reintento siguen visibles |
+| Recuperación | Restaurar la tabla y pulsar Reintentar recupera el activo ya seleccionado; siguen existiendo exactamente dos contextos |
+| Tamaños y temas | 360/1366 px, claro/oscuro: sin desbordamientos ni errores JavaScript |
+
+La captura de escritorio oscuro se inspeccionó visualmente. Las teselas se bloquearon y la UI mostró su aviso; no acredita el proveedor externo. Al terminar se restauró la tabla y se retiraron el backend, preview, contenedor PostgreSQL y almacenamiento aislados. No se modificó código, esquema versionado, migraciones ni datos del equipo.
+
+Esta prueba cubre el comportamiento vigente del detalle. No cierra el control de ámbito por asignación pendiente de #192/#293 ni sustituye la comprobación desde el tablero.
+
 ## Límites
 
 - No acredita disponibilidad de datos municipales ni teselas OpenStreetMap. Las teselas se bloquearon durante la navegación; se comprobó el estado degradado con coordenadas visibles.
