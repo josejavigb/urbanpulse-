@@ -85,7 +85,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - criterio 6: recorrido a medias; se resuelve una de una página ya leída y otra de una sin leer: la primera no vuelve a salir y la segunda sale una vez, con su `firstResolvedAt`;
   - criterio 11: asignada a A, reasignada de A a B y cerrada tras asignarse a A dan A, B y A.
 - Verificar: `./mvnw -Dtest='ResolutionDatesIntegrationTest,ModularityTests,OpenApiContractTest' test` (criterio 9: sin ciclos ni clases internas, y `docs/api/openapi.json` sin cambios).
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Medición con 100.000 y 1.000.000 de incidencias (criterio 10, decisión 7)
 - Ficheros: `docs/specs/lifecycle/013-fechas-para-el-relleno-del-panel/medicion.sql` (nuevo: el SQL de Hibernate del paso 2, decisión 4 del plan) y `medicion.md` (nuevo: resultados).
