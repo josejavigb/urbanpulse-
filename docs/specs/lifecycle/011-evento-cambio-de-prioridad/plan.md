@@ -56,7 +56,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - criterio 4 (parte de integración): 422 sin motivo y ningún `IncidentPriorityChanged`;
   - criterio 6: en un cambio confirmado se publican un `IncidentPriorityChanged` y un `AuditableAction` `INCIDENT_PRIORITY_CHANGED` con el mismo `actorId` y el mismo instante (se amplía `setPriority_onlyAuditsTheChangesThatAreConfirmed`).
 - Verificar: `./mvnw -Dtest=PriorityIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Consumidor de prueba con `@ApplicationModuleListener` (primero el test)
 - Ficheros: `lifecycle/PriorityChangedEventIntegrationTest.java` (nuevo, solo test), con el listener de prueba como clase anidada importada con `@Import` (decisión 2 del plan).
