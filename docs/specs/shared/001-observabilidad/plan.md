@@ -70,7 +70,8 @@ Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca c�
 - Ficheros: `observability/grafana/provisioning/datasources/prometheus.yml`, `observability/grafana/provisioning/dashboards/dashboards.yml` y tres paneles en `observability/grafana/dashboards/`: `monolith.json` (servicio), `database.json` (base de datos) y `resilience.json`. Ninguna consulta usa `or vector(0)`, y los paneles muestran "Sin datos" cuando no hay series.
 - Test que lo demuestra: revisión de los JSON (ningún `vector(0)` ni ruta con ids, comprobado con `grep` en el CI junto a `promtool`) y arranque manual con capturas de los tres paneles en claro y oscuro.
 - Verificar: `docker compose --profile app --profile observability up -d` y abrir `http://127.0.0.1:3000`.
-- [ ] Hecho
+- Nota de la build: el panel del monolito lleva además dos gráficas que ponen juntos el cliente y el servidor (p95 por operación de k6 frente a p95 por ruta, y peticiones por segundo), para el criterio 13. Los paneles se comprobaron con la pila arrancada: con datos en claro y oscuro, y con "Sin datos" en un intervalo sin series. Grafana no es accesible sin iniciar sesión (401).
+- [x] Hecho
 
 ### 6. Prueba de humo, C4 y documentación (criterios 13 y 14)
 
