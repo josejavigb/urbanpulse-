@@ -23,6 +23,7 @@ import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,6 +42,7 @@ class IncidentControllerTest {
     private static final CitizenReportCriteria DEFAULT_CRITERIA =
             new CitizenReportCriteria(null, null, CitizenReportCriteria.Order.CREATED_AT_DESC);
     private static final Instant NOW = Instant.parse("2026-10-24T09:30:00Z");
+    private static final UUID INCIDENT_UUID = UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42");
 
     private static final String VALID_BODY = """
             {"title": "Farola rota", "description": "No funciona", "categoryId": 3,
@@ -64,6 +66,7 @@ class IncidentControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/v1/incidents/42")))
                 .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.uuid").value(INCIDENT_UUID.toString()))
                 .andExpect(jsonPath("$.status").value("REPORTED"))
                 .andExpect(jsonPath("$.createdAt").value("2026-10-24T09:30:00Z"));
     }
@@ -76,7 +79,8 @@ class IncidentControllerTest {
         // when / then
         mvc.perform(get("/api/v1/incidents/42"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(42));
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.uuid").value(INCIDENT_UUID.toString()));
     }
 
     @Test
@@ -96,13 +100,14 @@ class IncidentControllerTest {
     void findMine_withDefaults_returns200WithPage() throws Exception {
         // given
         IncidentSummary summary = new IncidentSummary(
-                42L, "Farola apagada", IncidentStatus.VALIDATED, 3L, NOW, NOW);
+                42L, INCIDENT_UUID, "Farola apagada", IncidentStatus.VALIDATED, 3L, NOW, NOW);
         when(incidentService.findMine(20, null, DEFAULT_CRITERIA)).thenReturn(new CursorPage<>(List.of(summary), "tok"));
 
         // when / then
         mvc.perform(get("/api/v1/incidents").param("reporter", "me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(42))
+                .andExpect(jsonPath("$.items[0].uuid").value(INCIDENT_UUID.toString()))
                 .andExpect(jsonPath("$.items[0].status").value("VALIDATED"))
                 .andExpect(jsonPath("$.nextPageToken").value("tok"));
 
@@ -279,7 +284,7 @@ class IncidentControllerTest {
     }
 
     private static IncidentResponse response() {
-        return new IncidentResponse(42L, 1L, "Farola rota", "No funciona", 3L,
+        return new IncidentResponse(42L, INCIDENT_UUID, 1L, "Farola rota", "No funciona", 3L,
                 36.72, -4.42, LocationSource.MAP, null, null, IncidentStatus.REPORTED, null, NOW, NOW);
     }
 }

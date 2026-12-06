@@ -2,6 +2,7 @@ package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,9 @@ class IncidentCreatedEventIntegrationTest {
     private IncidentService service;
 
     @Autowired
+    private IncidentRepository incidentRepository;
+
+    @Autowired
     private ApplicationEvents events;
 
     @Autowired
@@ -72,6 +76,10 @@ class IncidentCreatedEventIntegrationTest {
         IncidentCreated event = published.get(0);
         assertThat(response.id()).isNotNull();
         assertThat(event.incidentId()).isEqualTo(response.id());
+        // Criterio 6 (spec incidents/015): el evento lleva el mismo uuid que la respuesta y que la fila guardada
+        assertThat(event.incidentUuid()).isNotNull()
+                .isEqualTo(response.uuid())
+                .isEqualTo(incidentRepository.findById(response.id()).orElseThrow().getUuid());
         assertThat(event.latitude()).isEqualTo(response.latitude());
         assertThat(event.longitude()).isEqualTo(response.longitude());
         assertThat(event.createdAt()).isEqualTo(response.createdAt());
