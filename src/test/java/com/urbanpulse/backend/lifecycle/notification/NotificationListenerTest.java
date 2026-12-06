@@ -28,6 +28,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -351,7 +352,7 @@ class NotificationListenerTest {
 
     private static IncidentResponse incident() {
         Instant now = Instant.parse("2026-10-29T09:00:00Z");
-        return new IncidentResponse(42L, CITIZEN, "Farola apagada", null, null, 36.7196, -4.4214,
+        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), CITIZEN, "Farola apagada", null, null, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, IncidentStatus.VALIDATED, null, now, now);
     }
 }
