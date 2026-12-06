@@ -96,7 +96,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
   - `IncidentLifecycleControllerTest.start_whenDirectoryFails_returns500WithoutDetails` (criterio 7 en la API).
   - `OpenApiContractTest` en rojo hasta regenerar; `LifecycleOpenApiErrorsIntegrationTest` sigue en verde (mismos códigos).
 - Verificar: `./mvnw -Dtest=IncidentLifecycleControllerTest test`, después `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y `./mvnw -Dtest='OpenApiContractTest,LifecycleOpenApiErrorsIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Publicar `IncidentAssigned` al asignar y reasignar (criterios 9–11)
 
