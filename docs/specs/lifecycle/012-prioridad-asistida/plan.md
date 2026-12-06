@@ -142,7 +142,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - `lifecycleApi.test.ts`: rutas y cuerpos (con y sin `acceptedSuggestion`).
   - `admin/prioritySuggestionsApi.test.ts`: método, ruta y cuerpo de cada llamada.
 - Verificar: `cd frontend && npx vitest run src/features/lifecycle/lifecycleApi.test.ts src/features/lifecycle/admin/prioritySuggestionsApi.test.ts`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Frontend: "Usar la sugerida" en `PriorityForm` (primero el test)
 - Ficheros:

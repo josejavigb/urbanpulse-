@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/client'
 import { saveSession } from '../../session/storage'
 import { server, startApiServer, tokenOf, users } from '../../test/server'
-import { assign, fetchActiveDepartments, runAction, setPriority } from './lifecycleApi'
+import { assign, fetchActiveDepartments, fetchPrioritySuggestion, runAction, setPriority } from './lifecycleApi'
 
 startApiServer()
 
@@ -69,6 +69,33 @@ describe('llamadas de las acciones del ciclo de vida', () => {
     await setPriority(42, 'URGENT', 'Peligro en la vía')
 
     expect(calls).toMatchObject([{ path: '/api/v1/incidents/42:set-priority', body: { priority: 'URGENT', reason: 'Peligro en la vía' } }])
+  })
+
+  it(':set-priority manda acceptedSuggestion solo si se indica (spec lifecycle/012, decisión 6 del plan)', async () => {
+    const calls = capture()
+
+    await setPriority(42, 'HIGH', 'Lo sugerido', true)
+    await setPriority(42, 'URGENT', 'Cambiada a mano', false)
+    await setPriority(42, 'LOW', 'Sin pulsar el botón')
+
+    expect(calls.map(call => call.body)).toEqual([
+      { priority: 'HIGH', reason: 'Lo sugerido', acceptedSuggestion: true },
+      { priority: 'URGENT', reason: 'Cambiada a mano', acceptedSuggestion: false },
+      { priority: 'LOW', reason: 'Sin pulsar el botón' },
+    ])
+  })
+
+  it('pide la sugerencia de la incidencia (spec lifecycle/012, criterio 8)', async () => {
+    let path: string | null = null
+    server.use(http.get('*/api/v1/incidents/:id/priority-suggestion', ({ request }) => {
+      path = new URL(request.url).pathname
+      return HttpResponse.json({ incidentId: 42, categoryId: 3, suggestedPriority: 'HIGH' })
+    }))
+
+    const suggestion = await fetchPrioritySuggestion(42)
+
+    expect(path).toBe('/api/v1/incidents/42/priority-suggestion')
+    expect(suggestion).toEqual({ incidentId: 42, categoryId: 3, suggestedPriority: 'HIGH' })
   })
 
   it('pide los departamentos sin includeInactive, para tener solo los activos', async () => {
