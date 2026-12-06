@@ -30,7 +30,8 @@ Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca c�
 
   El test llama al refresco directamente, sin esperar al planificador.
 - Verificar: `./mvnw -Dtest='OutboxMetricsIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- Nota de la build: la etiqueta `listener` es la clase y el método (`IncidentCreatedDuplicateListener.on`), sin paquete ni argumentos, para que se lea en los paneles. `OutboxMetrics` lleva su propio `@EnableScheduling`, para no depender de que otro módulo lo active.
+- [x] Hecho
 
 ### 3. Logs estructurados y perfiles (criterios 6 y 7)
 
