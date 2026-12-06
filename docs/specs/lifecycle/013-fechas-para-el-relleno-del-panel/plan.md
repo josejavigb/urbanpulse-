@@ -62,7 +62,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - `departmentId`: el de la asignación sin `ended_at`, el nuevo tras una reasignación, el de la cerrada y nulo sin asignación (criterio 11);
   - `Limit` de 2 con una incidencia de muchos cambios devuelve 2 incidencias, no 2 cambios (criterio 3), y `afterIncidentId` empieza en el siguiente id.
 - Verificar: `./mvnw -Dtest=StatusChangeRepositoryIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. `resolutionDates` y su DTO en `StatusChangeService` (primero el test)
 - Ficheros: `lifecycle/IncidentResolutionDates.java` (nuevo, paquete raíz, `record` con `incidentId`, `firstResolvedAt`, `closedAt` y `departmentId`), `lifecycle/StatusChangeService.java` (`@Transactional(readOnly = true) resolutionDates(int pageSize, String pageToken)`) y `lifecycle/StatusChangeServiceTest.java`.

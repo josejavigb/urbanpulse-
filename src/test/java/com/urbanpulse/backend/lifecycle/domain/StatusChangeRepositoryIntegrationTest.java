@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle.domain;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -15,7 +16,8 @@ import org.springframework.data.domain.Limit;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Historial de cambios de estado contra PostgreSQL real (spec lifecycle/001, criterio 6).
+ * Historial de cambios de estado contra PostgreSQL real (spec lifecycle/001, criterio 6) y fechas del relleno del
+ * panel (spec lifecycle/013).
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -26,6 +28,9 @@ class StatusChangeRepositoryIntegrationTest {
 
     @Autowired
     private StatusChangeRepository repository;
+
+    @Autowired
+    private AssignmentRepository assignmentRepository;
 
     @Test
     void save_withValidChange_isFoundAgain() {
@@ -241,6 +246,121 @@ class StatusChangeRepositoryIntegrationTest {
         assertThat(repository.isLastChangeOf(NEXT_INCIDENT.incrementAndGet(), IncidentStatus.RESOLVED, cutoff)).isFalse();
         assertThat(repository.findIncidentIdsWhoseLastChangeIs(IncidentStatus.RESOLVED, cutoff))
                 .contains(resolvedLongAgo).doesNotContain(resolvedAgain, reopened);
+    }
+
+    // Fechas del relleno del panel (spec 013). Cada test empieza el recorrido justo antes de sus incidencias: las de los
+    // demás tests tienen ids menores. Se deshacen al terminar, como las candidatas al cierre automático
+    @Test
+    @Transactional
+    void findResolutionDatesAfter_withSeveralIncidents_returnsOneRowEachInOrderWithDatesAndDepartment() {
+        // given (criterios 1 y 2): se guardan en desorden; withoutChanges no tiene ningún cambio
+        long resolved = NEXT_INCIDENT.incrementAndGet();
+        long closed = NEXT_INCIDENT.incrementAndGet();
+        long withoutChanges = NEXT_INCIDENT.incrementAndGet();
+        long validated = NEXT_INCIDENT.incrementAndGet();
+        long rejected = NEXT_INCIDENT.incrementAndGet();
+        long reopened = NEXT_INCIDENT.incrementAndGet();
+        save(reopened, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        save(reopened, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-02T10:00:00Z");
+        save(reopened, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-03T10:00:00Z");
+        save(reopened, IncidentStatus.REOPENED, IncidentStatus.ASSIGNED, "2026-10-04T10:00:00Z");
+        save(closed, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        save(closed, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-05T10:00:00Z");
+        save(closed, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, "2026-10-06T10:00:00Z");
+        save(resolved, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        save(resolved, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-07T10:00:00Z");
+        save(validated, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, "2026-10-01T09:00:00Z");
+        save(rejected, IncidentStatus.VALIDATED, IncidentStatus.REJECTED, "2026-10-01T09:00:00Z");
+        assign(resolved, 3L, "2026-10-01T09:00:00Z");
+        assign(closed, 4L, "2026-10-01T09:00:00Z");
+        assign(reopened, 5L, "2026-10-04T10:00:00Z");
+
+        // when
+        List<ResolutionDatesRow> rows = repository.findResolutionDatesAfter(resolved - 1, Limit.of(10));
+
+        // then
+        assertThat(rows).containsExactly(
+                new ResolutionDatesRow(resolved, Instant.parse("2026-10-07T10:00:00Z"), null, 3L),
+                new ResolutionDatesRow(closed, Instant.parse("2026-10-05T10:00:00Z"),
+                        Instant.parse("2026-10-06T10:00:00Z"), 4L),
+                new ResolutionDatesRow(validated, null, null, null),
+                new ResolutionDatesRow(rejected, null, null, null),
+                new ResolutionDatesRow(reopened, Instant.parse("2026-10-02T10:00:00Z"), null, 5L));
+        assertThat(rows).extracting(ResolutionDatesRow::incidentId).doesNotContain(withoutChanges);
+    }
+
+    @Test
+    @Transactional
+    void findResolutionDatesAfter_resolvedAgainAndClosedByDeadline_returnsTheFirstResolutionAndTheClosing() {
+        // given (criterios 4 y 5): reabierta, resuelta otra vez y cerrada por plazo, sin actor (spec 006)
+        long incidentId = NEXT_INCIDENT.incrementAndGet();
+        save(incidentId, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-02T10:00:00Z");
+        save(incidentId, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, "2026-10-03T10:00:00Z");
+        save(incidentId, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-08T10:00:00Z");
+        repository.save(StatusChange.record(incidentId, null, IncidentStatus.RESOLVED, IncidentStatus.CLOSED,
+                "Cierre automático por plazo: 7 días resuelta sin reabrir", Instant.parse("2026-10-16T03:00:00Z")));
+
+        // when
+        List<ResolutionDatesRow> rows = repository.findResolutionDatesAfter(incidentId - 1, Limit.of(10));
+
+        // then
+        assertThat(rows).containsExactly(new ResolutionDatesRow(incidentId, Instant.parse("2026-10-02T10:00:00Z"),
+                Instant.parse("2026-10-16T03:00:00Z"), null));
+    }
+
+    @Test
+    @Transactional
+    void findResolutionDatesAfter_reassignedAndClosed_returnsTheActiveDepartment() {
+        // given (criterio 11): asignada a A; reasignada de A a B; asignada a A y cerrada
+        long assigned = NEXT_INCIDENT.incrementAndGet();
+        long reassigned = NEXT_INCIDENT.incrementAndGet();
+        long closed = NEXT_INCIDENT.incrementAndGet();
+        save(assigned, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        assign(assigned, 3L, "2026-10-01T09:00:00Z");
+        save(reassigned, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        assign(reassigned, 3L, "2026-10-01T09:00:00Z").end(Instant.parse("2026-10-02T09:00:00Z"));
+        save(reassigned, IncidentStatus.ASSIGNED, IncidentStatus.ASSIGNED, "2026-10-02T09:00:00Z");
+        assignmentRepository.flush();
+        assign(reassigned, 4L, "2026-10-02T09:00:00Z");
+        save(closed, IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED, "2026-10-01T09:00:00Z");
+        assign(closed, 3L, "2026-10-01T09:00:00Z");
+        save(closed, IncidentStatus.IN_PROGRESS, IncidentStatus.RESOLVED, "2026-10-05T10:00:00Z");
+        save(closed, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, "2026-10-06T10:00:00Z");
+
+        // when
+        List<ResolutionDatesRow> rows = repository.findResolutionDatesAfter(assigned - 1, Limit.of(10));
+
+        // then: una fila por incidencia, aunque la reasignada tenga dos asignaciones
+        assertThat(rows).extracting(ResolutionDatesRow::incidentId, ResolutionDatesRow::departmentId)
+                .containsExactly(tuple(assigned, 3L), tuple(reassigned, 4L), tuple(closed, 3L));
+    }
+
+    @Test
+    @Transactional
+    void findResolutionDatesAfter_withLimit_countsIncidentsNotChangesAndStartsAfterTheGivenId() {
+        // given (criterio 3): la primera tiene muchos cambios
+        long manyChanges = NEXT_INCIDENT.incrementAndGet();
+        long second = NEXT_INCIDENT.incrementAndGet();
+        long third = NEXT_INCIDENT.incrementAndGet();
+        for (int day = 1; day <= 6; day++) {
+            save(manyChanges, IncidentStatus.REPORTED, IncidentStatus.REPORTED, "2026-10-0" + day + "T10:00:00Z");
+        }
+        save(second, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, "2026-10-01T10:00:00Z");
+        save(third, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, "2026-10-01T10:00:00Z");
+
+        // when
+        List<ResolutionDatesRow> firstPage = repository.findResolutionDatesAfter(manyChanges - 1, Limit.of(2));
+        List<ResolutionDatesRow> afterFirst = repository.findResolutionDatesAfter(manyChanges, Limit.of(2));
+        List<ResolutionDatesRow> onlyOne = repository.findResolutionDatesAfter(manyChanges - 1, Limit.of(1));
+
+        // then
+        assertThat(firstPage).extracting(ResolutionDatesRow::incidentId).containsExactly(manyChanges, second);
+        assertThat(afterFirst).extracting(ResolutionDatesRow::incidentId).containsExactly(second, third);
+        assertThat(onlyOne).extracting(ResolutionDatesRow::incidentId).containsExactly(manyChanges);
+    }
+
+    private Assignment assign(long incidentId, long departmentId, String startedAt) {
+        return assignmentRepository.save(Assignment.start(incidentId, departmentId, 8L, Instant.parse(startedAt)));
     }
 
     private StatusChange save(long incidentId, IncidentStatus from, IncidentStatus to, String createdAt) {
