@@ -10,6 +10,7 @@ import { RegisterPage } from '../features/identity/RegisterPage'
 import { IncidentDetailPage } from '../features/incidents/detail/IncidentDetailPage'
 import { MyIncidentsPage } from '../features/incidents/list/MyIncidentsPage'
 import { NewIncidentPage } from '../features/incidents/new/NewIncidentPage'
+import { PrioritySuggestionsPage } from '../features/lifecycle/admin/PrioritySuggestionsPage'
 import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
 import { InboxPage } from '../features/search/inbox/InboxPage'
 import { UnderConstruction } from '../ui/UnderConstruction'
@@ -36,6 +37,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/admin/categories': <CategoriesPage />, // P1
   '/admin/audit-logs': <AuditLogPage />, // P1
   '/admin/technicians': <TechniciansPage />, // P1
+  '/admin/priority-suggestions': <PrioritySuggestionsPage />, // P3
 }
 
 export const routes: RouteObject[] = [

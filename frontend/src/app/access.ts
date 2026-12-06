@@ -21,6 +21,7 @@ export const protectedRoutes = [
   { path: '/admin/categories', screen: 'Categorías', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/audit-logs', screen: 'Auditoría', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/technicians', screen: 'Técnicos', roles: ['ADMIN'], owner: 'P1' },
+  { path: '/admin/priority-suggestions', screen: 'Prioridad sugerida', roles: ['ADMIN'], owner: 'P3' },
 ] as const satisfies readonly { path: string; screen: string; roles: readonly Role[]; owner: string; available?: boolean }[]
 
 /** Disponibilidad en la navegación; no cambia los permisos ni el acceso directo a una ruta. */

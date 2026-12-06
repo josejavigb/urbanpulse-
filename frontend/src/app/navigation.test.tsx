@@ -64,6 +64,13 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
   })
 
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s vuelve a su inicio desde /admin/priority-suggestions (spec lifecycle/012, criterio 28)', async role => {
+    const router = renderAt('/admin/priority-suggestions', role)
+
+    expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
+  })
+
   it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s llega a Nueva desde la navegación y solo marca esa sección', async role => {
     const router = renderAt('/', role)
     await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')

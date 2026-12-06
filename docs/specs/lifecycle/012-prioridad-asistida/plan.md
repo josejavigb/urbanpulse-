@@ -166,7 +166,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - `frontend/src/app/navigation.test.tsx`: criterio 28 (`CITIZEN`, `OPERATOR` y `TECHNICIAN` vuelven a su inicio desde `/admin/priority-suggestions`).
   - `frontend/src/features/identity/admin/AdminHomePage.test.tsx`: criterio 28 (el acceso "Prioridad sugerida" lleva a la pantalla).
 - Verificar: `cd frontend && npx vitest run src/features/lifecycle/admin src/app src/features/identity/admin/AdminHomePage.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 11. Frontend: textos de auditoría (primero el test) — P1, declarado a Nacho
 - Ficheros: `frontend/src/features/identity/admin/adminMessages.ts`: `PRIORITY_SUGGESTION_SET: 'Prioridad sugerida fijada'` y `PRIORITY_SUGGESTION_REMOVED: 'Prioridad sugerida quitada'` en `auditActions`.

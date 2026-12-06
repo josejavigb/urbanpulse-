@@ -3,8 +3,8 @@ import type { components } from '../../../api/generated/api'
 import type { IncidentPriority } from '../../../lib/labels'
 
 type Schemas = components['schemas']
-export type Category = Schemas['CategoryResponse']
-export type PrioritySuggestion = Schemas['PrioritySuggestionResponse']
+export type Category = Required<Schemas['CategoryResponse']>
+export type PrioritySuggestion = Required<Schemas['PrioritySuggestionResponse']>
 
 /**
  * Cliente de la pantalla "Prioridad sugerida" (spec lifecycle/012, criterios 24 a 27). Pide las categorías con su
