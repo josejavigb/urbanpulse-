@@ -119,6 +119,20 @@ services:
       DATA_SOURCE_USER: ${DB_USER:-urbanpulse}
       DATA_SOURCE_PASS: ${DB_PASSWORD:-urbanpulse}
 
+  # k6 a versión fija (ADR-0027), solo con --profile loadtest. Llega al backend por la red de Docker y escribe sus
+  # métricas en Prometheus (K6_OUT). Ejemplo: docker compose --profile loadtest run --rm k6 run /scripts/smoke/smoke.js
+  k6:
+    profiles: [loadtest]
+    image: grafana/k6:1.2.2
+    container_name: urbanpulse-k6
+    environment:
+      BASE_URL: http://backend:8080
+      K6_OUT: experimental-prometheus-rw
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: p(50),p(95),p(99)
+    volumes:
+      - ./scripts/performance:/scripts:ro
+
 volumes:
   urbanpulse_pgdata:
   urbanpulse_attachments:
