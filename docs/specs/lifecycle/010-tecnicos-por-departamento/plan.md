@@ -84,7 +84,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
   - `start_whenDirectoryFails_propagatesAndChangesNothing` (criterio 7).
   - `start_readsTheIncidentWithLockBeforeCheckingTheDepartment` (criterio 8, orden con `InOrder`).
 - Verificar: `./mvnw -Dtest='StatusChangeServiceTest,StatusChangeIntegrationTest,AssignmentIntegrationTest,AssignmentConcurrencyIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. 403 en la API y descripción del contrato
 

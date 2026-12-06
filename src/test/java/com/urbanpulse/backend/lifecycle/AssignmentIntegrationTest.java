@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -20,6 +21,7 @@ import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -77,6 +79,10 @@ class AssignmentIntegrationTest {
 
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    // Solo empieza un técnico de los departamentos de la asignación (spec 010)
+    @MockitoBean
+    private UserDirectory userDirectory;
 
     @MockitoSpyBean
     private AssignmentRepository assignmentRepository;
@@ -259,6 +265,7 @@ class AssignmentIntegrationTest {
         asUser(Role.OPERATOR);
         assign(incidentId, department, REASON);
         long technician = asUser(Role.TECHNICIAN);
+        technicianOf(technician, department);
 
         // when
         int started = action(incidentId, "start", null).getResponse().getStatus();
@@ -428,7 +435,8 @@ class AssignmentIntegrationTest {
         asUser(Role.OPERATOR);
         assign(incidentId, department, REASON);
         assign(incidentId, otherDepartment, "Es de parques");
-        asUser(Role.TECHNICIAN);
+        long technician = asUser(Role.TECHNICIAN);
+        technicianOf(technician, otherDepartment);
         action(incidentId, "start", null);
         asUser(Role.OPERATOR);
         assign(incidentId, department, REASON); // 409: no se audita
@@ -456,6 +464,11 @@ class AssignmentIntegrationTest {
         long userId = NEXT_USER.incrementAndGet();
         asUser(userId, role);
         return userId;
+    }
+
+    // El técnico pertenece al departamento (spec 010)
+    private void technicianOf(long technicianId, long departmentId) {
+        when(userDirectory.departmentIdsOf(technicianId)).thenReturn(Set.of(departmentId));
     }
 
     // Simula al usuario actual (LifecycleTestUsers.asUser)

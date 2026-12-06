@@ -2,6 +2,7 @@ package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -23,6 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -48,6 +50,10 @@ class AssignmentConcurrencyIntegrationTest {
     // El simulacro es global: requireAnyRole no hace nada y los dos hilos ven el mismo usuario
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    // Solo empieza un técnico de los departamentos de la asignación (spec 010)
+    @MockitoBean
+    private UserDirectory userDirectory;
 
     @Autowired
     private AssignmentService assignmentService;
@@ -75,6 +81,7 @@ class AssignmentConcurrencyIntegrationTest {
         List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
         department = active.get(0);
         otherDepartment = active.get(1);
+        when(userDirectory.departmentIdsOf(USER_ID)).thenReturn(Set.of(department, otherDepartment));
     }
 
     @AfterEach

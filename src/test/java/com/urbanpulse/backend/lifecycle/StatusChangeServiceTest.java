@@ -4,6 +4,7 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
@@ -75,6 +76,9 @@ class StatusChangeServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private UserDirectory userDirectory;
+
     private StatusChangeService service;
 
     // La asignación activa de la incidencia 42, aceptada por el usuario actual (7) salvo que el test diga otra cosa
@@ -83,12 +87,153 @@ class StatusChangeServiceTest {
     @BeforeEach
     void setUp() {
         service = new StatusChangeService(incidentService, currentUserService, repository, assignmentRepository,
-                eventPublisher);
+                eventPublisher, userDirectory);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         activeAssignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
         activeAssignment.acceptBy(7L);
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(activeAssignment));
+        // :start lee la incidencia con bloqueo y solo deja empezar a un técnico del departamento (spec 010): la
+        // incidencia 42 está en ASSIGNED y el usuario actual es técnico del departamento 3, el de la asignación
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(3L));
+    }
+
+    @Test
+    void start_technicianOfTheAssignedDepartment_startsAndAcceptsIt() {
+        // given (spec 010, criterio 1): asignación activa del departamento 3, todavía sin técnico
+        Assignment withoutTechnician = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(withoutTechnician));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        IncidentResponse response = service.start(42L);
+
+        // then
+        assertThat(withoutTechnician.getTechnicianId()).isEqualTo(7L);
+        assertThat(response.status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        verify(incidentService).changeStatus(42L, IncidentStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void start_technicianOfAnotherDepartment_throwsForbiddenAndChangesNothing() {
+        // given (spec 010, criterio 2): la asignación es del 3 y el técnico solo es del 4
+        Assignment withoutTechnician = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(withoutTechnician));
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L));
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertThat(((ForbiddenException) thrown).code()).isEqualTo("FORBIDDEN");
+        assertThat(withoutTechnician.getTechnicianId()).isNull();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void start_technicianOfTwoDepartments_startsTheOneOfTheSecond() {
+        // given (spec 010, criterio 3)
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L, 3L));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        IncidentResponse response = service.start(42L);
+
+        // then
+        assertThat(response.status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void start_technicianWithoutDepartments_throwsForbidden() {
+        // given (spec 010, criterio 4)
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of());
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void start_departmentOutOfService_throwsForbidden() {
+        // given (spec 010, criterio 5): el técnico es del 3, pero el 3 está de baja e identity no lo cuenta
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).changeStatus(any(), any());
+    }
+
+    @Test
+    void start_withoutTheRole_throws403BeforeReadingTheIncident() {
+        // given (spec 010, criterio 6)
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.TECHNICIAN);
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).findByIdForUpdate(any());
+        verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void start_onMissingIncident_propagates404WithoutCheckingTheDepartment() {
+        // given (spec 010, criterio 6)
+        when(incidentService.findByIdForUpdate(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(IncidentNotFoundException.class);
+        verifyNoInteractions(userDirectory);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void start_outsideAssigned_propagatesThe409WithoutCheckingTheDepartment() {
+        // given (spec 010, criterio 6): técnico de otro departamento, pero la incidencia no está en ASSIGNED
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        when(incidentService.changeStatus(42L, IncidentStatus.IN_PROGRESS))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.IN_PROGRESS));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(InvalidStatusTransitionException.class);
+        verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void start_whenDirectoryFails_propagatesAndChangesNothing() {
+        // given (spec 010, criterio 7): un fallo no es "sin departamentos" ni "todos"
+        IllegalStateException failure = new IllegalStateException("identity no responde");
+        when(userDirectory.departmentIdsOf(7L)).thenThrow(failure);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isSameAs(failure);
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void start_readsTheIncidentWithLockBeforeCheckingTheDepartment() {
+        // given (spec 010, criterio 8)
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        service.start(42L);
+
+        // then
+        InOrder order = inOrder(currentUserService, incidentService, userDirectory);
+        order.verify(currentUserService).requireAnyRole(Role.TECHNICIAN);
+        order.verify(incidentService).findByIdForUpdate(42L);
+        order.verify(userDirectory).departmentIdsOf(7L);
+        order.verify(incidentService).changeStatus(42L, IncidentStatus.IN_PROGRESS);
     }
 
     @Test
