@@ -179,7 +179,7 @@ Hasta aquí cada acción empieza con una petición. Estas cosas ocurren por su c
 | Un operador pide información | Al ciudadano que la reportó |
 | El ciudadano comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
 
-Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008; si la aplicación cae durante el envío, queda en `SENDING`, deuda D-L20).
+Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008). Si la aplicación cae durante el envío, una tarea periódica lo pasa a `FAILED` cuando lleva en `SENDING` más de `urbanpulse.mail.sending-timeout` (10 min), sin reenviarlo (#260).
 
 ### Cierre automático
 
