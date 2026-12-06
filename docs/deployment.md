@@ -68,7 +68,7 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `LOGGING_STRUCTURED_FORMAT_CONSOLE` | vacío (texto) | `ecs` escribe cada línea de log como JSON, con el `requestId` como campo. Docker Compose lo pone en el backend; el perfil `perf` también |
 | `GRAFANA_ADMIN_PASSWORD` | **ninguno: obligatorio con `--profile observability`** | Contraseña del usuario `admin` de Grafana. Sin ella, Grafana no arranca. Es un secreto: solo en `.env` |
 
-Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_SECRET`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le fija el perfil `dev`. Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
+Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_SECRET`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le pone el perfil `dev`, salvo que `.env` traiga otro en `SPRING_PROFILES_ACTIVE` (por ejemplo, `dev,perf` para medir). Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
 
 ### Perfiles
 

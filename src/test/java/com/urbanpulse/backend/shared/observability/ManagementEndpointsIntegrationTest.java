@@ -56,9 +56,11 @@ class ManagementEndpointsIntegrationTest {
         String metrics = get(managementPort, "/actuator/prometheus").body();
 
         // then: buckets con la plantilla, nunca con el id
-        assertThat(metrics).contains("http_server_requests_seconds_bucket{")
-                .contains("uri=\"/api/v1/incidents/{id}\"")
-                .doesNotContain("987654");
+        assertThat(metrics.lines()
+                .filter(line -> line.startsWith("http_server_requests_seconds_bucket{"))
+                .filter(line -> line.contains("uri=\"/api/v1/incidents/{id}\"")))
+                .isNotEmpty();
+        assertThat(metrics).doesNotContain("987654");
     }
 
     @Test

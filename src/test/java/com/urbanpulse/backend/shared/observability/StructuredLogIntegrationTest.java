@@ -32,7 +32,8 @@ import org.springframework.test.web.servlet.MockMvc;
 /**
  * Con el perfil perf, cada línea de log es un JSON con el requestId de su petición (spec shared/001, criterio 6;
  * RQ-04 del DD-007). La petición que escribe la línea es la de un ciudadano que pide la incidencia de otro: el servicio
- * deja un aviso de acceso denegado. El contexto se cierra al terminar para que el resto de los tests vuelva al texto.
+ * deja un aviso de acceso denegado. El contexto se cierra al terminar, para que no se reutilice: el siguiente contexto
+ * que arranque vuelve a configurar los logs en texto. El texto por defecto lo comprueba ApiExceptionHandlerTest.
  */
 @SpringBootTest
 @AutoConfigureMockMvc

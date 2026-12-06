@@ -30,19 +30,20 @@ Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca c�
 
   El test llama al refresco directamente, sin esperar al planificador.
 - Verificar: `./mvnw -Dtest='OutboxMetricsIntegrationTest,ModularityTests' test`
-- Nota de la build: la etiqueta `listener` es la clase y el método (`IncidentCreatedDuplicateListener.on`), sin paquete ni argumentos, para que se lea en los paneles. `OutboxMetrics` lleva su propio `@EnableScheduling`, para no depender de que otro módulo lo active.
+- Nota de la build: la etiqueta `listener` es la clase, el método y el tipo de evento (`NotificationListener.on(CommentAdded)`), sin paquetes, para que se lea en los paneles. Al principio era solo `Clase.método`, y el `spec-verifier` vio que los tres métodos `on` de `NotificationListener` compartían etiqueta y la métrica enseñaba uno al azar: ahora lleva el tipo de evento y, si aun así dos `listener_id` coinciden, se suman (test de regresión). Por el mismo repaso, la consulta lee solo las publicaciones sin completar (con el índice de `completion_date`), para no recorrer la tabla entera cada 15 s mientras se mide. `OutboxMetrics` lleva su propio `@EnableScheduling`, para no depender de que otro módulo lo active.
 - [x] Hecho
 
 ### 3. Logs estructurados y perfiles (criterios 6 y 7)
 
 - Ficheros:
-  - `application.yml`: `logging.structured.format.console: ecs` y `spring.jpa.show-sql: false`.
-  - `application-dev.yml`: texto (sin formato estructurado) y `show-sql: true`.
-  - `application-perf.yml` (nuevo): JSON y `show-sql: false`, para arrancar con `dev,perf`.
-  - El patrón actual con `[%X{requestId:-}]` se queda para el texto de `dev`. En JSON, el MDC ya incluye `requestId`.
+  - `application.yml`: `logging.structured.format.console` vacío (texto) salvo con `LOGGING_STRUCTURED_FORMAT_CONSOLE`, y `spring.jpa.show-sql: false`.
+  - `application-dev.yml`: `show-sql: true`.
+  - `application-perf.yml` (nuevo): JSON (`ecs`) y `show-sql: false`, para arrancar con `dev,perf`.
+  - El patrón actual con `[%X{requestId:-}]` se queda para el texto. En JSON, el MDC ya incluye `requestId`.
+  - (Así quedó tras la nota de la build de abajo; el plan aprobado ponía JSON por defecto y texto en `dev`.)
 - Test que lo demuestra:
   - `LoggingProfilesTest`: `show-sql` y el formato según el perfil (ninguno, `dev`, `perf` y `dev,perf`) (criterio 7);
-  - `StructuredLogIntegrationTest` con `OutputCaptureExtension`: con `perf`, la línea de log de una petición es JSON válido con `requestId` igual al `X-Request-ID` de la respuesta; con `dev`, texto con el `requestId` en el patrón (criterio 6).
+  - `StructuredLogIntegrationTest` con `OutputCaptureExtension`: con `perf`, la línea de log de una petición es JSON válido con `requestId` igual al `X-Request-ID` de la respuesta (criterio 6). El texto con el `requestId` en el patrón ya lo comprueba `ApiExceptionHandlerTest`, que arranca sin perfil.
 - Verificar: `./mvnw -Dtest='LoggingProfilesTest,StructuredLogIntegrationTest' test`
 - Riesgo: si Spring Boot no permite desactivar el formato estructurado en `dev` con un valor vacío, se invierte: texto por defecto y JSON en `perf` y en el perfil del contenedor. Se anota aquí si pasa.
 - Nota de la build: se invirtió. Con JSON por defecto, los tests (que arrancan sin perfil) escriben JSON y `ApiExceptionHandlerTest` busca el `requestId` en el formato de texto. Así que: texto por defecto, JSON con `perf` y con `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`, que pone Docker Compose (paso 4). `LoggingProfilesTest` carga solo la configuración, sin reiniciar el sistema de logs, y `StructuredLogIntegrationTest` cierra su contexto al terminar.

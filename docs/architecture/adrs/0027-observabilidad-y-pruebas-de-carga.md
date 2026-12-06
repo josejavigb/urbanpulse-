@@ -53,10 +53,10 @@ Las opciones en negrita.
   - Métricas de la JVM y de Tomcat.
   - Las propias de la plataforma, en `shared`: publicaciones pendientes del registro de eventos y antigüedad de la más antigua, por destino.
   - Las etiquetas usan la ruta como plantilla (`/api/v1/incidents/{id}`), nunca ids, correos ni ubicaciones.
-- **Puerto de gestión** (`management.server.port`, 8081): solo en la red interna de Docker, sin publicar. Expone únicamente `health` y `prometheus`; nada de `env`, `heapdump`, `loggers` ni `beans`. `/actuator/health` también va ahí, y Docker Compose lo usa para `depends_on`.
+- **Puerto de gestión** (`management.server.port`, 8081): solo en la red interna de Docker, sin publicar. Expone únicamente `health` y `prometheus`; nada de `env`, `heapdump`, `loggers` ni `beans`. `/actuator/health` también va ahí, y Docker Compose lo usa en el *healthcheck* del backend.
 - **Logs:** el formato estructurado de Spring Boot (`logging.structured.format.console`), con el `requestId` del MDC.
   - JSON en Docker y en las mediciones, y texto en el perfil `dev` local.
-  - En los listeners del registro de eventos, también el `eventId`.
+  - En los listeners del registro de eventos, también el `eventId`, cuando llegue con la base común del DD-001 (#241).
   - Nunca el UUID de la incidencia, ubicaciones ni datos de personas (DD-001, 7.5).
   - `show-sql` solo en `dev`.
   - Perfil de medición `perf`: se arranca como `dev,perf`, para conservar los usuarios de ejemplo de `dev` sin `show-sql` y con los logs en JSON.

@@ -133,12 +133,14 @@ Métricas del backend y de PostgreSQL, alertas y paneles (ADR-0027, spec `shared
 
    Sus métricas llegan a Prometheus, y el panel **Monolito** pone juntos el cliente (k6) y el servidor. Usa los usuarios de ejemplo, así que el backend tiene que ir con el perfil `dev` (como con `--profile app`).
 
+   Para medir de verdad, arranca el backend con `SPRING_PROFILES_ACTIVE=dev,perf` en `.env`: sin escribir cada consulta SQL, que cuesta tiempo en las mediciones.
+
 ### Seguir una petición en los logs
 
 El backend en Docker escribe cada línea de log como JSON, con el `requestId` de su petición: el mismo valor que la cabecera `X-Request-ID` de la respuesta. Para ver todas las líneas de una petición:
 
 ```bash
-docker compose logs --no-log-prefix backend | grep '^{' \
+docker compose --profile app logs --no-log-prefix backend | grep '^{' \
   | jq -c --arg id "<X-Request-ID>" 'select(.requestId == $id) | {"@timestamp", level: .log.level, message}'
 ```
 

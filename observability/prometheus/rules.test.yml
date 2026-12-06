@@ -154,19 +154,19 @@ tests:
     exp_alerts: []
 - interval: 1m
   input_series:
-  - series: sli_outbox_oldest_age_seconds{job="backend",listener="IncidentCreatedDuplicateListener.on"}
+  - series: sli_outbox_oldest_age_seconds{job="backend",listener="IncidentCreatedDuplicateListener.on(IncidentCreated)"}
     values: 120x8
-  - series: sli_outbox_oldest_age_seconds{job="backend",listener="NotificationListener.on"}
+  - series: sli_outbox_oldest_age_seconds{job="backend",listener="NotificationListener.on(CommentAdded)"}
     values: 30x8
   alert_rule_test:
   - eval_time: 7m
     alertname: OutboxOldestPendingSlow
     exp_alerts:
     - exp_labels:
-        listener: IncidentCreatedDuplicateListener.on
+        listener: IncidentCreatedDuplicateListener.on(IncidentCreated)
         severity: warning
       exp_annotations:
-        summary: La publicación pendiente más antigua de IncidentCreatedDuplicateListener.on lleva más de 60 s
+        summary: La publicación pendiente más antigua de IncidentCreatedDuplicateListener.on(IncidentCreated) lleva más de 60 s
         window: sostenido 5 min
         denominator: publicaciones sin completar del registro de eventos, por listener
         threshold: 60 s (SLO propuesto, DD-007 7.2)
@@ -175,17 +175,17 @@ tests:
     exp_alerts: []
 - interval: 1m
   input_series:
-  - series: sli_outbox_oldest_age_seconds{job="backend",listener="IncidentCreatedDuplicateListener.on"}
+  - series: sli_outbox_oldest_age_seconds{job="backend",listener="IncidentCreatedDuplicateListener.on(IncidentCreated)"}
     values: 700x3
   alert_rule_test:
   - eval_time: 1m
     alertname: OutboxOldestPendingCritical
     exp_alerts:
     - exp_labels:
-        listener: IncidentCreatedDuplicateListener.on
+        listener: IncidentCreatedDuplicateListener.on(IncidentCreated)
         severity: critical
       exp_annotations:
-        summary: La publicación pendiente más antigua de IncidentCreatedDuplicateListener.on lleva más de 10 min
+        summary: La publicación pendiente más antigua de IncidentCreatedDuplicateListener.on(IncidentCreated) lleva más de 10 min
         window: al momento
         denominator: publicaciones sin completar del registro de eventos, por listener
         threshold: 600 s (propuesto, DD-007 7.2)

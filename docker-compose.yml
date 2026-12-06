@@ -25,7 +25,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      # dev por defecto; para medir, SPRING_PROFILES_ACTIVE=dev,perf en .env (ADR-0027, spec shared/001)
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       JWT_SECRET: ${JWT_SECRET:-}
       DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-urbanpulse}
       DB_USER: ${DB_USER:-urbanpulse}
@@ -33,7 +34,7 @@ services:
       SPRING_MAIL_HOST: mailpit
       URBANPULSE_STORAGE_PATH: /data/attachments
       URBANPULSE_CONTEXT_IMPORT_ENABLED: ${URBANPULSE_CONTEXT_IMPORT_ENABLED:-false}
-      # Logs en JSON en Docker (ADR-0027, spec shared/001); para medir, SPRING_PROFILES_ACTIVE=dev,perf
+      # Logs en JSON en Docker (ADR-0027, spec shared/001)
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     volumes:
       - urbanpulse_attachments:/data/attachments

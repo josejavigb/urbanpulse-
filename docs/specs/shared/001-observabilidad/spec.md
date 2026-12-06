@@ -32,6 +32,7 @@ Que el monolito exponga sus métricas y escriba logs estructurados, y que haya u
   - **Los servicios nuevos y el exportador de `audit-db`:** entran con cada servicio, en la etapa 4.
   - **El panel del experimento:** k6 sobre el servidor, con el kit de la #237.
   - **Avisos a personas** (correo o chat): las alertas solo se ven en Grafana (N3).
+  - **El `eventId` en los logs de los listeners:** llega con el sobre común de los eventos de la base común (#241).
 
 ## Criterios de aceptación
 
@@ -43,7 +44,7 @@ Cada criterio se convertirá en al menos un test, salvo los marcados como manual
 2. Dado el puerto de gestión, cuando se piden `/actuator/env`, `/actuator/heapdump`, `/actuator/loggers` o `/actuator/beans`, entonces responden `404`. *Integración.*
 3. Dado una petición a `GET /api/v1/incidents/{id}`, cuando se leen las métricas, entonces hay buckets de `http_server_requests_seconds` con la etiqueta `uri="/api/v1/incidents/{id}"` (la plantilla, nunca el id). *Integración.*
 4. Dado el monolito arrancado, cuando se leen las métricas, entonces están los buckets de `hikaricp_connections_acquire_seconds` y las métricas de la JVM (`jvm_memory_used_bytes` y `jvm_gc_memory_allocated_bytes_total`; `jvm_gc_pause_seconds` solo aparece tras la primera pausa del GC, ajuste de la build) y de Tomcat (`tomcat_threads_busy_threads`). *Integración.*
-5. Dado una publicación incompleta del registro de eventos con más de 1 minuto de antigüedad, cuando se leen las métricas, entonces `sli_outbox_pending{listener="…"}` vale 1 para su destino y `sli_outbox_oldest_age_seconds` de ese destino es al menos 60. Sin publicaciones incompletas, los dos valen 0 para cada destino con publicaciones registradas. La etiqueta es el identificador del listener, nunca datos del evento. *Integración.*
+5. Dado una publicación incompleta del registro de eventos con más de 1 minuto de antigüedad, cuando se leen las métricas, entonces `sli_outbox_pending{listener="…"}` vale 1 para su destino y `sli_outbox_oldest_age_seconds` de ese destino es al menos 60. Sin publicaciones incompletas, los dos valen 0 para cada destino con publicaciones registradas. La etiqueta identifica al listener (clase, método y tipo de evento), nunca datos del evento. *Integración.*
 
 **Logs**
 
@@ -74,7 +75,7 @@ La API REST no cambia: `/actuator` está solo en el puerto de gestión y no sale
 
 | Propiedad o variable | Valor | Dónde |
 |---|---|---|
-| `management.server.port` | `8081` | `application.yml` |
+| `management.server.port` | `8081` (`MANAGEMENT_PORT`; `0` en los tests) | `application.yml` |
 | `management.endpoints.web.exposure.include` | `health,prometheus` | `application.yml` |
 | `management.health.mail.enabled` | `false`: la salud no depende del correo, un canal secundario (ADR-0013) | `application.yml` |
 | `management.metrics.distribution.percentiles-histogram` | `http.server.requests` y `hikaricp.connections.acquire` | `application.yml` |
@@ -90,7 +91,7 @@ La API REST no cambia: `/actuator` está solo en el puerto de gestión y no sale
 | `sli_outbox_pending` | *gauge* | `listener` | Publicaciones de `event_publication` con `completion_date` nula, por `listener_id` |
 | `sli_outbox_oldest_age_seconds` | *gauge* | `listener` | Segundos desde la `publication_date` más antigua sin completar, por `listener_id`; 0 si no hay |
 
-Se leen con una sola consulta agregada (`group by listener_id`) cuando Prometheus pide las métricas, cada 15 s. El identificador del listener es el nombre de su método, sin datos del evento.
+Se leen cada 15 s, con su propio planificador, con una consulta agregada (`group by listener_id`) que solo lee las publicaciones sin completar (las completadas no se borran y no se recorren). La etiqueta `listener` es la clase, el método y el tipo de evento, sin paquetes ni datos del evento: `NotificationListener.on(CommentAdded)`. Si dos `listener_id` dieran la misma etiqueta, se suman los pendientes y se toma la mayor antigüedad.
 
 ## Eventos (ADR-0004)
 

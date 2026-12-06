@@ -15,8 +15,9 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
-  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle y urbancontext: con 2 hilos, una
-  # importacion larga no retrasa el cierre automatico (spec lifecycle/008, D-L15)
+  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext y las metricas del registro
+  # de eventos (shared, cada 15 s): con 2 hilos, una importacion larga no retrasa el cierre automatico ni las metricas
+  # (spec lifecycle/008, D-L15; spec shared/001)
   task:
     scheduling:
       pool:
