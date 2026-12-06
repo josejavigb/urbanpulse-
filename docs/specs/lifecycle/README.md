@@ -161,6 +161,7 @@ Los módulos se comunican con eventos en proceso (ADR-0004): así los avisos no 
 |---|---|---|
 | `IncidentStatusChanged` | Cada cambio real de estado (no "pedir información" ni la reasignación). Con `actorId` nulo en el cierre automático | `NotificationListener` |
 | `InformationRequested` | "Pedir información" | `NotificationListener` |
+| `IncidentPriorityChanged` | Cada cambio real de prioridad (`PriorityService.setPriority`), con los datos e instante del `PriorityChange` guardado (spec 011) | Ninguno todavía: lo consumirá `search` en la tabla de resumen del panel (DD-006, ADR-0019) |
 | `incidents.CommentAdded` | `incidents`, al comentar | `NotificationListener` |
 | `NotificationCreated` (interno) | `NotificationListener`, si el destinatario quiere correo | `EmailNotificationListener` |
 | `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría) |
