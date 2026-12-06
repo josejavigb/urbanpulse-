@@ -52,6 +52,18 @@ Resultados sanitizados y contadores: [verificacion-almacen-resultados.json](veri
 5. Revisar tamaños/temas. Restaurar el directorio, reintentar manualmente y comprobar cantidades, descarga, UUID y estado final.
 6. Retirar únicamente los procesos, contenedor, volumen y copia de trabajo creados para la prueba. En esta ejecución quedaron retirados; no se usó la restauración ni el dataset del equipo.
 
+## Compatibilidad con el mapa de personal · 2026-12-06
+
+Se combinó en una copia de trabajo aislada nuestra revisión `deb1b51` (#309) con `ba1cd49` de #304, actualizada por Javier/Copilot. No se modificó ni publicó la rama de Javier y no se hizo merge en `develop`.
+
+- Único conflicto: dos entradas añadidas en el mismo punto de `CHANGELOG.md`. Se conservaron ambas en la copia temporal. Ningún conflicto de código, API o migraciones; D-F3 (mapa) y D-F4 (adjuntos) quedan diferenciadas.
+- `npm run lint` y `npm run build`: código 0. Permanecen los avisos existentes de identity y tamaño del bundle, sin corregir código ajeno.
+- `npm test`: **58 archivos, 617 tests aprobados**, duración 87,74 s. Incluye los tests de mapa, navegación y detalle, y las cinco regresiones del almacén de #309. No se añadieron dependencias ni se alteraron tests/configuración para ejecutar esta combinación.
+- Revisado el consumo de RF08: cuatro límites, filtros admitidos y `limit=500`; omite distrito/departamento con aviso, usa `items/truncated`, no recorre cursores ni encadena peticiones. El mapa parte de Málaga y consulta al terminar el movimiento; descarta respuestas canceladas. Los tests cubren navegación mapa → detalle → atrás conservando filtros, zona y selección.
+- Backend y OpenAPI no cambian en esta combinación; conserva la verificación de 1689 tests backend de #309. No se presenta como una nueva ejecución backend ni como prueba real de las teselas.
+
+Esta evidencia acredita compatibilidad del código combinado y de sus pruebas automatizadas. No cierra el recorrido desde «Mis trabajos», la autorización definitiva del técnico (#192/#293), ni #231. #304 y #309 siguen requiriendo su revisión/integración humana. La copia temporal se retiró al terminar.
+
 ## Límites
 
 - No acredita disponibilidad de datos municipales ni teselas OpenStreetMap. Las teselas se bloquearon durante la navegación; se comprobó el estado degradado con coordenadas visibles.
