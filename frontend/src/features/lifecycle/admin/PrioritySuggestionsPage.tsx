@@ -9,9 +9,12 @@ import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { SelectField } from '../../../ui/SelectField'
 import '../../identity/admin/admin.css'
+import { listCatalog } from '../../identity/admin/adminApi'
+import type { Category } from '../../identity/admin/adminApi'
+import { LoadState } from '../../identity/admin/CatalogPageState'
 import { lifecycleMessages } from '../lifecycleMessages'
-import { deletePrioritySuggestion, listCategories, listPrioritySuggestions, putPrioritySuggestion } from './prioritySuggestionsApi'
-import type { Category, PrioritySuggestion } from './prioritySuggestionsApi'
+import { deletePrioritySuggestion, listPrioritySuggestions, putPrioritySuggestion } from './prioritySuggestionsApi'
+import type { PrioritySuggestion } from './prioritySuggestionsApi'
 
 const PRIORITIES = Object.keys(priorityLabels) as IncidentPriority[]
 const OPTIONS = PRIORITIES.map(value => ({ value, label: priorityLabels[value] }))
@@ -34,7 +37,7 @@ export function PrioritySuggestionsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    Promise.all([listCategories(controller.signal), listPrioritySuggestions(controller.signal)])
+    Promise.all([listCatalog<Category>('categories', controller.signal), listPrioritySuggestions(controller.signal)])
       .then(([categories, suggestions]) => setLoaded({
         categories,
         suggestions: new Map(suggestions.map(suggestion => [suggestion.categoryId, suggestion])),
@@ -73,12 +76,7 @@ export function PrioritySuggestionsPage() {
 
   return (
     <Page title="Prioridad sugerida" back>
-      {loadError ? (
-        <Alert message={messageForError(loadError)}>
-          <div className="up-admin__actions"><Button variant="secondary" onClick={reload}>Reintentar</Button></div>
-        </Alert>
-      ) : null}
-      {!loaded && !loadError ? <p className="up-loading" role="status">Cargando…</p> : null}
+      {!loaded ? <LoadState error={loadError} onRetry={reload} /> : null}
       {loaded ? <>
         <p className="up-admin__meta">La prioridad que se propone al operador para las incidencias de cada categoría. Él decide si la usa.</p>
         <div aria-live="polite">

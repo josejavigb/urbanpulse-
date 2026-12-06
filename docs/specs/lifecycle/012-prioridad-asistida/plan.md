@@ -36,7 +36,7 @@ No hay dependencias nuevas en `pom.xml` ni en `frontend/package.json`, ni índic
 4. **La aceptación, después de `changePriority`** (decisión 9 de la spec): con `acceptedSuggestion = true`, `PriorityService` lee la sugerencia de `change.incident().categoryId()` dentro de la misma transacción y lanza la excepción 422 antes de guardar el `PriorityChange` ni publicar nada. `Boolean` nulo vale `false`.
 5. **`PriorityController` gana `GET /incidents/{id}/priority-suggestion`**, que llama a `PrioritySuggestionService.forIncident`; las rutas de `/priority-suggestions` van en un `PrioritySuggestionController` nuevo.
 6. **Frontend: `acceptedSuggestion` solo se envía si se usó el botón.** Sin pulsar "Usar la sugerida", el cuerpo sigue siendo `{ priority, reason }` (el backend lo toma como `false`), así que el test actual de `StaffActionPanel` no cambia. Pulsado, va `true`; pulsado y cambiado el selector, va `false` (criterio 20).
-7. **La pantalla de administración vive en `frontend/src/features/lifecycle/admin/`**, con su propio cliente (`prioritySuggestionsApi.ts`) que pide `GET /api/v1/categories?includeInactive=true` y `GET /api/v1/priority-suggestions`. No importa nada de `features/identity/admin` salvo `admin.css` para el mismo aspecto; si eso no basta, se usan los componentes de `ui/`.
+7. **La pantalla de administración vive en `frontend/src/features/lifecycle/admin/`.** Su cliente (`prioritySuggestionsApi.ts`) solo tiene las tres llamadas de `/api/v1/priority-suggestions`. Las categorías las pide con `listCatalog<Category>('categories')` (que ya manda `includeInactive=true`) y el tipo `Category` de `features/identity/admin/adminApi.ts`, la carga y su error se muestran con `LoadState` de `features/identity/admin/CatalogPageState.tsx`, y el aspecto, con `admin.css`. Se reutilizan sin cambiarlos, con permiso de Nacho (su comentario en la #302); al principio el plan duplicaba el cliente de categorías y se corrigió tras su revisión (spec, decisión 14).
 8. **Instantánea OpenAPI en cada paso que cambia el contrato:** `OpenApiContractTest` no está nunca en rojo (AGENTS.md: no se avanza con un test en rojo). Los pasos 4 (`assisted` en `PriorityChangeResponse`) y 5 (rutas nuevas y `acceptedSuggestion`) regeneran `docs/api/openapi.json` con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y lo suben en su commit. El paso 7 solo comprueba el cliente generado.
 
 ## Pasos
@@ -137,7 +137,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 ### 8. Frontend: cliente (primero el test)
 - Ficheros:
   - `frontend/src/features/lifecycle/lifecycleApi.ts`: `fetchPrioritySuggestion(incidentId, signal)` y `setPriority(incidentId, priority, reason, acceptedSuggestion?)`, que solo añade el campo si viene (decisión 6).
-  - `frontend/src/features/lifecycle/admin/prioritySuggestionsApi.ts`: `listCategories`, `listPrioritySuggestions`, `putPrioritySuggestion` y `deletePrioritySuggestion`, con los tipos generados.
+  - `frontend/src/features/lifecycle/admin/prioritySuggestionsApi.ts`: `listPrioritySuggestions`, `putPrioritySuggestion` y `deletePrioritySuggestion`, con los tipos generados. Las categorías, con `listCatalog` de `identity` (decisión 7; tras la revisión de Nacho se quitó el `listCategories` duplicado).
 - Test que lo demuestra:
   - `lifecycleApi.test.ts`: rutas y cuerpos (con y sin `acceptedSuggestion`).
   - `admin/prioritySuggestionsApi.test.ts`: método, ruta y cuerpo de cada llamada.
@@ -200,6 +200,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
     - Dos administradores a la vez sobre la misma categoría daban 500. Ahora `set` y `remove` toman un bloqueo consultivo de PostgreSQL por categoría (`pg_advisory_xact_lock`), sin tablas ni índices nuevos, y el segundo espera y ve lo que ha guardado el primero.
     - Al aceptar la sugerida, `requireSuggested` toma el mismo bloqueo, compartido, para que la sugerencia no cambie antes de confirmar.
     - Lo prueba `PrioritySuggestionConcurrencyIntegrationTest`.
+    - Es un cambio salido de la revisión, anotado como decisión 13 de la spec: sin tablas ni índices nuevos.
   - En el frontend:
     - Un 404 al quitar recarga la lista y lo explica.
     - Si falla la recarga, no queda a la vista la lista anterior.
@@ -248,7 +249,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 
 - **Migraciones:** si `develop` integra otra migración posterior a `V202612061210` antes que esta PR, se renombran las dos de este plan (aún no integradas) a un instante posterior; lo vigila el protocolo de `git merge origin/develop`.
 - **Instantánea OpenAPI:** se regenera dos veces (pasos 4 y 5). Si `develop` cambia `docs/api/openapi.json` mientras tanto, después del `git merge origin/develop` se vuelve a regenerar en lugar de resolver el conflicto a mano, y se revisa que solo cambie lo de este plan.
-- **Cambios en P1:** `adminMessages.ts` y `AdminHomePage.tsx` son de Nacho: los revisa en la #302. No se tocan los componentes de categorías ni `adminApi.ts`.
+- **Cambios en P1:** `adminMessages.ts` y `AdminHomePage.tsx` son de Nacho: los revisa en la #302. No se tocan los componentes de categorías ni `adminApi.ts`; la pantalla reutiliza `listCatalog`, `Category` y `LoadState` con su permiso (decisión 7).
 - **Spec `lifecycle/011` (#289):** si se integra antes, `IncidentPriorityChanged` se publica igual, sin `assisted` (decisión 10 de la spec); `setPriority` lo publica solo cuando el cambio se guarda, después de la comprobación de la sugerencia.
 - **Doble petición en el formulario:** abrir "Cambiar prioridad" hace un `GET` más; si falla o tarda, el formulario funciona sin el botón (criterio 21).
 - **Sugerencias de categorías dadas de baja:** se ven en la pantalla con "Inactiva" para poder quitarlas (decisión 4 de la spec).

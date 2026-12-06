@@ -2,7 +2,8 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { saveSession } from '../../../session/storage'
 import { server, startApiServer, tokenOf, users } from '../../../test/server'
-import { deletePrioritySuggestion, listCategories, listPrioritySuggestions, putPrioritySuggestion } from './prioritySuggestionsApi'
+import * as prioritySuggestionsApi from './prioritySuggestionsApi'
+import { deletePrioritySuggestion, listPrioritySuggestions, putPrioritySuggestion } from './prioritySuggestionsApi'
 
 startApiServer()
 
@@ -27,22 +28,17 @@ function capture(respond: (method: string) => Response): Captured[] {
 }
 
 describe('llamadas de la pantalla de prioridad sugerida (spec lifecycle/012)', () => {
-  it('pide todas las categorías, también las inactivas, con el token', async () => {
-    saveSession(tokenOf(users.ADMIN), 3600)
-    const calls = capture(() => HttpResponse.json([{ id: 3, name: 'Alumbrado público', active: true, departmentId: 2 }]))
-
-    const categories = await listCategories()
-
-    expect(calls).toMatchObject([{ method: 'GET', path: '/api/v1/categories', search: '?includeInactive=true', authorization: 'Bearer token-4' }])
-    expect(categories).toEqual([{ id: 3, name: 'Alumbrado público', active: true, departmentId: 2 }])
+  it('solo tiene las llamadas de priority-suggestions: las categorías las pide el cliente del catálogo de identity', () => {
+    expect(Object.keys(prioritySuggestionsApi).sort()).toEqual(['deletePrioritySuggestion', 'listPrioritySuggestions', 'putPrioritySuggestion'])
   })
 
-  it('lista las sugerencias', async () => {
+  it('lista las sugerencias con el token', async () => {
+    saveSession(tokenOf(users.ADMIN), 3600)
     const calls = capture(() => HttpResponse.json([{ categoryId: 3, priority: 'HIGH', updatedBy: 4, updatedAt: '2026-12-06T10:00:00Z' }]))
 
     const suggestions = await listPrioritySuggestions()
 
-    expect(calls).toMatchObject([{ method: 'GET', path: '/api/v1/priority-suggestions', search: '' }])
+    expect(calls).toMatchObject([{ method: 'GET', path: '/api/v1/priority-suggestions', search: '', authorization: 'Bearer token-4' }])
     expect(suggestions).toEqual([{ categoryId: 3, priority: 'HIGH', updatedBy: 4, updatedAt: '2026-12-06T10:00:00Z' }])
   })
 

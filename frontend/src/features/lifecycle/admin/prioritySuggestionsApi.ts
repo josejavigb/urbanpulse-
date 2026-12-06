@@ -3,17 +3,12 @@ import type { components } from '../../../api/generated/api'
 import type { IncidentPriority } from '../../../lib/labels'
 
 type Schemas = components['schemas']
-export type Category = Required<Schemas['CategoryResponse']>
 export type PrioritySuggestion = Required<Schemas['PrioritySuggestionResponse']>
 
 /**
- * Cliente de la pantalla "Prioridad sugerida" (spec lifecycle/012, criterios 24 a 27). Pide las categorías con su
- * propio cliente, sin tocar el de los catálogos de identity (plan 012, decisión 7).
+ * Cliente de la pantalla "Prioridad sugerida" (spec lifecycle/012, criterios 24 a 27). Las categorías las pide
+ * `listCatalog` de identity, con permiso de Nacho en la #302 (plan 012, decisión 7).
  */
-export function listCategories(signal?: AbortSignal): Promise<Category[]> {
-  return apiFetch<Category[]>('/api/v1/categories?includeInactive=true', { signal })
-}
-
 export function listPrioritySuggestions(signal?: AbortSignal): Promise<PrioritySuggestion[]> {
   return apiFetch<PrioritySuggestion[]>('/api/v1/priority-suggestions', { signal })
 }
