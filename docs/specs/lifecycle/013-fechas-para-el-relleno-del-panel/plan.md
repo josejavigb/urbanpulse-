@@ -129,7 +129,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - la página del final no lee muchos más bloques que la primera.
 - Si no se cumple: **PARA.** Se propone en este plan el cambio (índice nuevo con su migración, o reescribir la consulta agrupando primero la página y uniendo después las asignaciones) con la medición antes y después, y se espera la aprobación antes de tocar el código o el esquema.
 - Verificar: `node scripts/volume-data/volume.mjs verify` sobre la base de cada medición (las reglas del dominio se cumplen) y revisar `medicion.md` contra las tres condiciones.
-- [ ] Hecho
+- [x] Hecho: las tres condiciones se cumplen con los dos tamaños (`medicion.md`), sin índices nuevos; `verify` en verde sobre las dos bases.
 
 ### 6. Documentación de cierre
 - Ficheros:
