@@ -65,7 +65,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0006: cálculo geoespacial en la aplicación (`shared.geo`), sin PostGIS.
   - 0010: adjuntos en disco detrás del puerto `AttachmentStorage`.
   - 0013: correo como segundo canal de notificaciones, con Spring Mail por SMTP y Mailpit en local.
-  - 0014: `search` solo puede usar `lifecycle.AssignmentService.incidentIdsAssignedTo` para filtrar por departamento (RF07).
+  - 0019: `search` solo puede usar de `lifecycle` `AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07 y ámbito del técnico en el panel), escuchar sus eventos de estado, prioridad y asignación para la tabla de resumen del panel (DD-006) y leer con el método paginado del relleno las fechas de resolución y cierre y el departamento activo. Sustituye a 0014.
   - 0015: `search` puede listar distritos y filtrar lotes acotados de incidencias mediante `urbancontext.UrbanContextService` (RF07).
   - 0016: RF08 devuelve una selección limitada de puntos con `truncated`, sin cursor ni COUNT; excepción exclusiva del mapa a 0008. Los demás listados mantienen su paginación.
 - **Rechazadas (`rejected`):**
@@ -121,7 +121,7 @@ Reglas de módulos (ADR-0003):
 - Sin ciclos entre bloques. Dependencias permitidas:
   - P2 → P1
   - P3 → P2, P1
-  - P4 → P2, P1, y P3 solo para `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`, ADR-0014).
+  - P4 → P2, P1, y P3 solo según ADR-0019: `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`), los eventos de estado, prioridad y asignación, y el método paginado del relleno con las fechas de resolución y cierre y el departamento activo (DD-006).
   - P4 → P5 solo mediante `urbancontext.UrbanContextService` para listar el catálogo de distritos y filtrar lotes acotados de IDs candidatos, según ADR-0015. No devolver listas completas de incidencias por distrito.
   - P5 → P2 (solo sus eventos), P1
 - Lo que no debe bloquear una petición (RF26, RF14, RF16) se comunica con eventos (ADR-0004).
