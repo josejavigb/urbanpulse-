@@ -5,7 +5,7 @@ date: 2026-12-05
 
 # Separar la auditoría en un servicio con su propia base de datos, alimentado desde el registro de eventos del monolito
 
-Derivado del [DD-003](../../design-docs/DD-003-servicio-auditoria.md) (6.1, 6.2, 6.3, 7.3, 7.4 y 7.6), sobre la arquitectura común del [DD-001](../../design-docs/DD-001-arquitectura-segunda-iteracion.md). El rol que lee la auditoría está en el [ADR-0021](0021-rol-auditor-de-solo-lectura.md).
+Derivado del [DD-003](../../design-docs/DD-003-servicio-auditoria.md) (6.1, 6.2, 6.3, 7.3, 7.4 y 7.6), sobre la arquitectura común del [DD-001](../../design-docs/DD-001-arquitectura-segunda-iteracion.md), registrada en los [ADR-0022](0022-separar-auditoria-y-datos-externos-en-servicios.md), [ADR-0023](0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md) y [ADR-0024](0024-firmar-los-tokens-con-rs256.md). El rol que lee la auditoría está en el [ADR-0021](0021-rol-auditor-de-solo-lectura.md).
 
 ## Contexto
 
@@ -18,7 +18,7 @@ Derivado del [DD-003](../../design-docs/DD-003-servicio-auditoria.md) (6.1, 6.2,
   - **RQ-5:** el panel cumple el SLO de lecturas del DD-007, p95 ≤ 500 ms con 10.000 y 100.000 incidencias.
   - **RQ-6:** del ciudadano solo se guarda el id, y los textos libres se pueden borrar sin tocar el registro.
   - **RQ-7:** con el servicio en pie, un evento llega en menos de 1 minuto (`sli_outbox_oldest_age_seconds` < 60 s).
-- Restricciones: lo que fija el DD-001 (HTTP desde el registro de eventos, formato común de eventos, UUID de la incidencia, RS256, sin Spring Security) y la solución más sencilla que cumpla (RC-2).
+- Restricciones: lo que fija el DD-001 (HTTP desde el registro de eventos y formato común de eventos, [ADR-0023](0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md); UUID de la incidencia; RS256, [ADR-0024](0024-firmar-los-tokens-con-rs256.md); sin Spring Security) y la solución más sencilla que cumpla (RC-2).
 
 ## Opciones consideradas
 
@@ -45,9 +45,9 @@ Derivado del [DD-003](../../design-docs/DD-003-servicio-auditoria.md) (6.1, 6.2,
 
 Opciones 1, 1 y 1.
 
-- **Servicio y base de datos:** un proyecto Spring Boot aparte (`services/audit/`, DD-001) en su propio contenedor, con su base de datos `audit` en su propio contenedor PostgreSQL (`audit-db`) y su propio Flyway. Solo el servicio lee y escribe esa base.
-- **Ingesta (*Transactional Outbox* con *Polling Publisher*):** el monolito guarda el evento en el registro de eventos (ADR-0004) en la misma transacción que el cambio, lo envía después del commit a `POST /internal/v1/audit-events` (red interna y clave de servicio, DD-001) y, si falla, el reenvío periódico lo vuelve a intentar. Ninguna acción del usuario espera al servicio (consistencia eventual).
-- **Consumidor idempotente (*Idempotent Consumer*) por `eventId`:** el evento se inserta solo si su `eventId` no existe; las tablas resumen se actualizan en la misma transacción y solo si la inserción fue nueva. Respuestas: `201` si es nuevo, `200` si ya estaba, `400` si está mal formado y `401` sin la clave de servicio.
+- **Servicio y base de datos:** un proyecto Spring Boot aparte (`services/audit/`, DD-001 y [ADR-0022](0022-separar-auditoria-y-datos-externos-en-servicios.md)) en su propio contenedor, con su base de datos `audit` en su propio contenedor PostgreSQL (`audit-db`) y su propio Flyway. Solo el servicio lee y escribe esa base.
+- **Ingesta (*Transactional Outbox* con *Polling Publisher*):** el monolito guarda el evento en el registro de eventos (ADR-0004) en la misma transacción que el cambio, lo envía después del commit a `POST /internal/v1/audit-events` (red interna y clave de servicio, DD-001 y [ADR-0023](0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md)) y, si falla, el reenvío periódico lo vuelve a intentar. Ninguna acción del usuario espera al servicio (consistencia eventual).
+- **Consumidor idempotente (*Idempotent Consumer*) por `eventId`:** el `eventId` es el del sobre común de [ADR-0023](0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md); el evento se inserta solo si su `eventId` no existe; las tablas resumen se actualizan en la misma transacción y solo si la inserción fue nueva. Respuestas: `201` si es nuevo, `200` si ya estaba, `400` si está mal formado y `401` sin la clave de servicio.
 - **Registro de solo añadir:** `audit_events`, con la misma protección que hoy tiene `audit_logs`: la base de datos rechaza `UPDATE` y `DELETE`. Es la fuente de verdad.
 - **Tablas resumen como modelo de lectura de CQRS:** `activity_by_day`, `incident_state_periods` y `staff_activity_by_day`, reconstruibles desde el registro en cualquier momento. Los resúmenes usan `occurredAt`, no la hora de llegada; un cambio de estado que llega desordenado recalcula los periodos de esa incidencia. La mediana y el p90 se calculan al consultar sobre los periodos, con el intervalo acotado a un año. **Que las tablas resumen sean más rápidas que calcular al consultar es una hipótesis** que se comprueba al medir el RQ-5.
 - **Nombre del personal en el evento (*Event-Carried State Transfer*):** el evento lleva id, rol y nombre del personal; del ciudadano, solo el id; en las acciones del sistema, ningún actor.

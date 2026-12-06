@@ -109,7 +109,7 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 | RQ-5 | Calidad (rendimiento) | El panel responde rápido aunque haya muchos registros | El SLO de lecturas del DD-007: p95 ≤ 500 ms, con 10.000 y 100.000 incidencias. Es una hipótesis que confirma o corrige la línea base del DD-007 | Media |
 | RQ-6 | Privacidad | Los mínimos datos personales en la base de datos de auditoría, y los que se pueden borrar, separados del registro | Del ciudadano solo se guarda el id; del personal, el id, el rol y el nombre, que son lo necesario para saber quién hizo cada cambio y se conservan durante el plazo que fije la normativa (Q-4). Los textos libres van en una tabla aparte que se puede borrar sin tocar el registro. Revisión del esquema | Alta |
 | RQ-7 | Calidad (fiabilidad) | Con el servicio en pie, la auditoría no se queda atrás | El SLO del DD-007: un evento llega al servicio en menos de 1 minuto (`sli_outbox_oldest_age_seconds` < 60 s). Se mide con la antigüedad del evento pendiente más viejo, y hay alertas de eventos pendientes y fallidos | Media |
-| RC-1 | Restricción | Lo que fija el DD-001: envío por HTTP desde el registro de eventos, formato común de los eventos, UUID, tokens firmados con RS256, sin Spring Security, y la resiliencia común: el *Circuit Breaker* del monolito hacia la auditoría (DD-001, 7.4) | Revisión cruzada con el DD-001 | Alta |
+| RC-1 | Restricción | Lo que fija el DD-001: envío por HTTP desde el registro de eventos y formato común de los eventos ([ADR-0023](../architecture/adrs/0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md)), UUID, tokens firmados con RS256 ([ADR-0024](../architecture/adrs/0024-firmar-los-tokens-con-rs256.md)), sin Spring Security, y la resiliencia común: el *Circuit Breaker* del monolito hacia la auditoría (DD-001, 7.4) | Revisión cruzada con el DD-001 | Alta |
 | RC-2 | Restricción | La solución más sencilla que cumpla y entrega final a principios de enero (confirmada por el profesor) | Ninguna tecnología nueva fuera de las del DD-001, y cada una con su ADR. El servicio de auditoría no lleva Resilience4j, porque solo recibe y no llama a nadie (DD-001, 7.4) | Alta |
 
 ## 5. Arquitectura actual y dependencias
@@ -207,7 +207,7 @@ flowchart LR
 
 **Lo que recibe el servicio**
 
-`POST /internal/v1/audit-events`, solo desde la red interna y con la clave de servicio (DD-001). El cuerpo es el formato común de eventos del DD-001; lo propio de la auditoría va dentro de `data`:
+`POST /internal/v1/audit-events`, solo desde la red interna y con la clave de servicio (DD-001). El cuerpo es el formato común de eventos del DD-001 ([ADR-0023](../architecture/adrs/0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md)); lo propio de la auditoría va dentro de `data`:
 
 ```json
 {
@@ -223,7 +223,7 @@ flowchart LR
 
 - `fromStatus` y `toStatus` salen de los dos campos nuevos de `AuditableAction` (sección 5), no del texto del detalle.
 - `actor.name` solo va cuando actúa el personal. Si actúa un ciudadano, va vacío; si es una acción del sistema, como el cierre automático, todo `actor` va vacío.
-- `incidentUuid` va vacío cuando la acción no es sobre una incidencia (por ejemplo, editar una categoría); entonces `data` lleva el tipo y el id del recurso.
+- `incidentUuid` lo lleva `AuditableAction`, porque el envío sale de `identity` ([ADR-0023](../architecture/adrs/0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md)). Va vacío cuando la acción no es sobre una incidencia (por ejemplo, editar una categoría); entonces `data` lleva el tipo y el id del recurso.
 - Respuestas: `201` si el evento es nuevo, `200` si ya lo tenía (así el reenvío no da error), `400` si está mal formado (no tiene sentido reintentarlo) y `401` sin la clave de servicio.
 
 **Eventos que se auditan** (los códigos de acción son los de hoy, más los que faltan):
@@ -317,7 +317,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 ### 7.5. Seguridad
 
 - **Entrada de eventos:** la ruta interna solo se publica en la red interna de Docker y exige la clave de servicio (DD-001).
-- **Consultas:** el servicio comprueba la firma del token con la clave pública (DD-001) y deja pasar solo al auditor y al administrador; cualquier otro rol recibe un 403. El auditor solo puede leer la auditoría: no gestiona incidencias, catálogo ni cuentas.
+- **Consultas:** el servicio comprueba la firma del token con la clave pública (DD-001, [ADR-0024](../architecture/adrs/0024-firmar-los-tokens-con-rs256.md)) y deja pasar solo al auditor y al administrador; cualquier otro rol recibe un 403. El auditor solo puede leer la auditoría: no gestiona incidencias, catálogo ni cuentas.
 - **Nadie puede modificar ni borrar registros:** no hay ninguna ruta de escritura pública, y la base de datos rechaza las modificaciones y los borrados aunque se intenten desde SQL.
 - **Cuentas de auditor:** las crea el administrador, cuando exista el alta de cuentas del personal (issue #210).
 - **Secretos:** la clave de servicio y la contraseña de la base de datos, en variables de entorno.
@@ -344,7 +344,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 | Sin librería de gráficas: se reutilizan los componentes del panel de operación | Ninguna dependencia nueva | Gráficas sencillas | No |
 | Textos libres en una tabla aparte, con su huella con sal en el registro | El auditor tiene toda la información y los datos personales se pueden borrar sin tocar el registro | Una tabla más y juntarla al consultar | No: va en el [ADR-0020](../architecture/adrs/0020-servicio-de-auditoria-con-base-de-datos-propia.md) |
 
-Siguen vigentes el ADR-0004 (eventos con registro) y el ADR-0008 (convenciones de la API). El ADR-0003 se sustituye en parte con el ADR que salga del DD-001. La parte de auditoría de la spec `identity/008` quedará sustituida por el [ADR-0020](../architecture/adrs/0020-servicio-de-auditoria-con-base-de-datos-propia.md).
+Siguen vigentes el ADR-0004 (eventos con registro) y el ADR-0008 (convenciones de la API). El ADR-0003 se sustituye en parte con el [ADR-0022](../architecture/adrs/0022-separar-auditoria-y-datos-externos-en-servicios.md), que sale del DD-001. La parte de auditoría de la spec `identity/008` quedará sustituida por el [ADR-0020](../architecture/adrs/0020-servicio-de-auditoria-con-base-de-datos-propia.md).
 
 ## 9. Plan de implementación y migración
 

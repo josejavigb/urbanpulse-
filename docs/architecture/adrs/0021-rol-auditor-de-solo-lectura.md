@@ -25,7 +25,7 @@ Derivado del [DD-003](../../design-docs/DD-003-servicio-auditoria.md) (RF02, 7.5
 Opción 1.
 
 - `AUDITOR` entra en `identity.Role` y en el token (DD-001, 7.5).
-- `AUDITOR` y `ADMIN` son los **únicos** roles que acceden al panel y a las rutas de consulta de la auditoría (`/audit/api/v1/...`). El servicio de auditoría verifica la firma del token con la clave pública y responde 403 a cualquier otro rol.
+- `AUDITOR` y `ADMIN` son los **únicos** roles que acceden al panel y a las rutas de consulta de la auditoría (`/audit/api/v1/...`). El servicio de auditoría verifica la firma del token con la clave pública ([ADR-0024](0024-firmar-los-tokens-con-rs256.md)) y responde 403 a cualquier otro rol.
 - El auditor **solo lee**: no gestiona incidencias, catálogo ni cuentas, y nadie, tampoco el `ADMIN`, puede modificar ni borrar un registro.
 - Sin herencia de roles (spec `identity/005`): el `ADMIN` accede a la auditoría porque la ruta lo nombra de forma explícita, y el `AUDITOR` no recibe ningún permiso de otro rol.
 - Las cuentas de auditor las crea el `ADMIN`, cuando exista el alta de cuentas del personal (issue #210).
