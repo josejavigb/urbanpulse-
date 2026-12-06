@@ -78,7 +78,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
   - `AttachmentTest`: `store_marksAvailableWithoutReservation` (10), `reserve_createsPendingWithStableStorageKeyAndExpiry` (4), `publish_fromPendingBeforeExpiry_marksAvailable` (6), `publish_fromExpiredOrAvailable_isRejected` (5) y `retry_fromFailed_keepsStorageKey` (4).
   - `AttachmentUploadIntegrationTest.listAndDownload_skipPendingFailedAndExpiredRows` (criterio 10). Clase nueva: activo `OBJECT`, el doble como bean, `urbanpulse.storage.path` aislado y la cuota diaria pequeña.
 - **Verificar:** `.\mvnw.cmd -B '-Dtest=DatabaseMigrationTest,AttachmentTest,AttachmentServiceTest,AttachmentIntegrationTest,AttachmentUploadIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Puerto: creación condicional, comprobación y listado
 

@@ -117,6 +117,10 @@ public class AttachmentService {
         currentUserService.currentUserId();
         Attachment attachment = attachmentRepository.findById(attachmentId)
                 .orElseThrow(() -> new AttachmentNotFoundException(attachmentId));
+        // Una reserva PENDING, FAILED o EXPIRED no es descargable (spec 016): se responde antes de tocar el almacen
+        if (attachment.getStatus() != AttachmentStatus.AVAILABLE) {
+            throw new AttachmentNotFoundException(attachmentId);
+        }
         try {
             incidentService.findForCurrentUser(attachment.getIncidentId());
         } catch (IncidentNotFoundException e) {
