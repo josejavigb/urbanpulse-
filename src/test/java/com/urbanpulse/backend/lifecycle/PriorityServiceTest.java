@@ -217,6 +217,21 @@ class PriorityServiceTest {
     }
 
     @Test
+    void setPriority_acceptingTheSuggestion_locksItForReadingBeforeReadingIt() {
+        // given (revisión del código): el ADMIN no puede cambiar la sugerencia entre la comprobación y la confirmación
+        givenChange(IncidentPriority.LOW, IncidentPriority.HIGH, CATEGORY_ID);
+        givenSuggestion(IncidentPriority.HIGH);
+
+        // when
+        service.setPriority(42L, IncidentPriority.HIGH, REASON, true);
+
+        // then
+        InOrder order = inOrder(suggestions);
+        order.verify(suggestions).lockForRead(CATEGORY_ID);
+        order.verify(suggestions).findById(CATEGORY_ID);
+    }
+
+    @Test
     void setPriority_acceptingADifferentPriority_throws422MismatchAndSavesNothing() {
         // given (spec lifecycle/012, criterio 12): la sugerida es HIGH y se pide URGENT
         givenChange(null, IncidentPriority.URGENT, CATEGORY_ID);

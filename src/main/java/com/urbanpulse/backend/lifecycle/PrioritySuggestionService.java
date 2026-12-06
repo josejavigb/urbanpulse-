@@ -64,6 +64,8 @@ public class PrioritySuggestionService {
         if (!catalogService.categoryExists(categoryId)) {
             throw new InvalidCategoryException();
         }
+        // Dos administradores a la vez: el segundo espera y ve lo que ha guardado el primero
+        repository.lockForChange(categoryId);
         Optional<PrioritySuggestion> existing = repository.findById(categoryId);
         if (existing.isPresent() && existing.get().getPriority() == priority) {
             return new PrioritySuggestionSetResult(toResponse(existing.get()), false);
@@ -90,6 +92,7 @@ public class PrioritySuggestionService {
 
         currentUserService.requireAnyRole(Role.ADMIN);
         Long actorId = currentUserService.currentUserId();
+        repository.lockForChange(categoryId);
         PrioritySuggestion suggestion = repository.findById(categoryId)
                 .orElseThrow(PrioritySuggestionNotFoundException::new);
         repository.delete(suggestion);

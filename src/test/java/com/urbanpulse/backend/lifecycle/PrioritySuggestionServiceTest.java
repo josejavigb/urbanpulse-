@@ -130,6 +130,23 @@ class PrioritySuggestionServiceTest {
     }
 
     @Test
+    void setAndRemove_lockTheCategoryBeforeReadingItsSuggestion() {
+        // given (revisión del código): dos administradores a la vez sobre la misma categoría se hacen uno detrás de otro
+        givenSuggestion(IncidentPriority.MEDIUM);
+
+        // when
+        service.set(CATEGORY_ID, IncidentPriority.HIGH);
+        service.remove(CATEGORY_ID);
+
+        // then
+        InOrder order = inOrder(repository);
+        order.verify(repository).lockForChange(CATEGORY_ID);
+        order.verify(repository).findById(CATEGORY_ID);
+        order.verify(repository).lockForChange(CATEGORY_ID);
+        order.verify(repository).findById(CATEGORY_ID);
+    }
+
+    @Test
     void set_withTheSamePriority_returnsItWithoutSavingOrAuditing() {
         // given (criterio 2): ya es MEDIUM
         givenSuggestion(IncidentPriority.MEDIUM);

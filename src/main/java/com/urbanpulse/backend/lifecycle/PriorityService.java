@@ -80,6 +80,8 @@ public class PriorityService {
         if (categoryId == null) {
             throw new PrioritySuggestionUnavailableException();
         }
+        // Mientras no se confirme este cambio, nadie cambia ni quita la sugerencia que se acepta
+        prioritySuggestionRepository.lockForRead(categoryId);
         IncidentPriority suggested = prioritySuggestionRepository.findById(categoryId)
                 .map(PrioritySuggestion::getPriority)
                 .orElseThrow(PrioritySuggestionUnavailableException::new);
