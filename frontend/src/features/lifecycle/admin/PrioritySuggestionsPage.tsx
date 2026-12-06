@@ -32,8 +32,6 @@ export function PrioritySuggestionsPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    // Al reintentar se ve "Cargando…", no el error anterior
-    setLoadError(undefined)
     Promise.all([listCategories(controller.signal), listPrioritySuggestions(controller.signal)])
       .then(([categories, suggestions]) => setLoaded({
         categories,
@@ -43,7 +41,11 @@ export function PrioritySuggestionsPage() {
     return () => controller.abort()
   }, [revision])
 
-  const reload = () => setRevision(value => value + 1)
+  // Al reintentar se ve "Cargando…", no el error anterior
+  const reload = () => {
+    setLoadError(undefined)
+    setRevision(value => value + 1)
+  }
 
   async function run(action: () => Promise<unknown>, notice: string): Promise<boolean> {
     setResult(undefined)
