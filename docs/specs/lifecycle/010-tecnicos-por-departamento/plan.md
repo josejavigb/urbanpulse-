@@ -167,7 +167,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
     - sin usuario en la sesión (falla `/users/me`): el panel no pinta nada y no rompe (criterio 22);
     - el operador en `ASSIGNED` ve sus acciones sin pedir la asignación.
 - Verificar: `cd frontend && npm ci && npm run lint && npm run build && npm test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Deuda técnica y CHANGELOG
 
