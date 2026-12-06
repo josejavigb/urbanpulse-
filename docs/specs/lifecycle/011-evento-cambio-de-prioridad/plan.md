@@ -6,7 +6,7 @@ Spec: [spec.md](spec.md) · Issue: **#257** (una sola PR, la #289, con spec, pla
 
 `PriorityService.setPriority` (spec 004) guarda el `PriorityChange` y publica `shared.AuditableAction`, pero ningún evento de dominio. Este plan añade el evento público `IncidentPriorityChanged` y lo publica en la misma transacción, después de guardar el cambio y junto a la auditoría. Sin endpoints, sin migraciones y sin dependencias nuevas en `pom.xml`.
 
-## Hechos comprobados en `develop` (`52510a8`)
+## Hechos comprobados en `develop` (`2170239`)
 
 - **`PriorityService.setPriority`** es `@Transactional`: `requireAnyRole(OPERATOR)` → `currentUserId()` → `incidentService.changePriority` (404 y los 409) → `priorityChangeRepository.save(PriorityChange.record(...))` → `publishEvent(AuditableAction.of(..., saved.getCreatedAt()))`. El evento nuevo usa el mismo `saved` y su `createdAt`.
 - **Eventos de `lifecycle`:** `IncidentStatusChanged(incidentId, fromStatus, toStatus, actorId, occurredAt)` es un `record` en el paquete raíz, sin anotaciones. `IncidentPriorityChanged` sigue la misma forma.
@@ -68,7 +68,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 
 ### 4. Documentación de cierre
 - Ficheros:
-  - `docs/specs/lifecycle/README.md`: fila de `IncidentPriorityChanged` en "Eventos (ADR-0004)" (lo publica `setPriority` en cada cambio real; lo consumirá `search` cuando se acepte el ADR-0019).
+  - `docs/specs/lifecycle/README.md`: fila de `IncidentPriorityChanged` en "Eventos (ADR-0004)" (lo publica `setPriority` en cada cambio real; lo consumirá `search` según el ADR-0019).
   - `CHANGELOG.md`: `Added` en `[Unreleased]`.
   - La spec pasa a `estado: implementada` y este plan queda con los pasos marcados.
 - Test que lo demuestra: ninguno (solo documentación).
@@ -89,7 +89,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - Criterio 7 (una vez, después del commit) → `PriorityChangedEventIntegrationTest`
 - [ ] `ModularityTests` en verde: el evento está en el paquete raíz y solo usa `incidents.IncidentPriority`.
 - [ ] `docs/api/openapi.json` sin cambios (`OpenApiContractTest` en verde): no cambia el contrato.
-- [ ] `workspace.dsl` y ADR: sin cambios en esta PR. La dependencia `search → lifecycle` por este evento la recoge el ADR-0019 (PR #297).
+- [ ] `workspace.dsl` y ADR: sin cambios en esta PR. La dependencia `search → lifecycle` por este evento ya la recoge el ADR-0019 (aceptado en la #297), con `AGENTS.md` y `workspace.dsl` al día.
 
 ## ¿Qué haría fallar esto?
 
@@ -101,6 +101,6 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 
 ## Riesgos y notas
 
-- `search` no puede escuchar el evento hasta que se acepte el ADR-0019 (PR #297). Publicarlo no crea ninguna dependencia nueva y `ModularityTests` no cambia.
+- El ADR-0019 (aceptado en la #297) ya deja a `search` escuchar el evento; el proyector es de su spec. Publicarlo no crea ninguna dependencia nueva y `ModularityTests` no cambia.
 - El evento se guarda en `event_publication` solo si hay algún listener registrado. Hasta que exista el proyector de `search`, en producción no deja filas; en el test del paso 3 sí, por el listener de prueba.
 - Sin deuda técnica nueva.

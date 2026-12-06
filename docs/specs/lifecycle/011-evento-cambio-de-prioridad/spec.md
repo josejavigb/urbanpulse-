@@ -90,7 +90,7 @@ Ninguno. Sin migraciones. El registro de publicaciones (`event_publication`) ya 
 ## Impacto en otros módulos
 
 - **P4 (`search`), Javi:** consumirá el evento en el proyector de la tabla de resumen (DD-006, 7.2). Lo revisa en esta PR, para comprobar que el evento trae lo que necesita el panel.
-  - Hoy, las reglas de módulos (`AGENTS.md`, ADR-0014) solo dejan a `search` usar de `lifecycle` `AssignmentService.incidentIdsAssignedTo`. Escuchar `IncidentPriorityChanged` (y `IncidentStatusChanged`, como pide el DD-006) necesita un ADR que amplíe esa dependencia. Lo escribo yo (José), porque amplía el ADR-0014 de lifecycle; es el mismo ADR que necesita la #258 (fechas de resolución y cierre para el relleno del panel). No bloquea esta spec: publicar el evento no crea ninguna dependencia nueva.
+  - El ADR-0019 (aceptado en la #297, sustituye al ADR-0014) deja a `search` escuchar `IncidentPriorityChanged` e `IncidentStatusChanged`, como pide el DD-006; es el mismo ADR que cubre la #258 (fechas de resolución y cierre para el relleno del panel). Publicar el evento no crea ninguna dependencia nueva.
 - **P2 (`incidents`):** ninguno. Se usa `IncidentPriority`, que ya es pública.
 - **P1 (`identity`):** ninguno. La auditoría no cambia.
 
