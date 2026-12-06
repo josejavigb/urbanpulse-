@@ -21,8 +21,8 @@ final class IncidentIdPageToken {
     }
 
     /**
-     * El incidentId del token. Lanza InvalidPageTokenException si es nulo, vacío, no es Base64, no es un número o es
-     * menor que 1 (los ids empiezan en 1).
+     * El incidentId del token. Lanza InvalidPageTokenException si es nulo, vacío, no es Base64, no es un número, es
+     * menor que 1 (los ids empiezan en 1) o no es exactamente el que da encode.
      */
     static long decode(String token) {
 
@@ -35,7 +35,8 @@ final class IncidentIdPageToken {
         } catch (IllegalArgumentException e) {
             throw new PageCursor.InvalidPageTokenException(token);
         }
-        if (incidentId < 1) {
+        // Solo vale la forma que da encode: ni signo, ni ceros a la izquierda, ni relleno
+        if (incidentId < 1 || !encode(incidentId).equals(token)) {
             throw new PageCursor.InvalidPageTokenException(token);
         }
         return incidentId;

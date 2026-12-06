@@ -33,6 +33,14 @@ class IncidentIdPageTokenTest {
                 .isInstanceOf(PageCursor.InvalidPageTokenException.class);
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"KzU", "MDAwNQ", "NQ=="})
+    void decode_withATokenThatEncodeNeverProduces_throwsInvalidPageToken(String token) {
+        // "KzU" es "+5", "MDAwNQ" es "0005" y "NQ==" es "5" con relleno: el token es opaco y solo vale el de encode(5)
+        assertThatThrownBy(() -> IncidentIdPageToken.decode(token))
+                .isInstanceOf(PageCursor.InvalidPageTokenException.class);
+    }
+
     @Test
     void decode_withNull_throwsInvalidPageToken() {
         // null no es un token: la primera página la trata el servicio antes de decodificar
