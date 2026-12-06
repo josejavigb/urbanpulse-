@@ -62,7 +62,8 @@ Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca c�
   - `.github/workflows/ci.yml`: un paso que ejecuta `promtool check config`, `promtool check rules` y `promtool test rules` con la imagen de Prometheus.
 - Test que lo demuestra: `promtool` en local y en el CI (criterios 9 y 10), `docker compose config` con y sin el perfil (criterio 8) y revisión de los puertos (criterio 12).
 - Verificar: `docker run --rm -v "$PWD/observability/prometheus:/etc/prometheus" --entrypoint promtool prom/prometheus:<versión> check config /etc/prometheus/prometheus.yml` (y `check rules` y `test rules`), y `docker compose --profile observability config`.
-- [ ] Hecho
+- Nota de la build: versiones fijas `prom/prometheus:v3.5.0`, `grafana/grafana:12.1.1` y `prometheuscommunity/postgres-exporter:v0.17.1` (la de Docker Hub; `quay.io` no es accesible desde el entorno de la build). La imagen del backend ya trae `curl`, así que el `Dockerfile` no cambia. Los tests de `promtool` comparan también las anotaciones; se comprobó que fallan si se cambia un umbral. Grafana no arranca sin `GRAFANA_ADMIN_PASSWORD`: se comprueba en su `entrypoint`, porque `${VAR:?}` haría fallar todo `docker compose`, aunque no se use el perfil. El backend en Docker escribe JSON con `LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs`. En el CI, un job nuevo, `observability`.
+- [x] Hecho
 
 ### 5. Grafana: fuente de datos y paneles (criterio 11)
 

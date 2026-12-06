@@ -1,0 +1,238 @@
+# Tests de las alertas (spec shared/001, criterio 10): `promtool test rules rules.test.yml`. Cada alerta tiene un caso
+# que la dispara y otro que no. Las anotaciones esperadas son las de rules.yml.
+rule_files:
+- rules.yml
+evaluation_interval: 1m
+tests:
+- interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_bucket{job="backend",uri="/api/v1/incidents",le="0.5"}
+    values: 0+0x12
+  - series: http_server_requests_seconds_bucket{job="backend",uri="/api/v1/incidents",le="1.0"}
+    values: 0+100x12
+  - series: http_server_requests_seconds_bucket{job="backend",uri="/api/v1/incidents",le="+Inf"}
+    values: 0+100x12
+  alert_rule_test:
+  - eval_time: 11m
+    alertname: ServerLatencyP95High
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: p95 de la latencia del servidor por encima de 800 ms
+        window: 5 min de tasa, sostenido 5 min
+        denominator: todas las peticiones a la API (http.server.requests, sin /actuator)
+        threshold: 800 ms (propuesto, DD-007 7.2)
+  - eval_time: 11m
+    alertname: ServerLatencyP95Critical
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_bucket{job="backend",uri="/api/v1/incidents",le="3.0"}
+    values: 0+0x12
+  - series: http_server_requests_seconds_bucket{job="backend",uri="/api/v1/incidents",le="5.0"}
+    values: 0+100x12
+  - series: http_server_requests_seconds_bucket{job="backend",uri="/api/v1/incidents",le="+Inf"}
+    values: 0+100x12
+  alert_rule_test:
+  - eval_time: 11m
+    alertname: ServerLatencyP95Critical
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        summary: p95 de la latencia del servidor de 3 s o más
+        window: 5 min de tasa, sostenido 2 min
+        denominator: todas las peticiones a la API (http.server.requests, sin /actuator)
+        threshold: 3 s (temario, DD-007 7.2)
+- interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_bucket{job="backend",uri="/actuator/prometheus",le="3.0"}
+    values: 0+0x12
+  - series: http_server_requests_seconds_bucket{job="backend",uri="/actuator/prometheus",le="+Inf"}
+    values: 0+100x12
+  alert_rule_test:
+  - eval_time: 11m
+    alertname: ServerLatencyP95High
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{job="backend",status="200",uri="/api/v1/incidents"}
+    values: 0+100x12
+  - series: http_server_requests_seconds_count{job="backend",status="500",uri="/api/v1/incidents"}
+    values: 0+2x12
+  alert_rule_test:
+  - eval_time: 11m
+    alertname: ServerErrorRateHigh
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Más del 1 % de respuestas 5xx
+        window: 5 min de tasa, sostenido 5 min
+        denominator: todas las respuestas del backend
+        threshold: 1 % (propuesto, DD-007 7.2)
+  - eval_time: 11m
+    alertname: ServerErrorRateCritical
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: http_server_requests_seconds_count{job="backend",status="200",uri="/api/v1/incidents"}
+    values: 0+100x12
+  - series: http_server_requests_seconds_count{job="backend",status="500",uri="/api/v1/incidents"}
+    values: 0+10x12
+  alert_rule_test:
+  - eval_time: 11m
+    alertname: ServerErrorRateCritical
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        summary: Más del 5 % de respuestas 5xx
+        window: 5 min de tasa, sostenido 2 min
+        denominator: todas las respuestas del backend
+        threshold: 5 % (propuesto, DD-007 7.2)
+- interval: 15s
+  input_series:
+  - series: up{job="backend",instance="backend:8081"}
+    values: '0x12'
+  - series: up{job="postgres",instance="postgres-exporter:9187"}
+    values: 1x12
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: MonitoringDown
+    exp_alerts:
+    - exp_labels:
+        job: backend
+        instance: backend:8081
+        severity: critical
+      exp_annotations:
+        summary: Prometheus no puede leer las métricas de backend (no dice por sí solo que la API esté caída)
+        window: sostenido 1 min
+        denominator: una lectura cada 15 s
+        threshold: up == 0 (DD-007 7.2)
+- interval: 1m
+  input_series:
+  - series: hikaricp_connections_pending{job="backend",pool="HikariPool-1"}
+    values: 3x6
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: DbPoolPending
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Peticiones esperando una conexión del pool
+        window: sostenido 2 min
+        denominator: peticiones en espera en el pool de Hikari
+        threshold: '> 0 (propuesto, DD-007 7.2)'
+  - eval_time: 4m
+    alertname: DbPoolPendingCritical
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: hikaricp_connections_pending{job="backend",pool="HikariPool-1"}
+    values: 6x6
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: DbPoolPendingCritical
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        summary: Más de 5 peticiones esperando una conexión del pool
+        window: sostenido 2 min
+        denominator: peticiones en espera en el pool de Hikari
+        threshold: '> 5 (propuesto, DD-007 7.2)'
+- interval: 1m
+  input_series:
+  - series: hikaricp_connections_pending{job="backend",pool="HikariPool-1"}
+    values: '0x6'
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: DbPoolPending
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: sli_outbox_oldest_age_seconds{job="backend",listener="IncidentCreatedDuplicateListener.on"}
+    values: 120x8
+  - series: sli_outbox_oldest_age_seconds{job="backend",listener="NotificationListener.on"}
+    values: 30x8
+  alert_rule_test:
+  - eval_time: 7m
+    alertname: OutboxOldestPendingSlow
+    exp_alerts:
+    - exp_labels:
+        listener: IncidentCreatedDuplicateListener.on
+        severity: warning
+      exp_annotations:
+        summary: La publicación pendiente más antigua de IncidentCreatedDuplicateListener.on lleva más de 60 s
+        window: sostenido 5 min
+        denominator: publicaciones sin completar del registro de eventos, por listener
+        threshold: 60 s (SLO propuesto, DD-007 7.2)
+  - eval_time: 7m
+    alertname: OutboxOldestPendingCritical
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: sli_outbox_oldest_age_seconds{job="backend",listener="IncidentCreatedDuplicateListener.on"}
+    values: 700x3
+  alert_rule_test:
+  - eval_time: 1m
+    alertname: OutboxOldestPendingCritical
+    exp_alerts:
+    - exp_labels:
+        listener: IncidentCreatedDuplicateListener.on
+        severity: critical
+      exp_annotations:
+        summary: La publicación pendiente más antigua de IncidentCreatedDuplicateListener.on lleva más de 10 min
+        window: al momento
+        denominator: publicaciones sin completar del registro de eventos, por listener
+        threshold: 600 s (propuesto, DD-007 7.2)
+- interval: 1m
+  input_series:
+  - series: pg_stat_activity_count{job="postgres",datname="urbanpulse",state="active"}
+    values: 85x8
+  - series: pg_settings_max_connections{job="postgres"}
+    values: 100x8
+  alert_rule_test:
+  - eval_time: 7m
+    alertname: PostgresConnectionsHigh
+    exp_alerts:
+    - exp_labels:
+        severity: warning
+      exp_annotations:
+        summary: Más del 80 % de las conexiones de PostgreSQL en uso
+        window: sostenido 5 min
+        denominator: max_connections de PostgreSQL
+        threshold: 80 % (propuesto, DD-007 7.2)
+  - eval_time: 7m
+    alertname: PostgresConnectionsCritical
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: pg_stat_activity_count{job="postgres",datname="urbanpulse",state="active"}
+    values: 96x8
+  - series: pg_settings_max_connections{job="postgres"}
+    values: 100x8
+  alert_rule_test:
+  - eval_time: 4m
+    alertname: PostgresConnectionsCritical
+    exp_alerts:
+    - exp_labels:
+        severity: critical
+      exp_annotations:
+        summary: Más del 95 % de las conexiones de PostgreSQL en uso
+        window: sostenido 2 min
+        denominator: max_connections de PostgreSQL
+        threshold: 95 % (propuesto, DD-007 7.2)
+- interval: 1m
+  input_series:
+  - series: pg_stat_activity_count{job="postgres",datname="urbanpulse",state="active"}
+    values: 50x8
+  - series: pg_settings_max_connections{job="postgres"}
+    values: 100x8
+  alert_rule_test:
+  - eval_time: 7m
+    alertname: PostgresConnectionsHigh
+    exp_alerts: []
