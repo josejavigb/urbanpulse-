@@ -574,7 +574,7 @@ class DatabaseMigrationTest {
         // then
         assertThat(foreignKeys).isZero();
         assertThat(notNull).containsExactlyInAnyOrder(
-                "id", "incident_id", "actor_id", "new_priority", "reason", "created_at");
+                "id", "incident_id", "actor_id", "new_priority", "reason", "assisted", "created_at");
     }
 
     @Test
@@ -600,6 +600,31 @@ class DatabaseMigrationTest {
 
         // then
         assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
+    @Test
+    void priorityChangesAssisted_afterMigrations_isFalseByDefault() {
+        // las filas anteriores a la migración quedan como manuales (spec lifecycle/012, criterio 18)
+        // when
+        String assistedDefault = jdbc.queryForObject("""
+                SELECT column_default FROM information_schema.columns
+                WHERE table_schema = current_schema() AND table_name = 'priority_changes'
+                  AND column_name = 'assisted'""", String.class);
+
+        // then
+        assertThat(assistedDefault).isEqualTo("false");
+    }
+
+    @Test
+    void priorityChanges_afterMigrations_haveNoIndexOnAssisted() {
+        // sin índices nuevos (spec lifecycle/012, decisión 11): solo la PK y el del historial
+        // when
+        List<String> indexes = jdbc.queryForList(
+                "SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND tablename = 'priority_changes'",
+                String.class);
+
+        // then
+        assertThat(indexes).containsExactlyInAnyOrder("priority_changes_pkey", "priority_changes_incident_created_idx");
     }
 
     private FluentConfiguration flywayFor(String schema) {

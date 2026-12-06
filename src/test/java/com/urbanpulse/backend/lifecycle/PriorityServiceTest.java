@@ -254,7 +254,7 @@ class PriorityServiceTest {
 
     private static PriorityChange changeOf(Long id) {
         PriorityChange change = PriorityChange.record(42L, OPERATOR_ID, IncidentPriority.MEDIUM,
-                IncidentPriority.URGENT, REASON, Instant.parse("2026-10-30T10:00:00Z"));
+                IncidentPriority.URGENT, REASON, false, Instant.parse("2026-10-30T10:00:00Z"));
         ReflectionTestUtils.setField(change, "id", id);
         return change;
     }

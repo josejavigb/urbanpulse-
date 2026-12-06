@@ -48,7 +48,8 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 - Test que lo demuestra: ninguno (preparación).
 - `git fetch origin && git merge origin/develop` y comprobar la última migración de `develop` antes de fijar los nombres de los pasos 1 y 2.
 - Verificar: `./mvnw -B verify` y `cd frontend && npm ci && npm test` como línea base: anotar el número de tests.
-- [ ] Hecho
+- Línea base (`develop` en `2170239`): backend 1635 tests, 0 fallos; frontend 537 tests en 52 ficheros.
+- [x] Hecho
 
 ### 1. `priority_changes.assisted` y `PriorityChange` (primero el test)
 - Ficheros:
@@ -60,7 +61,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - `DatabaseMigrationTest`: `priority_changes.assisted` no admite nulos y su valor por defecto es `false`; ningún índice nuevo sobre `priority_changes`.
   - `PriorityChangeRepositoryIntegrationTest`: una fila insertada por SQL sin `assisted` (como las anteriores a la migración) se lee con `assisted = false` (criterio 18, parte de datos).
 - Verificar: `./mvnw -Dtest='PriorityChangeTest,DatabaseMigrationTest,PriorityChangeRepositoryIntegrationTest,PriorityServiceTest,BackendApplicationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Tabla, entidad y repositorio `PrioritySuggestion` (primero el test)
 - Ficheros:

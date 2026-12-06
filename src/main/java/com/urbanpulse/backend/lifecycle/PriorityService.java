@@ -53,7 +53,7 @@ public class PriorityService {
         Long actorId = currentUserService.currentUserId();
         IncidentPriorityChange change = incidentService.changePriority(incidentId, priority);
         PriorityChange saved = priorityChangeRepository.save(PriorityChange.record(incidentId, actorId,
-                change.oldPriority(), priority, reason, Instant.now()));
+                change.oldPriority(), priority, reason, false, Instant.now()));
         // El motivo no va en el detalle: ya está en priority_changes (decisión 9)
         eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
                 priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
