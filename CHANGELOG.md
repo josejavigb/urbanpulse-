@@ -55,6 +55,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- El detalle reconoce el 503 `ATTACHMENT_STORAGE_UNAVAILABLE` integrado en #291: muestra el error del almacén y conserva la evidencia para reintento manual sin repetir el comentario confirmado. Los errores de transporte y demás resultados ambiguos mantienen el aviso de comprobar el historial (spec `frontend/015`, #231).
+
 - Tests del frontend que se quedaban en «Cargando…» con la suite entera en paralelo (issue #157): con la máquina cargada, pintar una pantalla tardaba más de 1 s, la espera por defecto de `findBy*` y `waitFor`. Ahora esperan hasta 5 s (`src/test/setup.ts`), y cada test tiene 15 s. No cambia ninguna comprobación.
 - Correos atascados en «enviando» (issue #260, deuda D-L20): si la aplicación caía, o había un error inesperado, mientras enviaba un correo, se quedaba en `SENDING` para siempre. Ahora se guarda cuándo se reservó el envío y una tarea periódica pasa a `FAILED` los que superan `URBANPULSE_MAIL_SENDING_TIMEOUT` (10 min), sin reenviarlos para no duplicarlos.
 

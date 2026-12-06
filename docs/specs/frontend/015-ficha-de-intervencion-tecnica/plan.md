@@ -105,6 +105,14 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Evidencia durante la implementación
 
+### Integración real de #291 · 2026-12-06 · Refs #231
+
+- Corrección de CA4/CA5 al consumir el error nuevo de `incidents/013`, ya integrado en `develop ba86fae`. No se añade contrato, proveedor ni tecnología; se utiliza el 503 y código publicados por P2. Rama nueva `fix/frontend-attachment-storage-errors` desde esa base, sin continuar en la rama fusionada de #279.
+- Ficheros productivos: `detailApi.ts` (mensaje por código) y `useInterventionDraft.ts` (distinguir rechazo de subida confirmado frente a resultado incierto). Sin reintento automático, el comentario confirmado y el archivo pendiente conservan su tratamiento anterior.
+- Tests primero: dos regresiones fallaron antes del arreglo; otras tres confirmaron el comportamiento conservador. `useInterventionDraft.test.ts` cubre 503/código conocidos de la subida, otro código 503, estado 500 y código del almacén recibido en comentarios. `IncidentIntervention.test.tsx` comprueba el mensaje, archivo conservado y reintento manual solo del archivo, sin duplicar comentario.
+- Verificación específica: **34 tests en dos archivos, todos en verde**. Comandos: `npm test -- src/features/incidents/detail/useInterventionDraft.test.ts src/features/incidents/detail/IncidentIntervention.test.tsx`; después lint, build, suite frontend y `./mvnw -B verify` antes de publicar.
+- Documentación: spec/plan, entrada de changelog y aclaración de D-F4. No se modifican backend, migraciones, OpenAPI ni código de otros responsables. El adaptador externo real y la incertidumbre por respuesta perdida siguen fuera de esta corrección.
+
 ### Compatibilidad con #299 y revisión consumidora de #304 · 2026-12-05
 
 - Rama actualizada sin conflictos con `develop 52510a8` (#299). Solo cambia la configuración compartida de tests frontend; código, contrato y pruebas backend son idénticos a `602ef34`, cuya suite completa de 1635 tests ya pasó en esta revisión.
