@@ -59,6 +59,24 @@ export async function main(argv, { log = console.log, error = console.error, fet
     return 1
   }
 
+  // Los departamentos de cada técnico (spec identity/011): solo empieza una incidencia uno de su departamento
+  let technicianDepartments
+  try {
+    const profiles = await Promise.all(technicians.map(token => api.request('GET', '/api/v1/users/me', { token })))
+    technicianDepartments = profiles.map(profile => (profile.departments ?? []).map(department => department.id))
+  } catch (failure) {
+    error(`No se han podido leer los departamentos de los técnicos (${failure instanceof ApiError ? failure.code : failure.message}).`)
+    return 1
+  }
+  const uncovered = categories.filter(category => !technicianDepartments.some(ids => ids.includes(category.departmentId)))
+  if (uncovered.length > 0) {
+    for (const category of uncovered) {
+      error(`El departamento ${category.departmentId} (categoría «${category.name}») no tiene técnicos: nadie podría empezar sus incidencias.`)
+    }
+    error('Asigna un técnico a cada departamento (PUT /api/v1/users/{id}/departments) y vuelve a intentarlo.')
+    return 1
+  }
+
   log(`Registrando ${args.citizens} ciudadanos…`)
   const citizens = buildCitizens(args.citizens, args.seed)
   const citizenTokens = new Array(citizens.length)
@@ -86,7 +104,7 @@ export async function main(argv, { log = console.log, error = console.error, fet
 
   const plans = buildPlan({
     incidents: args.incidents, citizens: args.citizens, seed: args.seed, categories,
-    operators: operators.length, technicians: technicians.length,
+    operators: operators.length, technicianDepartments,
   })
   log(`Creando ${plans.length} incidencias (${args.concurrency} a la vez)…`)
   const step = Math.max(1, Math.round(plans.length / 10))

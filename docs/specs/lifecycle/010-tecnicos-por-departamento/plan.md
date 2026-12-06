@@ -152,7 +152,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
   - `plan.test.mjs`: con `technicianDepartments`, el actor de cada `start` es un técnico del `departmentId` del `assign` anterior; sigue resolviendo quien empezó; la misma semilla da el mismo plan; un departamento sin técnicos lanza un error claro.
   - `generate.test.mjs`: con la API simulada, lee `/api/v1/users/me` de cada técnico, y si un departamento de una categoría activa no tiene técnicos termina con código 1 sin registrar ciudadanos.
 - Verificar: `node --test 'scripts/demo-data/**/*.test.mjs'` y, con el backend en `dev`, `node scripts/demo-data/generate.mjs` sin ningún 403 en el resumen.
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Botón "Empezar" en la pantalla (criterios 19–22)
 
