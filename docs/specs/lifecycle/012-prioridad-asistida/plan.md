@@ -182,19 +182,20 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - La spec pasa a `estado: implementada` y este plan queda con los pasos marcados.
 - Test que lo demuestra: ninguno (solo documentación).
 - Verificar: `./mvnw -B verify` y `cd frontend && npm ci && npm run lint && npm run build && npm test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 13. Prueba manual en el móvil
 - Ficheros: ninguno.
+- **Pendiente (Jose):** la prueba en el móvil la hace una persona; queda sin marcar hasta entonces.
 - Test que lo demuestra: ninguno (prueba de humo). Con el perfil `dev` y el frontend en un móvil (o el modo móvil del navegador): el `ADMIN` fija "Alta" para una categoría en `/admin/priority-suggestions` y la ve en la auditoría como "Prioridad sugerida fijada"; el `OPERATOR` abre "Cambiar prioridad" de una incidencia de esa categoría, pulsa "Usar la sugerida" y la guarda; el historial trae `assisted = true`; el `ADMIN` la quita y el formulario deja de mostrar el botón. Tabla del resultado en la PR.
 - [ ] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (resumen de la salida aquí, con la línea base del paso 0).
-- [ ] `npm run lint`, `npm run build` y `npm test` en verde en `frontend/`.
+- [x] `./mvnw -B verify` en verde: `Tests run: 1779, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS (línea base del paso 0: 1635; la diferencia incluye lo que trajo `develop` con #291 y #292).
+- [x] `npm run lint`, `npm run build` y `npm test` en verde en `frontend/`: 59 ficheros, 614 tests (línea base: 52 y 537).
 - [ ] Subagente `spec-verifier` con la ruta de la spec, y después `/code-review` sobre el diff.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 y 2 → `PrioritySuggestionServiceTest`, `PrioritySuggestionControllerTest`, `PrioritySuggestionIntegrationTest`
   - Criterio 3 → `PrioritySuggestionServiceTest`, `PrioritySuggestionControllerTest`
   - Criterio 4 → `PrioritySuggestionControllerTest`
@@ -216,8 +217,8 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - Criterios 24 a 27 → `PrioritySuggestionsPage.test.tsx`
   - Criterio 28 → `navigation.test.tsx`, `AdminHomePage.test.tsx`
   - Criterio 29 → `AuditLogPage.test.tsx`
-- [ ] `docs/api/openapi.json` regenerado (pasos 4 y 5) y el cliente generado compila (paso 7).
-- [ ] `workspace.dsl` y ADR: no cambian (ni contenedores ni dependencias entre módulos nuevas).
+- [x] `docs/api/openapi.json` regenerado (pasos 4 y 5) y el cliente generado compila (paso 7).
+- [x] `workspace.dsl` y ADR: no cambian (ni contenedores ni dependencias entre módulos nuevas).
 
 ## ¿Qué haría fallar esto?
 
