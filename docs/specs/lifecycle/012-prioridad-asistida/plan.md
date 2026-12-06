@@ -172,7 +172,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 - Ficheros: `frontend/src/features/identity/admin/adminMessages.ts`: `PRIORITY_SUGGESTION_SET: 'Prioridad sugerida fijada'` y `PRIORITY_SUGGESTION_REMOVED: 'Prioridad sugerida quitada'` en `auditActions`.
 - Test que lo demuestra: `AuditLogPage.test.tsx`, criterio 29: dos entradas con esas acciones se muestran con sus textos.
 - Verificar: `cd frontend && npx vitest run src/features/identity/admin/AuditLogPage.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 12. Documentación de cierre
 - Ficheros:

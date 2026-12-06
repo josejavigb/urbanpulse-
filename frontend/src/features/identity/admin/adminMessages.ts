@@ -47,6 +47,8 @@ export const auditActions: Record<string, string> = {
   INCIDENT_PRIORITY_CHANGED: 'Prioridad cambiada',
   URBAN_CONTEXT_ASSET_SELECTED: 'Activo urbano asociado',
   USER_DEPARTMENTS_CHANGED: 'Departamentos del técnico cambiados',
+  PRIORITY_SUGGESTION_SET: 'Prioridad sugerida fijada',
+  PRIORITY_SUGGESTION_REMOVED: 'Prioridad sugerida quitada',
 }
 
 export const resourceTypes: Record<string, string> = {
