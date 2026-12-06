@@ -126,7 +126,7 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
   - `lifecycle/PrioritySuggestionIntegrationTest` (`@SpringBootTest`, Testcontainers, `@RecordApplicationEvents`, `asUser` de `LifecycleTestUsers`): criterios 1 y 2 por HTTP y en la base de datos (201 con `Location`, 200, auditoría solo si cambia); criterio 5 con una categoría dada de baja; criterio 6; criterios 8 y 9.
   - `PriorityIntegrationTest`: criterio 11 (`priority_changes.assisted = true` y detalle " (asistida)"), criterio 12 después de que el `ADMIN` cambie la sugerencia, criterio 13, criterio 14, criterio 17 con un cambio asistido y otro manual, y criterio 18 (una fila sin `assisted` sale con `false` en el historial).
 - Verificar: `./mvnw -Dtest='PrioritySuggestionIntegrationTest,PriorityIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Comprobación del cliente generado
 - Ficheros: ninguno (la instantánea ya se regeneró en los pasos 4 y 5, decisión 8).
