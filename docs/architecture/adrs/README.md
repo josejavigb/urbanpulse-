@@ -32,6 +32,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0024](0024-firmar-los-tokens-con-rs256.md) | Tokens firmados con RS256: `identity` tiene la clave privada y cada servicio verifica con la pública. Deriva del DD-001; **modifica la firma del token de 0001** | proposed | P1 y servicios |
 | [0025](0025-resiliencia-comun-con-resilience4j.md) | Resilience4j en el monolito y en datos externos: tiempos de espera, *Retry* y *Circuit Breaker*; *Rate Limiter* y *Bulkhead* solo si los piden el DD-002 o el DD-005. Deriva del DD-001 | proposed | Monolito y datos externos |
 | [0026](0026-repetir-operaciones-con-idempotency-key.md) | Cabecera `Idempotency-Key` para repetir sin duplicar las operaciones del usuario que la declaren. Deriva del DD-001; **complementa 0008** | proposed | Todos |
+| [0027](0027-subir-adjuntos-con-reserva-idempotencia-y-conciliacion.md) | Subida de adjuntos con reserva `PENDING`, `Idempotency-Key` por fichero (opcional), 202 y conciliación, cuotas y saneado de EXIF. Deriva del DD-005; **complementa 0010** (añade MOV a sus formatos) y aplica por primera vez 0026 con desviaciones declaradas | proposed | P2 (incidents) |
 
 0016 pertenece a la [PR #181](https://github.com/josejavigb/urbanpulse-/pull/181), todavía sin integrar; su aceptación documental no fusiona esa PR. 0017 sigue como propuesta independiente.
 

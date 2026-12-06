@@ -52,7 +52,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
   - **Formatos:** "Modifica la lista de formatos del 0010: añade `video/quicktime` con `ftyp qt  `".
 - **Test que lo demuestra:** documento; se comprueba que los enlaces resuelven.
 - **Verificar:** `git diff --stat docs/architecture`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Migración, estados y solo `AVAILABLE` en el listado y la descarga
 
