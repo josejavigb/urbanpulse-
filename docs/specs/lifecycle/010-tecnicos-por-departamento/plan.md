@@ -110,7 +110,7 @@ Uno cada vez; cada paso deja el proyecto compilando y en verde. **Primero se esc
     - Criterio 11, un test por fallo: 403, 422 `INVALID_DEPARTMENT`, 404, 409 y choque del índice (`AssignmentConflictException`): ningún `IncidentAssigned` publicado.
   - `AssignmentIntegrationTest` (con `@RecordApplicationEvents`, como ya hace): asignar y reasignar publican un `IncidentAssigned` cada uno con el departamento correcto; un `:assign` con 409 no publica ninguno.
 - Verificar: `./mvnw -Dtest='AssignmentServiceTest,AssignmentIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Aviso a los técnicos del departamento (criterios 12–17)
 

@@ -448,6 +448,27 @@ class AssignmentIntegrationTest {
     }
 
     @Test
+    void assignAndReassign_publishOneIncidentAssignedEach_andAFailedAssignPublishesNone() throws Exception {
+        // given (spec 010, criterios 9, 10 y 11)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+
+        // when
+        int assigned = assign(incidentId, department, REASON).getResponse().getStatus();
+        int reassigned = assign(incidentId, otherDepartment, "Es de parques").getResponse().getStatus();
+        jdbc.update("update incidents set status = 'CLOSED' where id = ?", incidentId);
+        int conflict = assign(incidentId, department, REASON).getResponse().getStatus();
+
+        // then
+        assertThat(List.of(assigned, reassigned, conflict)).containsExactly(200, 200, 409);
+        List<Map<String, Object>> assignments = assignmentsOf(incidentId);
+        assertThat(events.stream(IncidentAssigned.class).filter(event -> event.incidentId() == incidentId))
+                .extracting(IncidentAssigned::departmentId)
+                .containsExactly(department, otherDepartment);
+        assertThat(assignments).hasSize(2);
+    }
+
+    @Test
     void incidentIdsAssignedTo_afterAssignAndReassign_returnsOnlyTheActiveDepartment() throws Exception {
         // given (decisión 12)
         long incidentId = incidentIn(IncidentStatus.VALIDATED);
