@@ -44,7 +44,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 - Test que lo demuestra: ninguno (preparación).
 - `git fetch origin && git merge origin/develop` en `feature/resolution-dates-backfill`. Spec en `estado: aprobada` (hecho con este plan).
 - Verificar: `./mvnw -B verify` como línea base: anotar el número de tests.
-- [ ] Hecho
+- [x] Hecho: línea base de 1.635 tests, 0 fallos, `BUILD SUCCESS`.
 
 ### 1. Token de página por `incidentId` (primero el test)
 - Ficheros: `lifecycle/IncidentIdPageToken.java` (nuevo, de paquete) y `lifecycle/IncidentIdPageTokenTest.java`.
@@ -52,7 +52,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - ida y vuelta: `decode(encode(42))` da 42, y el token no contiene el id en claro;
   - criterio 7 (parte del token): `null` no es un token (primera página, lo trata el servicio); vacío, en blanco, no Base64, no numérico, `0` y negativo lanzan `PageCursor.InvalidPageTokenException`.
 - Verificar: `./mvnw -Dtest=IncidentIdPageTokenTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Consulta de la página en `StatusChangeRepository` (primero el test)
 - Ficheros: `lifecycle/domain/ResolutionDatesRow.java` (nuevo), `lifecycle/domain/StatusChangeRepository.java` (`findResolutionDatesAfter(Long afterIncidentId, Limit limit)`) y `lifecycle/domain/StatusChangeRepositoryIntegrationTest.java`.
