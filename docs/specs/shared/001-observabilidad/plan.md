@@ -1,0 +1,100 @@
+# Plan · shared/001 · Entorno de observabilidad del monolito
+
+Spec: [spec.md](spec.md) · ADR: [0027](../../../architecture/adrs/0027-observabilidad-y-pruebas-de-carga.md) · Issue: #236
+
+Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca código de otros módulos.
+
+## Pasos
+
+### 1. Actuator, Prometheus y el puerto de gestión (criterios 1 a 4)
+
+- Ficheros:
+  - `pom.xml`: `spring-boot-starter-actuator` y `micrometer-registry-prometheus`, en las versiones que gestiona Spring Boot.
+  - `application.yml`: `management.server.port: 8081`; exposición solo de `health` y `prometheus`; histogramas de `http.server.requests` y `hikaricp.connections.acquire`; `server.tomcat.mbeanregistry.enabled: true`.
+- Test que lo demuestra: `ManagementEndpointsIntegrationTest` (`@SpringBootTest` con puerto aleatorio para la API y para gestión, Testcontainers):
+  - `/actuator/prometheus` y `/actuator/health` dan 200 en el puerto de gestión y 404 en el de la API (criterio 1);
+  - `env`, `heapdump`, `loggers` y `beans` dan 404 en el de gestión (criterio 2);
+  - tras un `GET /api/v1/incidents/{id}`, hay buckets con `uri="/api/v1/incidents/{id}"` y ninguno con el id dentro (criterio 3);
+  - están `hikaricp_connections_acquire_seconds_bucket`, `jvm_memory_used_bytes`, `jvm_gc_pause_seconds` y `tomcat_threads_busy_threads` (criterio 4).
+- Verificar: `./mvnw -Dtest='ManagementEndpointsIntegrationTest,OpenApiContractTest,ModularityTests' test`
+- [ ] Hecho
+
+### 2. Métricas del registro de eventos (criterio 5)
+
+- Ficheros: `shared/observability/OutboxMetrics.java` (nuevo, interno de `shared`). Lee `event_publication` con una sola consulta agregada (`select listener_id, count(*), min(publication_date) … where completion_date is null group by listener_id`) y publica `sli_outbox_pending` y `sli_outbox_oldest_age_seconds` por `listener` con un `MultiGauge` de Micrometer. Se refresca cada 15 s con el planificador que ya existe, al ritmo de la lectura de Prometheus. Los destinos con publicaciones registradas y sin pendientes quedan a 0.
+- Test que lo demuestra: `OutboxMetricsIntegrationTest` (Testcontainers):
+  - una publicación incompleta de hace 2 minutos da `pending = 1` y `age ≥ 60` para su listener;
+  - completada, sus dos valores pasan a 0;
+  - la etiqueta es el `listener_id`, sin datos del evento.
+
+  El test llama al refresco directamente, sin esperar al planificador.
+- Verificar: `./mvnw -Dtest='OutboxMetricsIntegrationTest,ModularityTests' test`
+- [ ] Hecho
+
+### 3. Logs estructurados y perfiles (criterios 6 y 7)
+
+- Ficheros:
+  - `application.yml`: `logging.structured.format.console: ecs` y `spring.jpa.show-sql: false`.
+  - `application-dev.yml`: texto (sin formato estructurado) y `show-sql: true`.
+  - `application-perf.yml` (nuevo): JSON y `show-sql: false`, para arrancar con `dev,perf`.
+  - El patrón actual con `[%X{requestId:-}]` se queda para el texto de `dev`. En JSON, el MDC ya incluye `requestId`.
+- Test que lo demuestra:
+  - `LoggingProfilesTest`: `show-sql` y el formato según el perfil (ninguno, `dev`, `perf` y `dev,perf`) (criterio 7);
+  - `StructuredLogIntegrationTest` con `OutputCaptureExtension`: con `perf`, la línea de log de una petición es JSON válido con `requestId` igual al `X-Request-ID` de la respuesta; con `dev`, texto con el `requestId` en el patrón (criterio 6).
+- Verificar: `./mvnw -Dtest='LoggingProfilesTest,StructuredLogIntegrationTest' test`
+- Riesgo: si Spring Boot no permite desactivar el formato estructurado en `dev` con un valor vacío, se invierte: texto por defecto y JSON en `perf` y en el perfil del contenedor. Se anota aquí si pasa.
+- [ ] Hecho
+
+### 4. Prometheus, exportador y Docker Compose (criterios 8, 9, 10 y 12)
+
+- Ficheros:
+  - `docker-compose.yml`:
+    - `prometheus`, `grafana` y `postgres-exporter` con versión fija y el perfil `observability`. Prometheus y Grafana solo en `127.0.0.1`, y el exportador sin puertos publicados.
+    - `GRAFANA_ADMIN_PASSWORD` sin valor por defecto.
+    - El *healthcheck* del backend con `/actuator/health` en el 8081.
+  - `Dockerfile`: lo mínimo para el *healthcheck* (por ejemplo, `curl` en la imagen final), si la imagen no trae con qué hacerlo.
+  - `observability/prometheus/prometheus.yml`: lectura cada 15 s de `backend:8081` y del exportador, y el receptor de *remote write* (flag de arranque).
+  - `observability/prometheus/rules.yml`: las alertas de la spec, con nivel y anotaciones de ventana, denominador y umbral propuesto.
+  - `observability/prometheus/rules.test.yml`: casos de `promtool test rules` que disparan y que no disparan cada alerta.
+  - `.github/workflows/ci.yml`: un paso que ejecuta `promtool check config`, `promtool check rules` y `promtool test rules` con la imagen de Prometheus.
+- Test que lo demuestra: `promtool` en local y en el CI (criterios 9 y 10), `docker compose config` con y sin el perfil (criterio 8) y revisión de los puertos (criterio 12).
+- Verificar: `docker run --rm -v "$PWD/observability/prometheus:/etc/prometheus" --entrypoint promtool prom/prometheus:<versión> check config /etc/prometheus/prometheus.yml` (y `check rules` y `test rules`), y `docker compose --profile observability config`.
+- [ ] Hecho
+
+### 5. Grafana: fuente de datos y paneles (criterio 11)
+
+- Ficheros: `observability/grafana/provisioning/datasources/prometheus.yml`, `observability/grafana/provisioning/dashboards/dashboards.yml` y tres paneles en `observability/grafana/dashboards/`: `monolith.json` (servicio), `database.json` (base de datos) y `resilience.json`. Ninguna consulta usa `or vector(0)`, y los paneles muestran "Sin datos" cuando no hay series.
+- Test que lo demuestra: revisión de los JSON (ningún `vector(0)` ni ruta con ids, comprobado con `grep` en el CI junto a `promtool`) y arranque manual con capturas de los tres paneles en claro y oscuro.
+- Verificar: `docker compose --profile app --profile observability up -d` y abrir `http://127.0.0.1:3000`.
+- [ ] Hecho
+
+### 6. Prueba de humo, C4 y documentación (criterios 13 y 14)
+
+- Ficheros:
+  - `scripts/performance/smoke/smoke.js`: 10 s con 1 usuario virtual contra unas pocas rutas de lectura, con *remote write* a Prometheus. No es el kit de la #237: solo demuestra que el cliente y el servidor se ven juntos.
+  - `docker-compose.yml`: el servicio `k6` (`grafana/k6` a versión fija) en el perfil `loadtest`.
+  - `docs/architecture/workspace.dsl`: Prometheus, Grafana, `postgres_exporter` y k6 con el tag `Operación` (estilo propio y vistas actuales sin cambios), validado con la CLI de Structurizr.
+  - `docs/development.md`: cómo levantar la observabilidad, abrir Grafana y seguir una petición por su `requestId` con `jq`.
+  - `docs/deployment.md`: puerto de gestión, `GRAFANA_ADMIN_PASSWORD`, perfiles `perf`, `observability` y `loadtest`.
+  - `CHANGELOG.md`, y la spec a `implementada`.
+  - Issues propuestos para Fernando y José con las métricas de negocio: se los paso a Nacho para que los cree.
+- Test que lo demuestra: la prueba de humo manual del criterio 13 (capturas de Grafana con k6 y Micrometer y la salida de `jq`) y `./mvnw -B verify` (criterio 14).
+- Verificar: `docker compose --profile app --profile observability up -d`, `docker compose --profile loadtest run --rm k6 run /scripts/smoke/smoke.js` y `./mvnw -B verify`.
+- [ ] Hecho
+
+## Verificación final
+
+- [ ] `./mvnw -B verify` en verde (pega el resumen) y `promtool` sin errores
+- [ ] Cada criterio de aceptación tiene su test o su prueba manual:
+  - Criterios 1 a 4 → `ManagementEndpointsIntegrationTest`
+  - Criterio 5 → `OutboxMetricsIntegrationTest`
+  - Criterios 6 y 7 → `StructuredLogIntegrationTest`, `LoggingProfilesTest`
+  - Criterios 8, 9, 10 y 12 → `promtool` (CI), `docker compose config` y revisión
+  - Criterios 11 y 13 → manual con capturas
+  - Criterio 14 → verify
+
+## ¿Qué haría fallar esto?
+
+- Que el *healthcheck* nuevo deje al backend en `unhealthy` si la imagen no tiene `curl` → se ve en el paso 4 y se añade lo mínimo a la imagen.
+- Que los histogramas o el puerto de gestión choquen con algún test que arranca la aplicación con puerto fijo → los tests usan puertos aleatorios (`management.server.port=0` en el perfil de test si hace falta).
+- Que otra PR cambie `docker-compose.yml` o `application.yml` a la vez → se trae `develop` y se resuelve dejando los dos cambios.

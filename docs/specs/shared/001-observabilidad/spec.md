@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: shared          # transversal: configuración del monolito, shared y Docker Compose
 rf: []                  # R4 y Q1 del reparto; DD-007
 autor: Ignacio
