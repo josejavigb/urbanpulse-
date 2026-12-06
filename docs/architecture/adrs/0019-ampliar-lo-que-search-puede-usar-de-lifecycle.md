@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-05
+status: accepted
+date: 2026-12-06
 ---
 
 # Ampliar lo que `search` puede usar de `lifecycle` para el panel de operación
@@ -30,13 +30,13 @@ Opción 1. `search` puede usar de `lifecycle` **solo** lo siguiente, siempre del
 
 1. **`AssignmentService.incidentIdsAssignedTo(Long departmentId)`**, con el mismo contrato que fijó ADR-0014: ids de las incidencias cuya asignación activa es de ese departamento, en orden ascendente, sin paginar (deuda D-L8), lista vacía con `departmentId` nulo, sin endpoint ni rol. Lo usan el filtro por departamento de RF07 y el ámbito del técnico en el panel (DD-006 7.5).
 2. **Escuchar los eventos públicos** `IncidentStatusChanged`, `IncidentPriorityChanged` (#257) e `IncidentAssigned` (#225), para mantener la tabla de resumen del panel (DD-006 7.2 y 7.3).
-3. **Un método paginado por cursor** que `lifecycle` añade en la #258 y que devuelve, por incidencia, la fecha del primer `RESOLVED` y la del cierre (nulas si no las tiene). **Solo para el relleno inicial** de la tabla de resumen (DD-006 7.3), también tras la carga por SQL de los experimentos (R-2). Nunca devuelve más filas que el tamaño de página.
+3. **Un método paginado por cursor** que `lifecycle` añade en la #258 y que devuelve, por incidencia, la fecha del primer `RESOLVED` y la del cierre (nulas si no las tiene) y el departamento de la asignación activa (nulo si no tiene), para que el relleno no use `incidentIdsAssignedTo` por departamento. **Solo para el relleno inicial** de la tabla de resumen (DD-006 7.3), también tras la carga por SQL de los experimentos (R-2). Nunca devuelve más filas que el tamaño de página.
 
 Reglas:
 
 - Nunca tablas, repositorios, entidades ni subpaquetes de `lifecycle`, ni SQL sobre sus tablas.
 - **Consumidores idempotentes que ordenan por `occurredAt`.** Cada evento actualiza solo su dato y solo si su `occurredAt` es posterior al instante guardado de ese dato (`status_at`, `priority_at`, `department_at`); un evento repetido no cambia nada (DD-006 7.4). `IncidentStatusChanged` puede traer `actorId` nulo (cierre automático, spec `lifecycle/006`).
-- **El permiso del técnico no sale de la tabla de resumen** (DD-006 7.5). En cada petición, `search` toma sus departamentos de `identity` y las incidencias asignadas ahora a cada uno con `incidentIdsAssignedTo`; la tabla aporta los datos de cada incidencia, nunca el permiso. Su `department_id` solo sirve al filtro `departmentId` del `OPERATOR` y del `ADMIN`.
+- **El permiso del técnico no sale de la tabla de resumen** (DD-006 7.5). En cada petición, `search` toma sus departamentos con la fachada `identity.UserDirectory.departmentIdsOf` y las incidencias asignadas ahora a cada uno con `incidentIdsAssignedTo`; la tabla aporta los datos de cada incidencia, nunca el permiso. Si la consulta de los departamentos falla, `departmentIdsOf` lanza la excepción, así que el panel responde un error y nunca trata un fallo como "sin departamentos" ni como "todos" (spec `identity/011`, criterio 6). Su `department_id` solo sirve al filtro `departmentId` del `OPERATOR` y del `ADMIN`.
 - **Sin ciclos:** `lifecycle` no depende de `search`. Publica sus eventos y expone el método sin saber quién los usa.
 - **No incluye un filtro por lotes de ids** (filtrar por departamento solo los ids de una página). Depende de la medición con k6 de la #229; si hace falta, llegará con otro ADR.
 - Lo que `search` usa del contexto urbano (ADR-0015 y el evento del distrito del DD-006) queda fuera de este ADR.
@@ -57,7 +57,7 @@ Reglas:
 
 - `ModularityTests` falla en el CI si hay un ciclo entre `search` y `lifecycle` o si `search` usa un subpaquete de `lifecycle`.
 - Que `search` use solo lo de esta lista no lo comprueba ningún test: se revisa en cada PR de P4, con este ADR como referencia (RC-02).
-- La publicación de los eventos, con los tests de las specs `lifecycle/010` y `lifecycle/011`. El método del relleno, con los criterios de la #258: cada incidencia una sola vez con sus fechas, nunca más filas que el tamaño de página y la fecha del primer `RESOLVED` tras una reapertura.
+- La publicación de los eventos, con los tests de las specs `lifecycle/010` y `lifecycle/011`. El método del relleno, con los criterios de la #258: cada incidencia una sola vez con sus fechas y el departamento de su asignación activa, nunca más filas que el tamaño de página y la fecha del primer `RESOLVED` tras una reapertura.
 - El proyector, con los tests de RQ-03 del DD-006: evento repetido, desordenado y retrasado, y relleno inicial; la fila final es la misma en todos los casos.
 - El ámbito del técnico, con el test de integración de RQ-07 del DD-006 (dos técnicos de departamentos distintos y una reasignación de A a B con el evento retrasado y repetido).
 - En el C4, la relación `search` → `lifecycle` cita este ADR tras aceptarlo.
