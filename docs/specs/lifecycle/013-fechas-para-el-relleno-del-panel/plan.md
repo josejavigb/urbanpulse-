@@ -31,9 +31,26 @@ El relleno inicial de `incident_facts` (DD-006 7.3) necesita, por incidencia, la
    group by s.incidentId, a.departmentId
    order by s.incidentId
    ```
-   con `Limit` de `pageSize + 1`. La primera página usa `afterIncidentId = 0` (los ids empiezan en 1), así que hay una sola consulta para todas las páginas. El `left join` no multiplica filas: hay como mucho una asignación activa por incidencia. JPQL como el resto del repositorio, con tipos (`Instant`) sin conversiones a mano.
+   con `Limit` de `pageSize + 1`. **Sustituida por la decisión 5** (la forma de la consulta; el resto de esta decisión sigue igual). La primera página usa `afterIncidentId = 0` (los ids empiezan en 1), así que hay una sola consulta para todas las páginas. El `left join` no multiplica filas: hay como mucho una asignación activa por incidencia. JPQL como el resto del repositorio, con tipos (`Instant`) sin conversiones a mano.
 3. **Validación en el servicio, en este orden:** `pageSize` fuera de 1..1.000 → `IllegalArgumentException`; token → `InvalidPageTokenException`; después la consulta. Nada lee `CurrentUserService` (criterio 8).
 4. **La consulta medida es la que ejecuta Hibernate:** el SQL de `medicion.sql` se copia del log del test del paso 2 (`logging.level.org.hibernate.SQL=debug` solo al copiarlo), cambiando solo los parámetros por variables de `psql`.
+5. **Agrupar primero y buscar el departamento con una subconsulta escalar** (decisión de Jose, 2026-12-06, tras la medición del paso 5). La consulta de la decisión 2 se degradaba al final del recorrido: une `assignments` antes de agrupar, y con 1.000.000 la página final leía 95 veces más bloques que la primera y el recorrido completo tardaba 62 s. Se midieron cuatro formas con el mismo `medicion.sql`, sin índices nuevos, sobre `urbanpulse_ref_100000` y `urbanpulse_ref_1000000` (bloques = `Buffers: shared hit` del nodo superior, caché caliente):
+
+   | Tamaño | Consulta | 1ª página | Página final | Final / 1ª | `assignments` | Recorrido completo |
+   |---|---|---|---|---|---|---|
+   | 100.000 | orig | 159 bl · 8,56 ms | 4.082 bl · 36,99 ms | ×25,7 | `assignments_incident_active_idx`; en la final, Merge Join desde el principio (82.912 filas) | 1.308 ms |
+   | 100.000 | **a** | 2.990 bl · 2,43 ms | 2.981 bl · 2,37 ms | ×1,0 | `assignments_incident_started_idx` + filtro `ended_at is null`, 1 búsqueda por incidencia | **63 ms** |
+   | 100.000 | b | 159 bl · 3,66 ms | 3.079 bl · 3,41 ms | ×19,4 | `assignments_incident_active_idx` desde `after` | 159 ms |
+   | 100.000 | a3 | 894 bl · 10,64 ms | 892 bl · 11,32 ms | ×1,0 | **`Seq Scan`** + Hash Join (80.000 filas) | 104 ms |
+   | 1.000.000 | orig | 168 bl · 4,49 ms | 16.007 bl · 9,81 ms | ×95,3 | `assignments_incident_active_idx`; en la final, una búsqueda por cambio de estado (4.011) | 62.088 ms |
+   | 1.000.000 | **a** | 4.000 bl · 2,04 ms | 4.008 bl · 2,11 ms | ×1,0 | `assignments_incident_started_idx` + filtro, 1 búsqueda por incidencia | **524 ms** |
+   | 1.000.000 | b | 168 bl · 2,91 ms | 3.147 bl · 3,58 ms | ×18,7 | `assignments_incident_active_idx` desde `after` | 1.371 ms |
+   | 1.000.000 | a3 | 4.000 bl · 2,11 ms | 4.008 bl · 2,06 ms | ×1,0 | `assignments_incident_active_idx`, 1 búsqueda por incidencia | 1.296 ms |
+
+   - **orig**: la de la decisión 2 (join antes de agrupar). **a**: agrupar `status_changes` por incidencia y sacar el departamento con `(select a.departmentId from Assignment a where a.incidentId = s.incidentId and a.endedAt is null)` en el `select`. **b**: el join de la decisión 2 con `a.incidentId > :afterIncidentId` en el `on`. **a3**: la página agrupada en una subconsulta del `from` (con el límite dentro) y el `left join` a `assignments` fuera.
+   - **Se elige la a:** es la única que no se degrada al final del recorrido con los dos tamaños (×1,0) y sin `Seq Scan` en ninguno, y la más rápida en el recorrido completo (63 ms y 524 ms, frente a 1.308 ms y 62 s). La b sigue leyendo al final unas 19 veces más bloques que en la primera página, y la a3 depende del tamaño (con 100.000 el planificador lee `assignments` entera). La a es JPQL como el resto del repositorio, y Hibernate genera exactamente esta forma (`medicion.md`).
+   - **Condición 2 del paso 5, corregida:** decía "`assignments` se lee por `assignments_incident_active_idx`". La a lee la asignación activa de cada incidencia por `assignments_incident_started_idx (incident_id, started_at desc, id desc)` con el filtro `ended_at is null`: una búsqueda por incidencia, sin recorrer la tabla, que es lo que pide la decisión 7 de la spec. La condición pasa a ser "`assignments` se lee por un índice que empieza por `incident_id`, con una búsqueda por incidencia de la página y sin `Seq Scan`". Se corrige, no se relaja: sigue prohibiendo recorrer la tabla y unir por cada cambio de estado. Sin índices nuevos.
+   - La subconsulta escalar da como mucho una fila por el índice único parcial (una asignación activa por incidencia); si diera más, PostgreSQL fallaría en vez de duplicar filas.
 
 ## Pasos
 
@@ -108,7 +125,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 - `medicion.md` recoge: base (`urbanpulse_ref_<N>`), semilla y fecha de referencia de `dataset_info`, huella, máquina (CPU, RAM, versión de PostgreSQL), los cuatro planes (2 tamaños × primera y final) con tiempo y bloques leídos, y el tiempo del recorrido completo de cada tamaño, sin umbral.
 - Test que lo demuestra: ninguno del CI (spec: el 10 es una medición). Se cumple si en los cuatro planes:
   - `status_changes` se lee por `status_changes_incident_created_idx` (o un `Index Scan` equivalente) desde `after`, sin `Seq Scan` ni `Sort`/`HashAggregate` de toda la tabla;
-  - `assignments` se lee por `assignments_incident_active_idx`, sin `Seq Scan`;
+  - `assignments` se lee por un índice que empieza por `incident_id`, con una búsqueda por incidencia de la página y sin `Seq Scan` (condición corregida en la decisión 5);
   - la página del final no lee muchos más bloques que la primera.
 - Si no se cumple: **PARA.** Se propone en este plan el cambio (índice nuevo con su migración, o reescribir la consulta agrupando primero la página y uniendo después las asignaciones) con la medición antes y después, y se espera la aprobación antes de tocar el código o el esquema.
 - Verificar: `node scripts/volume-data/volume.mjs verify` sobre la base de cada medición (las reglas del dominio se cumplen) y revisar `medicion.md` contra las tres condiciones.
@@ -144,13 +161,13 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 
 ## ¿Qué haría fallar esto?
 
-- El `left join` con más de una asignación activa duplicaría filas y rompería el tamaño de página → no puede pasar por el índice único parcial; lo vigila el criterio 3 con una incidencia reasignada en el paso 2.
+- Más de una asignación activa haría fallar la subconsulta escalar (decisión 5) → no puede pasar por el índice único parcial; lo vigilan el criterio 3 y el 11 con una incidencia reasignada en el paso 2.
 - `pageSize` contado en cambios y no en incidencias (agrupar después de limitar) → criterio 3 con una incidencia de muchos cambios y `pageSize` 1.
 - Comparar `toStatus` con texto en vez del enum, o tomar el `max` en vez del `min` → criterio 4 (reabierta y vuelta a resolver).
 - Un token que mezcle el formato `(createdAt, id)` de `PageCursor` con el de `incidentId` → `IncidentIdPageTokenTest` y el criterio 7.
 - La medición sobre un SQL distinto del que ejecuta Hibernate daría planes que no son los reales → `medicion.sql` sale del log del test del paso 2 (decisión 4 del plan).
 - Estadísticas viejas tras `restore` darían un plan peor que el real → `VACUUM ANALYZE` al principio de `medicion.sql`.
-- Con 1.000.000, el plan puede unir `assignments` por cada cambio de estado antes de agrupar (unos 5 por incidencia) en vez de por incidencia → se ve en los bloques leídos del paso 5; si no cumple, se para y se propone reescribir la consulta.
+- Con 1.000.000, el plan puede unir `assignments` por cada cambio de estado antes de agrupar (unos 5 por incidencia) en vez de por incidencia → pasó con la consulta de la decisión 2; la decisión 5 agrupa primero y busca una vez por incidencia, y una página a mitad del recorrido la vigila el paso 2.
 
 ## Riesgos y notas
 
