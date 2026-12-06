@@ -142,7 +142,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 
 ## Verificación final
 
-- [x] `./mvnw -B verify` en verde: `Tests run: 1721, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (línea base del paso 0: 1.635; la diferencia son los tests de esta spec y los que han entrado desde `develop`).
+- [x] `./mvnw -B verify` en verde: `Tests run: 1724, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS` (con el arreglo del token de la revisión) (línea base del paso 0: 1.635; la diferencia son los tests de esta spec y los que han entrado desde `develop`).
 - [x] Subagente `spec-verifier` con la ruta de la spec (LISTO, sin hallazgos críticos ni importantes) y `/code-review` sobre el diff (tres detalles menores: el token solo acepta la forma de `encode`, con su test, y el README recoge el ámbito del técnico del ADR-0019; el cursor que no vuelve atrás es la decisión 5 de la spec).
 - [x] Cada criterio de aceptación tiene su test:
   - Criterio 1 (cinco incidencias, fechas y departamento) → `StatusChangeRepositoryIntegrationTest` (paso 2) y `ResolutionDatesIntegrationTest` (paso 4)
