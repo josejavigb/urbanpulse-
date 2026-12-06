@@ -36,6 +36,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Borrador del DD-007, observabilidad, SLI y SLO (`docs/design-docs/DD-007-observabilidad-sli-slo.md`): Actuator y Micrometer en un puerto de gestión interno, logs JSON, Prometheus y Grafana en un perfil de Docker Compose, kit común de k6 y SLO propuestos por tipo de operación.
 - Carga de datos por SQL (spec `incidents/010`, issue #194): genera de 1.000 a 1.000.000 de incidencias siempre iguales con la misma semilla, comprueba las reglas del dominio y se restaura en segundos antes de cada repetición; con el tamaño de demo, da a la demo un año de historia (V1-16).
 - ADR-0019 aceptado, que sustituye al ADR-0014 (issue #296): `search` puede usar de `lifecycle` `incidentIdsAssignedTo`, escuchar los eventos de estado, prioridad y asignación para la tabla de resumen del panel (DD-006) y leer paginadas las fechas de resolución y cierre y el departamento de la asignación activa para el relleno inicial (#258). El ámbito del técnico toma sus departamentos de `identity.UserDirectory.departmentIdsOf`, y un fallo de esa consulta es un error, nunca "sin departamentos". `AGENTS.md`, el índice de ADR y `workspace.dsl` citan el 0019. El filtro por lotes de ids queda fuera hasta la medición de la #229.
+- Subida fiable de adjuntos (spec `incidents/016`, issues #199 y #200, ADR-0027 propuesto): la subida acepta la cabecera opcional `Idempotency-Key`, responde 202 mientras la operación sigue en curso y se consulta con `GET /api/v1/incidents/{id}/attachment-uploads/{idempotencyKey}`. Añade cuotas de 10 adjuntos por incidencia y 200 MiB por usuario en 24 h, admite los vídeos MOV (`video/quicktime`) del iPhone y una conciliación periódica que caduca las reservas vencidas y borra los objetos sin fila.
 
 ### Changed
 
@@ -55,6 +56,11 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Tests del frontend que se quedaban en «Cargando…» con la suite entera en paralelo (issue #157): con la máquina cargada, pintar una pantalla tardaba más de 1 s, la espera por defecto de `findBy*` y `waitFor`. Ahora esperan hasta 5 s (`src/test/setup.ts`), y cada test tiene 15 s. No cambia ninguna comprobación.
 - Correos atascados en «enviando» (issue #260, deuda D-L20): si la aplicación caía, o había un error inesperado, mientras enviaba un correo, se quedaba en `SENDING` para siempre. Ahora se guarda cuándo se reservó el envío y una tarea periódica pasa a `FAILED` los que superan `URBANPULSE_MAIL_SENDING_TIMEOUT` (10 min), sin reenviarlos para no duplicarlos.
+- Escribir un adjunto con una clave que ya existe en el disco ya no borra el fichero existente (spec `incidents/016`).
+
+### Security
+
+- Las fotos JPEG y PNG se guardan sin EXIF/GPS ni otros metadatos de localización (spec `incidents/016`, deuda D-17). Los vídeos siguen sin sanear (D-28).
 
 ## [0.1.0] - 2026-11-06
 

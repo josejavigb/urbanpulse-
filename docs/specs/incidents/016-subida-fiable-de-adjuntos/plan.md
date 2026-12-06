@@ -305,7 +305,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
   - `spec.md`: `estado: implementada`.
   - `docs/deployment.md`, si lista las propiedades `urbanpulse.*`.
 - **Verificar:** `.\mvnw.cmd -B -Dtest=OpenApiContractTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 11. Verificación final
 
