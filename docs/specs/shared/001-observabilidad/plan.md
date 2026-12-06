@@ -96,8 +96,11 @@ Todo es de P1 (configuración común, `shared`, Docker Compose y CI). No toca c�
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega el resumen) y `promtool` sin errores
-- [ ] Cada criterio de aceptación tiene su test o su prueba manual:
+- [x] `./mvnw -B verify` en verde (pega el resumen) y `promtool` sin errores
+  - `Tests run: 1704, Failures: 0, Errors: 0, Skipped: 0` · `BUILD SUCCESS` (con `develop` integrado, tras los arreglos del `spec-verifier` y de `/code-review`)
+  - `promtool check config`: 11 reglas; `promtool test rules`: `SUCCESS`
+  - Con la pila arrancada otra vez: backend `healthy`, k6 con 0 % de fallos, `sli_outbox_*` por destino con la etiqueta nueva, 11 alertas cargadas e inactivas
+- [x] Cada criterio de aceptación tiene su test o su prueba manual:
   - Criterios 1 a 4 → `ManagementEndpointsIntegrationTest`
   - Criterio 5 → `OutboxMetricsIntegrationTest`
   - Criterios 6 y 7 → `StructuredLogIntegrationTest`, `LoggingProfilesTest`
