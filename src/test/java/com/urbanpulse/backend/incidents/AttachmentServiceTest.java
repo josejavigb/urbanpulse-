@@ -519,7 +519,7 @@ class AttachmentServiceTest {
 
     private static IncidentResponse incidentResponse(Long reporterId, IncidentStatus status) {
         Instant now = Instant.parse("2026-10-24T09:30:00Z");
-        return new IncidentResponse(42L, reporterId, "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214,
+        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), reporterId, "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, status, null, now, now);
     }
 }
