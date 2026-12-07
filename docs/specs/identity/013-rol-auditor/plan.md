@@ -32,7 +32,7 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
   - `docs/api/openapi.json`, regenerado.
 - Test que lo demuestra:
   - `AuditLogQueryIntegrationTest`: `AUDITOR` recibe 200 con las mismas entradas, filtros y páginas que el `ADMIN`; `CITIZEN`, `OPERATOR` y `TECHNICIAN`, 403; sin token, 401.
-  - `AuditLogQueryServiceTest` y `AuditLogControllerTest`: los roles exigidos.
+  - (`AuditLogQueryServiceTest` y `AuditLogControllerTest` no cambian: el primero solo prueba los nombres de los actores y el segundo simula el servicio, así que los roles los prueba el de integración.)
   - Criterio 5: revisión del contrato, `/api/v1/audit-logs` solo tiene `GET`.
 - Verificar: `./mvnw -Dtest='AuditLog*Test,OpenApiContractTest' test` (regenerar con `-DupdateSnapshot=true` solo para `OpenApiContractTest`).
 - Nota de la build: `/api/v1/audit-logs` no documenta sus respuestas de error en el contrato, así que `openapi.json` no cambia en este paso. El criterio 5 se cumple: la ruta solo tiene `GET`.
@@ -80,11 +80,11 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
 ## Verificación final
 
 - [x] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-  - `Tests run: 1836, Failures: 0, Errors: 0, Skipped: 0` · `BUILD SUCCESS` (con todo el backend de esta spec; los pasos siguientes solo tocan el frontend y la documentación)
+  - `Tests run: 1840, Failures: 0, Errors: 0, Skipped: 0` · `BUILD SUCCESS` (al final, con los arreglos de las revisiones)
 - [x] Cada criterio de aceptación tiene su test:
   - Criterio 1 → `AuditorRoleIntegrationTest`
   - Criterio 2 → `DatabaseMigrationTest`
-  - Criterios 3 y 4 → `AuditLogQueryIntegrationTest`, `AuditLogControllerTest`
+  - Criterios 3 y 4 → `AuditLogQueryIntegrationTest` (`AuditLogControllerTest` simula el servicio y no cambia)
   - Criterio 5 → revisión de `docs/api/openapi.json`
   - Criterios 6 y 7 → `AuditorRoleIntegrationTest`
   - Criterios 8, 9 y 10 → `StaffAccountsIntegrationTest`
@@ -101,4 +101,5 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
 ## Riesgos y notas
 
 - La PR no se fusiona antes que la #306.
-- El ADR-0021 sigue en `proposed` (José): esta PR lo implanta, pero no cambia su estado.
+- El ADR-0021 sigue en `proposed` (José): esta PR lo implanta, pero no cambia su estado. **No se fusiona hasta que el ADR-0021 esté en `accepted`**; entonces se añade a "Vigentes" en `AGENTS.md` (lo señaló el `spec-verifier`).
+- Tras el `spec-verifier`: el criterio 6 prueba también renombrar categorías y departamentos y leer una cuenta del personal y sus departamentos; el test del `CHECK` usa `@ejemplo.es` y borra su fila; los textos que aún decían "operadores y técnicos" o cuatro roles (`StaffAccountService`, `.agents/context/domain.md`, `docs/architecture.md`) incluyen al auditor.

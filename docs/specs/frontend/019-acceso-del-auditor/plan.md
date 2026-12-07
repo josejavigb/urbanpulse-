@@ -99,7 +99,7 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
 ## Verificación final
 
 - [x] `npm run lint`, `npm run build` y `npm test` en verde (pega el resumen)
-  - `npm test`: `Test Files 57 passed (57)` · `Tests 644 passed (644)` (tras la revisión); `npm run build` sin errores; `npm run lint` sin errores (5 avisos `set-state-in-effect` que ya existían en administración)
+  - `npm test`: `Test Files 57 passed (57)` · `Tests 647 passed (647)` (al final, con los arreglos de las revisiones); `npm run build` sin errores; `npm run lint` sin errores (5 avisos `set-state-in-effect` que ya existían en administración)
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1, 2 y 12 → `navigation.test.tsx`
   - Criterio 3 → `AuditLogPage.test.tsx`
@@ -121,3 +121,5 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
 ## Riesgos y notas
 
 - Depende de la #306 (`frontend/017`) para el paso 5: la rama ya la trae (paso 0 del plan de `identity/013`).
+- No se fusiona hasta que el ADR-0021 esté en `accepted` (ver el plan de `identity/013`).
+- Tras el `spec-verifier`: `StaffRole` incluye `AUDITOR` y el alta usa `CreatableStaffRole`; las specs 005, 016 y 017 anotan el aviso de acceso denegado; tests del auditor al entrar (`LoginPage.test.tsx`), en `/incidents/:id` y del "Volver" del `ADMIN`.

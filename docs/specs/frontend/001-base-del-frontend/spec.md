@@ -68,7 +68,8 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 8. Dado un usuario sin sesión, cuando abre cualquier ruta protegida, entonces va a `/login`. Después de entrar, vuelve a la ruta que pedía si su rol puede verla.
 9. Dado un usuario dentro, entonces la barra inferior muestra:
    - `CITIZEN`: Mis incidencias, Nueva, Avisos y Perfil;
-   - `OPERATOR`, `TECHNICIAN` y `ADMIN`: Bandeja, Mapa, Avisos y Perfil.
+   - `OPERATOR`, `TECHNICIAN` y `ADMIN`: Bandeja, Mapa, Avisos y Perfil;
+   - `AUDITOR`: Auditoría, Avisos y Perfil (spec `frontend/019`).
 
    Una ruta que su rol no puede ver muestra el aviso "Acceso denegado" con "Ir a mi área", sin cerrar la sesión ni cambiar la URL (spec `frontend/019`; antes llevaba a su inicio).
 10. Dada cualquier ruta de la tabla de "Rutas", cuando se abre directamente (enlace o recarga) o se vuelve con el botón atrás del navegador, entonces muestra su pantalla. Las que aún no existen muestran "En construcción" con el nombre de la pantalla.

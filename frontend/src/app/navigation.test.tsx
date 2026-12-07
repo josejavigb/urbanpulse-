@@ -171,8 +171,8 @@ describe('navegación según el rol', () => {
     expect(screen.getByRole('button', { name: 'Ir a mi área' })).toHaveClass('up-button')
   })
 
-  it('el auditor no puede abrir una incidencia ni crear una (spec frontend/019, criterio 12)', async () => {
-    renderAt('/incidents/new', 'AUDITOR')
+  it.each(['/incidents/new', '/incidents/42'])('el auditor no puede abrir %s (spec frontend/019, criterio 12)', async path => {
+    renderAt(path, 'AUDITOR')
 
     expect(await heading('Acceso denegado')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))

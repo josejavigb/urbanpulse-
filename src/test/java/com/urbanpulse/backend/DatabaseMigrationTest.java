@@ -99,13 +99,13 @@ class DatabaseMigrationTest {
 
         // when / then
         try {
-            assertThat(jdbc.update(insert, "auditora-" + suffix + "@urbanpulse.dev", "AUDITOR")).isOne();
-            assertThatThrownBy(() -> jdbc.update(insert, "superusuario-" + suffix + "@urbanpulse.dev", "SUPERUSER"))
+            assertThat(jdbc.update(insert, "auditora-" + suffix + "@ejemplo.es", "AUDITOR")).isOne();
+            assertThatThrownBy(() -> jdbc.update(insert, "superusuario-" + suffix + "@ejemplo.es", "SUPERUSER"))
                     .isInstanceOf(DataIntegrityViolationException.class)
                     .hasMessageContaining("users_role_check");
         } finally {
             // Sin dejar un auditor en la base de datos que comparten los tests
-            jdbc.update("DELETE FROM users WHERE email = ?", "auditora-" + suffix + "@urbanpulse.dev");
+            jdbc.update("DELETE FROM users WHERE email = ?", "auditora-" + suffix + "@ejemplo.es");
         }
     }
 

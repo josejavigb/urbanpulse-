@@ -19,8 +19,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * El ADMIN da de alta cuentas de personal (spec identity/012, criterios 1 a 9): operadores y técnicos, estos con sus
- * departamentos. La cuenta, sus departamentos y la auditoría se guardan en una sola transacción, así que un error no
+ * El ADMIN da de alta cuentas de personal (spec identity/012, criterios 1 a 9): operadores, técnicos y auditores (spec
+ * identity/013), los técnicos con sus departamentos. La cuenta, sus departamentos y la auditoría se guardan en una sola transacción, así que un error no
  * deja nada a medias. A diferencia del registro, BCrypt se calcula dentro de ella: es un alta poco frecuente del ADMIN.
  */
 @Service
@@ -57,7 +57,7 @@ public class StaffAccountService {
                                      Collection<Long> departmentIds) {
         currentUserService.requireAnyRole(Role.ADMIN);
         if (!CREATABLE_ROLES.contains(role)) {
-            throw new IllegalArgumentException("Solo se pueden crear cuentas de OPERATOR o TECHNICIAN: " + role);
+            throw new IllegalArgumentException("Solo se pueden crear cuentas de OPERATOR, TECHNICIAN o AUDITOR: " + role);
         }
         if (role != Role.TECHNICIAN && departmentIds != null && !departmentIds.isEmpty()) {
             throw new UserNotTechnicianException();

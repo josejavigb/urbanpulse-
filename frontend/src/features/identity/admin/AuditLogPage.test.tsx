@@ -155,6 +155,19 @@ describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
     expect(screen.queryByText('Solo lectura')).not.toBeInTheDocument()
   })
 
+  it('el ADMIN entra desde Administración y "Volver" le devuelve allí (criterio 4)', async () => {
+    auditRespond(() => ({ items: [VALIDATED] }))
+    const router = renderApp('/admin', 'ADMIN')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('link', { name: /^Auditoría/ }))
+    await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    await user.click(screen.getByRole('button', { name: 'Volver' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument()
+  })
+
   it('/admin/audit-logs lleva a /audit-logs conservando la consulta (criterio 4)', async () => {
     const requests = auditRespond(() => ({ items: [VALIDATED] }))
     const router = await open('/admin/audit-logs?resourceType=INCIDENT&resourceId=120')
@@ -200,9 +213,9 @@ describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
 
     const again = auditRespond(() => ({ items: [CREATED] }))
     await open('/audit-logs?actorId=7', 'AUDITOR')
+    expect(requests.at(-1)?.get('actorId')).toBe('7')
     expect(again[0].get('actorId')).toBe('7')
     expect(await screen.findByText('Acciones de Ana Admin')).toBeInTheDocument()
-    expect(requests.length).toBeGreaterThan(0)
   })
 
   it('con la sesión caducada a mitad de consulta, al volver a entrar regresa a la misma consulta (criterio 6)', async () => {

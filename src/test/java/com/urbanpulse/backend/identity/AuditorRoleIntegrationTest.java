@@ -2,6 +2,7 @@ package com.urbanpulse.backend.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -113,13 +114,17 @@ class AuditorRoleIntegrationTest {
         return Stream.of(
                 new Object[] {"crear una categoría", json(post("/api/v1/categories"), "{\"name\": \"Auditada\", \"departmentId\": 1}")},
                 new Object[] {"crear un departamento", json(post("/api/v1/departments"), "{\"name\": \"Auditado\"}")},
+                new Object[] {"renombrar una categoría", json(patch("/api/v1/categories/1"), "{\"name\": \"Auditada\"}")},
+                new Object[] {"renombrar un departamento", json(patch("/api/v1/departments/1"), "{\"name\": \"Auditado\"}")},
                 new Object[] {"dar de baja una categoría", post("/api/v1/categories/1:deactivate")},
                 new Object[] {"dar de baja un departamento", post("/api/v1/departments/1:deactivate")},
                 new Object[] {"ver las categorías dadas de baja", get("/api/v1/categories").param("includeInactive", "true")},
                 new Object[] {"fijar los departamentos de un técnico", json(put("/api/v1/users/1/departments"), "{\"departmentIds\": [1]}")},
                 new Object[] {"dar de alta a una persona del personal", json(post("/api/v1/users"), """
                         {"fullName": "Nueva", "email": "nueva@ejemplo.es", "password": "contrasena-inicial", "role": "OPERATOR"}""")},
-                new Object[] {"listar al personal", get("/api/v1/users")});
+                new Object[] {"listar al personal", get("/api/v1/users")},
+                new Object[] {"ver una cuenta del personal", get("/api/v1/users/1")},
+                new Object[] {"ver los departamentos de un técnico", get("/api/v1/users/1/departments")});
     }
 
     @Test
