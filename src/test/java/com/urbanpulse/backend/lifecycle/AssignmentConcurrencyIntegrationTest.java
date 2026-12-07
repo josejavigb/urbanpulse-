@@ -2,6 +2,7 @@ package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -23,6 +24,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -48,6 +50,10 @@ class AssignmentConcurrencyIntegrationTest {
     // El simulacro es global: requireAnyRole no hace nada y los dos hilos ven el mismo usuario
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    // Solo empieza un técnico de los departamentos de la asignación (spec 010)
+    @MockitoBean
+    private UserDirectory userDirectory;
 
     @Autowired
     private AssignmentService assignmentService;
@@ -75,6 +81,7 @@ class AssignmentConcurrencyIntegrationTest {
         List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
         department = active.get(0);
         otherDepartment = active.get(1);
+        when(userDirectory.departmentIdsOf(USER_ID)).thenReturn(Set.of(department, otherDepartment));
     }
 
     @AfterEach
@@ -165,6 +172,43 @@ class AssignmentConcurrencyIntegrationTest {
             assertThat(row).containsEntry("department_id", otherDepartment);
             assertThat(row).containsEntry("technician_id", USER_ID);
         });
+    }
+
+    @Test
+    void start_twoTechniciansOfTheSameDepartment_oneGets200AndTheOther409() throws Exception {
+        // given (spec 010, criterio 8): dos técnicos del departamento; el primero empieza y retiene el bloqueo
+        long id = incidentIn(IncidentStatus.VALIDATED);
+        assignmentService.assign(id, department, "Primera");
+        long first = 7301L;
+        long second = 7302L;
+        ThreadLocal<Long> technician = new ThreadLocal<>();
+        when(currentUserService.currentUserId()).thenAnswer(invocation -> technician.get());
+        when(userDirectory.departmentIdsOf(first)).thenReturn(Set.of(department));
+        when(userDirectory.departmentIdsOf(second)).thenReturn(Set.of(department));
+        CountDownLatch aLocked = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        Future<IncidentResponse> a = inTransaction(() -> {
+            technician.set(first);
+            IncidentResponse result = statusChangeService.start(id);
+            aLocked.countDown();
+            await(releaseA);
+            return result;
+        });
+        await(aLocked);
+
+        // when: el segundo técnico empieza a la vez, espera el bloqueo y el primero confirma
+        Future<IncidentResponse> b = inTransaction(() -> {
+            technician.set(second);
+            return statusChangeService.start(id);
+        });
+        awaitAnotherTransactionWaitingForLock();
+        releaseA.countDown();
+
+        // then: el primero la empieza y el segundo, que ya la ve IN_PROGRESS, recibe el 409
+        assertThat(a.get(20, TimeUnit.SECONDS).status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(failureOf(b)).isInstanceOf(InvalidStatusTransitionException.class);
+        assertThat(activeAssignmentsOf(id)).singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("technician_id", first));
     }
 
     private long incidentIn(IncidentStatus status) {

@@ -1,5 +1,7 @@
 package com.urbanpulse.backend.lifecycle.web;
 
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -8,6 +10,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -95,6 +99,33 @@ class IncidentLifecycleControllerTest {
         mvc.perform(request(action))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void start_outsideTheTechnicianDepartments_returns403ProblemDetail() throws Exception {
+        // given (spec lifecycle/010, criterio 2): el servicio rechaza al técnico de otro departamento
+        when(statusChanges.start(42L)).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:start"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.requestId").isNotEmpty())
+                .andExpect(header().exists("X-Request-ID"));
+    }
+
+    @Test
+    void start_whenDirectoryFails_returns500WithoutDetails() throws Exception {
+        // given (spec lifecycle/010, criterio 7): falla la consulta de los departamentos del técnico
+        when(statusChanges.start(42L)).thenThrow(new IllegalStateException("identity no responde"));
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:start"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"))
+                .andExpect(content().string(not(containsString("identity no responde"))));
     }
 
     @ParameterizedTest(name = ":{0}")

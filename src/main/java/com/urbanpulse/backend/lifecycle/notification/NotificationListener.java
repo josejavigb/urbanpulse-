@@ -1,9 +1,11 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.CommentAdded;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
 import com.urbanpulse.backend.lifecycle.InformationRequested;
 import com.urbanpulse.backend.lifecycle.domain.Notification;
@@ -33,16 +35,18 @@ class NotificationListener {
     private final NotificationRepository notificationRepository;
     private final NotificationPreferenceRepository preferenceRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserDirectory userDirectory;
 
     NotificationListener(IncidentService incidentService, StatusChangeRepository statusChangeRepository,
                          NotificationRepository notificationRepository,
                          NotificationPreferenceRepository preferenceRepository,
-                         ApplicationEventPublisher eventPublisher) {
+                         ApplicationEventPublisher eventPublisher, UserDirectory userDirectory) {
         this.incidentService = incidentService;
         this.statusChangeRepository = statusChangeRepository;
         this.notificationRepository = notificationRepository;
         this.preferenceRepository = preferenceRepository;
         this.eventPublisher = eventPublisher;
+        this.userDirectory = userDirectory;
     }
 
     /** Avisa al ciudadano del estado nuevo, salvo si el cambio lo hizo el mismo (criterios 1 y 2). */
@@ -67,6 +71,22 @@ class NotificationListener {
         insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
                 NotificationMessages.informationRequested(incident.title(), event.reason()), EventKeys.of(event),
                 event.occurredAt()));
+    }
+
+    /**
+     * Avisa a cada técnico del departamento de la asignación nueva (spec lifecycle/010, criterios 12 a 17): a los que
+     * tiene cuando se procesa el evento. En una reasignación, el evento solo trae el departamento nuevo. Si la consulta
+     * de los técnicos falla, la excepción sale del listener, no se guarda ningún aviso y la publicación queda pendiente
+     * para reenviarse; al reenviarla, la clave del evento evita repetir el aviso a quien ya lo tenía.
+     */
+    @ApplicationModuleListener
+    void on(IncidentAssigned event) {
+        IncidentResponse incident = incidentService.findById(event.incidentId());
+        for (Long technicianId : userDirectory.technicianIdsIn(event.departmentId())) {
+            insertAndQueueEmail(Notification.create(technicianId, event.incidentId(),
+                    NotificationMessages.assignedToDepartment(incident.title()), EventKeys.of(event),
+                    event.occurredAt()));
+        }
     }
 
     /**

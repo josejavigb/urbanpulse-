@@ -3,11 +3,13 @@ package com.urbanpulse.backend.lifecycle;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.IncidentStatusTransition;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
@@ -41,16 +43,18 @@ public class StatusChangeService {
     private final StatusChangeRepository statusChangeRepository;
     private final AssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserDirectory userDirectory;
 
     public StatusChangeService(IncidentService incidentService, CurrentUserService currentUserService,
                                StatusChangeRepository statusChangeRepository,
                                AssignmentRepository assignmentRepository,
-                               ApplicationEventPublisher eventPublisher) {
+                               ApplicationEventPublisher eventPublisher, UserDirectory userDirectory) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
         this.statusChangeRepository = statusChangeRepository;
         this.assignmentRepository = assignmentRepository;
         this.eventPublisher = eventPublisher;
+        this.userDirectory = userDirectory;
     }
 
     /** Valida una incidencia en REPORTED (OPERATOR, con motivo; RF09). */
@@ -90,18 +94,38 @@ public class StatusChangeService {
     }
 
     /**
-     * Cualquier TECHNICIAN acepta el trabajo y queda guardado como técnico de la asignación activa (spec 002,
-     * decisión 6). Toda incidencia en ASSIGNED tiene una asignación activa: si falta, es un fallo y nada se confirma.
+     * Un TECHNICIAN de los departamentos de la asignación activa acepta el trabajo y queda guardado como técnico de
+     * esa asignación (spec 002, decisión 6, y spec 010). Se lee con bloqueo antes de comprobar el departamento, como
+     * en resolve: una incidencia inexistente da 404 y una que no esté en ASSIGNED da el 409 de changeStatus, no un
+     * 403, y una reasignación simultánea no deja empezar con el departamento antiguo. Los departamentos del técnico
+     * los da identity (solo los activos); si la consulta falla, la excepción sube y nada se confirma. Toda incidencia
+     * en ASSIGNED tiene una asignación activa: si falta, es un fallo y nada se confirma.
      */
     @Transactional
     public IncidentResponse start(Long incidentId) {
 
-        IncidentResponse incident = applyAsCurrentUser(LifecycleAction.START, incidentId, null);
+        currentUserService.requireAnyRole(LifecycleAction.START.allowedRoles());
+        IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
         Long technicianId = currentUserService.currentUserId();
-        assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
-                .orElseThrow(() -> new IllegalStateException("La incidencia " + incidentId + " no tiene asignacion activa"))
-                .acceptBy(technicianId);
-        return incident;
+        Assignment active = null;
+        if (incident.status() == IncidentStatus.ASSIGNED) {
+            active = activeAssignmentOf(incidentId);
+            if (!userDirectory.departmentIdsOf(technicianId).contains(active.getDepartmentId())) {
+                throw new ForbiddenException();
+            }
+        }
+        IncidentResponse started = applyTransition(LifecycleAction.START, technicianId, incidentId, null);
+        if (active == null) {
+            active = activeAssignmentOf(incidentId);
+        }
+        active.acceptBy(technicianId);
+        return started;
+    }
+
+    /** La asignación activa de la incidencia; si falta, es un fallo. */
+    private Assignment activeAssignmentOf(Long incidentId) {
+        return assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
+                .orElseThrow(() -> new IllegalStateException("La incidencia " + incidentId + " no tiene asignacion activa"));
     }
 
     /**
