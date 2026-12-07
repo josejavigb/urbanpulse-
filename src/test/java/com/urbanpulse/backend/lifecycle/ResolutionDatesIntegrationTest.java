@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
@@ -17,6 +19,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -55,6 +58,9 @@ class ResolutionDatesIntegrationTest {
 
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    @MockitoBean
+    private UserDirectory userDirectory;
 
     private long departmentA;
     private long departmentB;
@@ -288,8 +294,14 @@ class ResolutionDatesIntegrationTest {
         return incidentId;
     }
 
+    /** Acepta como un técnico del departamento de la asignación activa (spec lifecycle/010). */
     private void start(long incidentId) {
-        asUser(Role.TECHNICIAN);
+        long technician = NEXT_USER.incrementAndGet();
+        Long departmentId = jdbc.queryForObject(
+                "select department_id from assignments where incident_id = ? and ended_at is null", Long.class,
+                incidentId);
+        when(userDirectory.departmentIdsOf(technician)).thenReturn(Set.of(departmentId));
+        LifecycleTestUsers.asUser(currentUserService, technician, Role.TECHNICIAN);
         statusChangeService.start(incidentId);
     }
 
