@@ -12,70 +12,80 @@ fecha: 2026-11-30
 
 ## Objetivo
 
-Aplicar el ámbito vigente del técnico en el servidor, incluso si abre directamente el detalle o la descarga de un archivo. La misma decisión debe poder aplicarse al mapa de [#181](https://github.com/josejavigb/urbanpulse-/pull/181) antes de contar o limitar los resultados.
+Aplicar en el servidor el ámbito vigente del técnico, incluso si abre directamente el detalle o la descarga de un archivo, y aplicarlo también al mapa antes de contar o limitar los resultados. La regla es la misma que usan la bandeja y el panel: el técnico ve lo asignado a alguno de sus departamentos. Así las tres vistas muestran lo mismo.
 
 ## Alcance
 
-P2 protege detalle, lectura y aportación de comentarios y adjuntos, y descarga. Acordar con P4 el contrato para aplicar el ámbito a consultas de personal. Las transiciones y los avisos son de P3. La integración de la ruta del mapa corresponde a Juanjo en #181.
+- **P2 (esta spec):** protege el detalle, la lectura y la aportación de comentarios y adjuntos, y la descarga. Aplica el ámbito dentro de `IncidentService.findForMap`.
+- **P3 (José):** las transiciones, los avisos y la designación de técnico ([#225](https://github.com/josejavigb/urbanpulse-/issues/225), [#317](https://github.com/josejavigb/urbanpulse-/pull/317)). Implementa la interfaz de acceso que define esta spec.
+- **P4 (Javi):** la ruta y la pantalla del mapa ([#304](https://github.com/josejavigb/urbanpulse-/pull/304), spec `frontend/018`). Hoy el técnico recibe 403 en el mapa (deuda D-S2 de `search`), y Javi la cierra cuando entre esta spec: `search` sigue llamando a la misma firma de `findForMap` y solo añade `TECHNICIAN` a su `requireAnyRole`.
 
 ## Criterios de aceptación
 
 1. Dado un técnico con acceso y otro fuera del ámbito, cuando consultan la misma incidencia por URL, entonces el primero recibe el detalle y el segundo recibe la misma respuesta que para una incidencia inexistente.
-2. Dado un reporte fuera del ámbito, cuando el técnico intenta listar, descargar o aportar evidencias y comentarios, entonces no obtiene contenido ni se crean registros o ficheros. La descarga responde igual que para un adjunto inexistente.
-3. Dado un cambio de asignación ya confirmado, cuando ambos técnicos repiten las consultas con sus sesiones vigentes, entonces la decisión usa la nueva asignación. Cubrir pertenencia a varios departamentos, ninguno e incidencia sin asignación.
+2. Dado un reporte fuera del ámbito, cuando el técnico intenta listar, descargar o aportar evidencias y comentarios, entonces no obtiene contenido ni se crean registros ni ficheros. La descarga responde igual que para un adjunto inexistente.
+3. Dado un cambio de asignación ya confirmado, cuando ambos técnicos repiten las consultas con sus sesiones vigentes, entonces la decisión usa la nueva asignación. Se cubren la pertenencia a varios departamentos, a ninguno, y la incidencia sin asignación, que no ve ningún técnico.
 4. Dados un ciudadano propietario, otro ciudadano, un operador y un administrador, cuando leen o aportan, entonces se conserva la matriz de incidents/008, incluidos los 404 de privacidad y el 403 del administrador al aportar a una incidencia ajena.
-5. Dada una consulta del mapa de #181, cuando P2 la ejecuta con el ámbito vigente, entonces devuelve hasta `limit` filas visibles que cumplen el área y los filtros. `truncated` solo es `true` cuando queda al menos una fila visible adicional. El plan detalla los casos del contrato de P2 y de la petición HTTP de P4.
+5. Dada una consulta del mapa de un técnico, cuando `findForMap` la ejecuta con su ámbito vigente, entonces devuelve hasta `limit` filas visibles que cumplen el área y los filtros, con el ámbito aplicado antes de `limit + 1`. `truncated` es `true` cuando queda al menos una fila visible adicional, o cuando se llega al tope de lotes y quedan candidatos sin leer (pregunta abierta 1).
+6. Dada una incidencia que el técnico ve, cuando aporta un comentario o una evidencia, entonces solo puede hacerlo el técnico que la empezó con `:start` o, antes de empezarla, el técnico designado si lo hay. Otro técnico que la ve recibe 403 `FORBIDDEN`, y no se crean registros ni ficheros.
 
 ## Contrato (ADR-0008)
 
-| Operación existente | Resultado para el técnico fuera de ámbito (propuesta) |
+| Operación existente | Resultado para el técnico |
 |---|---|
-| GET /api/v1/incidents/{id} | 404 INCIDENT_NOT_FOUND |
-| GET y POST /api/v1/incidents/{id}/comments o /attachments | 404 INCIDENT_NOT_FOUND |
-| GET /api/v1/attachments/{attachmentId}/content | 404 ATTACHMENT_NOT_FOUND |
-| POST /api/v1/incidents/{id}/comments o /attachments, técnico del departamento sin la asignación vigente | 403 `FORBIDDEN`: puede leer la incidencia (no hay nada que ocultar), pero solo aporta el técnico asignado |
+| GET /api/v1/incidents/{id}, fuera de ámbito | 404 INCIDENT_NOT_FOUND |
+| GET y POST /api/v1/incidents/{id}/comments o /attachments, fuera de ámbito | 404 INCIDENT_NOT_FOUND |
+| GET /api/v1/attachments/{attachmentId}/content, fuera de ámbito | 404 ATTACHMENT_NOT_FOUND |
+| POST /api/v1/incidents/{id}/comments o /attachments, la ve pero no puede aportar (criterio 6) | 403 `FORBIDDEN`: no hay nada que ocultar, porque puede leerla |
+| GET /api/v1/search/map-incidents (`search`, Javi) | Hoy 403 (D-S2 de `search`). Con esta spec, solo los puntos de su ámbito |
 
-Se conservan autenticación, DTO y permisos de escritura específicos de cada operación.
+Las rutas y los DTO no cambian. Se conservan la autenticación y los permisos de escritura específicos de cada operación.
 
-### Consulta pública para el mapa
+### Fachada y consulta del mapa
 
-- El servidor obtiene la identidad y los roles de la sesión autenticada. La consulta recibe el área (`bbox`), los filtros del mapa y el límite. Solo la autorización del servidor determina el ámbito del actor.
-- La consulta acotada de P2 combina ámbito, `bbox` y filtros en la base de datos antes del orden y de `limit + 1`. P4 consume exclusivamente la fachada pública y el resultado acotado. `truncated` se calcula con las filas visibles de esa consulta.
-- Para el permiso por ámbito técnico, la consulta solo puede devolver filas cuya visibilidad esté acreditada. La falta de pertenencias o asignaciones, o la imposibilidad de resolver el ámbito, jamás concede una consulta global. Si la consulta de pertenencias o de asignaciones falla, la petición falla (5xx): nunca se interpreta como "sin ámbito" ni como "ámbito global". No hay roles combinados: cada usuario tiene un único rol (P1).
-- `IncidentService.findForMap(IncidentMapCriteria)` es el punto de extensión actual de #181. Queda por acordar si se mantiene esa firma o se expone una equivalente. La solución debe respetar ADR-0003.
+- **Dónde se resuelve el ámbito.** Dentro de `IncidentService.findForMap(IncidentMapCriteria)`, con la identidad y el rol de la sesión. Si el actor es `TECHNICIAN`, se aplica su ámbito. Operador y administrador no cambian. `search` llama a la misma firma, no pasa ningún ámbito y solo añade `TECHNICIAN` a su `requireAnyRole`.
+- **Quién comprueba el ámbito.** Una interfaz pública del paquete raíz de `incidents` que implementa `lifecycle` (propuesta de José en la #293). Responde "¿puede este técnico ver esta incidencia?", la misma pregunta para un lote acotado de ids (el mapa) y "¿puede aportar?". `lifecycle` la resuelve con la asignación vigente y con `UserDirectory.departmentIdsOf`. Como `lifecycle` ya depende de `incidents`, no hay dependencia nueva ni hace falta ADR.
+- **Cómo se llena `limit + 1`.** El ámbito no se puede aplicar en el SQL de `incidents`, porque la asignación es de `lifecycle`. Por eso `findForMap` lee los candidatos (área y filtros) por lotes, en el orden del mapa y con un cursor sobre (`priority_rank`, `created_at`, `id`). Filtra cada lote con la interfaz y para cuando reúne `limit + 1` filas visibles o cuando llega al tope de lotes. Igual que en la bandeja de `search/011`, el tope es de 5 lotes, y cada lote es de `limit + 1` filas (como mucho 1.001).
+- **`truncated` (criterio 5).** Es `true` si se reúnen `limit + 1` filas visibles. Si se llega al tope sin llenar la página y quedan candidatos sin leer, también es `true`: puede haber más, y el cliente acerca el mapa. Si no quedan candidatos, es `false`. Es una limitación consciente (deuda D-32).
+- **Fallos.** Si falla la consulta de pertenencias o de asignaciones, la petición falla (5xx). Nunca se interpreta como "sin ámbito" ni como "ámbito global".
 
 ## Eventos (ADR-0004)
 
-La comprobación de permisos no publica un evento. Si el contrato entre módulos necesita una proyección mantenida por eventos, documentar su vigencia ante una reasignación antes de elegir esa solución.
+La comprobación de permisos no publica ningún evento. La interfaz lee la asignación en cada llamada, sin proyección.
 
 ## Datos (ADR-0005)
 
-P1 es propietario de las pertenencias y P3 de las asignaciones. P2 conserva reportes y evidencias. Delimitar la fuente vigente sin acceder a tablas privadas ni introducir un ciclo P2 → P3 → P2.
+P1 es dueño de las pertenencias, y P3 de las asignaciones y del técnico designado (#317). P2 conserva los reportes y las evidencias. P2 no lee tablas de otros módulos: pregunta a la interfaz.
 
 ## Impacto en otros módulos
 
-[#235](https://github.com/josejavigb/urbanpulse-/issues/235) prevé exponer las pertenencias vigentes desde `identity`. [#225](https://github.com/josejavigb/urbanpulse-/issues/225) cubre el inicio del trabajo y los avisos por departamento. La asignación vigente la expone `lifecycle` implementando una interfaz que define `incidents` (acuerdo con José en la #293). Revisar con Javi y Juanjo los consumidores de listados y mapa. Mantener la privacidad por reporte de [DD-004](../../../design-docs/DD-004-incidencias-normalizadas.md) y [DD-005](../../../design-docs/DD-005-imagenes-en-servicio-externo.md).
-
-Juanjo revisó en `f0b86ea` los requisitos que RF08 exige a la consulta y los seis escenarios de prueba del mapa. La matriz de permisos y las fachadas de P1 y P3 ya están acordadas (ver "Supuestos"). [Revisión de RF08](https://github.com/josejavigb/urbanpulse-/pull/265#pullrequestreview-6112210930).
+- **`lifecycle` (José):** implementa la interfaz de acceso con la asignación vigente. Con #317, la regla de aportar usa el técnico que la empezó (`acceptBy` en `:start`) y el designado.
+- **`search` (Javi):** añade `TECHNICIAN` a `requireAnyRole` del mapa y cierra su D-S2. La prueba HTTP del mapa con dos técnicos es suya, con la pantalla de #304 (`frontend/018`). La bandeja (`search/011`) y el panel ya usan `incidentIdsAssignedTo` (ADR-0019), con la misma regla.
+- **`identity` (Nacho):** `departmentIdsOf` y `technicianIdsIn` ya están en develop (#280).
+- Se mantiene la privacidad por reporte de [DD-004](../../../design-docs/DD-004-incidencias-normalizadas.md) y [DD-005](../../../design-docs/DD-005-imagenes-en-servicio-externo.md).
 
 ## Integración que se puede preparar ya
 
-La consulta de pertenencias de #235 ya está en `develop` con la PR [#280](https://github.com/josejavigb/urbanpulse-/pull/280) (`UserDirectory.departmentIdsOf` y `technicianIdsIn`). Para la asignación vigente, `incidents` define la interfaz y `lifecycle` la implementa (José, con la #225): no hay llamada de P2 a P3 ni ciclo, así que no hace falta ADR. Hasta que esa implementación exista, las pruebas de P2 usan un doble de la interfaz con asignaciones sintéticas: reasignación, sin asignación, pertenencia múltiple, vacía y revocada.
-
-El mapa de #181 ya está en `develop`. P4 podrá probarlo contra la decisión real de #192 cuando estén integradas ambas fuentes. D-22 permanece abierta hasta validar los permisos con datos reales.
+Las pertenencias ya están en develop (#280). La interfaz de acceso la define `incidents` y la implementa `lifecycle` (José), así que no hay llamada de P2 a P3 ni ciclo. Hasta que exista esa implementación, las pruebas de P2 usan un doble de la interfaz con asignaciones sintéticas: reasignación, sin asignación, pertenencia múltiple, vacía y revocada, empezada y designada. Se registrará como deuda al implementar. D-22 sigue abierta hasta validar los permisos con datos reales.
 
 ## Supuestos
 
-- [CONFIRMADO] La revisión de #181 requiere aplicar el ámbito antes de `limit + 1`. Un filtro del navegador no protege la petición directa.
-- [CONFIRMADO] Matriz del técnico (decisión de Fernando, 2026-12-07):
-  - **Leer** (detalle, comentarios, evidencias y mapa): basta pertenecer al departamento de la incidencia, en todos los estados. El departamento es el de la asignación vigente o, si no la hay, el de la categoría (`CatalogService.departmentOf`).
-  - **Aportar** (comentarios y evidencias): solo el técnico de la asignación vigente. Otro técnico del departamento recibe 403 `FORBIDDEN`.
-  - **Sin asignación:** el departamento lee y nadie aporta.
-  - **Reasignación o baja de departamento:** cuenta en la siguiente petición, también con la sesión abierta.
-  - **Roles combinados:** no existen; cada usuario tiene un único rol, que va en el token y se renueva con la sesión (1 h).
-- [CONFIRMADO] Pertenencias (P1, Nacho en la #293, ya en develop con #280): `identity.UserDirectory.departmentIdsOf(userId)` da los departamentos activos de un técnico y `technicianIdsIn(departmentId)` los técnicos de un departamento. Se leen de la base de datos en cada llamada, no van en el token. Un departamento dado de baja deja de contar al momento y vuelve a contar si se reactiva. Si la consulta falla, lanza la excepción; nunca devuelve vacío. P2 → P1 ya está permitido: no hace falta ADR.
-- [CONFIRMADO] Asignación vigente (P3, José en la #293): para no crear el ciclo P2 → P3 → P2, `incidents` define en su paquete raíz una interfaz que responde, para una incidencia y para un lote acotado de ids (el mapa), el departamento y el técnico de la asignación vigente; `lifecycle` la implementa con la asignación real. `lifecycle` ya depende de `incidents`, así que no hay dependencia nueva ni ADR. Lee la asignación en cada llamada, así que una reasignación cuenta en la siguiente lectura. José la implementa en `lifecycle` junto con su spec de la #225.
+- [CONFIRMADO] Matriz del técnico, revisada tras la #293 (Javi y Nacho):
+  - **Leer** (detalle, comentarios, evidencias y mapa): la incidencia tiene la asignación vigente en alguno de sus departamentos. No cuenta la categoría. Así la bandeja (`incidentIdsAssignedTo`, ADR-0019), el mapa y el panel muestran lo mismo.
+  - **Sin asignación:** no la ve ningún técnico.
+  - **Aportar** (comentarios y evidencias): el técnico que empezó la asignación vigente con `:start`. Antes de empezarla, el técnico designado si lo hay (#317). Otro técnico que la ve recibe 403 `FORBIDDEN`.
+  - **Reasignación o baja de departamento:** cuentan en la siguiente petición, también con la sesión abierta.
+  - **Roles combinados:** no existen. Cada usuario tiene un único rol, que va en el token y se renueva con la sesión (1 h).
+- [CONFIRMADO] Pertenencias (P1, Nacho en la #293, ya en develop con #280):
+  - `identity.UserDirectory.departmentIdsOf(userId)` da los departamentos activos de un técnico, y `technicianIdsIn(departmentId)` los técnicos de un departamento.
+  - Se leen de la base de datos en cada llamada.
+  - Si la consulta falla, lanza la excepción; nunca devuelve vacío.
+- [CONFIRMADO] Asignación vigente (P3, José en la #293): la comprueba la interfaz del paquete raíz de `incidents` que implementa `lifecycle`. Lee la asignación en cada llamada.
+- [CONFIRMADO] Mapa (P4, Javi en la #293): el ámbito se resuelve dentro de `findForMap`, y `search` solo añade `TECHNICIAN`.
 
 ## Preguntas abiertas
 
-Ninguna. La matriz y los contratos de P1 y P3 quedan en "Supuestos". Hasta que `lifecycle` implemente la interfaz de la asignación vigente, las pruebas de P2 la simulan, y se registrará como deuda al implementar.
+1. **`truncated` al llegar al tope de lotes.** `search/008` define `truncated` como "queda al menos una fila adicional". Esta spec propone que también sea `true` al llegar al tope con candidatos sin leer. Hay que confirmar con Javi si `search/008` lo admite o si prefiere otra respuesta.
+2. **Dependencia de #317.** "Antes de empezarla, el técnico designado" depende de la columna `designated_technician_id` de #317, que sigue en borrador. Si #317 cambia (por ejemplo, con los equipos de su Q-2), habrá que revisar la regla de aportar.
+3. **Lectura por lotes y ADR-0019.** El ADR-0019 dice que `search` no filtra por lotes de ids. Aquí el filtro por lotes vive en `incidents`, con la interfaz que implementa `lifecycle`, y no en `search`. Hay que confirmar con Nacho, como coordinador del DD-001, que no contradice el ADR-0019 ni obliga a ampliarlo.
+4. **Coste del tope.** Con `MAX_LIMIT` de 1.000, una petición lee hasta 5.005 candidatos y hace hasta 5 llamadas a la interfaz. Se medirá con `scripts/volume-data` antes de aprobar el plan de código.
