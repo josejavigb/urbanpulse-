@@ -5,8 +5,8 @@ export const ALL_ROLES: Role[] = ['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN']
 export const STAFF: Role[] = ['OPERATOR', 'TECHNICIAN', 'ADMIN']
 
 /**
- * Las rutas con sesión de la v1, con sus roles y su dueño (spec frontend/001, "Rutas"). Cada dueño sustituye el hueco
- * "En construcción" de su ruta en routes.tsx; una ruta nueva se añade aquí y en la tabla de la spec.
+ * Las rutas con sesión de la v1, con sus roles y su dueño (spec frontend/001, "Rutas"). Una ruta nueva se añade aquí,
+ * en routes.tsx y en la tabla de la spec; `available: false` la deja en la navegación como "en preparación".
  */
 export const protectedRoutes = [
   { path: '/incidents', screen: 'Mis incidencias', roles: ['CITIZEN'], owner: 'P2' },

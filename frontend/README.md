@@ -48,7 +48,7 @@ La disponibilidad de un enlace es presentación; no sustituye las guardas de ses
 | `api/` | `client.ts`: `apiFetch` (JSON con el token), `fetchBlob` (ficheros con el token) y `ApiError` con el `code` del ProblemDetail |
 | `session/` | Sesión: `useSession()` da `user`, `login`, `register` y `logout`. El token va en `sessionStorage` |
 | `app/` | Rutas (`access.ts` y `routes.tsx`), guardas de rol, el contenido común `Page` y la navegación superior `TopNav` |
-| `ui/` | Componentes y `tokens.css` de la guía visual: `Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge` y `UnderConstruction` |
+| `ui/` | Componentes y `tokens.css` de la guía visual: `Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge` y `PriorityBadge` |
 | `lib/` | `messageFor(code)` y `messageForError(error)` (el texto de cualquier error de la API, sin repetir la comprobación de `ApiError`), `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
 | `features/<módulo>/` | Las pantallas de cada bloque. `features/lifecycle/`: el panel de acciones del personal y el botón de reabrir del detalle (spec `frontend/002`), y en `notifications/` la pantalla de avisos de `/notifications` (spec `frontend/003`) |
 | `test/` | Setup de los tests, servidor MSW (`server.ts`), `renderApp` y `renderWithSession` |
