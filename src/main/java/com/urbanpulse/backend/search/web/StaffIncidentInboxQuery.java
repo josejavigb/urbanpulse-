@@ -2,6 +2,7 @@ package com.urbanpulse.backend.search.web;
 
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.search.StaffInboxOrder;
 import com.urbanpulse.backend.search.StaffIncidentInboxFilters;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
@@ -22,6 +23,7 @@ record StaffIncidentInboxQuery(
         IncidentPriority priority,
         @Size(max = 200) String districtId,
         @Positive Long departmentId,
+        StaffInboxOrder order,
         @Schema(defaultValue = "20") @Min(1) @Max(100) Integer pageSize,
         String pageToken
 ) {

@@ -28,7 +28,7 @@ public class StaffIncidentInboxController {
     @GetMapping("/incidents")
     public CursorPage<StaffIncidentSummary> search(
             @Valid @ModelAttribute @ParameterObject StaffIncidentInboxQuery query) {
-        return service.search(query.filters(), query.pageSize(), query.pageToken());
+        return service.search(query.filters(), query.order(), query.pageSize(), query.pageToken());
     }
 
     @GetMapping("/districts")
