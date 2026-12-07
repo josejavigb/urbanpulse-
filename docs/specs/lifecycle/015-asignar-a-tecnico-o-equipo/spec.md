@@ -6,7 +6,7 @@ autor: Jose Javier
 fecha: 2026-12-07
 ---
 
-# 014 · Asignar a un técnico o a un equipo del departamento
+# 015 · Asignar a un técnico o a un equipo del departamento
 
 Issue: #301
 
@@ -113,7 +113,7 @@ record AssignmentResponse(Long id, Long incidentId, Long departmentId, Long tech
 - Publica, cambiado (API pública de `lifecycle`):
 
   ```java
-  /** ... designatedTechnicianId: el técnico que eligió el operador, o nulo si la asignación es a todo el departamento (spec 014). */
+  /** ... designatedTechnicianId: el técnico que eligió el operador, o nulo si la asignación es a todo el departamento (spec 015). */
   public record IncidentAssigned(Long incidentId, Long departmentId, Instant occurredAt, Long designatedTechnicianId) {}
   ```
 
