@@ -235,4 +235,40 @@ describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
     expect(Object.fromEntries(requests.at(-1)!)).toEqual(Object.fromEntries(requests[0]))
     expect(screen.getByLabelText('Id del recurso')).toHaveValue('120')
   })
+
+  it('ignora en la URL las fechas y los ids mal formados, sin romper la pantalla (criterio 5)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    await open('/audit-logs?resourceType=INCIDENT&resourceId=12a&from=2026-13-45&to=abc&actorId=-3', 'AUDITOR')
+
+    expect(Object.fromEntries(requests[0])).toEqual({ pageSize: '20', resourceType: 'INCIDENT' })
+    expect(screen.getByLabelText('Desde')).toHaveValue('')
+  })
+
+  it('"Aplicar filtros" sin cambios vuelve a pedir la lista (criterio 5)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    await open('/audit-logs?resourceType=INCIDENT', 'AUDITOR')
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(Object.fromEntries(requests[1])).toEqual(Object.fromEntries(requests[0]))
+  })
+
+  it('"Ver solo sus acciones" no borra lo escrito sin aplicar en el formulario (criterio 5)', async () => {
+    auditRespond(() => ({ items: [CREATED] }))
+    await open('/audit-logs', 'AUDITOR')
+
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ver solo las acciones de Ana Admin' }))
+
+    expect(await screen.findByText('Acciones de Ana Admin')).toBeInTheDocument()
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-11-01')
+  })
+
+  it('/admin/audit-logs conserva también el hash (criterio 4)', async () => {
+    auditRespond(() => ({ items: [VALIDATED] }))
+    const router = await open('/admin/audit-logs?resourceType=INCIDENT#lista')
+
+    expect(router.state.location.hash).toBe('#lista')
+  })
 })

@@ -34,14 +34,34 @@ function toFilters(form: Form, actorId?: number): AuditFilters {
   }
 }
 
-// Los filtros aplicados y la persona elegida, leídos de la URL (spec frontend/019, criterio 5)
+const POSITIVE_ID = /^[1-9]\d*$/
+
+// Un día AAAA-MM-DD que existe en el calendario
+function isDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const [year, month, day] = value.split('-').map(Number)
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
+/**
+ * Los filtros aplicados, leídos de la URL (spec frontend/019, criterio 5). La URL se puede editar a mano o venir de un
+ * enlace antiguo: lo que no tiene la forma que pide el formulario se ignora, en lugar de mandarlo a la API.
+ */
 function appliedOf(params: URLSearchParams): Form {
-  return Object.fromEntries(FORM_KEYS.map(key => [key, params.get(key) ?? ''])) as Form
+  const value = (key: string) => params.get(key) ?? ''
+  const resourceType = value('resourceType')
+  return {
+    resourceType,
+    resourceId: resourceType && POSITIVE_ID.test(value('resourceId')) ? value('resourceId') : '',
+    from: isDay(value('from')) ? value('from') : '',
+    to: isDay(value('to')) ? value('to') : '',
+  }
 }
 
 function actorIdOf(params: URLSearchParams): number | undefined {
   const value = params.get('actorId')
-  return value && /^[1-9]\d*$/.test(value) ? Number(value) : undefined
+  return value && POSITIVE_ID.test(value) ? Number(value) : undefined
 }
 
 function queryOf(form: Form, actorId?: number): URLSearchParams {
@@ -66,6 +86,8 @@ export function AuditLogPage() {
   const actorId = actorIdOf(params)
   const [form, setForm] = useState<Form>(applied)
   const [syncedKey, setSyncedKey] = useState(queryKey)
+  // La última consulta que ha pedido esta pantalla: al llegar a la URL no toca el formulario
+  const [ownKey, setOwnKey] = useState<string>()
   const [formError, setFormError] = useState<string>()
   // El nombre de la persona elegida en esta pantalla; si viene de la URL, se toma de sus entradas
   const [chosenActor, setChosenActor] = useState<Actor>()
@@ -81,7 +103,7 @@ export function AuditLogPage() {
   // Si la URL cambia desde fuera (atrás, otra navegación), el formulario se pone al día
   if (syncedKey !== queryKey) {
     setSyncedKey(queryKey)
-    setForm(applied)
+    if (queryKey !== ownKey) setForm(applied)
   }
 
   useEffect(() => {
@@ -101,9 +123,18 @@ export function AuditLogPage() {
     : chosenActor?.id === actorId ? chosenActor.name
       : items?.find(entry => entry.actorId === actorId)?.actorName ?? `Usuario ${actorId}`
 
-  // Sin añadir una entrada al historial por cada consulta (spec frontend/019, criterio 5)
+  /**
+   * Cambia la consulta sin añadir una entrada al historial (spec frontend/019, criterio 5). La misma consulta otra vez
+   * vuelve a pedir la lista. El formulario no se toca: lo que haya escrito sin aplicar se conserva.
+   */
   function show(nextForm: Form, nextActorId?: number) {
-    setParams(queryOf(nextForm, nextActorId), { replace: true })
+    const next = queryOf(nextForm, nextActorId)
+    if (next.toString() === queryKey) {
+      setRevision(value => value + 1)
+      return
+    }
+    setOwnKey(next.toString())
+    setParams(next, { replace: true })
   }
 
   async function loadMore() {
@@ -125,7 +156,7 @@ export function AuditLogPage() {
 
   function applyFilters(event: FormEvent) {
     event.preventDefault()
-    if (form.resourceType && form.resourceId && !/^[1-9]\d*$/.test(form.resourceId)) {
+    if (form.resourceType && form.resourceId && !POSITIVE_ID.test(form.resourceId)) {
       setFormError('El id del recurso es un número entero positivo.')
       return
     }

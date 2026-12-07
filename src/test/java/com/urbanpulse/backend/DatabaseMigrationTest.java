@@ -98,10 +98,15 @@ class DatabaseMigrationTest {
         String suffix = UUID.randomUUID().toString();
 
         // when / then
-        assertThat(jdbc.update(insert, "auditora-" + suffix + "@urbanpulse.dev", "AUDITOR")).isOne();
-        assertThatThrownBy(() -> jdbc.update(insert, "superusuario-" + suffix + "@urbanpulse.dev", "SUPERUSER"))
-                .isInstanceOf(DataIntegrityViolationException.class)
-                .hasMessageContaining("users_role_check");
+        try {
+            assertThat(jdbc.update(insert, "auditora-" + suffix + "@urbanpulse.dev", "AUDITOR")).isOne();
+            assertThatThrownBy(() -> jdbc.update(insert, "superusuario-" + suffix + "@urbanpulse.dev", "SUPERUSER"))
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("users_role_check");
+        } finally {
+            // Sin dejar un auditor en la base de datos que comparten los tests
+            jdbc.update("DELETE FROM users WHERE email = ?", "auditora-" + suffix + "@urbanpulse.dev");
+        }
     }
 
     @Test

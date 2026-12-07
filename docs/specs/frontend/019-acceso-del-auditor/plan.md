@@ -88,10 +88,18 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
 - Nota de la build: prueba manual con el backend real (perfil `dev`, `auditor@urbanpulse.dev`) y Playwright, 37 comprobaciones en verde: inicio en `/audit-logs`, etiqueta, sin enlaces a incidencias, aviso en `/admin/staff` con la URL pedida e "Ir a mi área", sin desplazamiento horizontal a 360 y 1366 px en claro y oscuro, filtros en la URL y tras recargar, un 401 (token cambiado a mano) que lleva a entrar y vuelve a la misma consulta, y el `ADMIN` desde Administración, con su enlace a la incidencia, "Volver" y la redirección de `/admin/audit-logs`. El foco del aviso se ve con el estilo de foco global de la guía visual. Las capturas van en la PR.
 - [x] Hecho
 
+## Revisión (`/code-review`)
+
+- Una URL con una fecha mal formada (`?from=abc`) rompía la pantalla (`RangeError` en el efecto). Ahora `appliedOf` ignora los días y los ids que no tienen la forma del formulario, también `resourceId`.
+- "Aplicar filtros" sin cambios vuelve a pedir la lista, como antes de llevar los filtros a la URL.
+- "Ver solo sus acciones" y "Quitar" ya no borran lo escrito sin aplicar: el formulario solo se pone al día cuando la URL cambia desde fuera.
+- La redirección de `/admin/audit-logs` conserva también el hash.
+- Con un test cada uno en `AuditLogPage.test.tsx`.
+
 ## Verificación final
 
 - [x] `npm run lint`, `npm run build` y `npm test` en verde (pega el resumen)
-  - `npm test`: `Test Files 57 passed (57)` · `Tests 640 passed (640)`; `npm run build` sin errores; `npm run lint` sin errores (5 avisos `set-state-in-effect` que ya existían en administración)
+  - `npm test`: `Test Files 57 passed (57)` · `Tests 644 passed (644)` (tras la revisión); `npm run build` sin errores; `npm run lint` sin errores (5 avisos `set-state-in-effect` que ya existían en administración)
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1, 2 y 12 → `navigation.test.tsx`
   - Criterio 3 → `AuditLogPage.test.tsx`
