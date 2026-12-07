@@ -1,0 +1,50 @@
+{
+  "before": "ba86fae",
+  "after": "561d777",
+  "views": [
+    {
+      "width": 360,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "width": 360,
+      "theme": "dark",
+      "overflow": false
+    },
+    {
+      "width": 1366,
+      "theme": "light",
+      "overflow": false
+    },
+    {
+      "width": 1366,
+      "theme": "dark",
+      "overflow": false
+    }
+  ],
+  "requests": [
+    "/api/v1/incidents/1/comments",
+    "/api/v1/incidents/1/attachments",
+    "/api/v1/incidents/1/attachments"
+  ],
+  "beforeMigration": "202612051810",
+  "migrationHistory": [
+    "202612051810|27",
+    "202612051800|28"
+  ],
+  "result": "passed",
+  "incidentId": 1,
+  "afterState": "IN_PROGRESS",
+  "apiIntercepted": false,
+  "tilesValidated": false,
+  "confirmed": {
+    "commentPosts": 1,
+    "uploadPosts": 2,
+    "totalAttachments": 2,
+    "additionalComments": 1,
+    "authenticatedBytesEqual": true,
+    "uuidStable": true
+  },
+  "cleanedUp": true
+}

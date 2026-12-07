@@ -44,6 +44,7 @@ export function useInterventionDraft(incidentId: number, userId: number, allowed
     sending.current = true; setBusy(true); setMessage(undefined)
     let changed = false
     let denied = false
+    let uploading = false
     try {
       if (text.trim() && !commentSaved) {
         await detailApi.comment(incidentId, text.trim())
@@ -54,6 +55,7 @@ export function useInterventionDraft(incidentId: number, userId: number, allowed
       if (!ownContext()) return
       if (file) {
         if (!live.current.allowed) return
+        uploading = true
         await detailApi.upload(incidentId, file)
         if (!ownContext()) return
         changed = true; setFile(undefined)
@@ -63,7 +65,10 @@ export function useInterventionDraft(incidentId: number, userId: number, allowed
     } catch (failure) {
       if (!ownContext()) return
       setError(failure)
-      setUncertain(!(failure instanceof ApiError) || failure.status === 0 || failure.status >= 500)
+      // incidents/013 garantiza que este rechazo de la subida no crea el adjunto.
+      const storageRejected = uploading && failure instanceof ApiError
+        && failure.status === 503 && failure.code === 'ATTACHMENT_STORAGE_UNAVAILABLE'
+      setUncertain(!storageRejected && (!(failure instanceof ApiError) || failure.status === 0 || failure.status >= 500))
       denied = failure instanceof ApiError && [401, 403, 404].includes(failure.status)
     } finally {
       sending.current = false

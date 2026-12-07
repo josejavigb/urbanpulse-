@@ -30,6 +30,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 public class IncidentService {
@@ -79,7 +80,7 @@ public class IncidentService {
         Incident savedIncident = incidentRepository.save(incident);
         eventPublisher.publishEvent(new IncidentCreated(
                 savedIncident.getId(), savedIncident.getLatitude(), savedIncident.getLongitude(),
-                savedIncident.getCreatedAt()));
+                savedIncident.getCreatedAt(), savedIncident.getUuid()));
 
         return toResponse(savedIncident);
     }
@@ -90,6 +91,30 @@ public class IncidentService {
         return incidentRepository.findById(id)
                 .map(this::toResponse)
                 .orElseThrow(() -> new IncidentNotFoundException(id));
+    }
+
+    /**
+     * UUID estable de una incidencia (spec incidents/015). No lee el usuario actual ni exige rol, así que sirve desde
+     * un listener, igual que UserDirectory.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     */
+    @Transactional(readOnly = true)
+    public UUID uuidOf(Long incidentId) {
+        return incidentRepository.findById(incidentId)
+                .orElseThrow(() -> new IncidentNotFoundException(incidentId))
+                .getUuid();
+    }
+
+    /**
+     * Id numérico de la incidencia con ese UUID, el camino inverso de uuidOf (spec incidents/015). No lee el usuario
+     * actual ni exige rol, así que sirve desde un listener.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     */
+    @Transactional(readOnly = true)
+    public Long idOf(UUID incidentUuid) {
+        return incidentRepository.findByUuid(incidentUuid)
+                .orElseThrow(() -> new IncidentNotFoundException(incidentUuid))
+                .getId();
     }
 
     /**
@@ -370,6 +395,7 @@ public class IncidentService {
 
         return new IncidentSummary(
                 incident.getId(),
+                incident.getUuid(),
                 incident.getTitle(),
                 incident.getStatus(),
                 incident.getCategoryId(),
@@ -393,6 +419,7 @@ public class IncidentService {
 
         return new IncidentResponse(
                 incident.getId(),
+                incident.getUuid(),
                 incident.getReporterId(),
                 incident.getTitle(),
                 incident.getDescription(),

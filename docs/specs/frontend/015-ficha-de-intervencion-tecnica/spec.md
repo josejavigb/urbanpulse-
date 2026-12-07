@@ -45,10 +45,12 @@ Solo rutas existentes, cliente común y tipos generados desde OpenAPI. El navega
 | GET | `/api/v1/incidents/{id}` | Validar detalle antes de consultar/editar | `IncidentResponse`; 401/403/404 |
 | GET | `/api/v1/incidents/{id}/assignments?pageSize=1` | Leer última asignación; comprobar `endedAt` y `technicianId` | `CursorPageAssignmentResponse`; 401/403/404/422 |
 | POST | `/api/v1/incidents/{id}/comments` | `{body}`; sin petición si solo hay archivo | 201 `CommentResponse`; 401/403/404/409/422 |
-| POST | `/api/v1/incidents/{id}/attachments` | Multipart `file`; sin petición si solo hay texto | 201 `AttachmentResponse`; 401/403/404/409/413/415/422 |
+| POST | `/api/v1/incidents/{id}/attachments` | Multipart `file`; sin petición si solo hay texto | 201 `AttachmentResponse`; 401/403/404/409/413/415/422/503 |
 | POST | `/api/v1/incidents/{id}:resolve` | `{reason}` por el cliente de lifecycle ya existente | `IncidentResponse`; 401/403/404/409/422 |
 
 Las consultas de comentarios, adjuntos y estados conservan sus cursores y controles existentes, sin descargar todo el historial ni reconstruir un orden global ficticio. Errores por `ProblemDetail.code`, nunca por texto del servidor; sesión caducada por el flujo común. No se modifica ni regenera el snapshot backend por esta spec.
+
+**Integración de #291 (2026-12-06):** `incidents/013` ya garantiza que un 503 `ATTACHMENT_STORAGE_UNAVAILABLE` del POST de adjuntos no crea metadatos ni altera la incidencia. Se muestra el error específico y se conserva la evidencia para reintento manual sin repetir el comentario confirmado; este rechazo conocido no se presenta como respuesta perdida. Solo se reconoce la combinación de operación, estado y código de ese contrato. Transporte, otros 5xx o ese código recibido en comentarios siguen siendo resultados sin confirmar: no se deduce éxito y no se reenvían automáticamente. La deuda D-F4 permanece abierta para esos resultados ambiguos.
 
 ## Eventos (ADR-0004)
 
@@ -73,4 +75,4 @@ Solo archivos del detalle y sus tests. Reutilizar `detailApi`, adjuntos/descarga
 
 ## Preguntas abiertas
 
-Ninguna sobre las tres decisiones aprobadas. La integración con #192/#204 y la evolución de adjuntos #198 siguen siendo dependencias de sus responsables; esta aprobación no cambia sus contratos ni autoriza modificar esos bloques. La dependencia inicial de #275 quedó satisfecha antes de implementar. Implementación verificada sobre `develop 602ef34`: 1635 tests backend y 586 frontend tras la corrección de revisión del 5 de diciembre, lint/build correctos y comprobación real documentada en el [plan](plan.md) y la [evidencia](verificacion-real.md). Pendiente de revisión humana y CI de la PR; no cierra todo #231.
+Ninguna sobre las tres decisiones aprobadas. La integración con #192/#204 y la evolución de adjuntos #198 siguen siendo dependencias de sus responsables; esta aprobación no cambia sus contratos ni autoriza modificar esos bloques. La dependencia inicial de #275 quedó satisfecha antes de implementar. La integración del 503 de #291 está verificada sobre `develop 984cf93`: 1689 tests backend y 591 frontend, lint/build correctos, actualización real de BD y recuperación del almacén sin duplicados. [Plan](plan.md), [verificación inicial](verificacion-real.md) y [prueba real de actualización/almacén](verificacion-almacen-real.md). Pendiente de revisión humana y CI de #309; no cierra todo #231.

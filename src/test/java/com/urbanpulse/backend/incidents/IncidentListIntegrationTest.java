@@ -22,6 +22,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -82,6 +83,8 @@ class IncidentListIntegrationTest {
         assertThat(idsOf(firstPage)).containsExactlyElementsOf(newestFirst.subList(0, 20));
         assertThat(pageToken).isNotNull();
         assertThat(idsOf(secondPage)).containsExactlyElementsOf(newestFirst.subList(20, 25));
+        assertThat(uuidsOf(firstPage)).hasSize(20).doesNotHaveDuplicates();
+        assertThat(uuidsOf(secondPage)).hasSize(5);
         assertThat(JsonPath.<Object>read(secondPage, "$.nextPageToken")).isNull();
     }
 
@@ -496,5 +499,10 @@ class IncidentListIntegrationTest {
     private static List<Long> idsOf(String pageJson) {
         List<Number> ids = JsonPath.read(pageJson, "$.items[*].id");
         return ids.stream().map(Number::longValue).toList();
+    }
+
+    private static List<UUID> uuidsOf(String pageJson) {
+        List<String> uuids = JsonPath.read(pageJson, "$.items[*].uuid");
+        return uuids.stream().map(UUID::fromString).toList();
     }
 }
