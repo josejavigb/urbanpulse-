@@ -15,6 +15,36 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals())
 const png = () => new File(['png'], 'visita.png', { type: 'image/png' })
 describe('Borrador de intervención', () => {
+  it.each([
+    { status: 503, code: 'ATTACHMENT_STORAGE_UNAVAILABLE', uncertain: false },
+    { status: 503, code: 'INTERNAL_ERROR', uncertain: true },
+    { status: 500, code: 'ATTACHMENT_STORAGE_UNAVAILABLE', uncertain: true },
+  ])('regression: distingue el rechazo confirmado del almacén de un resultado desconocido ($status/$code)', async ({ status, code, uncertain }) => {
+    const comment = vi.fn(() => HttpResponse.json({ id: 8 }, { status: 201 }))
+    const upload = vi.fn(() => problem(status, code))
+    server.use(http.post('*/api/v1/incidents/42/comments', comment), http.post('*/api/v1/incidents/42/attachments', upload))
+    const { result } = renderHook(() => useInterventionDraft(42, 3, true, vi.fn()))
+    act(() => { result.current.changeText('Visita confirmada'); result.current.changeFile(png()) })
+    await act(async () => { await result.current.save() })
+    expect(result.current.commentSaved).toBe(true)
+    expect(result.current.text).toBe('')
+    expect(result.current.file?.name).toBe('visita.png')
+    expect(result.current.uncertain).toBe(uncertain)
+    expect(comment).toHaveBeenCalledTimes(1)
+    expect(upload).toHaveBeenCalledTimes(1)
+  })
+  it('regression: el código del almacén en un comentario no confirma el resultado de ese POST', async () => {
+    const upload = vi.fn(() => HttpResponse.json({ id: 9 }, { status: 201 }))
+    server.use(http.post('*/api/v1/incidents/42/comments', () => problem(503, 'ATTACHMENT_STORAGE_UNAVAILABLE')),
+      http.post('*/api/v1/incidents/42/attachments', upload))
+    const { result } = renderHook(() => useInterventionDraft(42, 3, true, vi.fn()))
+    act(() => { result.current.changeText('Nota pendiente'); result.current.changeFile(png()) })
+    await act(async () => { await result.current.save() })
+    expect(result.current.uncertain).toBe(true)
+    expect(result.current.text).toBe('Nota pendiente')
+    expect(result.current.file?.name).toBe('visita.png')
+    expect(upload).not.toHaveBeenCalled()
+  })
   it.each(['text', 'file', 'both'])('guarda %s sin transición y limpia solo lo confirmado', async kind => {
     const calls: string[] = []
     server.use(http.post('*/api/v1/incidents/42/comments', async ({ request }) => {
