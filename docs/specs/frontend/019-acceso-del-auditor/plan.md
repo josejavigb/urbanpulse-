@@ -62,7 +62,8 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
   - `AuditLogPage.test.tsx`: un auditor con filtros recibe un 401, va a "Entrar" con el aviso de sesión caducada y, al volver a entrar, regresa a `/audit-logs` con los mismos filtros y la API recibe la misma consulta;
   - `app/navigation.test.tsx`: lo mismo para un `OPERATOR` en la bandeja con filtros.
 - Verificar: `cd frontend && npx vitest run src/features/identity/admin/AuditLogPage.test.tsx src/app/navigation.test.tsx`
-- [ ] Hecho
+- Nota de la build: no hizo falta cambiar `guards.tsx`. `RequireSession` ya guardaba la ruta con su query y `AnonymousOnly` vuelve a ella; con los filtros del registro en la URL (paso 3), la consulta se recupera entera.
+- [x] Hecho
 
 ### 5. El auditor en "Cuentas de personal" (criterio 11) (20 min)
 

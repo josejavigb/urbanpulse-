@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
-import { server, startApiServer, users } from '../../../test/server'
+import { PASSWORD, server, startApiServer, users } from '../../../test/server'
 import type { AuditEntry } from './adminApi'
 
 startApiServer()
@@ -203,5 +203,36 @@ describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
     expect(again[0].get('actorId')).toBe('7')
     expect(await screen.findByText('Acciones de Ana Admin')).toBeInTheDocument()
     expect(requests.length).toBeGreaterThan(0)
+  })
+
+  it('con la sesión caducada a mitad de consulta, al volver a entrar regresa a la misma consulta (criterio 6)', async () => {
+    let expired = false
+    const requests = auditRespond(params => params.get('pageToken')
+      ? { items: [CLOSED], nextPageToken: null }
+      : { items: [VALIDATED], nextPageToken: 'cursor-1' })
+    server.use(http.get('*/api/v1/audit-logs', () => expired
+      ? HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })
+      : undefined))
+    const router = await open('/audit-logs?resourceType=INCIDENT&resourceId=120', 'AUDITOR')
+    const user = userEvent.setup()
+
+    // when: la siguiente página responde 401
+    expired = true
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Tu sesión ha caducado. Vuelve a entrar.')
+    expect(router.state.location.pathname).toBe('/login')
+
+    // and: vuelve a entrar
+    expired = false
+    await user.type(screen.getByLabelText('Correo electrónico'), users.AUDITOR.email)
+    await user.type(screen.getByLabelText('Contraseña'), PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    // then: la misma ruta, con los mismos filtros y la misma consulta a la API
+    await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    expect(router.state.location.search).toBe('?resourceType=INCIDENT&resourceId=120')
+    expect(Object.fromEntries(requests.at(-1)!)).toEqual(Object.fromEntries(requests[0]))
+    expect(screen.getByLabelText('Id del recurso')).toHaveValue('120')
   })
 })

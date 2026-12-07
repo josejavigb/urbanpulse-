@@ -4,7 +4,8 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import type { Role } from '../lib/labels'
 import { renderApp as renderAt } from '../test/renderApp'
-import { server, startApiServer } from '../test/server'
+import { apiFetch } from '../api/client'
+import { PASSWORD, server, startApiServer, users } from '../test/server'
 import { protectedRoutes } from './access'
 
 startApiServer()
@@ -211,6 +212,30 @@ describe('navegación según el rol', () => {
     await act(() => router.navigate(-1))
 
     expect(await heading('Bandeja')).toBeInTheDocument()
+  })
+})
+
+describe('sesión caducada (spec frontend/019, criterio 6)', () => {
+  it('el operador vuelve a la bandeja con sus filtros después de entrar otra vez', async () => {
+    const router = renderAt('/inbox?statuses=VALIDATED&priority=HIGH', 'OPERATOR')
+    await heading('Bandeja')
+    server.use(http.get('*/api/v1/categories', () => HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })))
+
+    // when: una petición responde 401
+    await act(async () => { await apiFetch('/api/v1/categories').catch(() => undefined) })
+    expect(await screen.findByRole('status')).toHaveTextContent('Tu sesión ha caducado. Vuelve a entrar.')
+    server.resetHandlers()
+
+    // and: vuelve a entrar
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Correo electrónico'), users.OPERATOR.email)
+    await user.type(screen.getByLabelText('Contraseña'), PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    // then
+    expect(await heading('Bandeja')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/inbox')
+    expect(router.state.location.search).toBe('?statuses=VALIDATED&priority=HIGH')
   })
 })
 
