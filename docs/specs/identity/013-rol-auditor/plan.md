@@ -47,7 +47,8 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
   - Criterio 7: con su token, 403 en `:validate` y `:assign` (`lifecycle`), `:set-priority` (`lifecycle`), la bandeja del personal y el mapa (`search`) y el activo urbano del operador (`urbancontext`).
 - Verificar: `./mvnw -Dtest=AuditorRoleIntegrationTest test`
 - Si alguna de las acciones del criterio 7 **no** da 403, se para: es un cambio en otro módulo y se habla con su dueño antes de seguir.
-- [ ] Hecho
+- Nota de la build: los 10 casos pasan sin tocar código de producción; con el mismo token, el auditor sí lee la auditoría (200), así que los 403 no vienen de un token no válido. En administración se comprueba además que no cambia el número de usuarios, categorías ni departamentos.
+- [x] Hecho
 
 ### 4. Cuentas de auditor (criterios 8, 9 y 10) (30–45 min)
 
