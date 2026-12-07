@@ -270,7 +270,13 @@ class VolumeDataIntegrationTest {
         String operator = token("operador@urbanpulse.dev");
         String technician = token("tecnico@urbanpulse.dev");
         List<Long> reported = sample("select id from incidents where status = 'REPORTED' order by id", 3);
-        List<Long> assigned = sample("select id from incidents where status = 'ASSIGNED' order by id", 3);
+        // :start solo deja empezar las incidencias de los departamentos del técnico (spec lifecycle/010)
+        List<Long> assigned = sample("""
+                select i.id from incidents i
+                join assignments a on a.incident_id = i.id and a.ended_at is null
+                join user_departments ud on ud.department_id = a.department_id
+                join users u on u.id = ud.user_id and u.email = 'tecnico@urbanpulse.dev'
+                where i.status = 'ASSIGNED' order by i.id""", 3);
         List<Long> resolved = sample("select id from incidents where status = 'RESOLVED' order by id", 3);
 
         // when / then

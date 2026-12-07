@@ -21,6 +21,7 @@ import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 
 /**
  * Entidad central del dominio (seccion 4 del documento del proyecto).
@@ -36,6 +37,10 @@ public class Incident {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
+    // Identificador estable que no cambia nunca tras el alta (spec incidents/015)
+    @Column(nullable = false, updatable = false, unique = true)
+    private UUID uuid;
 
     @Column(nullable = false)
     private Long reporterId;
@@ -72,6 +77,12 @@ public class Incident {
     @Column(length = 20)
     private IncidentPriority priority;
 
+    // Columna generada por PostgreSQL a partir de priority (spec incidents/014): solo la usan las consultas (orden de la
+    // bandeja y del mapa). Sin getter: tras changePriority, el valor en memoria no se refresca hasta volver a leerla.
+    @Getter(AccessLevel.NONE)
+    @Column(name = "priority_rank", insertable = false, updatable = false)
+    private Short priorityRank;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -89,6 +100,7 @@ public class Incident {
                     "Precision no valida para " + command.locationSource() + ": " + command.accuracyMeters());
         }
         Incident incident = new Incident();
+        incident.uuid = UUID.randomUUID();
         incident.reporterId = reporterId;
         incident.title = command.title();
         incident.description = command.description();

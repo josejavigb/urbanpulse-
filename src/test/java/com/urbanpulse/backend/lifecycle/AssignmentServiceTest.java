@@ -41,6 +41,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -220,6 +221,110 @@ class AssignmentServiceTest {
         order.verify(assignmentRepository).findByIncidentIdAndEndedAtIsNull(42L);
         order.verify(assignmentRepository).flush();
         order.verify(assignmentRepository).saveAndFlush(any(Assignment.class));
+    }
+
+    @Test
+    void assign_fromValidated_publishesIncidentAssignedWithTheStartOfTheAssignment() {
+        // given (spec 010, criterio 9)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then: occurredAt es el startedAt de la asignación nueva, el mismo instante que el del StatusChange
+        Assignment created = createdAssignment();
+        StatusChange change = savedChange();
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.incidentId()).isEqualTo(42L);
+            assertThat(event.departmentId()).isEqualTo(DEPARTMENT_ID);
+            assertThat(event.occurredAt()).isEqualTo(created.getStartedAt()).isEqualTo(change.getCreatedAt());
+        });
+        assertThat(published(IncidentStatusChanged.class)).hasSize(1);
+        assertThat(published(AuditableAction.class)).hasSize(1);
+        InOrder order = inOrder(assignmentRepository, statusChangeRepository, eventPublisher);
+        order.verify(assignmentRepository).saveAndFlush(any(Assignment.class));
+        order.verify(statusChangeRepository).save(any(StatusChange.class));
+        order.verify(eventPublisher).publishEvent(any(IncidentAssigned.class));
+    }
+
+    @Test
+    void assign_fromReopened_publishesIncidentAssigned() {
+        // given (spec 010, criterio 9)
+        givenIncidentIn(IncidentStatus.REOPENED);
+        Assignment previous = Assignment.start(42L, 2L, OPERATOR_ID, Instant.parse("2026-10-29T10:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.departmentId()).isEqualTo(DEPARTMENT_ID);
+            assertThat(event.occurredAt()).isEqualTo(createdAssignment().getStartedAt());
+        });
+    }
+
+    @Test
+    void reassign_publishesIncidentAssignedWithTheNewDepartmentAndNoStatusChangedEvent() {
+        // given (spec 010, criterio 10): asignada al 2, se reasigna al 3
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        Assignment previous = Assignment.start(42L, 2L, OPERATOR_ID, Instant.parse("2026-10-29T10:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.incidentId()).isEqualTo(42L);
+            assertThat(event.departmentId()).isEqualTo(DEPARTMENT_ID);
+            assertThat(event.occurredAt()).isEqualTo(createdAssignment().getStartedAt())
+                    .isEqualTo(savedChange().getCreatedAt());
+        });
+        assertThat(published(IncidentStatusChanged.class)).isEmpty();
+    }
+
+    @Test
+    void reassign_publishesALaterOccurredAtThanThePreviousAssignment() {
+        // given (ADR-0019: search descarta un evento con occurredAt anterior al guardado)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        Assignment previous = Assignment.start(42L, 2L, OPERATOR_ID, Instant.now().minusSeconds(1));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement()
+                .satisfies(event -> assertThat(event.occurredAt()).isAfter(previous.getStartedAt()));
+    }
+
+    /** Cada forma en que :assign falla (spec 010, criterio 11). */
+    enum AssignFailure { FORBIDDEN, INVALID_DEPARTMENT, NOT_FOUND, INVALID_STATUS, CONFLICT }
+
+    @ParameterizedTest
+    @EnumSource(AssignFailure.class)
+    void assign_whenItFails_publishesNoIncidentAssigned(AssignFailure failure) {
+        // given (spec 010, criterio 11)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        switch (failure) {
+            case FORBIDDEN -> doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR);
+            case INVALID_DEPARTMENT -> when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(false);
+            case NOT_FOUND -> when(incidentService.findByIdForUpdate(42L))
+                    .thenThrow(new IncidentNotFoundException(42L));
+            case INVALID_STATUS -> when(incidentService.changeStatus(42L, IncidentStatus.ASSIGNED))
+                    .thenThrow(new InvalidStatusTransitionException(IncidentStatus.CLOSED, IncidentStatus.ASSIGNED));
+            case CONFLICT -> when(assignmentRepository.saveAndFlush(any(Assignment.class))).thenThrow(
+                    new DataIntegrityViolationException("duplicate", new ConstraintViolationException(
+                            "duplicate key", new SQLException(), AssignmentService.ACTIVE_INDEX)));
+        }
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, REASON));
+
+        // then
+        assertThat(thrown).isNotNull();
+        verify(eventPublisher, never()).publishEvent(any(IncidentAssigned.class));
     }
 
     @Test
@@ -462,7 +567,7 @@ class AssignmentServiceTest {
 
     private static IncidentResponse incident(IncidentStatus status) {
         Instant now = Instant.parse("2026-10-30T09:30:00Z");
-        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
+        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, status, null, now, now);
     }
 }

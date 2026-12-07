@@ -26,6 +26,27 @@ function mount(onChanged = vi.fn()) {
   return { ...render(<IncidentIntervention incident={detail} userId={3} ready revision={0} onChanged={onChanged} />), onChanged }
 }
 describe('Ficha de intervención', () => {
+  it('regression: 503 del almacén conserva la evidencia y permite reintentarla manualmente sin repetir el comentario', async () => {
+    let unavailable = true
+    const comment = vi.fn(() => HttpResponse.json({ id: 8 }, { status: 201 }))
+    const upload = vi.fn(() => unavailable ? problem(503, 'ATTACHMENT_STORAGE_UNAVAILABLE') : HttpResponse.json({ id: 9 }, { status: 201 }))
+    server.use(http.post('*/api/v1/incidents/42/comments', comment), http.post('*/api/v1/incidents/42/attachments', upload))
+    mount()
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Visita confirmada')
+    await userEvent.upload(screen.getByLabelText('Evidencia de intervención'), new NodeFile(['png'], 'visita.png', { type: 'image/png' }) as unknown as File)
+    await userEvent.click(screen.getByRole('button', { name: 'Guardar intervención' }))
+    await screen.findByText('El almacén de archivos no está disponible.')
+    expect(screen.getByText('Comentario guardado. La evidencia sigue pendiente.')).toBeInTheDocument()
+    expect(screen.queryByText('Resultado sin confirmar. Comprueba el historial antes de repetir el envío.')).not.toBeInTheDocument()
+    expect((screen.getByLabelText('Evidencia de intervención') as HTMLInputElement).files?.[0].name).toBe('visita.png')
+    expect(upload).toHaveBeenCalledTimes(1)
+    unavailable = false
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar evidencia' }))
+    await screen.findByText('Intervención guardada. El trabajo sigue en curso.')
+    expect(comment).toHaveBeenCalledTimes(1)
+    expect(upload).toHaveBeenCalledTimes(2)
+  })
   it('solo la asignación propia habilita el editor y conserva campos durante un refresco', async () => {
     const view = mount()
     await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
