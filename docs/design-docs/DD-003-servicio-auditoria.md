@@ -25,7 +25,7 @@ Así la auditoría queda separada del resto, no se pierde ni se altera, y el pan
   - Cada módulo, cuando hace un cambio, publica un evento `AuditableAction` con quién lo hizo, qué hizo, sobre qué y cuándo.
   - `identity` recibe ese evento y lo guarda en la tabla `audit_logs`.
   - En esa tabla solo se pueden añadir filas: la base de datos rechaza cualquier modificación o borrado. Cada evento tiene un identificador único, así que si llega dos veces se guarda una sola.
-  - La incidencia se identifica por su id numérico; no hay UUID.
+  - En `audit_logs` la incidencia se identifica por su id numérico (`resourceId`), porque `AuditableAction` todavía no lleva el UUID (#287). La incidencia ya tiene UUID ([ADR-0018](../architecture/adrs/0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md), #292): la columna `incidents.uuid`, `IncidentService.uuidOf` e `idOf` para pasar de uno a otro, y el evento `IncidentCreated` lleva `incidentUuid`.
 - **Qué se audita hoy:**
   - Del ciclo de vida: validar, rechazar, pedir información, asignar, empezar, resolver, cerrar, reabrir y cambiar la prioridad. El cierre automático por plazo se guarda sin actor, como "Sistema" (spec `lifecycle/006`).
   - De administración: crear, editar y dar de baja categorías y departamentos.
@@ -121,7 +121,7 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
   3. El administrador lo consulta y `identity` añade los nombres de las personas al responder.
 - **De qué depende este documento:**
   - **DD-001 (Nacho):** el envío por HTTP desde el registro de eventos, con reenvío periódico; el formato común de los eventos; la ruta interna con su clave de servicio, y los tokens firmados con RS256.
-  - **El UUID y el evento del alta (Fernando):** la columna con el UUID de la incidencia y que `incidents` publique un evento al crearla.
+  - **La auditoría del alta (Fernando):** que `incidents` publique `AuditableAction` al crear la incidencia. La parte del UUID ya está hecha (#292).
   - **El rol de auditor, el nombre de cada usuario y los estados en el evento (Nacho):** el rol nuevo en `identity` y en el token; que `UserDirectory` dé el nombre de un usuario igual que ya da su correo, y que `AuditableAction`, en `shared`, lleve el estado de origen y el de destino como campos propios, porque hoy van como texto dentro del detalle.
   - **DD-004 (Fernando):** los eventos de unir y separar reportes, con los dos UUID.
   - **Decisiones sobre duplicados (Javi):** que `search` publique la confirmación y el rechazo de cada candidato a duplicado.
