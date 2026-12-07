@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -22,5 +23,12 @@ class NotificationMessagesTest {
                 .startsWith("Tu incidencia «Farola apagada» está ")
                 .endsWith(".")
                 .doesNotContain(status.name());
+    }
+
+    @Test
+    void assignedToDepartment_includesTheTitle() {
+        // when / then (spec lifecycle/010)
+        assertThat(NotificationMessages.assignedToDepartment("Farola apagada"))
+                .isEqualTo("Nueva incidencia asignada a tu departamento: «Farola apagada»");
     }
 }
