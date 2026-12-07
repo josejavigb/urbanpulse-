@@ -79,8 +79,9 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
+  - `Tests run: 1836, Failures: 0, Errors: 0, Skipped: 0` · `BUILD SUCCESS` (con todo el backend de esta spec; los pasos siguientes solo tocan el frontend y la documentación)
+- [x] Cada criterio de aceptación tiene su test:
   - Criterio 1 → `AuditorRoleIntegrationTest`
   - Criterio 2 → `DatabaseMigrationTest`
   - Criterios 3 y 4 → `AuditLogQueryIntegrationTest`, `AuditLogControllerTest`
@@ -88,8 +89,8 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
   - Criterios 6 y 7 → `AuditorRoleIntegrationTest`
   - Criterios 8, 9 y 10 → `StaffAccountsIntegrationTest`
   - Criterio 11 → `DevSeedIntegrationTest`
-- [ ] `docs/api/openapi.json` regenerado
-- [ ] `workspace.dsl` y ADR: el auditor ya está en el C4 (`auditor`, tag `Futuro`). Se le quita el tag a la persona y a su relación con la aplicación web, porque ya existe; el panel y el servicio siguen como `Futuro`. Validado con la CLI de Structurizr.
+- [x] `docs/api/openapi.json` regenerado
+- [x] `workspace.dsl` y ADR: el auditor ya está en el C4 (`auditor`, tag `Futuro`). Se le quita el tag a la persona y a su relación con la aplicación web, porque ya existe; el panel y el servicio siguen como `Futuro`. Validado con la CLI de Structurizr.
 
 ## ¿Qué haría fallar esto?
 
