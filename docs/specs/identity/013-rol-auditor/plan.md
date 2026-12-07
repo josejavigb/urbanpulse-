@@ -35,7 +35,8 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
   - `AuditLogQueryServiceTest` y `AuditLogControllerTest`: los roles exigidos.
   - Criterio 5: revisión del contrato, `/api/v1/audit-logs` solo tiene `GET`.
 - Verificar: `./mvnw -Dtest='AuditLog*Test,OpenApiContractTest' test` (regenerar con `-DupdateSnapshot=true` solo para `OpenApiContractTest`).
-- [ ] Hecho
+- Nota de la build: `/api/v1/audit-logs` no documenta sus respuestas de error en el contrato, así que `openapi.json` no cambia en este paso. El criterio 5 se cumple: la ruta solo tiene `GET`.
+- [x] Hecho
 
 ### 3. Sin herencia de permisos (criterios 1, 6 y 7) (45–60 min)
 

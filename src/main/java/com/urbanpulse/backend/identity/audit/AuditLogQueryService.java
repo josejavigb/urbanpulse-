@@ -21,8 +21,8 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Consulta del registro de auditoría, solo para ADMIN (spec identity/008): de la entrada más reciente a la más
- * antigua, paginada por cursor como el listado de incidencias, y con filtros opcionales.
+ * Consulta del registro de auditoría, para ADMIN y AUDITOR (specs identity/008 e identity/013): de la entrada más
+ * reciente a la más antigua, paginada por cursor como el listado de incidencias, y con filtros opcionales.
  */
 @Service
 public class AuditLogQueryService {
@@ -47,7 +47,7 @@ public class AuditLogQueryService {
     @Transactional(readOnly = true)
     public CursorPage<AuditLog> find(String resourceType, Long resourceId, Long actorId, Instant from, Instant to,
                                      int pageSize, String pageToken) {
-        currentUserService.requireAnyRole(Role.ADMIN);
+        currentUserService.requireAnyRole(Role.ADMIN, Role.AUDITOR);
         PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
 
         List<Specification<AuditLog>> filters = new ArrayList<>();
