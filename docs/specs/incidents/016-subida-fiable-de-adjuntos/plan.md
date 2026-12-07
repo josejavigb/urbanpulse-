@@ -28,7 +28,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
 | T4 | `Stream<String> keysOlderThan(Instant cutoff)` y `AttachmentStorageSelector.all()`. | Es lo mínimo que también permite S3 (`ListObjectsV2` con `LastModified`). |
 | T5 | `IDEMPOTENCY_KEY_IN_PROGRESS` se responde en tres casos: (a) la reserva tiene un `select … for update nowait` en curso; (b) el insert choca con la única parcial (`DataIntegrityViolationException`); (c) la fila está `PENDING` y `attempted_at` cae dentro de `upload-in-progress-timeout` (2 min, el plazo de la petición del DD-005). | Sin advisory lock, que retendría la transacción y la conexión durante los 60 s de escritura. Sin un `Set` en memoria, porque puede haber varias instancias. |
 | T6 | `AttachmentService` sigue siendo la única fachada. La sobrecarga con clave no es transaccional. Reservar, publicar y marcar fallo están en `AttachmentReservations`, un `@Component` de paquete con `TransactionTemplate` en `PROPAGATION_REQUIRES_NEW`. | Un `@Transactional` llamado desde el mismo bean no pasa por el proxy. La reserva queda confirmada antes de escribir y no se retiene ninguna conexión durante la escritura. |
-| T7 | No se guarda la respuesta HTTP: `AttachmentUploadResponse` se reconstruye desde la fila. La clave no caduca. `GET attachment-uploads` solo lee. | Aclaración 2 de la spec. El ADR-0028 lo declara como desviación del 0026. |
+| T7 | No se guarda la respuesta HTTP: `AttachmentUploadResponse` se reconstruye desde la fila. La clave no caduca. `GET attachment-uploads` solo lee. | Aclaración 2 de la spec. El ADR-0028 lo fija como el plazo que el 0026 deja a la primera spec; la respuesta reconstruida sí es desviación. |
 | T8 | `incidents/config/IncidentsConfiguration` declara `@Bean(name = "incidentsClock", defaultCandidate = false)` y `@EnableScheduling`. Se inyecta con `@Qualifier`. | Sigue el patrón de `lifecycle` sin un segundo `Clock` candidato, que rompería Modulith. |
 | T9 | `domain/PhotoMetadataStripper` (`public final`, `static byte[] strip(AttachmentType, byte[])`). Si no puede analizar la estructura, devuelve los bytes tal cual. Se aplica en los dos caminos. | Es lógica pura que se prueba sin Spring, y protege los ficheros falsos de la 005 y la 013. |
 | T10 | `AttachmentQuota` es un `@Component` de paquete con `require(incidentId, uploaderId, sizeBytes)`. La usan el camino sin clave (antes de `store`) y `AttachmentReservations` (al crear la reserva y al reabrir una `FAILED`). | Un reintento sobre una fila `AVAILABLE` no puede dar 422, así que con clave la cuota se comprueba dentro de la reserva. |
@@ -48,7 +48,8 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
   - **Contexto:** DD-005 §7.2-7.6, #199 y #200.
   - **Opciones:** subida a través del backend con reserva; URL prefirmadas, que se descartan (no se puede quitar el EXIF y habría que repartir credenciales); reintento a ciegas, que duplica.
   - **Reglas:** estados, única parcial, un solo intento de escritura, creación condicional, cuotas, saneado y plazos.
-  - **Desviaciones del 0026:** cabecera opcional, clave sin caducidad y respuesta reconstruida desde la fila.
+  - **Lo que fija del 0026:** la clave en la fila, sin caducidad (el 0026 deja el plazo a la primera spec).
+  - **Desviaciones del 0026:** cabecera opcional (D-31) y respuesta reconstruida desde la fila.
   - **Formatos:** "Modifica la lista de formatos del 0010: añade `video/quicktime` con `ftyp qt  `".
 - **Test que lo demuestra:** documento; se comprueba que los enlaces resuelven.
 - **Verificar:** `git diff --stat docs/architecture`

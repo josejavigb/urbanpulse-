@@ -43,12 +43,15 @@ Lo **complementa y no lo sustituye**, salvo en un punto. **Modifica la lista de 
 
 ### ADR-0026
 
-Esta es su **primera aplicación** y fija lo que el [0026](0026-repetir-operaciones-con-idempotency-key.md) delega en la primera spec: la tabla y la limpieza. La clave vive en la propia fila de `attachments`. Desviaciones declaradas:
+Esta es su **primera aplicación** y fija lo que el [0026](0026-repetir-operaciones-con-idempotency-key.md) delega en la primera spec: la tabla, la limpieza y cuánto se guarda la clave.
 
-- **a) La cabecera es opcional** en esta operación. Sin ella, la subida se comporta como en incidents/013 (sin reserva y sin 400), para no romper el frontend hasta que la envíe.
-- **b) La clave no caduca.** La restricción única es permanente, frente a las 24 h propuestas por el 0026. Reutilizarla con otros bytes da siempre 409.
-- **c) La respuesta no se guarda.** Se reconstruye desde la fila.
-- **d) Se añade 409 `ATTACHMENT_UPLOAD_EXPIRED`** para una reserva caducada, que el 0026 no contempla.
+- **Dónde y cuánto:** la clave vive en la propia fila de `attachments`, con una restricción única permanente: no caduca, y reutilizarla con otros bytes da siempre 409. No es una desviación: es el plazo que el 0026 deja a la primera spec ("24 horas, como propuesta").
+
+Desviaciones declaradas:
+
+- **a) La cabecera es opcional** en esta operación. Sin ella, la subida se comporta como en incidents/013 (sin reserva y sin 400), para no romper el frontend hasta que la envíe. Queda como deuda D-31: se hará obligatoria con 400 cuando el frontend la envíe.
+- **b) La respuesta no se guarda.** Se reconstruye desde la fila.
+- **c) Se añade 409 `ATTACHMENT_UPLOAD_EXPIRED`** para una reserva caducada, que el 0026 no contempla.
 
 Se pide revisión de Nacho (@IgnacioUMA) como dueño del 0026. Sin su visto bueno no se integra.
 

@@ -69,7 +69,7 @@ Además añade el saneado de EXIF, las cuotas y la política de MOV. La recupera
 
   Si la escritura falla de forma definitiva, la fila queda `FAILED` y la respuesta es 503. Si el resultado es incierto (tiempo de espera agotado o error 5xx del proveedor), queda `PENDING` y la respuesta es 202.
 - **Sin `Idempotency-Key`**, la subida no crea reserva: escribe y guarda la fila en una sola transacción, como en `incidents/013`. También sanea la foto y aplica la cuota.
-- **Dónde vive la clave (aclaración 2).** En la propia fila de `attachments` (`idempotency_key`, `received_sha256`, `status`, `attempted_at` y `expires_at`), con una restricción única permanente. No se guarda la respuesta HTTP: se reconstruye desde la fila. La clave no caduca: reutilizarla con otros bytes da siempre 409. Es la tabla y la limpieza que el ADR-0026 deja a la primera spec que lo aplique.
+- **Dónde vive la clave (aclaración 2).** En la propia fila de `attachments` (`idempotency_key`, `received_sha256`, `status`, `attempted_at` y `expires_at`), con una restricción única permanente. No se guarda la respuesta HTTP: se reconstruye desde la fila. La clave no caduca: reutilizarla con otros bytes da siempre 409. Es la tabla, la limpieza y el plazo de guarda que el ADR-0026 deja a la primera spec que lo aplique, así que no es una desviación de ese ADR.
 - **Creación condicional.** El puerto `AttachmentStorage` pasa a "crear si no existe" (`store` no sustituye nunca un objeto existente) y gana "comprobar el objeto" (existencia, longitud y huella) y "listar las claves anteriores a un instante", para la conciliación. Las cumplen el disco y el doble, y se añaden al contrato de `incidents/013`.
 - **Reintento con la misma clave:**
 
@@ -174,7 +174,7 @@ Al cerrar se actualizan D-14, D-15, D-16 y D-17, y se abren dos deudas nuevas: l
 Respuestas de Fernando, 2026-12-06.
 
 1. **Alcance:** #199 y #200 van juntas, con el ADR-0028. Comparten la reserva y la conciliación, y #200 son las pruebas de esa misma lógica.
-2. **`Idempotency-Key` opcional.** Sin ella, la subida se comporta como en `incidents/013`, sin consulta ni recuperación. El frontend empezará a enviarla en otra PR, así que no se rompen la nueva incidencia ni el detalle de P5. Es una desviación del ADR-0026 (400 sin cabecera), declarada en el ADR-0028.
+2. **`Idempotency-Key` opcional.** Sin ella, la subida se comporta como en `incidents/013`, sin consulta ni recuperación. El frontend empezará a enviarla en otra PR, así que no se rompen la nueva incidencia ni el detalle de P5. Es una desviación del ADR-0026 (400 sin cabecera), declarada en el ADR-0028 y registrada como deuda D-31: se hará obligatoria con 400 cuando el frontend la envíe.
 3. **Cuotas:** como máximo 10 adjuntos `AVAILABLE` o `PENDING` por incidencia y 200 MiB por usuario en 24 h, con 422 `ATTACHMENT_QUOTA_EXCEEDED`. Los dos valores son configurables. Diez adjuntos de hasta 20 MiB suman 200 MiB por incidencia, y 200 MiB al día dan para unos diez ficheros grandes por usuario.
 4. **MOV:** se acepta `video/quicktime` comprobando su cabecera real (`ftyp` con la marca `qt  `), igual que MP4. El ADR-0028 modifica expresamente la lista de formatos del ADR-0010. Los metadatos de los vídeos no se sanean y quedan como deuda.
 5. **EXIF:** código propio y pequeño que recorre los segmentos JPEG y los chunks PNG, sin recodificar y sin librerías nuevas.
