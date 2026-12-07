@@ -22,6 +22,7 @@ import com.urbanpulse.backend.shared.AuditableAction;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -87,6 +88,10 @@ class AssignmentIntegrationTest {
     @MockitoSpyBean
     private AssignmentRepository assignmentRepository;
 
+    // Departamentos de cada técnico simulado. Los tests solo apuntan aquí: NotificationListener consulta
+    // userDirectory en otro hilo después de cada :assign, y simular un mock mientras otro hilo lo usa no es seguro
+    private final Map<Long, Set<Long>> technicianDepartments = new ConcurrentHashMap<>();
+
     private long department;
     private long otherDepartment;
 
@@ -95,6 +100,11 @@ class AssignmentIntegrationTest {
         List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
         department = active.get(0);
         otherDepartment = active.get(1);
+        technicianDepartments.clear();
+        when(userDirectory.departmentIdsOf(any())).thenAnswer(invocation -> {
+            Long userId = invocation.getArgument(0);
+            return userId == null ? Set.of() : technicianDepartments.getOrDefault(userId, Set.of());
+        });
     }
 
     @Test
@@ -489,7 +499,7 @@ class AssignmentIntegrationTest {
 
     // El técnico pertenece al departamento (spec 010)
     private void technicianOf(long technicianId, long departmentId) {
-        when(userDirectory.departmentIdsOf(technicianId)).thenReturn(Set.of(departmentId));
+        technicianDepartments.put(technicianId, Set.of(departmentId));
     }
 
     // Simula al usuario actual (LifecycleTestUsers.asUser)
