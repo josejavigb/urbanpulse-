@@ -4186,6 +4186,19 @@
           },
           {
             "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "PRIORITY",
+                "NEWEST",
+                "OLDEST"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "pageSize",
             "required": false,
             "schema": {
