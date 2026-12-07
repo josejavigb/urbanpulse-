@@ -2,6 +2,7 @@ package com.urbanpulse.backend.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -62,11 +64,20 @@ class ResolutionDatesIntegrationTest {
     @MockitoBean
     private UserDirectory userDirectory;
 
+    /** Departamento de cada técnico simulado; lo consulta la única simulación de userDirectory. */
+    private final Map<Long, Long> technicianDepartments = new ConcurrentHashMap<>();
+
     private long departmentA;
     private long departmentB;
 
     @BeforeEach
     void setUp() {
+        // Se simula una sola vez, antes de cualquier assign: el listener asíncrono de IncidentAssigned usa este mock
+        // en otro hilo, y simularlo mientras corre puede asociar la respuesta a otra llamada.
+        when(userDirectory.departmentIdsOf(anyLong())).thenAnswer(invocation -> {
+            Long departmentId = technicianDepartments.get(invocation.<Long>getArgument(0));
+            return departmentId == null ? Set.of() : Set.of(departmentId);
+        });
         List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
         departmentA = active.get(0);
         departmentB = active.get(1);
@@ -300,7 +311,7 @@ class ResolutionDatesIntegrationTest {
         Long departmentId = jdbc.queryForObject(
                 "select department_id from assignments where incident_id = ? and ended_at is null", Long.class,
                 incidentId);
-        when(userDirectory.departmentIdsOf(technician)).thenReturn(Set.of(departmentId));
+        technicianDepartments.put(technician, departmentId);
         LifecycleTestUsers.asUser(currentUserService, technician, Role.TECHNICIAN);
         statusChangeService.start(incidentId);
     }
