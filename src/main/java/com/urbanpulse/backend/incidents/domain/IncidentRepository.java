@@ -21,7 +21,9 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSpecificationExecutor<Incident> {
 
@@ -50,6 +52,8 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
             @Param("hasPriority") boolean hasPriority, @Param("priority") IncidentPriority priority,
             @Param("hasExcluded") boolean hasExcluded, @Param("excludedIds") Set<Long> excludedIds,
             Limit limit);
+
+    Optional<Incident> findByUuid(UUID uuid);
 
     // Primera pagina y siguientes de "mis incidencias" (spec 004): dos metodos en vez de uno con
     // parametros nulos porque PostgreSQL no infiere el tipo de un parametro nulo.

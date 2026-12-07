@@ -21,13 +21,15 @@ class AttachmentTest {
         StoredContent stored = new StoredContent(1234L, "a".repeat(64));
 
         // when
-        Attachment attachment = Attachment.store(42L, 7L, STORAGE_KEY, AttachmentType.JPEG, stored, createdAt);
+        Attachment attachment = Attachment.store(
+                42L, 7L, STORAGE_KEY, StorageLocation.LOCAL, AttachmentType.JPEG, stored, createdAt);
 
         // then
         assertThat(attachment.getId()).isNull();
         assertThat(attachment.getIncidentId()).isEqualTo(42L);
         assertThat(attachment.getUploaderId()).isEqualTo(7L);
         assertThat(attachment.getStorageKey()).isEqualTo(STORAGE_KEY);
+        assertThat(attachment.getStorageLocation()).isEqualTo(StorageLocation.LOCAL);
         assertThat(attachment.getContentType()).isEqualTo("image/jpeg");
         assertThat(attachment.getSizeBytes()).isEqualTo(1234L);
         assertThat(attachment.getSha256()).isEqualTo("a".repeat(64));
@@ -40,11 +42,21 @@ class AttachmentTest {
         Instant withNanos = Instant.parse("2026-10-25T13:40:00.123456789Z");
 
         // when
-        Attachment attachment = Attachment.store(
-                42L, 7L, STORAGE_KEY, AttachmentType.PNG, new StoredContent(1L, "b".repeat(64)), withNanos);
+        Attachment attachment = Attachment.store(42L, 7L, STORAGE_KEY, StorageLocation.LOCAL, AttachmentType.PNG,
+                new StoredContent(1L, "b".repeat(64)), withNanos);
 
         // then
         assertThat(attachment.getCreatedAt()).isEqualTo(Instant.parse("2026-10-25T13:40:00.123456Z"));
+    }
+
+    @Test
+    void store_withLocation_keepsStorageLocation() {
+        // when
+        Attachment attachment = Attachment.store(42L, 7L, STORAGE_KEY, StorageLocation.OBJECT, AttachmentType.MP4,
+                new StoredContent(1L, "c".repeat(64)), Instant.parse("2026-12-05T10:00:00Z"));
+
+        // then
+        assertThat(attachment.getStorageLocation()).isEqualTo(StorageLocation.OBJECT);
     }
 
     @Test
