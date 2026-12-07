@@ -29,7 +29,7 @@ Además añade el saneado de EXIF, las cuotas y la política de MOV. La recupera
 ## Alcance
 
 - **Incluye:**
-  - **ADR-0027, derivado del DD-005** (con la skill `adr`): subida mediada por el backend, con reserva, idempotencia por fichero, 202 y conciliación. Complementa los ADR 0010 y 0026.
+  - **ADR-0028, derivado del DD-005** (con la skill `adr`): subida mediada por el backend, con reserva, idempotencia por fichero, 202 y conciliación. Complementa los ADR 0010 y 0026.
     - No sustituye todavía al 0010, salvo en su lista de formatos, que amplía con MOV (decisión 4).
     - Declara las desviaciones del 0026 (decisión 2 y aclaración 2).
   - **Reserva y estados del adjunto:** `PENDING`, `AVAILABLE`, `FAILED` y `EXPIRED`. Restricción única por autor, incidencia y clave.
@@ -155,7 +155,7 @@ No se edita ninguna migración integrada.
 ## Impacto en otros módulos
 
 - **Frontend:** el detalle (P5) y la nueva incidencia (P2) siguen funcionando sin la cabecera (decisión 2). Si se decide enviarla, irá en otra PR de frontend.
-- **P1 (Nacho):** usa el ADR-0026, que sigue en `proposed`. Esta spec es su primera aplicación y el ADR-0027 declara las desviaciones. Se le pide revisión.
+- **P1 (Nacho):** usa el ADR-0026, que sigue en `proposed`. Esta spec es su primera aplicación y el ADR-0028 declara las desviaciones. Se le pide revisión.
 - **DD-007:** no nombra métricas de subida ni de conciliación. Los recuentos de la conciliación se registran en el log; las métricas, si se piden, irán con el DD-007.
 
 ## Deuda técnica
@@ -173,10 +173,10 @@ Al cerrar se actualizan D-14, D-15, D-16 y D-17, y se abren dos deudas nuevas: l
 
 Respuestas de Fernando, 2026-12-06.
 
-1. **Alcance:** #199 y #200 van juntas, con el ADR-0027. Comparten la reserva y la conciliación, y #200 son las pruebas de esa misma lógica.
-2. **`Idempotency-Key` opcional.** Sin ella, la subida se comporta como en `incidents/013`, sin consulta ni recuperación. El frontend empezará a enviarla en otra PR, así que no se rompen la nueva incidencia ni el detalle de P5. Es una desviación del ADR-0026 (400 sin cabecera), declarada en el ADR-0027.
+1. **Alcance:** #199 y #200 van juntas, con el ADR-0028. Comparten la reserva y la conciliación, y #200 son las pruebas de esa misma lógica.
+2. **`Idempotency-Key` opcional.** Sin ella, la subida se comporta como en `incidents/013`, sin consulta ni recuperación. El frontend empezará a enviarla en otra PR, así que no se rompen la nueva incidencia ni el detalle de P5. Es una desviación del ADR-0026 (400 sin cabecera), declarada en el ADR-0028.
 3. **Cuotas:** como máximo 10 adjuntos `AVAILABLE` o `PENDING` por incidencia y 200 MiB por usuario en 24 h, con 422 `ATTACHMENT_QUOTA_EXCEEDED`. Los dos valores son configurables. Diez adjuntos de hasta 20 MiB suman 200 MiB por incidencia, y 200 MiB al día dan para unos diez ficheros grandes por usuario.
-4. **MOV:** se acepta `video/quicktime` comprobando su cabecera real (`ftyp` con la marca `qt  `), igual que MP4. El ADR-0027 modifica expresamente la lista de formatos del ADR-0010. Los metadatos de los vídeos no se sanean y quedan como deuda.
+4. **MOV:** se acepta `video/quicktime` comprobando su cabecera real (`ftyp` con la marca `qt  `), igual que MP4. El ADR-0028 modifica expresamente la lista de formatos del ADR-0010. Los metadatos de los vídeos no se sanean y quedan como deuda.
 5. **EXIF:** código propio y pequeño que recorre los segmentos JPEG y los chunks PNG, sin recodificar y sin librerías nuevas.
 6. **Plazos de la conciliación:** la tarea se ejecuta cada 10 minutos. Revisa las reservas `PENDING` a partir de 15 minutos desde el intento y las caduca (`EXPIRED`) a las 24 horas. Un objeto sin fila se borra tras 24 horas de gracia. Todo es configurable.
 7. **Issues:** la PR lleva `Closes #199` y `Closes #200`. El antivirus queda documentado aparte y el adaptador real sigue en #198.

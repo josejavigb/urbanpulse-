@@ -28,7 +28,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
 | T4 | `Stream<String> keysOlderThan(Instant cutoff)` y `AttachmentStorageSelector.all()`. | Es lo mínimo que también permite S3 (`ListObjectsV2` con `LastModified`). |
 | T5 | `IDEMPOTENCY_KEY_IN_PROGRESS` se responde en tres casos: (a) la reserva tiene un `select … for update nowait` en curso; (b) el insert choca con la única parcial (`DataIntegrityViolationException`); (c) la fila está `PENDING` y `attempted_at` cae dentro de `upload-in-progress-timeout` (2 min, el plazo de la petición del DD-005). | Sin advisory lock, que retendría la transacción y la conexión durante los 60 s de escritura. Sin un `Set` en memoria, porque puede haber varias instancias. |
 | T6 | `AttachmentService` sigue siendo la única fachada. La sobrecarga con clave no es transaccional. Reservar, publicar y marcar fallo están en `AttachmentReservations`, un `@Component` de paquete con `TransactionTemplate` en `PROPAGATION_REQUIRES_NEW`. | Un `@Transactional` llamado desde el mismo bean no pasa por el proxy. La reserva queda confirmada antes de escribir y no se retiene ninguna conexión durante la escritura. |
-| T7 | No se guarda la respuesta HTTP: `AttachmentUploadResponse` se reconstruye desde la fila. La clave no caduca. `GET attachment-uploads` solo lee. | Aclaración 2 de la spec. El ADR-0027 lo declara como desviación del 0026. |
+| T7 | No se guarda la respuesta HTTP: `AttachmentUploadResponse` se reconstruye desde la fila. La clave no caduca. `GET attachment-uploads` solo lee. | Aclaración 2 de la spec. El ADR-0028 lo declara como desviación del 0026. |
 | T8 | `incidents/config/IncidentsConfiguration` declara `@Bean(name = "incidentsClock", defaultCandidate = false)` y `@EnableScheduling`. Se inyecta con `@Qualifier`. | Sigue el patrón de `lifecycle` sin un segundo `Clock` candidato, que rompería Modulith. |
 | T9 | `domain/PhotoMetadataStripper` (`public final`, `static byte[] strip(AttachmentType, byte[])`). Si no puede analizar la estructura, devuelve los bytes tal cual. Se aplica en los dos caminos. | Es lógica pura que se prueba sin Spring, y protege los ficheros falsos de la 005 y la 013. |
 | T10 | `AttachmentQuota` es un `@Component` de paquete con `require(incidentId, uploaderId, sizeBytes)`. La usan el camino sin clave (antes de `store`) y `AttachmentReservations` (al crear la reserva y al reabrir una `FAILED`). | Un reintento sobre una fila `AVAILABLE` no puede dar 422, así que con clave la cuota se comprueba dentro de la reserva. |
@@ -38,10 +38,10 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
 
 ## Pasos
 
-### 1. ADR-0027
+### 1. ADR-0028
 
 - **Ficheros:**
-  - `docs/architecture/adrs/0027-subir-adjuntos-con-reserva-idempotencia-y-conciliacion.md` (nuevo, `proposed`, con `template.md` y la skill `adr`).
+  - `docs/architecture/adrs/0028-subir-adjuntos-con-reserva-idempotencia-y-conciliacion.md` (nuevo, `proposed`, con `template.md` y la skill `adr`).
   - Una fila nueva en `docs/architecture/adrs/README.md`.
   - El 0010 y el 0026 no se reescriben. `workspace.dsl` no cambia, porque no hay contenedores ni relaciones nuevas.
 - **Contenido:**
@@ -230,7 +230,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
   - `application.yml` con las claves de T13; `@ApiResponse` 422 y regenerar `openapi.json`.
   - Fichero real `src/test/resources/incidents/attachments/sample.mov`, de menos de 5 KB, sin audio ni datos personales.
   - Cambio mecánico declarado: `serviceWithActive` recibe un `mock(AttachmentQuota)`.
-  - Cambio de requisito declarado (decisión 4 y ADR-0027): `qt  ` sale de `unknownContents()` y de `detect_withIsoBmffOfAnotherFormat_returnsEmpty` en `AttachmentTypeTest`.
+  - Cambio de requisito declarado (decisión 4 y ADR-0028): `qt  ` sale de `unknownContents()` y de `detect_withIsoBmffOfAnotherFormat_returnsEmpty` en `AttachmentTypeTest`.
 - **Test que lo demuestra:**
   - `AttachmentQuotaTest` (8): `require_belowLimits_passes`, `require_atMaxPerIncident_throws422`, `require_overDailyBytes_throws422` y `require_countsOnlyAvailableAndPending`.
   - `AttachmentUploadIntegrationTest` (8): `upload_overMaxPerIncident_returns422BeforeContactingStorage` (con y sin clave), `upload_overDailyBytes_returns422BeforeContactingStorage` y `upload_failedAndExpiredRows_doNotCountTowardsQuota`.
@@ -321,7 +321,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
 - **Código:** ninguno fuera de `incidents`.
 - **`application.yml`:** solo se añade `urbanpulse.incidents.attachments.*`.
 - **Contrato:** se regenera `docs/api/openapi.json`.
-- **Revisiones:** Nacho, por el ADR-0026 (las desviaciones van en el ADR-0027). Juanjo no: el detalle no cambia.
+- **Revisiones:** Nacho, por el ADR-0026 (las desviaciones van en el ADR-0028). Juanjo no: el detalle no cambia.
 - **Frontend:** no se toca. La subida sin cabecera funciona igual.
 
 ## Trazabilidad de criterios
@@ -344,7 +344,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
 - [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1825, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS
 - [x] Cada criterio tiene su test (tabla anterior; comprobado por el spec-verifier)
 - [x] `openapi.json` regenerado (sin cambios al repetirlo); el 201 no cambia; frontend: `lint` sin errores, `build` correcto y 586 tests en verde
-- [x] ADR-0027 en `proposed` y en el índice; `workspace.dsl` sin cambios
+- [x] ADR-0028 en `proposed` y en el índice; `workspace.dsl` sin cambios
 - [x] Deuda (D-14, D-15 y D-17 resueltas; D-16 y D-24 actualizadas; D-28, D-29 y D-30 nuevas), CHANGELOG y `verificacion.md`
 - [x] `spec-verifier` (LISTO; dos menores corregidos) y `/code-review` (sin violaciones duras; riesgos anotados en `verificacion.md`)
 

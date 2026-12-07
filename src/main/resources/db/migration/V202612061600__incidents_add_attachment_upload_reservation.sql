@@ -1,4 +1,4 @@
--- Reserva de la subida de un adjunto (P2, spec incidents/016, ADR-0027): el estado de la fila, la clave de idempotencia
+-- Reserva de la subida de un adjunto (P2, spec incidents/016, ADR-0028): el estado de la fila, la clave de idempotencia
 -- y los datos del intento. Las filas existentes quedan AVAILABLE y sin reserva (el valor por defecto), asi que ninguna
 -- fila ni insert existente cambia. Las columnas de la reserva admiten nulo: solo las usan las subidas con clave.
 

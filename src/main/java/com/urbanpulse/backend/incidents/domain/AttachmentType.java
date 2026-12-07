@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Tipos de adjunto admitidos (ADR-0010, ampliado con MOV por el ADR-0027) y su firma en los primeros bytes del
+ * Tipos de adjunto admitidos (ADR-0010, ampliado con MOV por el ADR-0028) y su firma en los primeros bytes del
  * fichero (spec incidents/005 y 016). El tipo se decide por el contenido, no por la cabecera Content-Type que
  * envia el cliente.
  */
