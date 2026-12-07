@@ -70,7 +70,8 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
 - Ficheros: `src/features/identity/admin/StaffAccountForm.tsx` (el rol "Auditor", sin departamentos) y `StaffPage.tsx` (el rol en texto en la lista), de la #306.
 - Test que lo demuestra: `StaffPage.test.tsx`: alta de un auditor sin departamentos con `role: "AUDITOR"` en el cuerpo, y la lista con "Auditor".
 - Verificar: `cd frontend && npx vitest run src/features/identity/admin/StaffPage.test.tsx`
-- [ ] Hecho
+- Nota de la build: `StaffPage.tsx` no cambia: ya muestra `roleLabels[role]`, que incluye "Auditor" desde el paso 1.
+- [x] Hecho
 
 ### 6. Specs anteriores y prueba manual (criterio 13) (30 min)
 
