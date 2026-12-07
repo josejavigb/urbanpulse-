@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/client'
 import { saveSession } from '../../session/storage'
 import { server, startApiServer, tokenOf, users } from '../../test/server'
-import { assign, fetchActiveDepartments, runAction, setPriority } from './lifecycleApi'
+import { activeDepartmentId, assign, fetchActiveDepartments, runAction, setPriority } from './lifecycleApi'
 
 startApiServer()
 
@@ -92,5 +92,38 @@ describe('llamadas de las acciones del ciclo de vida', () => {
 
     expect(error).toBeInstanceOf(ApiError)
     expect(error).toMatchObject({ status: 409, code: 'ASSIGNMENT_CONFLICT' })
+  })
+})
+
+describe('departamento de la asignación activa (spec lifecycle/010, decisión P-2)', () => {
+  function assignmentsRespond(items: unknown[]): { query: string | null } {
+    const seen = { query: null as string | null }
+    server.use(http.get('*/api/v1/incidents/42/assignments', ({ request }) => {
+      seen.query = new URL(request.url).search
+      return HttpResponse.json({ items })
+    }))
+    return seen
+  }
+
+  it('devuelve el departamento si la asignación más reciente sigue activa, y pide solo una', async () => {
+    saveSession(tokenOf(users.TECHNICIAN), 3600)
+    const seen = assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null }])
+
+    expect(await activeDepartmentId(42)).toBe(2)
+    expect(seen.query).toBe('?pageSize=1')
+  })
+
+  it('devuelve null si no hay asignaciones', async () => {
+    saveSession(tokenOf(users.TECHNICIAN), 3600)
+    assignmentsRespond([])
+
+    expect(await activeDepartmentId(42)).toBeNull()
+  })
+
+  it('devuelve null si la más reciente está cerrada', async () => {
+    saveSession(tokenOf(users.TECHNICIAN), 3600)
+    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: '2026-12-01T10:00:00Z' }])
+
+    expect(await activeDepartmentId(42)).toBeNull()
   })
 })
