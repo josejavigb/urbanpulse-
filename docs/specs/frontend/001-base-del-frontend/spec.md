@@ -52,7 +52,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 1. Dado un usuario con credenciales correctas, cuando entra, entonces:
    - el token queda en `sessionStorage`;
    - se pide `GET /users/me`;
-   - va al inicio de su rol: `CITIZEN` a `/incidents`; `OPERATOR`, `TECHNICIAN` y `ADMIN` a `/inbox`.
+   - va al inicio de su rol: `CITIZEN` a `/incidents`; `OPERATOR` y `TECHNICIAN` a `/inbox`; `ADMIN` a `/admin` (spec `frontend/008`); `AUDITOR` a `/audit-logs` (spec `frontend/019`).
 2. Dadas unas credenciales incorrectas (401 `INVALID_CREDENTIALS`), cuando entra, entonces aparece "No hemos podido entrar. Revisa el correo y la contraseña." en una región `aria-live` y no se guarda ningún token.
 3. Dado un registro correcto, cuando crea la cuenta, entonces entra con esas mismas credenciales y va a `/incidents`.
 4. Dado un registro con un correo ya usado (409 `EMAIL_ALREADY_REGISTERED`) o con campos no válidos (422 `VALIDATION_ERROR` con `errors[]`), entonces cada error sale debajo de su campo.
@@ -70,7 +70,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
    - `CITIZEN`: Mis incidencias, Nueva, Avisos y Perfil;
    - `OPERATOR`, `TECHNICIAN` y `ADMIN`: Bandeja, Mapa, Avisos y Perfil.
 
-   Una ruta que su rol no puede ver lo lleva a su inicio.
+   Una ruta que su rol no puede ver muestra el aviso "Acceso denegado" con "Ir a mi área", sin cerrar la sesión ni cambiar la URL (spec `frontend/019`; antes llevaba a su inicio).
 10. Dada cualquier ruta de la tabla de "Rutas", cuando se abre directamente (enlace o recarga) o se vuelve con el botón atrás del navegador, entonces muestra su pantalla. Las que aún no existen muestran "En construcción" con el nombre de la pantalla.
 
 ### Cliente y componentes
@@ -97,12 +97,14 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/login`, `/register` | Entrar, crear cuenta | sin sesión | P1 (esta spec) |
 | `/profile` | Perfil | todos | P1 (esta spec) |
 | `/incidents` | Mis incidencias | `CITIZEN` | P2 |
-| `/incidents/new` | Nueva incidencia | todos | P2 |
-| `/incidents/:id` | Detalle, con el panel de acciones del personal | todos (el ciudadano, solo las suyas) | P5, y P3 el panel |
+| `/incidents/new` | Nueva incidencia | todos menos `AUDITOR` (spec `frontend/019`) | P2 |
+| `/incidents/:id` | Detalle, con el panel de acciones del personal | todos menos `AUDITOR` (el ciudadano, solo las suyas) | P5, y P3 el panel |
 | `/inbox` | Bandeja del personal | `OPERATOR`, `TECHNICIAN`, `ADMIN` | P4 |
 | `/map` | Mapa de incidencias | `OPERATOR`, `TECHNICIAN`, `ADMIN` | P4 |
 | `/notifications` | Avisos | todos | P3 |
-| `/admin`, `/admin/departments`, `/admin/categories`, `/admin/audit-logs` | Administración: catálogos y auditoría (spec `frontend/008`) | `ADMIN` | P1 |
+| `/admin`, `/admin/departments`, `/admin/categories` | Administración: catálogos (spec `frontend/008`) | `ADMIN` | P1 |
+| `/audit-logs` | Auditoría (spec `frontend/008`); el área de solo lectura del auditor (spec `frontend/019`) | `AUDITOR`, `ADMIN` | P1 |
+| `/admin/audit-logs` | Lleva a `/audit-logs` con su consulta (spec `frontend/019`) | `ADMIN` | P1 |
 | `/admin/technicians` | Técnicos y sus departamentos (spec `frontend/016`) | `ADMIN` | P1 |
 | `/admin/staff` | Cuentas de personal: alta y lista (spec `frontend/017`) | `ADMIN` | P1 |
 
