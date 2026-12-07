@@ -55,7 +55,7 @@ export class ArgsError extends Error {}
 
 const DATABASE_NAME = /^[a-z_][a-z0-9_]{0,62}$/
 
-function integer(name, value, min, max) {
+export function integer(name, value, min, max) {
   if (!/^\d+$/.test(value)) throw new ArgsError(`${name} tiene que ser un número entero: "${value}"`)
   const number = Number(value)
   if (number < min || number > max) throw new ArgsError(`${name} tiene que estar entre ${min} y ${max}: ${number}`)
@@ -112,7 +112,7 @@ export function readConfig(env) {
   }
 }
 
-function parse(argv, options) {
+export function parse(argv, options) {
   try {
     return parseArgs({ args: argv, strict: true, allowPositionals: true, options })
   } catch (error) {

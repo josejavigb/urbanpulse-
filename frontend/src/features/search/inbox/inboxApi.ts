@@ -13,6 +13,9 @@ export type DuplicateCandidate = Schemas['DuplicateCandidateResponse']
 export type DuplicateCandidatePage = Schemas['CursorPageDuplicateCandidateResponse']
 export type DuplicateDecision = 'confirm' | 'reject'
 
+/** Orden de la bandeja (spec search/011). Vacío: por prioridad, el de la API por defecto. */
+export type InboxOrder = 'NEWEST' | 'OLDEST'
+
 export type InboxFilters = {
   statuses: IncidentStatus[]
   categoryId: string
@@ -21,6 +24,7 @@ export type InboxFilters = {
   priority: IncidentPriority | ''
   districtId: string
   departmentId: string
+  order: InboxOrder | ''
 }
 
 export const INBOX_PATH = '/api/v1/search/incidents'
@@ -36,6 +40,7 @@ export function searchInbox(filters: InboxFilters, pageToken?: string, signal?: 
   if (filters.priority) query.set('priority', filters.priority)
   if (filters.districtId) query.set('districtId', filters.districtId)
   if (filters.departmentId) query.set('departmentId', filters.departmentId)
+  if (filters.order) query.set('order', filters.order)
   if (pageToken) query.set('pageToken', pageToken)
   return apiFetch<InboxPage>(`${INBOX_PATH}?${query}`, { signal })
 }

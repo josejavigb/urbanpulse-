@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import com.urbanpulse.backend.incidents.CommentAdded;
+import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
 import com.urbanpulse.backend.lifecycle.InformationRequested;
 
@@ -23,6 +24,11 @@ final class EventKeys {
     /** Clave única del aviso de una solicitud de información. */
     static String of(InformationRequested event) {
         return "InformationRequested:" + event.incidentId() + ":" + event.occurredAt();
+    }
+
+    /** Clave única de los avisos de una asignación a un departamento (spec lifecycle/010). */
+    static String of(IncidentAssigned event) {
+        return "IncidentAssigned:" + event.incidentId() + ":" + event.departmentId() + ":" + event.occurredAt();
     }
 
     /** Clave única del aviso de un comentario. */
