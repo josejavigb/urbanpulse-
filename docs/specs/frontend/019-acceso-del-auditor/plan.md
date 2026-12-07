@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md) · Backend: [plan de `identity/013`](../../identity/013-rol-auditor/plan.md), en la misma PR · Issue: #207
 
-Todo es de la base del frontend (P1). Los tests que comprueban la redirección silenciosa son todos de P1 (`app/navigation.test.tsx` y `features/identity/LoginPage.test.tsx`), así que no se toca ningún test de otro dueño. Fuera de P1 solo cambian los roles de `/incidents/new` e `/incidents/:id` en `access.ts`, que es de P1.
+Todo es de la base del frontend (P1). Los tests que comprueban la redirección silenciosa cambian; además de los de P1, cuatro casos de otros dueños (ver la nota del paso 2). Fuera de P1 solo cambian los roles de `/incidents/new` e `/incidents/:id` en `access.ts`, que es de P1.
 
 ## Pasos
 
@@ -33,7 +33,8 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
   - `features/identity/LoginPage.test.tsx`: tras entrar con una cuenta que no puede ver la ruta pedida, va a su inicio, no al aviso (criterio 7). Ya existe: se comprueba que sigue en verde.
   - Accesibilidad: el título recibe el foco, el aviso está en una región `aria-live` y el botón mide al menos 48 px.
 - Verificar: `cd frontend && npx vitest run src/app src/features/identity/LoginPage.test.tsx`
-- [ ] Hecho
+- Nota de la build: la suite entera encontró cuatro casos de otros dueños que esperaban la redirección (el riesgo de "¿Qué haría fallar esto?"), y no solo de P1, como decía este plan: `MyIncidentsPage.test.tsx` (P2, tres casos del criterio 7 de `frontend/005`) e `InboxPage.test.tsx` (P4, el ciudadano en la bandeja). Se adaptan al aviso sin quitar ninguna comprobación; los de `MyIncidentsPage` siguen llegando a su inicio, ahora con "Ir a mi área". Se declara en la spec y en la PR, con revisión de Fernando y Javi. `Page` gana `focusTitle` para llevar el foco al título del aviso.
+- [x] Hecho
 
 ### 3. El registro en `/audit-logs`, con los filtros en la URL (criterios 3, 4 y 5) (60 min)
 
