@@ -5,6 +5,7 @@ import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.search.InvalidStaffInboxFilterException;
+import com.urbanpulse.backend.search.StaffInboxOrder;
 import com.urbanpulse.backend.search.StaffIncidentInboxFilters;
 import com.urbanpulse.backend.search.StaffIncidentInboxService;
 import com.urbanpulse.backend.search.StaffIncidentSummary;
@@ -45,7 +46,7 @@ class StaffIncidentInboxControllerTest {
 
     @Test
     void search_withoutFiltersUsesDefaultPageSize() throws Exception {
-        when(service.search(any(), eq(20), isNull()))
+        when(service.search(any(), isNull(), eq(20), isNull()))
                 .thenReturn(new CursorPage<>(List.of(summary(21L)), null));
 
         mvc.perform(get(INCIDENTS_PATH))
@@ -54,12 +55,12 @@ class StaffIncidentInboxControllerTest {
                 .andExpect(jsonPath("$.items[0].status").value("REPORTED"))
                 .andExpect(jsonPath("$.nextPageToken").doesNotExist());
 
-        verify(service).search(new StaffIncidentInboxFilters(null, null, null, null, null, null, null), 20, null);
+        verify(service).search(new StaffIncidentInboxFilters(null, null, null, null, null, null, null), null, 20, null);
     }
 
     @Test
     void search_passesCombinedFiltersAndCursorToService() throws Exception {
-        when(service.search(any(), eq(7), eq("next")))
+        when(service.search(any(), eq(StaffInboxOrder.NEWEST), eq(7), eq("next")))
                 .thenReturn(new CursorPage<>(List.of(), null));
 
         mvc.perform(get(INCIDENTS_PATH)
@@ -70,6 +71,7 @@ class StaffIncidentInboxControllerTest {
                         .param("priority", "HIGH")
                         .param("districtId", "district-7")
                         .param("departmentId", "4")
+                        .param("order", "NEWEST")
                         .param("pageSize", "7")
                         .param("pageToken", "next"))
                 .andExpect(status().isOk());
@@ -77,7 +79,7 @@ class StaffIncidentInboxControllerTest {
         verify(service).search(new StaffIncidentInboxFilters(
                 Set.of(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS),
                 12L, LocalDate.of(2026, 3, 29), LocalDate.of(2026, 3, 30),
-                IncidentPriority.HIGH, "district-7", 4L), 7, "next");
+                IncidentPriority.HIGH, "district-7", 4L), StaffInboxOrder.NEWEST, 7, "next");
     }
 
     @Test
@@ -108,8 +110,17 @@ class StaffIncidentInboxControllerTest {
     }
 
     @Test
+    void search_unknownOrder_returns422() throws Exception {
+        mvc.perform(get(INCIDENTS_PATH).param("order", "RANDOM"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
     void search_unreadableCursor_returns400() throws Exception {
-        when(service.search(any(), eq(20), eq("bad")))
+        when(service.search(any(), isNull(), eq(20), eq("bad")))
                 .thenThrow(new PageCursor.InvalidPageTokenException("bad"));
 
         mvc.perform(get(INCIDENTS_PATH).param("pageToken", "bad"))
@@ -119,9 +130,9 @@ class StaffIncidentInboxControllerTest {
 
     @Test
     void search_withoutAuthenticationOrStaffRole_returns401Or403() throws Exception {
-        when(service.search(any(), eq(20), eq("unauthenticated")))
+        when(service.search(any(), isNull(), eq(20), eq("unauthenticated")))
                 .thenThrow(new UnauthenticatedException());
-        when(service.search(any(), eq(20), eq("forbidden")))
+        when(service.search(any(), isNull(), eq(20), eq("forbidden")))
                 .thenThrow(new ForbiddenException());
 
         mvc.perform(get(INCIDENTS_PATH).param("pageToken", "unauthenticated"))
@@ -134,7 +145,7 @@ class StaffIncidentInboxControllerTest {
 
     @Test
     void search_invalidCatalogFilter_returns422() throws Exception {
-        when(service.search(any(), eq(20), isNull()))
+        when(service.search(any(), isNull(), eq(20), isNull()))
                 .thenThrow(new InvalidStaffInboxFilterException("categoryId"));
 
         mvc.perform(get(INCIDENTS_PATH).param("categoryId", "404"))
