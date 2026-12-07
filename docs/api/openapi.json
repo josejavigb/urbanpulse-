@@ -280,6 +280,50 @@
         ],
         "type": "object"
       },
+      "CreateStaffUserRequest": {
+        "properties": {
+          "departmentIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "minItems": 0,
+            "type": "array"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "minLength": 0,
+            "type": "string"
+          },
+          "fullName": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 2147483647,
+            "minLength": 8,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "OPERATOR",
+              "TECHNICIAN"
+            ],
+            "pattern": "OPERATOR|TECHNICIAN",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "fullName",
+          "password",
+          "role"
+        ],
+        "type": "object"
+      },
       "CursorPageAssignmentResponse": {
         "properties": {
           "items": {
@@ -406,11 +450,11 @@
         },
         "type": "object"
       },
-      "CursorPageStatusChangeResponse": {
+      "CursorPageStaffUserResponse": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/StatusChangeResponse"
+              "$ref": "#/components/schemas/StaffUserResponse"
             },
             "type": "array"
           },
@@ -420,11 +464,11 @@
         },
         "type": "object"
       },
-      "CursorPageTechnicianResponse": {
+      "CursorPageStatusChangeResponse": {
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/TechnicianResponse"
+              "$ref": "#/components/schemas/StatusChangeResponse"
             },
             "type": "array"
           },
@@ -1095,6 +1139,30 @@
         },
         "type": "object"
       },
+      "StaffUserResponse": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
+            },
+            "type": "array"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "StatusChangeRequest": {
         "properties": {
           "reason": {
@@ -1134,27 +1202,6 @@
           },
           "toStatus": {
             "type": "string"
-          }
-        },
-        "type": "object"
-      },
-      "TechnicianResponse": {
-        "properties": {
-          "departments": {
-            "items": {
-              "$ref": "#/components/schemas/DepartmentSummary"
-            },
-            "type": "array"
-          },
-          "email": {
-            "type": "string"
-          },
-          "fullName": {
-            "type": "string"
-          },
-          "id": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -4572,17 +4619,19 @@
     },
     "/api/v1/users": {
       "get": {
-        "operationId": "findTechnicians",
+        "operationId": "findStaff",
         "parameters": [
           {
             "in": "query",
             "name": "role",
-            "required": true,
+            "required": false,
             "schema": {
               "enum": [
-                "TECHNICIAN"
+                "OPERATOR",
+                "TECHNICIAN",
+                "ADMIN"
               ],
-              "pattern": "TECHNICIAN",
+              "pattern": "OPERATOR|TECHNICIAN|ADMIN",
               "type": "string"
             }
           },
@@ -4612,11 +4661,39 @@
             "content": {
               "*/*": {
                 "schema": {
-                  "$ref": "#/components/schemas/CursorPageTechnicianResponse"
+                  "$ref": "#/components/schemas/CursorPageStaffUserResponse"
                 }
               }
             },
             "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      },
+      "post": {
+        "operationId": "createStaffUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserResponse"
+                }
+              }
+            },
+            "description": "Created"
           }
         },
         "tags": [
@@ -4633,6 +4710,37 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/v1/users/{id}": {
+      "get": {
+        "operationId": "findStaffUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserResponse"
                 }
               }
             },

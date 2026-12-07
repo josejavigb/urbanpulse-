@@ -15,8 +15,10 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
-  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext e incidents: con 2 hilos, una
-  # importacion larga no retrasa el cierre automatico (spec lifecycle/008, D-L15)
+  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext, incidents (conciliacion de
+  # adjuntos, spec incidents/016) y las metricas del registro de eventos (shared, cada 15 s): con 2 hilos, una importacion
+  # larga no retrasa el cierre automatico (spec lifecycle/008, D-L15). Si las metricas se retrasan, la antiguedad del
+  # pendiente mas antiguo sigue creciendo (spec shared/001)
   task:
     scheduling:
       pool:
@@ -37,7 +39,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate # el esquema lo crea Flyway (ADR-0005); Hibernate solo comprueba que coincide
-    show-sql: true
+    show-sql: false # solo en dev (spec shared/001): escribir cada consulta cuesta en las mediciones
     properties:
       hibernate:
         format_sql: true
@@ -57,10 +59,38 @@ server:
     # Tomcat solo descarta 2 MB de cuerpo sobrante por defecto: con subidas mayores cortaria la conexion antes de
     # responder 413. Con 100 MB, una subida de hasta ~120 MB recibe el 413; por encima, se corta (sin leer sin limite).
     max-swallow-size: 100MB
+    # Métricas de hilos y sesiones de Tomcat para Micrometer (ADR-0027, spec shared/001)
+    mbeanregistry:
+      enabled: true
+
+# Observabilidad (ADR-0027, spec shared/001): Actuator solo en el puerto de gestión, que no se publica fuera de la red
+# interna de Docker, y solo health y prometheus. Las etiquetas usan la ruta como plantilla, nunca ids.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  # La salud dice si la API puede atender (base de datos incluida). El correo es un canal secundario (ADR-0013): un SMTP
+  # caído no debe marcar el backend como caído en Docker Compose (spec shared/001)
+  health:
+    mail:
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        hikaricp.connections.acquire: true
 
 logging:
   pattern:
     level: "%5p [%X{requestId:-}]" # cada linea de log lleva el X-Request-ID de su peticion (spec identity/002)
+  # Texto por defecto (desarrollo y tests). JSON con el perfil perf y en Docker, con LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs
+  # (ADR-0027, spec shared/001); el requestId va entonces como campo del MDC
+  structured:
+    format:
+      console: ${LOGGING_STRUCTURED_FORMAT_CONSOLE:}
 
 springdoc:
   swagger-ui:
