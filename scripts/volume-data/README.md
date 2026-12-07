@@ -23,6 +23,8 @@ node scripts/volume-data/volume.mjs verify urbanpulse_ref_100000      # o en otr
 
 Termina con 0 si todo va bien, 1 si algo falla (una regla incumplida, el backend que no arranca o un error de PostgreSQL) y 2 con parámetros no válidos.
 
+**`generate` crea el esquema con las migraciones de `target/classes`.** Si cambias de rama, ejecuta antes `./mvnw clean`: Maven no borra de `target/` las migraciones que ya no existen en la rama, y la plantilla saldría con el esquema de otra.
+
 **`restore` reemplaza la base de las mediciones, que por defecto es `urbanpulse_bench`, no la de desarrollo (`urbanpulse`).** Cierra las sesiones que tenga abiertas, también las del backend. Para medir, arranca el backend apuntando a esa base: `DB_URL=jdbc:postgresql://localhost:5432/urbanpulse_bench`. Otra base se elige con `VOLUME_WORK_DB` (`DB_NAME` no se lee). La base de desarrollo nunca se reemplaza: `VOLUME_WORK_DB=urbanpulse` se rechaza, igual que una plantilla. `restore` tampoco reemplaza nunca una base del sistema. Solo copia una plantilla verificada: si `verify` encontró alguna regla incumplida al generarla, `restore` se niega antes de tocar la base de mediciones.
 
 Las plantillas generadas antes de este cambio no tienen `verified_at`: vuelve a generarlas.
@@ -49,6 +51,15 @@ Todas son opcionales. No hay ninguna contraseña en el repositorio: `psql` se ej
 | `JWT_SECRET` | (una aleatoria de un solo uso) | Secreto de ese backend, que no atiende a nadie |
 | `VOLUME_BACKEND_PORT` | `18080` | Puerto de ese backend |
 | `VOLUME_BACKEND_TIMEOUT` | `600` | Segundos que se espera a que responda |
+
+### Planes de las consultas (spec `incidents/014`)
+
+```bash
+node scripts/volume-data/explain.mjs --size 100000 --phase antes --writes
+node scripts/volume-data/explain.mjs --size 100000 --phase despues --writes
+```
+
+Restaura `urbanpulse_ref_<N>` en la base de trabajo (con las mismas comprobaciones que `restore`, así que termina con 1 si la plantilla no está verificada) y ejecuta las consultas C1 a C5 con `EXPLAIN (ANALYZE, BUFFERS)`: una ejecución de calentamiento y la mediana de tres. El SQL es el que genera Hibernate, capturado en `sql/explain/` por `IncidentQuerySqlCaptureTest`. C1 y C2 se miden también con el plan genérico. Con `--phase despues` aplica antes la migración de índices; con `--writes` mide además insertar 10.000 incidencias (se deshace) y el tamaño de cada índice; con `--all`, las 16 formas de C4. Guarda `<N>-<fase>.json` y `.md` en `docs/specs/incidents/014-indices-de-consultas/resultados/`.
 
 ## Qué datos genera
 
