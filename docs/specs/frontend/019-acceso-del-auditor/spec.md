@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: frontend
 rf: [RF02, RF18]
 autor: Ignacio
@@ -90,7 +90,7 @@ Sin almacenamiento nuevo. Los filtros del registro van en la URL; la sesión sig
 ## Impacto en otros módulos
 
 - **Rutas de otros dueños (`/incidents/new`, `/incidents/:id`):** solo cambian sus roles en `access.ts`, que es de P1, para cerrarlas al `AUDITOR`. Su pantalla no cambia. Se avisa en la PR a Fernando, Juanjo y José.
-- **Tests de navegación de otros dueños** que comprueban la redirección silenciosa de una ruta no permitida: pasan a comprobar el aviso de acceso denegado. Se declaran en el plan.
+- **Tests que comprueban la redirección silenciosa de una ruta no permitida:** son todos de P1 (`navigation.test.tsx` y `LoginPage.test.tsx`) y pasan a comprobar el aviso. No cambia ningún test de otro dueño.
 - **Specs `frontend/001` y `frontend/008`:** se actualizan sus criterios de ruta no permitida y la tabla de rutas.
 
 ## Supuestos
