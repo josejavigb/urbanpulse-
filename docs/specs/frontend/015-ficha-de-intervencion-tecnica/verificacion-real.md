@@ -1,5 +1,7 @@
 # Verificación de la ficha técnica · 2026-12-03
 
+La integración posterior del 503 del almacén y la actualización de BD con datos anteriores se verificaron con servicios reales el 2026-12-06: [informe, resultados y capturas](verificacion-almacen-real.md). Este documento conserva la comprobación inicial de la ficha.
+
 Refs #231. Implementación de [frontend/015](spec.md) sobre `develop f38c957`, después del merge autorizado de #275. Entrega del editor en el detalle actual; no se cierra la integración desde «Mis trabajos».
 
 ## Entorno

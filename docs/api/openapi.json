@@ -3327,7 +3327,7 @@
                 }
               }
             },
-            "description": "Rol no permitido: FORBIDDEN"
+            "description": "Rol no permitido, o la incidencia no es de uno de sus departamentos: FORBIDDEN"
           },
           "404": {
             "content": {
@@ -4182,6 +4182,19 @@
               "exclusiveMinimum": 0,
               "format": "int64",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "PRIORITY",
+                "NEWEST",
+                "OLDEST"
+              ],
+              "type": "string"
             }
           },
           {

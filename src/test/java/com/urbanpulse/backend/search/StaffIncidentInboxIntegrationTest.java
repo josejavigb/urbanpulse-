@@ -58,7 +58,7 @@ class StaffIncidentInboxIntegrationTest {
 
     @Test
     @Transactional
-    void search_byDistrictKeepsCursorAcrossEmptyAndPartialPages() {
+    void search_byDistrictFillsThePageAcrossBatchesInsteadOfReturningAnEmptyOne() {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
         long reporterId = NEXT_REPORTER.getAndIncrement();
         long first = insert(reporterId, "first", IncidentPriority.URGENT);
@@ -68,13 +68,11 @@ class StaffIncidentInboxIntegrationTest {
 
         StaffIncidentInboxFilters filters = new StaffIncidentInboxFilters(
                 null, null, null, null, null, "district-7", null);
-        var emptyPage = service.search(filters, 2, null);
-        var matchingPage = service.search(filters, 2, emptyPage.nextPageToken());
+        // Spec search/011: el primer lote (first, second) no tiene coincidencias y se lee el siguiente
+        var page = service.search(filters, 2, null);
 
-        assertThat(emptyPage.items()).isEmpty();
-        assertThat(emptyPage.nextPageToken()).isNotBlank();
-        assertThat(matchingPage.items()).extracting(StaffIncidentSummary::id).containsExactly(third);
-        assertThat(matchingPage.nextPageToken()).isNull();
+        assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(third);
+        assertThat(page.nextPageToken()).isNull();
         assertThat(first).isLessThan(third);
     }
 

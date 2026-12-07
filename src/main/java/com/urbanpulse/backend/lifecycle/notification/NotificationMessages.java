@@ -25,6 +25,11 @@ final class NotificationMessages {
         return "El ciudadano ha respondido a tu solicitud de información sobre la incidencia «" + title + "».";
     }
 
+    /** Texto del aviso a los técnicos de una incidencia asignada a su departamento (spec lifecycle/010). */
+    static String assignedToDepartment(String title) {
+        return "Nueva incidencia asignada a tu departamento: «" + title + "»";
+    }
+
     /** Nombre en español del estado, para el texto del aviso. */
     private static String label(IncidentStatus status) {
         return switch (status) {
