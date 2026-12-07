@@ -87,13 +87,15 @@ public class AssignmentService {
 
     /**
      * Sustituye la asignación activa, guarda el StatusChange con el motivo y publica la auditoría.
-     * IncidentStatusChanged solo se publica si el estado cambia: una reasignación no lo publica.
+     * IncidentStatusChanged solo se publica si el estado cambia: una reasignación no lo publica. IncidentAssigned se
+     * publica siempre, al final y en la misma transacción, con el startedAt de la asignación nueva (spec 010): si algo
+     * falla antes, no se publica.
      */
     private void recordAssignment(Long incidentId, Long departmentId, Long actorId, IncidentStatus fromStatus,
                                   String reason) {
 
         Instant now = Instant.now();
-        replaceActiveAssignment(incidentId, departmentId, actorId, now);
+        Assignment assignment = replaceActiveAssignment(incidentId, departmentId, actorId, now);
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId, fromStatus,
                 IncidentStatus.ASSIGNED, reason, now));
         if (fromStatus != IncidentStatus.ASSIGNED) {
@@ -102,6 +104,7 @@ public class AssignmentService {
         }
         eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.ASSIGN, actorId, incidentId, fromStatus,
                 IncidentStatus.ASSIGNED, departmentId, reason, saved.getCreatedAt()));
+        eventPublisher.publishEvent(new IncidentAssigned(incidentId, departmentId, assignment.getStartedAt()));
     }
 
     /**
@@ -136,15 +139,15 @@ public class AssignmentService {
     }
 
     /**
-     * Cierra la asignación activa y crea la nueva. La activa se cierra primero para respetar el índice único
-     * (decisión 4).
+     * Cierra la asignación activa y crea la nueva, que devuelve. La activa se cierra primero para respetar el índice
+     * único (decisión 4).
      */
-    private void replaceActiveAssignment(Long incidentId, Long departmentId, Long actorId, Instant now) {
+    private Assignment replaceActiveAssignment(Long incidentId, Long departmentId, Long actorId, Instant now) {
 
         assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).ifPresent(active -> active.end(now));
         assignmentRepository.flush();
         try {
-            assignmentRepository.saveAndFlush(Assignment.start(incidentId, departmentId, actorId, now));
+            return assignmentRepository.saveAndFlush(Assignment.start(incidentId, departmentId, actorId, now));
         } catch (DataIntegrityViolationException e) {
             if (violatesActiveIndex(e)) {
                 throw new AssignmentConflictException(incidentId);

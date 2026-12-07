@@ -23,7 +23,7 @@ Con los valores por defecto tarda alrededor de un minuto en un portátil. Al fin
 
 **Código de salida:**
 - `0`: todo bien.
-- `1`: el backend no responde, el personal no puede entrar o alguna incidencia ha dado un error. Se ven en el resumen, con el paso y el `code`.
+- `1`: el backend no responde, el personal no puede entrar, un departamento de alguna categoría activa no tiene técnicos o alguna incidencia ha dado un error. Se ven en el resumen, con el paso y el `code`.
 - `2`: algún parámetro no es válido.
 
 ## Qué crea
@@ -48,7 +48,7 @@ Con los valores por defecto tarda alrededor de un minuto en un portátil. Al fin
   - asignación al departamento de su categoría;
   - comentarios del personal en un 25 % de las que ya están en curso;
   - un 5 % casi repetidas: misma categoría, a menos de 30 m y con un título parecido.
-- **El trabajo del personal** lo reparte entre los 4 operadores (`operador@`, y de `operador2@` a `operador4@`) y los 9 técnicos (`tecnico@`, y de `tecnico2@` a `tecnico9@`) del perfil `dev`, todos con la contraseña `urbanpulse-dev`.
+- **El trabajo del personal** lo reparte entre los 4 operadores (`operador@`, y de `operador2@` a `operador4@`) y los 9 técnicos (`tecnico@`, y de `tecnico2@` a `tecnico9@`) del perfil `dev`, todos con la contraseña `urbanpulse-dev`. Cada incidencia la empieza un técnico de su departamento asignado, elegido al azar entre los que tienen ese departamento en `GET /api/v1/users/me` (spec `lifecycle/010`): `:start` da 403 a los demás. Si un departamento de una categoría activa no tiene técnicos, el script lo dice y termina con `1` antes de registrar a nadie.
 
 ## Límites
 

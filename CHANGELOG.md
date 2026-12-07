@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Evento de asignación y avisos a los técnicos del departamento (spec `lifecycle/010`, issue #225): al asignar o reasignar una incidencia, `lifecycle` publica `IncidentAssigned` (incidencia, departamento e instante en que empieza la asignación), y cada técnico del departamento recibe un aviso, y un correo si lo tiene activado, una sola vez aunque el evento llegue repetido. En una reasignación solo se avisa al departamento nuevo.
 - UUID estable de la incidencia junto al id numérico (spec `incidents/015`, issue #196, propuesta de ADR-0018). Cada incidencia, también las anteriores, tiene un `uuid` único e inmutable. Se devuelve en el alta, en el detalle y en «Mis incidencias», y `IncidentCreated` lo lleva como `incidentUuid`. El `Long` sigue siendo la clave y va en las URL. `IncidentService.uuidOf` e `idOf` traducen entre los dos sin sesión.
 - Ficha de intervención técnica en el detalle (spec `frontend/015`, issue #231): verificación de asignación, guardado secuencial de comentario/evidencia con éxito parcial, borrador conservado al refrescar y resolución separada con nota. La confirmación de resolución no bloquea un trabajo reabierto y empezado de nuevo. Los técnicos no asignados conservan los formularios de comentarios y adjuntos del contrato vigente. No repite operaciones confirmadas ni promete atomicidad; resuelve la presentación de acciones a un técnico ajeno (D-F1) y documenta la limitación de respuesta perdida (D-F4).
 - Departamento asignado e historial paginado de prioridad en el detalle para personal (spec `frontend/014`, issue #205), con consulta de asignación acotada, nombre de departamentos inactivos y errores/reintentos independientes. Al refrescar, ambos bloques esperan a que el detalle vuelva a validar el acceso.
@@ -41,6 +42,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- `POST /api/v1/incidents/{id}:start` solo deja empezar a un técnico de los departamentos de la asignación activa; fuera de ellos responde 403 `FORBIDDEN`, después del 404 y del 409 (spec `lifecycle/010`, issue #225). El script de demo elige como técnico a uno del departamento asignado y termina con un error claro si un departamento no tiene técnicos, y la pantalla de acciones del personal oculta "Empezar" a un técnico de otro departamento. Cierra la deuda D-L5; D-L4 sigue abierta hasta la #301, y se registra la D-L21 (la carga por SQL de `scripts/volume-data` todavía elige técnicos de cualquier departamento).
 - ADR derivados del DD-001, en `proposed` (issue #233): servicios con su propia base de datos y nginx en el frontend (ADR-0022, sustituye en parte al 0003), comunicación por HTTP desde el registro de eventos con un sobre común (ADR-0023, amplía el 0004), tokens firmados con RS256 (ADR-0024, modifica el 0001), resiliencia común con Resilience4j (ADR-0025) y la cabecera `Idempotency-Key` (ADR-0026, complementa el 0008). El modelo C4 añade, como `Futuro`, el rol de auditor, los dos servicios con sus bases de datos y sus relaciones, y la sección 8 del DD-001 enlaza cada ADR.
 - DD-006: el técnico solo ve los indicadores de su departamento (Q-3 resuelta), con el departamento asignado en `incident_facts` y el evento de asignación de la #225.
 - DD-002 actualizado para la entrega provisional del 30 de noviembre: revisiones y dependencias vigentes, ejemplo de reportes unidos sin sobrescribir contexto y decisiones pendientes explícitas, sin implementación ni aceptación arquitectónica (issue #266).
@@ -56,9 +58,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Fixed
 
 - El detalle reconoce el 503 `ATTACHMENT_STORAGE_UNAVAILABLE` integrado en #291: muestra el error del almacén y conserva la evidencia para reintento manual sin repetir el comentario confirmado. Los errores de transporte y demás resultados ambiguos mantienen el aviso de comprobar el historial (spec `frontend/015`, #231).
-
 - Tests del frontend que se quedaban en «Cargando…» con la suite entera en paralelo (issue #157): con la máquina cargada, pintar una pantalla tardaba más de 1 s, la espera por defecto de `findBy*` y `waitFor`. Ahora esperan hasta 5 s (`src/test/setup.ts`), y cada test tiene 15 s. No cambia ninguna comprobación.
 - Correos atascados en «enviando» (issue #260, deuda D-L20): si la aplicación caía, o había un error inesperado, mientras enviaba un correo, se quedaba en `SENDING` para siempre. Ahora se guarda cuándo se reservó el envío y una tarea periódica pasa a `FAILED` los que superan `URBANPULSE_MAIL_SENDING_TIMEOUT` (10 min), sin reenviarlos para no duplicarlos.
+
+- Adaptación y análisis offline de los experimentos de capacidad/pico (spec `search/010`, issue #184): contratos de conexión al kit, estadísticos, recuperación, comparación y plantilla con procedencia de datos, sin mediciones ni infraestructura nueva. La ausencia de mesetas o de K ventanas válidas se señala como evidencia incompleta; reparto alineado con DD-007 y percentiles oficiales de k6. Un resultado sin confirmar con datos incompletos se marca como no verificable, separado de no observado con evidencia suficiente.
 
 ## [0.1.0] - 2026-11-06
 

@@ -69,6 +69,10 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Verificación final
 
+- [x] Actualización del 2026-12-07 sobre `develop 46eb12b`: incorpora #185 y #286 sin conflictos de código. Aplicada la observación de Nacho en #309 (lista continua en Fixed) y eliminada la duplicación exacta de frontend/014 tras #285, conservando una entrada. Sin cambios funcionales propios adicionales ni modificaciones manuales de P3.
+- [x] Verificación tras actualizar: **1730 tests backend, cero fallos/errores/omitidos; BUILD SUCCESS**, incluidos OpenAPI y modularidad; **604 tests frontend en 56 archivos**, lint/build correctos; **97 tests de scripts**, cero fallos. Tipos regenerados mediante npm; contrato sin editar manualmente. `git diff --check` correcto. Los avisos previos de lint en identity y tamaño de bundle se mantienen.
+- [x] Dependencias contrastadas: #184 está cerrada tras integrar #185 y #225 cerrada tras #286. La política de lectura #192/#293 y el tablero #204 siguen pendientes. #312 publica observabilidad y un smoke, no el kit #237; no se ejecutan mediciones finales ni se implementan cambios de #313 aún sin integrar.
+
 - [x] Integración #309 sobre `984cf93`: `./mvnw -B verify` con **1689 tests, cero fallos/errores/omitidos; BUILD SUCCESS**. Frontend: **591 tests en 56 archivos**, lint/build correctos. Actualización real de BD y fallo/recuperación del almacén también comprobados. Tipos regenerados por los scripts npm existentes; avisos de lint ajenos y tamaño del bundle documentados, sin errores.
 - [x] Matriz criterio → evidencia:
 
