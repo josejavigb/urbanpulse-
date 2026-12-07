@@ -9,6 +9,8 @@
  *   - Sin tag "Futuro"  -> entra en la versión preliminar (v0.1, web mobile-first).
  *   - Tag "Futuro"      -> previsto por el enunciado, aún no implementado.
  *     Se dibuja con borde discontinuo y semitransparente.
+ *   - Tag "Operación"   -> herramienta de operación (métricas, paneles y pruebas de carga), no parte de la
+ *     aplicación (ADR-0027). Solo sale en la vista "Operacion".
  */
 workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbanas (Málaga)." {
 
@@ -57,6 +59,12 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y tablas resumen del panel." "PostgreSQL 16" "Database,Futuro"
             externalDataService = container "Servicio de datos externos" "Importa catálogos urbanos y meteorología, y calcula el contexto de cada incidencia (DD-002)." "Spring Boot (Java 17)" "Futuro"
             externalDataDb = container "Base de datos de datos externos" "Catálogos urbanos, observaciones meteorológicas y contextos calculados." "PostgreSQL 16" "Database,Futuro"
+
+            // Operación (ADR-0027, spec shared/001): perfiles observability y loadtest de Docker Compose
+            prometheus = container "Prometheus" "Lee y guarda las métricas del backend y de PostgreSQL, y evalúa las alertas." "Prometheus" "Operación"
+            grafana = container "Grafana" "Paneles del servicio, de la base de datos y de la resiliencia." "Grafana" "Operación"
+            postgresExporter = container "Exportador de PostgreSQL" "Traduce las estadísticas de PostgreSQL a métricas de Prometheus." "postgres_exporter" "Operación"
+            k6 = container "k6" "Genera carga contra la API y envía sus métricas de cliente a Prometheus." "k6" "Operación"
         }
 
         # ------------------------------------------------------------------
@@ -102,6 +110,14 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.externalDataService -> datosAbiertos "Refresca distritos, barrios y activos urbanos" "HTTPS (CSV/GeoJSON)" "Futuro"
         urbanPulse.externalDataService -> meteo "Obtiene observaciones meteorológicas" "HTTPS/JSON" "Futuro"
 
+        # Operación (ADR-0027)
+        urbanPulse.prometheus -> urbanPulse.api "Lee las métricas cada 15 s (/actuator/prometheus, puerto de gestión)" "HTTP"
+        urbanPulse.prometheus -> urbanPulse.postgresExporter "Lee las métricas de PostgreSQL cada 15 s" "HTTP"
+        urbanPulse.postgresExporter -> urbanPulse.db "Consulta las estadísticas" "SQL"
+        urbanPulse.grafana -> urbanPulse.prometheus "Consulta las series de los paneles" "HTTP (PromQL)"
+        urbanPulse.k6 -> urbanPulse.api "Envía peticiones de prueba" "HTTP/JSON (REST)"
+        urbanPulse.k6 -> urbanPulse.prometheus "Envía sus métricas de cliente" "HTTP (remote write)"
+
         # Relaciones entre bloques del backend (propiedad por bloque en AGENTS.md; eventos en ADR-0004).
         # Se declaran DESPUÉS de las de contenedor para que el diagrama de contenedores
         # conserve las descripciones de arriba en lugar de deducirlas de aquí.
@@ -146,6 +162,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         container urbanPulse "Contenedores" "Contenedores de UrbanPulse." {
             title "[Contenedores] UrbanPulse - visión objetivo"
             include *
+            exclude "element.tag==Operación"
             autoLayout lr
         }
 
@@ -164,12 +181,21 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             include *
             exclude "element.tag==Futuro"
             exclude "relationship.tag==Futuro"
+            exclude "element.tag==Operación"
+            autoLayout lr
+        }
+
+        container urbanPulse "Operacion" "Herramientas de operación del monolito (ADR-0027)." {
+            title "[Contenedores] UrbanPulse - observabilidad y pruebas de carga"
+            include "element.tag==Operación"
+            include urbanPulse.api urbanPulse.db
             autoLayout lr
         }
 
         component urbanPulse.api "Componentes" "Bloques funcionales del backend (P1–P5)." {
             title "[Componentes] Backend API - bloques funcionales"
             include *
+            exclude "element.tag==Operación"
             autoLayout lr
         }
 
@@ -206,6 +232,9 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             element "Futuro" {
                 border dashed
                 opacity 50
+            }
+            element "Operación" {
+                background #6b4f9e
             }
             relationship "Futuro" {
                 style dashed
