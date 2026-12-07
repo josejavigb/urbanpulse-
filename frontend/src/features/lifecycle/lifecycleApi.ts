@@ -40,6 +40,17 @@ export function fetchPrioritySuggestion(incidentId: number, signal?: AbortSignal
   return apiFetch<IncidentPrioritySuggestion>(`/api/v1/incidents/${incidentId}/priority-suggestion`, { signal })
 }
 
+/**
+ * El departamento de la asignación activa de la incidencia, o null si no tiene (spec lifecycle/010, decisión P-2). Pide
+ * solo la asignación más reciente, que es la activa si no tiene endedAt.
+ */
+export async function activeDepartmentId(incidentId: number, signal?: AbortSignal): Promise<number | null> {
+  const page = await apiFetch<Schemas['CursorPageAssignmentResponse']>(
+    `/api/v1/incidents/${incidentId}/assignments?pageSize=1`, { signal })
+  const latest = page.items?.[0]
+  return latest && latest.endedAt == null ? latest.departmentId ?? null : null
+}
+
 /** Sin includeInactive, el backend solo devuelve los departamentos activos: los únicos a los que se puede asignar. */
 export function fetchActiveDepartments(): Promise<Department[]> {
   return apiFetch<Department[]>('/api/v1/departments')

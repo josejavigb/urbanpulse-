@@ -3469,7 +3469,7 @@
                 }
               }
             },
-            "description": "Rol no permitido: FORBIDDEN"
+            "description": "Rol no permitido, o la incidencia no es de uno de sus departamentos: FORBIDDEN"
           },
           "404": {
             "content": {
