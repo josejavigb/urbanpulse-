@@ -13,8 +13,11 @@ const CATEGORIES = [
   { id: 7, name: 'Residuos y contenedores', departmentId: 3 },
   { id: 8, name: 'Señalización y semáforos', departmentId: 4 },
 ]
-const plan = (seed = 42, incidents = 2000) =>
-  buildPlan({ incidents, citizens: 300, seed, categories: CATEGORIES, operators: 4, technicians: 9 })
+// Los departamentos de cada técnico, por índice, como en el perfil dev (spec identity/011): el 6 tiene dos técnicos
+const TECHNICIAN_DEPARTMENTS = [[6, 2], [1], [2], [3], [4], [5], [6], [3, 5], [1, 4]]
+const plan = (seed = 42, incidents = 2000) => buildPlan({
+  incidents, citizens: 300, seed, categories: CATEGORIES, operators: 4, technicianDepartments: TECHNICIAN_DEPARTMENTS,
+})
 
 // Distancia aproximada en metros entre dos puntos cercanos (solo para el test)
 function meters(a, b) {
@@ -83,6 +86,34 @@ describe('plan de la demo', () => {
     const photos = plans.filter(p => p.photo).length
     assert.ok(duplicates > 50 && duplicates < 150, `${duplicates} casi repetidas`)
     assert.ok(photos > 500 && photos < 700, `${photos} con foto`)
+  })
+
+  it('empieza cada incidencia un técnico del departamento al que se asignó (spec lifecycle/010, criterio 18)', () => {
+    let started = 0
+    for (const p of plan()) {
+      const assign = p.steps.find(step => step.action === 'assign')
+      const start = p.steps.find(step => step.action === 'start')
+      if (!start) continue
+      started++
+      assert.ok(TECHNICIAN_DEPARTMENTS[start.actor.index].includes(assign.body.departmentId),
+        `la incidencia ${p.index} la empieza el técnico ${start.actor.index}, que no es del departamento ${assign.body.departmentId}`)
+    }
+    assert.ok(started > 0)
+  })
+
+  it('reparte el trabajo entre todos los técnicos de un departamento', () => {
+    const startersOf6 = new Set(plan().flatMap(p => {
+      const assign = p.steps.find(step => step.action === 'assign')
+      const start = p.steps.find(step => step.action === 'start')
+      return start && assign.body.departmentId === 6 ? [start.actor.index] : []
+    }))
+    assert.deepEqual([...startersOf6].sort(), [0, 6])
+  })
+
+  it('si un departamento no tiene técnicos, lo dice con un error claro', () => {
+    assert.throws(() => buildPlan({
+      incidents: 50, citizens: 10, seed: 1, categories: CATEGORIES, operators: 4, technicianDepartments: [[1], [2]],
+    }), /El departamento \d+ no tiene técnicos/)
   })
 
   it('crea los ciudadanos con su correo de demo y un 3 % con el correo activado', () => {
