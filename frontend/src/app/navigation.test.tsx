@@ -49,6 +49,27 @@ describe('navegación según el rol', () => {
     expect(screen.getByRole('button', { name: 'Mapa: en preparación' })).toBeDisabled()
   })
 
+  it('el auditor ve Auditoría, Avisos y Perfil, con su rol, y empieza en la auditoría (spec frontend/019, criterios 1 y 2)', async () => {
+    const router = renderAt('/', 'AUDITOR')
+
+    expect(await heading('Auditoría')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    expect(tabs()).toEqual(['/audit-logs', '/notifications', '/profile'])
+    const nav = within(screen.getByRole('navigation', { name: 'Navegación principal' }))
+    for (const name of [/Nueva/, /Bandeja/, /Mapa/, /Administración/]) {
+      expect(nav.queryByRole('link', { name })).not.toBeInTheDocument()
+      expect(nav.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(nav.getByText('Auditor')).toBeInTheDocument()
+  })
+
+  it('una ruta que no existe lleva al auditor a la auditoría (spec frontend/019, criterio 1)', async () => {
+    const router = renderAt('/no-existe', 'AUDITOR')
+
+    expect(await heading('Auditoría')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/audit-logs')
+  })
+
   it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s no ve Administración y vuelve a su inicio desde /admin', async role => {
     const router = renderAt('/admin/categories', role)
 
@@ -172,9 +193,9 @@ describe('número de avisos sin leer en la campana (spec frontend/010)', () => {
   const unreadCountIs = (unreadCount: number) =>
     server.use(http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ unreadCount })))
   const nav = () => within(screen.getByRole('navigation', { name: 'Navegación principal' }))
-  const homeOf: Record<Role, string> = { CITIZEN: 'Mis incidencias', OPERATOR: 'Bandeja', TECHNICIAN: 'Bandeja', ADMIN: 'Administración' }
+  const homeOf: Record<Role, string> = { CITIZEN: 'Mis incidencias', OPERATOR: 'Bandeja', TECHNICIAN: 'Bandeja', ADMIN: 'Administración', AUDITOR: 'Auditoría' }
 
-  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN'])('%s con 3 sin leer ve "3" y el enlace se anuncia como "Avisos, 3 sin leer" (criterio 1)', async role => {
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN', 'AUDITOR'])('%s con 3 sin leer ve "3" y el enlace se anuncia como "Avisos, 3 sin leer" (criterio 1)', async role => {
     unreadCountIs(3)
     renderAt('/', role)
     await heading(homeOf[role])

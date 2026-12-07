@@ -20,7 +20,8 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
   - el perfil dice "Auditor";
   - el recorrido de todas las rutas con su primer rol sigue cubriendo cada una, y `homeOf` del test incluye `AUDITOR`.
 - Verificar: `cd frontend && npx vitest run src/app/navigation.test.tsx && npm run build`
-- [ ] Hecho
+- Nota de la build: `homeOf` pasa a leer un `Record<Role, string>`, así que un rol sin inicio no compila. Las rutas de la incidencia usan la lista nueva `INCIDENT_ROLES` (`CITIZEN` y `STAFF`).
+- [x] Hecho
 
 ### 2. Acceso denegado (criterios 7, 8 y 9) (45–60 min)
 

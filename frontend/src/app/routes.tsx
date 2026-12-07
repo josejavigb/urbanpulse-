@@ -32,6 +32,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/map': placeholder('Mapa'), // P4
   '/notifications': <NotificationsPage />, // P3
   '/profile': <ProfilePage />, // P1
+  '/audit-logs': <AuditLogPage />, // P1
   '/admin': <AdminHomePage />, // P1
   '/admin/departments': <DepartmentsPage />, // P1
   '/admin/categories': <CategoriesPage />, // P1

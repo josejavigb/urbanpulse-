@@ -30,7 +30,14 @@ const adminItems: Item[] = [
   { to: '/map', label: 'Mapa', Icon: MapIcon },
 ]
 
-const itemsOf: Record<Role, Item[]> = { CITIZEN: citizenItems, OPERATOR: staffItems, TECHNICIAN: staffItems, ADMIN: adminItems }
+// El auditor solo lee la auditoría (spec frontend/019)
+const auditorItems: Item[] = [
+  { to: '/audit-logs', label: 'Auditoría', Icon: ListIcon },
+]
+
+const itemsOf: Record<Role, Item[]> = {
+  CITIZEN: citizenItems, OPERATOR: staffItems, TECHNICIAN: staffItems, ADMIN: adminItems, AUDITOR: auditorItems,
+}
 
 // A partir de 100 se ve "99+"; el nombre accesible dice el número real (spec frontend/010, decisión 4)
 const shortCount = (count: number) => (count > 99 ? '99+' : String(count))
