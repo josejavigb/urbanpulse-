@@ -1,1 +1,1 @@
-select a1_0.id,a1_0.content_type,a1_0.created_at,a1_0.incident_id,a1_0.sha256,a1_0.size_bytes,a1_0.storage_key,a1_0.uploader_id from attachments a1_0 where a1_0.incident_id=$1 order by a1_0.created_at desc,a1_0.id desc fetch first $2 rows only
+select a1_0.id,a1_0.content_type,a1_0.created_at,a1_0.incident_id,a1_0.sha256,a1_0.size_bytes,a1_0.storage_key,a1_0.storage_location,a1_0.uploader_id from attachments a1_0 where a1_0.incident_id=$1 order by a1_0.created_at desc,a1_0.id desc fetch first $2 rows only
