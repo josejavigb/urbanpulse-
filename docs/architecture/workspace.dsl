@@ -27,7 +27,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         tecnico = person "Técnico" "Acepta trabajos, actualiza el progreso y documenta la resolución."
         administrador = person "Administrador" "Gestiona usuarios, roles, categorías, departamentos y fuentes."
         analista = person "Analista" "Explora indicadores, patrones espaciales y resultados de modelos." "Futuro"
-        auditor = person "Auditor" "Consulta y analiza la auditoría de las incidencias; solo lee (DD-003, ADR-0021 propuesto)." "Futuro"
+        auditor = person "Auditor" "Consulta la auditoría de las incidencias; solo lee (ADR-0021, spec identity/013). El panel de análisis llega con el servicio de auditoría (DD-003)."
 
         # ------------------------------------------------------------------
         # Sistema en alcance
@@ -93,7 +93,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         correo -> ciudadano "Entrega avisos de cambio de estado" "Email"
 
         # Segunda iteración (DD-001; ADR-0022 y ADR-0023 propuestos)
-        auditor -> urbanPulse.app "Consulta el panel de auditoría" "" "Futuro"
+        auditor -> urbanPulse.app "Consulta el registro de auditoría (solo lectura) y, con el DD-003, su panel"
         urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, repartido por nginx)" "HTTPS/JSON (REST)" "Futuro"
         urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
         urbanPulse.api -> urbanPulse.externalDataService "Pide el contexto de cada incidencia nueva desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"

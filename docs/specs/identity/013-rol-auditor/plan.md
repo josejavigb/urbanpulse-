@@ -74,7 +74,8 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
   - `CHANGELOG.md`.
 - Test que lo demuestra: `DevSeedIntegrationTest`, una fila más (`auditor@urbanpulse.dev`, `AUDITOR`) y que lee la auditoría.
 - Verificar: `./mvnw -Dtest=DevSeedIntegrationTest test`
-- [ ] Hecho
+- Nota de la build: además, en el C4 el auditor y su relación con la aplicación web dejan de ser `Futuro` (siguen como `Futuro` el servicio y el panel de auditoría), validado con la CLI de Structurizr.
+- [x] Hecho
 
 ## Verificación final
 
