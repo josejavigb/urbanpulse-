@@ -33,6 +33,7 @@ P2 protege detalle, lectura y aportación de comentarios y adjuntos, y descarga.
 | GET /api/v1/incidents/{id} | 404 INCIDENT_NOT_FOUND |
 | GET y POST /api/v1/incidents/{id}/comments o /attachments | 404 INCIDENT_NOT_FOUND |
 | GET /api/v1/attachments/{attachmentId}/content | 404 ATTACHMENT_NOT_FOUND |
+| POST /api/v1/incidents/{id}/comments o /attachments, técnico del departamento sin la asignación vigente | 403 `FORBIDDEN`: puede leer la incidencia (no hay nada que ocultar), pero solo aporta el técnico asignado |
 
 Se conservan autenticación, DTO y permisos de escritura específicos de cada operación.
 
@@ -40,7 +41,7 @@ Se conservan autenticación, DTO y permisos de escritura específicos de cada op
 
 - El servidor obtiene la identidad y los roles de la sesión autenticada. La consulta recibe el área (`bbox`), los filtros del mapa y el límite. Solo la autorización del servidor determina el ámbito del actor.
 - La consulta acotada de P2 combina ámbito, `bbox` y filtros en la base de datos antes del orden y de `limit + 1`. P4 consume exclusivamente la fachada pública y el resultado acotado. `truncated` se calcula con las filas visibles de esa consulta.
-- Para el permiso por ámbito técnico, la consulta solo puede devolver filas cuya visibilidad esté acreditada. La falta de pertenencias o asignaciones, o la imposibilidad de resolver el ámbito, jamás concede una consulta global. La respuesta concreta ante un fallo de resolución y la combinación de permisos de varios roles quedan por acordar.
+- Para el permiso por ámbito técnico, la consulta solo puede devolver filas cuya visibilidad esté acreditada. La falta de pertenencias o asignaciones, o la imposibilidad de resolver el ámbito, jamás concede una consulta global. Si la consulta de pertenencias o de asignaciones falla, la petición falla (5xx): nunca se interpreta como "sin ámbito" ni como "ámbito global". No hay roles combinados: cada usuario tiene un único rol (P1).
 - `IncidentService.findForMap(IncidentMapCriteria)` es el punto de extensión actual de #181. Queda por acordar si se mantiene esa firma o se expone una equivalente. La solución debe respetar ADR-0003.
 
 ## Eventos (ADR-0004)
@@ -53,22 +54,28 @@ P1 es propietario de las pertenencias y P3 de las asignaciones. P2 conserva repo
 
 ## Impacto en otros módulos
 
-[#235](https://github.com/josejavigb/urbanpulse-/issues/235) prevé exponer las pertenencias vigentes desde `identity`. [#225](https://github.com/josejavigb/urbanpulse-/issues/225) cubre el inicio del trabajo y los avisos por departamento. Fernando y José deben confirmar qué entrega de `lifecycle` expondrá la asignación vigente para las consultas de P2. Revisar con Javi y Juanjo los consumidores de listados y mapa. Mantener la privacidad por reporte de [DD-004](../../../design-docs/DD-004-incidencias-normalizadas.md) y [DD-005](../../../design-docs/DD-005-imagenes-en-servicio-externo.md).
+[#235](https://github.com/josejavigb/urbanpulse-/issues/235) prevé exponer las pertenencias vigentes desde `identity`. [#225](https://github.com/josejavigb/urbanpulse-/issues/225) cubre el inicio del trabajo y los avisos por departamento. La asignación vigente la expone `lifecycle` implementando una interfaz que define `incidents` (acuerdo con José en la #293). Revisar con Javi y Juanjo los consumidores de listados y mapa. Mantener la privacidad por reporte de [DD-004](../../../design-docs/DD-004-incidencias-normalizadas.md) y [DD-005](../../../design-docs/DD-005-imagenes-en-servicio-externo.md).
 
-Juanjo revisó en `f0b86ea` los requisitos que RF08 exige a la consulta y los seis escenarios de prueba del mapa. La matriz de permisos y la fachada concreta siguen pendientes del acuerdo entre P1, P2 y P3. [Revisión de RF08](https://github.com/josejavigb/urbanpulse-/pull/265#pullrequestreview-6112210930).
+Juanjo revisó en `f0b86ea` los requisitos que RF08 exige a la consulta y los seis escenarios de prueba del mapa. La matriz de permisos y las fachadas de P1 y P3 ya están acordadas (ver "Supuestos"). [Revisión de RF08](https://github.com/josejavigb/urbanpulse-/pull/265#pullrequestreview-6112210930).
 
 ## Integración que se puede preparar ya
 
-La PR [#280](https://github.com/josejavigb/urbanpulse-/pull/280) implementa la consulta de pertenencias de #235. Hasta que se integre, las pruebas de P2 pueden cubrir pertenencia múltiple, vacía y revocada con datos sintéticos. Para la asignación vigente de #225, P2 puede preparar casos de prueba de reasignación y pérdida de acceso sin importar código de P3. La fuente de producción sigue pendiente de acuerdo con José. Una llamada directa de P2 a P3 contradice la dirección permitida por ADR-0003 y AGENTS.md. Si se propone esa dependencia, hay que resolver el ciclo y aprobar un ADR antes de integrarla. Para una proyección por eventos, el acuerdo debe garantizar que una revocación confirmada ya surte efecto en la siguiente lectura.
+La consulta de pertenencias de #235 ya está en `develop` con la PR [#280](https://github.com/josejavigb/urbanpulse-/pull/280) (`UserDirectory.departmentIdsOf` y `technicianIdsIn`). Para la asignación vigente, `incidents` define la interfaz y `lifecycle` la implementa (José, con la #225): no hay llamada de P2 a P3 ni ciclo, así que no hace falta ADR. Hasta que esa implementación exista, las pruebas de P2 usan un doble de la interfaz con asignaciones sintéticas: reasignación, sin asignación, pertenencia múltiple, vacía y revocada.
 
 El mapa de #181 ya está en `develop`. P4 podrá probarlo contra la decisión real de #192 cuando estén integradas ambas fuentes. D-22 permanece abierta hasta validar los permisos con datos reales.
 
 ## Supuestos
 
 - [CONFIRMADO] La revisión de #181 requiere aplicar el ámbito antes de `limit + 1`. Un filtro del navegador no protege la petición directa.
-- [PENDIENTE] Concretar si la pertenencia al departamento basta en todos los estados o si, al comenzar una intervención, también se exige la asignación personal. Acordar el tratamiento de un caso sin asignación y de roles combinados conforme a las reglas vigentes.
-- [PENDIENTE] Acordar las fachadas públicas, la dirección de dependencias y qué entregas de #235 y #225 garantizan las pertenencias y la asignación vigentes. Concretar cuándo se reflejan una baja de departamento y una reasignación confirmada, incluso en sesiones abiertas.
+- [CONFIRMADO] Matriz del técnico (decisión de Fernando, 2026-12-07):
+  - **Leer** (detalle, comentarios, evidencias y mapa): basta pertenecer al departamento de la incidencia, en todos los estados. El departamento es el de la asignación vigente o, si no la hay, el de la categoría (`CatalogService.departmentOf`).
+  - **Aportar** (comentarios y evidencias): solo el técnico de la asignación vigente. Otro técnico del departamento recibe 403 `FORBIDDEN`.
+  - **Sin asignación:** el departamento lee y nadie aporta.
+  - **Reasignación o baja de departamento:** cuenta en la siguiente petición, también con la sesión abierta.
+  - **Roles combinados:** no existen; cada usuario tiene un único rol, que va en el token y se renueva con la sesión (1 h).
+- [CONFIRMADO] Pertenencias (P1, Nacho en la #293, ya en develop con #280): `identity.UserDirectory.departmentIdsOf(userId)` da los departamentos activos de un técnico y `technicianIdsIn(departmentId)` los técnicos de un departamento. Se leen de la base de datos en cada llamada, no van en el token. Un departamento dado de baja deja de contar al momento y vuelve a contar si se reactiva. Si la consulta falla, lanza la excepción; nunca devuelve vacío. P2 → P1 ya está permitido: no hace falta ADR.
+- [CONFIRMADO] Asignación vigente (P3, José en la #293): para no crear el ciclo P2 → P3 → P2, `incidents` define en su paquete raíz una interfaz que responde, para una incidencia y para un lote acotado de ids (el mapa), el departamento y el técnico de la asignación vigente; `lifecycle` la implementa con la asignación real. `lifecycle` ya depende de `incidents`, así que no hay dependencia nueva ni ADR. Lee la asignación en cada llamada, así que una reasignación cuenta en la siguiente lectura. José la implementa en `lifecycle` junto con su spec de la #225.
 
 ## Preguntas abiertas
 
-¿Qué filas puede leer y sobre cuáles puede aportar cada perfil antes y después de una reasignación? ¿Qué contrato permite decidirlo en detalle y en una consulta paginada? Registrar en esta spec la matriz y el acuerdo de P1, P2 y P3 antes de aprobar el plan de código.
+Ninguna. La matriz y los contratos de P1 y P3 quedan en "Supuestos". Hasta que `lifecycle` implemente la interfaz de la asignación vigente, las pruebas de P2 la simulan, y se registrará como deuda al implementar.

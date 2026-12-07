@@ -11,9 +11,9 @@ Preparación de #192. El primer paso resuelve dependencias. Los pasos de código
 - Ficheros: Esta spec, los contratos públicos de identity y lifecycle y las specs de #235 y #225.
 - Prueba y resultado esperado: Contrastar cada fila de la matriz (rol, pertenencia, asignación y acción) con P1/P3. Identificar la entrega de #235 que expone las pertenencias y confirmar si #225 cubre el ámbito de la asignación activa o hace falta otra entrega de P3. Acordar cuándo surten efecto los cambios, cómo responder si el ámbito no se puede resolver y cómo combinar los permisos de varios roles.
 - Verificar: Revisar #235, #225 y #181 en GitHub y contrastar las dependencias con ADR-0003. Registrar el acuerdo y presentar spec y plan para aprobación.
-- [ ] Hecho
+- [x] Hecho (matriz decidida por Fernando y contratos de P1 y P3 acordados en la #293; ver "Supuestos" de la spec)
 
-Mientras se acuerda el contrato, Fernando puede preparar en pruebas los casos CA1–CA5 con pertenencias y asignaciones sintéticas. Los dobles se limitan a las pruebas. Nacho aporta las pertenencias (#235, PR #280) y José confirma la fuente de la asignación (#225). La activación en servidor requiere una decisión de arquitectura compatible con ADR-0003 y la validación con ambas fuentes reales.
+Con el contrato acordado, los casos CA1–CA5 se prueban con las pertenencias reales de `identity` (#280, ya en develop) y con un doble de la interfaz de la asignación vigente, que define `incidents` e implementa `lifecycle` (José, #225). Los dobles se limitan a las pruebas y se registran como deuda hasta que llegue la implementación de `lifecycle`.
 
 ### 2. Proteger la consulta directa (30–60 min)
 
