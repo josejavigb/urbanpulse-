@@ -314,7 +314,7 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
   - `.\mvnw.cmd -Dtest=OpenApiContractTest -DupdateSnapshot=true test`, y otra vez la suite.
   - `cd frontend; npm ci; npm run lint; npm run build; npm test`.
   - Subagente `spec-verifier` con la ruta de la spec; después, `/code-review` sobre el diff.
-- [ ] Hecho
+- [x] Hecho
 
 ## Cambios en otros bloques
 
@@ -341,12 +341,12 @@ El plan no cambia el alcance de la spec. Los comandos son para Windows y se lanz
 
 ## Verificación final
 
-- [ ] `.\mvnw.cmd -B verify` en verde (pegar aquí el resumen)
-- [ ] Cada criterio tiene su test (tabla anterior)
-- [ ] `openapi.json` regenerado; el 201 no cambia y el frontend compila y pasa sus tests
-- [ ] ADR-0027 en `proposed` y en el índice; `workspace.dsl` sin cambios
-- [ ] Deuda, CHANGELOG y `verificacion.md`
-- [ ] `spec-verifier` y `/code-review`
+- [x] `.\mvnw.cmd -B verify` en verde: `Tests run: 1825, Failures: 0, Errors: 0, Skipped: 0`, BUILD SUCCESS
+- [x] Cada criterio tiene su test (tabla anterior; comprobado por el spec-verifier)
+- [x] `openapi.json` regenerado (sin cambios al repetirlo); el 201 no cambia; frontend: `lint` sin errores, `build` correcto y 586 tests en verde
+- [x] ADR-0027 en `proposed` y en el índice; `workspace.dsl` sin cambios
+- [x] Deuda (D-14, D-15 y D-17 resueltas; D-16 y D-24 actualizadas; D-28, D-29 y D-30 nuevas), CHANGELOG y `verificacion.md`
+- [x] `spec-verifier` (LISTO; dos menores corregidos) y `/code-review` (sin violaciones duras; riesgos anotados en `verificacion.md`)
 
 ## ¿Qué haría fallar esto?
 

@@ -60,7 +60,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Security
 
-- Las fotos JPEG y PNG se guardan sin EXIF/GPS ni otros metadatos de localización (spec `incidents/016`, deuda D-17). Los vídeos siguen sin sanear (D-28).
+- Las fotos JPEG y PNG se guardan sin EXIF/GPS ni otros metadatos de localización (spec `incidents/016`, deuda D-17). Los vídeos siguen sin sanear (D-28), no hay antivirus (D-29) y un fichero cuya cabecera no se puede analizar se guarda tal cual (D-30).
 
 ## [0.1.0] - 2026-11-06
 
