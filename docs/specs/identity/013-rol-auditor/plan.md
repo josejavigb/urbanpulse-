@@ -61,7 +61,8 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
   - `StaffAccountsIntegrationTest`: alta de un auditor (201, `Location`, `USER_CREATED` con el rol y entra como `AUDITOR`), con departamentos (422 sin crear nada), y el listado con y sin `role=AUDITOR`.
   - `StaffAccountServiceTest`, `StaffQueryServiceTest` y `UserControllerTest`: los valores admitidos.
 - Verificar: `./mvnw -Dtest='Staff*Test,UserControllerTest,OpenApiContractTest' test`
-- [ ] Hecho
+- Nota de la build: los tres criterios los cubre `StaffAccountsIntegrationTest` de punta a punta; los tests unitarios de los servicios no cambian, porque solo cambian dos conjuntos de roles. En `openapi.json` solo cambian los valores admitidos de `role` (el `enum` y el `pattern`).
+- [x] Hecho
 
 ### 5. Auditor de ejemplo, deuda y documentación (criterio 11) (20 min)
 

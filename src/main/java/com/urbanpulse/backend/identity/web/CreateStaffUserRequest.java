@@ -13,15 +13,17 @@ import java.util.List;
 
 /**
  * Alta de una cuenta de personal por el ADMIN (spec identity/012). Las mismas reglas que el registro para el nombre,
- * el correo y la contraseña; el rol, solo OPERATOR o TECHNICIAN; los departamentos, opcionales y solo para técnicos.
+ * el correo y la contraseña; el rol, OPERATOR, TECHNICIAN o AUDITOR (spec identity/013); los departamentos, opcionales
+ * y solo para técnicos.
  * El correo se normaliza al construir el record, antes de validarlo, como en RegisterRequest.
  */
 record CreateStaffUserRequest(
         @NotBlank @Size(max = 100) String fullName,
         @NotBlank @Email @Size(max = 254) String email,
         @NotBlank @Size(min = 8) @MaxBytes(72) String password, // BCrypt no admite más de 72 bytes
-        @Schema(allowableValues = {"OPERATOR", "TECHNICIAN"}) @NotNull
-        @Pattern(regexp = "OPERATOR|TECHNICIAN", message = "solo se pueden crear operadores y técnicos") String role,
+        @Schema(allowableValues = {"OPERATOR", "TECHNICIAN", "AUDITOR"}) @NotNull
+        @Pattern(regexp = "OPERATOR|TECHNICIAN|AUDITOR", message = "solo se pueden crear operadores, técnicos y auditores")
+        String role,
         @Size(max = 20) List<@NotNull @Positive Long> departmentIds) {
 
     CreateStaffUserRequest {

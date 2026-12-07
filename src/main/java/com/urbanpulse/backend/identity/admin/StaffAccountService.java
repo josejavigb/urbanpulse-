@@ -27,7 +27,7 @@ import java.util.Set;
 public class StaffAccountService {
 
     /** Los roles que el ADMIN puede dar en el alta. El controlador los valida antes (422 VALIDATION_ERROR). */
-    private static final Set<Role> CREATABLE_ROLES = Set.of(Role.OPERATOR, Role.TECHNICIAN);
+    private static final Set<Role> CREATABLE_ROLES = Set.of(Role.OPERATOR, Role.TECHNICIAN, Role.AUDITOR);
 
     private final AuthService authService;
     private final ActiveDepartments activeDepartments;

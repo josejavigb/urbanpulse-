@@ -286,9 +286,10 @@
           "role": {
             "enum": [
               "OPERATOR",
-              "TECHNICIAN"
+              "TECHNICIAN",
+              "AUDITOR"
             ],
-            "pattern": "OPERATOR|TECHNICIAN",
+            "pattern": "OPERATOR|TECHNICIAN|AUDITOR",
             "type": "string"
           }
         },
@@ -4505,9 +4506,10 @@
               "enum": [
                 "OPERATOR",
                 "TECHNICIAN",
-                "ADMIN"
+                "ADMIN",
+                "AUDITOR"
               ],
-              "pattern": "OPERATOR|TECHNICIAN|ADMIN",
+              "pattern": "OPERATOR|TECHNICIAN|ADMIN|AUDITOR",
               "type": "string"
             }
           },
