@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
@@ -29,9 +29,10 @@ function auditRespond(pages: (params: URLSearchParams) => { items: AuditEntry[];
 
 const entries = () => within(screen.getByRole('list', { name: 'Entradas de la auditoría' })).getAllByRole('listitem')
 
-async function open() {
-  renderApp('/admin/audit-logs', 'ADMIN')
+async function open(path = '/admin/audit-logs', role: 'ADMIN' | 'AUDITOR' = 'ADMIN') {
+  const router = renderApp(path, role)
   await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+  return router
 }
 
 describe('Auditoría (spec frontend/008)', () => {
@@ -129,5 +130,78 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByRole('list', { name: 'Entradas de la auditoría' })).toBeInTheDocument()
+  })
+})
+
+describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
+  it('el auditor la abre como su área de solo lectura, sin enlaces a las incidencias ni botón atrás (criterios 1 y 3)', async () => {
+    auditRespond(() => ({ items: [CREATED, VALIDATED] }))
+    await open('/audit-logs', 'AUDITOR')
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Auditoría' })).toBeInTheDocument()
+    expect(screen.getByText('Solo lectura')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Volver' })).not.toBeInTheDocument()
+    const validated = entries()[1]
+    expect(validated).toHaveTextContent('Incidencia 120')
+    expect(within(validated).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('el ADMIN conserva el enlace a la incidencia y el botón atrás, sin la etiqueta (criterio 3)', async () => {
+    auditRespond(() => ({ items: [VALIDATED] }))
+    await open('/audit-logs')
+
+    expect(within(entries()[0]).getByRole('link', { name: 'Incidencia 120' })).toHaveAttribute('href', '/incidents/120')
+    expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument()
+    expect(screen.queryByText('Solo lectura')).not.toBeInTheDocument()
+  })
+
+  it('/admin/audit-logs lleva a /audit-logs conservando la consulta (criterio 4)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    const router = await open('/admin/audit-logs?resourceType=INCIDENT&resourceId=120')
+
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    expect(router.state.location.search).toBe('?resourceType=INCIDENT&resourceId=120')
+    expect(requests[0].get('resourceId')).toBe('120')
+  })
+
+  it('los filtros aplicados van en la URL, sin añadir entradas al historial, y la misma URL da la misma consulta (criterio 5)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    const router = await open('/audit-logs', 'AUDITOR')
+    const user = userEvent.setup()
+
+    await user.selectOptions(screen.getByLabelText('Tipo de recurso'), 'Incidencia')
+    await user.type(screen.getByLabelText('Id del recurso'), '120')
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } })
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-05' } })
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(router.state.location.search).toBe('?resourceType=INCIDENT&resourceId=120&from=2026-11-01&to=2026-11-05')
+    expect(router.state.historyAction).toBe('REPLACE')
+    const applied = Object.fromEntries(requests[1])
+    cleanup()
+
+    // and: otra pestaña con la misma dirección
+    const again = auditRespond(() => ({ items: [VALIDATED] }))
+    await open('/audit-logs?resourceType=INCIDENT&resourceId=120&from=2026-11-01&to=2026-11-05', 'AUDITOR')
+    expect(Object.fromEntries(again[0])).toEqual(applied)
+    expect(screen.getByLabelText('Tipo de recurso')).toHaveValue('INCIDENT')
+    expect(screen.getByLabelText('Id del recurso')).toHaveValue('120')
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-11-01')
+  })
+
+  it('"Ver solo sus acciones" también va en la URL y se recupera con el nombre de la persona (criterio 5)', async () => {
+    const requests = auditRespond(() => ({ items: [CREATED] }))
+    const router = await open('/audit-logs', 'AUDITOR')
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ver solo las acciones de Ana Admin' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?actorId=7'))
+    cleanup()
+
+    const again = auditRespond(() => ({ items: [CREATED] }))
+    await open('/audit-logs?actorId=7', 'AUDITOR')
+    expect(again[0].get('actorId')).toBe('7')
+    expect(await screen.findByText('Acciones de Ana Admin')).toBeInTheDocument()
+    expect(requests.length).toBeGreaterThan(0)
   })
 })

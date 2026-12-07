@@ -17,6 +17,7 @@ import { UnderConstruction } from '../ui/UnderConstruction'
 import { protectedRoutes } from './access'
 import { AnonymousOnly, GoHome, RequireRole, RequireSession } from './guards'
 import { Page } from './Page'
+import { ToAuditLogs } from './ToAuditLogs'
 
 // Hueco de una pantalla que aún no existe. Su dueño lo sustituye por la suya en screens (spec frontend/001)
 function placeholder(screen: string) {
@@ -36,7 +37,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/admin': <AdminHomePage />, // P1
   '/admin/departments': <DepartmentsPage />, // P1
   '/admin/categories': <CategoriesPage />, // P1
-  '/admin/audit-logs': <AuditLogPage />, // P1
+  '/admin/audit-logs': <ToAuditLogs />, // P1
   '/admin/technicians': <TechniciansPage />, // P1
   '/admin/staff': <StaffPage />, // P1
 }

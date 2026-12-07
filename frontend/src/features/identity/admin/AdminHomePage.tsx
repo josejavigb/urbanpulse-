@@ -8,7 +8,7 @@ const sections = [
   { to: '/admin/categories', title: 'Categorías', detail: 'Crear, cambiar su nombre o su departamento, dar de baja y reactivar.' },
   { to: '/admin/staff', title: 'Cuentas de personal', detail: 'Dar de alta operadores y técnicos, y ver todo el personal.' },
   { to: '/admin/technicians', title: 'Técnicos', detail: 'Los departamentos de cada técnico.' },
-  { to: '/admin/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
+  { to: '/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
 ]
 
 /** El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, a Cuentas de personal (spec frontend/017) y a Técnicos (spec frontend/016). */

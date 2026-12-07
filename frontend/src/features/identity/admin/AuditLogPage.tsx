@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Page } from '../../../app/Page'
 import { messageForError } from '../../../lib/errors'
 import { relativeTime } from '../../../lib/format'
@@ -21,28 +21,54 @@ type Form = { resourceType: string; resourceId: string; from: string; to: string
 type Actor = { id: number; name: string }
 
 const EMPTY_FORM: Form = { resourceType: '', resourceId: '', from: '', to: '' }
+const FORM_KEYS = ['resourceType', 'resourceId', 'from', 'to'] as const
 const exactDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' })
 
-function toFilters(form: Form, actor?: Actor): AuditFilters {
+function toFilters(form: Form, actorId?: number): AuditFilters {
   return {
     resourceType: form.resourceType,
     resourceId: form.resourceType ? form.resourceId : '',
-    actorId: actor ? String(actor.id) : '',
+    actorId: actorId ? String(actorId) : '',
     from: form.from ? startOfMadridDay(form.from) : '',
     to: form.to ? startOfMadridDay(form.to, 1) : '',
   }
 }
 
+// Los filtros aplicados y la persona elegida, leídos de la URL (spec frontend/019, criterio 5)
+function appliedOf(params: URLSearchParams): Form {
+  return Object.fromEntries(FORM_KEYS.map(key => [key, params.get(key) ?? ''])) as Form
+}
+
+function actorIdOf(params: URLSearchParams): number | undefined {
+  const value = params.get('actorId')
+  return value && /^[1-9]\d*$/.test(value) ? Number(value) : undefined
+}
+
+function queryOf(form: Form, actorId?: number): URLSearchParams {
+  const params = new URLSearchParams()
+  for (const key of FORM_KEYS) if (form[key]) params.set(key, form[key])
+  if (actorId) params.set('actorId', String(actorId))
+  return params
+}
+
 /**
  * El registro de auditoría (spec frontend/008, criterios 10 a 12): de la entrada más reciente a la más antigua, con
- * "Cargar más", filtros por recurso y fechas, y "Ver solo sus acciones" para quedarse con las de una persona.
+ * "Cargar más", filtros por recurso y fechas, y "Ver solo sus acciones" para quedarse con las de una persona. Lo
+ * comparten el ADMIN y el AUDITOR, que lo tiene como su área de solo lectura (spec frontend/019). Los filtros van en
+ * la URL: una recarga, otra pestaña o volver a entrar tras caducar la sesión dan la misma consulta.
  */
 export function AuditLogPage() {
   const { user } = useSession()
-  const [form, setForm] = useState<Form>(EMPTY_FORM)
+  const auditor = user?.role === 'AUDITOR'
+  const [params, setParams] = useSearchParams()
+  const queryKey = queryOf(appliedOf(params), actorIdOf(params)).toString()
+  const applied = appliedOf(params)
+  const actorId = actorIdOf(params)
+  const [form, setForm] = useState<Form>(applied)
+  const [syncedKey, setSyncedKey] = useState(queryKey)
   const [formError, setFormError] = useState<string>()
-  const [applied, setApplied] = useState<Form>(EMPTY_FORM)
-  const [actor, setActor] = useState<Actor>()
+  // El nombre de la persona elegida en esta pantalla; si viene de la URL, se toma de sus entradas
+  const [chosenActor, setChosenActor] = useState<Actor>()
   const [revision, setRevision] = useState(0)
   const [items, setItems] = useState<AuditEntry[]>()
   const [loadError, setLoadError] = useState<unknown>()
@@ -52,17 +78,33 @@ export function AuditLogPage() {
   // Cambia con cada lista nueva: una página de "Cargar más" que llega tarde no se mezcla con otros filtros
   const listGeneration = useRef(0)
 
+  // Si la URL cambia desde fuera (atrás, otra navegación), el formulario se pone al día
+  if (syncedKey !== queryKey) {
+    setSyncedKey(queryKey)
+    setForm(applied)
+  }
+
   useEffect(() => {
     listGeneration.current++
     const controller = new AbortController()
     setItems(undefined)
     setLoadError(undefined)
     setMoreError(undefined)
-    searchAuditLogs(toFilters(applied, actor), undefined, controller.signal)
+    searchAuditLogs(toFilters(appliedOf(new URLSearchParams(queryKey)), actorIdOf(new URLSearchParams(queryKey))),
+      undefined, controller.signal)
       .then(page => { setItems(page.items ?? []); setNextPageToken(page.nextPageToken ?? undefined) })
       .catch(failure => { if (!controller.signal.aborted) setLoadError(failure) })
     return () => controller.abort()
-  }, [applied, actor, revision])
+  }, [queryKey, revision])
+
+  const actorName = actorId === undefined ? undefined
+    : chosenActor?.id === actorId ? chosenActor.name
+      : items?.find(entry => entry.actorId === actorId)?.actorName ?? `Usuario ${actorId}`
+
+  // Sin añadir una entrada al historial por cada consulta (spec frontend/019, criterio 5)
+  function show(nextForm: Form, nextActorId?: number) {
+    setParams(queryOf(nextForm, nextActorId), { replace: true })
+  }
 
   async function loadMore() {
     if (!nextPageToken) return
@@ -70,7 +112,7 @@ export function AuditLogPage() {
     setLoadingMore(true)
     setMoreError(undefined)
     try {
-      const page = await searchAuditLogs(toFilters(applied, actor), nextPageToken)
+      const page = await searchAuditLogs(toFilters(applied, actorId), nextPageToken)
       if (generation !== listGeneration.current) return
       setItems(current => [...(current ?? []), ...(page.items ?? [])])
       setNextPageToken(page.nextPageToken ?? undefined)
@@ -92,13 +134,13 @@ export function AuditLogPage() {
       return
     }
     setFormError(undefined)
-    setApplied({ ...form })
+    show(form, actorId)
   }
 
   function clearFilters() {
     setForm(EMPTY_FORM)
     setFormError(undefined)
-    setApplied(EMPTY_FORM)
+    show(EMPTY_FORM, actorId)
   }
 
   function actorOf(entry: AuditEntry): { label: string; filterable?: Actor } {
@@ -108,7 +150,8 @@ export function AuditLogPage() {
   }
 
   return (
-    <Page title="Auditoría" back>
+    <Page title="Auditoría" back={!auditor}>
+      {auditor && <span className="up-admin__tag">Solo lectura</span>}
       <Card>
         <form className="up-admin__form" onSubmit={applyFilters} noValidate>
           <h2 className="up-admin__title">Filtros</h2>
@@ -129,9 +172,9 @@ export function AuditLogPage() {
         </form>
       </Card>
 
-      {actor && (
-        <Alert tone="info" message={{ title: `Acciones de ${actor.name}` }}>
-          <div className="up-admin__actions"><Button variant="secondary" onClick={() => setActor(undefined)}>Quitar</Button></div>
+      {actorId !== undefined && (
+        <Alert tone="info" message={{ title: `Acciones de ${actorName}` }}>
+          <div className="up-admin__actions"><Button variant="secondary" onClick={() => show(applied)}>Quitar</Button></div>
         </Alert>
       )}
 
@@ -151,16 +194,20 @@ export function AuditLogPage() {
                     </time>
                   </div>
                   <p className="up-admin__entry">
-                    {entry.resourceType === 'INCIDENT' && entry.resourceId != null
+                    {/* El auditor no lee el detalle de la incidencia (spec frontend/019, criterio 3) */}
+                    {entry.resourceType === 'INCIDENT' && entry.resourceId != null && !auditor
                       ? <Link to={`/incidents/${entry.resourceId}`}>{resource}</Link>
                       : resource}
                     {' · '}{who.label}
                   </p>
                   {entry.detail && <p className="up-admin__entry up-admin__detail">{entry.detail}</p>}
-                  {who.filterable && actor?.id !== who.filterable.id && (
+                  {who.filterable && actorId !== who.filterable.id && (
                     <div className="up-admin__actions">
                       <Button variant="secondary" aria-label={`Ver solo las acciones de ${who.label}`}
-                        onClick={() => setActor(who.filterable)}>Ver solo sus acciones</Button>
+                        onClick={() => {
+                          setChosenActor(who.filterable)
+                          show(applied, who.filterable?.id)
+                        }}>Ver solo sus acciones</Button>
                     </div>
                   )}
                 </li>

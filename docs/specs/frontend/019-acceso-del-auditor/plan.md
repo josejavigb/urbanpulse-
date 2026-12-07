@@ -52,7 +52,8 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
     - `/admin/audit-logs?…` lleva a `/audit-logs?…`.
   - `AdminHomePage.test.tsx`: el enlace nuevo.
 - Verificar: `cd frontend && npx vitest run src/features/identity/admin`
-- [ ] Hecho
+- Nota de la build: la persona elegida con "Ver solo sus acciones" va en la URL solo con su id (`actorId`), sin su nombre: al abrir esa URL, el nombre se toma de las entradas que llegan. Para el auditor el registro es su inicio, así que no lleva botón atrás. La redirección de `/admin/audit-logs` está en `app/ToAuditLogs.tsx`. El aviso de lint `set-state-in-effect` de `AuditLogPage` ya existía (el efecto vacía la lista al cambiar la consulta).
+- [x] Hecho
 
 ### 4. Sesión caducada (criterio 6) (30 min)
 
