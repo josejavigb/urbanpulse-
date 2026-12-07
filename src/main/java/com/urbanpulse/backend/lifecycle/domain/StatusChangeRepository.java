@@ -62,4 +62,26 @@ public interface StatusChangeRepository extends JpaRepository<StatusChange, Long
     @Query("select count(s) > 0 from StatusChange s where s.incidentId = :incidentId and " + LAST_CHANGE_IS_BEFORE)
     boolean isLastChangeOf(@Param("incidentId") Long incidentId, @Param("status") IncidentStatus status,
                            @Param("before") Instant before);
+
+    /**
+     * Una fila por incidencia con algún cambio de estado y con incidentId mayor que afterIncidentId, en orden
+     * ascendente de incidentId (spec 013, decisiones 3 a 5, 7 y 8): el RESOLVED más antiguo, el CLOSED más antiguo y
+     * el departamento de la asignación activa. Agrupa primero y busca el departamento con una subconsulta escalar,
+     * una búsqueda por incidencia de la página por un índice de assignments que empieza por incident_id, sin
+     * recorrer la tabla (medición de la spec). La subconsulta da como mucho una fila, porque hay como mucho una
+     * asignación activa por incidencia (assignments_incident_active_idx). El límite cuenta incidencias, no cambios.
+     */
+    @Query("""
+            select new com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow(s.incidentId,
+                   min(case when s.toStatus = com.urbanpulse.backend.incidents.IncidentStatus.RESOLVED
+                            then s.createdAt end),
+                   min(case when s.toStatus = com.urbanpulse.backend.incidents.IncidentStatus.CLOSED
+                            then s.createdAt end),
+                   (select a.departmentId from Assignment a
+                    where a.incidentId = s.incidentId and a.endedAt is null))
+            from StatusChange s
+            where s.incidentId > :afterIncidentId
+            group by s.incidentId
+            order by s.incidentId""")
+    List<ResolutionDatesRow> findResolutionDatesAfter(@Param("afterIncidentId") Long afterIncidentId, Limit limit);
 }

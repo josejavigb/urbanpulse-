@@ -17,13 +17,19 @@ import { DuplicateCandidates } from './DuplicateCandidates'
 import {
   loadInboxCategories, loadInboxDepartments, loadInboxDistricts, searchInbox,
 } from './inboxApi'
-import type { InboxCategory, InboxDepartment, InboxDistrict, InboxFilters, InboxIncident } from './inboxApi'
+import type {
+  InboxCategory, InboxDepartment, InboxDistrict, InboxFilters, InboxIncident, InboxOrder,
+} from './inboxApi'
 import {
-  activeFilterCount, EMPTY_FILTERS, filtersFromParams, filtersToParams, INBOX_PRIORITIES, INBOX_STATUSES,
+  activeFilterCount, EMPTY_FILTERS, filtersFromParams, filtersToParams, INBOX_ORDERS, INBOX_PRIORITIES,
+  INBOX_STATUSES,
 } from './inboxQuery'
 import './inbox.css'
 
 const DATE_RANGE_ERROR = 'La fecha de inicio no puede ser posterior a la de fin.'
+
+// Orden de la lista (spec search/011): sin elegir, por prioridad
+const orderLabels: Record<InboxOrder, string> = { NEWEST: 'Más recientes', OLDEST: 'Más antiguas' }
 
 // En pantallas estrechas el panel de filtros empieza plegado (spec frontend/011, decisión 5)
 function startsOpen(): boolean {
@@ -320,7 +326,8 @@ export function InboxPage() {
               placeholder="Todos los departamentos"
               onChange={departmentId => applyFilters({ ...filters, departmentId })} />
             <div className="up-inbox__filter-actions">
-              <Button type="button" variant="secondary" onClick={() => applyFilters({ ...EMPTY_FILTERS })}>
+              <Button type="button" variant="secondary"
+                onClick={() => applyFilters({ ...EMPTY_FILTERS, order: filters.order })}>
                 Limpiar filtros
               </Button>
             </div>
@@ -350,6 +357,12 @@ export function InboxPage() {
             ))}
           </ul>
         )}
+
+        <div className="up-inbox__order">
+          <SelectField label="Ordenar por" value={filters.order} placeholder="Prioridad"
+            options={INBOX_ORDERS.map(order => ({ value: order, label: orderLabels[order] }))}
+            onChange={order => applyFilters({ ...filters, order: INBOX_ORDERS.find(option => option === order) ?? '' })} />
+        </div>
 
         {items.length > 0 && (
           <ul className="up-inbox__list" aria-label="Incidencias">

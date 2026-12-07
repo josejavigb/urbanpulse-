@@ -486,4 +486,39 @@ describe('InboxPage (spec search/007)', () => {
       expect(requests).toHaveLength(0)
     },
   )
+
+  it('ordena por las más recientes, lo guarda en la URL y no lo cuenta como filtro (spec search/011, criterio 8)', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    const router = renderApp('/inbox?priority=HIGH', 'OPERATOR')
+    await screen.findByRole('link', { name: /Farola apagada en Larios/ })
+    expect(requests.at(-1)?.has('order')).toBe(false)
+
+    await userEvent.selectOptions(screen.getByLabelText('Ordenar por'), 'NEWEST')
+
+    await waitFor(() => expect(requests.at(-1)?.get('order')).toBe('NEWEST'))
+    expect(requests.at(-1)?.get('priority')).toBe('HIGH')
+    expect(new URLSearchParams(router.state.location.search).get('order')).toBe('NEWEST')
+    expect(screen.getByText('Filtros (1)')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Quitar filtro.*recientes/ })).not.toBeInTheDocument()
+  })
+
+  it('carga el orden de la URL e ignora uno que no existe (spec search/011, criterio 8)', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+    renderApp('/inbox?order=OLDEST', 'OPERATOR')
+
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect(requests[0].get('order')).toBe('OLDEST')
+    expect(screen.getByLabelText('Ordenar por')).toHaveValue('OLDEST')
+  })
+
+  it('un orden desconocido en la URL se ignora (spec search/011, criterio 8)', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => HttpResponse.json({ items: [], nextPageToken: null }))
+    renderApp('/inbox?order=RANDOM', 'OPERATOR')
+
+    await waitFor(() => expect(requests).toHaveLength(1))
+    expect(requests[0].has('order')).toBe(false)
+  })
 })
