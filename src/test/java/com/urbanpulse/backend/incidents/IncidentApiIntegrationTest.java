@@ -21,6 +21,7 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import java.net.URI;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -96,9 +97,12 @@ class IncidentApiIntegrationTest {
         assertThat(location).matches(".*/api/v1/incidents/\\d+$");
         Number id = JsonPath.read(postBody, "$.id");
         assertThat(location).endsWith("/" + id);
+        String uuid = JsonPath.read(postBody, "$.uuid");
+        assertThat(UUID.fromString(uuid)).isNotNull();
 
         mvc.perform(get(URI.create(location)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.uuid").value(uuid))
                 .andExpect(content().json(postBody, JsonCompareMode.STRICT));
     }
 
