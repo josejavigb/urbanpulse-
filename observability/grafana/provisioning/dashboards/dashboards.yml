@@ -1,0 +1,11 @@
+# Paneles versionados en observability/grafana/dashboards (ADR-0027): se cargan al arrancar y no se editan en la
+# interfaz. Para cambiarlos, se cambia el JSON y se sube.
+apiVersion: 1
+providers:
+  - name: urbanpulse
+    folder: UrbanPulse
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    options:
+      path: /var/lib/grafana/dashboards
