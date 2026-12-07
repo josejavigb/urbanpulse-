@@ -90,6 +90,21 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void roleCheckConstraint_acceptsAnAuditorAndRejectsAnUnknownRole() {
+        // given: spec identity/013, criterio 2
+        String insert = """
+                INSERT INTO users (email, password_hash, full_name, role, created_at)
+                VALUES (?, '$2a$10$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234', 'Auditora', ?, now())""";
+        String suffix = UUID.randomUUID().toString();
+
+        // when / then
+        assertThat(jdbc.update(insert, "auditora-" + suffix + "@urbanpulse.dev", "AUDITOR")).isOne();
+        assertThatThrownBy(() -> jdbc.update(insert, "superusuario-" + suffix + "@urbanpulse.dev", "SUPERUSER"))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("users_role_check");
+    }
+
+    @Test
     void accuracyMetersCheckConstraint_withNegativeValue_rejectsRow() {
         // given: una fila válida salvo la precisión
         String insert = """

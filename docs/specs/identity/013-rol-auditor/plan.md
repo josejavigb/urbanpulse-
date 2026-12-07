@@ -13,7 +13,7 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
 - Ficheros: ninguno propio. `git merge origin/feature/staff-accounts` en `feature/auditor-role`.
 - Test que lo demuestra: la suite de `identity` en verde sobre la base nueva.
 - Verificar: `./mvnw -Dtest='com.urbanpulse.backend.identity.**' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. El rol en el enum y en la base de datos (criterio 2) (20 min)
 
@@ -22,7 +22,7 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
   - `src/main/resources/db/migration/V<yyyyMMddHHmm>__identity_allow_auditor_role.sql` (nueva): `alter table users drop constraint users_role_check` y la vuelve a crear con los cinco valores.
 - Test que lo demuestra: `DatabaseMigrationTest` ya comprueba que el `CHECK` contiene exactamente `Role.values()`: en rojo al añadir `AUDITOR` al enum y en verde con la migración. Además, un caso que guarda un usuario `AUDITOR` y otro que comprueba que un valor fuera del enum sigue rechazado.
 - Verificar: `./mvnw -Dtest='DatabaseMigrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. La auditoría para el auditor (criterios 3, 4 y 5) (20–30 min)
 
