@@ -56,7 +56,9 @@ describe('Intervención integrada en el detalle', () => {
   it('regression: resolver, reabrir, reasignar y empezar permite otra intervención sin salir del detalle', async () => {
     let current = { ...incident, status: 'IN_PROGRESS', updatedAt: '2026-12-04T10:00:00Z' }
     let assignmentId = 8
-    const assignments = vi.fn(() => HttpResponse.json({ items: [{ id: assignmentId, technicianId: 3, departmentId: 7, endedAt: null }] }))
+    // Se reasigna al departamento 2, uno de los de la técnica: solo así ve "Empezar" (spec lifecycle/010)
+    let departmentId = 7
+    const assignments = vi.fn(() => HttpResponse.json({ items: [{ id: assignmentId, technicianId: 3, departmentId, endedAt: null }] }))
     const comment = vi.fn(() => HttpResponse.json({ id: 99 }, { status: 201 }))
     const resolve = vi.fn(() => {
       current = { ...current, status: 'RESOLVED', updatedAt: '2026-12-04T10:01:00Z' }
@@ -70,7 +72,8 @@ describe('Intervención integrada en el detalle', () => {
       http.get('*/api/v1/incidents/42/assignments', assignments),
       http.post('*/api/v1/incidents/42/comments', comment),
       http.post(/\/api\/v1\/incidents\/42:resolve$/, resolve),
-      http.post(/\/api\/v1\/incidents\/42:start$/, start))
+      http.post(/\/api\/v1\/incidents\/42:start$/, start),
+      http.get('*/api/v1/departments/2', () => HttpResponse.json({ id: 2, name: 'Alumbrado público' })))
     renderApp('/incidents/42', 'TECHNICIAN')
     await waitFor(() => expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeEnabled())
     await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
@@ -83,7 +86,10 @@ describe('Intervención integrada en el detalle', () => {
       ['ASSIGNED', '2026-12-04T10:03:00Z'],
     ]) {
       current = { ...current, status, updatedAt }
-      if (status === 'ASSIGNED') assignmentId = 9
+      if (status === 'ASSIGNED') {
+        assignmentId = 9
+        departmentId = 2
+      }
       await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
       await waitFor(() => expect(screen.queryByText('Actualizando incidencia…')).not.toBeInTheDocument())
     }

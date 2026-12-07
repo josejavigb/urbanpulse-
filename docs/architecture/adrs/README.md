@@ -35,7 +35,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0025](0025-resiliencia-comun-con-resilience4j.md) | Resilience4j en el monolito y en datos externos: tiempos de espera, *Retry* y *Circuit Breaker*; *Rate Limiter* y *Bulkhead* solo si los piden el DD-002 o el DD-005. Deriva del DD-001 | proposed | Monolito y datos externos |
 | [0026](0026-repetir-operaciones-con-idempotency-key.md) | Cabecera `Idempotency-Key` para repetir sin duplicar las operaciones del usuario que la declaren. Deriva del DD-001; **complementa 0008** | proposed | Todos |
 
-0016 pertenece a la [PR #181](https://github.com/josejavigb/urbanpulse-/pull/181), todavía sin integrar; su aceptación documental no fusiona esa PR. 0017 sigue como propuesta independiente.
+0016 está aceptado e integrado. 0017 sigue como propuesta independiente.
 
 **Estado:** 0003 y 0005 están aceptados y sustituyen partes de 0001 (organización del código y esquema de base de datos). 0004, 0006, 0010 y 0013 se aceptaron el 2026-10-30 (issue #12), con lo que ya estaba implantado. 0007 está rechazado para la v1: manda el JWT manual de 0001, y se puede retomar con un ADR nuevo al desplegar en AWS. 0014 se aceptó el 2026-11-02 y lo sustituye 0019, aceptado el 2026-12-06.
 
