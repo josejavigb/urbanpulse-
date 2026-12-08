@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
@@ -50,6 +51,7 @@ import org.springframework.test.web.servlet.MvcResult;
 class PriorityIntegrationTest {
 
     private static final AtomicLong NEXT_USER = new AtomicLong(13_000);
+    private static final AtomicLong NEXT_NAME = new AtomicLong();
     private static final String REASON = "Afecta al tráfico";
 
     @Autowired
@@ -301,6 +303,118 @@ class PriorityIntegrationTest {
     }
 
     @Test
+    void setPriority_acceptingTheSuggestion_recordsAssistedAndAuditsIt() throws Exception {
+        // given (spec lifecycle/012, criterio 11)
+        long categoryId = categorySuggesting("HIGH");
+        long incidentId = reportedIncidentIn(categoryId);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = setPriority(incidentId, "HIGH", REASON, true);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(priorityOf(incidentId)).isEqualTo("HIGH");
+        assertThat(assistedOf(incidentId)).containsExactly(true);
+        assertThat(incidentAudits(incidentId))
+                .singleElement()
+                .satisfies(audit -> assertThat(audit.detail()).isEqualTo("sin prioridad → HIGH (asistida)"));
+    }
+
+    @Test
+    void setPriority_acceptingAfterTheAdminChangedTheSuggestion_returns422MismatchAndChangesNothing() throws Exception {
+        // given (spec lifecycle/012, criterio 12): el formulario se abrió con MEDIUM y el ADMIN la cambió a HIGH
+        long categoryId = categorySuggesting("MEDIUM");
+        long incidentId = reportedIncidentIn(categoryId);
+        asUser(Role.ADMIN);
+        setSuggestion(categoryId, "HIGH");
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = setPriority(incidentId, "MEDIUM", REASON, true);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(422);
+        assertThat(codeOf(result)).isEqualTo("PRIORITY_SUGGESTION_MISMATCH");
+        assertNothingChangedOnIncident(incidentId);
+    }
+
+    @Test
+    void setPriority_acceptingWithoutCategoryOrSuggestion_returns422UnavailableAndChangesNothing() throws Exception {
+        // given (spec lifecycle/012, criterio 13)
+        long withoutCategory = reportedIncident();
+        long withoutSuggestion = reportedIncidentIn(activeCategory());
+        asUser(Role.OPERATOR);
+
+        for (long incidentId : List.of(withoutCategory, withoutSuggestion)) {
+            // when
+            MvcResult result = setPriority(incidentId, "HIGH", REASON, true);
+
+            // then
+            assertThat(result.getResponse().getStatus()).isEqualTo(422);
+            assertThat(codeOf(result)).isEqualTo("PRIORITY_SUGGESTION_UNAVAILABLE");
+            assertNothingChangedOnIncident(incidentId);
+        }
+    }
+
+    @Test
+    void setPriority_withoutAcceptingAgainstTheSuggestion_isManual() throws Exception {
+        // given (spec lifecycle/012, criterio 14): la categoría sugiere HIGH y se fija URGENT, sin el campo y con false
+        long categoryId = categorySuggesting("HIGH");
+        long withoutField = reportedIncidentIn(categoryId);
+        long withFalse = reportedIncidentIn(categoryId);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult first = setPriority(withoutField, "URGENT", REASON);
+        MvcResult second = setPriority(withFalse, "URGENT", REASON, false);
+
+        // then
+        assertThat(first.getResponse().getStatus()).isEqualTo(200);
+        assertThat(second.getResponse().getStatus()).isEqualTo(200);
+        assertThat(assistedOf(withoutField)).containsExactly(false);
+        assertThat(assistedOf(withFalse)).containsExactly(false);
+        assertThat(events.stream(AuditableAction.class)
+                .filter(audit -> audit.resourceType().equals("INCIDENT"))
+                .filter(audit -> audit.resourceId() == withoutField || audit.resourceId() == withFalse))
+                .extracting(AuditableAction::detail)
+                .containsExactly("sin prioridad → URGENT", "sin prioridad → URGENT");
+    }
+
+    @Test
+    void history_withAssistedAndManualChanges_returnsAssistedOfEach() throws Exception {
+        // given (spec lifecycle/012, criterio 17)
+        long categoryId = categorySuggesting("HIGH");
+        long incidentId = reportedIncidentIn(categoryId);
+        asUser(Role.OPERATOR);
+        setPriority(incidentId, "HIGH", REASON, true);
+        setPriority(incidentId, "URGENT", "Peligro en la vía");
+
+        // when
+        String body = history(incidentId, null, null).getResponse().getContentAsString();
+
+        // then: del más reciente al más antiguo
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].newPriority")).containsExactly("URGENT", "HIGH");
+        assertThat(JsonPath.<List<Boolean>>read(body, "$.items[*].assisted")).containsExactly(false, true);
+    }
+
+    @Test
+    void history_withRowFromBeforeTheMigration_returnsItAsManual() throws Exception {
+        // given (spec lifecycle/012, criterio 18): una fila insertada sin la columna assisted
+        long incidentId = reportedIncident();
+        jdbc.update("""
+                insert into priority_changes (incident_id, actor_id, old_priority, new_priority, reason, created_at)
+                values (?, 7, null, 'HIGH', 'Anterior a la migración', now())""", incidentId);
+        asUser(Role.OPERATOR);
+
+        // when
+        String body = history(incidentId, null, null).getResponse().getContentAsString();
+
+        // then
+        assertThat(JsonPath.<List<Boolean>>read(body, "$.items[*].assisted")).containsExactly(false);
+    }
+
+    @Test
     void newIncident_whenItsOwnerReadsIt_hasNoPriority() throws Exception {
         // given (criterio 10)
         long citizen = NEXT_USER.incrementAndGet();
@@ -330,6 +444,34 @@ class PriorityIntegrationTest {
         return reportedIncidentOf(NEXT_USER.incrementAndGet());
     }
 
+    private long reportedIncidentIn(long categoryId) {
+        when(currentUserService.currentUserId()).thenReturn(NEXT_USER.incrementAndGet());
+        return incidentService.create(new ReportIncidentCommand(
+                "Farola apagada", null, categoryId, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+    }
+
+    // Una categoría activa nueva del catálogo real de identity, con un departamento cualquiera
+    private long activeCategory() {
+        return jdbc.queryForObject("""
+                insert into categories (name, department_id)
+                values (?, (select min(id) from departments)) returning id""",
+                Long.class, "Categoría de prioridad 012-" + NEXT_NAME.incrementAndGet());
+    }
+
+    // Una categoría activa con su sugerencia, fijada por el ADMIN por HTTP
+    private long categorySuggesting(String priority) throws Exception {
+        long categoryId = activeCategory();
+        asUser(Role.ADMIN);
+        assertThat(setSuggestion(categoryId, priority).getResponse().getStatus()).isEqualTo(201);
+        return categoryId;
+    }
+
+    private MvcResult setSuggestion(long categoryId, String priority) throws Exception {
+        return mvc.perform(put("/api/v1/priority-suggestions/" + categoryId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"priority\":\"" + priority + "\"}")).andReturn();
+    }
+
     private long reportedIncidentOf(long reporterId) {
         when(currentUserService.currentUserId()).thenReturn(reporterId);
         return incidentService.create(new ReportIncidentCommand(
@@ -346,6 +488,14 @@ class PriorityIntegrationTest {
         return mvc.perform(post("/api/v1/incidents/" + incidentId + ":set-priority")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"priority\":\"" + priority + "\",\"reason\":\"" + reason + "\"}")).andReturn();
+    }
+
+    private MvcResult setPriority(long incidentId, String priority, String reason, boolean acceptedSuggestion)
+            throws Exception {
+        return mvc.perform(post("/api/v1/incidents/" + incidentId + ":set-priority")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"priority\":\"" + priority + "\",\"reason\":\"" + reason
+                        + "\",\"acceptedSuggestion\":" + acceptedSuggestion + "}")).andReturn();
     }
 
     private MvcResult history(long incidentId, Integer pageSize, String pageToken) throws Exception {
@@ -381,6 +531,25 @@ class PriorityIntegrationTest {
 
     private String priorityOf(long incidentId) {
         return jdbc.queryForObject("select priority from incidents where id = ?", String.class, incidentId);
+    }
+
+    // Como assertNothingChanged, sin prioridad, pero sin contar la auditoría de las categorías, que puede tener el mismo id
+    private void assertNothingChangedOnIncident(long incidentId) {
+        assertThat(priorityOf(incidentId)).isNull();
+        assertThat(changesOf(incidentId)).isEmpty();
+        assertThat(incidentAudits(incidentId)).isEmpty();
+    }
+
+    // Las de la incidencia: las de una categoría (PRIORITY_SUGGESTION_SET) pueden tener el mismo id
+    private List<AuditableAction> incidentAudits(long incidentId) {
+        return events.stream(AuditableAction.class)
+                .filter(audit -> audit.resourceType().equals("INCIDENT") && audit.resourceId() == incidentId)
+                .toList();
+    }
+
+    private List<Boolean> assistedOf(long incidentId) {
+        return jdbc.queryForList("select assisted from priority_changes where incident_id = ? order by id",
+                Boolean.class, incidentId);
     }
 
     private List<Map<String, Object>> changesOf(long incidentId) {
