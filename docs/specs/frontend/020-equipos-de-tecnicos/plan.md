@@ -1,6 +1,6 @@
 # Plan · 020 · Equipos de técnicos en administración
 
-Spec: [spec.md](spec.md) · Backend: [identity/014](../../identity/014-equipos-de-tecnicos/plan.md), que va antes en la misma PR (su paso 11 deja la instantánea `docs/api/openapi.json`).
+Spec: [spec.md](spec.md) · Backend: [identity/014](../../identity/014-equipos-de-tecnicos/plan.md), que va antes en la misma PR (sus pasos 10 y 12 dejan la instantánea `docs/api/openapi.json`).
 
 Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), dentro de `features/identity/admin/` salvo la ruta. No cambia componentes comunes (`CatalogItem`, `CatalogForm`, `useCatalog`, `LoadState`); si al escribirlo hiciera falta, se para y se declara aquí para que lo revise Ignacio. En cada paso se escribe primero el test (rojo) y después el código mínimo.
 
@@ -11,8 +11,9 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 - Ficheros:
   - `api/generated/api.d.ts`, regenerado con `npm run generate:api` a partir de la instantánea del backend.
   - `features/identity/admin/adminApi.ts`, con `apiFetch` y los tipos generados: `listDepartmentTeams(departmentId, signal)` (siempre con `includeInactive=true`), `fetchTeam(id, signal)`, `createTeam(departmentId, name)`, `renameTeam(id, name)`, `setTeamActive(id, active)` (`:deactivate` o `:activate`), `saveTeamMembers(id, memberIds)` y `fetchDepartmentTechnicians(departmentId, signal)`.
+  - `test/server.ts`: los usuarios de ejemplo ganan `teamIds: []`. Con los tipos regenerados, `User` (`Required<UserResponse>`, `session/context.ts`) exige el campo nuevo de `/users/me` (spec `identity/014`, decisión 11) y sin él los tests no compilan. Solo el dato vacío: usarlo para el botón "Empezar" es de la #317 (`lifecycle/015`).
   - `features/identity/admin/teamTestApi.ts`: la API simulada con estado para MSW (departamentos, equipos, técnicos por departamento y los errores de la spec), como `technicianTestApi.ts`.
-- Test que lo demuestra (primero): `npm run build` (los tipos compilan con las llamadas nuevas) y los tests existentes en verde con los tipos regenerados.
+- Test que lo demuestra (primero): `npm run build` (los tipos compilan con las llamadas nuevas y con `teamIds` en los usuarios de ejemplo) y los tests existentes en verde con los tipos regenerados.
 - Verificar: `cd frontend && npm run generate:api && npm run lint && npm run build && npx vitest run src/features/identity`
 - [ ] Hecho
 
@@ -109,4 +110,4 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 ## Riesgos y notas
 
 - Depende solo del backend de esta misma PR (`identity/014`), no de la #317.
-- La prueba manual necesita el backend con el perfil `dev` y los equipos de ejemplo del paso 10 del plan de `identity/014`.
+- La prueba manual necesita el backend con el perfil `dev` y los equipos de ejemplo del paso 11 del plan de `identity/014`.

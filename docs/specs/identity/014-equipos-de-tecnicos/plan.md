@@ -112,18 +112,37 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
 - Verificar: `./mvnw -Dtest='TechnicianDepartment*Test,TeamMembersConcurrencyIntegrationTest' test`
 - [ ] Hecho
 
-### 10. Equipos de ejemplo del perfil `dev` (criterio 36)
+### 10. Equipos del técnico en `/users/me` (decisión 11, criterios 39 a 43)
+
+Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la salida de los equipos.
+
+- Ficheros:
+  - `identity/domain/TeamMemberRepository.java`: una consulta más, `findActiveTeamIdsOf(userId)`, que devuelve los ids de los equipos del usuario en **una sola sentencia**: unión de `team_members` con `teams` (activo), `departments` (activo), `users` (`TECHNICIAN`) y `user_departments` (el técnico sigue en el departamento del equipo), ordenados por id. La misma regla que la consulta de la fachada del paso 2, pero por usuario en lugar de por equipo.
+  - `identity/admin/StaffQueryService.java`: `teamIdsOf(User user)`, junto a `departmentsOf(user)`: para quien no es `TECHNICIAN`, lista vacía sin consultar; para un técnico, la consulta anterior.
+  - `identity/web/UserResponse.java`: gana `List<Long> teamIds` al final, y `from(user, departments, teamIds)`. `UserController.me()` lo rellena con `staff.teamIdsOf(user)`; `AuthController` (registro, siempre ciudadano) pasa `List.of()`.
+  - `docs/api/openapi.json`, regenerado en este paso: solo añade `teamIds` a `UserResponse`.
+- Test que lo demuestra (primero):
+  - `identity/admin/StaffQueryServiceTest`: `teamIdsOf` de un `OPERATOR`, un `CITIZEN` y un `ADMIN` es vacío sin tocar el repositorio; de un técnico, una sola llamada a `findActiveTeamIdsOf` y su resultado tal cual (criterios 40 y 42).
+  - `identity/web/UserControllerTest`: `/users/me` de un técnico trae `teamIds` junto a `id`, `email`, `fullName`, `role`, `createdAt` y `departments` con los valores de siempre; de otro rol, `teamIds` vacío (criterios 40 y 42).
+  - `identity/web/AuthControllerTest`: la respuesta del registro trae `teamIds` vacío (criterio 40).
+  - `identity/domain/TeamRepositoryIntegrationTest`: `findActiveTeamIdsOf` con un técnico en un equipo activo, en uno de baja y en uno de un departamento de baja devuelve solo el primero; con un usuario sin equipos, vacío (criterio 39).
+  - `identity/TechnicianDepartmentsIntegrationTest` (Testcontainers, con tokens reales): `GET /api/v1/users/me` del técnico antes y después de que el `ADMIN` le quite el departamento con `PUT /api/v1/users/{id}/departments`: el equipo sale y deja de salir, y `departments` es el de siempre (criterios 39, 41 y 42).
+  - `OpenApiContractTest`, con la instantánea regenerada.
+- Verificar: `./mvnw -Dtest='StaffQueryServiceTest,UserControllerTest,AuthControllerTest,TeamRepositoryIntegrationTest,TechnicianDepartmentsIntegrationTest' test`, después `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y `./mvnw -Dtest=OpenApiContractTest test`.
+- [ ] Hecho
+
+### 11. Equipos de ejemplo del perfil `dev` (criterio 36)
 
 - Ficheros: `src/main/resources/db/seed/afterMigrate.sql`: "Brigada de alumbrado" (Alumbrado público: `tecnico@` y `tecnico3@`) y "Brigada de vía pública" (Vía pública: `tecnico@` y `tecnico7@`), por nombre de departamento y correo, no por id, con `on conflict do nothing` (el índice único sobre `lower(name)` hace de clave del conflicto). `docs/development.md`: los dos equipos.
 - Test que lo demuestra (primero): `identity/DevSeedIntegrationTest`: existen los dos equipos con sus miembros, cada miembro es técnico del departamento del equipo, y aplicar el seed dos veces no duplica nada.
 - Verificar: `./mvnw -Dtest=DevSeedIntegrationTest test`
 - [ ] Hecho
 
-### 11. Contrato, documentación, deuda y cierre (criterio 38)
+### 12. Contrato, documentación, deuda y cierre (criterio 38)
 
 - Ficheros:
-  - `docs/api/openapi.json`, regenerado: solo añade las rutas de equipos, `GET /departments/{id}/technicians` y sus esquemas.
-  - `AGENTS.md`, "Estado de implantación" → "Directorio de usuarios": `departmentOfTeam` y `memberIdsOf`, y el listado de técnicos de un departamento, para quien haga la parte B de `lifecycle/015`.
+  - `docs/api/openapi.json`, regenerado: solo añade las rutas de equipos, `GET /departments/{id}/technicians`, sus esquemas y el `teamIds` de `UserResponse` (que ya dejó el paso 10).
+  - `AGENTS.md`, "Estado de implantación" → "Directorio de usuarios": `departmentOfTeam` y `memberIdsOf`, el listado de técnicos de un departamento y `teamIds` en `/users/me`, para quien haga la parte B de `lifecycle/015`.
   - `docs/specs/identity/deuda-tecnica.md`: la fila D-I7 de la spec, con Origen "Spec identity/014; revisión de la PR #327" y Estado "Abierta". Se vuelve a comprobar que D-I7 sigue libre en `develop` y en las ramas abiertas.
   - `CHANGELOG.md`: entrada en `[Unreleased]` → Added (equipos, el listado de técnicos y la pantalla).
   - La spec a `estado: implementada` al terminar la pantalla.
@@ -149,6 +168,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - Criterio 36 → `DevSeedIntegrationTest`
   - Criterio 37 → `TeamRepositoryIntegrationTest`, `DatabaseUserDirectoryIntegrationTest`, `TechnicianDepartmentsIntegrationTest`, `TeamMembersConcurrencyIntegrationTest`, `TeamQueryIntegrationTest`
   - Criterio 38 → `ModularityTests`, `OpenApiContractTest`, `./mvnw -B verify`
+  - Criterios 39 a 43 → `StaffQueryServiceTest`, `UserControllerTest`, `AuthControllerTest`, `TeamRepositoryIntegrationTest`, `TechnicianDepartmentsIntegrationTest`
 - [ ] `docs/api/openapi.json` regenerado
 - [ ] `workspace.dsl` y ADR: no cambia la estructura (todo dentro de `identity`)
 
@@ -160,6 +180,8 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
 - El listado vuelve a hacer una consulta por equipo (por ejemplo, con una relación perezosa) → `TeamQueryIntegrationTest` cuenta las sentencias y falla.
 - Las estadísticas de Hibernate se activan para toda la suite → solo van en el `@TestPropertySource` de `TeamQueryIntegrationTest` (crea su propio contexto, a cambio de unos segundos más en el CI).
 - `DevSeedIntegrationTest` depende de los nombres de los departamentos y de los correos de los técnicos de ejemplo → si alguien los cambia, el seed no los encuentra. Se ve en ese test.
+- `teamIds` en `/users/me` hace una consulta por equipo, o no coincide con `memberIdsOf` (por ejemplo, cuenta un equipo de un departamento de baja) → la pantalla de la #317 mostraría "Empezar" a quien el servidor le da 403. Lo cubren el test unitario (una sola llamada) y `TeamRepositoryIntegrationTest`, con los mismos casos que la consulta de la fachada.
+- Los tipos regenerados hacen obligatorio `teamIds` en `User` del frontend (`Required<UserResponse>`) → los usuarios de ejemplo de los tests no compilan. Lo resuelve el paso 1 del plan de `frontend/020`, en esta misma PR.
 - El detalle de `USER_DEPARTMENTS_CHANGED` cambia y algún test de `identity/011` compara el texto entero → se ajusta solo el caso con equipos; sin equipos el detalle es idéntico (criterio 23).
 
 ## Riesgos y notas
