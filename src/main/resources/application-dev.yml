@@ -1,5 +1,7 @@
 # Perfil de desarrollo local: ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 spring:
+  jpa:
+    show-sql: true # solo en dev (spec shared/001)
   flyway:
     # Ademas del esquema, los usuarios de ejemplo de db/seed (ADR-0005, spec identity/003)
     locations: classpath:db/migration,classpath:db/seed

@@ -1,0 +1,11 @@
+# Perfil de medición (ADR-0027, spec shared/001): se arranca como dev,perf. De dev conserva los usuarios de ejemplo; perf,
+# que va detrás y manda, quita show-sql y pone los logs en JSON, para no pagar en la medición el coste de escribir cada
+# consulta y poder filtrar los logs con jq.
+spring:
+  jpa:
+    show-sql: false
+
+logging:
+  structured:
+    format:
+      console: ecs
