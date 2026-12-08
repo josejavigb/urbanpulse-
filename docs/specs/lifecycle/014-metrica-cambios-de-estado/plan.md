@@ -111,7 +111,10 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - `git diff origin/develop -- observability/grafana/dashboards/monolith.json` (solo líneas añadidas)
   - `grep -rn "vector(0)" observability/grafana/dashboards` (sin resultados)
 - Manual (criterio 12): `docker compose --profile app --profile observability up -d`, `node scripts/demo-data/generate.mjs` y captura del panel con sus series por estado en la PR.
-- [x] Hecho (JSON válido, diff solo con líneas añadidas y sin `vector(0)`). **Pendiente:** la captura manual de Grafana del criterio 12, la hace Jose Javier.
+- [x] Hecho (JSON válido, diff solo con líneas añadidas y sin `vector(0)`).
+- [x] Criterio 12, comprobado a mano el 2026-12-08 con `--profile app --profile observability` desde esta rama y dos tandas de `node scripts/demo-data/generate.mjs` (400 y 300 incidencias):
+  - En Prometheus, `incident_status_changes_total{job="backend"}` tiene una serie por cada uno de los 8 `to_status`, sin más etiquetas que `instance` y `job`, todas mayores que 0: `VALIDATED` 570, `ASSIGNED` 469, `IN_PROGRESS` 364, `RESOLVED` 259, `CLOSED` 119, `REJECTED` 56, `REOPENED` 35 y `REPORTED` 28.
+  - En Grafana, el panel "Cambios de estado por minuto" sale debajo de los de k6, a todo el ancho, con las 8 series por estado (pico de unos 680 cambios/min en `VALIDATED`), y dice "Sin datos" en un rango sin series. Las capturas no van al repositorio.
 
 ### 8. Documentación y CHANGELOG
 
@@ -131,9 +134,9 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 
   Línea base del paso 0: 1840 tests (47 nuevos).
 - [x] `git diff origin/develop -- pom.xml src/main/resources` vacío: sin dependencias, migraciones ni configuración nuevas (criterio 13)
-- [ ] Job `observability` del CI en verde (criterios 11 y 13): se comprueba en el CI de la PR #316
+- [x] Job `observability` del CI en verde (criterios 11 y 13), en el CI de la PR #316
 - [x] Subagente `spec-verifier` con la ruta de la spec y `/code-review` sobre el diff. Arreglado: exigir una transacción real además de la sincronización (`isActualTransactionActive`, criterio 7) y la deuda D-L22 (el conteo a mano en cada guardado). La descripción del panel aclara que `REPORTED` son solicitudes de información y `ASSIGNED` incluye las reasignaciones. Sin cambios, porque los fija la spec: que falle sin transacción (criterio 7), y el título del panel y la descripción de la métrica
-- [x] Cada criterio de aceptación tiene su test (el 12 es manual: la captura de Grafana está pendiente y la hace Jose Javier):
+- [x] Cada criterio de aceptación tiene su test (el 12 es manual y está comprobado en Grafana, paso 7):
   - Criterio 1 → `StatusChangeMetricsIntegrationTest` (`:validate`)
   - Criterio 2 → `StatusChangeMetricsIntegrationTest` (`:assign` y reasignación)
   - Criterio 3 → `StatusChangeMetricsIntegrationTest` (`:request-info`)
@@ -145,7 +148,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - Criterio 9 → `StatusChangeMetricsEndpointIntegrationTest`
   - Criterio 10 → `StatusChangeMetricsEndpointIntegrationTest` y `StatusChangeMetricsTest`
   - Criterio 11 → job `observability` del CI y paso 7
-  - Criterio 12 → captura en la PR
+  - Criterio 12 → comprobación en Prometheus y Grafana (paso 7)
   - Criterio 13 → `./mvnw -B verify` y job `observability`
 - [x] `docs/api/openapi.json` sin cambios; `workspace.dsl` y ADR sin cambios (no cambia la estructura)
 - [x] Spec en `estado: implementada`
