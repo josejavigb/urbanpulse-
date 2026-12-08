@@ -136,6 +136,30 @@
         },
         "type": "object"
       },
+      "AttachmentUploadResponse": {
+        "properties": {
+          "attachment": {
+            "$ref": "#/components/schemas/AttachmentResponse"
+          },
+          "code": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "AVAILABLE",
+              "FAILED",
+              "EXPIRED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AuditLogEntryResponse": {
         "properties": {
           "action": {
@@ -2316,6 +2340,56 @@
         ]
       }
     },
+    "/api/v1/incidents/{id}/attachment-uploads/{idempotencyKey}": {
+      "get": {
+        "operationId": "getUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "idempotencyKey",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentUploadResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La clave no existe en la incidencia o es de otra persona: ATTACHMENT_UPLOAD_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "attachment-controller"
+        ]
+      }
+    },
     "/api/v1/incidents/{id}/attachments": {
       "get": {
         "operationId": "list_1",
@@ -2377,6 +2451,16 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "UUID que identifica esta subida: repetirla con el mismo fichero devuelve el mismo resultado sin duplicar el adjunto",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2407,6 +2491,46 @@
               }
             },
             "description": "Created"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentUploadResponse"
+                }
+              }
+            },
+            "description": "Con Idempotency-Key, el resultado de la escritura es incierto: la subida queda PENDING y su Location apunta a la consulta de la operacion"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (id no numérico, falta el fichero o Idempotency-Key no es un UUID): MALFORMED_REQUEST"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "IDEMPOTENCY_KEY_REUSED (la clave ya se uso con otro fichero), IDEMPOTENCY_KEY_IN_PROGRESS (otra peticion con la clave sigue en curso), ATTACHMENT_UPLOAD_EXPIRED (la reserva de la clave caduco) o INCIDENT_NOT_ACCEPTING_ATTACHMENTS"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "ATTACHMENT_TYPE_NOT_ALLOWED (no es JPEG, PNG, MP4 ni MOV, o no coincide con el Content-Type declarado) o ATTACHMENT_QUOTA_EXCEEDED (se supera el maximo de adjuntos de la incidencia o de bytes diarios del usuario)"
           },
           "503": {
             "content": {

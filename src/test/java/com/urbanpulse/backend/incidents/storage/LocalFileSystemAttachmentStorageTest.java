@@ -13,7 +13,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HexFormat;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -103,6 +107,18 @@ class LocalFileSystemAttachmentStorageTest {
         assertThat(root()).isDirectory();
     }
 
+    /** Antes, el catch de store borraba el destino tambien cuando ya existia (spec incidents/016, criterio 5). */
+    @Test
+    @Tag("regression")
+    void store_existingKey_keepsExistingFile() throws IOException {
+        LocalFileSystemAttachmentStorage storage = storage();
+        storage.store(KEY, streamOf(new byte[] {1, 2, 3}));
+
+        assertThatThrownBy(() -> storage.store(KEY, streamOf(new byte[] {9, 9})));
+
+        assertThat(Files.readAllBytes(root().resolve(KEY))).containsExactly(1, 2, 3);
+    }
+
     @Test
     void store_whenReadFails_leavesNoPartialFile() {
         InputStream failing = new InputStream() {
@@ -120,5 +136,38 @@ class LocalFileSystemAttachmentStorageTest {
         assertThatThrownBy(() -> storage().store(KEY, failing)).isInstanceOf(UncheckedIOException.class);
 
         assertThat(root().resolve(KEY)).doesNotExist();
+    }
+
+    @Test
+    void store_successOrFailure_leavesNoTemporaryFile() throws IOException {
+        String otherKey = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+        LocalFileSystemAttachmentStorage storage = storage();
+        InputStream failing = new InputStream() {
+            @Override
+            public int read() throws IOException {
+                throw new IOException("fallo simulado");
+            }
+        };
+
+        storage.store(KEY, streamOf(new byte[] {1, 2, 3}));
+        assertThatThrownBy(() -> storage.store(KEY, streamOf(new byte[] {9})))
+                .isInstanceOf(AttachmentObjectAlreadyExistsException.class);
+        assertThatThrownBy(() -> storage.store(otherKey, failing)).isInstanceOf(UncheckedIOException.class);
+
+        try (Stream<Path> files = Files.list(root())) {
+            assertThat(files.map(path -> path.getFileName().toString())).containsExactly(KEY);
+        }
+    }
+
+    @Test
+    void keysOlderThan_ignoresTemporaryFiles() throws IOException {
+        LocalFileSystemAttachmentStorage storage = storage();
+        storage.store(KEY, streamOf(new byte[] {1}));
+        Files.write(root().resolve("." + KEY + ".0b1c2d3e-4f50-4a6b-8c7d-9e0f1a2b3c4d.part"), new byte[] {2});
+        Files.createDirectory(root().resolve("not-a-file"));
+
+        try (Stream<String> keys = storage.keysOlderThan(Instant.now().plus(Duration.ofHours(1)))) {
+            assertThat(keys).containsExactly(KEY);
+        }
     }
 }

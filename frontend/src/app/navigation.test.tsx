@@ -31,23 +31,36 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['/incidents', '/incidents/new', '/notifications', '/profile'])
   })
 
-  it.each<Role>(['OPERATOR', 'TECHNICIAN'])('%s ve Bandeja, Nueva, Avisos y Perfil y el mapa pendiente', async role => {
-    const router = renderAt('/', role)
+  it('el operador ve Bandeja, Nueva, Mapa, Avisos y Perfil (spec frontend/018, criterio 14)', async () => {
+    const router = renderAt('/', 'OPERATOR')
+
+    expect(await heading('Bandeja')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/inbox')
+    expect(tabs()).toEqual(['/inbox', '/incidents/new', '/map', '/notifications', '/profile'])
+  })
+
+  it('el técnico ve Bandeja, Nueva, Avisos y Perfil, sin el mapa hasta que exista su ámbito (spec frontend/018, criterio 14)', async () => {
+    const router = renderAt('/', 'TECHNICIAN')
 
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
     expect(tabs()).toEqual(['/inbox', '/incidents/new', '/notifications', '/profile'])
-    expect(screen.getByRole('button', { name: 'Mapa: en preparación' })).toBeDisabled()
-    expect(screen.queryByRole('link', { name: /Mapa/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Mapa/ })).not.toBeInTheDocument()
   })
 
-  it('el administrador ve Administración, Bandeja, Avisos y Perfil, el mapa pendiente, y empieza en Administración (spec frontend/008)', async () => {
+  it('el técnico que abre /map vuelve a su inicio (spec frontend/018, criterio 14)', async () => {
+    const router = renderAt('/map', 'TECHNICIAN')
+
+    expect(await heading('Bandeja')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/inbox')
+  })
+
+  it('el administrador ve Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en Administración (spec frontend/008)', async () => {
     const router = renderAt('/', 'ADMIN')
 
     expect(await heading('Administración')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin')
-    expect(tabs()).toEqual(['/admin', '/inbox', '/notifications', '/profile'])
-    expect(screen.getByRole('button', { name: 'Mapa: en preparación' })).toBeDisabled()
+    expect(tabs()).toEqual(['/admin', '/inbox', '/map', '/notifications', '/profile'])
   })
 
   it('el auditor ve Auditoría, Avisos y Perfil, con su rol, y empieza en la auditoría (spec frontend/019, criterios 1 y 2)', async () => {
@@ -207,12 +220,6 @@ describe('navegación según el rol', () => {
       expect(await heading(path === '/incidents/:id' ? 'Incidencia 128' : screenName)).toBeInTheDocument()
       if (path === '/incidents/:id') expect(await screen.findByText('No se ha encontrado la incidencia.')).toBeInTheDocument()
     })
-
-  it('las pantallas que aún no existen dicen "En construcción"', async () => {
-    renderAt('/map', 'OPERATOR')
-
-    expect(await screen.findByText('En construcción')).toBeInTheDocument()
-  })
 
   it('el botón atrás vuelve a la pantalla anterior', async () => {
     const router = renderAt('/inbox', 'OPERATOR')

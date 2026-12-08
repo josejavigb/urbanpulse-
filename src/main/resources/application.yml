@@ -15,9 +15,10 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
-  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext y las metricas del registro
-  # de eventos (shared, cada 15 s): con 2 hilos, una importacion larga no retrasa el cierre automatico (spec
-  # lifecycle/008, D-L15). Si las metricas se retrasan, la antiguedad del pendiente mas antiguo sigue creciendo (spec shared/001)
+  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext, incidents (conciliacion de
+  # adjuntos, spec incidents/016) y las metricas del registro de eventos (shared, cada 15 s): con 2 hilos, una importacion
+  # larga no retrasa el cierre automatico (spec lifecycle/008, D-L15). Si las metricas se retrasan, la antiguedad del
+  # pendiente mas antiguo sigue creciendo (spec shared/001)
   task:
     scheduling:
       pool:
@@ -107,6 +108,24 @@ urbanpulse:
   incidents:
     # Espera maxima del bloqueo de fila en los cambios de estado (spec incidents/007, decision 3). Al agotarse: 409 INCIDENT_LOCKED.
     lock-timeout: 3s
+    # Subida de adjuntos con Idempotency-Key (spec incidents/016, T13)
+    attachments:
+      # Tiempo desde el inicio de un intento durante el que se considera en curso: repetir la clave da 409
+      # IDEMPOTENCY_KEY_IN_PROGRESS. Es el plazo de una peticion de subida (DD-005)
+      upload-in-progress-timeout: 2m
+      # Vida de una reserva: pasado este plazo sin completarse, la conciliacion la caduca (EXPIRED)
+      reservation-ttl: 24h
+      # Cuotas de subida (spec incidents/016, criterio 8): adjuntos AVAILABLE o PENDING por incidencia y bytes por
+      # usuario en las ultimas 24 h. Superarlas da 422 ATTACHMENT_QUOTA_EXCEEDED
+      max-per-incident: 10
+      max-bytes-per-user-per-day: 200MB
+      # Conciliacion (spec incidents/016, T11): resuelve las reservas PENDING cuyo intento empezo hace mas de
+      # reconcile-after, que debe ser mayor que upload-in-progress-timeout (se comprueba al arrancar), y borra los
+      # objetos sin fila viva mas antiguos que orphan-grace
+      reconcile-after: 15m
+      orphan-grace: 24h
+      # Cuando corre la conciliacion: cron de Spring; "-" la desactiva
+      reconcile-cron: ${URBANPULSE_ATTACHMENTS_RECONCILE_CRON:0 */10 * * * *}
   lifecycle:
     # Cierre automatico de las incidencias resueltas (spec lifecycle/006): dias en RESOLVED sin reabrir antes de cerrarlas
     auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}

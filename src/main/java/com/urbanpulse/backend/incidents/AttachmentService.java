@@ -5,24 +5,32 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
+import com.urbanpulse.backend.incidents.domain.PhotoMetadataStripper;
+import com.urbanpulse.backend.incidents.storage.AttachmentObjectAlreadyExistsException;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
+import com.urbanpulse.backend.incidents.storage.AttachmentStorageOutcomeUnknownException;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorageSelector;
+import com.urbanpulse.backend.incidents.storage.AttachmentStorageUnavailableException;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.PushbackInputStream;
 import java.io.UncheckedIOException;
-import java.time.Instant;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -32,17 +40,90 @@ import java.util.UUID;
 @Service
 public class AttachmentService {
 
+    private static final Logger log = LoggerFactory.getLogger(AttachmentService.class);
+
     private final IncidentService incidentService;
     private final AttachmentRepository attachmentRepository;
     private final AttachmentStorageSelector storages;
     private final CurrentUserService currentUserService;
+    private final AttachmentReservations reservations;
+    private final AttachmentQuota quota;
+    private final Clock clock;
 
     public AttachmentService(IncidentService incidentService, AttachmentRepository attachmentRepository,
-                             AttachmentStorageSelector storages, CurrentUserService currentUserService) {
+                             AttachmentStorageSelector storages, CurrentUserService currentUserService,
+                             AttachmentReservations reservations, AttachmentQuota quota,
+                             @Qualifier("incidentsClock") Clock clock) {
         this.incidentService = incidentService;
         this.attachmentRepository = attachmentRepository;
         this.storages = storages;
         this.currentUserService = currentUserService;
+        this.reservations = reservations;
+        this.quota = quota;
+        this.clock = clock;
+    }
+
+    /**
+     * Subida con clave de idempotencia (spec incidents/016): reserva la fila PENDING en su propia transaccion, escribe
+     * el fichero con un unico intento y la publica si queda guardado. No es transaccional: la reserva queda
+     * confirmada antes de escribir y no se retiene ninguna conexion durante la escritura. Repetir la clave con los
+     * mismos bytes devuelve el mismo resultado sin volver a escribir.
+     *
+     * @return AVAILABLE con el adjunto, o PENDING si el resultado de la escritura es incierto
+     * @throws IncidentNotFoundException si la incidencia no existe o, para un ciudadano, es de otra persona
+     * @throws ForbiddenException si es personal que solo puede verla (ADMIN)
+     * @throws IncidentNotAcceptingAttachmentsException si la incidencia esta en un estado final
+     * @throws AttachmentTypeNotAllowedException si el fichero no es JPEG, PNG, MP4 ni MOV, o no coincide con lo declarado
+     * @throws AttachmentQuotaExceededException si se supera el maximo de adjuntos de la incidencia o de bytes diarios
+     * @throws IdempotencyKeyReusedException si la clave ya se uso con otros bytes
+     * @throws IdempotencyKeyInProgressException si otra peticion con la clave sigue en curso
+     * @throws AttachmentUploadExpiredException si la reserva de la clave caduco
+     * @throws AttachmentStorageUnavailableException si la escritura falla de forma definitiva (la reserva queda FAILED)
+     */
+    public AttachmentUploadResponse upload(Long incidentId, String declaredContentType, InputStream content,
+                                           UUID idempotencyKey) {
+
+        PreparedUpload prepared = prepare(incidentId, declaredContentType, content);
+        AttachmentReservations.Reservation reservation = reservations.reserve(incidentId,
+                currentUserService.currentUserId(), idempotencyKey, prepared, storages.activeLocation());
+        Attachment attachment = reservation.attachment();
+        if (attachment.getStatus() == AttachmentStatus.AVAILABLE) {
+            return uploadResponse(idempotencyKey, attachment);
+        }
+        // La escritura y la comprobacion van al almacen de la reserva, aunque el activo haya cambiado entre intentos
+        AttachmentStorage storage = storages.forLocation(attachment.getStorageLocation());
+        try {
+            StoredContent found = writeOrFind(storage, attachment.getStorageKey(), prepared, reservation.resumed());
+            if (!found.equals(prepared.expected())) {
+                // Bajo la clave fisica de la reserva hay otros bytes: nunca se publica. Sin contenido ni clave fisica
+                log.error("El objeto del adjunto {} no coincide con lo reservado y no se publica", attachment.getId());
+                throw new AttachmentStorageUnavailableException();
+            }
+            return uploadResponse(idempotencyKey, reservations.publish(attachment.getId()));
+        } catch (AttachmentStorageOutcomeUnknownException e) {
+            // Puede estar guardado o no: la fila sigue PENDING y la conciliacion o el reintento lo resuelven
+            return uploadResponse(idempotencyKey, attachment);
+        } catch (AttachmentStorageUnavailableException e) {
+            reservations.fail(attachment.getId());
+            throw e;
+        }
+    }
+
+    /**
+     * Estado de una subida con clave del usuario actual (spec incidents/016), sin reenviar el fichero. Solo lee: nunca
+     * concilia ni toca el almacen. Una subida FAILED lleva el codigo ATTACHMENT_UPLOAD_FAILED (reenviar con la misma
+     * clave); EXPIRED se devuelve con su estado.
+     *
+     * @throws AttachmentUploadNotFoundException si la clave no existe en la incidencia o es de otra persona
+     */
+    @Transactional(readOnly = true)
+    public AttachmentUploadResponse findUpload(Long incidentId, UUID idempotencyKey) {
+
+        // Sin sesion: 401 antes de revelar si la subida existe
+        Long uploaderId = currentUserService.currentUserId();
+        return attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(uploaderId, incidentId, idempotencyKey)
+                .map(attachment -> uploadResponse(idempotencyKey, attachment))
+                .orElseThrow(() -> new AttachmentUploadNotFoundException(idempotencyKey));
     }
 
     /**
@@ -52,25 +133,22 @@ public class AttachmentService {
      * @throws IncidentNotFoundException si la incidencia no existe o, para un ciudadano, es de otra persona
      * @throws ForbiddenException si es personal que solo puede verla (ADMIN)
      * @throws IncidentNotAcceptingAttachmentsException si la incidencia esta en un estado final
-     * @throws AttachmentTypeNotAllowedException si el fichero no es JPEG, PNG ni MP4, o no coincide con lo declarado
+     * @throws AttachmentTypeNotAllowedException si el fichero no es JPEG, PNG, MP4 ni MOV, o no coincide con lo declarado
+     * @throws AttachmentQuotaExceededException si se supera el maximo de adjuntos de la incidencia o de bytes diarios
+     *                                          (se responde antes de escribir en el almacen)
      */
     @Transactional
     public AttachmentResponse upload(Long incidentId, String declaredContentType, InputStream content) {
 
-        IncidentResponse incident = incidentService.findForContribution(incidentId);
-        if (incident.status().isFinal()) {
-            throw new IncidentNotAcceptingAttachmentsException(incidentId, incident.status());
-        }
-
-        PushbackInputStream in = new PushbackInputStream(content, AttachmentType.HEADER_LENGTH);
-        AttachmentType type = AttachmentType.detect(peekHeader(in))
-                .filter(detected -> detected.matchesDeclared(declaredContentType))
-                .orElseThrow(() -> new AttachmentTypeNotAllowedException(declaredContentType));
+        PreparedUpload prepared = prepare(incidentId, declaredContentType, content);
+        Long uploaderId = currentUserService.currentUserId();
+        // Las cuotas se comprueban despues del tipo y antes de contactar con el almacen
+        quota.require(incidentId, uploaderId, prepared.expected().sizeBytes());
 
         String storageKey = UUID.randomUUID().toString();
         // Se escribe en el almacen activo y el rollback borra de ese mismo, aunque el activo cambie entre medias.
         AttachmentStorage storage = storages.active();
-        StoredContent stored = storage.store(storageKey, in);
+        StoredContent stored = storage.store(storageKey, new ByteArrayInputStream(prepared.bytes()));
         // No dejar ficheros huerfanos si la transaccion se deshace (spec 005; deuda D-14 para caidas del proceso).
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -82,8 +160,7 @@ public class AttachmentService {
         });
 
         Attachment saved = attachmentRepository.save(Attachment.store(
-                incidentId, currentUserService.currentUserId(), storageKey, storage.location(), type, stored,
-                Instant.now()));
+                incidentId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant()));
         return toResponse(saved);
     }
 
@@ -117,6 +194,10 @@ public class AttachmentService {
         currentUserService.currentUserId();
         Attachment attachment = attachmentRepository.findById(attachmentId)
                 .orElseThrow(() -> new AttachmentNotFoundException(attachmentId));
+        // Una reserva PENDING, FAILED o EXPIRED no es descargable (spec 016): se responde antes de tocar el almacen
+        if (attachment.getStatus() != AttachmentStatus.AVAILABLE) {
+            throw new AttachmentNotFoundException(attachmentId);
+        }
         try {
             incidentService.findForCurrentUser(attachment.getIncidentId());
         } catch (IncidentNotFoundException e) {
@@ -131,14 +212,53 @@ public class AttachmentService {
                 "attachment-" + attachmentId + "." + extensionOf(attachment.getContentType()));
     }
 
-    private static byte[] peekHeader(PushbackInputStream in) {
+    // Comun a los dos caminos: acceso, estado de la incidencia, tipo real, saneado de metadatos y huellas
+    private PreparedUpload prepare(Long incidentId, String declaredContentType, InputStream content) {
+
+        IncidentResponse incident = incidentService.findForContribution(incidentId);
+        if (incident.status().isFinal()) {
+            throw new IncidentNotAcceptingAttachmentsException(incidentId, incident.status());
+        }
+
+        byte[] received = readAll(content);
+        byte[] header = Arrays.copyOf(received, Math.min(received.length, AttachmentType.HEADER_LENGTH));
+        AttachmentType type = AttachmentType.detect(header)
+                .filter(detected -> detected.matchesDeclared(declaredContentType))
+                .orElseThrow(() -> new AttachmentTypeNotAllowedException(declaredContentType));
+        // La huella del objeto es la de los bytes saneados; la de lo recibido identifica la subida al repetir la clave
+        return PreparedUpload.of(type, received, PhotoMetadataStripper.strip(type, received));
+    }
+
+    private static byte[] readAll(InputStream content) {
         try {
-            byte[] header = in.readNBytes(AttachmentType.HEADER_LENGTH);
-            in.unread(header);
-            return header;
+            return content.readAllBytes();
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
+    }
+
+    // Una reserva reanudada comprueba antes el objeto: el intento anterior pudo dejarlo guardado. Si la creacion
+    // condicional lo encuentra, se devuelve lo que hay guardado para compararlo con lo esperado.
+    private static StoredContent writeOrFind(AttachmentStorage storage, String storageKey, PreparedUpload prepared,
+                                             boolean resumed) {
+        if (resumed) {
+            Optional<StoredContent> existing = storage.inspect(storageKey);
+            if (existing.isPresent()) {
+                return existing.get();
+            }
+        }
+        try {
+            return storage.store(storageKey, new ByteArrayInputStream(prepared.bytes()));
+        } catch (AttachmentObjectAlreadyExistsException e) {
+            return storage.inspect(storageKey).orElseThrow(AttachmentStorageUnavailableException::new);
+        }
+    }
+
+    private AttachmentUploadResponse uploadResponse(UUID idempotencyKey, Attachment attachment) {
+        AttachmentResponse response = attachment.getStatus() == AttachmentStatus.AVAILABLE
+                ? toResponse(attachment) : null;
+        String code = attachment.getStatus() == AttachmentStatus.FAILED ? "ATTACHMENT_UPLOAD_FAILED" : null;
+        return new AttachmentUploadResponse(idempotencyKey, attachment.getStatus(), response, code);
     }
 
     private static String extensionOf(String contentType) {
