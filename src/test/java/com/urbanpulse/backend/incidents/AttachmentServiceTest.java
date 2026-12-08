@@ -34,6 +34,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -46,6 +47,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -71,6 +73,12 @@ class AttachmentServiceTest {
     @Mock
     private CurrentUserService currentUserService;
 
+    @Mock
+    private AttachmentReservations reservations;
+
+    @Mock
+    private AttachmentQuota quota;
+
     private AttachmentService service;
 
     @BeforeEach
@@ -84,7 +92,8 @@ class AttachmentServiceTest {
     /** El selector pregunta la ubicacion a cada adaptador al construirse; esa llamada no cuenta en los verify. */
     private AttachmentService serviceWithActive(StorageLocation active) {
         AttachmentService created = new AttachmentService(incidentService, attachmentRepository,
-                new AttachmentStorageSelector(List.of(storage, objectStorage), active), currentUserService);
+                new AttachmentStorageSelector(List.of(storage, objectStorage), active), currentUserService,
+                reservations, quota, Clock.systemUTC());
         clearInvocations(storage, objectStorage);
         return created;
     }
@@ -151,6 +160,25 @@ class AttachmentServiceTest {
         // then
         assertThat(exception).isNotNull();
         assertThat(exception.code()).isEqualTo("ATTACHMENT_TYPE_NOT_ALLOWED");
+        verifyNoInteractions(storage, attachmentRepository);
+    }
+
+    @Test
+    void upload_whenQuotaExceeded_throws422BeforeContactingStorage() {
+        // given
+        byte[] jpeg = jpegBytes();
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        doThrow(new AttachmentQuotaExceededException("cuota")).when(quota).require(42L, 7L, jpeg.length);
+
+        // when
+        AttachmentQuotaExceededException exception = catchThrowableOfType(
+                () -> service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpeg)),
+                AttachmentQuotaExceededException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("ATTACHMENT_QUOTA_EXCEEDED");
         verifyNoInteractions(storage, attachmentRepository);
     }
 
@@ -424,7 +452,8 @@ class AttachmentServiceTest {
     void loadContent_whenLocationHasNoAdapter_throwsStorageUnavailable() {
         // given: en produccion solo hay disco, y la fila apunta a OBJECT
         service = new AttachmentService(incidentService, attachmentRepository,
-                new AttachmentStorageSelector(List.of(storage), StorageLocation.LOCAL), currentUserService);
+                new AttachmentStorageSelector(List.of(storage), StorageLocation.LOCAL), currentUserService,
+                reservations, quota, Clock.systemUTC());
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachmentOf(StorageLocation.OBJECT)));
         when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
 

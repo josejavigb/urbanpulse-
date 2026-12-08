@@ -88,4 +88,3 @@ select.up-field__control { cursor: pointer; }
 .up-priority--high { color: var(--up-priority-high); }
 .up-priority--urgent { color: var(--up-on-danger); background: var(--up-priority-urgent); border-color: var(--up-priority-urgent); }
 
-.up-under-construction { display: grid; gap: 8px; text-align: center; }

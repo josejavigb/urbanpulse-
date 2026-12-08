@@ -69,6 +69,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0015: `search` puede listar distritos y filtrar lotes acotados de incidencias mediante `urbancontext.UrbanContextService` (RF07).
   - 0016: RF08 devuelve una selección limitada de puntos con `truncated`, sin cursor ni COUNT; excepción exclusiva del mapa a 0008. Los demás listados mantienen su paginación.
   - 0018: `uuid` estable e inmutable de la incidencia junto al `Long`, que sigue siendo la clave y va en las URL; `IncidentCreated` lleva `incidentUuid` e `IncidentService.uuidOf`/`idOf` traducen entre los dos.
+  - 0028: subida de adjuntos con reserva `PENDING`, `Idempotency-Key` por fichero (opcional por ahora, deuda D-31 de `incidents`), 202 si el resultado es incierto, conciliación periódica, cuotas y fotos sin EXIF. Amplía los formatos de 0010 con MOV.
   - 0027: observabilidad con Actuator y Micrometer en un puerto de gestión interno, logs JSON con `requestId`, Prometheus, Grafana y `postgres_exporter` (perfil `observability`) y k6 en contenedor (perfil `loadtest`).
   - Segunda iteración, que se implanta en la etapa 4 (`workspace.dsl` los dibuja como `Futuro` hasta que existan):
     - 0020: servicio de auditoría con su propia base de datos (`audit-db`), registro de solo añadir y tablas resumen, alimentado desde el registro de eventos del monolito.
