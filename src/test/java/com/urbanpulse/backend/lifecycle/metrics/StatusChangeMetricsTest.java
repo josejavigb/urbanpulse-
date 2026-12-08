@@ -41,6 +41,7 @@ class StatusChangeMetricsTest {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.clearSynchronization();
         }
+        TransactionSynchronizationManager.setActualTransactionActive(false);
     }
 
     @Test
@@ -64,7 +65,7 @@ class StatusChangeMetricsTest {
     @Test
     void countAfterCommit_insideTransaction_countsOnlyAfterCommit() {
 
-        TransactionSynchronizationManager.initSynchronization();
+        beginTransaction();
 
         metrics.countAfterCommit(IncidentStatus.VALIDATED);
 
@@ -77,7 +78,7 @@ class StatusChangeMetricsTest {
     @Test
     void countAfterCommit_whenRolledBack_countsNothing() {
 
-        TransactionSynchronizationManager.initSynchronization();
+        beginTransaction();
 
         metrics.countAfterCommit(IncidentStatus.VALIDATED);
         synchronizations().forEach(sync -> sync.afterCompletion(TransactionSynchronization.STATUS_ROLLED_BACK));
@@ -95,9 +96,21 @@ class StatusChangeMetricsTest {
     }
 
     @Test
+    void countAfterCommit_withSynchronizationButNoActualTransaction_throwsAndCountsNothing() {
+        // given: con propagación SUPPORTS hay sincronización sin transacción real (revisión de la spec 014)
+        TransactionSynchronizationManager.initSynchronization();
+
+        // when / then
+        assertThatThrownBy(() -> metrics.countAfterCommit(IncidentStatus.VALIDATED))
+                .isInstanceOf(IllegalStateException.class);
+        synchronizations().forEach(TransactionSynchronization::afterCommit);
+        assertThat(totalCount()).isZero();
+    }
+
+    @Test
     void countAfterCommit_twiceInSameTransaction_countsTwoAfterCommit() {
 
-        TransactionSynchronizationManager.initSynchronization();
+        beginTransaction();
 
         metrics.countAfterCommit(IncidentStatus.ASSIGNED);
         metrics.countAfterCommit(IncidentStatus.ASSIGNED);
@@ -105,6 +118,12 @@ class StatusChangeMetricsTest {
 
         assertThat(count(IncidentStatus.ASSIGNED)).isEqualTo(2.0);
         assertThat(totalCount()).isEqualTo(2.0);
+    }
+
+    // Simula una transacción real con su sincronización, como hace el gestor de transacciones
+    private static void beginTransaction() {
+        TransactionSynchronizationManager.initSynchronization();
+        TransactionSynchronizationManager.setActualTransactionActive(true);
     }
 
     private List<TransactionSynchronization> synchronizations() {

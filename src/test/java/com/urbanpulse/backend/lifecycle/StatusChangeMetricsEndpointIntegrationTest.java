@@ -99,6 +99,7 @@ class StatusChangeMetricsEndpointIntegrationTest {
         assertThat(lines).hasSize(IncidentStatus.values().length);
         assertThat(lines).allSatisfy(line -> {
             Map<String, String> labels = labelsOf(line);
+            // Hoy no hay etiquetas comunes (shared/001): si se añaden, se admiten aquí además de to_status
             assertThat(labels).containsOnlyKeys("to_status");
             // Solo las etiquetas: el valor de la muestra (p. ej. "1.0") podría coincidir con un id pequeño
             assertThat(String.join(",", labels.values())).doesNotContain(String.valueOf(incidentId), String.valueOf(operator), REASON, "@",

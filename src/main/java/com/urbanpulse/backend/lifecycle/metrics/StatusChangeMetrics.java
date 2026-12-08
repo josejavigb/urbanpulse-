@@ -44,7 +44,9 @@ public class StatusChangeMetrics {
      */
     public void countAfterCommit(IncidentStatus toStatus) {
 
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+        // Las dos: con propagación SUPPORTS hay sincronización sin transacción real, y entonces no se debe contar
+        if (!TransactionSynchronizationManager.isActualTransactionActive()
+                || !TransactionSynchronizationManager.isSynchronizationActive()) {
             throw new IllegalStateException("Un cambio de estado solo se cuenta dentro de una transacción");
         }
         Counter counter = counters.get(toStatus);
