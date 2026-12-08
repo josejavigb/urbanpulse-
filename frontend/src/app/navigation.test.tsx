@@ -48,9 +48,12 @@ describe('navegación según el rol', () => {
     expect(screen.queryByRole('button', { name: /Mapa/ })).not.toBeInTheDocument()
   })
 
-  it('el técnico que abre /map vuelve a su inicio (spec frontend/018, criterio 14)', async () => {
+  it('el técnico que abre /map ve el aviso de acceso denegado y vuelve a su inicio con "Ir a mi área" (spec frontend/018, criterio 14, y frontend/019, criterio 8)', async () => {
     const router = renderAt('/map', 'TECHNICIAN')
 
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/map')
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
   })
