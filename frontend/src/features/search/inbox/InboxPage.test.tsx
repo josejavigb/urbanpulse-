@@ -487,6 +487,24 @@ describe('InboxPage (spec search/007)', () => {
     },
   )
 
+  it('Ver en el mapa conserva los filtros (spec frontend/018, criterio 12)', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    renderApp('/inbox?statuses=VALIDATED&priority=HIGH', 'OPERATOR')
+
+    expect(await screen.findByRole('link', { name: 'Ver en el mapa' }))
+      .toHaveAttribute('href', '/map?statuses=VALIDATED&priority=HIGH')
+  })
+
+  it('el técnico no ve el enlace al mapa (spec frontend/018, criterio 14)', async () => {
+    optionsRespond()
+    inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
+    renderApp('/inbox', 'TECHNICIAN')
+
+    expect(await screen.findByRole('link', { name: /Farola apagada en Larios/ })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Ver en el mapa' })).not.toBeInTheDocument()
+  })
+
   it('ordena por las más recientes, lo guarda en la URL y no lo cuenta como filtro (spec search/011, criterio 8)', async () => {
     optionsRespond()
     const requests = inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))

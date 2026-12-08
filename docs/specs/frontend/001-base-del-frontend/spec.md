@@ -100,7 +100,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/incidents/new` | Nueva incidencia | todos | P2 |
 | `/incidents/:id` | Detalle, con el panel de acciones del personal | todos (el ciudadano, solo las suyas) | P5, y P3 el panel |
 | `/inbox` | Bandeja del personal | `OPERATOR`, `TECHNICIAN`, `ADMIN` | P4 |
-| `/map` | Mapa de incidencias | `OPERATOR`, `TECHNICIAN`, `ADMIN` | P4 |
+| `/map` | Mapa de incidencias | `OPERATOR`, `ADMIN` (el `TECHNICIAN`, con la deuda D-S2; spec `frontend/018`) | P4 |
 | `/notifications` | Avisos | todos | P3 |
 | `/admin`, `/admin/departments`, `/admin/categories`, `/admin/audit-logs` | Administración: catálogos y auditoría (spec `frontend/008`) | `ADMIN` | P1 |
 | `/admin/technicians` | Técnicos y sus departamentos (spec `frontend/016`) | `ADMIN` | P1 |
