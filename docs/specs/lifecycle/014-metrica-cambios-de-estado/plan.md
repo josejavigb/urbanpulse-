@@ -39,7 +39,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 - Test que lo demuestra: ninguno (preparación).
 - `git fetch origin && git merge origin/develop` en `feature/status-change-metric`.
 - Verificar: `./mvnw -B verify` como línea base: anotar el número de tests.
-- [ ] Hecho
+- [x] Hecho (línea base tras fusionar `develop` 61f0e50: 1840 tests, BUILD SUCCESS)
 
 ### 1. Componente que cuenta después del commit (primero el test)
 
