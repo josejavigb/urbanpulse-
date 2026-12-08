@@ -6,8 +6,8 @@ labels: enhancement
 ---
 
 <!-- Título con el prefijo de Conventional Commits: feat(<modulo>): descripción en minúsculas y sin corchetes.
-     Labels: enhancement (ya puesto), block: <modulo> y priority: low/medium/high.
-     Milestone: solo si implementa algo dentro del alcance de la versión, por ejemplo un RF de la v1 (AGENTS.md, "Issues y Project"). -->
+     Labels: enhancement (ya puesto), block: <modulo>, priority: low/medium/high y etapa: 1 a 4 (docs/reparto.md, sección 4).
+     Milestone: la versión en la que sale, v0.2.0 o v1.0.0 (AGENTS.md, "Issues y Project"). -->
 
 ## Problema o necesidad
 
@@ -27,7 +27,7 @@ labels: enhancement
 
 ## Requisito funcional relacionado
 
-<!-- RF de docs/rf.md, si aplica. Meteorología, geocodificador y predicción están fuera de la v1. -->
+<!-- RF de docs/rf.md, si aplica. RF20, RF25 y el RAG están pendientes de decidir con el profesor (AGENTS.md, "Alcance"). -->
 
 ## Alternativas consideradas
 
