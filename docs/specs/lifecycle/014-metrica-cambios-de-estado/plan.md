@@ -111,7 +111,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - `git diff origin/develop -- observability/grafana/dashboards/monolith.json` (solo líneas añadidas)
   - `grep -rn "vector(0)" observability/grafana/dashboards` (sin resultados)
 - Manual (criterio 12): `docker compose --profile app --profile observability up -d`, `node scripts/demo-data/generate.mjs` y captura del panel con sus series por estado en la PR.
-- [ ] Hecho
+- [x] Hecho (JSON válido, diff solo con líneas añadidas y sin `vector(0)`). **Pendiente:** la captura manual de Grafana del criterio 12, la hace Jose Javier.
 
 ### 8. Documentación y CHANGELOG
 
