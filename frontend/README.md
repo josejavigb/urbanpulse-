@@ -33,9 +33,9 @@ La estructura común ([spec frontend/012](../docs/specs/frontend/012-navegacion-
 Mientras no haya una elección explícita, la aplicación usa el tema del sistema y sigue sus cambios con la página abierta. El botón «Modo oscuro» guarda la elección para las siguientes visitas y está disponible también en el acceso y el registro. El color de interfaz del navegador (`theme-color`) acompaña al tema efectivo.
 
 - Ciudadano: Mis incidencias, Nueva, Avisos y Perfil.
-- Operador y técnico: Bandeja, Nueva, Mapa, Avisos y Perfil. Nueva está disponible para todos los roles autorizados, usando el formulario existente de P2.
+- Operador: Bandeja, Nueva, Mapa, Avisos y Perfil. Técnico: lo mismo sin Mapa. Nueva está disponible para todos los roles autorizados, usando el formulario existente de P2.
 - Administrador: Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en `/admin` (spec `frontend/008`): departamentos, categorías, cuentas de personal (spec `frontend/017`), técnicos (spec `frontend/016`) y auditoría.
-- Mapa aparece deshabilitado como «En preparación» mientras P4 no entregue RF08. Su URL directa conserva el placeholder y sus permisos. Al sustituirlo por una pantalla funcional, actualizar `available` en la ruta `/map` de `src/app/access.ts` y sus pruebas de navegación.
+- Mapa (`/map`, spec `frontend/018`) es para `OPERATOR` y `ADMIN`. El técnico no lo tiene hasta que `search` lo limite a sus departamentos (deuda D-S2).
 
 La disponibilidad de un enlace es presentación; no sustituye las guardas de sesión y rol ni los permisos del backend. Las pantallas de negocio, la sesión y los contratos de API conservan sus responsables originales.
 
@@ -48,7 +48,7 @@ La disponibilidad de un enlace es presentación; no sustituye las guardas de ses
 | `api/` | `client.ts`: `apiFetch` (JSON con el token), `fetchBlob` (ficheros con el token) y `ApiError` con el `code` del ProblemDetail |
 | `session/` | Sesión: `useSession()` da `user`, `login`, `register` y `logout`. El token va en `sessionStorage` |
 | `app/` | Rutas (`access.ts` y `routes.tsx`), guardas de rol, el contenido común `Page` y la navegación superior `TopNav` |
-| `ui/` | Componentes y `tokens.css` de la guía visual: `Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge` y `UnderConstruction` |
+| `ui/` | Componentes y `tokens.css` de la guía visual: `Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge` y `PriorityBadge` |
 | `lib/` | `messageFor(code)` y `messageForError(error)` (el texto de cualquier error de la API, sin repetir la comprobación de `ApiError`), `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles |
 | `features/<módulo>/` | Las pantallas de cada bloque. `features/lifecycle/`: el panel de acciones del personal y el botón de reabrir del detalle (spec `frontend/002`), y en `notifications/` la pantalla de avisos de `/notifications` (spec `frontend/003`) |
 | `test/` | Setup de los tests, servidor MSW (`server.ts`), `renderApp` y `renderWithSession` |
