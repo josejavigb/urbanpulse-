@@ -20,7 +20,7 @@ import java.time.Instant;
 /**
  * Prioridad manual de una incidencia (spec lifecycle/004, RF10): fijarla con un motivo y consultar su historial. Las
  * reglas de la incidencia (estado final y prioridad repetida) las comprueba IncidentService.changePriority; aquí se
- * exige el rol, se guarda el PriorityChange y se audita.
+ * exige el rol, se guarda el PriorityChange, se audita y se publica IncidentPriorityChanged (spec lifecycle/011).
  */
 @Service
 public class PriorityService {
@@ -42,9 +42,9 @@ public class PriorityService {
     }
 
     /**
-     * Fija la prioridad de una incidencia con motivo. El cambio, el historial y la auditoría van en una transacción
-     * (decisión 8): si falla el guardado del PriorityChange, la prioridad no cambia. Orden de errores (decisión 10):
-     * rol (401, 403) y después los de changePriority (404, 409).
+     * Fija la prioridad de una incidencia con motivo. El cambio, el historial, la auditoría y el evento van en una
+     * transacción (decisión 8): si falla el guardado del PriorityChange, la prioridad no cambia y no se publica nada.
+     * Orden de errores (decisión 10): rol (401, 403) y después los de changePriority (404, 409).
      */
     @Transactional
     public IncidentResponse setPriority(Long incidentId, IncidentPriority priority, String reason) {
@@ -57,6 +57,9 @@ public class PriorityService {
         // El motivo no va en el detalle: ya está en priority_changes (decisión 9)
         eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
                 priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority(), saved.getCreatedAt()));
+        // Mismos datos e instante que el cambio guardado (spec 011, decisión 2)
+        eventPublisher.publishEvent(new IncidentPriorityChanged(incidentId, saved.getOldPriority(),
+                saved.getNewPriority(), actorId, saved.getCreatedAt()));
         return change.incident();
     }
 
