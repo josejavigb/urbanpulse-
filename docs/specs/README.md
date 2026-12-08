@@ -12,6 +12,7 @@ docs/specs/
 ├── lifecycle/
 ├── search/
 ├── urbancontext/
+├── shared/        ← transversal: configuración común y shared (P1), p. ej. la observabilidad
 └── frontend/
 ```
 

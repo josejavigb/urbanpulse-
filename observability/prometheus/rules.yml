@@ -1,0 +1,125 @@
+# Alertas del DD-007 (7.2) cuyas métricas ya existen (spec shared/001, criterio 10). Son propuestas hasta que la línea
+# base del experimento 1 las confirme. Se ven en Grafana; no avisan a nadie (N3). Las de eventos fallidos, clave de
+# servicio y Circuit Breaker llegan con sus métricas (#241).
+groups:
+  - name: urbanpulse-slo
+    rules:
+      - alert: ServerLatencyP95High
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="backend", uri!~"/actuator.*"}[5m]))) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 de la latencia del servidor por encima de 800 ms"
+          window: "5 min de tasa, sostenido 5 min"
+          denominator: "todas las peticiones a la API (http.server.requests, sin /actuator)"
+          threshold: "800 ms (propuesto, DD-007 7.2)"
+
+      - alert: ServerLatencyP95Critical
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="backend", uri!~"/actuator.*"}[5m]))) >= 3
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "p95 de la latencia del servidor de 3 s o más"
+          window: "5 min de tasa, sostenido 2 min"
+          denominator: "todas las peticiones a la API (http.server.requests, sin /actuator)"
+          threshold: "3 s (temario, DD-007 7.2)"
+
+      - alert: ServerErrorRateHigh
+        expr: sum(rate(http_server_requests_seconds_count{job="backend", uri!~"/actuator.*", status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="backend", uri!~"/actuator.*"}[5m])) > 0.01
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Más del 1 % de respuestas 5xx"
+          window: "5 min de tasa, sostenido 5 min"
+          denominator: "todas las respuestas de la API (sin /actuator)"
+          threshold: "1 % (propuesto, DD-007 7.2)"
+
+      - alert: ServerErrorRateCritical
+        expr: sum(rate(http_server_requests_seconds_count{job="backend", uri!~"/actuator.*", status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count{job="backend", uri!~"/actuator.*"}[5m])) > 0.05
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Más del 5 % de respuestas 5xx"
+          window: "5 min de tasa, sostenido 2 min"
+          denominator: "todas las respuestas de la API (sin /actuator)"
+          threshold: "5 % (propuesto, DD-007 7.2)"
+
+      - alert: MonitoringDown
+        expr: up{job=~"backend|postgres"} == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Prometheus no puede leer las métricas de {{ $labels.job }} (no dice por sí solo que la API esté caída)"
+          window: "sostenido 1 min"
+          denominator: "una lectura cada 15 s"
+          threshold: "up == 0 (DD-007 7.2)"
+
+      - alert: DbPoolPending
+        expr: max(hikaricp_connections_pending{job="backend"}) > 0
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Peticiones esperando una conexión del pool"
+          window: "sostenido 2 min"
+          denominator: "peticiones en espera en el pool de Hikari"
+          threshold: "> 0 (propuesto, DD-007 7.2)"
+
+      - alert: DbPoolPendingCritical
+        expr: max(hikaricp_connections_pending{job="backend"}) > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Más de 5 peticiones esperando una conexión del pool"
+          window: "sostenido 2 min"
+          denominator: "peticiones en espera en el pool de Hikari"
+          threshold: "> 5 (propuesto, DD-007 7.2)"
+
+      - alert: OutboxOldestPendingSlow
+        expr: max by (listener) (sli_outbox_oldest_age_seconds{job="backend"}) > 60
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "La publicación pendiente más antigua de {{ $labels.listener }} lleva más de 60 s"
+          window: "sostenido 5 min"
+          denominator: "publicaciones sin completar del registro de eventos, por listener"
+          threshold: "60 s (SLO propuesto, DD-007 7.2)"
+
+      - alert: OutboxOldestPendingCritical
+        expr: max by (listener) (sli_outbox_oldest_age_seconds{job="backend"}) > 600
+        labels:
+          severity: critical
+        annotations:
+          summary: "La publicación pendiente más antigua de {{ $labels.listener }} lleva más de 10 min"
+          window: "al momento"
+          denominator: "publicaciones sin completar del registro de eventos, por listener"
+          threshold: "600 s (propuesto, DD-007 7.2)"
+
+      - alert: PostgresConnectionsHigh
+        expr: sum(pg_stat_activity_count{job="postgres"}) / max(pg_settings_max_connections{job="postgres"}) > 0.8
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Más del 80 % de las conexiones de PostgreSQL en uso"
+          window: "sostenido 5 min"
+          denominator: "max_connections de PostgreSQL"
+          threshold: "80 % (propuesto, DD-007 7.2)"
+
+      - alert: PostgresConnectionsCritical
+        expr: sum(pg_stat_activity_count{job="postgres"}) / max(pg_settings_max_connections{job="postgres"}) > 0.95
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Más del 95 % de las conexiones de PostgreSQL en uso"
+          window: "sostenido 2 min"
+          denominator: "max_connections de PostgreSQL"
+          threshold: "95 % (propuesto, DD-007 7.2)"
