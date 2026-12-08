@@ -283,7 +283,7 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
   })
 
   it.each<Role>(['OPERATOR', 'TECHNICIAN'])(
-    'el personal (%s) acaba en /inbox y consulta la bandeja, no el listado ciudadano (criterio 7)',
+    'el personal (%s) ve el aviso de acceso denegado, sin consultar el listado ciudadano, y "Ir a mi área" le lleva a la bandeja (criterio 7; spec frontend/019, criterio 8)',
     async role => {
       const incidents = incidentsRespond({ items: [FAROLA], nextPageToken: null })
       const categories = categoriesRespond()
@@ -298,6 +298,9 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
       )
       const router = renderApp('/incidents', role)
 
+      expect(await screen.findByRole('heading', { level: 1, name: 'Acceso denegado' })).toBeInTheDocument()
+      expect(incidents.requests).toHaveLength(0)
+      await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
       expect(await screen.findByRole('heading', { level: 1, name: 'Bandeja' })).toBeInTheDocument()
       expect(router.state.location.pathname).toBe('/inbox')
       expect(incidents.requests).toHaveLength(0)
@@ -308,10 +311,12 @@ describe('MyIncidentsPage (spec frontend/005)', () => {
     },
   )
 
-  it('el ADMIN acaba en /admin, su inicio (spec frontend/008), y no consulta el listado ciudadano (criterio 7)', async () => {
+  it('el ADMIN ve el aviso de acceso denegado, sin consultar el listado ciudadano, y "Ir a mi área" le lleva a /admin (criterio 7; spec frontend/019, criterio 8)', async () => {
     const incidents = incidentsRespond({ items: [FAROLA], nextPageToken: null })
     const router = renderApp('/incidents', 'ADMIN')
 
+    expect(await screen.findByRole('heading', { level: 1, name: 'Acceso denegado' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
     expect(await screen.findByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin')
     expect(incidents.requests).toHaveLength(0)

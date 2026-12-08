@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { UnreadCountProvider } from '../features/lifecycle/notifications/UnreadCountProvider'
 import type { Role } from '../lib/labels'
+import { AccessDenied } from './AccessDenied'
 import { useSession } from '../session/context'
 import { canAccess, homeOf } from './access'
 import { TopNav } from './TopNav'
@@ -28,11 +29,11 @@ export function RequireSession() {
   )
 }
 
-/** Una ruta que su rol no puede ver lleva a su inicio. */
+/** Una ruta que su rol no puede ver muestra el aviso de acceso denegado, sin cerrar la sesión (spec frontend/019). */
 export function RequireRole({ roles, children }: { roles: readonly Role[]; children: ReactNode }) {
   const { user } = useSession()
   if (!user) return null
-  return roles.includes(user.role) ? children : <Navigate to={homeOf(user.role)} replace />
+  return roles.includes(user.role) ? children : <AccessDenied role={user.role} />
 }
 
 /**
