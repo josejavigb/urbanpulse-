@@ -148,7 +148,7 @@ Convenciones de ADR-0008:
 
 - **Autenticación** (ADR-0001): JWT firmado a mano con `jjwt` (1 hora) y contraseñas con BCrypt (`spring-security-crypto`), sin el framework completo de Spring Security. ADR-0007, que lo proponía, está rechazado para la v1.
 - **Autorización:** cada acción protegida exige su rol en el servicio, con `CurrentUserService.requireAnyRole(...)`. Sin token responde `401`, y con un rol que no toca, `403 FORBIDDEN`. `ADMIN` no hereda los permisos de los demás roles.
-- **Roles:** `CITIZEN` (cualquiera que se registra), `OPERATOR`, `TECHNICIAN` y `ADMIN`.
+- **Roles:** `CITIZEN` (cualquiera que se registra), `OPERATOR`, `TECHNICIAN`, `ADMIN` y `AUDITOR`, que solo lee la auditoría (ADR-0021, spec `identity/013`). Ningún rol hereda los permisos de otro.
 - **Secretos:** solo en variables de entorno, nunca en el repositorio ni en los logs. Los logs tampoco llevan datos personales como el correo.
 
 ## Frontend

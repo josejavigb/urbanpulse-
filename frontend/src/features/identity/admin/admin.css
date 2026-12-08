@@ -25,3 +25,10 @@
 .up-admin__checks legend { margin-bottom: 4px; padding: 0; font-weight: 600; overflow-wrap: anywhere; }
 .up-admin__check { display: flex; align-items: center; gap: 10px; min-height: var(--up-tap); }
 .up-admin__check input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--up-primary); }
+
+/* Etiqueta del área del auditor (spec frontend/019): texto, no color, para decir que solo lee */
+.up-admin__tag {
+  justify-self: start; display: inline-flex; align-items: center;
+  padding: 3px 12px; border-radius: 999px; border: 1px solid var(--up-border);
+  color: var(--up-muted); font-weight: 600; font-size: 14px;
+}

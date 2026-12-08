@@ -15,6 +15,7 @@ export const users: Record<string, User> = {
     departments: [{ id: 2, name: 'Alumbrado público' }, { id: 1, name: 'Vía pública' }],
   },
   ADMIN: { id: 4, email: 'admin@urbanpulse.dev', fullName: 'Administrador de ejemplo', role: 'ADMIN', createdAt: '2026-10-01T10:00:00Z', departments: [] },
+  AUDITOR: { id: 5, email: 'auditor@urbanpulse.dev', fullName: 'Auditora de ejemplo', role: 'AUDITOR', createdAt: '2026-10-01T10:00:00Z', departments: [] },
 }
 
 export const tokenOf = (user: User) => `token-${user.id}`
