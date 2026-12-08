@@ -11,6 +11,7 @@ import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.hibernate.exception.ConstraintViolationException;
@@ -37,17 +38,19 @@ public class AssignmentService {
     private final AssignmentRepository assignmentRepository;
     private final StatusChangeRepository statusChangeRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final StatusChangeMetrics statusChangeMetrics;
 
     public AssignmentService(IncidentService incidentService, CatalogService catalogService,
                              CurrentUserService currentUserService, AssignmentRepository assignmentRepository,
                              StatusChangeRepository statusChangeRepository,
-                             ApplicationEventPublisher eventPublisher) {
+                             ApplicationEventPublisher eventPublisher, StatusChangeMetrics statusChangeMetrics) {
         this.incidentService = incidentService;
         this.catalogService = catalogService;
         this.currentUserService = currentUserService;
         this.assignmentRepository = assignmentRepository;
         this.statusChangeRepository = statusChangeRepository;
         this.eventPublisher = eventPublisher;
+        this.statusChangeMetrics = statusChangeMetrics;
     }
 
     /**
@@ -98,6 +101,7 @@ public class AssignmentService {
         Assignment assignment = replaceActiveAssignment(incidentId, departmentId, actorId, now);
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId, fromStatus,
                 IncidentStatus.ASSIGNED, reason, now));
+        statusChangeMetrics.countAfterCommit(saved.getToStatus());
         if (fromStatus != IncidentStatus.ASSIGNED) {
             eventPublisher.publishEvent(new IncidentStatusChanged(incidentId, fromStatus, IncidentStatus.ASSIGNED,
                     actorId, saved.getCreatedAt()));

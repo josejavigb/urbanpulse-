@@ -98,6 +98,37 @@ class StatusChangeMetricsIntegrationTest {
     }
 
     @Test
+    void assign_fromValidated_countsOneAssigned() throws Exception {
+        // given (criterio 2)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        Map<IncidentStatus, Double> before = counts();
+
+        // when
+        MvcResult result = assign(incidentId, department());
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(deltas(before)).isEqualTo(onlyOne(IncidentStatus.ASSIGNED));
+    }
+
+    @Test
+    void assign_inAssigned_countsOneAssignedAgain() throws Exception {
+        // given (criterio 2): la reasignación también guarda un StatusChange ASSIGNED -> ASSIGNED
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        assertThat(assign(incidentId, department()).getResponse().getStatus()).isEqualTo(200);
+        Map<IncidentStatus, Double> before = counts();
+
+        // when
+        MvcResult result = assign(incidentId, department());
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(deltas(before)).isEqualTo(onlyOne(IncidentStatus.ASSIGNED));
+    }
+
+    @Test
     void transition_notAllowed_returns409AndCountsNothing() throws Exception {
         // given (criterio 5): una CLOSED no se valida
         long incidentId = incidentIn(IncidentStatus.CLOSED);
@@ -212,6 +243,16 @@ class StatusChangeMetricsIntegrationTest {
                 "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
         jdbc.update("update incidents set status = ? where id = ?", status.name(), incidentId);
         return incidentId;
+    }
+
+    private long department() {
+        return jdbc.queryForObject("select id from departments where active order by id limit 1", Long.class);
+    }
+
+    private MvcResult assign(long incidentId, long departmentId) throws Exception {
+        return mvc.perform(post("/api/v1/incidents/" + incidentId + ":assign")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"departmentId\":" + departmentId + ",\"reason\":\"Es de alumbrado\"}")).andReturn();
     }
 
     private MvcResult action(long incidentId, String action, String reason) throws Exception {

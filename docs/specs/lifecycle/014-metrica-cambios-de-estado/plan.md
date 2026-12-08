@@ -73,7 +73,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - `AssignmentServiceTest`: asignar y reasignar llaman a `countAfterCommit(ASSIGNED)` después del `save`; si el departamento no existe o la transición no vale, no lo llama.
   - `StatusChangeMetricsIntegrationTest`: `:assign` de una `VALIDATED` sube en 1 `to_status="ASSIGNED"`, y reasignar una `ASSIGNED` sube otra vez en 1 (criterio 2).
 - Verificar: `./mvnw -Dtest='AssignmentServiceTest,StatusChangeMetricsIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Cierre automático (primero el test)
 
