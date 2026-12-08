@@ -12,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Limit;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * Historial de prioridad contra PostgreSQL real (spec lifecycle/004, criterio 7).
@@ -26,12 +27,15 @@ class PriorityChangeRepositoryIntegrationTest {
     @Autowired
     private PriorityChangeRepository repository;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
     @Test
     void save_withoutPreviousPriority_isFoundAgain() {
         // given
         long incidentId = NEXT_INCIDENT.incrementAndGet();
         PriorityChange saved = repository.save(PriorityChange.record(incidentId, 7L, null, IncidentPriority.HIGH,
-                "Afecta al tráfico", Instant.parse("2026-10-30T10:00:00Z")));
+                "Afecta al tráfico", false, Instant.parse("2026-10-30T10:00:00Z")));
 
         // when
         PriorityChange found = repository.findById(saved.getId()).orElseThrow();
@@ -41,6 +45,35 @@ class PriorityChangeRepositoryIntegrationTest {
         assertThat(found.getNewPriority()).isEqualTo(IncidentPriority.HIGH);
         assertThat(found.getReason()).isEqualTo("Afecta al tráfico");
         assertThat(found.getCreatedAt()).isEqualTo(Instant.parse("2026-10-30T10:00:00Z"));
+    }
+
+    @Test
+    void save_withAssistedTrue_isFoundAgainAssisted() {
+        // given: cambio que acepta la sugerencia (spec lifecycle/012, criterio 11)
+        long incidentId = NEXT_INCIDENT.incrementAndGet();
+        PriorityChange saved = repository.save(PriorityChange.record(incidentId, 7L, null, IncidentPriority.HIGH,
+                "Afecta al tráfico", true, Instant.parse("2026-10-30T10:00:00Z")));
+
+        // when
+        PriorityChange found = repository.findById(saved.getId()).orElseThrow();
+
+        // then
+        assertThat(found.isAssisted()).isTrue();
+    }
+
+    @Test
+    void findById_withRowInsertedWithoutAssisted_readsAssistedFalse() {
+        // given: una fila como las anteriores a la migración, sin la columna assisted (spec lifecycle/012, criterio 18)
+        long incidentId = NEXT_INCIDENT.incrementAndGet();
+        jdbc.update("""
+                INSERT INTO priority_changes (incident_id, actor_id, old_priority, new_priority, reason, created_at)
+                VALUES (?, 7, NULL, 'HIGH', 'Afecta al tráfico', '2026-10-30T10:00:00Z')""", incidentId);
+
+        // when
+        List<PriorityChange> found = repository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, Limit.of(1));
+
+        // then
+        assertThat(found).singleElement().satisfies(change -> assertThat(change.isAssisted()).isFalse());
     }
 
     @Test
@@ -82,6 +115,6 @@ class PriorityChangeRepositoryIntegrationTest {
 
     private PriorityChange save(long incidentId, String createdAt) {
         return repository.save(PriorityChange.record(incidentId, 7L, IncidentPriority.LOW, IncidentPriority.HIGH,
-                "Afecta al tráfico", Instant.parse(createdAt)));
+                "Afecta al tráfico", false, Instant.parse(createdAt)));
     }
 }

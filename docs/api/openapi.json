@@ -717,6 +717,28 @@
         ],
         "type": "object"
       },
+      "IncidentPrioritySuggestionResponse": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "incidentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "suggestedPriority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "IncidentResponse": {
         "properties": {
           "accuracyMeters": {
@@ -903,6 +925,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "assisted": {
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -935,6 +960,32 @@
           },
           "reason": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PrioritySuggestionResponse": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1016,6 +1067,9 @@
       },
       "SetPriorityRequest": {
         "properties": {
+          "acceptedSuggestion": {
+            "type": "boolean"
+          },
           "priority": {
             "enum": [
               "LOW",
@@ -1034,6 +1088,23 @@
         "required": [
           "priority",
           "reason"
+        ],
+        "type": "object"
+      },
+      "SetPrioritySuggestionRequest": {
+        "properties": {
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "priority"
         ],
         "type": "object"
       },
@@ -2667,6 +2738,77 @@
         ]
       }
     },
+    "/api/v1/incidents/{id}/priority-suggestion": {
+      "get": {
+        "operationId": "prioritySuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentPrioritySuggestionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (id no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "priority-controller"
+        ]
+      }
+    },
     "/api/v1/incidents/{id}/status-changes": {
       "get": {
         "operationId": "history",
@@ -3437,7 +3579,7 @@
                 }
               }
             },
-            "description": "Petición no válida: VALIDATION_ERROR"
+            "description": "Petición no válida, o sugerencia aceptada que la incidencia no tiene o que no coincide: VALIDATION_ERROR, PRIORITY_SUGGESTION_UNAVAILABLE, PRIORITY_SUGGESTION_MISMATCH"
           }
         },
         "tags": [
@@ -4049,6 +4191,202 @@
         },
         "tags": [
           "notification-controller"
+        ]
+      }
+    },
+    "/api/v1/priority-suggestions": {
+      "get": {
+        "operationId": "list_4",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PrioritySuggestionResponse"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          }
+        },
+        "tags": [
+          "priority-suggestion-controller"
+        ]
+      }
+    },
+    "/api/v1/priority-suggestions/{categoryId}": {
+      "delete": {
+        "operationId": "remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Quitada"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (categoryId no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La categoría no tiene prioridad sugerida: PRIORITY_SUGGESTION_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "priority-suggestion-controller"
+        ]
+      },
+      "put": {
+        "operationId": "set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPrioritySuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrioritySuggestionResponse"
+                }
+              }
+            },
+            "description": "Sustituida, o ya era la misma"
+          },
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrioritySuggestionResponse"
+                }
+              }
+            },
+            "description": "Creada"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (categoryId no numérico, o cuerpo que no se puede interpretar o con una prioridad desconocida): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición no válida, o categoría que no existe o está dada de baja: VALIDATION_ERROR, INVALID_CATEGORY"
+          }
+        },
+        "tags": [
+          "priority-suggestion-controller"
         ]
       }
     },

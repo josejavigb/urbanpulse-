@@ -74,7 +74,7 @@ class PriorityChangedEventIntegrationTest {
         long operator = asOperator();
 
         // when
-        priorityService.setPriority(incidentId, IncidentPriority.URGENT, REASON);
+        priorityService.setPriority(incidentId, IncidentPriority.URGENT, REASON, null);
 
         // then: llega una vez, y no llega ninguna más
         await().atMost(MAX_WAIT).until(() -> receivedFor(incidentId).size() == 1);
@@ -99,7 +99,7 @@ class PriorityChangedEventIntegrationTest {
 
         // when
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {
-            priorityService.setPriority(incidentId, IncidentPriority.URGENT, REASON);
+            priorityService.setPriority(incidentId, IncidentPriority.URGENT, REASON, null);
             status.setRollbackOnly();
         });
 
@@ -120,7 +120,7 @@ class PriorityChangedEventIntegrationTest {
         Throwable error;
         try {
             // when
-            error = catchThrowable(() -> priorityService.setPriority(incidentId, IncidentPriority.URGENT, REASON));
+            error = catchThrowable(() -> priorityService.setPriority(incidentId, IncidentPriority.URGENT, REASON, null));
         } finally {
             jdbc.execute("ALTER TABLE priority_changes DROP CONSTRAINT priority_changes_test_block_check");
         }
