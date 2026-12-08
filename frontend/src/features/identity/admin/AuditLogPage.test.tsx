@@ -53,6 +53,20 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(within(created).getByText(/5 nov 2026/)).toBeInTheDocument()
   })
 
+  it('muestra en texto las acciones de la prioridad sugerida (spec lifecycle/012, criterio 29)', async () => {
+    const set = entry(5, { action: 'PRIORITY_SUGGESTION_SET', actorId: 7, actorName: 'Ana Admin', detail: 'sin sugerencia → HIGH' })
+    const removed = entry(6, { action: 'PRIORITY_SUGGESTION_REMOVED', actorId: 7, actorName: 'Ana Admin', detail: 'HIGH → sin sugerencia' })
+    auditRespond(() => ({ items: [set, removed] }))
+    await open()
+
+    const [first, second] = entries()
+    expect(first).toHaveTextContent('Prioridad sugerida fijada')
+    expect(first).toHaveTextContent('Categoría 3 · Ana Admin')
+    expect(second).toHaveTextContent('Prioridad sugerida quitada')
+    expect(screen.queryByText('PRIORITY_SUGGESTION_SET')).not.toBeInTheDocument()
+    expect(screen.queryByText('PRIORITY_SUGGESTION_REMOVED')).not.toBeInTheDocument()
+  })
+
   it('"Cargar más" pide la página siguiente y desaparece al final (criterio 10)', async () => {
     const requests = auditRespond(params => params.get('pageToken')
       ? { items: [CLOSED], nextPageToken: null }

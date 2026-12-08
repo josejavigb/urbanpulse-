@@ -9,9 +9,13 @@ const sections = [
   { to: '/admin/staff', title: 'Cuentas de personal', detail: 'Dar de alta operadores y técnicos, y ver todo el personal.' },
   { to: '/admin/technicians', title: 'Técnicos', detail: 'Los departamentos de cada técnico.' },
   { to: '/admin/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
+  { to: '/admin/priority-suggestions', title: 'Prioridad sugerida', detail: 'La prioridad que se propone para las incidencias de cada categoría.' },
 ]
 
-/** El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, a Cuentas de personal (spec frontend/017) y a Técnicos (spec frontend/016). */
+/**
+ * El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, a Cuentas de personal
+ * (spec frontend/017), a Técnicos (spec frontend/016) y a Prioridad sugerida (spec lifecycle/012).
+ */
 export function AdminHomePage() {
   return (
     <Page title="Administración">
