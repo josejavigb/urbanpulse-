@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-05
+status: accepted
+date: 2026-12-08
 ---
 
 # Separar la auditoría en un servicio con su propia base de datos, alimentado desde el registro de eventos del monolito

@@ -2,7 +2,7 @@
 
 Ciclo de vida de una incidencia después de crearla: validarla o rechazarla, asignarla a un departamento, fijar su prioridad, que un técnico la resuelva, cerrarla (a mano o por plazo) y avisar a las personas afectadas, en la app y por correo. Cubre RF09, RF10, RF11, RF12 y RF14.
 
-- Código: `src/main/java/com/urbanpulse/backend/lifecycle/`. La API pública es el paquete raíz; `domain`, `notification`, `web` y `config` son internos (ADR-0003).
+- Código: `src/main/java/com/urbanpulse/backend/lifecycle/`. La API pública es el paquete raíz; `domain`, `metrics`, `notification`, `web` y `config` son internos (ADR-0003).
 - Tests: `src/test/java/com/urbanpulse/backend/lifecycle/`.
 - Cliente web: `frontend/src/features/lifecycle/`.
 
@@ -20,6 +20,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [006 · Cierre por plazo](006-cierre-por-plazo/spec.md) | Cierre automático de las incidencias resueltas | RF12 | #104 |
 | [007 · Errores en el contrato](007-errores-en-el-contrato/spec.md) | Respuestas de error de `lifecycle` en el contrato OpenAPI (ADR-0008) | RF09–RF12, RF14 | #150 |
 | [008 · Deuda D-L11, D-L12 y D-L15](008-deuda-d-l11-d-l12-d-l15/spec.md) | Lectura con bloqueo al avisar de una respuesta, reintentos del correo con reserva `SENDING` y planificador de 2 hilos | RF12, RF14 | #153 |
+| [014 · Métrica de cambios de estado](014-metrica-cambios-de-estado/spec.md) | Contador `incident_status_changes_total` por estado de destino, contado después del commit, y su panel de Grafana (DD-007) | — | #311 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -189,6 +190,10 @@ Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se env
 `AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "Sistema" (`actorLabel`, `frontend/src/lib/actor.ts`).
 
 El plazo, el horario de la tarea y el correo se configuran con variables de entorno: ver la tabla de configuración de [`docs/deployment.md`](../../deployment.md).
+
+### Métrica de cambios de estado
+
+`metrics.StatusChangeMetrics` cuenta en `incident_status_changes_total` (etiqueta `to_status`) cada `StatusChange` guardado, en el `afterCommit` de su transacción: un *rollback* no cuenta (spec 014). Hoy se guardan en tres sitios, y los tres lo llaman justo después del `save`: `StatusChangeService.applyTransition` (también el cierre automático), `StatusChangeService.requestInfo` y `AssignmentService.recordAssignment`. **Un guardado nuevo de `StatusChange` debe llamar también a `countAfterCommit`**, o no se contará. Se ve en el panel "Cambios de estado por minuto" de Grafana.
 
 ## Datos (ADR-0005)
 

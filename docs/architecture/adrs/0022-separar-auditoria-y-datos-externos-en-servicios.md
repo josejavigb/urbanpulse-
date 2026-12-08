@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-06
+status: accepted
+date: 2026-12-08
 ---
 
 # Separar la auditoría y los datos externos en dos servicios, cada uno con su base de datos, y servir la web con nginx

@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-06
+status: accepted
+date: 2026-12-08
 ---
 
 # Subir los adjuntos con reserva previa, idempotencia por fichero y conciliación

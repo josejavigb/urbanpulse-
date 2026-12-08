@@ -17,6 +17,7 @@ import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -53,6 +54,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -81,12 +83,15 @@ class AssignmentServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private StatusChangeMetrics statusChangeMetrics;
+
     private AssignmentService service;
 
     @BeforeEach
     void setUp() {
         service = new AssignmentService(incidentService, catalogService, currentUserService, assignmentRepository,
-                statusChangeRepository, eventPublisher);
+                statusChangeRepository, eventPublisher, statusChangeMetrics);
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
         when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(true);
         when(statusChangeRepository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -325,6 +330,47 @@ class AssignmentServiceTest {
         // then
         assertThat(thrown).isNotNull();
         verify(eventPublisher, never()).publishEvent(any(IncidentAssigned.class));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"VALIDATED", "REOPENED", "ASSIGNED"})
+    void assign_countsAssignedAfterSavingTheChange(IncidentStatus status) {
+        // given (spec 014, criterio 2): también la reasignación ASSIGNED -> ASSIGNED
+        givenIncidentIn(status);
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, REASON);
+
+        // then
+        InOrder order = inOrder(statusChangeRepository, statusChangeMetrics);
+        order.verify(statusChangeRepository).save(any(StatusChange.class));
+        order.verify(statusChangeMetrics).countAfterCommit(IncidentStatus.ASSIGNED);
+        verifyNoMoreInteractions(statusChangeMetrics);
+    }
+
+    @ParameterizedTest
+    @EnumSource(AssignFailure.class)
+    void assign_whenItFails_countsNothing(AssignFailure failure) {
+        // given (spec 014, criterio 5): 403, 422, 404, 409 y conflicto del índice, todos antes de guardar
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        switch (failure) {
+            case FORBIDDEN -> doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR);
+            case INVALID_DEPARTMENT -> when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(false);
+            case NOT_FOUND -> when(incidentService.findByIdForUpdate(42L))
+                    .thenThrow(new IncidentNotFoundException(42L));
+            case INVALID_STATUS -> when(incidentService.changeStatus(42L, IncidentStatus.ASSIGNED))
+                    .thenThrow(new InvalidStatusTransitionException(IncidentStatus.CLOSED, IncidentStatus.ASSIGNED));
+            case CONFLICT -> when(assignmentRepository.saveAndFlush(any(Assignment.class))).thenThrow(
+                    new DataIntegrityViolationException("duplicate", new ConstraintViolationException(
+                            "duplicate key", new SQLException(), AssignmentService.ACTIVE_INDEX)));
+        }
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, REASON));
+
+        // then
+        assertThat(thrown).isNotNull();
+        verifyNoInteractions(statusChangeMetrics);
     }
 
     @Test
