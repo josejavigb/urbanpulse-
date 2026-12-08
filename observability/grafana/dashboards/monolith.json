@@ -587,6 +587,41 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Cambios de estado por minuto",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 48,
+        "w": 24,
+        "h": 8
+      },
+      "description": "Cambios de estado de las incidencias confirmados, por estado de destino (spec lifecycle/014). Cuenta cada StatusChange guardado: REPORTED son solicitudes de información y ASSIGNED incluye las reasignaciones",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (to_status) (rate(incident_status_changes_total{job=\"backend\"}[$__rate_interval])) * 60",
+          "legendFormat": "{{to_status}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "unit": "cambios/min"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

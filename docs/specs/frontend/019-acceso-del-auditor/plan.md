@@ -121,5 +121,5 @@ Todo es de la base del frontend (P1). Los tests que comprueban la redirección s
 ## Riesgos y notas
 
 - Depende de la #306 (`frontend/017`) para el paso 5: la rama ya la trae (paso 0 del plan de `identity/013`).
-- No se fusiona hasta que el ADR-0021 esté en `accepted` (ver el plan de `identity/013`).
+- No se fusionaba hasta que el ADR-0021 estuviera en `accepted` (ver el plan de `identity/013`); se aceptó el 2026-12-08 con la #324.
 - Tras el `spec-verifier`: `StaffRole` incluye `AUDITOR` y el alta usa `CreatableStaffRole`; las specs 005, 016 y 017 anotan el aviso de acceso denegado; tests del auditor al entrar (`LoginPage.test.tsx`), en `/incidents/:id` y del "Volver" del `ADMIN`.

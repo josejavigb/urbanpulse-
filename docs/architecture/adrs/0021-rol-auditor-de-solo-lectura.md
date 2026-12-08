@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-05
+status: accepted
+date: 2026-12-08
 ---
 
 # Añadir el rol AUDITOR, de solo lectura de la auditoría

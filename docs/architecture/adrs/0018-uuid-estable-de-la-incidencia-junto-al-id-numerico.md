@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-04
+status: accepted
+date: 2026-12-08
 ---
 
 # Añadir un UUID estable a la incidencia junto al id numérico

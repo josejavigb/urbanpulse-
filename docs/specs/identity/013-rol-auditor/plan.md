@@ -101,5 +101,5 @@ Todo es de P1 (`identity`). Ningún paso cambia código de producción de otro m
 ## Riesgos y notas
 
 - La PR no se fusiona antes que la #306.
-- El ADR-0021 sigue en `proposed` (José): esta PR lo implanta, pero no cambia su estado. **No se fusiona hasta que el ADR-0021 esté en `accepted`**; entonces se añade a "Vigentes" en `AGENTS.md` (lo señaló el `spec-verifier`).
+- El ADR-0021 (José): esta PR lo implanta, pero no cambia su estado. No se fusionaba hasta que estuviera en `accepted`; se aceptó el 2026-12-08 con la #324, que también lo añadió a "Vigentes" en `AGENTS.md`.
 - Tras el `spec-verifier`: el criterio 6 prueba también renombrar categorías y departamentos y leer una cuenta del personal y sus departamentos; el test del `CHECK` usa `@ejemplo.es` y borra su fila; los textos que aún decían "operadores y técnicos" o cuatro roles (`StaffAccountService`, `.agents/context/domain.md`, `docs/architecture.md`) incluyen al auditor.

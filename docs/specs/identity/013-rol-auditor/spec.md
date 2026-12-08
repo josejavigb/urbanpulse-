@@ -8,7 +8,7 @@ fecha: 2026-12-07
 
 # 013 · Rol AUDITOR, de solo lectura de la auditoría
 
-Issue: #207 · ADR: [0021](../../../architecture/adrs/0021-rol-auditor-de-solo-lectura.md) (propuesto) · Diseño: [DD-003](../../../design-docs/DD-003-servicio-auditoria.md) (RF02, 7.5) · Frontend: spec [`frontend/019`](../../frontend/019-acceso-del-auditor/spec.md), en la misma PR · Depende de: spec [`identity/012`](../012-cuentas-de-personal/spec.md) (#306)
+Issue: #207 · ADR: [0021](../../../architecture/adrs/0021-rol-auditor-de-solo-lectura.md) (aceptado el 2026-12-08) · Diseño: [DD-003](../../../design-docs/DD-003-servicio-auditoria.md) (RF02, 7.5) · Frontend: spec [`frontend/019`](../../frontend/019-acceso-del-auditor/spec.md), en la misma PR · Depende de: spec [`identity/012`](../012-cuentas-de-personal/spec.md) (#306)
 
 ## Objetivo
 
@@ -89,7 +89,7 @@ record CreateStaffUserRequest(..., @NotNull @Pattern(regexp = "OPERATOR|TECHNICI
 
 - **Ningún cambio de código fuera de `identity`.** Los demás módulos exigen roles con listas explícitas (`requireAnyRole`, `IncidentService.STAFF`, `HistoryRoles`, `LifecycleAction`), y ninguna trata como personal "todo lo que no es `CITIZEN`" sin haber exigido antes un rol de una lista. Un `AUDITOR` recibe 403 en todas las acciones de personal (criterio 7).
 - **`incidents` (Fernando), deuda D-I6:** crear una incidencia, y comentar o adjuntar en las propias, solo exigen sesión, así que un `AUDITOR` podría hacerlo por la API (en la aplicación no ve esas acciones, spec `frontend/019`). Se le propone que esas operaciones exijan el rol que corresponda, en una spec suya. Hasta entonces queda como deuda en `docs/specs/identity/deuda-tecnica.md`.
-- **ADR-0021 (José):** esta spec implanta su decisión. El ADR sigue en `proposed` hasta que tenga dos aprobaciones.
+- **ADR-0021 (José):** esta spec implanta su decisión. El ADR se aceptó el 2026-12-08 (#324).
 - **Documentación:** `docs/development.md` (usuarios de ejemplo) y la regla de roles de `AGENTS.md` (cinco roles).
 
 ## Supuestos
