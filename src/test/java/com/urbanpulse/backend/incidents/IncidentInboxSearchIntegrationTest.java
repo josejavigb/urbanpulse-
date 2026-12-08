@@ -92,6 +92,41 @@ class IncidentInboxSearchIntegrationTest {
         assertThat(page.hasMore()).isFalse();
     }
 
+    @Test
+    void searchForStaff_newestAndOldestOrderByCreationAndIdAcrossPages() {
+        reporterId = NEXT_REPORTER.getAndIncrement();
+        long oldest = insert("oldest", IncidentStatus.REPORTED, 33L, IncidentPriority.URGENT,
+                BASE_TIME.minusSeconds(120));
+        long sameTimeFirst = insert("same-time-first", IncidentStatus.REPORTED, 33L, null, BASE_TIME);
+        long sameTimeSecond = insert("same-time-second", IncidentStatus.REPORTED, 33L, IncidentPriority.LOW,
+                BASE_TIME);
+        long newest = insert("newest", IncidentStatus.REPORTED, 33L, IncidentPriority.MEDIUM,
+                BASE_TIME.plusSeconds(120));
+        IncidentSearchCriteria criteria = new IncidentSearchCriteria(
+                EnumSet.of(IncidentStatus.REPORTED), 33L, null, null, null);
+
+        IncidentSearchCandidatePage newestFirst = incidentService.searchForStaff(
+                criteria, IncidentSearchOrder.NEWEST, null, 2);
+        IncidentSearchCandidatePage newestSecond = incidentService.searchForStaff(
+                criteria, IncidentSearchOrder.NEWEST, newestFirst.items().get(1).cursor(), 2);
+        IncidentSearchCandidatePage oldestFirst = incidentService.searchForStaff(
+                criteria, IncidentSearchOrder.OLDEST, null, 3);
+        IncidentSearchCandidatePage oldestSecond = incidentService.searchForStaff(
+                criteria, IncidentSearchOrder.OLDEST, oldestFirst.items().get(2).cursor(), 3);
+
+        assertThat(newestFirst.items()).extracting(IncidentSearchCandidate::id)
+                .containsExactly(newest, sameTimeSecond);
+        assertThat(newestFirst.hasMore()).isTrue();
+        assertThat(newestSecond.items()).extracting(IncidentSearchCandidate::id)
+                .containsExactly(sameTimeFirst, oldest);
+        assertThat(newestSecond.hasMore()).isFalse();
+        assertThat(oldestFirst.items()).extracting(IncidentSearchCandidate::id)
+                .containsExactly(oldest, sameTimeFirst, sameTimeSecond);
+        assertThat(oldestFirst.hasMore()).isTrue();
+        assertThat(oldestSecond.items()).extracting(IncidentSearchCandidate::id).containsExactly(newest);
+        assertThat(oldestSecond.hasMore()).isFalse();
+    }
+
     private long insert(String title, IncidentStatus status, Long categoryId, IncidentPriority priority,
                         Instant createdAt) {
         return jdbc.queryForObject("""

@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -34,6 +35,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
@@ -70,6 +72,10 @@ class AssignmentConcurrencyIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    // Departamentos de cada técnico simulado. Los tests solo apuntan aquí: NotificationListener consulta
+    // userDirectory en otro hilo después de cada assign, y simular un mock mientras otro hilo lo usa no es seguro
+    private final Map<Long, Set<Long>> technicianDepartments = new ConcurrentHashMap<>();
+
     private ExecutorService pool;
     private long department;
     private long otherDepartment;
@@ -81,7 +87,12 @@ class AssignmentConcurrencyIntegrationTest {
         List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
         department = active.get(0);
         otherDepartment = active.get(1);
-        when(userDirectory.departmentIdsOf(USER_ID)).thenReturn(Set.of(department, otherDepartment));
+        technicianDepartments.clear();
+        technicianDepartments.put(USER_ID, Set.of(department, otherDepartment));
+        when(userDirectory.departmentIdsOf(any())).thenAnswer(invocation -> {
+            Long userId = invocation.getArgument(0);
+            return userId == null ? Set.of() : technicianDepartments.getOrDefault(userId, Set.of());
+        });
     }
 
     @AfterEach
@@ -183,8 +194,8 @@ class AssignmentConcurrencyIntegrationTest {
         long second = 7302L;
         ThreadLocal<Long> technician = new ThreadLocal<>();
         when(currentUserService.currentUserId()).thenAnswer(invocation -> technician.get());
-        when(userDirectory.departmentIdsOf(first)).thenReturn(Set.of(department));
-        when(userDirectory.departmentIdsOf(second)).thenReturn(Set.of(department));
+        technicianDepartments.put(first, Set.of(department));
+        technicianDepartments.put(second, Set.of(department));
         CountDownLatch aLocked = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         Future<IncidentResponse> a = inTransaction(() -> {

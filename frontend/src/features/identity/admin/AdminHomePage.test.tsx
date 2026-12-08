@@ -7,15 +7,31 @@ import { server, startApiServer } from '../../../test/server'
 startApiServer()
 
 describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
-  it('lleva a Departamentos, Categorías, Técnicos (spec frontend/016, criterio 3) y Auditoría', async () => {
+  it('lleva a Departamentos, Categorías, Cuentas de personal (spec frontend/017, criterio 1), Técnicos (spec frontend/016, criterio 3) y Auditoría', async () => {
     const router = renderApp('/admin', 'ADMIN')
     await screen.findByRole('heading', { level: 1, name: 'Administración' })
 
-    const links = ['Departamentos', 'Categorías', 'Técnicos', 'Auditoría'].map(name => screen.getByRole('link', { name: new RegExp(`^${name}`) }))
-    expect(links.map(link => link.getAttribute('href'))).toEqual(['/admin/departments', '/admin/categories', '/admin/technicians', '/admin/audit-logs'])
+    const links = ['Departamentos', 'Categorías', 'Cuentas de personal', 'Técnicos', 'Auditoría'].map(name => screen.getByRole('link', { name: new RegExp(`^${name}`) }))
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/admin/departments', '/admin/categories', '/admin/staff', '/admin/technicians', '/admin/audit-logs'])
 
     await act(() => links[0].click())
     expect(router.state.location.pathname).toBe('/admin/departments')
+  })
+
+  it('lleva a Prioridad sugerida (spec lifecycle/012, criterio 28)', async () => {
+    server.use(
+      http.get('*/api/v1/categories', () => HttpResponse.json([])),
+      http.get('*/api/v1/priority-suggestions', () => HttpResponse.json([])),
+    )
+    const router = renderApp('/admin', 'ADMIN')
+    await screen.findByRole('heading', { level: 1, name: 'Administración' })
+
+    const link = screen.getByRole('link', { name: /^Prioridad sugerida/ })
+    expect(link).toHaveAttribute('href', '/admin/priority-suggestions')
+
+    await act(() => link.click())
+    expect(router.state.location.pathname).toBe('/admin/priority-suggestions')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Prioridad sugerida' })).toBeInTheDocument()
   })
 
   it.each([
@@ -23,6 +39,7 @@ describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
     ['/admin/categories', '*/api/v1/categories'],
     ['/admin/audit-logs', '*/api/v1/audit-logs'],
     ['/admin/technicians', '*/api/v1/users'],
+    ['/admin/staff', '*/api/v1/users'],
   ])('%s con un 401 al cargar cierra la sesión y lleva a entrar (criterio 15)', async (path, endpoint) => {
     server.use(http.get(endpoint, () => HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })))
     const router = renderApp(path, 'ADMIN')

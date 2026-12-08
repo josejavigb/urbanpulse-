@@ -3,6 +3,7 @@ import { AdminHomePage } from '../features/identity/admin/AdminHomePage'
 import { AuditLogPage } from '../features/identity/admin/AuditLogPage'
 import { CategoriesPage } from '../features/identity/admin/CategoriesPage'
 import { DepartmentsPage } from '../features/identity/admin/DepartmentsPage'
+import { StaffPage } from '../features/identity/admin/StaffPage'
 import { TechniciansPage } from '../features/identity/admin/TechniciansPage'
 import { LoginPage } from '../features/identity/LoginPage'
 import { ProfilePage } from '../features/identity/ProfilePage'
@@ -10,6 +11,7 @@ import { RegisterPage } from '../features/identity/RegisterPage'
 import { IncidentDetailPage } from '../features/incidents/detail/IncidentDetailPage'
 import { MyIncidentsPage } from '../features/incidents/list/MyIncidentsPage'
 import { NewIncidentPage } from '../features/incidents/new/NewIncidentPage'
+import { PrioritySuggestionsPage } from '../features/lifecycle/admin/PrioritySuggestionsPage'
 import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
 import { InboxPage } from '../features/search/inbox/InboxPage'
 import { UnderConstruction } from '../ui/UnderConstruction'
@@ -36,6 +38,8 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/admin/categories': <CategoriesPage />, // P1
   '/admin/audit-logs': <AuditLogPage />, // P1
   '/admin/technicians': <TechniciansPage />, // P1
+  '/admin/priority-suggestions': <PrioritySuggestionsPage />, // P3
+  '/admin/staff': <StaffPage />, // P1
 }
 
 export const routes: RouteObject[] = [
