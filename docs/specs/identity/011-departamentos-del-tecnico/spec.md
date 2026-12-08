@@ -60,6 +60,8 @@ Cada criterio se convertirá en al menos un test.
 
 13. Dado un `ADMIN`, cuando pide `GET /api/v1/users?role=TECHNICIAN`, entonces recibe los técnicos (id, nombre, correo y departamentos activos), los más recientes primero, paginados por cursor (`pageSize` de 1 a 100, por defecto 20, y `pageToken`, ADR-0008). Con otro valor de `role`, o sin él, responde 422 `VALIDATION_ERROR`: por ahora solo se listan técnicos, y la #210 ampliará la lista al resto del personal. Sin token, 401; con un token que no es de `ADMIN`, 403 `FORBIDDEN`.
 
+    > Actualizado por la spec `identity/012` (criterios 10 y 11): `role` es opcional y admite `OPERATOR`, `TECHNICIAN` y `ADMIN`, y cada cuenta trae su rol (`StaffUserResponse`). Con `role=TECHNICIAN` el listado sigue igual.
+
 **Perfil**
 
 14. Dado un técnico con departamentos, cuando pide `GET /api/v1/users/me`, entonces la respuesta trae `departments` con el id y el nombre de cada departamento activo, ordenados por nombre. A los demás roles, y a un técnico sin departamentos, `departments` les llega como lista vacía.

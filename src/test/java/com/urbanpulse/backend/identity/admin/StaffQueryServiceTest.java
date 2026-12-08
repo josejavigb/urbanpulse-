@@ -26,17 +26,17 @@ import org.mockito.Mockito;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** El listado de técnicos, los departamentos de uno y los del perfil (spec identity/011, criterios 13, 14 y 17). */
-class TechnicianQueryServiceTest {
+/** El listado del personal (spec identity/012) y los departamentos de un técnico y del perfil (spec identity/011). */
+class StaffQueryServiceTest {
 
     private final UserRepository users = mock(UserRepository.class);
     private final UserDepartmentRepository memberships = mock(UserDepartmentRepository.class);
     private final CurrentUserService currentUser = mock(CurrentUserService.class);
-    private final TechnicianQueryService service = new TechnicianQueryService(users, memberships, currentUser);
+    private final StaffQueryService service = new StaffQueryService(users, memberships, currentUser);
 
     @Test
     @SuppressWarnings("unchecked")
-    void findTechnicians_readsTheDepartmentsOfTheWholePageInOneQuery() {
+    void findStaff_readsTheDepartmentsOfTheWholePageInOneQuery() {
         // given: dos técnicos en la página
         User a = user(1L, Role.TECHNICIAN);
         User b = user(2L, Role.TECHNICIAN);
@@ -45,7 +45,7 @@ class TechnicianQueryServiceTest {
                 new UserDepartmentName(1L, 4L, "Movilidad"), new UserDepartmentName(1L, 6L, "Vía pública")));
 
         // when
-        CursorPage<TechnicianQueryService.TechnicianView> page = service.findTechnicians(20, null);
+        CursorPage<StaffQueryService.StaffView> page = service.findStaff(null, 20, null);
 
         // then: una sola consulta para toda la página, y quien no tiene ninguno sale con la lista vacía
         verify(memberships, times(1)).findActiveDepartmentNames(List.of(1L, 2L), Role.TECHNICIAN);
@@ -55,12 +55,12 @@ class TechnicianQueryServiceTest {
 
     @Test
     @SuppressWarnings("unchecked")
-    void findTechnicians_withAnEmptyPage_doesNotQueryDepartments() {
+    void findStaff_withAnEmptyPage_doesNotQueryDepartments() {
         // given
         when(users.findBy(any(Specification.class), any())).thenReturn(List.of());
 
         // when
-        CursorPage<TechnicianQueryService.TechnicianView> page = service.findTechnicians(20, null);
+        CursorPage<StaffQueryService.StaffView> page = service.findStaff(null, 20, null);
 
         // then
         assertThat(page.items()).isEmpty();
@@ -105,6 +105,52 @@ class TechnicianQueryServiceTest {
 
         // when / then
         assertThatThrownBy(() -> service.technicianDepartments(5L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(users, memberships);
+    }
+
+    @Test
+    void findStaff_withTheCitizenRole_isRejectedWithoutReading() {
+        // when / then: criterio 10, el listado nunca devuelve ciudadanos
+        assertThatThrownBy(() -> service.findStaff(Role.CITIZEN, 20, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(users, memberships);
+    }
+
+    @Test
+    void findStaffUser_returnsAStaffAccountWithItsDepartments() {
+        // given: criterio 12 de identity/012
+        when(users.findById(5L)).thenReturn(Optional.of(user(5L, Role.TECHNICIAN)));
+        List<UserDepartmentName> current = List.of(new UserDepartmentName(5L, 4L, "Movilidad"));
+        when(memberships.findActiveDepartmentNames(List.of(5L), Role.TECHNICIAN)).thenReturn(current);
+
+        // when
+        StaffQueryService.StaffView view = service.findStaffUser(5L);
+
+        // then
+        assertThat(view.user().getId()).isEqualTo(5L);
+        assertThat(view.departments()).isEqualTo(current);
+        verify(currentUser).requireAnyRole(Role.ADMIN);
+    }
+
+    @Test
+    void findStaffUser_ofACitizenOrAnUnknownUser_throwsUserNotFound() {
+        // given: criterio 12, el ADMIN solo consulta personal
+        when(users.findById(1L)).thenReturn(Optional.of(user(1L, Role.CITIZEN)));
+        when(users.findById(99L)).thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> service.findStaffUser(1L)).isInstanceOf(UserNotFoundException.class);
+        assertThatThrownBy(() -> service.findStaffUser(99L)).isInstanceOf(UserNotFoundException.class);
+        verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void findStaffUser_withoutTheAdminRole_isForbiddenBeforeReadingAnything() {
+        // given: criterio 13
+        Mockito.doThrow(new ForbiddenException()).when(currentUser).requireAnyRole(Role.ADMIN);
+
+        // when / then
+        assertThatThrownBy(() -> service.findStaffUser(5L)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(users, memberships);
     }
 

@@ -177,7 +177,7 @@ Cada técnico de ejemplo pertenece a uno o dos departamentos (spec `identity/011
 
 El `ADMIN` los cambia con `PUT /api/v1/users/{id}/departments` o desde Administración → Técnicos, y cada técnico ve los suyos en `GET /api/v1/users/me` y en su perfil. Los de esta tabla se vuelven a añadir en cada arranque con `dev`, así que uno que quites vuelve al reiniciar; los que añadas se quedan.
 
-Cualquiera puede crear una cuenta de ciudadano desde la aplicación o con `POST /api/v1/auth/register`. Las cuentas de personal, por ahora, son solo estas.
+Cualquiera puede crear una cuenta de ciudadano desde la aplicación o con `POST /api/v1/auth/register`. Las de operadores y técnicos las crea el `ADMIN` desde Administración → Cuentas de personal, o con `POST /api/v1/users` (spec `identity/012`), con una contraseña inicial que se le pasa a la persona. No hay forma de cambiarla (deuda D-I5).
 
 Están en `src/main/resources/db/seed/afterMigrate.sql`, un callback de Flyway que solo se ejecuta con `dev` y no queda en el historial de migraciones. Por eso puedes arrancar con y sin `dev` sobre la misma base de datos.
 
