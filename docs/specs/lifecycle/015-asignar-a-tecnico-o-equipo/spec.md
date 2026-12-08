@@ -16,7 +16,7 @@ El RF11 pide asignar una incidencia a un "departamento, equipo o técnico". Hoy 
 
 Esta spec permite al operador elegir además, al asignar, **un técnico** o **un equipo** de ese departamento. Si lo elige, solo esa persona (o los miembros del equipo) recibe el aviso y puede empezarla. Si no elige ninguno, todo funciona como ahora.
 
-- **Parte A (técnico):** decidida. Usa `UserDirectory.departmentIdsOf`, que ya existe, y un endpoint nuevo de `identity` para que el operador vea los técnicos de un departamento (decisión Q-1, con permiso de Ignacio).
+- **Parte A (técnico):** decidida. Usa `UserDirectory.departmentIdsOf`, que ya existe, y consume `GET /api/v1/departments/{id}/technicians`, que crea la spec `identity/014` (PR #327), para que el operador vea los técnicos de un departamento (decisión Q-1).
 - **Parte B (equipos):** decidida (Q-2, Ignacio, 2026-12-08). Los equipos son de `identity` y van en su propia spec, [`identity/014`](../../identity/014-equipos-de-tecnicos/spec.md), con su pantalla de administración en [`frontend/020`](../../frontend/020-equipos-de-tecnicos/spec.md) (#326, PR #327). Esta spec conserva solo lo de `lifecycle`: guardar el equipo designado, `:assign` con técnico o equipo, los avisos a cada miembro, `:start` de los miembros y el trato de un equipo de baja. La regla de aportar con equipo cambia `incidents/011` y espera la respuesta de Fernando (Q-4): hasta entonces, sin plan.
 
 ## Alcance
@@ -28,9 +28,8 @@ Esta spec permite al operador elegir además, al asignar, **un técnico** o **un
   - Reasignar (`:assign` sobre `ASSIGNED`) cambia o quita el técnico, igual que cambia el departamento.
   - `IncidentAssigned` lleva el técnico designado (nulo si no hay), y el aviso va solo a él (decisión Q-3).
   - Auditoría de `INCIDENT_ASSIGNED` con el técnico.
-  - **En `identity` (decisión Q-1):** `GET /api/v1/departments/{id}/technicians`, para `OPERATOR` y `ADMIN`, con solo `id` y nombre de los técnicos activos del departamento.
-  - Contrato: `AssignRequest`, `AssignmentResponse`, el error nuevo, el endpoint nuevo y la instantánea `docs/api/openapi.json`.
-  - Frontend: el operador elige técnico al asignar (`AssignForm`), con la lista del endpoint nuevo, y el botón "Empezar" solo se muestra al técnico designado (`StaffActionPanel`).
+  - Contrato: `AssignRequest`, `AssignmentResponse`, el error nuevo y la instantánea `docs/api/openapi.json`.
+  - Frontend: el operador elige técnico al asignar (`AssignForm`), con la lista de `GET /api/v1/departments/{id}/technicians` (spec `identity/014`), y el botón "Empezar" solo se muestra al técnico designado (`StaffActionPanel`).
 - Incluye, **parte B (equipos), solo lo de `lifecycle`** (ver "Parte B: equipos"):
   - `designated_team_id` en `assignments`, en la misma migración que `designated_technician_id`.
   - `:assign` con un `teamId` opcional del departamento elegido; técnico o equipo, nunca los dos.
@@ -40,6 +39,7 @@ Esta spec permite al operador elegir además, al asignar, **un técnico** o **un
   - Frontend: el operador elige equipo en `AssignForm`, y "Empezar" solo se muestra a los miembros.
   - La parte de `identity` (tablas, administración, fachada `departmentOfTeam` y `memberIdsOf`, `GET /api/v1/departments/{id}/teams` y sacar al técnico de sus equipos en `setDepartments`) va en la spec `identity/014`, y su pantalla, en `frontend/020` (PR #327).
 - Fuera de alcance:
+  - El listado de técnicos de un departamento (`GET /api/v1/departments/{id}/technicians`): lo crea la spec `identity/014` (PR #327), por la revisión de Ignacio en esa PR; aquí solo se consume.
   - Cambiar quién **ve** la incidencia: el ámbito del personal sigue siendo el departamento (spec 010, `incidents/011` y ADR-0019). Designar un técnico (o un equipo) solo limita quién la empieza y a quién se avisa.
   - La cola o el filtro "asignadas a mí" en la bandeja o el panel (`search`): no hace falta en la v1 (decisión Q-3).
   - Reasignar una incidencia en curso (D-L7).
@@ -50,13 +50,9 @@ Esta spec permite al operador elegir además, al asignar, **un técnico** o **un
 
 Cada criterio se convertirá en al menos un test. Son los de la parte A; los de la parte B están en "Parte B: equipos".
 
-**Técnicos de un departamento (`identity`, decisión Q-1)**
+**Técnicos de un departamento**
 
-1. Dado un operador o un administrador y un departamento activo A con técnicos, cuando llama a `GET /api/v1/departments/{A}/technicians`, entonces responde 200 con la lista de los técnicos activos de A, cada uno con solo `id` y `fullName`, ordenada por nombre. La respuesta no lleva correos, roles, fechas ni los demás departamentos del técnico.
-2. Dado un departamento sin técnicos, entonces responde 200 con la lista vacía. Dado un departamento dado de baja, también 200 con la lista vacía: `identity` solo cuenta los departamentos activos (spec `identity/011`), y a un departamento de baja no se puede asignar (422 `INVALID_DEPARTMENT`).
-3. Dado un id de departamento que no existe, entonces responde 404 `DEPARTMENT_NOT_FOUND` con ProblemDetail.
-4. Sin token, responde 401. Con el rol `CITIZEN` o `TECHNICIAN`, 403 `FORBIDDEN`. El rol se comprueba antes que el departamento (un 403 nunca revela si el departamento existe).
-5. Leer la lista no deja auditoría: es una consulta.
+Los criterios 1 a 5 ya no son de esta spec: el endpoint `GET /api/v1/departments/{id}/technicians` y sus criterios están en la spec `identity/014` (criterios 31 a 35, PR #327). Se conserva la numeración de los demás.
 
 **Asignar con técnico**
 
@@ -93,7 +89,7 @@ Cada criterio se convertirá en al menos un test. Son los de la parte A; los de 
 
 **Frontend (Vitest, Testing Library y MSW)**
 
-24. Dado un operador en el formulario de asignar, cuando elige un departamento, entonces se piden sus técnicos a `GET /api/v1/departments/{id}/technicians` y aparece un campo "Técnico (opcional)" con la opción por defecto "Cualquiera del departamento" y un técnico por opción, con su nombre. Al cambiar de departamento, el técnico elegido se borra y se carga la lista nueva.
+24. Dado un operador en el formulario de asignar, cuando elige un departamento, entonces se piden sus técnicos a `GET /api/v1/departments/{id}/technicians` (spec `identity/014`) y aparece un campo "Técnico (opcional)" con la opción por defecto "Cualquiera del departamento" y un técnico por opción, con su nombre. Al cambiar de departamento, el técnico elegido se borra y se carga la lista nueva.
 25. Dado que el operador elige un técnico y envía, entonces la petición `:assign` lleva `technicianId`; si deja "Cualquiera del departamento", no lo lleva.
 26. Dado que la API responde 422 `INVALID_TECHNICIAN`, entonces se muestra el error en el campo del técnico y el formulario sigue abierto.
 27. Dado que falla la carga de los técnicos, o el departamento no tiene técnicos, entonces se avisa en el campo, se puede asignar solo al departamento y la pantalla no se rompe.
@@ -103,15 +99,12 @@ Cada criterio se convertirá en al menos un test. Son los de la parte A; los de 
 
 29. Tests unitarios:
     - `lifecycle`: `AssignmentService`, `StatusChangeService`, `NotificationListener` y `LifecycleAudit`, con `UserDirectory` simulado (`@MockitoBean`).
-    - `identity`: el servicio del endpoint nuevo (solo técnicos activos de un departamento activo, orden por nombre, 404).
 30. Tests web, con ProblemDetail en todos los errores:
     - `:assign`: 401, 403, 422 `VALIDATION_ERROR` y 422 `INVALID_TECHNICIAN`.
     - `:start`: 403 `FORBIDDEN` al técnico que no es el designado.
-    - `GET /departments/{id}/technicians`: 200 sin correos ni roles en el JSON, 401, 403 para `CITIZEN` y `TECHNICIAN` y 404.
 31. Tests de integración con Testcontainers (`postgres:16`):
     - Asignar con técnico → aviso solo a él → `:start` de otro técnico del departamento (403) y del designado (200).
     - Reasignar quitando el técnico → aviso al departamento → `:start` de cualquiera del departamento.
-    - El endpoint de `identity` con datos reales: técnicos de dos departamentos, uno dado de baja.
 32. Después, la migración pasa con `ddl-auto: validate`, y `ModularityTests`, `OpenApiContractTest` y `./mvnw -B verify` pasan enteros; en el frontend, `npm run lint`, `npm run build` y `npm test`.
 
 ## Contrato (ADR-0008)
@@ -121,7 +114,6 @@ Cada criterio se convertirá en al menos un test. Son los de la parte A; los de 
 | POST | `/api/v1/incidents/{id}:assign` | OPERATOR | `AssignRequest` | 200 `IncidentResponse` | 401, 403 `FORBIDDEN`, 404 `INCIDENT_NOT_FOUND`, 409 `INVALID_STATUS_TRANSITION`, `INCIDENT_LOCKED` o el conflicto de asignación, 422 `VALIDATION_ERROR`, `INVALID_DEPARTMENT`, **`INVALID_TECHNICIAN` o `INVALID_TEAM` (nuevos)** |
 | POST | `/api/v1/incidents/{id}:start` | TECHNICIAN | — | 200 `IncidentResponse` | Sin cambios: 403 `FORBIDDEN` también si no es el técnico designado |
 | GET | `/api/v1/incidents/{id}/assignments` | OPERATOR, TECHNICIAN, ADMIN | — | 200 `CursorPage<AssignmentResponse>` | Sin cambios |
-| GET | **`/api/v1/departments/{id}/technicians` (nuevo, `identity`)** | OPERATOR, ADMIN | — | 200 `List<DepartmentTechnicianResponse>` | 401, 403 `FORBIDDEN`, 404 `DEPARTMENT_NOT_FOUND` |
 
 ```java
 // web de lifecycle (interno): technicianId y teamId opcionales, nunca los dos (parte B)
@@ -131,16 +123,12 @@ record AssignRequest(@NotNull Long departmentId, Long technicianId, Long teamId,
 // API pública de lifecycle: campos nuevos al final; technicianId sigue siendo quien la acepta con :start
 record AssignmentResponse(Long id, Long incidentId, Long departmentId, Long technicianId, Long assignedBy,
                           Instant startedAt, Instant endedAt, Long designatedTechnicianId, Long designatedTeamId) {}
-
-// web de identity (interno): solo lo que necesita el formulario del operador, sin correo ni rol
-record DepartmentTechnicianResponse(Long id, String fullName) {}
 ```
 
 - Error nuevo `InvalidTechnicianException` en el paquete raíz de `lifecycle`, que extiende `shared.DomainException`: 422, `code` `INVALID_TECHNICIAN`, "El técnico no pertenece al departamento elegido".
 - Error nuevo `InvalidTeamException` (parte B), igual: 422, `code` `INVALID_TEAM`, "El equipo no está disponible en el departamento elegido".
-- Los endpoints de equipos (`GET /api/v1/departments/{id}/teams` y la administración) son de la spec `identity/014`.
-- El endpoint de técnicos es una lista sin paginar, como `GET /api/v1/departments`: un departamento tiene pocos técnicos y el formulario los necesita todos. Reutiliza `DepartmentNotFoundException` (404 `DEPARTMENT_NOT_FOUND`), que ya existe.
-- Cambios compatibles: el campo de la petición es opcional, el de la respuesta es nuevo y el endpoint también. Se regenera `docs/api/openapi.json` (spec `identity/007`) y los tipos del frontend.
+- Los endpoints de equipos (`GET /api/v1/departments/{id}/teams` y la administración) y el de técnicos de un departamento (`GET /api/v1/departments/{id}/technicians`, con `TechnicianSummary`) son de la spec `identity/014`: esta spec solo los consume.
+- Cambios compatibles: el campo de la petición es opcional y el de la respuesta es nuevo. Se regenera `docs/api/openapi.json` (spec `identity/007`) y los tipos del frontend.
 
 ## Eventos (ADR-0004)
 
@@ -174,8 +162,6 @@ alter table assignments add constraint assignments_designated_one_check
 - Nulas: las asignaciones existentes y las que se hacen sin técnico ni equipo. Sin clave ajena (ADR-0003): son ids de `identity`, como `technician_id`. La restricción impide un técnico y un equipo a la vez también en la base de datos.
 - Sin índice: `:start` lee la asignación activa por el índice único que ya existe, y nada filtra por esta columna.
 - Columna aparte, no `technician_id`: `technician_id` es "quien la aceptó" y el contrato y el historial lo documentan así ("nulo hasta que un técnico acepta", spec 002). Reutilizarla mezclaría "a quién se encargó" con "quién la empezó", y el historial no podría distinguir una incidencia encargada de una ya aceptada.
-- El endpoint de `identity` no necesita migración: lee las tablas de usuarios y departamentos del técnico que ya existen (spec `identity/011`). Sin índice nuevo salvo que una medición lo justifique.
-
 ## Parte B: equipos
 
 > **Estado:** decidida (Q-2, Ignacio, 2026-12-08). La parte de `identity` está en la spec [`identity/014`](../../identity/014-equipos-de-tecnicos/spec.md) y su pantalla en [`frontend/020`](../../frontend/020-equipos-de-tecnicos/spec.md) (#326, PR #327). Aquí queda solo lo de `lifecycle`. La regla de aportar espera a Fernando (Q-4).
@@ -222,7 +208,7 @@ Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propi
 ## Impacto en otros módulos
 
 - **identity (Ignacio):**
-  - Parte A: `UserDirectory.departmentIdsOf`, ya pública, y el endpoint nuevo `GET /api/v1/departments/{id}/technicians` (Q-1), con permiso de Ignacio. Criterios 1 a 5.
+  - Parte A: `UserDirectory.departmentIdsOf`, ya pública, y `GET /api/v1/departments/{id}/technicians` (Q-1), que crea la spec `identity/014` (PR #327). Esta PR solo lo consume y **depende de la #327**: el formulario de asignar (criterio 24) necesita que esté en `develop` antes de su build.
   - Parte B: spec `identity/014` y pantalla `frontend/020` (PR #327). Esta PR solo usa su fachada y su listado.
 - **search (Javi y Juanjo):** `IncidentAssigned` gana dos campos nullables que `search` ignora (Q-3).
 - **incidents (Fernando, `incidents/011`):** la regla de aportar con equipo (Q-4, pendiente).
@@ -240,7 +226,7 @@ Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propi
 
 ## Decisiones
 
-- **Q-1. Técnicos de un departamento para el operador (Ignacio, revisión de la #317, 2026-12-07).** Endpoint nuevo `GET /api/v1/departments/{id}/technicians`, para `OPERATOR` y `ADMIN`, con solo `id` y nombre. Criterios 1 a 5.
+- **Q-1. Técnicos de un departamento para el operador (Ignacio, revisión de la #317, 2026-12-07).** Endpoint nuevo `GET /api/v1/departments/{id}/technicians`, para `OPERATOR` y `ADMIN`, con solo `id` y nombre. Por la revisión de Ignacio en la #327 (2026-12-08), lo crea la spec `identity/014` (criterios 31 a 35) y esta spec solo lo consume.
 - **Q-2. Equipos (Ignacio, comentario en la #317, 2026-12-08).** Entran en la v1 por el RF11. Equipo en `identity` con baja lógica, `lifecycle` solo con el id y preguntando a la fachada, y el mismo trato que un departamento de baja. La parte de `identity` va en su propia spec (`identity/014`), con la pantalla en `frontend/020`; sacar al técnico de sus equipos va en `setDepartments`, en la misma transacción y con su auditoría. La hace José y la revisa Ignacio.
 - **Q-3. `IncidentAssigned` y `search` (Javi, comentario en la #317, 2026-12-07).** `search` ignora los campos del técnico y el equipo designados; el ADR-0019 no cambia; "asignadas a mí" no hace falta en la v1.
 
