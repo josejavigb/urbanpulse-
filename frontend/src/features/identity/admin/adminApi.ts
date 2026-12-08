@@ -41,15 +41,17 @@ export function searchAuditLogs(filters: AuditFilters, pageToken?: string, signa
   return apiFetch<AuditPage>(`/api/v1/audit-logs?${query}`, { signal })
 }
 
-// Cuentas de personal (spec frontend/017, API de la spec identity/012): el listado devuelve operadores, técnicos y
-// administradores, nunca ciudadanos
+// Cuentas de personal (specs frontend/017 y frontend/019, API de las specs identity/012 e identity/013): el listado
+// devuelve operadores, técnicos, administradores y auditores, nunca ciudadanos
 export type DepartmentSummary = Required<Schemas['DepartmentSummary']>
-export type StaffRole = 'OPERATOR' | 'TECHNICIAN' | 'ADMIN'
+export type StaffRole = 'OPERATOR' | 'TECHNICIAN' | 'ADMIN' | 'AUDITOR'
 export type StaffUser = Required<Omit<Schemas['StaffUserResponse'], 'role' | 'departments'>>
   & { role: StaffRole; departments: DepartmentSummary[] }
 export type StaffPage = { items?: StaffUser[]; nextPageToken?: string | null }
-/** Lo que envía el alta: solo operadores y técnicos, y departamentos solo en los técnicos. */
-export type NewStaffUser = { fullName: string; email: string; password: string; role: 'OPERATOR' | 'TECHNICIAN'; departmentIds: number[] }
+/** Los roles que se pueden dar en el alta: el ADMIN no se crea desde la aplicación. */
+export type CreatableStaffRole = Exclude<StaffRole, 'ADMIN'>
+/** Lo que envía el alta: operadores, técnicos y auditores, y departamentos solo en los técnicos. */
+export type NewStaffUser = { fullName: string; email: string; password: string; role: CreatableStaffRole; departmentIds: number[] }
 export const STAFF_PAGE_SIZE = 20
 
 export function fetchStaff(pageToken?: string, signal?: AbortSignal): Promise<StaffPage> {
