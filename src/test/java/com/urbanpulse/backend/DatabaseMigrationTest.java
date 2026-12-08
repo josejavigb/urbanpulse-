@@ -1,6 +1,7 @@
 package com.urbanpulse.backend;
 
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.AttachmentStatus;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
@@ -15,6 +16,8 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.sql.DataSource;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -214,8 +217,8 @@ class DatabaseMigrationTest {
 
         // then
         assertThat(definition).contains(
-                // literales de la spec 005: el enum AttachmentType es interno de incidents (ADR-0003)
-                List.of("'image/jpeg'", "'image/png'", "'video/mp4'"));
+                // literales de las specs 005 y 016: el enum AttachmentType es interno de incidents (ADR-0003)
+                List.of("'image/jpeg'", "'image/png'", "'video/mp4'", "'video/quicktime'"));
     }
 
     @Test
@@ -257,6 +260,119 @@ class DatabaseMigrationTest {
         } finally {
             jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
         }
+    }
+
+    @Test
+    void migrate_withAttachmentsBeforeReservation_marksThemAvailableAndKeepsData() {
+        // given: una base de datos anterior a la spec incidents/016 (criterio 10), con una incidencia y dos adjuntos.
+        // Va en un esquema aparte para no tocar el que usan el resto de tests.
+        String schema = "legacy_rows";
+        Flyway beforeReservation = flywayFor(schema).target("202612051810").load();
+        try {
+            beforeReservation.migrate();
+            Long incidentId = jdbc.queryForObject("""
+                    INSERT INTO legacy_rows.incidents (reporter_id, title, latitude, longitude, location_source,
+                                                       status, created_at)
+                    VALUES (1, 'Incidencia antigua', 36.7196, -4.4214, 'MAP', 'REPORTED', now())
+                    RETURNING id""", Long.class);
+            String insert = """
+                    INSERT INTO legacy_rows.attachments (incident_id, uploader_id, storage_key, content_type,
+                                                         size_bytes, sha256, created_at, storage_location)
+                    VALUES (?, 1, ?, ?, ?, ?, now(), ?)""";
+            jdbc.update(insert, incidentId, "0f8fad5b-d9cb-469f-a165-70867728950e", "image/jpeg", 1234L,
+                    "a".repeat(64), "LOCAL");
+            jdbc.update(insert, incidentId, "1f8fad5b-d9cb-469f-a165-70867728950e", "video/mp4", 5678L,
+                    "b".repeat(64), "OBJECT");
+
+            // when
+            flywayFor(schema).load().migrate();
+
+            // then: todas las filas anteriores quedan AVAILABLE, sin reserva, y el resto de datos no cambia
+            List<Map<String, Object>> rows = jdbc.queryForList("""
+                    SELECT status, idempotency_key, received_sha256, attempted_at, expires_at, storage_location,
+                           storage_key, content_type, size_bytes, sha256
+                    FROM legacy_rows.attachments ORDER BY id""");
+            assertThat(rows).hasSize(2).allSatisfy(row -> assertThat(row)
+                    .containsEntry("status", "AVAILABLE").containsEntry("idempotency_key", null)
+                    .containsEntry("received_sha256", null).containsEntry("attempted_at", null)
+                    .containsEntry("expires_at", null));
+            assertThat(rows.get(0)).containsEntry("storage_location", "LOCAL")
+                    .containsEntry("storage_key", "0f8fad5b-d9cb-469f-a165-70867728950e")
+                    .containsEntry("content_type", "image/jpeg")
+                    .containsEntry("size_bytes", 1234L).containsEntry("sha256", "a".repeat(64));
+            assertThat(rows.get(1)).containsEntry("storage_location", "OBJECT")
+                    .containsEntry("storage_key", "1f8fad5b-d9cb-469f-a165-70867728950e")
+                    .containsEntry("content_type", "video/mp4")
+                    .containsEntry("size_bytes", 5678L).containsEntry("sha256", "b".repeat(64));
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
+        }
+    }
+
+    @Test
+    void attachmentsStatusCheck_afterMigrations_allowsEveryAttachmentStatus() {
+        // igual que con status: validate no mira las CHECK, así que se comprueba aquí (spec incidents/016)
+        // when
+        String definition = jdbc.queryForObject(
+                "SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conname = 'attachments_status_check'",
+                String.class);
+
+        // then
+        assertThat(definition).contains(
+                Arrays.stream(AttachmentStatus.values()).map(status -> "'" + status.name() + "'").toList());
+    }
+
+    @Test
+    void attachments_afterMigrations_haveUniqueIdempotencyKeyPerUploaderAndIncident() {
+        // given: dos incidencias y una reserva con clave
+        Long incidentId = createIncident();
+        Long otherIncidentId = createIncident();
+        UUID key = UUID.randomUUID();
+        insertReservation(incidentId, 1L, key);
+
+        // when / then: la misma clave del mismo autor en la misma incidencia choca con la única parcial
+        assertThatThrownBy(() -> insertReservation(incidentId, 1L, key))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("attachments_idempotency_key_idx");
+        // y se puede repetir en otra incidencia o con otro autor
+        insertReservation(otherIncidentId, 1L, key);
+        insertReservation(incidentId, 2L, key);
+        // las subidas sin cabecera no tienen clave y no chocan entre sí
+        jdbc.update(attachmentInsert(), incidentId, 1L, UUID.randomUUID().toString(), null, null, null, null);
+        jdbc.update(attachmentInsert(), incidentId, 1L, UUID.randomUUID().toString(), null, null, null, null);
+        String definition = jdbc.queryForObject("""
+                SELECT pg_get_indexdef(indexrelid) FROM pg_index
+                WHERE indexrelid = 'attachments_idempotency_key_idx'::regclass""", String.class);
+        assertThat(definition).startsWith("CREATE UNIQUE INDEX")
+                .contains("(uploader_id, incident_id, idempotency_key)")
+                .contains("WHERE (idempotency_key IS NOT NULL)");
+    }
+
+    @Test
+    void attachmentsReservationCheck_withKeyButNoReservationData_rejectsRow() {
+        // given: una fila con clave pero sin huella recibida ni plazos
+        Long incidentId = createIncident();
+
+        // when / then
+        assertThatThrownBy(() -> jdbc.update(attachmentInsert(), incidentId, 1L, UUID.randomUUID().toString(),
+                UUID.randomUUID(), null, null, null))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("attachments_reservation_check");
+    }
+
+    @Test
+    void attachmentsIndexes_afterMigrations_coverReconciliationAndDailyQuota() {
+        // when
+        String pending = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'attachments_pending_attempted_idx'::regclass",
+                String.class);
+        String quota = jdbc.queryForObject(
+                "SELECT pg_get_indexdef(indexrelid) FROM pg_index WHERE indexrelid = 'attachments_uploader_created_idx'::regclass",
+                String.class);
+
+        // then: la conciliación busca PENDING antiguas y la cuota diaria suma por autor desde un instante
+        assertThat(pending).contains("(attempted_at)").contains("WHERE ((status)::text = 'PENDING'::text)");
+        assertThat(quota).contains("(uploader_id, created_at)");
     }
 
     @Test
@@ -687,6 +803,27 @@ class DatabaseMigrationTest {
 
         // then
         assertThat(definition).contains("(incident_id, created_at DESC, id DESC)");
+    }
+
+    private Long createIncident() {
+        return jdbc.queryForObject("""
+                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, status, created_at)
+                VALUES (1, 'Farola apagada', 36.7196, -4.4214, 'MAP', 'REPORTED', now())
+                RETURNING id""", Long.class);
+    }
+
+    private void insertReservation(Long incidentId, Long uploaderId, UUID key) {
+        jdbc.update(attachmentInsert(), incidentId, uploaderId, UUID.randomUUID().toString(), key, "c".repeat(64),
+                OffsetDateTime.now(ZoneOffset.UTC), OffsetDateTime.now(ZoneOffset.UTC).plusHours(24));
+    }
+
+    // una fila de adjunto válida; los cuatro últimos parámetros son los de la reserva
+    private static String attachmentInsert() {
+        return """
+                INSERT INTO attachments (incident_id, uploader_id, storage_key, content_type, size_bytes, sha256,
+                                         created_at, status, idempotency_key, received_sha256, attempted_at,
+                                         expires_at)
+                VALUES (?, ?, ?, 'image/jpeg', 10, repeat('a', 64), now(), 'PENDING', ?, ?, ?, ?)""";
     }
 
     @Test
