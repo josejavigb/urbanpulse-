@@ -133,7 +133,7 @@ class VolumeDataIntegrationTest {
 
         // then
         assertThat(info).containsEntry("seed", (long) SEED).containsEntry("size", SIZE)
-                .containsEntry("reference_date", REFERENCE_DATE).containsEntry("script_version", "1")
+                .containsEntry("reference_date", REFERENCE_DATE).containsEntry("script_version", "2")
                 .containsEntry("has_generated_at", true).containsEntry("incidents", SIZE)
                 .containsEntry("counts_ok", true).containsEntry("has_distribution", true)
                 .containsEntry("fingerprint_ok", true).containsEntry("last_migration", true);
