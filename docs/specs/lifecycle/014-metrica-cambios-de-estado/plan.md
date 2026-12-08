@@ -122,11 +122,18 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde, con `ModularityTests` y `OpenApiContractTest` (la API no cambia, así que `docs/api/openapi.json` no se regenera) (criterio 13; pega aquí el resumen de la salida)
-- [ ] `git diff origin/develop -- pom.xml src/main/resources` vacío: sin dependencias, migraciones ni configuración nuevas (criterio 13)
-- [ ] Job `observability` del CI en verde (criterios 11 y 13)
-- [ ] Subagente `spec-verifier` con la ruta de la spec y `/code-review` sobre el diff
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde, con `ModularityTests` y `OpenApiContractTest` (la API no cambia, así que `docs/api/openapi.json` no se regenera) (criterio 13; pega aquí el resumen de la salida)
+
+  ```
+  [INFO] Tests run: 1887, Failures: 0, Errors: 0, Skipped: 0
+  [INFO] BUILD SUCCESS
+  ```
+
+  Línea base del paso 0: 1840 tests (47 nuevos).
+- [x] `git diff origin/develop -- pom.xml src/main/resources` vacío: sin dependencias, migraciones ni configuración nuevas (criterio 13)
+- [ ] Job `observability` del CI en verde (criterios 11 y 13): se comprueba en el CI de la PR #316
+- [x] Subagente `spec-verifier` con la ruta de la spec y `/code-review` sobre el diff. Arreglado: exigir una transacción real además de la sincronización (`isActualTransactionActive`, criterio 7) y la deuda D-L22 (el conteo a mano en cada guardado). La descripción del panel aclara que `REPORTED` son solicitudes de información y `ASSIGNED` incluye las reasignaciones. Sin cambios, porque los fija la spec: que falle sin transacción (criterio 7), y el título del panel y la descripción de la métrica
+- [x] Cada criterio de aceptación tiene su test (el 12 es manual: la captura de Grafana está pendiente y la hace Jose Javier):
   - Criterio 1 → `StatusChangeMetricsIntegrationTest` (`:validate`)
   - Criterio 2 → `StatusChangeMetricsIntegrationTest` (`:assign` y reasignación)
   - Criterio 3 → `StatusChangeMetricsIntegrationTest` (`:request-info`)
@@ -140,8 +147,8 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - Criterio 11 → job `observability` del CI y paso 7
   - Criterio 12 → captura en la PR
   - Criterio 13 → `./mvnw -B verify` y job `observability`
-- [ ] `docs/api/openapi.json` sin cambios; `workspace.dsl` y ADR sin cambios (no cambia la estructura)
-- [ ] Spec en `estado: implementada`
+- [x] `docs/api/openapi.json` sin cambios; `workspace.dsl` y ADR sin cambios (no cambia la estructura)
+- [x] Spec en `estado: implementada`
 
 ## ¿Qué haría fallar esto?
 
