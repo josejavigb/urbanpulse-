@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-06
+status: accepted
+date: 2026-12-08
 ---
 
 # Firmar los tokens con RS256 y verificarlos con la clave pública en cada servicio
@@ -24,7 +24,7 @@ Derivado del [DD-001](../../design-docs/DD-001-arquitectura-segunda-iteracion.md
 
 Opción 2.
 
-- **Emisión:** `identity` sigue siendo el único que emite tokens. Los firma con **RS256** (`Jwts.SIG.RS256` de `jjwt`), con la misma duración (1 h) y los mismos datos: `sub` y `roles`. El rol `AUDITOR` ([ADR-0021](0021-rol-auditor-de-solo-lectura.md), propuesto) es un valor más de `roles`.
+- **Emisión:** `identity` sigue siendo el único que emite tokens. Los firma con **RS256** (`Jwts.SIG.RS256` de `jjwt`), con la misma duración (1 h) y los mismos datos: `sub` y `roles`. El rol `AUDITOR` ([ADR-0021](0021-rol-auditor-de-solo-lectura.md)) es un valor más de `roles`.
 - **Claves:** un par RSA de 2048 bits.
   - La **privada** solo la tiene el monolito, en la variable de entorno `JWT_PRIVATE_KEY`.
   - La **pública**, en `JWT_PUBLIC_KEY`, la tienen el monolito y cada servicio que verifique tokens.

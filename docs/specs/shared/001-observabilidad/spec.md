@@ -8,7 +8,7 @@ fecha: 2026-12-06
 
 # 001 · Entorno de observabilidad del monolito
 
-Issue: #236 · ADR: [0027](../../../architecture/adrs/0027-observabilidad-y-pruebas-de-carga.md) (propuesto, en esta misma PR) · Diseño: [DD-007](../../../design-docs/DD-007-observabilidad-sli-slo.md), pasos 1 a 4 de su sección 9
+Issue: #236 · ADR: [0027](../../../architecture/adrs/0027-observabilidad-y-pruebas-de-carga.md) (aceptado el 2026-12-08) · Diseño: [DD-007](../../../design-docs/DD-007-observabilidad-sli-slo.md), pasos 1 a 4 de su sección 9
 
 ## Objetivo
 
