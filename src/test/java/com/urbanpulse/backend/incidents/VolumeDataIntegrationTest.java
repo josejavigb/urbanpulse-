@@ -25,6 +25,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -438,6 +439,36 @@ class VolumeDataIntegrationTest {
         // then
         assertThat((Long) closes.get("automatic")).isPositive();
         assertThat(closes.get("with_reason")).isEqualTo(closes.get("automatic"));
+    }
+
+    // ---------------------------------------------------------------- regla de la spec lifecycle/010 (D-L21, #328)
+
+    @Test
+    @Tag("regression")
+    void history_startsAndAssignmentsOnlyByTechniciansOfTheAssignedDepartment() {
+        // when: quien empieza cada ciclo, frente a la asignación activa en ese momento, y el técnico de cada
+        // asignación, fuera de los departamentos de esa asignación (user_departments)
+        Map<String, Object> outside = jdbc.queryForMap("""
+                select (select count(*)
+                        from status_changes sc
+                                 join assignments a on a.incident_id = sc.incident_id
+                                     and a.started_at <= sc.created_at
+                                     and (a.ended_at is null or a.ended_at > sc.created_at)
+                        where sc.to_status = 'IN_PROGRESS'
+                          and not exists (select 1 from user_departments ud
+                                          where ud.user_id = sc.actor_id and ud.department_id = a.department_id))
+                           as starts,
+                       (select count(*)
+                        from assignments a
+                        where a.technician_id is not null
+                          and not exists (select 1 from user_departments ud
+                                          where ud.user_id = a.technician_id and ud.department_id = a.department_id))
+                           as assignments,
+                       (select count(*) from status_changes where to_status = 'IN_PROGRESS') as total_starts""");
+
+        // then
+        assertThat((Long) outside.get("total_starts")).isPositive();
+        assertThat(outside).containsEntry("starts", 0L).containsEntry("assignments", 0L);
     }
 
     // ---------------------------------------------------------------- criterio 9
