@@ -99,7 +99,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - `/actuator/prometheus` en el puerto de la API sigue dando 404 (criterio 9);
   - todas las líneas `incident_status_changes_total{` tienen solo la etiqueta `to_status` (además de las comunes, si las hay), sus valores son los 8 del enum, y no contienen el id de la incidencia, el correo del usuario ni el motivo del cambio (criterio 10).
 - Verificar: `./mvnw -Dtest=StatusChangeMetricsEndpointIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Panel en `monolith.json`
 
