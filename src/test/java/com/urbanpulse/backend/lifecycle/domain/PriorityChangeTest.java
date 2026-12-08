@@ -19,7 +19,7 @@ class PriorityChangeTest {
 
         // when
         PriorityChange change = PriorityChange.record(42L, 7L, IncidentPriority.MEDIUM, IncidentPriority.URGENT,
-                "Peligro en la vía", createdAt);
+                "Peligro en la vía", false, createdAt);
 
         // then
         assertThat(change.getId()).isNull();
@@ -32,10 +32,30 @@ class PriorityChangeTest {
     }
 
     @Test
+    void record_withAssistedTrue_keepsAssisted() {
+        // when: la prioridad se fijó aceptando la sugerencia (spec lifecycle/012, criterio 11)
+        PriorityChange change = PriorityChange.record(42L, 7L, null, IncidentPriority.HIGH, "Afecta al tráfico",
+                true, Instant.parse("2026-10-30T10:00:00Z"));
+
+        // then
+        assertThat(change.isAssisted()).isTrue();
+    }
+
+    @Test
+    void record_withAssistedFalse_keepsManual() {
+        // when: cambio manual (spec lifecycle/012, criterio 14)
+        PriorityChange change = PriorityChange.record(42L, 7L, null, IncidentPriority.HIGH, "Afecta al tráfico",
+                false, Instant.parse("2026-10-30T10:00:00Z"));
+
+        // then
+        assertThat(change.isAssisted()).isFalse();
+    }
+
+    @Test
     void record_withoutPreviousPriority_keepsOldPriorityNull() {
         // when: la incidencia no tenía prioridad (spec 004, criterio 1)
         PriorityChange change = PriorityChange.record(42L, 7L, null, IncidentPriority.HIGH, "Afecta al tráfico",
-                Instant.parse("2026-10-30T10:00:00Z"));
+                false, Instant.parse("2026-10-30T10:00:00Z"));
 
         // then
         assertThat(change.getOldPriority()).isNull();
@@ -45,7 +65,7 @@ class PriorityChangeTest {
     void record_withNanosecondInstant_truncatesCreatedAtToMicroseconds() {
         // when
         PriorityChange change = PriorityChange.record(42L, 7L, null, IncidentPriority.HIGH, "Afecta al tráfico",
-                Instant.parse("2026-10-30T10:00:00.123456789Z"));
+                false, Instant.parse("2026-10-30T10:00:00.123456789Z"));
 
         // then
         assertThat(change.getCreatedAt()).isEqualTo(Instant.parse("2026-10-30T10:00:00.123456Z"));

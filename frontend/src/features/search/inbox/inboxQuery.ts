@@ -1,5 +1,5 @@
 import { priorityLabels, statusLabels, type IncidentPriority, type IncidentStatus } from '../../../lib/labels'
-import type { InboxFilters } from './inboxApi'
+import type { InboxFilters, InboxOrder } from './inboxApi'
 
 // Filtros de la bandeja en la URL, con los mismos nombres que la API (spec frontend/011)
 
@@ -7,6 +7,7 @@ export const INBOX_STATUSES: IncidentStatus[] = [
   'REPORTED', 'VALIDATED', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'REOPENED', 'CLOSED', 'REJECTED',
 ]
 export const INBOX_PRIORITIES: IncidentPriority[] = ['URGENT', 'HIGH', 'MEDIUM', 'LOW']
+export const INBOX_ORDERS: InboxOrder[] = ['NEWEST', 'OLDEST']
 
 export const EMPTY_FILTERS: InboxFilters = {
   statuses: [],
@@ -16,6 +17,7 @@ export const EMPTY_FILTERS: InboxFilters = {
   priority: '',
   districtId: '',
   departmentId: '',
+  order: '',
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -31,6 +33,7 @@ function validDate(value: string | null): string {
 export function filtersFromParams(params: URLSearchParams): InboxFilters {
   const statuses = INBOX_STATUSES.filter(status => params.getAll('statuses').includes(status))
   const priority = INBOX_PRIORITIES.find(option => option === params.get('priority')) ?? ''
+  const order = INBOX_ORDERS.find(option => option === params.get('order')) ?? ''
   const categoryId = params.get('categoryId') ?? ''
   const departmentId = params.get('departmentId') ?? ''
   const districtId = (params.get('districtId') ?? '').trim()
@@ -48,6 +51,7 @@ export function filtersFromParams(params: URLSearchParams): InboxFilters {
     priority,
     districtId: districtId.length <= 200 ? districtId : '',
     departmentId: POSITIVE_ID.test(departmentId) ? departmentId : '',
+    order,
   }
 }
 
@@ -63,10 +67,11 @@ export function filtersToParams(filters: InboxFilters): URLSearchParams {
   if (filters.priority) params.set('priority', filters.priority)
   if (filters.districtId) params.set('districtId', filters.districtId)
   if (filters.departmentId) params.set('departmentId', filters.departmentId)
+  if (filters.order) params.set('order', filters.order)
   return params
 }
 
-/** Cuántos filtros hay activos: cada estado marcado cuenta uno. */
+/** Cuántos filtros hay activos: cada estado marcado cuenta uno. El orden no es un filtro. */
 export function activeFilterCount(filters: InboxFilters): number {
   return filters.statuses.length
     + [filters.categoryId, filters.createdFrom, filters.createdTo, filters.priority, filters.districtId,

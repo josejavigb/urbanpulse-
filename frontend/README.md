@@ -33,8 +33,8 @@ La estructura común ([spec frontend/012](../docs/specs/frontend/012-navegacion-
 Mientras no haya una elección explícita, la aplicación usa el tema del sistema y sigue sus cambios con la página abierta. El botón «Modo oscuro» guarda la elección para las siguientes visitas y está disponible también en el acceso y el registro. El color de interfaz del navegador (`theme-color`) acompaña al tema efectivo.
 
 - Ciudadano: Mis incidencias, Nueva, Avisos y Perfil.
-- Operador y técnico: Bandeja, Nueva, Mapa, Avisos y Perfil. Nueva está disponible para todos los roles autorizados, usando el formulario existente de P2.
-- Administrador: Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en `/admin` (spec `frontend/008`): departamentos, categorías, técnicos (spec `frontend/016`) y auditoría.
+- Operador: Bandeja, Nueva, Mapa, Avisos y Perfil. Técnico: lo mismo sin Mapa. Nueva está disponible para todos los roles autorizados, usando el formulario existente de P2.
+- Administrador: Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en `/admin` (spec `frontend/008`): departamentos, categorías, cuentas de personal (spec `frontend/017`), técnicos (spec `frontend/016`) y auditoría.
 - Mapa (`/map`, spec `frontend/018`) es para `OPERATOR` y `ADMIN`. El técnico no lo tiene hasta que `search` lo limite a sus departamentos (deuda D-S2).
 
 La disponibilidad de un enlace es presentación; no sustituye las guardas de sesión y rol ni los permisos del backend. Las pantallas de negocio, la sesión y los contratos de API conservan sus responsables originales.

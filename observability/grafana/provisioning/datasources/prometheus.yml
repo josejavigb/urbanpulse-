@@ -1,0 +1,10 @@
+# Fuente de datos de Grafana (ADR-0027, spec shared/001): el Prometheus del perfil observability, por la red de Docker
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

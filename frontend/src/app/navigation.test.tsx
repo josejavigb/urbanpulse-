@@ -70,8 +70,18 @@ describe('navegación según el rol', () => {
     expect(tabs()).not.toContain('/admin')
   })
 
-  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s vuelve a su inicio desde /admin/technicians (spec frontend/016, criterio 8)', async role => {
-    const router = renderAt('/admin/technicians', role)
+  it.each<[Role, string]>([
+    ['CITIZEN', '/admin/technicians'], ['OPERATOR', '/admin/technicians'], ['TECHNICIAN', '/admin/technicians'],
+    ['CITIZEN', '/admin/staff'], ['OPERATOR', '/admin/staff'], ['TECHNICIAN', '/admin/staff'],
+  ])('%s vuelve a su inicio desde %s (specs frontend/016, criterio 8, y frontend/017, criterio 9)', async (role, path) => {
+    const router = renderAt(path, role)
+
+    expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
+  })
+
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s vuelve a su inicio desde /admin/priority-suggestions (spec lifecycle/012, criterio 28)', async role => {
+    const router = renderAt('/admin/priority-suggestions', role)
 
     expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
