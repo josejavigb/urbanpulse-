@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: shared          # transversal: pruebas de carga (ADR-0027, DD-007)
 rf: []                  # no implementa RF: mide los atributos de calidad (RQ-04 a RQ-06 del DD-007)
 autor: Nacho
