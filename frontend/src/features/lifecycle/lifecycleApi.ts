@@ -5,6 +5,7 @@ import type { IncidentPriority } from '../../lib/labels'
 type Schemas = components['schemas']
 export type IncidentResponse = Schemas['IncidentResponse']
 export type Department = Schemas['DepartmentResponse']
+export type IncidentPrioritySuggestion = Schemas['IncidentPrioritySuggestionResponse']
 
 /**
  * Acciones del ciclo de vida que se hacen con POST /api/v1/incidents/{id}:<acción> (spec frontend/002). Las que llevan
@@ -25,9 +26,18 @@ export function assign(incidentId: number, departmentId: number, reason: string)
   return apiFetch<IncidentResponse>(`/api/v1/incidents/${incidentId}:assign`, { method: 'POST', body })
 }
 
-export function setPriority(incidentId: number, priority: IncidentPriority, reason: string): Promise<IncidentResponse> {
-  const body: Schemas['SetPriorityRequest'] = { priority, reason }
+/**
+ * acceptedSuggestion solo va en el cuerpo si se indica (plan lifecycle/012, decisión 6): sin pulsar "Usar la sugerida",
+ * la petición es la de siempre y el backend la toma como manual.
+ */
+export function setPriority(incidentId: number, priority: IncidentPriority, reason: string, acceptedSuggestion?: boolean): Promise<IncidentResponse> {
+  const body: Schemas['SetPriorityRequest'] = acceptedSuggestion === undefined ? { priority, reason } : { priority, reason, acceptedSuggestion }
   return apiFetch<IncidentResponse>(`/api/v1/incidents/${incidentId}:set-priority`, { method: 'POST', body })
+}
+
+/** La prioridad sugerida para la incidencia por su categoría; suggestedPriority nula si no hay (spec lifecycle/012). */
+export function fetchPrioritySuggestion(incidentId: number, signal?: AbortSignal): Promise<IncidentPrioritySuggestion> {
+  return apiFetch<IncidentPrioritySuggestion>(`/api/v1/incidents/${incidentId}/priority-suggestion`, { signal })
 }
 
 /**
