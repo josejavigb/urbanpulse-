@@ -13,7 +13,8 @@ Cada paso empieza por sus tests (en rojo), después el cambio mínimo y, al fina
 - El build empieza cuando la **#327** (`identity/014` y `frontend/020`) esté en `develop`. Usa de ella:
   - la fachada `UserDirectory.departmentOfTeam(teamId)` y `UserDirectory.memberIdsOf(teamId)`;
   - `GET /api/v1/departments/{id}/technicians` (`TechnicianSummary`) y `GET /api/v1/departments/{id}/teams` (`TeamResponse`);
-  - su migración `V202612081600__identity_create_teams.sql`, para fijar el instante de la nuestra.
+  - su migración `V202612081600__identity_create_teams.sql`, para fijar el instante de la nuestra;
+  - el campo `teamIds` de `GET /api/v1/users/me` (decisión 11 de `identity/014`), para el botón "Empezar" con equipo (paso 12, Q-5).
 - **Lo que no depende de la #327** (pasos 1, 2, 4 y la parte de técnico de los pasos 6, 7 y 8): solo usa `UserDirectory.departmentIdsOf` y `technicianIdsIn`, que ya están en `develop`. Se podría adelantar si el equipo lo pide, pero por defecto no: el contrato y la instantánea OpenAPI se regenerarían dos veces y el frontend de la parte A necesita igualmente el listado de técnicos de la #327.
 - **Lo que sí depende** (pasos 3, 5, la parte de equipo de 6, 7, 8 y 9, y 10 a 12).
 - **Fuera de este plan:** la regla de aportar (Q-4). La implementa `lifecycle` en `TechnicianIncidentAccess.canContribute` cuando esa interfaz exista (paso 2 del plan de `incidents/011`, #192). Hoy no está en `develop`: queda como dependencia de la #192.
@@ -160,12 +161,13 @@ Cada paso empieza por sus tests (en rojo), después el cambio mínimo y, al fina
 
 ### 12. Frontend: "Empezar" en `StaffActionPanel` (criterio 28 y parte B)
 
-- Depende de la #327: sí, para el equipo (ver el primer riesgo).
-- Ficheros: `frontend/src/features/lifecycle/StaffActionPanel.tsx` (`useCanStart` usa también `designatedTechnicianId` y `designatedTeamId` de la asignación activa) y `StaffActionPanel.test.tsx`.
-- Tests primero:
+- Depende de la #327: sí, para el equipo (`teamIds` de `GET /api/v1/users/me`, decisión Q-5).
+- Ficheros: `frontend/src/features/lifecycle/StaffActionPanel.tsx` (`useCanStart` usa también `designatedTechnicianId` y `designatedTeamId` de la asignación activa, y el `id`, los `departments` y los `teamIds` del usuario de la sesión, que ya trae `/users/me`) y `StaffActionPanel.test.tsx`. La regla: con técnico designado, solo si es él; con equipo designado, solo si `teamIds` incluye ese equipo; sin designación, la de la spec 010; y en todos los casos, con el departamento de la asignación entre sus `departments`. Si `/users/me` llega sin `teamIds`, cuenta como lista vacía (no se muestra con equipo).
+- Tests primero (con MSW, el usuario de la sesión con sus `departments` y `teamIds`):
   - Otro técnico designado: no ve "Empezar" aunque sea del departamento; el designado, sí; sin designación, la regla de la spec 010 (28).
-  - Equipo designado: "Empezar" solo para los miembros, según cómo se resuelva el primer riesgo.
-  - Un 403 de `:start` muestra el error y no rompe la pantalla.
+  - Equipo designado: lo ve un técnico del departamento con ese equipo en `teamIds`; no lo ve un técnico del departamento que no es el designado ni tiene ese equipo en `teamIds` (por ejemplo, con `teamIds` vacío o con otro equipo) (parte B, Q-5).
+  - Falla la carga de `/users/me`: no se muestra "Empezar" y la pantalla no se rompe (spec 010, criterio 22).
+  - Un 403 de `:start` muestra el error y no rompe la pantalla: el servidor sigue decidiendo.
 - Verificar: `cd frontend && npm test -- src/features/lifecycle/StaffActionPanel.test.tsx`
 - [ ] Hecho
 
@@ -225,9 +227,7 @@ Cada paso empieza por sus tests (en rojo), después el cambio mínimo y, al fina
 
 ## Riesgos y notas
 
-- **El técnico no puede saber en el frontend si es miembro del equipo designado.** `GET /api/v1/departments/{id}/teams` es solo para `OPERATOR` y `ADMIN` (`identity/014`, criterio 19), y `GET /users/me` no trae equipos. Sin eso, `StaffActionPanel` no puede cumplir "Empezar solo a los miembros". Opciones, a decidir antes del paso 12:
-  1. Que `identity` añada los equipos activos del técnico a `GET /users/me` (cambio de contrato de otro bloque: lo decide Ignacio, en la #327 o aparte).
-  2. Mostrar "Empezar" a los técnicos del departamento cuando hay equipo designado y dejar que el servidor responda 403 con un mensaje claro. Contradice la parte B de la spec ("solo a los miembros"), así que exigiría cambiarla.
+- **Decidido (Q-5): el frontend sabe si el técnico es miembro del equipo designado por los `teamIds` de `GET /api/v1/users/me`.** Los añade `identity/014` (decisión 11, PR #327), porque `GET /api/v1/departments/{id}/teams` es solo para `OPERATOR` y `ADMIN`. `StaffActionPanel` muestra "Empezar" al designado o a los miembros del equipo designado; el servidor sigue siendo quien decide (403). Si Ignacio no acepta el campo en la #327, se vuelve a esta decisión antes del paso 12. Como los `teamIds` se leen al cargar la sesión, un cambio de equipo no se ve en el botón hasta recargar; el servidor decide con los miembros actuales.
 - La regla de aportar (Q-4) la aplica `incidents` con `TechnicianIncidentAccess.canContribute`, que aún no existe. Hasta entonces, el detalle del técnico (`useTechnicianAssignment`, de `incidents`) solo considera "suya" la incidencia que empezó: es de la #192, no de este plan.
 - Dos llamadas más a `identity` por `:start` con equipo (`memberIdsOf`) y una por aviso: en el mismo proceso, sin red. No se añaden índices; si la carga por SQL mostrara lo contrario, se mide con `EXPLAIN ANALYZE` antes de proponer uno.
 - `IncidentAssigned` cambia de forma: las publicaciones antiguas sin completar en el registro JDBC se deserializan con los campos nuevos a nulo (asignación a todo el departamento), que es el comportamiento anterior.

@@ -206,14 +206,14 @@ Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propi
 - Equipo de baja o sin miembros con asignación abierta: `:start` da 403 a todos y la reasignación funciona.
 - Miembros actuales (Q-4): un técnico que sale del equipo designado después de asignar recibe 403 en `:start`; uno que entra en el equipo (y es del departamento) puede empezarla.
 - Reasignación con la sesión abierta (Q-4): si se reasigna de T1 (o de un equipo) a T2, una petición `:start` posterior de T1 con el mismo token responde 403, y la de T2, 200.
-- Frontend: `AssignForm` ofrece los equipos de `GET /api/v1/departments/{id}/teams` (técnico o equipo, no los dos) y "Empezar" solo a los miembros.
+- Frontend: `AssignForm` ofrece los equipos de `GET /api/v1/departments/{id}/teams` (técnico o equipo, no los dos) y "Empezar" solo a los miembros, según los `teamIds` de `GET /api/v1/users/me` (decisión Q-5): con un equipo designado, lo ve el técnico del departamento cuyo `teamIds` incluye ese equipo, y no lo ve un técnico del departamento que no está en él. El servidor sigue decidiendo (403).
 - Unitarios, web e integración con Testcontainers en `lifecycle`, y Vitest con MSW en `AssignForm` y `StaffActionPanel`.
 
 ## Impacto en otros módulos
 
 - **identity (Ignacio):**
   - Parte A: `UserDirectory.departmentIdsOf`, ya pública, y `GET /api/v1/departments/{id}/technicians` (Q-1), que crea la spec `identity/014` (PR #327). Esta PR solo lo consume y **depende de la #327**: el formulario de asignar (criterio 24) necesita que esté en `develop` antes de su build.
-  - Parte B: spec `identity/014` y pantalla `frontend/020` (PR #327). Esta PR solo usa su fachada y su listado.
+  - Parte B: spec `identity/014` y pantalla `frontend/020` (PR #327). Esta PR solo usa su fachada, su listado y el campo `teamIds` de `GET /api/v1/users/me` (decisión 11 de `identity/014`, Q-5).
 - **search (Javi y Juanjo):** `IncidentAssigned` gana dos campos nullables que `search` ignora (Q-3).
 - **incidents (Fernando, `incidents/011`):** la regla de aportar (Q-4, decidida). Fernando la incorpora al criterio 6 de `incidents/011` en la #192. `lifecycle` la implementará en `TechnicianIncidentAccess.canContribute`, que todavía no está en `develop` (la define el paso 2 del plan de `incidents/011`): es una dependencia de la #192, no de esta PR.
 - **frontend (`AssignForm` y `StaffActionPanel`, de `lifecycle`):** criterios 24 a 28 y los de la parte B.
@@ -245,6 +245,7 @@ Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propi
   - La lectura sigue siendo por departamento; quien ve la incidencia pero no puede aportar recibe 403.
   - Una reasignación se aplica en la siguiente petición, aunque la sesión siga abierta.
   - Fernando la incorpora al criterio 6 de `incidents/011` en la #192. `lifecycle` la implementa en `TechnicianIncidentAccess.canContribute` cuando exista esa interfaz: hoy no está en `develop` (la define el paso 2 del plan de `incidents/011`), así que queda como dependencia. Esta spec cubre solo lo suyo: quién puede hacer `:start` y a quién se avisa.
+- **Q-5. "Empezar" con un equipo designado (José, al planificar la #317, 2026-12-08; pendiente de que Ignacio acepte el campo en la #327).** El técnico no podía saber si es miembro del equipo designado: `GET /api/v1/departments/{id}/teams` es solo para `OPERATOR` y `ADMIN` (`identity/014`, criterio 19) y `/users/me` no traía equipos. Se decide que `identity` añada a `GET /api/v1/users/me` los `teamIds` del técnico (sus equipos activos, decisión 11 y criterios 39 a 43 de `identity/014`, PR #327). `StaffActionPanel` muestra "Empezar" al técnico designado (`designatedTechnicianId` = su `id`) o, con un equipo designado, al técnico cuyo `teamIds` incluye `designatedTeamId`; en los dos casos, además, con el departamento de la asignación entre sus `departments` (spec 010, P-2). No lo muestra a un técnico del departamento que no es ni lo uno ni lo otro. Es solo para no ofrecer un botón que va a fallar: el servidor sigue siendo quien decide (403 en `:start`, con los miembros actuales). Se descarta mostrarlo a todo el departamento y dejar que responda 403, porque contradice "solo a los miembros".
 
 ## Preguntas abiertas
 
