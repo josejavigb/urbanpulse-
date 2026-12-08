@@ -35,6 +35,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0025](0025-resiliencia-comun-con-resilience4j.md) | Resilience4j en el monolito y en datos externos: tiempos de espera, *Retry* y *Circuit Breaker*; *Rate Limiter* y *Bulkhead* solo si los piden el DD-002 o el DD-005. Deriva del DD-001 | proposed | Monolito y datos externos |
 | [0026](0026-repetir-operaciones-con-idempotency-key.md) | Cabecera `Idempotency-Key` para repetir sin duplicar las operaciones del usuario que la declaren. Deriva del DD-001; **complementa 0008** | proposed | Todos |
 | [0027](0027-observabilidad-y-pruebas-de-carga.md) | Actuator, Micrometer y Prometheus en cada servicio con puerto de gestión interno, logs JSON con el formato de Spring Boot, Prometheus, Grafana y `postgres_exporter` en el perfil `observability`, y k6 en contenedor con *remote write*. Deriva del DD-007 | proposed | Todos |
+| [0028](0028-subir-adjuntos-con-reserva-idempotencia-y-conciliacion.md) | Subida de adjuntos con reserva `PENDING`, `Idempotency-Key` por fichero (opcional), 202 y conciliación, cuotas y saneado de EXIF. Deriva del DD-005; **complementa 0010** (añade MOV a sus formatos) y aplica por primera vez 0026 con desviaciones declaradas | proposed | P2 (incidents) |
 
 0016 está aceptado e integrado. 0017 sigue como propuesta independiente.
 

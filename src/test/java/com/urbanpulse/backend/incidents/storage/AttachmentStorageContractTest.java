@@ -10,7 +10,10 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HexFormat;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.springframework.core.io.Resource;
 
@@ -26,8 +29,8 @@ abstract class AttachmentStorageContractTest {
     protected abstract AttachmentStorage storage();
 
     /**
-     * Hace que el almacen falle al escribir y al leer. El fallo al borrar no es portable en disco y lo prueba cada
-     * subclase (ver D-24).
+     * Hace que el almacen falle al escribir, al leer y al comprobar un objeto. El fallo al borrar no es portable en
+     * disco y lo prueba cada subclase (ver D-24).
      */
     protected abstract void makeStorageUnavailable() throws IOException;
 
@@ -94,5 +97,64 @@ abstract class AttachmentStorageContractTest {
         // El fallo salta en la propia llamada a load, antes de tocar el Resource: asi el controlador responde 503
         // y no un 200 con la cabecera ya enviada.
         assertThatThrownBy(() -> storage().load(KEY)).isInstanceOf(AttachmentStorageUnavailableException.class);
+    }
+
+    // --- Creacion condicional, comprobacion y listado (spec incidents/016, paso 3) ---
+
+    @Test
+    void store_existingKey_keepsObjectAndThrowsAlreadyExists() throws IOException {
+        StoredContent first = storage().store(KEY, streamOf(new byte[] {1, 2, 3}));
+
+        assertThatThrownBy(() -> storage().store(KEY, streamOf(new byte[] {9, 9})))
+                .isInstanceOf(AttachmentObjectAlreadyExistsException.class);
+
+        try (InputStream in = storage().load(KEY).getInputStream()) {
+            assertThat(in.readAllBytes()).containsExactly(1, 2, 3);
+        }
+        assertThat(storage().inspect(KEY)).contains(first);
+    }
+
+    @Test
+    void inspect_storedObject_returnsSizeAndSha256() throws NoSuchAlgorithmException {
+        byte[] bytes = "hola adjunto".getBytes(StandardCharsets.UTF_8);
+        String expectedHash = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
+        storage().store(KEY, streamOf(bytes));
+
+        assertThat(storage().inspect(KEY)).contains(new StoredContent(bytes.length, expectedHash));
+    }
+
+    @Test
+    void inspect_unknownKey_returnsEmpty() {
+        assertThat(storage().inspect(KEY)).isEmpty();
+    }
+
+    @Test
+    void inspect_whenStorageFails_throwsAttachmentStorageUnavailable() throws IOException {
+        storage().store(KEY, streamOf(new byte[] {1, 2, 3}));
+        makeStorageUnavailable();
+
+        assertThatThrownBy(() -> storage().inspect(KEY)).isInstanceOf(AttachmentStorageUnavailableException.class);
+    }
+
+    @Test
+    void inspect_keyOutsideKeySpace_isRejected() {
+        assertThatThrownBy(() -> storage().inspect("../escape")).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    /** Sin reloj propio: el corte se fija con un margen amplio respecto al momento de guardar. */
+    @Test
+    void keysOlderThan_returnsOnlyObjectsStoredBeforeCutoff() {
+        String otherKey = "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d";
+        Instant beforeStoring = Instant.now().minus(Duration.ofHours(1));
+        storage().store(KEY, streamOf(new byte[] {1}));
+        storage().store(otherKey, streamOf(new byte[] {2}));
+        Instant afterStoring = Instant.now().plus(Duration.ofHours(1));
+
+        try (Stream<String> keys = storage().keysOlderThan(afterStoring)) {
+            assertThat(keys).containsExactlyInAnyOrder(KEY, otherKey);
+        }
+        try (Stream<String> keys = storage().keysOlderThan(beforeStoring)) {
+            assertThat(keys).isEmpty();
+        }
     }
 }
