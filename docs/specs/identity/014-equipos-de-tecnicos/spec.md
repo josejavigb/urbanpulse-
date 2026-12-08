@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF11, RF18]        # la parte de identity de la deuda D-L4 de lifecycle (#301)
 autor: Jose Javier
@@ -18,7 +18,8 @@ Esta spec añade los equipos a `identity`:
 
 - el `ADMIN` crea los equipos de cada departamento y elige sus miembros entre los técnicos de ese departamento;
 - `lifecycle` pregunta a la fachada `UserDirectory` a qué departamento pertenece un equipo y quiénes son sus miembros, sin guardar copia (spec `lifecycle/015`, parte B);
-- el operador ve los equipos de un departamento al asignar.
+- el operador ve los equipos de un departamento al asignar;
+- el operador y el `ADMIN` ven los técnicos de un departamento (`GET /api/v1/departments/{id}/technicians`), que usan la pantalla de equipos y el formulario de asignar de la spec `lifecycle/015`.
 
 La pantalla del `ADMIN` va en la spec `frontend/020`, en la misma PR.
 
@@ -28,7 +29,7 @@ Cada decisión lleva su origen entre corchetes:
 
 - **[Reglas del proyecto]:** `AGENTS.md` ("Bloques y propiedad" y "Convenciones"), ADR-0003 (módulos por dominio, API pública en el paquete raíz, referencias por id), ADR-0005 (Flyway, `ddl-auto: validate`), ADR-0008 (API) y las specs `identity/005`, `identity/006`, `identity/008`, `identity/009`, `identity/011` y `identity/012`.
 - **[Apuntes]:** lo que ya citan los ADR y la spec `lifecycle/015` de los apuntes de la asignatura: la API modular con componentes por dominio (nivel 3 del C4, ADR-0003), y una sola fuente de verdad sin escritura doble ni consistencia eventual entre módulos de un mismo proceso.
-- **[Revisión de Ignacio]:** su comentario en la #317 del 2026-12-08.
+- **[Revisión de Ignacio]:** su comentario en la #317 del 2026-12-08 y su revisión de esta spec en la #327 (2026-12-08 15:36): la deuda pasa a D-I7, el listado de técnicos de un departamento entra aquí y los miembros de todos los equipos se leen en una sola consulta.
 
 ## Alcance
 
@@ -36,6 +37,7 @@ Cada decisión lleva su origen entre corchetes:
   - Migración de `identity` con las tablas `teams` y `team_members`.
   - Gestión de equipos por el `ADMIN`: crear, renombrar, dar de baja, reactivar y fijar los miembros, con su auditoría (RF18).
   - `GET /api/v1/departments/{id}/teams` para `OPERATOR` y `ADMIN`, y `GET /api/v1/teams/{id}` para el `ADMIN`.
+  - `GET /api/v1/departments/{id}/technicians` para `OPERATOR` y `ADMIN`: solo `id` y nombre de los técnicos activos del departamento (decisión 9). Lo consumen la pantalla de la spec `frontend/020` y la parte A de la spec `lifecycle/015` (#317).
   - Dos métodos nuevos en la fachada `identity.UserDirectory`: `departmentOfTeam(teamId)` y `memberIdsOf(teamId)`.
   - Sacar a un técnico de los equipos de un departamento cuando el `ADMIN` le quita ese departamento, dentro de `TechnicianDepartmentService.setDepartments`, en la misma transacción y con su auditoría.
   - Dos equipos de ejemplo en el perfil `dev`.
@@ -44,7 +46,6 @@ Cada decisión lleva su origen entre corchetes:
   - Usar los equipos al asignar, avisar, empezar y aportar: es la parte B de la spec `lifecycle/015` (#317), y la regla de aportar, de la spec `incidents/011`.
   - Mover un equipo a otro departamento: se da de baja y se crea otro (ver Supuestos).
   - Borrar equipos de verdad, jefes de equipo, horarios o turnos.
-  - El listado de técnicos de un departamento (`GET /api/v1/departments/{id}/technicians`): lo añade la parte A de la spec `lifecycle/015`, con permiso de Ignacio. La pantalla de esta spec lo usa.
   - Índices nuevos, salvo que una medición con la carga por SQL (`EXPLAIN ANALYZE`) los justifique (#301).
   - La pantalla: spec `frontend/020`.
 
@@ -58,6 +59,8 @@ Cada decisión lleva su origen entre corchetes:
 6. **La fachada pregunta, no copia.** [Apuntes] Una sola fuente de verdad: `lifecycle` guarda solo el id del equipo y pregunta los miembros cuando los necesita, sin escritura doble ni consistencia eventual. [Reglas del proyecto] Mismo estilo que `technicianIdsIn` (spec `identity/011`): no lee el usuario actual ni exige rol, y lanza si la consulta falla.
 7. **Un departamento de baja apaga sus equipos sin tocarlos.** [Reglas del proyecto] Como la pertenencia de los técnicos a un departamento de baja (Q-3 de `identity/011`): la fachada y el listado del operador no los cuentan, y si el departamento se reactiva, vuelven. Dar de baja un departamento con equipos activos no se impide: a diferencia de las categorías (spec `identity/006`, criterio 12), un equipo no es el destino obligatorio de nada, y `lifecycle` ya trata un equipo de baja como un departamento de baja (spec `lifecycle/015`).
 8. **Rutas.** [Revisión de Ignacio] El listado va bajo el departamento: `GET /api/v1/departments/{id}/teams`. [Reglas del proyecto] El alta también (`POST`), porque el equipo nace dentro de un departamento. El resto va sobre el equipo, `/api/v1/teams/{id}`, porque su id es único en toda la aplicación y el departamento no cambia (ADR-0008: recursos en plural, acciones con `:deactivate` y `:activate`, `201` con `Location`).
+9. **El listado de técnicos de un departamento es de esta spec.** [Revisión de Ignacio] `GET /api/v1/departments/{id}/technicians` es código de `identity` y lo necesitan la pantalla de `frontend/020` y la parte A de `lifecycle/015` (#317): entra aquí para que esta PR no dependa del orden de la #317, que solo lo consume. Para `OPERATOR` y `ADMIN`, con solo `id` y nombre de los técnicos del departamento, si está activo, sin correos ni roles (mismo contenido que la decisión Q-1 de `lifecycle/015`). [Reglas del proyecto] Lee las tablas de `identity/011` sin migración, como `technicianIdsIn`. Usa el mismo DTO que los miembros de un equipo (`TechnicianSummary`): las dos listas tienen la misma forma.
+10. **Los miembros de todos los equipos, en una sola consulta.** [Revisión de Ignacio] El listado de equipos de un departamento (criterio 13) hace un número fijo de consultas, sea cual sea el número de equipos: una para los equipos del departamento y otra para los miembros de todos ellos (`team_id in (...)`, con el nombre de cada técnico), que se reparten en memoria por equipo. Nunca una consulta por equipo (N+1). Sin índices nuevos: la consulta de miembros usa la clave de `team_members`, que empieza por `team_id`; solo si una medición con la carga por SQL (`EXPLAIN ANALYZE`) lo justifica.
 
 ## Criterios de aceptación
 
@@ -86,8 +89,8 @@ Cada criterio se convertirá en al menos un test: unitarios de los servicios y d
 
 ### Consulta
 
-13. Dado un `OPERATOR` o un `ADMIN` y un departamento activo, cuando hace `GET /api/v1/departments/{id}/teams`, entonces responde 200 con los equipos activos del departamento, ordenados por nombre, cada uno con `id`, `departmentId`, `name`, `active` y sus miembros (`id` y `fullName`, ordenados por nombre). La respuesta no lleva correos ni roles.
-14. Dado un departamento de baja, cuando el operador pide sus equipos, entonces responde 200 con la lista vacía, como el listado de técnicos de la spec `lifecycle/015` (criterio 2). Con un departamento que no existe, 404 `DEPARTMENT_NOT_FOUND`.
+13. Dado un `OPERATOR` o un `ADMIN` y un departamento activo, cuando hace `GET /api/v1/departments/{id}/teams`, entonces responde 200 con los equipos activos del departamento, ordenados por nombre, cada uno con `id`, `departmentId`, `name`, `active` y sus miembros (`id` y `fullName`, ordenados por nombre). La respuesta no lleva correos ni roles. Los miembros de todos los equipos se leen en una sola consulta (decisión 10): con un departamento de tres equipos con miembros, el listado hace las mismas consultas SQL que con uno solo, y cada equipo recibe solo sus miembros.
+14. Dado un departamento de baja, cuando el operador pide sus equipos, entonces responde 200 con la lista vacía, como el listado de técnicos (criterio 32). Con un departamento que no existe, 404 `DEPARTMENT_NOT_FOUND`.
 15. Dado un `ADMIN`, cuando añade `includeInactive=true`, entonces recibe también los equipos de baja, con `active = false`, y los equipos del departamento aunque este esté de baja. Con ese parámetro y un rol que no es `ADMIN`, responde 403 `FORBIDDEN`, como en la spec `identity/006` (criterio 13).
 16. Dado un `ADMIN`, cuando pide `GET /api/v1/teams/{id}`, entonces recibe el equipo, activo o de baja, con la misma forma. Con un id que no existe, 404 `TEAM_NOT_FOUND`. La pantalla lo pide al abrir el formulario de miembros, para no partir de una fila antigua (como `identity/011`, criterio 17).
 17. Dado un id de equipo que no existe en `PATCH`, `PUT .../members`, `:deactivate` o `:activate`, entonces responde 404 `TEAM_NOT_FOUND`.
@@ -121,11 +124,19 @@ Cada criterio se convertirá en al menos un test: unitarios de los servicios y d
 29. Dado que se llama fuera de una petición HTTP (desde un listener asíncrono), entonces funciona igual: no lee el usuario actual ni exige rol.
 30. Dado que la base de datos falla, cuando se llama a cualquiera de los dos, entonces la excepción se propaga: nunca devuelve vacío por un error, para que `lifecycle` no confunda un fallo con "equipo sin miembros".
 
+### Técnicos de un departamento (decisión 9)
+
+31. Dado un `OPERATOR` o un `ADMIN` y un departamento activo A con técnicos, cuando llama a `GET /api/v1/departments/{A}/technicians`, entonces responde 200 con los técnicos de A, cada uno con solo `id` y `fullName`, ordenados por nombre. La respuesta no lleva correos, roles, fechas ni los demás departamentos del técnico. Un usuario de A que ya no es `TECHNICIAN` no sale.
+32. Dado un departamento sin técnicos, entonces responde 200 con la lista vacía. Dado un departamento de baja, también 200 con la lista vacía: `identity` solo cuenta los departamentos activos (spec `identity/011`, Q-3), y a un departamento de baja no se puede asignar.
+33. Dado un id de departamento que no existe, entonces responde 404 `DEPARTMENT_NOT_FOUND` con ProblemDetail.
+34. Sin token, responde 401. Con `CITIZEN` o `TECHNICIAN` (y `AUDITOR`, si la #320 ya está en `develop`), 403 `FORBIDDEN`. El rol se comprueba antes que el departamento: un 403 nunca revela si existe. Leer la lista no deja auditoría.
+35. Tests: unitario del servicio (rol antes que el departamento, 404, lista vacía de un departamento de baja); web (200 sin `email` ni `role` en el JSON, 401, 403 y 404 con ProblemDetail); e integración con Testcontainers con datos reales: técnicos de dos departamentos, uno de baja, y un técnico de los dos, que sale en la lista del activo.
+
 ### Datos de ejemplo y general
 
-31. Dado el perfil `dev`, cuando arranca, entonces existen dos equipos de ejemplo: "Brigada de alumbrado" (Alumbrado público: `tecnico@` y `tecnico3@`) y "Brigada de vía pública" (Vía pública: `tecnico@` y `tecnico7@`). Volver a arrancar no duplica nada.
-32. Integración con Testcontainers: la migración pasa con `ddl-auto: validate`; la unicidad del nombre por departamento y sin mayúsculas la impone la base de datos; la fachada con datos reales (equipo activo, de baja, de un departamento de baja); el criterio 22 y el 24 con la transacción real; y el criterio 12 con dos hilos.
-33. Después del cambio, `ModularityTests`, `OpenApiContractTest` (con la instantánea regenerada) y `./mvnw -B verify` pasan enteros.
+36. Dado el perfil `dev`, cuando arranca, entonces existen dos equipos de ejemplo: "Brigada de alumbrado" (Alumbrado público: `tecnico@` y `tecnico3@`) y "Brigada de vía pública" (Vía pública: `tecnico@` y `tecnico7@`). Volver a arrancar no duplica nada.
+37. Integración con Testcontainers: la migración pasa con `ddl-auto: validate`; la unicidad del nombre por departamento y sin mayúsculas la impone la base de datos; la fachada con datos reales (equipo activo, de baja, de un departamento de baja); el criterio 22 y el 24 con la transacción real; el criterio 12 con dos hilos; y el criterio 13 con varios equipos, contando las sentencias SQL con las estadísticas de Hibernate, activadas solo en ese test.
+38. Después del cambio, `ModularityTests`, `OpenApiContractTest` (con la instantánea regenerada) y `./mvnw -B verify` pasan enteros.
 
 ## Contrato (ADR-0008)
 
@@ -138,21 +149,22 @@ Cada criterio se convertirá en al menos un test: unitarios de los servicios y d
 | POST | `/api/v1/teams/{id}:deactivate` | ADMIN | — | 200 `TeamResponse` | 401, 403, 404 `TEAM_NOT_FOUND` |
 | POST | `/api/v1/teams/{id}:activate` | ADMIN | — | 200 `TeamResponse` | 401, 403, 404 `TEAM_NOT_FOUND`, 422 `INVALID_DEPARTMENT` |
 | PUT | `/api/v1/teams/{id}/members` | ADMIN | `TeamMembersRequest` | 200 `TeamResponse` | 401, 403, 404 `TEAM_NOT_FOUND`, 422 `INVALID_TEAM_MEMBER`, `INVALID_DEPARTMENT` o `VALIDATION_ERROR` |
+| GET | `/api/v1/departments/{id}/technicians` | OPERATOR, ADMIN | — | 200 `List<TechnicianSummary>`, por nombre | 401, 403 `FORBIDDEN`, 404 `DEPARTMENT_NOT_FOUND` |
 | PUT | `/api/v1/users/{id}/departments` | ADMIN | sin cambios | sin cambios | sin cambios: además saca al técnico de los equipos de los departamentos que pierde |
 
 ```java
 // identity/web
-record TeamResponse(Long id, Long departmentId, String name, boolean active, List<TeamMemberSummary> members) {}
-record TeamMemberSummary(Long id, String fullName) {}                        // sin correo ni rol
+record TeamResponse(Long id, Long departmentId, String name, boolean active, List<TechnicianSummary> members) {}
+record TechnicianSummary(Long id, String fullName) {}                        // miembros y técnicos del departamento, sin correo ni rol
 record CreateTeamRequest(@NotBlank @Size(max = 100) String name) {}
 record UpdateTeamRequest(@Size(min = 1, max = 100) String name) {}          // null: no cambia
 record TeamMembersRequest(@NotNull @Size(max = 50) List<@NotNull @Positive Long> memberIds) {}
 ```
 
 - Errores nuevos, que extienden `shared.DomainException`: `TeamNotFoundException` (404 `TEAM_NOT_FOUND`), `TeamNameTakenException` (409 `TEAM_NAME_TAKEN`) e `InvalidTeamMemberException` (422 `INVALID_TEAM_MEMBER`). Reutiliza `DepartmentNotFoundException` e `InvalidDepartmentException`.
-- `TeamMemberSummary` tiene la misma forma que `DepartmentTechnicianResponse` de la spec `lifecycle/015`. Si esa PR llega antes a `develop`, en el plan se decide si se reutiliza.
+- `TechnicianSummary` es el único DTO de técnico de esta spec: lo usan los miembros de `TeamResponse` y el listado de técnicos de un departamento (decisión 9). La spec `lifecycle/015` deja de definir `DepartmentTechnicianResponse` y consume este.
 - `PUT` en los miembros porque la lista sustituye a la anterior y repetirla da el mismo resultado, como `/users/{id}/departments`.
-- Los listados no se paginan, como `GET /api/v1/departments`: un departamento tiene pocos equipos.
+- Los listados no se paginan, como `GET /api/v1/departments`: un departamento tiene pocos equipos y pocos técnicos, y los formularios los necesitan todos.
 - El nombre se guarda sin espacios alrededor y se valida ya sin ellos.
 
 Fachada pública, en el paquete raíz (amplía la de `identity/011`):
@@ -204,16 +216,17 @@ create table team_members (
 ```
 
 - [Reglas del proyecto] Las cuatro tablas son de `identity`, así que las claves ajenas están permitidas (ADR-0003). Sin `on delete`: equipos y departamentos no se borran (baja lógica).
-- Sin índices aparte de las claves y la unicidad del nombre: el índice único empieza por `department_id` y sirve al listado por departamento, y la clave de `team_members` empieza por `team_id` y sirve a `memberIdsOf`. Sacar a un técnico de sus equipos (criterio 22) filtra por `user_id` sobre una tabla de pocas filas; si una medición con la carga por SQL lo justifica, el índice llegará con ella (como en `identity/011`).
+- Sin índices aparte de las claves y la unicidad del nombre: el índice único empieza por `department_id` y sirve al listado por departamento, y la clave de `team_members` empieza por `team_id` y sirve a `memberIdsOf` y a la consulta única de los miembros de todos los equipos del listado (decisión 10).
+- El listado de técnicos de un departamento no necesita migración: lee `users`, `departments` y `user_departments` (spec `identity/011`). Sacar a un técnico de sus equipos (criterio 22) filtra por `user_id` sobre una tabla de pocas filas; si una medición con la carga por SQL lo justifica, el índice llegará con ella (como en `identity/011`).
 - Que cada miembro sea técnico del departamento no se puede expresar con una clave ajena: lo garantizan el servicio y `setDepartments` en la misma transacción (decisión 5) y el bloqueo del criterio 12.
 - Datos de ejemplo del perfil `dev`: en `db/seed/afterMigrate.sql` (spec `identity/010`), con `on conflict do nothing`.
 
 ## Impacto en otros módulos
 
-- **lifecycle (José, spec `lifecycle/015`, parte B, PR #317):** usa `departmentOfTeam` y `memberIdsOf` para validar el equipo al asignar, avisar a cada miembro, `:start` y la regla de aportar. Guarda solo `designated_team_id`. En sus tests, simula `UserDirectory` con `@MockitoBean`. El operador elige el equipo con `GET /api/v1/departments/{id}/teams`.
+- **lifecycle (José, spec `lifecycle/015`, parte B, PR #317):** usa `departmentOfTeam` y `memberIdsOf` para validar el equipo al asignar, avisar a cada miembro, `:start` y la regla de aportar. Guarda solo `designated_team_id`. En sus tests, simula `UserDirectory` con `@MockitoBean`. El operador elige el equipo con `GET /api/v1/departments/{id}/teams`. La parte A ya no crea `GET /api/v1/departments/{id}/technicians`: lo consume de esta spec (decisión 9), así que la #317 depende de esta PR y no al revés.
 - **incidents (Fernando, spec `incidents/011`):** ninguno en esta spec. La regla de aportar con equipo se resuelve en `lifecycle/015`, pendiente de su respuesta.
 - **search:** ninguno. Los equipos no cambian quién ve una incidencia (decisión Q-3 de `lifecycle/015`).
-- **frontend (spec `frontend/020`, misma PR):** pantalla `/admin/teams`, tipos regenerados y los textos de las acciones de auditoría nuevas.
+- **frontend (spec `frontend/020`, misma PR):** pantalla `/admin/teams`, tipos regenerados y los textos de las acciones de auditoría nuevas. Usa el listado de técnicos de esta spec, sin depender de la #317.
 - **`scripts/demo-data` y `scripts/volume-data`:** no cambian.
 - **Nadie más:** `ModularityTests` no cambia de reglas.
 
@@ -223,13 +236,14 @@ create table team_members (
 - `[CONFIRMADO]` La parte de `identity` va en esta spec, con la pantalla en una spec de `frontend` que sigue `admin.css` y `LoadState` (Ignacio, #317, 2026-12-08).
 - `[CONFIRMADO]` Sacar al técnico de sus equipos va dentro de `setDepartments`, en la misma transacción y con el cambio en la auditoría (Ignacio, #317, 2026-12-08).
 - `[CONFIRMADO]` La fachada es `departmentOfTeam` y `memberIdsOf`, y el listado, `GET /api/v1/departments/{id}/teams` para `OPERATOR` y `ADMIN` (Ignacio, #317, 2026-12-08).
+- `[CONFIRMADO]` La deuda de esta spec es la D-I7 (la D-I6 la usa la #320); `GET /api/v1/departments/{id}/technicians` entra en esta spec y la parte A de `lifecycle/015` solo lo consume; el listado lee los miembros de todos los equipos en una sola consulta (Ignacio, revisión de la #327, 2026-12-08).
 - `[INFERIDO]` El departamento de un equipo no cambia: moverlo dejaría miembros que no son del departamento nuevo y asignaciones abiertas con otro departamento en `lifecycle`.
 - `[INFERIDO]` Las rutas de la decisión 8 (alta y listado bajo el departamento; el resto, bajo `/teams/{id}`).
 - `[INFERIDO]` La salida de los equipos va en el detalle de la misma entrada `USER_DEPARTMENTS_CHANGED`, sin una entrada `TEAM_MEMBERS_CHANGED` por cada equipo: es un único cambio del `ADMIN`. Para ver el historial completo de un equipo hay que mirar también las entradas del recurso `USER`.
 - `[INFERIDO]` Un equipo de baja admite cambios de nombre y de miembros, para prepararlo antes de reactivarlo; el de un departamento de baja, solo el nombre y la baja.
 - `[INFERIDO]` Dar de baja un departamento con equipos activos no se impide (decisión 7).
 - `[INFERIDO]` El límite de 50 miembros por petición es holgado y evita peticiones sin límite.
-- `[INFERIDO]` El listado para el operador incluye los nombres de los miembros: ya los ve en el listado de técnicos de `lifecycle/015`, y el formulario de asignar puede mostrar quién va en cada equipo.
+- `[INFERIDO]` El listado para el operador incluye los nombres de los miembros: ya los ve en el listado de técnicos de un departamento (decisión 9), y el formulario de asignar puede mostrar quién va en cada equipo.
 
 ## Deuda técnica
 
@@ -237,7 +251,7 @@ Se añade a `docs/specs/identity/deuda-tecnica.md` en la fase de build:
 
 | ID | Decisión | Por qué | Riesgo si no se revisa | Revisar cuando | Se resuelve con |
 |---|---|---|---|---|---|
-| D-I6 | Los miembros de un equipo se guardan sin control de versión: si dos `ADMIN` guardan a la vez los del mismo equipo, gana el último | Como D-I4: el bloqueo del equipo evita que se mezclen las dos listas, y el formulario parte de los miembros actuales al abrirse (criterio 16) | Uno de los dos cambios se pierde sin aviso | Haya más administradores o se despliegue en AWS | `ETag` o versión en `GET /teams/{id}` y `PUT /teams/{id}/members` con `If-Match`, y 412 si ha cambiado, junto con D-I4 |
+| D-I7 | Los miembros de un equipo se guardan sin control de versión: si dos `ADMIN` guardan a la vez los del mismo equipo, gana el último | Como D-I4: el bloqueo del equipo evita que se mezclen las dos listas, y el formulario parte de los miembros actuales al abrirse (criterio 16) | Uno de los dos cambios se pierde sin aviso | Haya más administradores o se despliegue en AWS | `ETag` o versión en `GET /teams/{id}` y `PUT /teams/{id}/members` con `If-Match`, y 412 si ha cambiado, junto con D-I4 |
 
 ## Preguntas abiertas
 

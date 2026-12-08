@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: frontend
 rf: [RF11, RF18]        # la pantalla de la spec identity/014 (deuda D-L4 de lifecycle, #301)
 autor: Jose Javier
@@ -54,7 +54,7 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 
 ### Miembros
 
-9. Dado un equipo, cuando pulsa "Cambiar miembros", entonces se piden en ese momento el equipo (`GET /api/v1/teams/{id}`) y los técnicos del departamento (`GET /api/v1/departments/{id}/technicians`, spec `lifecycle/015`). Ve una casilla por técnico (`up-admin__checks`, como en `frontend/016`), marcadas según el equipo recibido y no según la fila. Mientras cargan no se puede guardar.
+9. Dado un equipo, cuando pulsa "Cambiar miembros", entonces se piden en ese momento el equipo (`GET /api/v1/teams/{id}`) y los técnicos del departamento (`GET /api/v1/departments/{id}/technicians`, spec `identity/014`, decisión 9). Ve una casilla por técnico (`up-admin__checks`, como en `frontend/016`), marcadas según el equipo recibido y no según la fila. Mientras cargan no se puede guardar.
 10. Dado ese formulario, cuando cambia las casillas y guarda, entonces se envía `PUT /api/v1/teams/{id}/members` con los ids marcados, la fila muestra los miembros que devuelve la API y sale un aviso. Con todas desmarcadas se guarda sin miembros.
 11. Dado un error al guardar, entonces se muestra junto al formulario y se conserva lo marcado: con 422 `INVALID_TEAM_MEMBER` ("Algún técnico ya no es de este departamento.") se vuelven a pedir los técnicos; con 422 `INVALID_DEPARTMENT` o 404 `TEAM_NOT_FOUND`, el mensaje lo explica y la lista se vuelve a pedir.
 
@@ -70,12 +70,12 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 
 ## Contrato
 
-No añade API: usa la de la spec `identity/014` (equipos), `GET /api/v1/departments?includeInactive=true` con `listCatalog` (spec `identity/006`) y `GET /api/v1/departments/{id}/technicians` (spec `lifecycle/015`, parte A). Los tipos salen de `docs/api/openapi.json` con el generador de siempre.
+No añade API: usa la de la spec `identity/014` (equipos y `GET /api/v1/departments/{id}/technicians`, en la misma PR) y `GET /api/v1/departments?includeInactive=true` con `listCatalog` (spec `identity/006`). Los tipos salen de `docs/api/openapi.json` con el generador de siempre.
 
 ## Impacto en otros módulos
 
 - **Base del frontend y administración (Ignacio):** una ruta en `app/access.ts` y `app/routes.tsx`, el acceso en `AdminHomePage`, las llamadas en `adminApi.ts` y los textos en `adminMessages.ts`. No cambia componentes comunes.
-- **lifecycle (José, #317):** la pantalla necesita `GET /api/v1/departments/{id}/technicians`, de la parte A de `lifecycle/015`. Si la #317 no está en `develop` cuando se haga el build de esta PR, el plan decide el orden (ver Supuestos).
+- **lifecycle (José, #317):** ninguno. El listado de técnicos que usa la pantalla está en `identity/014`, en esta misma PR, así que no depende de la #317 (revisión de Ignacio en la #327).
 - **Nadie más.**
 
 ## Supuestos
@@ -83,8 +83,8 @@ No añade API: usa la de la spec `identity/014` (equipos), `GET /api/v1/departme
 - `[CONFIRMADO]` La pantalla va en una spec de `frontend`, con `admin.css` y `LoadState` como en la #302 (Ignacio, #317, 2026-12-08).
 - `[CONFIRMADO]` Solo la ve el `ADMIN`; el `AUDITOR` de la #320 tampoco, como el resto de `/admin` salvo la auditoría.
 - `[INFERIDO]` Los equipos se ven de un departamento cada vez, elegido en un desplegable, porque el listado del backend es por departamento. El desplegable solo ofrece departamentos activos: en uno de baja no se puede crear ni reactivar un equipo.
-- `[INFERIDO]` Los miembros se eligen del listado de técnicos de `lifecycle/015` y no de `GET /api/v1/users?role=TECHNICIAN`, que está paginado y trae todos los departamentos.
-- `[INFERIDO]` Si al hacer el build la #317 no está integrada, esta PR espera a que lo esté o, si Ignacio lo prefiere, el endpoint de técnicos pasa a esta PR. Se decide en el plan.
+- `[INFERIDO]` Los miembros se eligen del listado de técnicos de un departamento y no de `GET /api/v1/users?role=TECHNICIAN`, que está paginado y trae todos los departamentos.
+- `[CONFIRMADO]` El listado de técnicos de un departamento está en `identity/014`, en esta misma PR, y la pantalla no depende de la #317 (Ignacio, revisión de la #327, 2026-12-08).
 
 ## Preguntas abiertas
 
