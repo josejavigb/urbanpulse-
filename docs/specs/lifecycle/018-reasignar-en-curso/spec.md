@@ -97,7 +97,7 @@ Cada criterio se convertirá en al menos un test.
 
 **Errores**
 
-9. Dado una incidencia en `IN_PROGRESS`, cuando un `TECHNICIAN` (también T1), un `CITIZEN` o un `ADMIN` llama a `:assign`, entonces responde 403 `FORBIDDEN`; sin sesión, 401. Nada cambia.
+9. Dado una incidencia en `IN_PROGRESS`, cuando un `TECHNICIAN` (también T1), un `CITIZEN`, un `ADMIN` o un `AUDITOR` (que no hereda permisos, ADR-0021) llama a `:assign`, entonces responde 403 `FORBIDDEN`; sin sesión, 401. Nada cambia.
 10. Dado una incidencia en `IN_PROGRESS`, cuando el operador la reasigna sin motivo, con un departamento no válido o con un técnico o equipo que no son del departamento, entonces responde 422 (`VALIDATION_ERROR`, `INVALID_DEPARTMENT`, `INVALID_TECHNICIAN` o `INVALID_TEAM`, spec 015), con el orden de errores de la spec 015 (criterio 9), y la incidencia sigue en `IN_PROGRESS` con la asignación de T1.
 11. Dado una incidencia en `REPORTED`, `RESOLVED`, `REJECTED` o `CLOSED`, cuando el operador la asigna, entonces sigue respondiendo 409 `INVALID_STATUS_TRANSITION`.
 12. Dado `IncidentStatus`, entonces `IN_PROGRESS.canTransitionTo` es `true` solo para `RESOLVED` y `ASSIGNED`, y el resto de la tabla no cambia. *Unitario, en `incidents`.*
