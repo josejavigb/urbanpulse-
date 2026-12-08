@@ -118,7 +118,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 - Ficheros: `CHANGELOG.md` (entrada en `[Unreleased]` → `Added`: métrica `incident_status_changes_total` por `to_status`, contada después del commit, y el panel "Cambios de estado por minuto") y `docs/specs/lifecycle/README.md` (fila de la spec 014 y el componente `StatusChangeMetrics` donde se describen las piezas internas, si esa sección las enumera).
 - Test que lo demuestra: ninguno (documentación).
 - Verificar: revisión del diff.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
