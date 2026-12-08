@@ -64,7 +64,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
     - transición no válida (409), rol que no corresponde (403) e incidencia que no existe (404): ningún contador cambia (criterio 5);
     - con el listener de la decisión 3 lanzando para esa incidencia, `:validate` falla, ningún contador cambia y no queda ningún `StatusChange` de esa incidencia (criterio 6).
 - Verificar: `./mvnw -Dtest='StatusChangeMetricsTest,StatusChangeServiceTest,StatusChangeMetricsIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Contar en `AssignmentService` (primero el test)
 
