@@ -13,11 +13,14 @@ import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.shared.AuditableAction;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -85,13 +88,16 @@ class PriorityIntegrationTest {
             assertThat(row).containsEntry("new_priority", "HIGH");
             assertThat(row).containsEntry("reason", REASON);
         });
+        // spec 011, criterio 1: el evento cuenta lo mismo que la fila guardada, con su instante
+        assertThat(priorityChangedEventsOf(incidentId)).containsExactly(new IncidentPriorityChanged(incidentId, null,
+                IncidentPriority.HIGH, operator, createdAtOfOnlyChange(incidentId)));
     }
 
     @Test
     void setPriority_fromMediumToUrgent_recordsBothPriorities() throws Exception {
         // given (criterio 2)
         long incidentId = incidentWith(IncidentStatus.VALIDATED, "MEDIUM");
-        asUser(Role.OPERATOR);
+        long operator = asUser(Role.OPERATOR);
 
         // when
         MvcResult result = setPriority(incidentId, "URGENT", "Peligro en la vía");
@@ -103,6 +109,24 @@ class PriorityIntegrationTest {
             assertThat(row).containsEntry("old_priority", "MEDIUM");
             assertThat(row).containsEntry("new_priority", "URGENT");
         });
+        // spec 011, criterio 2
+        assertThat(priorityChangedEventsOf(incidentId)).containsExactly(new IncidentPriorityChanged(incidentId,
+                IncidentPriority.MEDIUM, IncidentPriority.URGENT, operator, createdAtOfOnlyChange(incidentId)));
+    }
+
+    @Test
+    void setPriority_withoutReason_returns422AndPublishesNothing() throws Exception {
+        // given (spec 011, criterio 4)
+        long incidentId = incidentWith(IncidentStatus.VALIDATED, "MEDIUM");
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = setPriority(incidentId, "URGENT", " ");
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(422);
+        assertThat(codeOf(result)).isEqualTo("VALIDATION_ERROR");
+        assertNothingChanged(incidentId, "MEDIUM");
     }
 
     @Test
@@ -262,6 +286,20 @@ class PriorityIntegrationTest {
                             assertThat(audit.detail()).isEqualTo("sin prioridad → HIGH");
                         },
                         audit -> assertThat(audit.detail()).isEqualTo("HIGH → URGENT"));
+        // spec 011, criterio 6: un evento por cambio confirmado, con el mismo actor e instante que su auditoría
+        List<AuditableAction> audits = events.stream(AuditableAction.class)
+                .filter(audit -> audit.resourceId() == incidentId).toList();
+        assertThat(priorityChangedEventsOf(incidentId)).satisfiesExactly(
+                event -> {
+                    assertThat(event.newPriority()).isEqualTo(IncidentPriority.HIGH);
+                    assertThat(event.actorId()).isEqualTo(audits.get(0).actorId());
+                    assertThat(event.occurredAt()).isEqualTo(audits.get(0).occurredAt());
+                },
+                event -> {
+                    assertThat(event.newPriority()).isEqualTo(IncidentPriority.URGENT);
+                    assertThat(event.actorId()).isEqualTo(audits.get(1).actorId());
+                    assertThat(event.occurredAt()).isEqualTo(audits.get(1).occurredAt());
+                });
     }
 
     @Test
@@ -479,6 +517,16 @@ class PriorityIntegrationTest {
         assertThat(priorityOf(incidentId)).isEqualTo(priority);
         assertThat(changesOf(incidentId)).isEmpty();
         assertThat(events.stream(AuditableAction.class).filter(audit -> audit.resourceId() == incidentId)).isEmpty();
+        assertThat(priorityChangedEventsOf(incidentId)).isEmpty();     // spec 011, criterios 3 y 4
+    }
+
+    private List<IncidentPriorityChanged> priorityChangedEventsOf(long incidentId) {
+        return events.stream(IncidentPriorityChanged.class).filter(event -> event.incidentId() == incidentId).toList();
+    }
+
+    private Instant createdAtOfOnlyChange(long incidentId) {
+        return jdbc.queryForObject("select created_at from priority_changes where incident_id = ?", Timestamp.class,
+                incidentId).toInstant();
     }
 
     private String priorityOf(long incidentId) {

@@ -23,7 +23,7 @@ import java.time.Instant;
  * Prioridad de una incidencia (spec lifecycle/004, RF10): fijarla con un motivo, a mano o aceptando la sugerida para
  * su categoría (spec lifecycle/012), y consultar su historial. Las reglas de la incidencia (estado final y prioridad
  * repetida) las comprueba IncidentService.changePriority; aquí se exige el rol, se comprueba la sugerencia aceptada,
- * se guarda el PriorityChange y se audita.
+ * se guarda el PriorityChange, se audita y se publica IncidentPriorityChanged (spec lifecycle/011).
  */
 @Service
 public class PriorityService {
@@ -49,11 +49,12 @@ public class PriorityService {
     }
 
     /**
-     * Fija la prioridad de una incidencia con motivo. El cambio, el historial y la auditoría van en una transacción
-     * (decisión 8): si falla el guardado del PriorityChange, la prioridad no cambia. Orden de errores (decisión 10):
-     * rol (401, 403) y después los de changePriority (404, 409). Con acceptedSuggestion = true (spec lifecycle/012,
-     * decisiones 6 y 9), la sugerencia de la categoría se comprueba después de changePriority, con la incidencia que
-     * devuelve: si no la hay o no coincide, 422 y se deshace todo. Nulo vale false.
+     * Fija la prioridad de una incidencia con motivo. El cambio, el historial, la auditoría y el evento van en una
+     * transacción (decisión 8): si falla el guardado del PriorityChange, la prioridad no cambia y no se publica nada.
+     * Orden de errores (decisión 10): rol (401, 403) y después los de changePriority (404, 409). Con
+     * acceptedSuggestion = true (spec lifecycle/012, decisiones 6 y 9), la sugerencia de la categoría se comprueba
+     * después de changePriority y antes de guardar, con la incidencia que devuelve: si no la hay o no coincide, 422, se
+     * deshace todo y no se publica nada. Nulo vale false. El evento sale igual con la prioridad sugerida aceptada.
      */
     @Transactional
     public IncidentResponse setPriority(Long incidentId, IncidentPriority priority, String reason,
@@ -72,6 +73,9 @@ public class PriorityService {
         String detail = priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority();
         eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
                 assisted ? detail + ASSISTED_SUFFIX : detail, saved.getCreatedAt()));
+        // Mismos datos e instante que el cambio guardado (spec 011, decisión 2)
+        eventPublisher.publishEvent(new IncidentPriorityChanged(incidentId, saved.getOldPriority(),
+                saved.getNewPriority(), actorId, saved.getCreatedAt()));
         return change.incident();
     }
 

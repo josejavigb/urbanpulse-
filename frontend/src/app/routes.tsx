@@ -3,6 +3,7 @@ import { AdminHomePage } from '../features/identity/admin/AdminHomePage'
 import { AuditLogPage } from '../features/identity/admin/AuditLogPage'
 import { CategoriesPage } from '../features/identity/admin/CategoriesPage'
 import { DepartmentsPage } from '../features/identity/admin/DepartmentsPage'
+import { StaffPage } from '../features/identity/admin/StaffPage'
 import { TechniciansPage } from '../features/identity/admin/TechniciansPage'
 import { LoginPage } from '../features/identity/LoginPage'
 import { ProfilePage } from '../features/identity/ProfilePage'
@@ -38,6 +39,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/admin/audit-logs': <AuditLogPage />, // P1
   '/admin/technicians': <TechniciansPage />, // P1
   '/admin/priority-suggestions': <PrioritySuggestionsPage />, // P3
+  '/admin/staff': <StaffPage />, // P1
 }
 
 export const routes: RouteObject[] = [

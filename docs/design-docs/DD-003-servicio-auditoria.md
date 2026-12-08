@@ -25,7 +25,7 @@ Así la auditoría queda separada del resto, no se pierde ni se altera, y el pan
   - Cada módulo, cuando hace un cambio, publica un evento `AuditableAction` con quién lo hizo, qué hizo, sobre qué y cuándo.
   - `identity` recibe ese evento y lo guarda en la tabla `audit_logs`.
   - En esa tabla solo se pueden añadir filas: la base de datos rechaza cualquier modificación o borrado. Cada evento tiene un identificador único, así que si llega dos veces se guarda una sola.
-  - La incidencia se identifica por su id numérico; no hay UUID.
+  - En `audit_logs` la incidencia se identifica por su id numérico (`resourceId`), porque `AuditableAction` todavía no lleva el UUID (#287). La incidencia ya tiene UUID ([ADR-0018](../architecture/adrs/0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md), #292): la columna `incidents.uuid`, `IncidentService.uuidOf` e `idOf` para pasar de uno a otro, y el evento `IncidentCreated` lleva `incidentUuid`.
 - **Qué se audita hoy:**
   - Del ciclo de vida: validar, rechazar, pedir información, asignar, empezar, resolver, cerrar, reabrir y cambiar la prioridad. El cierre automático por plazo se guarda sin actor, como "Sistema" (spec `lifecycle/006`).
   - De administración: crear, editar y dar de baja categorías y departamentos.
@@ -121,7 +121,7 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
   3. El administrador lo consulta y `identity` añade los nombres de las personas al responder.
 - **De qué depende este documento:**
   - **DD-001 (Nacho):** el envío por HTTP desde el registro de eventos, con reenvío periódico; el formato común de los eventos; la ruta interna con su clave de servicio, y los tokens firmados con RS256.
-  - **El UUID y el evento del alta (Fernando):** la columna con el UUID de la incidencia y que `incidents` publique un evento al crearla.
+  - **La auditoría del alta (Fernando):** que `incidents` publique `AuditableAction` al crear la incidencia. La parte del UUID ya está hecha (#292).
   - **El rol de auditor, el nombre de cada usuario y los estados en el evento (Nacho):** el rol nuevo en `identity` y en el token; que `UserDirectory` dé el nombre de un usuario igual que ya da su correo, y que `AuditableAction`, en `shared`, lleve el estado de origen y el de destino como campos propios, porque hoy van como texto dentro del detalle.
   - **DD-004 (Fernando):** los eventos de unir y separar reportes, con los dos UUID.
   - **Decisiones sobre duplicados (Javi):** que `search` publique la confirmación y el rechazo de cada candidato a duplicado.
@@ -282,7 +282,7 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 
 **Traspaso de la auditoría actual** (6.4):
 
-1. Cuando la incidencia tenga UUID, el monolito vuelve a enviar una vez cada fila de `audit_logs` como evento, con su identificador original y el UUID de su incidencia. Si el envío se repite, el servicio no duplica nada.
+1. La incidencia ya tiene UUID (`incidents.uuid`, [ADR-0018](../architecture/adrs/0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md), #292). El monolito vuelve a enviar una vez cada fila de `audit_logs` como evento, con su identificador original y el UUID de su incidencia, que saca de `incidents.uuid` a partir del id numérico, porque `AuditableAction` todavía no lleva el UUID (#287). Si el envío se repite, el servicio no duplica nada.
 2. Los periodos de cada estado de los datos antiguos no se sacan del texto del detalle, sino de `status_changes`, que ya guarda el estado de origen y el de destino de cada cambio.
 3. Se sigue el orden de transición del DD-001: durante un tiempo se guarda en los dos sitios, después el panel lee del servicio y al final se retira `audit_logs` con una migración nueva, nunca editando la antigua.
 
@@ -350,7 +350,7 @@ Siguen vigentes el ADR-0004 (eventos con registro) y el ADR-0008 (convenciones d
 
 Se hace en la etapa 4 del reparto, después de terminar la primera versión y de medirla.
 
-1. **Antes de empezar** (de otros DD): los tokens con RS256, el rol de auditor, el reenvío periódico del registro de eventos y los estados en `AuditableAction` (DD-001, Nacho), y el UUID de la incidencia con el evento del alta (Fernando). Los eventos de los duplicados (Javi) y de unir y separar (Fernando) pueden llegar después: el servicio los guarda en cuanto empiecen a publicarse.
+1. **Antes de empezar** (de otros DD): los tokens con RS256, el rol de auditor, el reenvío periódico del registro de eventos y los estados en `AuditableAction` (DD-001, Nacho), y la auditoría del alta (Fernando). El UUID de la incidencia ya existe (`incidents.uuid`, ADR-0018, #292) y `IncidentCreated` lleva `incidentUuid`. Los eventos de los duplicados (Javi) y de unir y separar (Fernando) pueden llegar después: el servicio los guarda en cuanto empiecen a publicarse.
 2. **Servicio mínimo:** el proyecto, su base de datos con Flyway, el registro, la tabla de textos libres y la ruta interna que recibe eventos sin duplicarlos, con sus pruebas. *Se puede enseñar:* un evento enviado dos veces queda guardado una sola vez.
 3. **El monolito envía los eventos al servicio** y, durante un tiempo, los sigue guardando también en `audit_logs`. Se comparan los dos para comprobar que no falta ni sobra nada. *Se puede enseñar:* validar una incidencia y ver su registro en las dos bases de datos.
 4. **Tablas resumen, rutas de consulta y reconstrucción**, con sus pruebas. *Se puede enseñar:* los indicadores por la API, y que salen iguales después de reconstruir.
@@ -393,7 +393,7 @@ Todo se puede probar en local menos la latencia real entre servicios en AWS, que
 | H-1 | Hipótesis | El registro de eventos reintenta el envío cuando el servicio no responde (H-1 del DD-001) | Si no, se podrían perder registros | Se comprueba en el paso 1 del DD-001 (Nacho) |
 | R-1 | Riesgo | Un error de código descuadra las tablas resumen | Indicadores falsos | Reconstrucción a partir del registro, y una prueba que compara los resúmenes con el cálculo directo sobre el registro (José) |
 | R-2 | Riesgo | Un evento mal formado se rechaza y no se reintenta | No se pierde, porque queda en la tabla de eventos fallidos del monolito, pero falta en la auditoría hasta que alguien lo corrige y lo reenvía | El monolito ya valida cada evento al crearlo; además, prueba de contrato, métrica de eventos fallidos y reenvío seguro, porque el servicio descarta los repetidos (José) |
-| R-3 | Riesgo | Plazo: el servicio depende de piezas de otros (RS256, rol de auditor, UUID) | Llegar a la entrega final (principios de enero) sin el servicio | Servicio mínimo primero y transición que permite seguir con `audit_logs` (José) |
+| R-3 | Riesgo | Plazo: el servicio depende de piezas de otros (RS256, rol de auditor, auditoría del alta) | Llegar a la entrega final (principios de enero) sin el servicio | Servicio mínimo primero y transición que permite seguir con `audit_logs` (José) |
 | R-5 | Riesgo | La mediana y el p90 del tiempo en cada estado se calculan en cada consulta y podrían ir lentos con muchos datos | El panel no cumple el RQ-5 | Se mide con la carga del experimento 4. Si no cumple, se guarda cada día cuántos periodos caen en cada tramo de duración (menos de 1 hora, de 1 a 24 horas, de 1 a 7 días…), y con esos tramos, que sí se pueden ir sumando, se sacan percentiles aproximados (José) |
 
 **Resueltas**
