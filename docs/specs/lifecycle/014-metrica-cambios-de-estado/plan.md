@@ -89,7 +89,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
 - Ficheros: `lifecycle/StatusChangeMetricsStartupIntegrationTest.java` (nuevo). Sin código nuevo (lo hace el constructor del paso 1).
 - Test que lo demuestra (criterio 8): `@SpringBootTest` con Testcontainers y `@DirtiesContext(classMode = BEFORE_CLASS)` (decisión 4); en el `MeterRegistry`, `incident.status.changes` tiene exactamente los 8 valores de `IncidentStatus` en `to_status`, todos a 0, y ninguno más.
 - Verificar: `./mvnw -Dtest=StatusChangeMetricsStartupIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Exposición en el puerto de gestión (primero el test)
 
