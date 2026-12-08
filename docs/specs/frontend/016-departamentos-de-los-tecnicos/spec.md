@@ -47,7 +47,7 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 5. Dado ese formulario, cuando el `ADMIN` cambia las casillas y guarda, entonces se envía `PUT /api/v1/users/{id}/departments` con los ids marcados, la fila del técnico muestra los departamentos que devuelve la API y aparece un aviso de que se ha guardado. Con todas las casillas desmarcadas se guarda sin departamentos.
 6. Dado un error al guardar (422 `INVALID_DEPARTMENT`, por ejemplo porque otro `ADMIN` ha dado de baja un departamento), cuando llega, entonces se muestra el mensaje junto al formulario y se conserva lo marcado. Con 404 `USER_NOT_FOUND` o 422 `USER_NOT_TECHNICIAN`, al guardar o al abrir el formulario, el mensaje lo explica y la lista se vuelve a cargar.
 7. Dado que la lista no carga (error de red o 5xx), cuando abre la pantalla, entonces ve el error con "Reintentar", como en el resto de pantallas de administración (spec `frontend/008`). Si lo que no carga son los departamentos al abrir el formulario, el error y "Reintentar" salen en el formulario, sin poder guardar. Con 401 se cierra la sesión.
-8. Dado un `CITIZEN`, `OPERATOR` o `TECHNICIAN`, cuando abre `/admin/technicians`, entonces el guardia de rutas lo lleva a su inicio (spec `frontend/001`).
+8. Dado un `CITIZEN`, `OPERATOR` o `TECHNICIAN`, cuando abre `/admin/technicians`, entonces el guardia de rutas lo lleva a su inicio (spec `frontend/001`). Desde la spec `frontend/019`, en lugar de llevarlo a su inicio le muestra el aviso "Acceso denegado", con "Ir a mi área".
 
 ### General
 

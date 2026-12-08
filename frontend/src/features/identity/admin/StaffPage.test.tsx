@@ -127,6 +127,20 @@ describe('Cuentas de personal (spec frontend/017)', () => {
     expect(api.requests.find(request => request.method === 'POST')?.body).toMatchObject({ role: 'OPERATOR', departmentIds: [] })
   })
 
+  it('crea un auditor sin departamentos y lo lista con su rol en texto (spec frontend/019, criterio 11)', async () => {
+    const api = staffApi({ staff: [OLGA], departments: [AGUA] })
+    const user = await open()
+
+    await fill(user, { fullName: 'Lucía', email: 'lucia@urbanpulse.dev', password: 'contrasena-inicial', role: 'AUDITOR' })
+    expect(screen.queryByRole('checkbox', { name: 'Agua y saneamiento' })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Crear cuenta' }))
+
+    expect(await screen.findByText('Cuenta de Lucía creada.')).toBeInTheDocument()
+    expect(api.requests.find(request => request.method === 'POST')?.body).toMatchObject({ role: 'AUDITOR', departmentIds: [] })
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    expect(rowOf('Lucía')).toHaveTextContent('Auditor')
+  })
+
   it('los campos vacíos o no válidos se marcan junto a su campo y no llaman a la API (criterio 5)', async () => {
     const api = staffApi({ departments: [AGUA] })
     const user = await open()
