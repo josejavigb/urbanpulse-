@@ -23,6 +23,16 @@ export const technicianErrors: Record<string, UserMessage> = {
   USER_NOT_TECHNICIAN: { title: 'Esa persona ya no es técnica.', detail: 'Hemos vuelto a cargar la lista.' },
 }
 
+// Los textos de los code del alta de una cuenta de personal (spec frontend/017, criterios 6 a 8). El correo repetido y
+// el departamento dado de baja van junto a su campo
+export const staffErrors: Record<string, UserMessage> = {
+  EMAIL_ALREADY_REGISTERED: { title: 'Ya hay una cuenta con este correo.' },
+  INVALID_DEPARTMENT: {
+    title: 'Alguno de los departamentos ya no está activo.',
+    detail: 'Hemos actualizado la lista: revisa lo marcado y vuelve a crear la cuenta.',
+  },
+}
+
 /** Con estos code el técnico ya no está o ha dejado de serlo: la pantalla vuelve a cargar la lista. */
 export const technicianReloadCodes = new Set(['USER_NOT_FOUND', 'USER_NOT_TECHNICIAN'])
 
@@ -47,6 +57,7 @@ export const auditActions: Record<string, string> = {
   INCIDENT_PRIORITY_CHANGED: 'Prioridad cambiada',
   URBAN_CONTEXT_ASSET_SELECTED: 'Activo urbano asociado',
   USER_DEPARTMENTS_CHANGED: 'Departamentos del técnico cambiados',
+  USER_CREATED: 'Cuenta de personal creada',
 }
 
 export const resourceTypes: Record<string, string> = {

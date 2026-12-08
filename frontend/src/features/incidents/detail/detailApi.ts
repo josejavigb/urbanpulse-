@@ -22,6 +22,7 @@ export function errorMessage(error: unknown) {
   return messageForError(error, {
     INCIDENT_NOT_FOUND: { title: 'No se ha encontrado la incidencia.', detail: 'Puede que no exista o que no puedas verla.' },
     ATTACHMENT_NOT_FOUND: { title: 'No se ha encontrado el archivo.' },
+    ATTACHMENT_STORAGE_UNAVAILABLE: { title: 'El almacén de archivos no está disponible.', detail: 'Vuelve a intentarlo más tarde.' },
     INCIDENT_NOT_ACCEPTING_COMMENTS: { title: 'Esta incidencia ya no admite comentarios.', detail: 'Actualiza para ver su estado.' },
     INCIDENT_NOT_ACCEPTING_ATTACHMENTS: { title: 'Esta incidencia ya no admite archivos.', detail: 'Actualiza para ver su estado.' },
     PAYLOAD_TOO_LARGE: { title: 'El archivo supera los 20 MB.' },

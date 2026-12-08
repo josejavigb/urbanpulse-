@@ -182,10 +182,60 @@ public class IncidentService {
     public IncidentSearchCandidatePage searchForStaff(IncidentSearchCriteria criteria,
                                                        IncidentSearchCursor after,
                                                        int candidateLimit) {
+        return searchForStaff(criteria, IncidentSearchOrder.PRIORITY, after, candidateLimit);
+    }
+
+    /** Lo mismo en el orden pedido (spec search/011). El cursor es el de la última incidencia del lote anterior. */
+    @Transactional(readOnly = true)
+    public IncidentSearchCandidatePage searchForStaff(IncidentSearchCriteria criteria,
+                                                       IncidentSearchOrder order,
+                                                       IncidentSearchCursor after,
+                                                       int candidateLimit) {
         if (candidateLimit < 1 || candidateLimit > 101) {
             throw new IllegalArgumentException("candidateLimit debe estar entre 1 y 101");
         }
-        List<Incident> fetched = incidentRepository.findStaffCandidates(
+        List<Incident> fetched = switch (order) {
+            case PRIORITY -> priorityCandidates(criteria, after, candidateLimit);
+            case NEWEST -> incidentRepository.findStaffCandidatesNewest(
+                    criteria.statuses(),
+                    criteria.categoryId() != null,
+                    criteria.categoryId() == null ? 0L : criteria.categoryId(),
+                    criteria.createdFromInclusive() != null,
+                    criteria.createdFromInclusive() == null ? Instant.EPOCH : criteria.createdFromInclusive(),
+                    criteria.createdToExclusive() != null,
+                    criteria.createdToExclusive() == null ? Instant.EPOCH : criteria.createdToExclusive(),
+                    criteria.priority() != null,
+                    criteria.priority() == null ? IncidentPriority.LOW : criteria.priority(),
+                    after != null,
+                    after == null ? Instant.EPOCH : after.createdAt(),
+                    after == null ? 0L : after.id(),
+                    Limit.of(candidateLimit + 1));
+            case OLDEST -> incidentRepository.findStaffCandidatesOldest(
+                    criteria.statuses(),
+                    criteria.categoryId() != null,
+                    criteria.categoryId() == null ? 0L : criteria.categoryId(),
+                    criteria.createdFromInclusive() != null,
+                    criteria.createdFromInclusive() == null ? Instant.EPOCH : criteria.createdFromInclusive(),
+                    criteria.createdToExclusive() != null,
+                    criteria.createdToExclusive() == null ? Instant.EPOCH : criteria.createdToExclusive(),
+                    criteria.priority() != null,
+                    criteria.priority() == null ? IncidentPriority.LOW : criteria.priority(),
+                    after != null,
+                    after == null ? Instant.EPOCH : after.createdAt(),
+                    after == null ? 0L : after.id(),
+                    Limit.of(candidateLimit + 1));
+        };
+        boolean hasMore = fetched.size() > candidateLimit;
+        List<IncidentSearchCandidate> items = fetched.stream()
+                .limit(candidateLimit)
+                .map(this::toSearchCandidate)
+                .toList();
+        return new IncidentSearchCandidatePage(items, hasMore);
+    }
+
+    private List<Incident> priorityCandidates(IncidentSearchCriteria criteria, IncidentSearchCursor after,
+                                              int candidateLimit) {
+        return incidentRepository.findStaffCandidates(
                 criteria.statuses(),
                 criteria.categoryId() != null,
                 criteria.categoryId() == null ? 0L : criteria.categoryId(),
@@ -200,12 +250,6 @@ public class IncidentService {
                 after == null ? Instant.EPOCH : after.createdAt(),
                 after == null ? 0L : after.id(),
                 Limit.of(candidateLimit + 1));
-        boolean hasMore = fetched.size() > candidateLimit;
-        List<IncidentSearchCandidate> items = fetched.stream()
-                .limit(candidateLimit)
-                .map(this::toSearchCandidate)
-                .toList();
-        return new IncidentSearchCandidatePage(items, hasMore);
     }
 
     /** Consulta pública acotada de RF08: sin entidades, conteo global ni lectura de detalles. */

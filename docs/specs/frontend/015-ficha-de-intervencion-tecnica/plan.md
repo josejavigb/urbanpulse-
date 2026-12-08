@@ -69,7 +69,11 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Verificación final
 
-- [x] `./mvnw -B verify` sobre `602ef34`: 1635 tests, cero fallos/errores/omitidos. Tras integrar #299 (`52510a8`), backend/OpenAPI idénticos y frontend repetido: lint/build correctos y 586 tests en 56 archivos. Tipos regenerados por los scripts npm existentes. Avisos ajenos: tres de lint en identity y tamaño del bundle.
+- [x] Actualización del 2026-12-07 sobre `develop 46eb12b`: incorpora #185 y #286 sin conflictos de código. Aplicada la observación de Nacho en #309 (lista continua en Fixed) y eliminada la duplicación exacta de frontend/014 tras #285, conservando una entrada. Sin cambios funcionales propios adicionales ni modificaciones manuales de P3.
+- [x] Verificación tras actualizar: **1730 tests backend, cero fallos/errores/omitidos; BUILD SUCCESS**, incluidos OpenAPI y modularidad; **604 tests frontend en 56 archivos**, lint/build correctos; **97 tests de scripts**, cero fallos. Tipos regenerados mediante npm; contrato sin editar manualmente. `git diff --check` correcto. Los avisos previos de lint en identity y tamaño de bundle se mantienen.
+- [x] Dependencias contrastadas: #184 está cerrada tras integrar #185 y #225 cerrada tras #286. La política de lectura #192/#293 y el tablero #204 siguen pendientes. #312 publica observabilidad y un smoke, no el kit #237; no se ejecutan mediciones finales ni se implementan cambios de #313 aún sin integrar.
+
+- [x] Integración #309 sobre `984cf93`: `./mvnw -B verify` con **1689 tests, cero fallos/errores/omitidos; BUILD SUCCESS**. Frontend: **591 tests en 56 archivos**, lint/build correctos. Actualización real de BD y fallo/recuperación del almacén también comprobados. Tipos regenerados por los scripts npm existentes; avisos de lint ajenos y tamaño del bundle documentados, sin errores.
 - [x] Matriz criterio → evidencia:
 
 | Criterio | Tests previstos |
@@ -104,6 +108,20 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - Los pasos se marcan completados únicamente con sus comprobaciones; las verificaciones globales se registran con la base concreta usada.
 
 ## Evidencia durante la implementación
+
+### Integración real de #291 · 2026-12-06 · Refs #231
+
+- Corrección de CA4/CA5 al consumir el error nuevo de `incidents/013`, ya integrado en `develop ba86fae`. No se añade contrato, proveedor ni tecnología; se utiliza el 503 y código publicados por P2. Rama nueva `fix/frontend-attachment-storage-errors` desde esa base, sin continuar en la rama fusionada de #279.
+- Ficheros productivos: `detailApi.ts` (mensaje por código) y `useInterventionDraft.ts` (distinguir rechazo de subida confirmado frente a resultado incierto). Sin reintento automático, el comentario confirmado y el archivo pendiente conservan su tratamiento anterior.
+- Tests primero: dos regresiones fallaron antes del arreglo; otras tres confirmaron el comportamiento conservador. `useInterventionDraft.test.ts` cubre 503/código conocidos de la subida, otro código 503, estado 500 y código del almacén recibido en comentarios. `IncidentIntervention.test.tsx` comprueba el mensaje, archivo conservado y reintento manual solo del archivo, sin duplicar comentario.
+- Verificación específica: **34 tests en dos archivos, todos en verde**. Comandos: `npm test -- src/features/incidents/detail/useInterventionDraft.test.ts src/features/incidents/detail/IncidentIntervention.test.tsx`; después lint, build, suite frontend y `./mvnw -B verify` antes de declarar la PR preparada.
+- Documentación: spec/plan, entrada de changelog y aclaración de D-F4. No se modifican backend, migraciones, OpenAPI ni código de otros responsables. El adaptador externo real y la incertidumbre por respuesta perdida siguen fuera de esta corrección.
+- Primera verificación completa sobre `ba86fae` (#291): **591 tests frontend en 56 archivos**, lint/build correctos; **1675 tests backend, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**.
+- Mientras se verificaba, #292 se integró en `develop 984cf93`. Rama actualizada; se restauran únicamente las entradas de changelog ya integradas de #205/#231 que ese merge había eliminado. No se alteran entradas ajenas ni migraciones.
+- **Rectificación del diagnóstico de actualización:** la prueba temporal con Flyway directo no cargaba `spring.flyway.out-of-order: true`, configurado en la aplicación desde `d145d49`. Su fallo `Detected resolved migration not applied to database: 202612051800` no reproducía la configuración efectiva de UrbanPulse y no acreditaba un bloqueo de P2. Se retira esa conclusión, también en #309/#231. La configuración y las migraciones de P2 no se modifican.
+- Actualización real y suite backend final completadas: se retira el motivo anterior de borrador y #309 queda preparada para revisión humana, sin merge automático. Las cifras de #279 de abajo se conservan como histórico.
+- Actualización y recuperación reales completadas: aplicación `ba86fae` → código `561d777` sobre la misma BD/archivos, con configuración Flyway existente; UUID aplicado después de almacenamiento y datos anteriores conservados. Subida 503 real por fallo temporal del directorio, recuperación manual con un solo comentario y un solo archivo nuevo. Cuatro variantes visuales sin desbordamiento ni errores JS. [Informe y capturas](verificacion-almacen-real.md). No se mantiene el diagnóstico anterior de bloqueo.
+- Verificación final del código sobre `984cf93`: **1689 tests backend, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**. Se conserva la ejecución de **591 tests frontend en 56 archivos**, lint y build del mismo código; después solo se corrigen documentos y se añaden evidencias. Capturas/resultados y enlaces comprobados, recursos aislados retirados, `git diff --check` correcto. Ningún cambio en configuración de Flyway ni migraciones.
 
 ### Compatibilidad con #299 y revisión consumidora de #304 · 2026-12-05
 
