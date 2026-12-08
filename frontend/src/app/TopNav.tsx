@@ -19,14 +19,12 @@ const citizenItems: Item[] = [
 
 const operatorItems: Item[] = [
   { to: '/inbox', label: 'Bandeja', Icon: ListIcon },
-  { to: '/incidents/new', label: 'Nueva', Icon: PlusIcon },
   { to: '/map', label: 'Mapa', Icon: MapIcon },
 ]
 
 // Sin mapa hasta que search lo limite a sus departamentos (deuda D-S2, spec frontend/018)
 const technicianItems: Item[] = [
   { to: '/inbox', label: 'Bandeja', Icon: ListIcon },
-  { to: '/incidents/new', label: 'Nueva', Icon: PlusIcon },
 ]
 
 // El administrador no comunica incidencias: en lugar de "Nueva", su administración (spec frontend/008)

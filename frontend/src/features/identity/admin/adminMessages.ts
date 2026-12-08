@@ -46,6 +46,7 @@ export const auditActions: Record<string, string> = {
   DEPARTMENT_UPDATED: 'Departamento modificado',
   DEPARTMENT_DEACTIVATED: 'Departamento dado de baja',
   DEPARTMENT_ACTIVATED: 'Departamento reactivado',
+  INCIDENT_CREATED: 'Incidencia creada',
   INCIDENT_VALIDATED: 'Incidencia validada',
   INCIDENT_REJECTED: 'Incidencia rechazada',
   INCIDENT_INFO_REQUESTED: 'Información solicitada',

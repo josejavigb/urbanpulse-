@@ -12,7 +12,7 @@ export const INCIDENT_ROLES: Role[] = ['CITIZEN', ...STAFF]
  */
 export const protectedRoutes = [
   { path: '/incidents', screen: 'Mis incidencias', roles: ['CITIZEN'], owner: 'P2' },
-  { path: '/incidents/new', screen: 'Nueva incidencia', roles: INCIDENT_ROLES, owner: 'P2' },
+  { path: '/incidents/new', screen: 'Nueva incidencia', roles: ['CITIZEN'], owner: 'P2' },
   { path: '/incidents/:id', screen: 'Detalle de la incidencia', roles: INCIDENT_ROLES, owner: 'P5, y P3 el panel de acciones' },
   { path: '/inbox', screen: 'Bandeja', roles: STAFF, owner: 'P4' },
   // El técnico vuelve al mapa cuando search lo limite a sus departamentos (deuda D-S2, spec frontend/018)
