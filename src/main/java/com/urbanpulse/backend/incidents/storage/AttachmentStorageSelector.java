@@ -33,6 +33,16 @@ public class AttachmentStorageSelector {
         return byLocation.get(activeLocation);
     }
 
+    /** Ubicacion del almacen activo: la que se guarda en la reserva de un adjunto nuevo. */
+    public StorageLocation activeLocation() {
+        return activeLocation;
+    }
+
+    /** Todos los almacenes configurados, uno por ubicacion: la conciliacion los recorre (spec incidents/016). */
+    public List<AttachmentStorage> all() {
+        return List.copyOf(byLocation.values());
+    }
+
     /**
      * Almacen de una ubicacion guardada en un adjunto.
      *
