@@ -622,6 +622,41 @@
         "overrides": []
       },
       "options": {}
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Incidencias creadas por minuto",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 56,
+        "w": 24,
+        "h": 8
+      },
+      "description": "Altas confirmadas de incidencias por minuto (spec incidents/017). Total de los tres orígenes.",
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum(rate(incidents_creation_total{job=\"backend\"}[$__rate_interval])) * 60",
+          "legendFormat": "Altas"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "unit": "altas/min"
+        },
+        "overrides": []
+      },
+      "options": {}
     }
   ]
 }

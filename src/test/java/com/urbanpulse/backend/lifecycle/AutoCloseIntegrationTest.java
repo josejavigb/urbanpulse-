@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mockingDetails;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.jayway.jsonpath.JsonPath;
@@ -172,9 +171,9 @@ class AutoCloseIntegrationTest {
         // given (criterio 5): la selección la devuelve, pero un operador la cierra antes de que la tarea llegue a ella.
         // La comprobación dentro de la transacción ve que su último cambio ya es CLOSED y no llega a changeStatus
         long closedByOperator = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long operator = asUser(Role.OPERATOR);
         statusChangeService.close(closedByOperator);
-        long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         doReturn(List.of(closedByOperator, other)).when(statusChangeRepository)
                 .findIncidentIdsWhoseLastChangeIs(any(), any());
 
@@ -427,7 +426,7 @@ class AutoCloseIntegrationTest {
 
     // Incidencia del ciudadano en RESOLVED, con su StatusChange IN_PROGRESS -> RESOLVED de hace days días
     private long resolvedDaysAgo(long reporterId, int days) {
-        when(currentUserService.currentUserId()).thenReturn(reporterId);
+        asUser(reporterId, Role.CITIZEN);
         long incidentId = incidentService.create(new ReportIncidentCommand(
                 "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
         jdbc.update("update incidents set status = 'RESOLVED' where id = ?", incidentId);

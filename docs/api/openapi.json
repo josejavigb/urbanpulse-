@@ -2201,6 +2201,16 @@
               }
             },
             "description": "Created"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "El alta requiere el rol CITIZEN"
           }
         },
         "tags": [
