@@ -42,7 +42,7 @@ Origen de cada parte:
 4. **El filtro es un `and` más sobre el mismo listado.** **[Apuntes]** paginación por *keyset*. El orden (`created_at desc, id desc`) y el cursor (`createdAt`, `id` de la última fila) no cambian: la página siguiente añade "anterior al cursor" a las mismas condiciones. El token no guarda el filtro, igual que en la bandeja (`search/011`): el cliente vuelve a enviar los mismos `createdFrom` y `createdTo` con cada `pageToken`, y al cambiar el filtro empieza sin token. Un token usado con otro filtro no da error ni duplica: devuelve los avisos del filtro nuevo anteriores al cursor.
 5. **Errores.** **[Reglas del proyecto]** spec `identity/002` y lo que ya hacen la bandeja y el mapa:
    - `createdFrom` posterior a `createdTo`: 422 `VALIDATION_ERROR`, con el campo `createdFrom` en `errors[]` y el mensaje "createdFrom no puede ser posterior a createdTo" (el de la bandeja).
-   - Una fecha que no se puede interpretar (`2026-13-01`, `ayer`, `2026-12-07T10:00:00Z`): 400 `MALFORMED_REQUEST`, como cualquier parámetro que no se puede convertir y como `createdFrom=not-a-date` en el mapa. Ver la pregunta abierta 1.
+   - Una fecha que no se puede interpretar (`2026-13-01`, `ayer`, `2026-12-07T10:00:00Z`): 400 `MALFORMED_REQUEST`, como cualquier parámetro que no se puede convertir y como `createdFrom=not-a-date` en el mapa. Decidido en la revisión de la PR #332: se sigue la regla del proyecto (spec `identity/002`) aunque el encargo pedía 422 también para el formato; 422 queda solo para `createdFrom` posterior a `createdTo` y para una fecha fuera de rango.
    - Una fecha válida pero fuera de rango al convertirla (por ejemplo, `+999999999-12-31` en `createdTo`): 422 `VALIDATION_ERROR` en ese campo, como la bandeja.
    - Sin sesión: 401, como hoy. El filtro nunca deja ver avisos de otro usuario: la condición `recipient_id` no cambia.
 6. **Sin índice nuevo; una medición de comprobación.** **[Apuntes]** índice compuesto con igualdad y rango; **[Reglas del proyecto]** "sin índices nuevos salvo medición". El índice `notifications_recipient_created_idx (recipient_id, created_at desc, id desc)` (spec 003) ya sirve: igualdad en `recipient_id`, rango en `created_at` y el mismo orden que pide la consulta, así que PostgreSQL recorre solo el tramo del rango, sin ordenar, y se para al llenar la página. No hace falta medir para aprobar la spec, pero el plan incluye una comprobación: con `scripts/volume-data` (`generate --size 100000` y `restore 100000`), `EXPLAIN (ANALYZE, BUFFERS)` de la primera página y de una página con cursor, para el destinatario con más avisos, con un rango de un día y con uno de un año, con el SQL que genere Hibernate. Se acepta si el plan es un `Index Scan` sobre ese índice, sin nodo `Sort`, y lee del orden de `pageSize + 1` filas. El resultado queda en `docs/specs/lifecycle/019-filtrar-avisos-por-fecha/medicion.md`. Solo si no se cumple se propone un índice, con su propia medición.
@@ -110,7 +110,7 @@ Ninguna tabla, columna ni índice nuevo (decisión 6). Ninguna migración.
 
 ## Impacto en otros módulos
 
-- **search (Javi y Juanjo):** ninguno en el código. Se copian los nombres, el formato, la zona y el mensaje de error de su filtro de la bandeja para que la API sea igual en los dos sitios. Lo revisa Javi por si quiere que la conversión del día pase a `shared` (pregunta abierta 2).
+- **search (Javi y Juanjo):** ninguno en el código. Se copian los nombres, el formato, la zona y el mensaje de error de su filtro de la bandeja para que la API sea igual en los dos sitios. Lo revisa Javi para comprobar que cuadra con la bandeja. Sacar la conversión del día a `shared` (pregunta abierta 2) es de Nacho, dueño de `shared`.
 - **frontend (`NotificationList` y `notificationsApi`, de `lifecycle`, spec `frontend/003`):** criterios 14 a 20.
 - **identity, incidents y urbancontext:** ninguno.
 - **`scripts/volume-data`:** no cambia; solo se usa para la medición.
@@ -126,6 +126,7 @@ Ninguna tabla, columna ni índice nuevo (decisión 6). Ninguna migración.
 
 ## Preguntas abiertas
 
-1. **Formato no válido: 400 o 422 (José).** El encargo pedía 422 también cuando el formato de la fecha no es válido. La regla del proyecto (spec `identity/002`) y la bandeja y el mapa responden 400 `MALFORMED_REQUEST` a un parámetro que no se puede interpretar, y 422 solo a uno que se interpreta pero no cumple una regla. La spec sigue la regla del proyecto (criterio 8). ¿De acuerdo?
-2. **Conversión del día en `shared` (Javi).** Con esta spec habría tres copias privadas de "día de Madrid a instante" (`StaffIncidentInboxService`, `IncidentMapService` y `NotificationService`). Moverla a `shared` tocaría código de `search`, así que esta spec no lo hace. ¿Se deja así o se abre una tarea técnica aparte?
+La pregunta 1 (formato no válido: 400 `MALFORMED_REQUEST`, no 422) está resuelta en la decisión 5.
+
+2. **Conversión del día en `shared` (Nacho).** Con esta spec habría tres copias privadas de "día de Madrid a instante" (`StaffIncidentInboxService` e `IncidentMapService`, de `search`, y `NotificationService`, de `lifecycle`), y `AGENTS.md` pide no duplicar. ¿Se mueve a `shared` (dueño P1) para que la usen los tres? Tocaría código de `search`, así que esta spec no lo hace por su cuenta: si se acepta, ¿en esta PR, declarado en el plan, o en una tarea técnica aparte?
 3. **Un campo o dos (Fernando, diseño #232).** El diseño habla de "filtro por día". La spec usa "Desde" y "Hasta", que también cubre un día. ¿Vale, o la pantalla de avisos debe tener un único campo "Día"?
