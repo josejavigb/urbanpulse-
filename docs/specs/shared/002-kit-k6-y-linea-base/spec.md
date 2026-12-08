@@ -66,16 +66,14 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
    Si no puede comprobar la restauración o el reposo en el tiempo máximo, no arranca la repetición y lo dice. Por eso `run.sh` necesita los perfiles `app` y `observability`. Arrancar el backend en cada repetición deja cada una con una JVM limpia; el calentamiento de 30 s cubre la compilación JIT. Para que el backend de Compose apunte a la base de mediciones sin tocar la de PostgreSQL ni la de desarrollo, su `DB_URL` pasa a usar `${BACKEND_DB_NAME:-${DB_NAME:-urbanpulse}}`. **[DD-007; incidents/010]**
 10. **Ventanas de 10 s.** `kit/windows.mjs` lee `samples.json.gz` y calcula, por operación, fase y ventana de 10 s: número de muestras, p50, p95 y p99 (con interpolación lineal entre rangos, el mismo estimador que k6), peticiones por segundo, tasa de errores y `dropped_iterations`. Marca como "no verificable" la ventana con menos de 100 muestras. Su salida tiene los campos que consume el adaptador de Juanjo (`block2/ANALYSIS.md`: `operation`, `load`, `startMs`/`endMs` en UTC y `metrics{samples, p50Ms, p95Ms, p99Ms, throughputRps, errorRate, droppedIterations}`). Prometheus lee cada 15 s, así que las ventanas nunca se interpolan desde Prometheus. **[DD-007; search/010; #238]**
 11. **Experimento 1: modelo de carga.** Cada operación se mide por separado, en su propia ejecución de k6. El modelo es cerrado (`constant-vus`), con 10 VUs y *pacing* de 1 s por iteración: cada VU espera lo que falte hasta 1 s, unas 10 peticiones por segundo. Calentamiento de 30 s y medida de 2 min. Antes de cada operación, `run.sh` espera al reposo. Primero van las lecturas y al final las escrituras, para que lo que escriben no cambie lo que miden las demás. Una repetición dura unos 22 minutos. **[DD-007, paso 6; search/009, *pacing* explícito; confirmado por Nacho el 2026-12-08]**
-12. **Experimento 1: cuentas y datos.** Sobre la base de referencia de 10.000 incidencias. Las cuentas son las del perfil `dev` (contraseña `urbanpulse-dev`), porque los usuarios de la carga por SQL no pueden iniciar sesión:
-    - `ciudadano@`, el único ciudadano con datos (50 incidencias suyas en la carga), para `my_incidents`, `notifications`, `incident_detail` (sus incidencias) y `create_incident`;
-    - `operador@` a `operador4@`, por turnos según `__VU`, para `staff_inbox`, `incident_map` y `validate_incident`.
+12. **Experimento 1: cuentas y datos.** Sobre la base de referencia de 10.000 incidencias. Hoy solo pueden iniciar sesión las cuentas del perfil `dev`: los usuarios de la carga por SQL no tienen contraseña (spec `incidents/010`, decisión 10). Por eso **José cambia su carga**: los 50 primeros ciudadanos generados y todo el personal generado (10 operadores y 30 técnicos) reciben la contraseña del perfil `dev` (`urbanpulse-dev`). Es la misma contraseña, que ya es pública, y el SQL copia el hash de la cuenta `ciudadano@urbanpulse.dev`, así que no entra ningún secreto nuevo ni ningún hash escrito en el SQL. Con eso, cada VU entra con su propia cuenta según `__VU`:
+    - los ciudadanos generados del 1 al 10, cada uno con sus incidencias de la carga (unas 10 de media), para `my_incidents`, `notifications`, `incident_detail` (sus incidencias) y `create_incident`;
+    - los operadores generados del 1 al 10, para `staff_inbox`, `incident_map` y `validate_incident`.
+
+    Si la plantilla no tiene esas cuentas (una generada antes del cambio), `setup()` falla al iniciar sesión y la repetición no se mide. Los técnicos y el resto de ciudadanos con contraseña son para los demás experimentos.
 
     `validate_incident` gasta una incidencia en `REPORTED` en cada llamada (unas 500 en la base de 10.000). Por eso usa un *pacing* de 5 s, unas 2 por segundo y 300 en la medida. `setup()` reparte los ids en `REPORTED` por índice global de iteración, y la prueba se detiene si se acaban. El mapa usa una caja fija de 0,5° sobre el centro de Málaga y `limit=500`. **[DD-007; incidents/010; código]**
-13. **Experimento 1: condiciones (RQ-06).** La condición `base` (perfiles `dev,perf`, histogramas activos) mide las ocho operaciones. Para RQ-06, dos condiciones más miden solo `staff_inbox` y `create_incident` (una lectura y una escritura):
-    - `sin-histogramas`, con `SPRING_APPLICATION_JSON` que desactiva `percentiles-histogram`;
-    - `con-show-sql`, con `SPRING_JPA_SHOW_SQL=true`.
-
-    Se acepta RQ-06 si la diferencia de p95 con `base` queda dentro del rango entre repeticiones. **[DD-007, RQ-06]**
+13. **Experimento 1: condiciones (RQ-06).** La condición `base` (perfiles `dev,perf`, histogramas activos, sin `show-sql`) mide las ocho operaciones: es la línea base. Para RQ-06, la condición `sin-histogramas` mide solo `staff_inbox` y `create_incident` (una lectura y una escritura) con `SPRING_APPLICATION_JSON` que desactiva `percentiles-histogram` y todo lo demás igual. Se acepta H-2 si la diferencia de p95 con `base` queda dentro del rango entre repeticiones; si no, los histogramas se apagan y los percentiles salen solo de k6. `show-sql` no se compara: el perfil `perf` lo apaga siempre y nunca se mide con él. Con tres repeticiones, `base` dura unos 70 minutos y `sin-histogramas`, unos 17. **[DD-007, RQ-06 y H-2; decidido por Nacho el 2026-12-08]**
 14. **Informe.** `kit/report.mjs` junta las repeticiones de una condición y escribe una tabla en Markdown por operación:
     - p50, p95 y p99 (la mediana de las tres repeticiones, con el mínimo y el máximo), peticiones por segundo, errores y fallos funcionales;
     - el SLO propuesto y si se cumple en cada repetición;
@@ -83,7 +81,7 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
 
     En el experimento 1, `dropped_iterations` siempre es 0 porque el modelo es cerrado. La tabla se sube a `docs/specs/shared/002-kit-k6-y-linea-base/resultados/`; las muestras no se suben. **[DD-007; comentario de Fernando en #237]**
 15. **Humo en el CI.** Un job nuevo, `performance-smoke`, arranca PostgreSQL y el backend con Docker Compose (perfil `dev`) y ejecuta `exp1-baseline` en modo humo: 1 VU, 10 s por operación, sin *remote write*, sin restaurar y con los umbrales informativos. Falla si alguna operación tiene un error o un fallo funcional. Así un cambio de la API que rompa el kit se ve en la PR que lo rompe. Solo se ejecuta cuando la PR toca `src/**`, `scripts/performance/**` o `docker-compose.yml`, porque añade unos 4 minutos. **[DD-007, paso 5; decidido por Nacho el 2026-12-08]**
-16. **Entrega en dos PR.** La primera trae el kit, `run.sh`, `exp1-baseline`, los cambios de Compose, el humo en el CI y un ensayo completo sobre `develop` (una repetición de la condición `base`), con `Refs #237`. Con ella se desbloquean los experimentos 2, 3 y 4. La segunda, después de congelar la `v0.2.0` (#234), trae la medición oficial (tres repeticiones de las tres condiciones), sus tablas y, si hace falta, la corrección de los SLO en el DD-007, con `Closes #237`. **[reparto, sección 4: la línea base se mide sobre la etiqueta de la etapa 2]**
+16. **Entrega en dos PR.** La primera trae el kit, `run.sh`, `exp1-baseline`, los cambios de Compose, el humo en el CI y un ensayo completo sobre `develop` (una repetición de la condición `base`), con `Refs #237`. Con ella se desbloquean los experimentos 2, 3 y 4. La segunda, después de congelar la `v0.2.0` (#234), trae la medición oficial (tres repeticiones de cada una de las dos condiciones), sus tablas y, si hace falta, la corrección de los SLO en el DD-007, con `Closes #237`. **[reparto, sección 4: la línea base se mide sobre la etiqueta de la etapa 2]**
 
 ## Criterios de aceptación
 
@@ -104,8 +102,8 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
 
 ### Experimento 1
 
-10. Dado la condición `base`, entonces se miden las ocho operaciones con el modelo, las cuentas y los datos de las decisiones 11 y 12. Ninguna repetición se queda sin incidencias en `REPORTED` para `validate_incident`. *Ensayo sobre `develop` en la primera PR.*
-11. Dado las condiciones `sin-histogramas` y `con-show-sql`, entonces se miden `staff_inbox` y `create_incident` con el backend configurado como dice la decisión 13, y `meta.json` registra la condición y su configuración. *Ensayo de una repetición en la primera PR.*
+10. Dado la condición `base` y una plantilla con las cuentas de la decisión 12, entonces se miden las ocho operaciones con el modelo, las cuentas y los datos de las decisiones 11 y 12, y cada VU usa una cuenta distinta. Con una plantilla sin esas cuentas, la repetición no arranca y lo dice. Ninguna repetición se queda sin incidencias en `REPORTED` para `validate_incident`. *Ensayo sobre `develop` en la primera PR.*
+11. Dado la condición `sin-histogramas`, entonces se miden `staff_inbox` y `create_incident` con el backend configurado como dice la decisión 13, y `meta.json` registra la condición y su configuración. *Ensayo de una repetición en la primera PR.*
 12. Dado la `v0.2.0` congelada, cuando se ejecutan tres repeticiones de cada condición, entonces `resultados/` tiene la tabla de cada condición. El DD-007 dice, por cada SLO, el valor propuesto, el resultado de las tres repeticiones y si queda validado o corregido, y señala lo que no se pudo verificar (comentario de Fernando en #237). *Segunda PR.*
 
 ### CI y documentación
@@ -135,7 +133,7 @@ export function handleSummaryTo(dir)          // summary.json, sin tokens
 
 ## Datos
 
-No hay migraciones. Se usa la plantilla `urbanpulse_ref_10000` de `scripts/volume-data` (José), restaurada en `urbanpulse_bench`, y las cuentas del perfil `dev` (`db/seed/afterMigrate.sql`), que la plantilla ya trae.
+No hay migraciones. Se usa la plantilla `urbanpulse_ref_10000` de `scripts/volume-data` (José), restaurada en `urbanpulse_bench`, con los usuarios generados que pueden iniciar sesión (decisión 12). El cambio de la carga es de José, en su propia PR, y la primera PR del kit depende de él para el ensayo.
 
 ## Impacto en otros módulos
 
@@ -144,7 +142,7 @@ No hay migraciones. Se usa la plantilla `urbanpulse_ref_10000` de `scripts/volum
 - **`.github/workflows/ci.yml` (P1, Nacho):** el job `performance-smoke` y los tests del kit.
 - **`scripts/performance/smoke/smoke.js` (spec `shared/001`):** se queda como está, salvo un arreglo de una línea. `setResponseCallback` se llama hoy dentro de `setup()`, así que solo vale para esa función, y pasa al contexto de inicio.
 - **Juanjo (`block2`, #238):** su adaptador traduce `create`/`map` a `create_incident`/`incident_map` y lee las ventanas de `kit/windows.mjs`. Se le pide que revise las decisiones 2, 8 y 10. Las specs `search/009` y el README de `block2` dicen que el kit es de Fernando; el reparto, el DD-007 y la #237 dicen que es de Nacho. Se anota en `search/009` con su permiso.
-- **José (`volume-data`, #195):** se usa `restore` y `dataset_info` tal como están. Su experimento 4 reutiliza `run.sh` con `--size`.
+- **José (`volume-data`, #195):** se usan `restore` y `dataset_info` tal como están. Se le pide un cambio en su carga (decisión 12): contraseña del perfil `dev` para los 50 primeros ciudadanos y todo el personal generado, copiando el hash de la cuenta `dev`, con la decisión 10 de `incidents/010` actualizada. Lo hace él en su PR. Su experimento 4 reutiliza `run.sh` con `--size`.
 - **Javi (#239):** reutiliza las fases y el formato de resultados.
 
 ## Supuestos
@@ -155,11 +153,10 @@ No hay migraciones. Se usa la plantilla `urbanpulse_ref_10000` de `scripts/volum
 - `[CONFIRMADO]` Solo el ciudadano crea incidencias (spec `incidents/017`, #333) y solo `OPERATOR` y `ADMIN` ven el mapa (spec `search/008`).
 - `[CONFIRMADO]` Cada operación se mide por separado, en modelo cerrado con 10 VUs y *pacing* de 1 s; la mezcla de operaciones es cosa del experimento 2 (Nacho, 2026-12-08).
 - `[CONFIRMADO]` El humo del CI solo corre cuando cambian `src/**`, `scripts/performance/**` o `docker-compose.yml` (Nacho, 2026-12-08).
-- `[INFERIDO]` Un solo ciudadano con datos (`ciudadano@`) basta para la línea base, porque el servidor no guarda sesión y 10 VUs con el mismo token cargan igual la API.
+- `[CONFIRMADO]` José da la contraseña del perfil `dev` a los 50 primeros ciudadanos y a todo el personal generado de su carga (Nacho, 2026-12-08; pendiente de que José lo haga).
 - `[INFERIDO]` `validate_incident` con *pacing* de 5 s mide su latencia igual de bien. El SLO es de latencia, no de rendimiento.
-- `[INFERIDO]` RQ-06 se puede comprobar con dos operaciones en vez de ocho.
+- `[CONFIRMADO]` RQ-06 compara solo los histogramas, con `staff_inbox` y `create_incident`; `show-sql` no se compara (Nacho, 2026-12-08; DD-007 actualizado).
 
 ## Preguntas abiertas
 
-1. **Un solo ciudadano.** El DD-007 habla de "un conjunto de ciudadanos", pero en la base de referencia solo `ciudadano@urbanpulse.dev` puede iniciar sesión. ¿Vale con él, o le pedimos a José que la carga por SQL dé contraseña a unos pocos ciudadanos generados (por ejemplo, 10, con la del perfil `dev`)? Eso cambiaría su plantilla. En la misma línea: `validate_incident` solo tiene unas 500 incidencias en `REPORTED`; ¿vale el *pacing* de 5 s (decisión 12) o le pedimos más?
-2. **RQ-06.** ¿Te vale comprobarlo con `staff_inbox` y `create_incident` (decisión 13), o lo medimos con las ocho operaciones? La condición `base` (las ocho operaciones, tres repeticiones) son unas 1 h 10 min. Las dos condiciones de RQ-06 añaden unos 35 minutos con dos operaciones, o unas 2 h 15 min con las ocho.
+Ninguna. Las cuentas de prueba y RQ-06 están en las decisiones 12 y 13.
