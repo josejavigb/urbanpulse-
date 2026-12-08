@@ -51,7 +51,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - sin sincronización activa lanza `IllegalStateException` y no sube nada (criterio 7);
   - dos llamadas en la misma transacción suben 2 tras el commit (cuenta cada `StatusChange`, no cada transacción).
 - Verificar: `./mvnw -Dtest=StatusChangeMetricsTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Contar en `StatusChangeService` (primero el test)
 
