@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: []                  # métrica de negocio del DD-007 (7.2); sin RF propio
 autor: Jose Javier
@@ -8,7 +8,7 @@ fecha: 2026-12-07
 
 # 014 · Métrica de cambios de estado
 
-Issue: #311 · ADR: [0027](../../../architecture/adrs/0027-observabilidad-y-pruebas-de-carga.md) (propuesto) · Diseño: [DD-007](../../../design-docs/DD-007-observabilidad-sli-slo.md), tabla de SLI de la sección 7.2 ("Métricas de negocio") · Depende de: spec [`shared/001`](../../shared/001-observabilidad/spec.md) (#236, PR #312)
+Issue: #311 · ADR: [0027](../../../architecture/adrs/0027-observabilidad-y-pruebas-de-carga.md) (propuesto) · Diseño: [DD-007](../../../design-docs/DD-007-observabilidad-sli-slo.md), tabla de SLI de la sección 7.2 ("Métricas de negocio") · Depende de: spec [`shared/001`](../../shared/001-observabilidad/spec.md) (#236, PR #312, ya en `develop`)
 
 ## Objetivo
 
@@ -50,7 +50,7 @@ Cada criterio se convertirá en al menos un test.
 
 **Panel**
 
-11. Dado `monolith.json`, entonces tiene un panel "Cambios de estado por minuto" con la consulta `sum by (to_status) (rate(incident_status_changes_total{job="backend"}[$__rate_interval])) * 60`, una serie por estado de destino, y el JSON sigue siendo válido. No usa `or vector(0)`: el paso del job `observability` del CI que lo comprueba sigue en verde. *CI y revisión del JSON.*
+11. Dado `monolith.json`, entonces tiene un panel "Cambios de estado por minuto" debajo de los de k6 frente al servidor (`gridPos` `x: 0`, `y: 48`, `w: 24`), sin que cambie la posición de ningún otro panel, con la consulta `sum by (to_status) (rate(incident_status_changes_total{job="backend"}[$__rate_interval])) * 60`, una serie por estado de destino, y el JSON sigue siendo válido. No usa `or vector(0)`: el paso del job `observability` del CI que lo comprueba sigue en verde. *CI y revisión del JSON.*
 12. Dado `docker compose --profile app --profile observability up` y unos cuantos cambios de estado (por ejemplo, con la demo de `scripts/demo-data`), entonces el panel muestra sus series por estado de destino. *Manual, con captura en la PR.*
 
 **General**
@@ -89,6 +89,7 @@ Descripción de la métrica: "Cambios de estado de las incidencias confirmados, 
 En `observability/grafana/dashboards/monolith.json` (panel "Monolito"), un panel de serie temporal más:
 
 - título: "Cambios de estado por minuto";
+- posición: debajo de los dos paneles de k6 frente al servidor, que terminan en `y: 48`, a todo el ancho (`x: 0`, `y: 48`, `w: 24`, `h: 8`). Los demás paneles no se mueven (indicación de Nacho en la PR #316; comprobado en `develop` que esa fila está libre);
 - consulta: `sum by (to_status) (rate(incident_status_changes_total{job="backend"}[$__rate_interval])) * 60`;
 - leyenda: `{{to_status}}`; unidad: cambios por minuto;
 - sin `or vector(0)`: si Prometheus no lee el backend, el panel dice "Sin datos".
@@ -115,7 +116,7 @@ Sin migraciones ni tablas nuevas. La métrica vive en memoria y Prometheus guard
 - `[INFERIDO]` **Se cuenta cada `StatusChange` guardado, también los que no cambian de estado**: la solicitud de información (`REPORTED → REPORTED`) y la reasignación (`ASSIGNED → ASSIGNED`). Es lo que pide el issue ("una vez por cada `StatusChange` guardado") y hace que el contador cuadre con las filas de `status_changes` por `to_status`. En la práctica, `to_status="REPORTED"` son solicitudes de información, porque crear una incidencia no guarda ningún `StatusChange`.
 - `[INFERIDO]` La etiqueta lleva el nombre del enum (`IN_PROGRESS`), igual que la API y la base de datos, para no tener una traducción más.
 - `[INFERIDO]` El componente que cuenta es interno de `lifecycle` (un subpaquete, no la API pública): ningún otro módulo lo necesita.
-- `[CONFIRMADO]` Esta spec necesita lo de `shared/001` (Actuator, el registro de Prometheus, el puerto de gestión, `monolith.json` y el job `observability` del CI). En la fecha de esta spec está en la PR #312, todavía sin fusionar en `develop`: **el build no empieza hasta que #312 esté en `develop`**. Si al fusionarse cambia algo de lo que se usa aquí (nombres, puerto, panel), se ajusta esta spec antes del plan.
+- `[CONFIRMADO]` Esta spec necesita lo de `shared/001` (Actuator, el registro de Prometheus, el puerto de gestión, `monolith.json` y el job `observability` del CI). La PR #312 ya está en `develop`, con el puerto de gestión (`MANAGEMENT_PORT`, 8081), `monolith.json` y el job `observability` del CI tal como los usa esta spec.
 
 ## Preguntas abiertas
 
