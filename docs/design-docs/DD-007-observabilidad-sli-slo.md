@@ -377,7 +377,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 4. **Entorno:** Prometheus, Grafana, `postgres_exporter`, reglas y paneles en `observability/`, con los perfiles de Compose.
 5. **Kit de k6** (fases, submétricas, muestras en bruto, `meta.json`, restauración y espera al reposo) y una prueba de humo de 10 s con 1 usuario virtual, que también se ejecuta en el CI contra el backend del job. Con esto se desbloquean los experimentos 2, 3 y 4 (D3 del reparto).
 6. **Experimento 1, la línea base:** 10 usuarios virtuales y 2 min por operación, tres repeticiones, tabla y revisión de los SLO.
-7. **Servicios nuevos:** lo mismo, cuando existan (etapa 4).
+7. **Servicios nuevos:** lo mismo, cuando existan (etapa 4). Cada base de datos nueva lleva también su `postgres_exporter`: el DD-003 (sección 5) lo pide sobre `audit-db` para medir el panel de auditoría (RQ-5).
 
 **Dependencias:** el paso 6 necesita la base de datos de referencia (José) y la etiqueta de la etapa 2.
 

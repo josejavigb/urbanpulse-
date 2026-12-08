@@ -53,7 +53,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
             adjuntos = container "Almacén de adjuntos" "Fotos y vídeos de las incidencias, fuera de la base relacional (RF05)." "Sistema de ficheros (volumen Docker)" "Storage"
 
-            // Segunda iteración (DD-001, ADR-0022 propuesto): dos servicios con su base de datos, cada una en su
+            // Segunda iteración (DD-001, ADR-0022): dos servicios con su base de datos, cada una en su
             // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.
             auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir y sirve el panel de auditoría (DD-003)." "Spring Boot (Java 17)" "Futuro"
             auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y tablas resumen del panel." "PostgreSQL 16" "Database,Futuro"
@@ -100,7 +100,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP"
         correo -> ciudadano "Entrega avisos de cambio de estado" "Email"
 
-        # Segunda iteración (DD-001; ADR-0022 y ADR-0023 propuestos)
+        # Segunda iteración (DD-001; ADR-0022 y ADR-0023)
         auditor -> urbanPulse.app "Consulta el panel de auditoría" "" "Futuro"
         urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, repartido por nginx)" "HTTPS/JSON (REST)" "Futuro"
         urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"

@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-06
+status: accepted
+date: 2026-12-08
 ---
 
 # Aplicar una resiliencia común con Resilience4j en las llamadas a otros servicios

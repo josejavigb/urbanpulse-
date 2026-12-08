@@ -14,6 +14,7 @@ import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -44,17 +45,20 @@ public class StatusChangeService {
     private final AssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final UserDirectory userDirectory;
+    private final StatusChangeMetrics statusChangeMetrics;
 
     public StatusChangeService(IncidentService incidentService, CurrentUserService currentUserService,
                                StatusChangeRepository statusChangeRepository,
                                AssignmentRepository assignmentRepository,
-                               ApplicationEventPublisher eventPublisher, UserDirectory userDirectory) {
+                               ApplicationEventPublisher eventPublisher, UserDirectory userDirectory,
+                               StatusChangeMetrics statusChangeMetrics) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
         this.statusChangeRepository = statusChangeRepository;
         this.assignmentRepository = assignmentRepository;
         this.eventPublisher = eventPublisher;
         this.userDirectory = userDirectory;
+        this.statusChangeMetrics = statusChangeMetrics;
     }
 
     /** Valida una incidencia en REPORTED (OPERATOR, con motivo; RF09). */
@@ -88,6 +92,7 @@ public class StatusChangeService {
         Long actorId = currentUserService.currentUserId();
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
                 IncidentStatus.REPORTED, IncidentStatus.REPORTED, reason, Instant.now()));
+        statusChangeMetrics.countAfterCommit(saved.getToStatus());
         eventPublisher.publishEvent(new InformationRequested(incidentId, actorId, reason, saved.getCreatedAt()));
         audit(LifecycleAction.REQUEST_INFO, actorId, saved);
         return incident;
@@ -259,6 +264,7 @@ public class StatusChangeService {
         IncidentStatusTransition transition = incidentService.changeStatus(incidentId, action.targetStatus());
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId,
                 transition.fromStatus(), action.targetStatus(), reason, Instant.now()));
+        statusChangeMetrics.countAfterCommit(saved.getToStatus());
         eventPublisher.publishEvent(new IncidentStatusChanged(incidentId, saved.getFromStatus(),
                 saved.getToStatus(), actorId, saved.getCreatedAt()));
         audit(action, actorId, saved);

@@ -17,6 +17,7 @@ import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -82,6 +83,9 @@ class StatusChangeServiceTest {
     @Mock
     private UserDirectory userDirectory;
 
+    @Mock
+    private StatusChangeMetrics statusChangeMetrics;
+
     private StatusChangeService service;
 
     // La asignación activa de la incidencia 42, aceptada por el usuario actual (7) salvo que el test diga otra cosa
@@ -90,7 +94,7 @@ class StatusChangeServiceTest {
     @BeforeEach
     void setUp() {
         service = new StatusChangeService(incidentService, currentUserService, repository, assignmentRepository,
-                eventPublisher, userDirectory);
+                eventPublisher, userDirectory, statusChangeMetrics);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         activeAssignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
@@ -818,6 +822,104 @@ class StatusChangeServiceTest {
         verify(incidentService, never()).changeStatus(any(), any());
         verify(repository, never()).save(any());
         verifyNoInteractions(eventPublisher, currentUserService);
+    }
+
+    // Métrica de cambios de estado (spec 014)
+
+    @ParameterizedTest
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    void action_withTheRole_countsItsTargetStatusAfterSavingTheChange(LifecycleAction action) {
+        // given (criterios 1 y 3): requestInfo guarda REPORTED -> REPORTED y cuenta REPORTED
+        givenAnyTransitionAndIncident();
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+
+        // when
+        perform(action);
+
+        // then
+        InOrder order = inOrder(repository, statusChangeMetrics);
+        order.verify(repository).save(any(StatusChange.class));
+        order.verify(statusChangeMetrics).countAfterCommit(action.targetStatus());
+        verifyNoMoreInteractions(statusChangeMetrics);
+        assertThat(savedChange().getToStatus()).isEqualTo(action.targetStatus());
+    }
+
+    @Test
+    void closeResolvedByDeadline_countsClosedAfterSavingTheChange() {
+        // given (criterio 4)
+        givenStillResolvedBeforeTheCutoff();
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.closeResolvedByDeadline(42L, CUTOFF, 7);
+
+        // then
+        InOrder order = inOrder(repository, statusChangeMetrics);
+        order.verify(repository).save(any(StatusChange.class));
+        order.verify(statusChangeMetrics).countAfterCommit(IncidentStatus.CLOSED);
+        verifyNoMoreInteractions(statusChangeMetrics);
+    }
+
+    @Test
+    void closeResolvedByDeadline_whenItNoLongerMeetsTheDeadline_countsNothing() {
+        // given (criterio 4)
+        when(repository.isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF)).thenReturn(false);
+
+        // when
+        service.closeResolvedByDeadline(42L, CUTOFF, 7);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    @Test
+    void transition_notAllowed_countsNothing() {
+        // given (criterio 5, 409)
+        when(incidentService.changeStatus(42L, IncidentStatus.VALIDATED))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.CLOSED, IncidentStatus.VALIDATED));
+
+        // when
+        catchThrowableOfType(() -> service.validate(42L, "motivo"), InvalidStatusTransitionException.class);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    @Test
+    void requestInfo_outsideReported_countsNothing() {
+        // given (criterio 5, 409)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
+
+        // when
+        catchThrowableOfType(() -> service.requestInfo(42L, "Falta una foto"), InvalidStatusTransitionException.class);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    void action_withoutTheRole_countsNothing(LifecycleAction action) {
+        // given (criterio 5, 403)
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
+
+        // when
+        catchThrowableOfType(() -> perform(action), ForbiddenException.class);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    @Test
+    void resolve_onMissingIncident_countsNothing() {
+        // given (criterio 5, 404)
+        when(incidentService.findByIdForUpdate(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        catchThrowableOfType(() -> service.resolve(42L, "Farola cambiada"), IncidentNotFoundException.class);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
     }
 
     // Fechas del relleno del panel (spec 013)
