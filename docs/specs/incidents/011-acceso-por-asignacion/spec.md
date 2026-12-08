@@ -26,7 +26,7 @@ Aplicar en el servidor el ámbito vigente del técnico, incluso si abre directam
 2. Dado un reporte fuera del ámbito, cuando el técnico intenta listar, descargar o aportar evidencias y comentarios, entonces no obtiene contenido ni se crean registros ni ficheros. La descarga responde igual que para un adjunto inexistente.
 3. Dado un cambio de asignación ya confirmado, cuando ambos técnicos repiten las consultas con sus sesiones vigentes, entonces la decisión usa la nueva asignación. Se cubren la pertenencia a varios departamentos, a ninguno, y la incidencia sin asignación, que no ve ningún técnico.
 4. Dados un ciudadano propietario, otro ciudadano, un operador y un administrador, cuando leen o aportan, entonces se conserva la matriz de incidents/008, incluidos los 404 de privacidad y el 403 del administrador al aportar a una incidencia ajena.
-5. Dada una consulta del mapa de un técnico, cuando `findForMap` la ejecuta con su ámbito vigente, entonces devuelve hasta `limit` filas visibles que cumplen el área y los filtros, con el ámbito aplicado antes de `limit + 1`. `truncated` es `true` cuando queda al menos una fila visible adicional, o cuando se llega al tope de lotes y quedan candidatos sin leer (pregunta abierta 1).
+5. Dada una consulta del mapa de un técnico con N filas visibles que cumplen el área y los filtros, y cualquier número de candidatos ajenos, cuando `findForMap` la ejecuta con su ámbito vigente, entonces devuelve las primeras `min(N, limit)` filas visibles en el orden del mapa y `truncated = (N > limit)`, como el CA7 de [search/008](../../search/008-mapa-incidencias/spec.md). Con N=0 y con N=`limit` es `false`, y los candidatos ajenos nunca lo cambian, aunque llenen varios lotes.
 6. Dada una incidencia que el técnico ve, cuando aporta un comentario o una evidencia, entonces solo puede hacerlo el técnico que la empezó con `:start` o, antes de empezarla, el técnico designado si lo hay. Otro técnico que la ve recibe 403 `FORBIDDEN`, y no se crean registros ni ficheros.
 
 ## Contrato (ADR-0008)
@@ -45,8 +45,9 @@ Las rutas y los DTO no cambian. Se conservan la autenticación y los permisos de
 
 - **Dónde se resuelve el ámbito.** Dentro de `IncidentService.findForMap(IncidentMapCriteria)`, con la identidad y el rol de la sesión. Si el actor es `TECHNICIAN`, se aplica su ámbito. Operador y administrador no cambian. `search` llama a la misma firma, no pasa ningún ámbito y solo añade `TECHNICIAN` a su `requireAnyRole`.
 - **Quién comprueba el ámbito.** Una interfaz pública del paquete raíz de `incidents` que implementa `lifecycle` (propuesta de José en la #293). Responde "¿puede este técnico ver esta incidencia?", la misma pregunta para un lote acotado de ids (el mapa) y "¿puede aportar?". `lifecycle` la resuelve con la asignación vigente y con `UserDirectory.departmentIdsOf`. Como `lifecycle` ya depende de `incidents`, no hay dependencia nueva ni hace falta ADR.
-- **Cómo se llena `limit + 1`.** El ámbito no se puede aplicar en el SQL de `incidents`, porque la asignación es de `lifecycle`. Por eso `findForMap` lee los candidatos (área y filtros) por lotes, en el orden del mapa y con un cursor sobre (`priority_rank`, `created_at`, `id`). Filtra cada lote con la interfaz y para cuando reúne `limit + 1` filas visibles o cuando llega al tope de lotes. Igual que en la bandeja de `search/011`, el tope es de 5 lotes, y cada lote es de `limit + 1` filas (como mucho 1.001).
-- **`truncated` (criterio 5).** Es `true` si se reúnen `limit + 1` filas visibles. Si se llega al tope sin llenar la página y quedan candidatos sin leer, también es `true`: puede haber más, y el cliente acerca el mapa. Si no quedan candidatos, es `false`. Es una limitación consciente (deuda D-32).
+- **Cómo se llena `limit + 1`.** El ámbito no se puede aplicar en el SQL de `incidents`, porque la asignación es de `lifecycle`. Por eso `findForMap` lee los candidatos (área y filtros) por lotes, en el orden del mapa y con un cursor sobre (`priority_rank`, `created_at`, `id`). Cada lote es de `limit + 1` filas (como mucho 1.001) y se filtra con `TechnicianIncidentAccess.visibleAmong`. Para cuando reúne `limit + 1` filas visibles o cuando no quedan candidatos. No hay tope de lotes.
+- **`truncated` (criterio 5).** Conserva el contrato de `search/008`: `truncated = (N_visibles > limit)`. Solo lo pone a `true` la fila visible `limit + 1`; los candidatos ajenos nunca lo cambian.
+- **Coste.** Las lecturas crecen con los candidatos ajenos del área: un técnico con pocas incidencias visibles en un área grande recorre todos los candidatos. Es un riesgo de coste, no de semántica (deuda D-32).
 - **Fallos.** Si falla la consulta de pertenencias o de asignaciones, la petición falla (5xx). Nunca se interpreta como "sin ámbito" ni como "ámbito global".
 
 ## Eventos (ADR-0004)
@@ -81,11 +82,16 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
   - Se leen de la base de datos en cada llamada.
   - Si la consulta falla, lanza la excepción; nunca devuelve vacío.
 - [CONFIRMADO] Asignación vigente (P3, José en la #293): la comprueba la interfaz del paquete raíz de `incidents` que implementa `lifecycle`. Lee la asignación en cada llamada.
-- [CONFIRMADO] Mapa (P4, Javi en la #293): el ámbito se resuelve dentro de `findForMap`, y `search` solo añade `TECHNICIAN`.
+- [CONFIRMADO] Mapa (P4, Javi en la #293): el ámbito se resuelve dentro de `findForMap`, y `search` solo añade `TECHNICIAN`. `truncated` sigue el CA7 de `search/008` (Juanjo en la #313).
+- [CONFIRMADO] Técnico designado (P3, José en la #313): la columna es `assignments.designated_technician_id`.
 
 ## Preguntas abiertas
 
-1. **`truncated` al llegar al tope de lotes.** `search/008` define `truncated` como "queda al menos una fila adicional". Esta spec propone que también sea `true` al llegar al tope con candidatos sin leer. Hay que confirmar con Javi si `search/008` lo admite o si prefiere otra respuesta.
-2. **Dependencia de #317.** "Antes de empezarla, el técnico designado" depende de la columna `designated_technician_id` de #317, que sigue en borrador. Si #317 cambia (por ejemplo, con los equipos de su Q-2), habrá que revisar la regla de aportar.
-3. **Lectura por lotes y ADR-0019.** El ADR-0019 dice que `search` no filtra por lotes de ids. Aquí el filtro por lotes vive en `incidents`, con la interfaz que implementa `lifecycle`, y no en `search`. Hay que confirmar con Nacho, como coordinador del DD-001, que no contradice el ADR-0019 ni obliga a ampliarlo.
-4. **Coste del tope.** Con `MAX_LIMIT` de 1.000, una petición lee hasta 5.005 candidatos y hace hasta 5 llamadas a la interfaz. Se medirá con `scripts/volume-data` antes de aprobar el plan de código.
+1. **Equipos de #317.** José y Nacho están cerrando si la designación pasa a equipos (Q-2 de #317). Si cambia, habrá que revisar la regla de aportar.
+2. **Lectura por lotes y ADR-0019.** El ADR-0019 dice que `search` no filtra por lotes de ids. Aquí el filtro por lotes vive en `incidents`, con la interfaz que implementa `lifecycle`, y no en `search`. Hay que confirmar con Nacho, como coordinador del DD-001, que no contradice el ADR-0019 ni obliga a ampliarlo.
+3. **Coste sin tope.** Sin tope, una petición lee todos los candidatos del área hasta reunir `limit + 1` visibles, con una llamada a la interfaz por lote de como mucho 1.001 ids. El peor caso es un técnico con pocas visibles en un área grande. Se medirá con `scripts/volume-data` antes de aprobar el plan de código (D-32).
+
+Resueltas tras la revisión de la #313:
+
+- `truncated` conserva el CA7 de `search/008` (Juanjo): sin tope de lotes, solo cuentan las filas visibles.
+- La columna del técnico designado es `assignments.designated_technician_id` (José).
