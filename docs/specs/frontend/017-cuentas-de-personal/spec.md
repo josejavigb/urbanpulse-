@@ -50,7 +50,7 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 
 ### Acceso
 
-9. Dado un `CITIZEN`, `OPERATOR` o `TECHNICIAN`, cuando abre `/admin/staff`, entonces el guardia de rutas lo lleva a su inicio (spec `frontend/001`). El 403 del servidor, por petición directa, lo prueba la spec `identity/012`.
+9. Dado un `CITIZEN`, `OPERATOR` o `TECHNICIAN`, cuando abre `/admin/staff`, entonces el guardia de rutas lo lleva a su inicio (spec `frontend/001`). Desde la spec `frontend/019`, en lugar de llevarlo a su inicio le muestra el aviso "Acceso denegado", con "Ir a mi área". El 403 del servidor, por petición directa, lo prueba la spec `identity/012`.
 
 ### General
 

@@ -27,7 +27,8 @@ const fieldMessages: Record<Field, string> = {
 const MAX_NAME = 100
 const MIN_PASSWORD = 8
 const MAX_PASSWORD_BYTES = 72
-const roleOptions = (['OPERATOR', 'TECHNICIAN'] as const).map(role => ({ value: role, label: roleLabels[role] }))
+// El auditor solo lee la auditoría y no tiene departamentos (spec frontend/019, criterio 11)
+const roleOptions = (['OPERATOR', 'TECHNICIAN', 'AUDITOR'] as const).map(role => ({ value: role, label: roleLabels[role] }))
 
 function validate(fullName: string, email: string, password: string, role: string): FieldErrors {
   return {
