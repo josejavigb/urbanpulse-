@@ -29,7 +29,7 @@ Convención de ficheros:
   - un `touch` desde el contenedor de k6 en `/results` funciona;
   - con `BACKEND_DB_NAME=urbanpulse_bench`, el backend arranca contra esa base y el de siempre sigue en `urbanpulse`.
 - Verificar: `docker compose --profile app --profile observability up -d && docker compose --profile loadtest run --rm k6 run /scripts/smoke/smoke.js`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Tabla de SLO y umbrales (criterio 1)
 
