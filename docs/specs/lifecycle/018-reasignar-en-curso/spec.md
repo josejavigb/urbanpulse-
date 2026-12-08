@@ -45,7 +45,7 @@ Origen de cada parte:
    - Es lo que propone la #226 y lo que dice D-L7 ("`IN_PROGRESS → ASSIGNED` en `canTransitionTo`").
    - Queda en el historial como un cambio de estado real (`IN_PROGRESS → ASSIGNED`), y el panel del DD-006 la sigue contando en `inResolution` (`ASSIGNED` e `IN_PROGRESS`), así que sus indicadores no saltan.
 2. **La transición se declara en `IncidentStatus.canTransitionTo`.** **[Apuntes]** máquina de estados en un único sitio; **[Reglas del proyecto]** la tabla es de `incidents` (spec 002, decisión 3). `IN_PROGRESS` pasa a admitir `RESOLVED` y `ASSIGNED`. `:assign` sobre `IN_PROGRESS` pasa por `IncidentService.changeStatus`, igual que desde `VALIDATED` y `REOPENED`: no es un caso especial como la reasignación en `ASSIGNED` (spec 002, decisión 9). Solo `:assign` pide `ASSIGNED` como destino, así que ninguna otra acción gana este camino.
-3. **Mismo `:assign`, mismas reglas.** Rol `OPERATOR`, motivo obligatorio (hasta 2000 caracteres), departamento activo, técnico o equipo opcional del departamento (spec 015) y el mismo orden de errores (spec 015, criterio 9). Se puede reasignar al mismo departamento, al mismo equipo o incluso al mismo técnico (spec 002, decisión 7): en todos los casos vuelve a `ASSIGNED` y hay que empezarla de nuevo.
+3. **Mismo `:assign`, mismas reglas.** Rol `OPERATOR`, motivo obligatorio (hasta 2000 caracteres), departamento activo, técnico o equipo opcional del departamento (spec 015) y el mismo orden de errores (spec 015, criterio 9). Se puede reasignar al mismo departamento, al mismo equipo o incluso al mismo técnico (spec 002, decisión 7): en todos los casos vuelve a `ASSIGNED` y hay que empezarla de nuevo. Reasignarla al mismo técnico se permite (decidido en la revisión de la PR #331): no tiene regla propia ni se rechaza con 422.
 4. **Quien la tenía empezada pierde el permiso de resolver y de aportar.** **[Reglas del proyecto]** `incidents/011` (criterio 6) y la respuesta de Fernando en la #317 (Q-4 de la spec 015): "a partir de `:start`, solo aporta el técnico que empezó esa asignación" y "una reasignación confirmada se aplica en la siguiente petición, aunque la sesión siga abierta".
    - No hace falta guardar nada nuevo: se cierra su asignación (`endedAt`) y la nueva nace sin `technicianId`. Toda regla que lee la asignación vigente deja de reconocerle.
    - `:resolve`: la incidencia ya está en `ASSIGNED`, así que responde 409 `INVALID_STATUS_TRANSITION` (spec 002, orden de errores), sea quien sea.
@@ -58,9 +58,9 @@ Origen de cada parte:
 
    Dos `:assign` simultáneos siguen chocando como hoy (409 `ASSIGNMENT_CONFLICT` o `INCIDENT_LOCKED`).
 7. **`IncidentAssigned` lleva al técnico que la tenía empezada.** **[Apuntes]** *Idempotent Consumer*: el aviso sale solo de campos del evento, como en las specs 010 y 015. Se añade un campo al final, `previousTechnicianId`: el `technicianId` de la asignación que se cierra si la incidencia estaba en `IN_PROGRESS`, y nulo en los demás casos (en `ASSIGNED` nadie la había aceptado). Un evento aparte sería otra publicación y otro listener para lo mismo; `search` ignora el campo nuevo, igual que los de la spec 015 (Q-3).
-8. **Avisos: al nuevo y al anterior.** **[Reglas del proyecto]** specs 003, 005, 010 y 015.
+8. **Avisos: al nuevo y al anterior.** **[Reglas del proyecto]** specs 003, 005, 010 y 015; el aviso al anterior, decidido en la revisión de la PR #331.
    - Al nuevo, sin cambios: al técnico designado, a cada miembro del equipo designado o a todos los técnicos del departamento (specs 010 y 015).
-   - Al anterior, nuevo: un aviso "Se te ha retirado la incidencia «<título>»: ya no la tienes asignada", con correo si lo tiene activado (spec 005). Es una excepción a la P-3 de la spec 010 (al departamento anterior no se le avisa): allí nadie había empezado nada; aquí hay una persona con trabajo a medias que tiene que saber que debe parar.
+   - Al anterior, nuevo: un aviso "Se te ha retirado la incidencia «<título>»: ya no la tienes asignada", con correo si lo tiene activado (spec 005). Es una excepción a la P-3 de la spec 010 (al departamento anterior no se le avisa): allí nadie había empezado nada; aquí hay una persona con trabajo a medias que tiene que saber que ya no la lleva y debe parar.
    - Clave de idempotencia propia, `IncidentAssigned:withdrawn:<incidentId>:<occurredAt>`, distinta de la de la asignación, para que no la descarte el índice único `(event_key, recipient_id)` si esa persona también recibe el aviso de la asignación nueva (por ejemplo, porque sigue en el departamento y no hay técnico designado).
    - Si el técnico designado en la asignación nueva es el mismo que la tenía empezada, no se le envía el aviso de retirada: solo el de asignación.
    - El ciudadano recibe, como en todo cambio de estado, el aviso de `IncidentStatusChanged` (estado "asignada").
@@ -177,8 +177,8 @@ Ninguna tabla ni columna nueva. `assignments` ya guarda el técnico de la asigna
 
 ## Preguntas abiertas
 
-1. **Aviso al técnico anterior (Fernando y el equipo).** La decisión 8 avisa a quien la tenía empezada, como excepción a la P-3 de la spec 010. ¿De acuerdo, o se mantiene "sin aviso al anterior" también aquí?
-2. **Reasignarla al mismo técnico (José).** La decisión 3 lo permite y obliga a empezarla de nuevo. ¿Se prefiere rechazarlo con 422, o es un caso que no merece regla propia?
+Las preguntas 1 (aviso al técnico anterior: sí se le avisa) y 2 (reasignarla al mismo técnico: se permite) están resueltas en las decisiones 8 y 3.
+
 3. **Campo en `IncidentAssigned` (Javi).** ¿Vale añadir `previousTechnicianId` al evento público (decisión 7), o `search` prefiere que la retirada vaya en un evento interno de `lifecycle`?
 
 ## Deuda técnica
