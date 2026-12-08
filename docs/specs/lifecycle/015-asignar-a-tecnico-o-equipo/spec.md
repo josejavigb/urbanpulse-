@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF11, RF14]        # deuda D-L4
 autor: Jose Javier
@@ -17,7 +17,7 @@ El RF11 pide asignar una incidencia a un "departamento, equipo o técnico". Hoy 
 Esta spec permite al operador elegir además, al asignar, **un técnico** o **un equipo** de ese departamento. Si lo elige, solo esa persona (o los miembros del equipo) recibe el aviso y puede empezarla. Si no elige ninguno, todo funciona como ahora.
 
 - **Parte A (técnico):** decidida. Usa `UserDirectory.departmentIdsOf`, que ya existe, y consume `GET /api/v1/departments/{id}/technicians`, que crea la spec `identity/014` (PR #327), para que el operador vea los técnicos de un departamento (decisión Q-1).
-- **Parte B (equipos):** decidida (Q-2, Ignacio, 2026-12-08). Los equipos son de `identity` y van en su propia spec, [`identity/014`](../../identity/014-equipos-de-tecnicos/spec.md), con su pantalla de administración en [`frontend/020`](../../frontend/020-equipos-de-tecnicos/spec.md) (#326, PR #327). Esta spec conserva solo lo de `lifecycle`: guardar el equipo designado, `:assign` con técnico o equipo, los avisos a cada miembro, `:start` de los miembros y el trato de un equipo de baja. La regla de aportar con equipo cambia `incidents/011` y espera la respuesta de Fernando (Q-4): hasta entonces, sin plan.
+- **Parte B (equipos):** decidida (Q-2, Ignacio, 2026-12-08). Los equipos son de `identity` y van en su propia spec, [`identity/014`](../../identity/014-equipos-de-tecnicos/spec.md), con su pantalla de administración en [`frontend/020`](../../frontend/020-equipos-de-tecnicos/spec.md) (#326, PR #327). Esta spec conserva solo lo de `lifecycle`: guardar el equipo designado, `:assign` con técnico o equipo, los avisos a cada miembro, `:start` de los miembros y el trato de un equipo de baja. La regla de aportar con técnico o equipo designado está decidida (Q-4, Fernando, 2026-12-08): la recoge `incidents/011` y `lifecycle` la implementará en `TechnicianIncidentAccess.canContribute` cuando exista esa interfaz.
 
 ## Alcance
 
@@ -43,6 +43,7 @@ Esta spec permite al operador elegir además, al asignar, **un técnico** o **un
   - Cambiar quién **ve** la incidencia: el ámbito del personal sigue siendo el departamento (spec 010, `incidents/011` y ADR-0019). Designar un técnico (o un equipo) solo limita quién la empieza y a quién se avisa.
   - La cola o el filtro "asignadas a mí" en la bandeja o el panel (`search`): no hace falta en la v1 (decisión Q-3).
   - Reasignar una incidencia en curso (D-L7).
+  - Quién **aporta** comentarios y adjuntos (decisión Q-4): la regla es de `incidents/011` (criterio 6, #192), y su implementación en `lifecycle` va en `TechnicianIncidentAccess.canContribute`, que aún no existe en `develop` (la define el paso 2 del plan de `incidents/011`). Es una dependencia, no un criterio de esta spec.
   - Índices nuevos: ninguno, salvo que una medición con la carga por SQL (`EXPLAIN ANALYZE`) los justifique (#301). Ninguna consulta nueva de `lifecycle` filtra por las columnas nuevas.
   - `scripts/demo-data` y `scripts/volume-data`: no cambian. Asignan sin técnico, que sigue siendo válido.
 
@@ -164,7 +165,7 @@ alter table assignments add constraint assignments_designated_one_check
 - Columna aparte, no `technician_id`: `technician_id` es "quien la aceptó" y el contrato y el historial lo documentan así ("nulo hasta que un técnico acepta", spec 002). Reutilizarla mezclaría "a quién se encargó" con "quién la empezó", y el historial no podría distinguir una incidencia encargada de una ya aceptada.
 ## Parte B: equipos
 
-> **Estado:** decidida (Q-2, Ignacio, 2026-12-08). La parte de `identity` está en la spec [`identity/014`](../../identity/014-equipos-de-tecnicos/spec.md) y su pantalla en [`frontend/020`](../../frontend/020-equipos-de-tecnicos/spec.md) (#326, PR #327). Aquí queda solo lo de `lifecycle`. La regla de aportar espera a Fernando (Q-4).
+> **Estado:** decidida (Q-2, Ignacio, 2026-12-08). La parte de `identity` está en la spec [`identity/014`](../../identity/014-equipos-de-tecnicos/spec.md) y su pantalla en [`frontend/020`](../../frontend/020-equipos-de-tecnicos/spec.md) (#326, PR #327). Aquí queda solo lo de `lifecycle`. La regla de aportar la decidió Fernando (Q-4, 2026-12-08).
 
 Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propiedad" de `AGENTS.md` y las specs `identity/014` y `lifecycle/010`. **[Apuntes]** *Idempotent Consumer*, una sola fuente de verdad sin escritura doble ni consistencia eventual.
 
@@ -192,9 +193,10 @@ Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propi
 - Mismo trato que un departamento de baja (spec 010, criterio 5): sigue en `ASSIGNED`, `:start` da 403 a todos y el operador la reasigna. Al procesar el aviso, si el equipo ya no cuenta, no se avisa y el evento se da por procesado (spec 010, criterio 15).
 - **[Reglas del proyecto]** `identity` no puede impedir la baja de un equipo con asignaciones abiertas: sería P1 → P3 y un ciclo.
 
-### Aportar con equipo (pendiente de Q-4)
+### Aportar con técnico o equipo designado (decisión Q-4)
 
-- Propuesta para `incidents/011`: aportan quien hizo `:start` o, antes, el técnico designado o los miembros del equipo designado. Hasta que Fernando responda, sin plan.
+- La regla está en "Decisiones" (Q-4) y es de `incidents/011` (criterio 6, #192). Esta spec no la implementa ni la prueba: `lifecycle` la implementará en `TechnicianIncidentAccess.canContribute` cuando exista esa interfaz.
+- Lo que sí es de esta spec, y la regla de aportar da por hecho: quién puede hacer `:start` (el designado o un miembro actual del equipo designado, criterios 13 a 17 y los de la parte B) y a quién se avisa (criterios 19 a 22 y los avisos por miembro). Las dos cosas se deciden con la asignación vigente y con los miembros actuales en el momento de la petición, nunca con datos del token.
 
 ### Criterios de la parte B
 
@@ -202,6 +204,8 @@ Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propi
 - `technicianId` y `teamId` a la vez: 422 `VALIDATION_ERROR`; equipo no válido: 422 `INVALID_TEAM`.
 - Fallo de `memberIdsOf` al avisar: el listener falla sin aviso parcial que impida reintentar; al reenviarse, ningún miembro recibe un aviso repetido.
 - Equipo de baja o sin miembros con asignación abierta: `:start` da 403 a todos y la reasignación funciona.
+- Miembros actuales (Q-4): un técnico que sale del equipo designado después de asignar recibe 403 en `:start`; uno que entra en el equipo (y es del departamento) puede empezarla.
+- Reasignación con la sesión abierta (Q-4): si se reasigna de T1 (o de un equipo) a T2, una petición `:start` posterior de T1 con el mismo token responde 403, y la de T2, 200.
 - Frontend: `AssignForm` ofrece los equipos de `GET /api/v1/departments/{id}/teams` (técnico o equipo, no los dos) y "Empezar" solo a los miembros.
 - Unitarios, web e integración con Testcontainers en `lifecycle`, y Vitest con MSW en `AssignForm` y `StaffActionPanel`.
 
@@ -211,7 +215,7 @@ Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propi
   - Parte A: `UserDirectory.departmentIdsOf`, ya pública, y `GET /api/v1/departments/{id}/technicians` (Q-1), que crea la spec `identity/014` (PR #327). Esta PR solo lo consume y **depende de la #327**: el formulario de asignar (criterio 24) necesita que esté en `develop` antes de su build.
   - Parte B: spec `identity/014` y pantalla `frontend/020` (PR #327). Esta PR solo usa su fachada y su listado.
 - **search (Javi y Juanjo):** `IncidentAssigned` gana dos campos nullables que `search` ignora (Q-3).
-- **incidents (Fernando, `incidents/011`):** la regla de aportar con equipo (Q-4, pendiente).
+- **incidents (Fernando, `incidents/011`):** la regla de aportar (Q-4, decidida). Fernando la incorpora al criterio 6 de `incidents/011` en la #192. `lifecycle` la implementará en `TechnicianIncidentAccess.canContribute`, que todavía no está en `develop` (la define el paso 2 del plan de `incidents/011`): es una dependencia de la #192, no de esta PR.
 - **frontend (`AssignForm` y `StaffActionPanel`, de `lifecycle`):** criterios 24 a 28 y los de la parte B.
 - **`scripts/demo-data` y `scripts/volume-data`:** no cambian.
 
@@ -222,17 +226,29 @@ Origen: **[Reglas del proyecto]** ADR-0003, ADR-0004, ADR-0005, "Bloques y propi
 - `[CONFIRMADO]` Designar técnico o equipo no cambia quién ve la incidencia (Javi, Q-3).
 - `[INFERIDO]` En `:start` se exigen el departamento y ser el designado o miembro del equipo designado.
 - `[INFERIDO]` En `:assign` no se exige un rol concreto más allá de lo que comprueba `departmentIdsOf`.
-- `[PENDIENTE]` La regla de aportar con equipo (Q-4).
+- `[CONFIRMADO]` La regla de aportar con técnico o equipo designado (Fernando, Q-4).
 
 ## Decisiones
 
 - **Q-1. Técnicos de un departamento para el operador (Ignacio, revisión de la #317, 2026-12-07).** Endpoint nuevo `GET /api/v1/departments/{id}/technicians`, para `OPERATOR` y `ADMIN`, con solo `id` y nombre. Por la revisión de Ignacio en la #327 (2026-12-08), lo crea la spec `identity/014` (criterios 31 a 35) y esta spec solo lo consume.
 - **Q-2. Equipos (Ignacio, comentario en la #317, 2026-12-08).** Entran en la v1 por el RF11. Equipo en `identity` con baja lógica, `lifecycle` solo con el id y preguntando a la fachada, y el mismo trato que un departamento de baja. La parte de `identity` va en su propia spec (`identity/014`), con la pantalla en `frontend/020`; sacar al técnico de sus equipos va en `setDepartments`, en la misma transacción y con su auditoría. La hace José y la revisa Ignacio.
 - **Q-3. `IncidentAssigned` y `search` (Javi, comentario en la #317, 2026-12-07).** `search` ignora los campos del técnico y el equipo designados; el ADR-0019 no cambia; "asignadas a mí" no hace falta en la v1.
+- **Q-4. Quién aporta con técnico o equipo designado (Fernando, [comentario en la #317](https://github.com/josejavigb/urbanpulse-/pull/317#issuecomment-7525285555), 2026-12-08 17:29).** En sus palabras:
+
+  > Antes de :start, pueden añadir comentarios y adjuntos el técnico designado o los miembros actuales del equipo designado, según la asignación vigente. Si la asignación es solo al departamento, mantenemos la regla de incidents/011: ningún técnico aporta hasta que uno la empieza. A partir de :start, solo aporta el técnico que empezó esa asignación.
+  >
+  > La lectura sigue siendo por departamento. Si un técnico puede ver la incidencia pero no puede aportar, la API devuelve 403. Una reasignación confirmada se aplica en la siguiente petición, aunque la sesión siga abierta.
+
+  - Antes de `:start` aportan (comentarios y adjuntos) el técnico designado o los miembros **actuales** del equipo designado, según la asignación vigente.
+  - Si la asignación es solo al departamento, nadie aporta hasta que un técnico la empieza (como en `incidents/011`).
+  - A partir de `:start`, solo aporta el técnico que empezó esa asignación.
+  - La lectura sigue siendo por departamento; quien ve la incidencia pero no puede aportar recibe 403.
+  - Una reasignación se aplica en la siguiente petición, aunque la sesión siga abierta.
+  - Fernando la incorpora al criterio 6 de `incidents/011` en la #192. `lifecycle` la implementa en `TechnicianIncidentAccess.canContribute` cuando exista esa interfaz: hoy no está en `develop` (la define el paso 2 del plan de `incidents/011`), así que queda como dependencia. Esta spec cubre solo lo suyo: quién puede hacer `:start` y a quién se avisa.
 
 ## Preguntas abiertas
 
-- **Q-4 (Fernando, `incidents/011`):** con equipos, aportarían quien hizo `:start` o, antes, el técnico designado o los miembros del equipo designado. ¿Te vale? Hasta que conteste, sin plan.
+Ninguna.
 
 ## Deuda técnica
 
