@@ -602,7 +602,7 @@
         "w": 24,
         "h": 8
       },
-      "description": "Cambios de estado de las incidencias confirmados, por estado de destino (spec lifecycle/014)",
+      "description": "Cambios de estado de las incidencias confirmados, por estado de destino (spec lifecycle/014). Cuenta cada StatusChange guardado: REPORTED son solicitudes de información y ASSIGNED incluye las reasignaciones",
       "targets": [
         {
           "refId": "A",
