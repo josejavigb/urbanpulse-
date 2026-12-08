@@ -2,8 +2,8 @@ import type { components } from '../api/generated/api'
 
 export type IncidentStatus = NonNullable<components['schemas']['IncidentResponse']['status']>
 export type IncidentPriority = NonNullable<components['schemas']['IncidentResponse']['priority']>
-// En el contrato el rol es un texto: estos son los cuatro de identity (spec identity/005)
-export type Role = 'CITIZEN' | 'OPERATOR' | 'TECHNICIAN' | 'ADMIN'
+// En el contrato el rol es un texto: estos son los cinco de identity (specs identity/005 e identity/013)
+export type Role = 'CITIZEN' | 'OPERATOR' | 'TECHNICIAN' | 'ADMIN' | 'AUDITOR'
 
 export const statusLabels: Record<IncidentStatus, string> = {
   REPORTED: 'Reportada',
@@ -28,4 +28,5 @@ export const roleLabels: Record<Role, string> = {
   OPERATOR: 'Operador',
   TECHNICIAN: 'Técnico',
   ADMIN: 'Administrador',
+  AUDITOR: 'Auditor',
 }

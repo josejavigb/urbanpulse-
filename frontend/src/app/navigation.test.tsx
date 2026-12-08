@@ -4,7 +4,8 @@ import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import type { Role } from '../lib/labels'
 import { renderApp as renderAt } from '../test/renderApp'
-import { server, startApiServer } from '../test/server'
+import { apiFetch } from '../api/client'
+import { PASSWORD, server, startApiServer, users } from '../test/server'
 import { protectedRoutes } from './access'
 
 startApiServer()
@@ -47,9 +48,12 @@ describe('navegación según el rol', () => {
     expect(screen.queryByRole('button', { name: /Mapa/ })).not.toBeInTheDocument()
   })
 
-  it('el técnico que abre /map vuelve a su inicio (spec frontend/018, criterio 14)', async () => {
+  it('el técnico que abre /map ve el aviso de acceso denegado y vuelve a su inicio con "Ir a mi área" (spec frontend/018, criterio 14, y frontend/019, criterio 8)', async () => {
     const router = renderAt('/map', 'TECHNICIAN')
 
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/map')
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
   })
@@ -62,29 +66,54 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['/admin', '/inbox', '/map', '/notifications', '/profile'])
   })
 
-  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s no ve Administración y vuelve a su inicio desde /admin', async role => {
+  it('el auditor ve Auditoría, Avisos y Perfil, con su rol, y empieza en la auditoría (spec frontend/019, criterios 1 y 2)', async () => {
+    const router = renderAt('/', 'AUDITOR')
+
+    expect(await heading('Auditoría')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    expect(tabs()).toEqual(['/audit-logs', '/notifications', '/profile'])
+    const nav = within(screen.getByRole('navigation', { name: 'Navegación principal' }))
+    for (const name of [/Nueva/, /Bandeja/, /Mapa/, /Administración/]) {
+      expect(nav.queryByRole('link', { name })).not.toBeInTheDocument()
+      expect(nav.queryByRole('button', { name })).not.toBeInTheDocument()
+    }
+    expect(nav.getByText('Auditor')).toBeInTheDocument()
+  })
+
+  it('una ruta que no existe lleva al auditor a la auditoría (spec frontend/019, criterio 1)', async () => {
+    const router = renderAt('/no-existe', 'AUDITOR')
+
+    expect(await heading('Auditoría')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/audit-logs')
+  })
+
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'AUDITOR'])('%s no ve Administración y en /admin ve el aviso de acceso denegado (spec frontend/019, criterio 8)', async role => {
     const router = renderAt('/admin/categories', role)
 
-    expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/categories')
     expect(tabs()).not.toContain('/admin')
   })
 
   it.each<[Role, string]>([
     ['CITIZEN', '/admin/technicians'], ['OPERATOR', '/admin/technicians'], ['TECHNICIAN', '/admin/technicians'],
-    ['CITIZEN', '/admin/staff'], ['OPERATOR', '/admin/staff'], ['TECHNICIAN', '/admin/staff'],
-  ])('%s vuelve a su inicio desde %s (specs frontend/016, criterio 8, y frontend/017, criterio 9)', async (role, path) => {
+    ['CITIZEN', '/admin/staff'], ['OPERATOR', '/admin/staff'], ['TECHNICIAN', '/admin/staff'], ['AUDITOR', '/admin/staff'],
+  ])('%s ve el aviso de acceso denegado en %s (specs frontend/016, criterio 8, frontend/017, criterio 9, y frontend/019, criterio 8)', async (role, path) => {
     const router = renderAt(path, role)
 
-    expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(path)
   })
 
-  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s vuelve a su inicio desde /admin/priority-suggestions (spec lifecycle/012, criterio 28)', async role => {
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'AUDITOR'])('%s ve el aviso de acceso denegado en /admin/priority-suggestions y vuelve a su inicio con "Ir a mi área" (spec lifecycle/012, criterio 28, y frontend/019, criterio 8)', async role => {
     const router = renderAt('/admin/priority-suggestions', role)
 
-    expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/inbox')
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/priority-suggestions')
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
+    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Bandeja', '/inbox'], TECHNICIAN: ['Bandeja', '/inbox'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
+    expect(await heading(home[role as keyof typeof home][0])).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
 
   it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s llega a Nueva desde la navegación y solo marca esa sección', async role => {
@@ -145,11 +174,36 @@ describe('navegación según el rol', () => {
     expect(nav.querySelector('[aria-current]')).toBeNull()
   })
 
-  it('una ruta que su rol no puede ver lleva a su inicio', async () => {
+  it('una ruta que su rol no puede ver muestra el aviso, con su cabecera, y "Ir a mi área" lleva a su inicio sin cerrar la sesión (spec frontend/019, criterio 8)', async () => {
     const router = renderAt('/inbox', 'CITIZEN')
+
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/inbox')
+    expect(tabs()).toEqual(['/incidents', '/incidents/new', '/notifications', '/profile'])
+    expect(screen.getByRole('status')).toHaveTextContent('No tienes permiso para ver esta página')
+    expect(screen.queryByText(/Bandeja/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
 
     expect(await heading('Mis incidencias')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/incidents')
+  })
+
+  it('el aviso de acceso denegado lleva el foco a su título y su botón es de tamaño táctil (spec frontend/019, criterio 9)', async () => {
+    renderAt('/admin/staff', 'AUDITOR')
+
+    const title = await heading('Acceso denegado')
+    await waitFor(() => expect(title).toHaveFocus())
+    expect(screen.getByRole('status')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Ir a mi área' })).toHaveClass('up-button')
+  })
+
+  it.each(['/incidents/new', '/incidents/42'])('el auditor no puede abrir %s (spec frontend/019, criterio 12)', async path => {
+    renderAt(path, 'AUDITOR')
+
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
+    expect(await heading('Auditoría')).toBeInTheDocument()
   })
 
   it('una ruta que no existe lleva al inicio', async () => {
@@ -182,13 +236,37 @@ describe('navegación según el rol', () => {
   })
 })
 
+describe('sesión caducada (spec frontend/019, criterio 6)', () => {
+  it('el operador vuelve a la bandeja con sus filtros después de entrar otra vez', async () => {
+    const router = renderAt('/inbox?statuses=VALIDATED&priority=HIGH', 'OPERATOR')
+    await heading('Bandeja')
+    server.use(http.get('*/api/v1/categories', () => HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })))
+
+    // when: una petición responde 401
+    await act(async () => { await apiFetch('/api/v1/categories').catch(() => undefined) })
+    expect(await screen.findByRole('status')).toHaveTextContent('Tu sesión ha caducado. Vuelve a entrar.')
+    server.resetHandlers()
+
+    // and: vuelve a entrar
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Correo electrónico'), users.OPERATOR.email)
+    await user.type(screen.getByLabelText('Contraseña'), PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    // then
+    expect(await heading('Bandeja')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/inbox')
+    expect(router.state.location.search).toBe('?statuses=VALIDATED&priority=HIGH')
+  })
+})
+
 describe('número de avisos sin leer en la campana (spec frontend/010)', () => {
   const unreadCountIs = (unreadCount: number) =>
     server.use(http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ unreadCount })))
   const nav = () => within(screen.getByRole('navigation', { name: 'Navegación principal' }))
-  const homeOf: Record<Role, string> = { CITIZEN: 'Mis incidencias', OPERATOR: 'Bandeja', TECHNICIAN: 'Bandeja', ADMIN: 'Administración' }
+  const homeOf: Record<Role, string> = { CITIZEN: 'Mis incidencias', OPERATOR: 'Bandeja', TECHNICIAN: 'Bandeja', ADMIN: 'Administración', AUDITOR: 'Auditoría' }
 
-  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN'])('%s con 3 sin leer ve "3" y el enlace se anuncia como "Avisos, 3 sin leer" (criterio 1)', async role => {
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN', 'AUDITOR'])('%s con 3 sin leer ve "3" y el enlace se anuncia como "Avisos, 3 sin leer" (criterio 1)', async role => {
     unreadCountIs(3)
     renderAt('/', role)
     await heading(homeOf[role])

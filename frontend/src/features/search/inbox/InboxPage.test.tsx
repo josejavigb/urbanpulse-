@@ -477,7 +477,8 @@ describe('InboxPage (spec search/007)', () => {
       renderApp('/inbox', role)
 
       if (role === 'CITIZEN') {
-        await screen.findByRole('heading', { name: 'Mis incidencias' })
+        // La bandeja no es suya: ve el aviso de acceso denegado (spec frontend/019, criterio 8)
+        await screen.findByRole('heading', { name: 'Acceso denegado' })
       } else {
         await screen.findByRole('link', { name: /Farola apagada en Larios/ })
       }

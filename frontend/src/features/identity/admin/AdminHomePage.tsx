@@ -6,9 +6,9 @@ import './admin.css'
 const sections = [
   { to: '/admin/departments', title: 'Departamentos', detail: 'Crear, renombrar, dar de baja y reactivar.' },
   { to: '/admin/categories', title: 'Categorías', detail: 'Crear, cambiar su nombre o su departamento, dar de baja y reactivar.' },
-  { to: '/admin/staff', title: 'Cuentas de personal', detail: 'Dar de alta operadores y técnicos, y ver todo el personal.' },
+  { to: '/admin/staff', title: 'Cuentas de personal', detail: 'Dar de alta operadores, técnicos y auditores, y ver todo el personal.' },
   { to: '/admin/technicians', title: 'Técnicos', detail: 'Los departamentos de cada técnico.' },
-  { to: '/admin/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
+  { to: '/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
   { to: '/admin/priority-suggestions', title: 'Prioridad sugerida', detail: 'La prioridad que se propone para las incidencias de cada categoría.' },
 ]
 
