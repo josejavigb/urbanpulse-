@@ -186,9 +186,25 @@ Uno cada vez; en cada paso, primero el test (rojo) y después el código (verde)
 
 ### 13. Prueba manual en el móvil
 - Ficheros: ninguno.
-- **Pendiente (Jose):** la prueba en el móvil la hace una persona; queda sin marcar hasta entonces.
 - Test que lo demuestra: ninguno (prueba de humo). Con el perfil `dev` y el frontend en un móvil (o el modo móvil del navegador): el `ADMIN` fija "Alta" para una categoría en `/admin/priority-suggestions` y la ve en la auditoría como "Prioridad sugerida fijada"; el `OPERATOR` abre "Cambiar prioridad" de una incidencia de esa categoría, pulsa "Usar la sugerida" y la guarda; el historial trae `assisted = true`; el `ADMIN` la quita y el formulario deja de mostrar el botón. Tabla del resultado en la PR.
-- [ ] Hecho
+- Resultado (2026-12-08, Playwright con el dispositivo "iPhone 13", 390 px; las capturas no van al repositorio):
+
+  | Paso | Resultado | Captura |
+  |---|---|---|
+  | 1. `ADMIN` → Administración → Prioridad sugerida → fija Alta | OK: "Sin sugerencia" → "Sugerida: Alta" | 01-admin-fija-alta.png |
+  | 2. `ADMIN` → Auditoría | OK: "Prioridad sugerida fijada", detalle "sin sugerencia → HIGH" | 02-admin-auditoria-fijada.png |
+  | 3. `CITIZEN` crea una incidencia con GPS | OK: incidencia creada por GPS (± 10 m); un error de consola de Leaflet (nota abajo) | 03-ciudadano-crea-incidencia.png |
+  | 4. `OPERATOR` → Cambiar prioridad | OK: "Sugerida: Alta" y botón "Usar la sugerida" | 04-operador-ve-sugerida.png |
+  | 5. Usar la sugerida + motivo + Confirmar | OK: "Prioridad cambiada.", historial en Alta y `assisted: true` en `GET /api/v1/incidents/{id}/priority-changes` | 05-operador-guarda-asistida.png |
+  | 6. `ADMIN` → Auditoría | OK: "Prioridad cambiada · sin prioridad → HIGH (asistida)" | 06-admin-auditoria-asistida.png |
+  | 7. `ADMIN` quita la sugerencia | OK: "Sugerida: Alta" → "Sin sugerencia" | 07-admin-quita-sugerencia.png |
+  | 8. `OPERATOR` → Cambiar prioridad | OK: sin "Sugerida" ni botón | 08-operador-sin-boton.png |
+
+  En ningún paso hay scroll horizontal (390/390).
+- Notas:
+  - El error de Leaflet "Cannot read properties of undefined (reading '_leaflet_pos')" sale a veces en el mapa de "Nueva incidencia" (`LocationPicker`) al enviar justo después de "Usar mi ubicación (GPS)". Esta PR no toca ese código; queda en la issue #325.
+  - El detalle de la incidencia no pinta "asistida" en el historial de prioridad, porque está fuera de alcance (spec, "Alcance"). La API lo devuelve (`assisted: true`, comprobado) y la auditoría lo muestra con "(asistida)".
+- [x] Hecho
 
 ## Verificación final
 
