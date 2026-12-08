@@ -1,11 +1,11 @@
 ---
-status: proposed
-date: 2026-12-06
+status: accepted
+date: 2026-12-08
 ---
 
 # Observar los servicios con Actuator, Micrometer, Prometheus y Grafana, y medir con k6
 
-Derivado del [DD-007](../../design-docs/DD-007-observabilidad-sli-slo.md) (6.1 a 6.5, 7.2, 7.5, 7.6 y sección 8), validado el 1 de diciembre. Se aplica a todos los servicios de [ADR-0022](0022-separar-auditoria-y-datos-externos-en-servicios.md) (propuesto).
+Derivado del [DD-007](../../design-docs/DD-007-observabilidad-sli-slo.md) (6.1 a 6.5, 7.2, 7.5, 7.6 y sección 8), validado el 1 de diciembre. Se aplica a todos los servicios de [ADR-0022](0022-separar-auditoria-y-datos-externos-en-servicios.md).
 
 ## Contexto
 

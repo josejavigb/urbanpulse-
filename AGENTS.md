@@ -68,6 +68,16 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0019: `search` solo puede usar de `lifecycle` `AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07 y ámbito del técnico en el panel), escuchar sus eventos de estado, prioridad y asignación para la tabla de resumen del panel (DD-006) y leer con el método paginado del relleno las fechas de resolución y cierre y el departamento activo. Sustituye a 0014.
   - 0015: `search` puede listar distritos y filtrar lotes acotados de incidencias mediante `urbancontext.UrbanContextService` (RF07).
   - 0016: RF08 devuelve una selección limitada de puntos con `truncated`, sin cursor ni COUNT; excepción exclusiva del mapa a 0008. Los demás listados mantienen su paginación.
+  - 0018: `uuid` estable e inmutable de la incidencia junto al `Long`, que sigue siendo la clave y va en las URL; `IncidentCreated` lleva `incidentUuid` e `IncidentService.uuidOf`/`idOf` traducen entre los dos.
+  - 0027: observabilidad con Actuator y Micrometer en un puerto de gestión interno, logs JSON con `requestId`, Prometheus, Grafana y `postgres_exporter` (perfil `observability`) y k6 en contenedor (perfil `loadtest`).
+  - Segunda iteración, que se implanta en la etapa 4 (`workspace.dsl` los dibuja como `Futuro` hasta que existan):
+    - 0020: servicio de auditoría con su propia base de datos (`audit-db`), registro de solo añadir y tablas resumen, alimentado desde el registro de eventos del monolito.
+    - 0021: rol `AUDITOR`, que solo lee la auditoría y no hereda permisos.
+    - 0022: el monolito más dos servicios (auditoría y datos externos), una base de datos por servicio y nginx en el frontend. Sustituye en parte a 0003: el monolito deja de ser el único proceso.
+    - 0023: comunicación entre servicios por HTTP desde el registro de eventos (*Transactional Outbox*), con sobre común (`eventId`, `incidentUuid`), receptores idempotentes, tabla de eventos fallidos y clave de servicio. Amplía 0004.
+    - 0024: tokens firmados con RS256; `identity` firma con la clave privada y cada servicio verifica con la pública. Cambia la firma HS256 de 0001.
+    - 0025: resiliencia común con Resilience4j (tiempos de espera, *Retry* y *Circuit Breaker*) en el monolito y en datos externos.
+    - 0026: cabecera `Idempotency-Key` para repetir sin duplicar las operaciones que la declaren. Complementa 0008.
 - **Rechazadas (`rejected`):**
   - **0007 (Spring Security): no la apliques.** No añadas Spring Security: manda el JWT manual de 0001. Se puede retomar con un ADR nuevo al desplegar en AWS.
 
@@ -101,6 +111,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 - **Registro de auditoría (RF18, spec `identity/008`):** implantado. Para dejar constancia de un cambio relevante, publica `shared.AuditableAction` en tu servicio, dentro de la transacción y solo si la acción cambia algo; `identity` lo guarda en `audit_logs` (solo se añaden filas) y el `ADMIN` lo consulta en `GET /api/v1/audit-logs`. Guía en la skill `backend-module`.
 - **Correo (ADR-0013, spec `lifecycle/005`):** cada usuario elige si recibe también por correo sus notificaciones (`GET`/`PUT /api/v1/notification-preferences`, desactivado por defecto). Si lo tiene activo, la notificación nace en `PENDING` y `EmailNotificationListener` la envía con `JavaMailSender` después del commit: reserva el envío (`SENDING`) y lo intenta hasta 3 veces solo si el servidor rechaza la conexión, sin duplicar nunca el correo (`SENT` o `FAILED`, spec `lifecycle/008`). En tus tests, simula `JavaMailSender` con `@MockitoBean`; en local, Mailpit (`docs/development.md`).
 - **Acciones del sistema (spec `lifecycle/006`):** el cierre automático por plazo guarda `actorId` nulo ("Sistema") en `StatusChange`, `IncidentStatusChanged` y la auditoría; quien consuma esos eventos debe tolerar un actor nulo.
+- **Observabilidad (ADR-0027, spec `shared/001`):** implantada. Actuator solo en el puerto de gestión (`MANAGEMENT_PORT`, 8081, sin publicar) con `health` y `prometheus`; las métricas de HTTP usan la ruta como plantilla, nunca ids. Si añades una métrica, no le pongas etiquetas con ids ni datos personales. Cómo levantar Prometheus y Grafana: `docs/development.md`.
 - **Contrato OpenAPI (ADR-0008, spec `identity/007`):** implantado. `OpenApiContractTest` compara `/v3/api-docs` con `docs/api/openapi.json` y falla si no coinciden. Si tu PR cambia la API, regenera con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y sube el fichero. Todos los endpoints piden el token en el contrato salvo los marcados con `@SecurityRequirements`.
 - Ningún bloque reorganiza código ajeno.
 

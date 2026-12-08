@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-06
+status: accepted
+date: 2026-12-08
 ---
 
 # Comunicar el monolito con los servicios por HTTP desde el registro de eventos, con un sobre común
@@ -15,7 +15,7 @@ Derivado del [DD-001](../../design-docs/DD-001-arquitectura-segunda-iteracion.md
   - **RQ-03:** con los datos externos parados, crear una incidencia responde `201` y el contexto se completa al volver.
   - **SLO propuesto (DD-007):** con el receptor en pie, un evento llega en menos de 60 s aunque falle el primer envío.
 - Hoy el registro de eventos (ADR-0004) guarda cada publicación en la misma transacción que el cambio, pero las incompletas solo se reenvían al arrancar.
-- La incidencia se identifica entre servicios por su UUID ([ADR-0018](0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md), propuesto).
+- La incidencia se identifica entre servicios por su UUID ([ADR-0018](0018-uuid-estable-de-la-incidencia-junto-al-id-numerico.md)).
 
 ## Opciones consideradas
 
