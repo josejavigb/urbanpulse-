@@ -89,8 +89,14 @@ class LifecycleOpenApiErrorsIntegrationTest {
                         "400", MALFORMED, "401", UNAUTHORIZED, "403", FORBIDDEN,
                         "404", INCIDENT_NOT_FOUND,
                         "409", List.of("PRIORITY_UNCHANGED", "INCIDENT_NOT_ACCEPTING_PRIORITY", "INCIDENT_LOCKED"),
-                        "422", VALIDATION)),
+                        // spec lifecycle/012: los dos 422 de la sugerencia
+                        "422", List.of("VALIDATION_ERROR", "PRIORITY_SUGGESTION_UNAVAILABLE",
+                                "PRIORITY_SUGGESTION_MISMATCH"))),
                 Arguments.of("get", "/api/v1/incidents/{id}/priority-changes", staffHistory),
+                // spec lifecycle/012
+                Arguments.of("get", "/api/v1/incidents/{id}/priority-suggestion", Map.of(
+                        "400", MALFORMED, "401", UNAUTHORIZED, "403", FORBIDDEN, "404", INCIDENT_NOT_FOUND)),
+                Arguments.of("get", "/api/v1/priority-suggestions", Map.of("401", UNAUTHORIZED, "403", FORBIDDEN)),
                 Arguments.of("get", "/api/v1/notification-preferences", Map.of("401", UNAUTHORIZED)),
                 Arguments.of("put", "/api/v1/notification-preferences", Map.of(
                         "400", MALFORMED, "401", UNAUTHORIZED, "422", VALIDATION)));
@@ -100,13 +106,36 @@ class LifecycleOpenApiErrorsIntegrationTest {
     @MethodSource("operations")
     void operation_documentsExactlyItsSpecErrorsAsProblemDetail(
             String method, String path, Map<String, List<String>> expectedErrors) {
+        assertDocumentsExactly(method, path, List.of("200"), expectedErrors);
+    }
+
+    // Las operaciones que no responden solo 200 (spec lifecycle/012, "Contrato")
+    static Stream<Arguments> operationsWithOtherSuccess() {
+        return Stream.of(
+                Arguments.of("put", "/api/v1/priority-suggestions/{categoryId}", List.of("200", "201"), Map.of(
+                        "400", MALFORMED, "401", UNAUTHORIZED, "403", FORBIDDEN,
+                        "422", List.of("VALIDATION_ERROR", "INVALID_CATEGORY"))),
+                Arguments.of("delete", "/api/v1/priority-suggestions/{categoryId}", List.of("204"), Map.of(
+                        "400", MALFORMED, "401", UNAUTHORIZED, "403", FORBIDDEN,
+                        "404", List.of("PRIORITY_SUGGESTION_NOT_FOUND"))));
+    }
+
+    @ParameterizedTest(name = "{0} {1}")
+    @MethodSource("operationsWithOtherSuccess")
+    void operationWithOtherSuccess_documentsExactlyItsSpecErrorsAsProblemDetail(
+            String method, String path, List<String> successCodes, Map<String, List<String>> expectedErrors) {
+        assertDocumentsExactly(method, path, successCodes, expectedErrors);
+    }
+
+    private void assertDocumentsExactly(String method, String path, List<String> successCodes,
+                                        Map<String, List<String>> expectedErrors) {
         // given: la operación en el contrato generado
         Map<String, Map<String, Object>> responses = apiDocs.read(
                 "$.paths['" + path + "']." + method + ".responses");
 
-        // then: conserva el 200 y documenta exactamente los errores de la tabla de la spec
-        assertThat(responses).containsKey("200");
-        assertThat(responses.keySet().stream().filter(code -> !code.equals("200")))
+        // then: conserva sus respuestas de éxito y documenta exactamente los errores de la tabla de la spec
+        assertThat(responses).containsKeys(successCodes.toArray(String[]::new));
+        assertThat(responses.keySet().stream().filter(code -> !successCodes.contains(code)))
                 .containsExactlyInAnyOrderElementsOf(expectedErrors.keySet());
 
         // and: cada error tiene cuerpo ProblemDetail y nombra sus code en la descripción

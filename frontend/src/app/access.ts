@@ -24,6 +24,7 @@ export const protectedRoutes = [
   { path: '/admin/categories', screen: 'Categorías', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/audit-logs', screen: 'Auditoría', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/technicians', screen: 'Técnicos', roles: ['ADMIN'], owner: 'P1' },
+  { path: '/admin/priority-suggestions', screen: 'Prioridad sugerida', roles: ['ADMIN'], owner: 'P3' },
   { path: '/admin/staff', screen: 'Cuentas de personal', roles: ['ADMIN'], owner: 'P1' },
 ] as const satisfies readonly { path: string; screen: string; roles: readonly Role[]; owner: string; available?: boolean }[]
 

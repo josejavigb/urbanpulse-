@@ -17,7 +17,8 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Cambio de prioridad de una incidencia con su justificación (spec lifecycle/004, RF10). Solo se añaden filas.
+ * Cambio de prioridad de una incidencia con su justificación (spec lifecycle/004, RF10), manual o asistido por la
+ * sugerencia de su categoría (spec lifecycle/012). Solo se añaden filas.
  * incidentId y actorId son ids de otros módulos, sin relación JPA (ADR-0003).
  */
 @Entity
@@ -48,6 +49,10 @@ public class PriorityChange {
     @Column(nullable = false, length = ReasonLimits.MAX_REASON_LENGTH)
     private String reason;
 
+    // true si el operador aceptó la prioridad sugerida para la categoría (spec lifecycle/012)
+    @Column(nullable = false)
+    private boolean assisted;
+
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -56,13 +61,15 @@ public class PriorityChange {
      * precisión de PostgreSQL.
      */
     public static PriorityChange record(Long incidentId, Long actorId, IncidentPriority oldPriority,
-                                        IncidentPriority newPriority, String reason, Instant createdAt) {
+                                        IncidentPriority newPriority, String reason, boolean assisted,
+                                        Instant createdAt) {
         PriorityChange change = new PriorityChange();
         change.incidentId = incidentId;
         change.actorId = actorId;
         change.oldPriority = oldPriority;
         change.newPriority = newPriority;
         change.reason = reason;
+        change.assisted = assisted;
         change.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);
         return change;
     }

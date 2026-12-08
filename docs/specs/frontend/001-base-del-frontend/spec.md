@@ -107,6 +107,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/audit-logs` | Auditoría (spec `frontend/008`); el área de solo lectura del auditor (spec `frontend/019`) | `AUDITOR`, `ADMIN` | P1 |
 | `/admin/audit-logs` | Lleva a `/audit-logs` con su consulta (spec `frontend/019`) | `ADMIN` | P1 |
 | `/admin/technicians` | Técnicos y sus departamentos (spec `frontend/016`) | `ADMIN` | P1 |
+| `/admin/priority-suggestions` | Prioridad sugerida por categoría (spec `lifecycle/012`) | `ADMIN` | P3 |
 | `/admin/staff` | Cuentas de personal: alta y lista (spec `frontend/017`) | `ADMIN` | P1 |
 
 Cada dueño sustituye el componente "En construcción" de su ruta por su pantalla, en `src/features/<su módulo>/`. Si necesita otra ruta, la añade a esta tabla en su spec.
