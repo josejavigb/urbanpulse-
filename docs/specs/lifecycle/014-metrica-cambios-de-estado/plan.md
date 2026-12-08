@@ -82,7 +82,7 @@ Uno cada vez, y cada paso deja el proyecto compilando y en verde. En cada paso, 
   - una incidencia resuelta hace más del plazo: `task.closeExpired()` sube en 1 `to_status="CLOSED"`;
   - una resuelta dentro del plazo, o reabierta después de resolverse: `closeExpired()` no sube `CLOSED`.
 - Verificar: `./mvnw -Dtest=AutoCloseIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Los 8 contadores al arrancar (primero el test)
 
