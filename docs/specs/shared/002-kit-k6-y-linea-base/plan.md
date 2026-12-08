@@ -45,7 +45,7 @@ Convención de ficheros:
   - ningún umbral aborta;
   - una operación desconocida lanza un error.
 - Verificar: `node --test 'scripts/performance/kit/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Configuración, inicio de sesión y operaciones de k6
 
@@ -64,7 +64,7 @@ Convención de ficheros:
   - `accounts.test.mjs`: reparto por VU, vuelta al principio y los dos conjuntos;
   - un script de prueba temporal que llama una vez a cada operación contra el entorno local con `ACCOUNTS=dev` termina con todos los *checks* en verde.
 - Verificar: `node --test 'scripts/performance/kit/**/*.test.mjs'` y `docker compose --profile loadtest run --rm -e ACCOUNTS=dev k6 run /scripts/kit/try-operations.js` (el script de prueba se borra al acabar el paso).
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Fases, *pacing*, etiquetas de sistema y resumen
 
