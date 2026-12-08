@@ -55,7 +55,7 @@ Toda transición no listada devuelve **409** con `code: INVALID_STATUS_TRANSITIO
 
 Según la propuesta v12 se cubren 23 de los 26, y quedan fuera **RF20** (asistencia con un modelo entrenado), **RF25** (correlación histórica) y **RAG**. Además, el equipo acotó la v1 a lo urbano con datos de Málaga:
 
-- **RF10:** solo prioridad manual; la asistida es predicción.
+- **RF10:** prioridad manual o asistida por una sugerencia por categoría (spec `lifecycle/012`); la predicción es el RF20, fuera de la v1.
 - **RF14:** notificaciones dentro de la app y, si el usuario lo activa, también por correo (ADR-0013, spec `lifecycle/005`).
 - **RF23:** solo fuentes de Málaga, sin meteorología.
 - **RF04:** sin geocodificador externo.
