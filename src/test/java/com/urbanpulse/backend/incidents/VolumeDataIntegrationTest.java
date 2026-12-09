@@ -387,7 +387,7 @@ class VolumeDataIntegrationTest {
         Map<String, Object> withHash = jdbc.queryForMap("""
                 select count(*) filter (where role = 'CITIZEN') as citizens,
                        count(*) filter (where role = 'CITIZEN'
-                                          and email <= 'carga-citizen-0000050@volumen.urbanpulse.invalid') as first_citizens,
+                                          and substring(email from '^carga-citizen-([0-9]{7})@')::integer <= 50) as first_citizens,
                        count(*) filter (where role = 'OPERATOR') as operators,
                        count(*) filter (where role = 'TECHNICIAN') as technicians,
                        count(*) filter (where role not in ('CITIZEN', 'OPERATOR', 'TECHNICIAN')) as others

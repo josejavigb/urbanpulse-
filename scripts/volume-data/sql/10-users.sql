@@ -1,7 +1,8 @@
 -- Usuarios generados (spec incidents/010, "Datos" y decisión 10): un ciudadano por cada 10 incidencias (como mínimo
 -- 50), 10 operadores y 30 técnicos. Se añaden a los del perfil dev, que ya están en la plantilla.
--- Ninguno puede iniciar sesión: password_hash es obligatorio y reciben un valor que no es un hash BCrypt, así que no
--- corresponde a ninguna contraseña.
+-- Se crean con un valor de password_hash que no es un hash BCrypt, así que no corresponde a ninguna contraseña. Después,
+-- los 50 primeros ciudadanos y todo el personal generado reciben la contraseña del perfil dev para el kit de k6 (spec
+-- shared/002, decisión 12); los demás siguen sin poder iniciar sesión.
 
 begin;
 
@@ -34,6 +35,15 @@ from vd_params p
                                     (2, 'OPERATOR', 'Operador', c.operators),
                                     (3, 'TECHNICIAN', 'Técnico', c.technicians)) as kind(ord, role, label, total)
          cross join lateral generate_series(1, kind.total) as n;
+
+-- Cuentas del kit de k6 (spec shared/002, decisión 12): los 50 primeros ciudadanos generados por número (todos si hay
+-- menos) y todo el personal generado entran con la contraseña del perfil dev. El hash se copia de la cuenta dev de la
+-- plantilla, así que el SQL no lleva ningún hash ni ningún secreto nuevo
+update users
+set password_hash = (select password_hash from users where email = 'ciudadano@urbanpulse.dev')
+where email like '%@volumen.urbanpulse.invalid'
+  and (role in ('OPERATOR', 'TECHNICIAN')
+    or (role = 'CITIZEN' and substring(email from '^carga-citizen-([0-9]{7})@')::integer <= 50));
 
 -- Los usuarios del perfil dev se crean con la hora de la plantilla (db/seed/afterMigrate.sql), después de sus acciones
 -- generadas: aquí pasan a la misma fecha que los generados, así que la tabla tampoco depende del día de la generación
