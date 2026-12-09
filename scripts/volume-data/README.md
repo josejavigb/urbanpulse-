@@ -65,6 +65,20 @@ Restaura `urbanpulse_ref_<N>` en la base de trabajo (con las mismas comprobacion
 
 Usuarios, incidencias, historial de estados, asignaciones, prioridades, avisos, candidatos a duplicado y auditoría: las tablas que leen las consultas que se miden. Las categorías y los departamentos son los de Flyway, y los usuarios del perfil `dev` se conservan para iniciar sesión.
 
+### Cuentas que pueden iniciar sesión
+
+Todas con la contraseña del perfil `dev`, `urbanpulse-dev` (decisión 10 de la spec; las usa el kit de k6, spec `shared/002`, decisión 12):
+
+- los usuarios del perfil `dev` (`ciudadano@urbanpulse.dev`, `operador@urbanpulse.dev`…);
+- los 50 primeros ciudadanos generados, de `carga-citizen-0000001@volumen.urbanpulse.invalid` a `carga-citizen-0000050@volumen.urbanpulse.invalid` (todos si en ese tamaño hay menos);
+- los 10 operadores generados (`carga-operator-0000001` a `0000010`) y los 30 técnicos generados (`carga-technician-0000001` a `0000030`), con el mismo dominio.
+
+El SQL no lleva ninguna contraseña ni ningún hash: copia el `password_hash` de `ciudadano@urbanpulse.dev`, que ya está en la plantilla. Los demás ciudadanos generados (del 51 en adelante) no pueden iniciar sesión: su `password_hash` no es un hash BCrypt.
+
+### Versión 2 del script
+
+`scriptVersion` pasa a `2` por dos cambios en los datos: los técnicos siguen la regla de departamentos de la spec `lifecycle/010` (deuda D-L21, #328) y algunos usuarios generados pueden iniciar sesión (#341). Las plantillas hechas con la versión 1 tienen otra huella y no tienen esas cuentas: **vuelve a generarlas antes de medir** (#229, #195 y #237).
+
 Cada base generada lleva dos tablas propias, que no existen en la de la aplicación:
 
 - `dataset_info`: semilla, tamaño, fecha de referencia, reparto, versión del script, última migración de Flyway, fecha de generación, fecha de verificación (`verified_at`, vacía hasta que `verify` termina sin reglas incumplidas), recuentos de cada tabla y la huella (SHA-256 de lo que entra: todo lo anterior salvo las fechas y los recuentos). Viaja con los datos: cada copia restaurada lleva la suya.
@@ -86,7 +100,7 @@ Está en un solo sitio, [`lib/distribution.mjs`](lib/distribution.mjs), y entra 
 | Distritos | Carretera de Cádiz 20 %, Cruz de Humilladero 14 %, Centro 13 %, Este 12 %, Bailén-Miraflores 10 %, Teatinos-Universidad 9 %, Ciudad Jardín 6 %, Palma-Palmilla 6 %, Puerto de la Torre 5 %, Campanillas 3 %, Churriana 2 %. Coordenadas a menos de 1,5 km del centro del distrito |
 | Posición | GPS 70 % (con precisión de 3 a 30 m), mapa 25 %, manual 5 % |
 | Prioridad | Al validar: `LOW` 35 %, `MEDIUM` 40 %, `HIGH` 20 %, `URGENT` 5 %, cada una con su fila en `priority_changes` |
-| Usuarios | Un ciudadano por cada 10 incidencias (como mínimo 50), 10 operadores y 30 técnicos, que no pueden iniciar sesión (su `password_hash` no es un hash BCrypt), más los del perfil `dev`. Cada técnico generado pertenece a un departamento activo, por turnos (5 por departamento); los del perfil `dev` conservan los suyos. El ciudadano del perfil `dev` reporta 50 incidencias |
+| Usuarios | Un ciudadano por cada 10 incidencias (como mínimo 50), 10 operadores y 30 técnicos, más los del perfil `dev`. Los 50 primeros ciudadanos y todo el personal generado inician sesión con `urbanpulse-dev`; los demás, no (su `password_hash` no es un hash BCrypt). Cada técnico generado pertenece a un departamento activo, por turnos (5 por departamento); los del perfil `dev` conservan los suyos. El ciudadano del perfil `dev` reporta 50 incidencias |
 | Asignaciones | Una por cada paso a `ASSIGNED`, con el técnico que la acepta, que es siempre de su departamento (`user_departments`), como exige `:start` (spec `lifecycle/010`). Solo termina cuando la sustituye otra, así que las cerradas conservan la suya |
 | Avisos | Uno por cambio de estado para quien la reportó, salvo en su propia reapertura. Sin leer, el 20 %, sobre todo los recientes |
 | Candidatos a duplicado | El 3 % de las incidencias, contra una de las 30 anteriores: `PENDING` 50 %, `CONFIRMED` 30 %, `REJECTED` 20 % |
