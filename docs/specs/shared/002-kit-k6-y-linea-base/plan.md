@@ -151,7 +151,7 @@ Convención de ficheros:
   - la ventana con menos de 100 muestras sale "no verificable";
   - los campos que espera `block2/ANALYSIS.md`.
 - Verificar: `node --test 'scripts/performance/kit/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Sin `url`, sin ids y sin tokens (criterio 3)
 
@@ -164,7 +164,7 @@ Convención de ficheros:
 
   El job del CI del paso 10 lo ejecuta también sobre la salida real del humo.
 - Verificar: `node --test 'scripts/performance/kit/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. Informe de varias repeticiones (criterio 5)
 
