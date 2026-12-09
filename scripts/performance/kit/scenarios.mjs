@@ -1,0 +1,81 @@
+// Fases, opciones y resumen del kit (spec shared/002, decisiones 2, 5 y 6). Módulo puro: lo importan k6 y Node.
+import { thresholdsFor } from './slo.mjs';
+
+/** Etiquetas de sistema de k6 que se conservan: todas las útiles menos url (lleva ids; riesgo R-3) y vu/iter. */
+export const SYSTEM_TAGS = Object.freeze(['status', 'method', 'name', 'group', 'check', 'error', 'error_code',
+  'scenario', 'expected_response', 'proto', 'tls_version']);
+
+/** Estadísticas del resumen: med es el p50 (DD-007, "Contrato del kit"). */
+export const SUMMARY_TREND_STATS = Object.freeze(['med', 'p(95)', 'p(99)', 'avg', 'min', 'max', 'count']);
+
+/** Tiempo que se deja a las iteraciones en curso al acabar una fase antes de empezar la siguiente. */
+export const PHASE_GAP_SECONDS = 2;
+
+/** '30s', '2m', '1m30s' o un número de segundos → segundos. */
+export function seconds(duration) {
+  if (typeof duration === 'number') return duration;
+  const match = /^(?:(\d+)m)?(?:(\d+)s)?$/.exec(duration ?? '');
+  if (!match || (match[1] === undefined && match[2] === undefined)) throw new Error(`Duración no válida: ${duration}`);
+  return Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0);
+}
+
+/**
+ * Dos escenarios constant-vus para una operación: calentamiento (phase=warmup) y medida (phase=measure), que empieza
+ * cuando acaba el primero. Sin calentamiento (warmup = 0), solo la medida. `tags` lleva experiment, condition y
+ * repetition; operation la pone cada petición.
+ */
+export function phased(operation, { vus, warmup = '30s', measure = '2m', exec, tags = {}, startAt = 0 }) {
+  if (!exec) throw new Error(`Falta exec para ${operation}`);
+  const warmupSeconds = seconds(warmup);
+  const scenario = (phase, start, duration) => ({
+    executor: 'constant-vus', vus, duration: `${duration}s`, startTime: `${start}s`, gracefulStop: `${PHASE_GAP_SECONDS}s`,
+    exec, tags: Object.assign({}, tags, { phase }),
+  });
+  const scenarios = {};
+  let start = startAt;
+  if (warmupSeconds > 0) {
+    scenarios[`${operation}_warmup`] = scenario('warmup', start, warmupSeconds);
+    start += warmupSeconds + PHASE_GAP_SECONDS;
+  }
+  scenarios[`${operation}_measure`] = scenario('measure', start, seconds(measure));
+  return scenarios;
+}
+
+/** Opciones de k6 de un experimento: escenarios, umbrales de los SLO, estadísticas del resumen y etiquetas de sistema. */
+export function buildOptions({ scenarios, operations, baseline = true }) {
+  return {
+    scenarios,
+    thresholds: thresholdsFor(operations, { baseline }),
+    summaryTrendStats: [...SUMMARY_TREND_STATS],
+    systemTags: [...SYSTEM_TAGS],
+    setupTimeout: '5m',
+  };
+}
+
+const JWT = /eyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}/;
+
+/** Lo que se escribe en summary.json: el resumen de k6 sin setup_data, que lleva los tokens. Falla si queda alguno. */
+export function publicSummary(data) {
+  const copy = Object.assign({}, data);
+  delete copy.setup_data;
+  const text = JSON.stringify(copy, null, 2);
+  if (JWT.test(text)) throw new Error('El resumen contiene algo con forma de token: no se escribe');
+  return text;
+}
+
+/** Una línea por operación medida, para la consola: p50, p95, p99, peticiones y checks de la fase de medida. */
+export function consoleSummary(data) {
+  const lines = [];
+  for (const [key, metric] of Object.entries(data.metrics ?? {})) {
+    const match = /^http_req_duration\{operation:([a-z_]+),phase:measure\}$/.exec(key);
+    if (!match) continue;
+    const v = metric.values ?? {};
+    const checks = data.metrics[`checks{operation:${match[1]},phase:measure}`]?.values?.rate;
+    const failed = data.metrics[`http_req_failed{operation:${match[1]},phase:measure}`]?.values?.rate;
+    const ms = x => (x === undefined ? '—' : `${x.toFixed(1)} ms`);
+    lines.push(`${match[1]}: p50 ${ms(v.med)} · p95 ${ms(v['p(95)'])} · p99 ${ms(v['p(99)'])} · ${v.count ?? 0} peticiones` +
+      ` · errores ${failed === undefined ? '—' : `${(failed * 100).toFixed(2)} %`}` +
+      ` · checks ${checks === undefined ? '—' : `${(checks * 100).toFixed(2)} %`}`);
+  }
+  return `${lines.join('\n')}\n`;
+}

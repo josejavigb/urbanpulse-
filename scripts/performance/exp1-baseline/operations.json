@@ -1,0 +1,8 @@
+{
+  "comment": "Experimento 1 (spec shared/002, decisiones 11 y 13). Orden de ejecución: primero lecturas, al final escrituras. Cada condición mide estas operaciones.",
+  "order": ["login", "my_incidents", "incident_detail", "notifications", "staff_inbox", "incident_map", "create_incident", "validate_incident"],
+  "conditions": {
+    "base": ["login", "my_incidents", "incident_detail", "notifications", "staff_inbox", "incident_map", "create_incident", "validate_incident"],
+    "sin-histogramas": ["staff_inbox", "create_incident"]
+  }
+}

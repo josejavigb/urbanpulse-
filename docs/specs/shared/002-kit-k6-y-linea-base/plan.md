@@ -81,7 +81,7 @@ Convención de ficheros:
   - `systemTags` no incluye `url` y sí `name`, `status`, `method`, `scenario`, `check` y `expected_response`;
   - `summaryTrendStats`.
 - Verificar: `node --test 'scripts/performance/kit/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Experimento 1: el script de k6 (decisiones 11 y 12)
 
@@ -94,7 +94,7 @@ Convención de ficheros:
   - `scripts/performance/exp1-baseline/operations.json`: el orden de las operaciones (primero lecturas y al final escrituras) y qué operaciones mide cada condición (`base`: las ocho; `sin-histogramas`: `staff_inbox` y `create_incident`).
 - Test que lo demuestra: con el entorno de desarrollo (perfil `dev`), `MODE=smoke ACCOUNTS=dev` para cada una de las ocho operaciones termina con 0 errores, 0 fallos funcionales y `summary.json` escrito en `/results`.
 - Verificar: `for op in $(jq -r '.base[]' scripts/performance/exp1-baseline/operations.json); do docker compose --profile loadtest run --rm -e MODE=smoke -e ACCOUNTS=dev -e OPERATION=$op k6 run /scripts/exp1-baseline/baseline.js || exit 1; done`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. `meta.json` (criterio 6)
 
