@@ -135,6 +135,20 @@ Métricas del backend y de PostgreSQL, alertas y paneles (ADR-0027, spec `shared
 
    Para medir de verdad, arranca el backend con `SPRING_PROFILES_ACTIVE=dev,perf` en `.env`: sin escribir cada consulta SQL, que cuesta tiempo en las mediciones.
 
+### Medir con el kit de k6 (experimentos de la etapa 3)
+
+Los experimentos se ejecutan con el kit común (spec `shared/002`). La guía completa, con la API del kit para tu experimento, está en [scripts/performance/README.md](../scripts/performance/README.md). Resumen:
+
+```bash
+export JWT_SECRET="$(openssl rand -base64 48)"           # el mismo durante todo el ensayo
+docker compose --profile app --profile observability up -d --build
+node scripts/volume-data/volume.mjs generate --size 10000 # una vez: la base de referencia
+scripts/performance/run.sh exp1-baseline 3                # tres repeticiones de la línea base
+node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baseline/base
+```
+
+`run.sh` restaura la base de referencia en `urbanpulse_bench` antes de cada repetición, arranca el backend contra ella (variable `BACKEND_DB_NAME` de Docker Compose) con `dev,perf`, espera a que no quede trabajo pendiente y deja los resultados en `scripts/performance/results/`, que git ignora. Al terminar, el backend sigue apuntando a `urbanpulse_bench`: para volver a la base de desarrollo, `docker compose --profile app up -d backend`.
+
 ### Seguir una petición en los logs
 
 El backend en Docker escribe cada línea de log como JSON, con el `requestId` de su petición: el mismo valor que la cabecera `X-Request-ID` de la respuesta. Para ver todas las líneas de una petición:
