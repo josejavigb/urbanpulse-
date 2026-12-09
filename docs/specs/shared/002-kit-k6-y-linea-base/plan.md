@@ -132,7 +132,7 @@ Convención de ficheros:
   - `bash -n` sin errores;
   - ensayo manual de los cuatro fallos del criterio 8: Prometheus parado, plantilla sin verificar, backend que no arranca y un tiempo máximo de reposo de 1 s con el *outbox* ocupado. Su salida va en la PR.
 - Verificar: `node --test 'scripts/performance/kit/**/*.test.mjs' && bash -n scripts/performance/run.sh`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Ventanas de 10 s (criterio 4)
 
