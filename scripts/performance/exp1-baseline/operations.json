@@ -1,16 +1,45 @@
 {
   "comment": "Experimento 1 (spec shared/002, decisiones 11 y 13). run.sh ejecuta el script una vez por operación, en este orden (primero lecturas, al final escrituras), con la configuración del backend de cada condición.",
   "script": "baseline.js",
-  "order": ["login", "my_incidents", "incident_detail", "notifications", "staff_inbox", "incident_map", "create_incident", "validate_incident"],
-  "parameters": { "vus": 10, "warmup": "30s", "measure": "2m", "pacingSeconds": 1, "validatePacingSeconds": 5 },
+  "order": [
+    "login",
+    "my_incidents",
+    "incident_detail",
+    "notifications",
+    "staff_inbox",
+    "incident_map",
+    "create_incident",
+    "validate_incident"
+  ],
+  "parameters": {
+    "vus": 10,
+    "warmup": "30s",
+    "measure": "2m",
+    "pacingSeconds": 1,
+    "validatePacingSeconds": 5
+  },
   "conditions": {
     "base": {
-      "operations": ["login", "my_incidents", "incident_detail", "notifications", "staff_inbox", "incident_map", "create_incident", "validate_incident"],
-      "springApplicationJson": ""
+      "operations": [
+        "login",
+        "my_incidents",
+        "incident_detail",
+        "notifications",
+        "staff_inbox",
+        "incident_map",
+        "create_incident",
+        "validate_incident"
+      ],
+      "springApplicationJson": "",
+      "histograms": true
     },
     "sin-histogramas": {
-      "operations": ["staff_inbox", "create_incident"],
-      "springApplicationJson": "{\"management\":{\"metrics\":{\"distribution\":{\"percentiles-histogram\":{\"[http.server.requests]\":false,\"[hikaricp.connections.acquire]\":false}}}}}"
+      "operations": [
+        "staff_inbox",
+        "create_incident"
+      ],
+      "springApplicationJson": "{\"management\":{\"metrics\":{\"distribution\":{\"percentiles-histogram\":{\"[http.server.requests]\":false,\"[hikaricp.connections.acquire]\":false}}}}}",
+      "histograms": false
     }
   }
 }

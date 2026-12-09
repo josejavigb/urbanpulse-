@@ -44,16 +44,16 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
 1. **Estructura.** `kit/` (lo común), una carpeta por experimento (`exp1-baseline/`, y las que añadan los demás) y `results/` ignorada por git. Los experimentos importan el kit por ruta relativa. El kit tiene versión (`KIT_VERSION`), que va en cada `meta.json`. **[DD-007]**
 2. **Operaciones y etiquetas.** Los nombres oficiales de la etiqueta `operation` son los del DD-007: `login`, `my_incidents`, `incident_detail`, `notifications`, `staff_inbox`, `incident_map`, `create_incident` y `validate_incident`. Lo que no se mide lleva `operation=setup`. Cada escenario lleva además `experiment`, `phase`, `condition` y `repetition`. Cada petición lleva `name` con la ruta como plantilla (`/api/v1/incidents/{id}`) y el kit quita la etiqueta de sistema `url`, para no mandar ids a Prometheus (riesgo R-3, cardinalidad). Los nombres internos de Juanjo (`create`, `map`) se traducen a los oficiales en su adaptador, como ya dice `block2/ANALYSIS.md`. **[DD-007; search/010]**
 3. **Errores y fallos funcionales.** El kit declara en el contexto de inicio `http.setResponseCallback(http.expectedStatuses({ min: 200, max: 499 }))`: solo los 5xx y los errores de red cuentan en `http_req_failed` (`sli_error_rate`). Cada operación declara sus respuestas esperadas con *checks* propios (por ejemplo, `create_incident` espera 201 y `Location`); un 4xx inesperado es un fallo funcional, no un error. **[DD-007, 7.2]**
-4. **Inicio de sesión fuera de lo medido.** `setup()` inicia sesión una vez por prueba con cada cuenta, con `operation=setup`, y cada VU toma su token por `__VU`. Nunca se escribe un token en el resumen ni en el log. Una prueba que dure más de 50 minutos renueva los tokens fuera de la fase de medida. `login` solo se mide como operación propia. **[DD-007]**
+4. **Inicio de sesión fuera de lo medido.** `setup()` inicia sesión una vez por prueba con cada cuenta, con `operation=setup`, y cada VU toma su token por `__VU`. Nunca se escribe un token en el resumen ni en el log (`handleSummary` quita `setup_data`, que los lleva). Los tokens duran 1 h y el kit todavía no los renueva: `buildOptions` rechaza una ejecución de más de 50 minutos con un mensaje que lo explica. El experimento 1 dura 2,5 min por ejecución. Si otro experimento necesita más, se añade la renovación al kit, con `operation=setup` y fuera de la fase de medida. `login` solo se mide como operación propia. **[DD-007; revisión del `spec-verifier`]**
 5. **Fases como escenarios.** Cada operación tiene un escenario de calentamiento (`phase=warmup`, 30 s) y otro de medida (`phase=measure`) que empieza cuando acaba el primero. Los umbrales y el resumen se calculan sobre submétricas de la fase de medida (`http_req_duration{operation:…,phase:measure}`), con `summaryTrendStats` = `med`, `p(95)`, `p(99)`, `avg`, `min`, `max` y `count`. Los umbrales nunca abortan la prueba. **[DD-007]**
-6. **Umbrales a partir de una tabla.** `kit/slo.js` copia la tabla de 7.2 del DD-007 con su versión (`SLO_VERSION`, la fecha de la última revisión del DD), y el kit genera los umbrales de cada operación: latencia por percentil según su grupo (lecturas, mapa, escrituras o inicio de sesión), `http_req_failed` y `checks`. En la línea base, errores y fallos funcionales = 0. **[DD-007, 7.2]**
+6. **Umbrales a partir de una tabla.** `kit/slo.mjs` copia la tabla de 7.2 del DD-007 con su versión (`SLO_VERSION`, la fecha de la última revisión del DD), y el kit genera los umbrales de cada operación: latencia por percentil según su grupo (lecturas, mapa, escrituras o inicio de sesión), `http_req_failed` y `checks`. En la línea base, errores y fallos funcionales = 0. **[DD-007, 7.2]**
 7. **Salidas.** `run.sh` pasa a k6 las dos salidas de forma explícita: `--out experimental-prometheus-rw` (la evolución en Grafana) y `--out json=<carpeta>/samples.json.gz` (las muestras en bruto, comprimidas). Además, `handleSummary` escribe `summary.json`, que **es la fuente de los percentiles que se informan**. Pasar `--out` sustituye a `K6_OUT`, así que se ponen las dos. Si el *remote write* falla, la medida sigue y las ventanas salen de las muestras en bruto (riesgo H-3). **[DD-007; ADR-0027]**
 8. **Resultados.** `scripts/performance/results/<experimento>/<condición>/<UTC>-r<n>/`, con una subcarpeta por operación cuando el experimento las ejecuta por separado. `meta.json` lleva:
    - el commit y la etiqueta, y si había cambios sin subir;
    - el conjunto de datos (tamaño, plantilla, huella SHA-256 y `verified_at` de `dataset_info`);
    - las versiones del kit, de k6, de Java y de PostgreSQL;
-   - la máquina (sistema, CPU, memoria) y los límites de CPU de los contenedores;
-   - los parámetros y los perfiles del backend;
+   - la máquina (sistema, CPU, memoria) y los límites de CPU de los contenedores, también el de k6 (de la configuración de Compose);
+   - los parámetros, el conjunto de cuentas (`volume` o `dev`) y los perfiles del backend;
    - `SLO_VERSION`, el número de repetición, un `runId`, y el inicio y el fin en UTC.
 
    Es el manifiesto que pide `search/009`. k6 escribe en un volumen nuevo de lectura y escritura (`./scripts/performance/results:/results`); el de los scripts sigue de solo lectura. **[DD-007; search/009]**
@@ -61,7 +61,9 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
    1. para el backend;
    2. restaura la base de referencia con `node scripts/volume-data/volume.mjs restore <N>` (10.000 por defecto, ~0,5 s), que se niega si la plantilla no está verificada;
    3. arranca el backend contra la base de mediciones (`urbanpulse_bench`) y espera a que responda;
-   4. espera al reposo: `sli_outbox_pending` = 0 en todos los `listener` y ninguna petición en curso en el servidor, preguntando a Prometheus.
+   4. espera al reposo: `sli_outbox_pending` = 0 en todos los `listener` y ninguna petición en curso en el servidor, preguntando a Prometheus, con dos lecturas seguidas tomadas al menos 15 s después de empezar a esperar (Prometheus y el *gauge* del *outbox* se refrescan cada 15 s). Si no existe la serie de peticiones en curso, no hay reposo ("no verificable"). En la primera espera de cada repetición comprueba además que el backend publica (`base`) o no (`sin-histogramas`) los histogramas, para que la condición no se ignore sin aviso.
+
+   Un error HTTP en la preparación (`setup()`) invalida la repetición.
 
    Si no puede comprobar la restauración o el reposo en el tiempo máximo, no arranca la repetición y lo dice. Por eso `run.sh` necesita los perfiles `app` y `observability`. Arrancar el backend en cada repetición deja cada una con una JVM limpia; el calentamiento de 30 s cubre la compilación JIT. Para que el backend de Compose apunte a la base de mediciones sin tocar la de PostgreSQL ni la de desarrollo, su `DB_URL` pasa a usar `${BACKEND_DB_NAME:-${DB_NAME:-urbanpulse}}`. **[DD-007; incidents/010]**
 10. **Ventanas de 10 s.** `kit/windows.mjs` lee `samples.json.gz` y calcula, por operación, fase y ventana de 10 s: número de muestras, p50, p95 y p99 (con interpolación lineal entre rangos, el mismo estimador que k6), peticiones por segundo, tasa de errores y `dropped_iterations`. Marca como "no verificable" la ventana con menos de 100 muestras. Su salida tiene los campos que consume el adaptador de Juanjo (`block2/ANALYSIS.md`: `operation`, `load`, `startMs`/`endMs` en UTC y `metrics{samples, p50Ms, p95Ms, p99Ms, throughputRps, errorRate, droppedIterations}`). Prometheus lee cada 15 s, así que las ventanas nunca se interpolan desde Prometheus. **[DD-007; search/010; #238]**
@@ -72,7 +74,7 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
 
     Si la plantilla no tiene esas cuentas (una generada antes del cambio), `setup()` falla al iniciar sesión y la repetición no se mide. Los técnicos y el resto de ciudadanos con contraseña son para los demás experimentos.
 
-    `validate_incident` gasta una incidencia en `REPORTED` en cada llamada (unas 500 en la base de 10.000). Por eso usa un *pacing* de 5 s, unas 2 por segundo y 300 en la medida. `setup()` reparte los ids en `REPORTED` por índice global de iteración, y la prueba se detiene si se acaban. El mapa usa una caja fija de 0,5° sobre el centro de Málaga y `limit=500`. **[DD-007; incidents/010; código]**
+    `validate_incident` gasta una incidencia en `REPORTED` en cada llamada (unas 500 en la base de 10.000). Por eso usa un *pacing* de 5 s, unas 2 por segundo y 300 en la medida. `setup()` reparte los ids en `REPORTED` por índice global de iteración, y la prueba se detiene si se acaban. El mapa usa una caja fija de 0,5° por eje centrada en Málaga (36,7213, −4,4214) y `limit=500`. Las altas se reparten por 10.000 posiciones distintas, separadas unos 90 m, sin repetirse entre calentamiento y medida, para no amontonar trabajo de la detección de duplicados en segundo plano. **[DD-007; incidents/010; código]**
 13. **Experimento 1: condiciones (RQ-06).** La condición `base` (perfiles `dev,perf`, histogramas activos, sin `show-sql`) mide las ocho operaciones: es la línea base. Para RQ-06, la condición `sin-histogramas` mide solo `staff_inbox` y `create_incident` (una lectura y una escritura) con `SPRING_APPLICATION_JSON` que desactiva `percentiles-histogram` y todo lo demás igual. Se acepta H-2 si la diferencia de p95 con `base` queda dentro del rango entre repeticiones; si no, los histogramas se apagan y los percentiles salen solo de k6. `show-sql` no se compara: el perfil `perf` lo apaga siempre y nunca se mide con él. Con tres repeticiones, `base` dura unos 70 minutos y `sin-histogramas`, unos 17. **[DD-007, RQ-06 y H-2; decidido por Nacho el 2026-12-08]**
 14. **Informe.** `kit/report.mjs` junta las repeticiones de una condición y escribe una tabla en Markdown por operación:
     - p50, p95 y p99 (la mediana de las tres repeticiones, con el mínimo y el máximo), peticiones por segundo, errores y fallos funcionales;
@@ -80,14 +82,14 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
     - "no verificable" cuando no hay muestras suficientes.
 
     En el experimento 1, `dropped_iterations` siempre es 0 porque el modelo es cerrado. La tabla se sube a `docs/specs/shared/002-kit-k6-y-linea-base/resultados/`; las muestras no se suben. **[DD-007; comentario de Fernando en #237]**
-15. **Humo en el CI.** Un job nuevo, `performance-smoke`, arranca PostgreSQL con Docker Compose y el backend con `java -jar` (perfil `dev`; así aprovecha la caché de Maven del runner en vez de descargar las dependencias dentro de Docker), y ejecuta `exp1-baseline` en modo humo: 1 VU, 10 s por operación, sin *remote write*, sin restaurar y con los umbrales informativos. Falla si alguna operación tiene un error o un fallo funcional. Así un cambio de la API que rompa el kit se ve en la PR que lo rompe. Solo se ejecuta cuando la PR toca `src/**`, `scripts/performance/**` o `docker-compose.yml`, porque añade unos 4 minutos. **[DD-007, paso 5; decidido por Nacho el 2026-12-08]**
+15. **Humo en el CI.** Un job nuevo, `performance-smoke`, arranca PostgreSQL con Docker Compose y el backend con `java -jar` (perfil `dev`; así aprovecha la caché de Maven del runner en vez de descargar las dependencias dentro de Docker), y ejecuta `exp1-baseline` en modo humo: 1 VU, 10 s por operación, sin *remote write*, sin restaurar y con los umbrales informativos. Falla si alguna operación tiene un error o un fallo funcional. Así un cambio de la API que rompa el kit se ve en la PR que lo rompe. Solo se ejecuta cuando la PR toca `src/**`, `pom.xml`, `scripts/performance/**` o `docker-compose.yml`, porque añade unos 4 minutos (`pom.xml` cambia el backend tanto como `src/**`). **[DD-007, paso 5; decidido por Nacho el 2026-12-08]**
 16. **Entrega en dos PR.** La primera trae el kit, `run.sh`, `exp1-baseline`, los cambios de Compose, el humo en el CI y un ensayo completo sobre `develop` (una repetición de la condición `base`), con `Refs #237`. Con ella se desbloquean los experimentos 2, 3 y 4. La segunda, después de congelar la `v0.2.0` (#234), trae la medición oficial (tres repeticiones de cada una de las dos condiciones), sus tablas y, si hace falta, la corrección de los SLO en el DD-007, con `Closes #237`. **[reparto, sección 4: la línea base se mide sobre la etiqueta de la etapa 2]**
 
 ## Criterios de aceptación
 
 ### Kit (`scripts/performance/kit/`)
 
-1. Dado `kit/slo.js`, cuando el kit genera los umbrales de una operación, entonces cada una tiene los de su grupo de 7.2 del DD-007 sobre la submétrica de su fase de medida (por ejemplo, `http_req_duration{operation:incident_map,phase:measure}` con `p(50)<300`, `p(95)<800` y `p(99)<1500`), más `http_req_failed` y `checks` de esa operación. Ninguno aborta la prueba. *Test `node:test`.*
+1. Dado `kit/slo.mjs`, cuando el kit genera los umbrales de una operación, entonces cada una tiene los de su grupo de 7.2 del DD-007 sobre la submétrica de su fase de medida (por ejemplo, `http_req_duration{operation:incident_map,phase:measure}` con `p(50)<300`, `p(95)<800` y `p(99)<1500`), más `http_req_failed` y `checks` de esa operación. Ninguno aborta la prueba. *Test `node:test`.*
 2. Dado una respuesta 4xx, entonces no cuenta en `http_req_failed`; dado un 5xx o un error de red, sí. Dado una respuesta distinta de la que la operación espera, entonces falla su *check* (fallo funcional). *Test de humo del CI, con una operación que provoca un 404 a propósito.*
 3. Dado una ejecución, entonces ninguna muestra de Prometheus ni de `samples.json.gz` lleva la etiqueta `url`, y `name` es la plantilla de la ruta, sin ids. Ningún token aparece en `summary.json`, `samples.json.gz` ni el log de k6. *Test `node:test` sobre la salida del humo.*
 4. Dado `kit/windows.mjs` y unas muestras conocidas (fichero de prueba), entonces calcula por operación, fase y ventana de 10 s las muestras, p50, p95 y p99 (iguales a las de k6 para las mismas muestras, ±1 ms), las peticiones por segundo, la tasa de errores y `dropped_iterations`, con los campos que espera `block2/ANALYSIS.md`; y marca "no verificable" la ventana con menos de 100 muestras. *Test `node:test`.*
@@ -108,7 +110,7 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
 
 ### CI y documentación
 
-13. Dado una PR que toca `src/**`, `scripts/performance/**` o `docker-compose.yml`, entonces el job `performance-smoke` ejecuta el humo del kit contra el backend del job y falla si alguna operación tiene errores o fallos funcionales. *CI.*
+13. Dado una PR que toca `src/**`, `pom.xml`, `scripts/performance/**` o `docker-compose.yml`, entonces el job `performance-smoke` ejecuta el humo del kit contra el backend del job y falla si alguna operación tiene errores o fallos funcionales. *CI.*
 14. Dado `docs/development.md`, entonces explica cómo levantar el entorno para medir, cómo usar `run.sh`, cómo añadir un experimento con el kit y dónde quedan los resultados. `scripts/performance/README.md` es la guía corta del kit, con sus etiquetas, fases y formato de resultados para los demás experimentos.
 15. Los tests del kit (`node --test 'scripts/performance/kit/**/*.test.mjs'`) corren en el CI, como los de `block2`.
 
@@ -117,19 +119,29 @@ Hoy solo existe la prueba de humo de la spec `shared/001` (`scripts/performance/
 No cambia la API. Lo que el kit expone a los demás experimentos (la "API" del kit, documentada en `scripts/performance/README.md`):
 
 ```js
-// kit/config.js: BASE_URL, EXPERIMENT, CONDITION, REPETITION, MODE ('measure' | 'smoke') desde __ENV
+// kit/config.js: config = { baseUrl, experiment, condition, repetition, mode ('measure' | 'smoke'), accounts, resultsDir }
+// kit/accounts.mjs (puro)
+export function accountSet(name, counts)      // 'volume' | 'dev' → { citizen: [{ email, password }], operator: [...] }
+export function accountFor(list, vu)          // lo que le toca a un VU
 // kit/auth.js
-export function loginAll(accounts)            // en setup(): { citizen: [tokens], operator: [tokens], ... }
+export function loginAll(set)                 // en setup(): { citizen: [tokens], operator: [tokens] }; falla si alguna no entra
 export function tokenFor(tokens, role)        // en la VU: el token que le toca por __VU
-// kit/operations.js: una función por operación, con sus etiquetas y sus checks
-export function staffInbox(token, query)      // operation=staff_inbox
+// kit/operations.js: una función por operación del DD-007, con sus etiquetas y sus checks
+export function staffInbox(token, params)     // operation=staff_inbox
 export function createIncident(token, body)   // operation=create_incident
-// … y el resto de operaciones del DD-007
-// kit/scenarios.js
-export function phased(operation, executor, { warmup = '30s', measure = '2m', ...params })  // dos escenarios: warmup y measure
-export function thresholdsFor(operations, { baseline })                                     // a partir de kit/slo.js
-export function handleSummaryTo(dir)          // summary.json, sin tokens
+// … login, myIncidents, incidentDetail, notifications, incidentMap, validateIncident; collectIds y activeCategoryIds
+// kit/scenarios.mjs (puro)
+export function phased(operation, { vus, warmup = '30s', measure = '2m', exec, tags })  // dos escenarios constant-vus
+export function buildOptions({ scenarios, operations, baseline })   // umbrales, summaryTrendStats, systemTags sin url
+// kit/slo.mjs (puro)
+export function thresholdsFor(operations, { baseline })
+// kit/pacing.js
+export function paced(seconds, fn)
+// kit/summary.js
+export function handleSummaryTo(dir)          // summary.json, sin setup_data (tokens)
 ```
+
+`phased` solo crea escenarios `constant-vus`, que es lo que usa el experimento 1. Un experimento con otro ejecutor (`ramping-arrival-rate`, por ejemplo) construye sus escenarios con las mismas etiquetas y los pasa a `buildOptions`. `run.sh` ejecuta un k6 por operación de la condición, con `OPERATION`; un experimento que mezcla operaciones en una sola ejecución declara una única entrada en su `operations.json`.
 
 ## Datos
 

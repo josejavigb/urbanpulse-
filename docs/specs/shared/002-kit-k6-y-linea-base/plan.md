@@ -217,7 +217,7 @@ Necesita la PR de José (cuentas generadas que pueden iniciar sesión) integrada
   - captura del panel "p95: cliente (k6) frente a servidor" de Grafana;
   - comprobación en Prometheus de que no hay series de k6 con la etiqueta `url`.
 - Test que lo demuestra: la salida del ensayo, la tabla y la captura van en la PR. Son los criterios 7, 9, 10 y 11; el 8 ya se hizo en el paso 7.
-- Verificar: `scripts/performance/run.sh exp1-baseline 1 && node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baseline/base`
+- Verificar: `scripts/performance/run.sh exp1-baseline 1 && node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baseline/base --repetitions 1`
 - [ ] Hecho
 
 ### 13. PR 2: medición oficial sobre la `v0.2.0` (criterio 12)
@@ -263,7 +263,7 @@ Después de congelar la `v0.2.0` (#234).
 - **El reposo no llega nunca** (por ejemplo, un *listener* con publicaciones atascadas) → el tiempo máximo y el mensaje con el `listener` que no baja; se ensaya en el paso 7.
 - **Faltan incidencias en `REPORTED`** → `exec.test.abort()` con un mensaje; con 500 y *pacing* de 5 s sobran unas 200.
 - **La plantilla no tiene las cuentas de la decisión 12** (anterior a la PR de José) → `loginAll` falla en `setup()` con el mensaje "regenera la plantilla con la versión 2 de `volume-data`".
-- **El humo del CI tarda demasiado o es inestable** → se acota con `timeout-minutes: 15`. Si falla por la descarga de imágenes, es un problema de la infraestructura, no del kit, y se vuelve a lanzar una vez.
+- **El humo del CI tarda demasiado o es inestable** → se acota con `timeout-minutes: 20` (empaquetar el backend con Maven, arrancarlo y las ocho operaciones). Si falla por la descarga de imágenes, es un problema de la infraestructura, no del kit, y se vuelve a lanzar una vez.
 - **k6 y el backend en la misma máquina se quitan CPU** (riesgo R-1) → se anotan los límites en `meta.json` y en el informe; si hace falta, `cpus` en el servicio `k6`.
 
 ## Riesgos y notas

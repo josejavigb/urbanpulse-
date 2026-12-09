@@ -29,19 +29,24 @@ node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baselin
   --compare scripts/performance/results/exp1-baseline/sin-histogramas
 ```
 
-`run.sh <experimento> [repeticiones=3] [--condition base] [--size 10000] [--only op1,op2] [--idle-timeout 300] [--no-build]`. En cada repetición:
+`run.sh <experimento> [repeticiones=3] [--condition base] [--size 10000] [--only op1,op2] [--idle-timeout 300] [--no-build]`.
+
+**Cuentas.** Con `ACCOUNTS=volume` (por defecto), cada VU entra con su propia cuenta generada por la carga por SQL: los ciudadanos y operadores con contraseña. Para eso hace falta una plantilla generada con la versión de `scripts/volume-data` que les da la contraseña del perfil `dev` (spec `shared/002`, decisión 12). Si la plantilla es anterior, `setup()` falla con un mensaje que lo dice. `ACCOUNTS=dev` usa las cuentas del perfil `dev`, compartidas entre VUs: solo sirve para ensayar. Queda anotado en `meta.json`.
+
+En cada repetición:
 
 1. para el backend y restaura `urbanpulse_ref_<size>` en `urbanpulse_bench` (`scripts/volume-data`);
 2. arranca el backend contra esa base con `dev,perf` y la configuración de la condición;
 3. escribe `meta.json`;
-4. por cada operación, espera al reposo (`kit/idle.mjs`) y ejecuta k6.
+4. por cada operación, espera al reposo (`kit/idle.mjs`) y ejecuta k6. En la primera espera comprueba también que la condición se ha aplicado (histogramas activos o apagados).
 
 Si algo falla, no mide y dice por qué:
 - falta `JWT_SECRET`;
 - Prometheus no responde;
 - la plantilla no existe o no está verificada;
 - el backend no arranca;
-- no hay reposo.
+- no hay reposo, o la condición no se ha aplicado;
+- la preparación de una operación tuvo errores HTTP.
 
 El código de salida 99 de k6 (algún umbral no se cumple) no es un fallo: es un resultado y queda en `summary.json`.
 
@@ -68,7 +73,7 @@ Crea `scripts/performance/<experimento>/` con un script de k6 y un `operations.j
 - `parameters`;
 - `conditions`, con las `operations` y el `springApplicationJson` de cada condición.
 
-Así `run.sh` lo ejecuta sin cambios. El kit te da:
+`run.sh` lanza un k6 por cada operación de la condición, con `OPERATION=<operación>` y `MODE=measure`, después de esperar al reposo. Si tu experimento mezcla operaciones en una sola ejecución (como el 2), declara una sola entrada en `order` y en `operations` y lee el resto de su configuración en su script. El kit te da:
 
 | Módulo | Qué |
 |---|---|
@@ -76,7 +81,7 @@ Así `run.sh` lo ejecuta sin cambios. El kit te da:
 | `kit/accounts.mjs` | Las cuentas de prueba y `accountFor(lista, __VU)`. `volume`: los ciudadanos y operadores generados que pueden entrar con la contraseña del perfil `dev`; `dev`: las cuentas del perfil `dev` |
 | `kit/auth.js` | `loginAll(cuentas)` en `setup()` (fuera de lo medido) y `tokenFor(tokens, rol)` en cada VU |
 | `kit/operations.js` | Una función por operación del DD-007, con sus *checks*: `login`, `myIncidents`, `incidentDetail`, `notifications`, `staffInbox`, `incidentMap`, `createIncident`, `validateIncident`; y `collectIds`/`activeCategoryIds` para la preparación |
-| `kit/scenarios.mjs` | `phased(operación, { vus, warmup, measure, exec, tags })`, que da dos escenarios `constant-vus` (calentamiento y medida); `buildOptions` (umbrales, estadísticas del resumen y etiquetas de sistema) |
+| `kit/scenarios.mjs` | `phased(operación, { vus, warmup, measure, exec, tags })`, que da dos escenarios `constant-vus` (calentamiento y medida); `buildOptions` (umbrales, estadísticas del resumen y etiquetas de sistema). Rechaza una ejecución de más de 50 minutos: los tokens duran 1 h y el kit todavía no los renueva |
 | `kit/pacing.js` | `paced(segundos, fn)`: el *pacing* del modelo cerrado |
 | `kit/summary.js` | `handleSummaryTo(dir)`: escribe `summary.json` sin los tokens |
 | `kit/slo.mjs` | La tabla de SLO del DD-007 y `thresholdsFor(operaciones, { baseline })` |

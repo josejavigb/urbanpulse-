@@ -2,6 +2,7 @@
 //
 //   node scripts/performance/kit/meta.mjs start <meta.json> --experiment … --condition … --repetition … --run-id …
 //        [--size 10000] [--database urbanpulse_bench] [--profiles dev,perf] [--params '{"vus":10}'] [--operations a,b]
+//        [--accounts volume|dev]
 //   node scripts/performance/kit/meta.mjs finish <meta.json>      → pone endedAt
 //
 // Lee git, dataset_info (con docker compose exec postgres psql), las versiones de k6, Java y PostgreSQL y los límites de
@@ -116,6 +117,12 @@ function collect({ database, profiles, springApplicationJson }) {
     memoryBytes: os.totalmem(),
   };
   const containers = {};
+  // k6 corre en un contenedor por operación, que aún no existe: su límite sale de la configuración de Compose
+  const compose = run('docker', ['compose', '--profile', 'loadtest', 'config', '--format', 'json'], { optional: true });
+  if (compose) {
+    const k6 = JSON.parse(compose).services?.k6 ?? {};
+    containers.k6 = { cpus: k6.cpus ? Number(k6.cpus) : 'sin límite', memoryBytes: k6.mem_limit ? Number(k6.mem_limit) : 'sin límite', image: k6.image };
+  }
   for (const name of ['urbanpulse-backend', 'urbanpulse-db']) {
     const inspected = run('docker', ['inspect', name, '--format', '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}} {{.Config.Image}}'], { optional: true });
     if (!inspected) continue;
@@ -139,13 +146,16 @@ function main(argv) {
     size: { type: 'string', default: '10000' }, database: { type: 'string', default: 'urbanpulse_bench' },
     profiles: { type: 'string', default: 'dev,perf' }, params: { type: 'string', default: '{}' },
     operations: { type: 'string', default: '' }, 'spring-application-json': { type: 'string', default: '' },
+    accounts: { type: 'string', default: 'volume' },
   } });
   const env = collect({ database: values.database, profiles: values.profiles, springApplicationJson: values['spring-application-json'] });
   const meta = buildMeta({
     run: { experiment: values.experiment, condition: values.condition, repetition: values.repetition, runId: values['run-id'] },
     ...env,
     parameters: Object.assign(JSON.parse(values.params), {
-      size: Number(values.size), operations: values.operations ? values.operations.split(',') : [] }),
+      size: Number(values.size), operations: values.operations ? values.operations.split(',') : [],
+      // volume: una cuenta generada por VU; dev: las del perfil dev, compartidas (solo para ensayar)
+      accounts: values.accounts }),
     startedAt: new Date(),
   });
   if (env.dataset.size !== Number(values.size)) {

@@ -41,8 +41,24 @@ export function phased(operation, { vus, warmup = '30s', measure = '2m', exec, t
   return scenarios;
 }
 
+/**
+ * Duración máxima de una ejecución de k6: los tokens de setup() duran 1 h (JwtTokenService) y el kit no los renueva.
+ * Un experimento que necesite más, la añade al kit (renovación con operation=setup, fuera de la medida; decisión 4).
+ */
+export const MAX_TEST_SECONDS = 50 * 60;
+
+/** Lo que dura una ejecución con estos escenarios: el final más tardío (inicio + duración + margen de parada). Puro. */
+export function testSeconds(scenarios) {
+  return Math.max(0, ...Object.values(scenarios).map(s => seconds(s.startTime ?? 0) + seconds(s.duration ?? 0)
+    + seconds(s.gracefulStop ?? '30s')));
+}
+
 /** Opciones de k6 de un experimento: escenarios, umbrales de los SLO, estadísticas del resumen y etiquetas de sistema. */
 export function buildOptions({ scenarios, operations, baseline = true }) {
+  if (testSeconds(scenarios) > MAX_TEST_SECONDS) {
+    throw new Error(`La prueba dura ${testSeconds(scenarios)} s y los tokens caducan a la hora: el kit admite hasta ` +
+      `${MAX_TEST_SECONDS} s. Divide la ejecución o añade la renovación de tokens al kit (spec shared/002, decisión 4)`);
+  }
   return {
     scenarios,
     thresholds: thresholdsFor(operations, { baseline }),

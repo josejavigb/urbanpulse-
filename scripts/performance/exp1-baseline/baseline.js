@@ -21,8 +21,9 @@ const WARMUP = SMOKE ? 0 : '30s';
 const MEASURE = SMOKE ? '10s' : '2m';
 // validate_incident gasta una incidencia en REPORTED por llamada: más despacio, para no agotarlas (decisión 12)
 const PACING_SECONDS = OPERATION === 'validate_incident' ? 5 : 1;
-// Caja fija de 0,5° por eje sobre el centro de Málaga (el máximo que admite el mapa) y límite de 500 puntos
-const MALAGA_BOX = { minLatitude: 36.5963, maxLatitude: 36.8463, minLongitude: -4.5464, maxLongitude: -4.2964 };
+// Caja fija de 0,5° por eje centrada en Málaga (36.7213, -4.4214): el máximo que admite el mapa
+// (IncidentMapService.MAX_SPAN_DEGREES, comparado en decimal). Límite de 500 puntos
+const MALAGA_BOX = { minLatitude: 36.4713, maxLatitude: 36.9713, minLongitude: -4.6714, maxLongitude: -4.1714 };
 const NOT_FOUND_ID = 999999999;
 
 const RUNNERS = {
@@ -38,7 +39,9 @@ const RUNNERS = {
   notifications: d => op.notifications(tokenFor(d.tokens, 'citizen')),
   staff_inbox: d => op.staffInbox(tokenFor(d.tokens, 'operator')),
   incident_map: d => op.incidentMap(tokenFor(d.tokens, 'operator'), MALAGA_BOX, 500),
-  create_incident: d => op.createIncident(tokenFor(d.tokens, 'citizen'), newIncident(d.categories, exec.scenario.iterationInTest)),
+  // El calentamiento y la medida no repiten posiciones (la medida empieza en 100000)
+  create_incident: d => op.createIncident(tokenFor(d.tokens, 'citizen'),
+    newIncident(d.categories, exec.scenario.iterationInTest + (exec.scenario.name.endsWith('_measure') ? 100000 : 0))),
   validate_incident: d => {
     const index = reportedIndex();
     if (index >= d.reported.length) {
@@ -68,9 +71,12 @@ function reportedIndex() {
 }
 
 function newIncident(categories, n) {
-  // Posición repartida por el centro de Málaga, distinta en cada iteración y sin aleatoriedad (repetible)
-  const lat = 36.70 + ((n * 37) % 100) / 2000;
-  const lon = -4.46 + ((n * 61) % 100) / 1250;
+  // Posición repartida por un rectángulo de unos 9 × 9 km sobre Málaga, sin aleatoriedad (repetible): 10.000 posiciones
+  // distintas, separadas unos 90 m, para que las altas no se amontonen sobre las mismas incidencias cercanas y la
+  // detección de duplicados en segundo plano (radio de 100 m) no crezca de forma artificial durante la medida
+  const cell = (n * 7919) % 10000;
+  const lat = 36.68 + Math.floor(cell / 100) * 0.0008;
+  const lon = -4.47 + (cell % 100) * 0.001;
   return {
     title: `Incidencia de la prueba de carga ${n}`,
     description: 'Farola apagada en la acera; creada por el experimento 1 (k6)',

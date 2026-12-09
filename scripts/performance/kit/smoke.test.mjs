@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { smokeProblems } from './smoke.mjs';
+import { setupProblems, smokeProblems } from './smoke.mjs';
 
 const FIXTURE = JSON.parse(readFileSync(new URL('./fixtures/smoke-staff_inbox.summary.json', import.meta.url), 'utf8'));
 
@@ -20,10 +20,12 @@ test('sin resumen, con errores HTTP o con fallos funcionales, el humo falla', ()
   assert.ok(problems.some(p => /fallos funcionales \(1\)/.test(p)));
 });
 
-test('un error en la preparación también falla', () => {
+test('un error en la preparación también falla, y setupProblems lo dice al medir', () => {
   const broken = structuredClone(FIXTURE);
   broken.metrics['http_req_failed{operation:setup}'].values.rate = 0.5;
   assert.match(smokeProblems(broken, 'staff_inbox')[0], /preparación/);
+  assert.match(setupProblems(broken)[0], /preparación/);
+  assert.deepEqual(setupProblems(FIXTURE), []);
 });
 
 test('la latencia no cuenta en el humo', () => {

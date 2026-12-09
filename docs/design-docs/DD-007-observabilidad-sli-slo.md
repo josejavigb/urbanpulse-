@@ -81,7 +81,7 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 | ID | Tipo | Necesidad / escenario | Criterio de aceptación y evidencia | Prioridad |
 |---|---|---|---|---|
 | RQ-01 | Calidad (observabilidad) | Entorno que combine k6, Micrometer, logs estructurados, Prometheus y Grafana (enunciado) | Con `docker compose --profile app --profile observability up`, Grafana muestra latencia, errores y peticiones por segundo de cada servicio, y las métricas de k6 de la última prueba | Alta |
-| RQ-02 | Calidad (rendimiento) | Caracterizar cada operación con poca carga (experimento 1) | Tabla de p50, p95, p99, peticiones/s y errores por operación, con la media y el rango de tres repeticiones | Alta |
+| RQ-02 | Calidad (rendimiento) | Caracterizar cada operación con poca carga (experimento 1) | Tabla de p50, p95, p99, peticiones/s y errores por operación, con la mediana y el rango de tres repeticiones | Alta |
 | RQ-03 | Calidad (rendimiento) | Saber cuándo el sistema deja de cumplir sus objetivos (experimentos 2 y 3) | SLO escritos por operación (sección 7.2), que el kit usa como umbrales (`thresholds`) de k6 | Alta |
 | RQ-04 | Calidad (trazabilidad) | Seguir una petición en los logs de varios servicios | Dado un `X-Request-ID`, aparecen todas sus líneas en los logs JSON de los servicios por los que pasó | Media |
 | RQ-05 | Calidad (seguridad) | Las métricas no deben quedar expuestas a cualquiera | Desde fuera de la red de Docker, `/actuator/*` no responde en ningún puerto publicado. Test de integración | Alta |
@@ -198,9 +198,9 @@ flowchart LR
 El inicio de sesión va aparte porque BCrypt es lento a propósito. Si se mezclara con el resto, falsearía las latencias.
 
 En k6, `setup()` se ejecuta **una vez por prueba**, no por usuario virtual:
-- inicia sesión una vez con cada cuenta de prueba (un conjunto de ciudadanos y de operadores de la base de referencia, que pueden entrar con la contraseña del perfil `dev`, más las cuentas `dev` de cada rol; 7.3) y devuelve sus tokens;
+- inicia sesión una vez con cada cuenta de prueba (un conjunto de ciudadanos y de operadores de la base de referencia, que pueden entrar con la contraseña del perfil `dev`; 7.3) y devuelve sus tokens;
 - cada usuario virtual toma el suyo según su número (`__VU`);
-- el token dura 1 h y ninguna prueba dura tanto. Si alguna lo superase, el kit renueva el token antes de que caduque, con la etiqueta `operation=login`, fuera de las operaciones medidas.
+- el token dura 1 h y ninguna prueba dura tanto: el kit rechaza una ejecución de más de 50 minutos. Si un experimento lo necesitase, el kit renovaría el token antes de que caduque, con la etiqueta `operation=setup`, fuera de las operaciones medidas (spec `shared/002`, decisión 4).
 
 **SLI** **[Propuesta]**
 
@@ -393,7 +393,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 | Requisito | Prueba / experimento | Entorno y datos | Métrica / umbral | Evidencia esperada |
 |---|---|---|---|---|
 | RQ-01 | Levantar los perfiles `app` y `observability` y hacer unas peticiones | Docker Compose local | Los paneles muestran datos de los tres servicios | Capturas de Grafana |
-| RQ-02 | Experimento 1 | Máquina de medición, base de datos de referencia, tres repeticiones | Tabla por operación con media y rango | Informe (Q8) |
+| RQ-02 | Experimento 1 | Máquina de medición, base de datos de referencia, tres repeticiones | Tabla por operación con la mediana y el rango de las tres repeticiones (nunca la media de percentiles) | Informe (Q8) |
 | RQ-03 | Umbrales de k6 a partir de los SLO | Experimentos 1 a 3 | Cumple o no cada SLO | Resumen de k6 e informe |
 | RQ-04 | Una petición que cruza dos servicios (cuando existan) | Docker Compose local | Sus líneas aparecen con el mismo `requestId` | Salida de `docker compose logs \| jq` |
 | RQ-05 | Test de integración del puerto de gestión. `curl` a los puertos publicados | CI y local | `/actuator/*` no responde en 8080 | Test en el CI |

@@ -16,7 +16,7 @@ function sample(overrides = {}) {
     machine: { id: machineId('host', 'cpu'), os: 'Linux 6', arch: 'x64', cpuModel: 'cpu', cpus: 8, memoryBytes: 16e9 },
     containers: { 'urbanpulse-backend': { cpus: 'sin límite', memoryBytes: 'sin límite', image: 'backend' } },
     backend: { profiles: 'dev,perf', springApplicationJson: null },
-    parameters: { vus: 10, warmup: '30s', measure: '2m', pacingSeconds: 1, size: 10000, operations: ['staff_inbox'] },
+    parameters: { vus: 10, warmup: '30s', measure: '2m', pacingSeconds: 1, size: 10000, operations: ['staff_inbox'], accounts: 'volume' },
     startedAt: new Date('2026-12-09T01:00:00+01:00'),
   }, overrides);
 }
@@ -34,6 +34,7 @@ test('meta.json tiene todos los campos de la decisión 8 (criterio 6)', () => {
   assert.equal(meta.dataset.fingerprint, 'abc123');
   assert.equal(meta.dataset.verifiedAt, '2026-12-08T23:58:20Z');
   assert.equal(meta.dataset.template, 'urbanpulse_ref_10000');
+  assert.equal(meta.parameters.accounts, 'volume');
 });
 
 test('las fechas van en UTC, y finish pone endedAt', () => {

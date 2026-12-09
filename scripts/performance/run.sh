@@ -10,6 +10,9 @@
 #
 # Necesita: docker compose --profile app --profile observability up -d, JWT_SECRET exportado (el mismo del backend) y la
 # plantilla urbanpulse_ref_<size> generada y verificada (node scripts/volume-data/volume.mjs generate --size <size>).
+#
+# ACCOUNTS=volume (por defecto) entra con una cuenta generada por VU (las de la carga por SQL que tienen contraseña);
+# ACCOUNTS=dev, con las del perfil dev, compartidas: solo para ensayar. Queda en meta.json.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
@@ -41,19 +44,24 @@ API_URL="${API_URL:-http://localhost:8080}"
 DATABASE=urbanpulse_bench
 PROFILES=dev,perf
 
-# Lee del JSON del experimento: el script, los parámetros y, de la condición, sus operaciones y su configuración
-read_config() { node -e "
-  const c = JSON.parse(require('fs').readFileSync('$CONFIG', 'utf8'));
-  const cond = c.conditions['$CONDITION'];
-  if (!cond) { console.error('Condición desconocida: $CONDITION (' + Object.keys(c.conditions).join(', ') + ')'); process.exit(1); }
-  const only = '$ONLY' ? '$ONLY'.split(',') : null;
-  const ops = c.order.filter(o => cond.operations.includes(o) && (!only || only.includes(o)));
-  if (only) for (const o of only) if (!cond.operations.includes(o)) { console.error('La condición $CONDITION no mide ' + o); process.exit(1); }
-  console.log(c.script); console.log(ops.join(',')); console.log(JSON.stringify(c.parameters || {}));
-  console.log(cond.springApplicationJson || '');"; }
+ACCOUNTS="${ACCOUNTS:-volume}"
+
+# Lee del JSON del experimento el script, los parámetros y, de la condición, sus operaciones, si publica histogramas y su
+# configuración del backend. Los valores van como argumentos, nunca dentro del código de node.
+read_config() { node -e '
+  const [file, condition, only] = process.argv.slice(1);
+  const c = JSON.parse(require("fs").readFileSync(file, "utf8"));
+  const cond = c.conditions[condition];
+  if (!cond) { console.error(`Condición desconocida: ${condition} (${Object.keys(c.conditions).join(", ")})`); process.exit(1); }
+  const wanted = only ? only.split(",") : null;
+  if (wanted) for (const o of wanted) if (!cond.operations.includes(o)) { console.error(`La condición ${condition} no mide ${o}`); process.exit(1); }
+  const ops = c.order.filter(o => cond.operations.includes(o) && (!wanted || wanted.includes(o)));
+  console.log(c.script); console.log(ops.join(",")); console.log(JSON.stringify(c.parameters || {}));
+  console.log(cond.histograms === false ? "false" : "true"); console.log(cond.springApplicationJson || "");
+' "$CONFIG" "$CONDITION" "$ONLY"; }
 mapfile -t CFG < <(read_config) || true
-[[ ${#CFG[@]} -ge 3 ]] || fail "no se pudo leer $CONFIG"
-SCRIPT="${CFG[0]}"; OPERATIONS="${CFG[1]}"; PARAMS="${CFG[2]}"; SPRING_JSON="${CFG[3]:-}"
+[[ ${#CFG[@]} -ge 4 ]] || fail "no se pudo leer $CONFIG"
+SCRIPT="${CFG[0]}"; OPERATIONS="${CFG[1]}"; PARAMS="${CFG[2]}"; HISTOGRAMS="${CFG[3]}"; SPRING_JSON="${CFG[4]:-}"
 [[ -n "$OPERATIONS" ]] || fail "ninguna operación que medir"
 
 # Comprobaciones previas: sin ellas no se mide (criterio 8)
@@ -94,18 +102,21 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
 
   node scripts/performance/kit/meta.mjs start "$DIR/meta.json" --experiment "$EXPERIMENT" --condition "$CONDITION" \
     --repetition "$rep" --run-id "$RUN_ID" --size "$SIZE" --database "$DATABASE" --profiles "$PROFILES" \
-    --params "$PARAMS" --operations "$OPERATIONS" --spring-application-json "$SPRING_JSON" \
+    --params "$PARAMS" --operations "$OPERATIONS" --spring-application-json "$SPRING_JSON" --accounts "$ACCOUNTS" \
     || fail "no se pudo escribir meta.json"
 
   IFS=',' read -ra OPS <<< "$OPERATIONS"
+  # En la primera espera tras arrancar el backend se comprueba también que la condición se ha aplicado (histogramas)
+  CHECK_HISTOGRAMS=(--expect-histograms "$HISTOGRAMS")
   for op in "${OPS[@]}"; do
     node scripts/performance/kit/idle.mjs --prometheus "$PROMETHEUS_URL" --since "$(date +%s)" --timeout "$IDLE_TIMEOUT" \
-      || fail "sin reposo antes de $op: no se mide"
+      "${CHECK_HISTOGRAMS[@]}" || fail "sin reposo (o sin la configuración de la condición) antes de $op: no se mide"
+    CHECK_HISTOGRAMS=()
     mkdir -p "$DIR/$op"
     echo "-- $op"
     set +e
     docker compose --profile loadtest run --rm --user "$(id -u):$(id -g)" \
-      -e MODE=measure -e ACCOUNTS="${ACCOUNTS:-volume}" -e OPERATION="$op" -e EXPERIMENT="$EXPERIMENT" \
+      -e MODE=measure -e ACCOUNTS="$ACCOUNTS" -e OPERATION="$op" -e EXPERIMENT="$EXPERIMENT" \
       -e CONDITION="$CONDITION" -e REPETITION="$rep" -e RESULTS_DIR="/results/$REL/$op" \
       k6 run --quiet --out experimental-prometheus-rw --out "json=/results/$REL/$op/samples.json.gz" \
       "/scripts/$EXPERIMENT/$SCRIPT"
@@ -113,6 +124,9 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
     set -e
     # 99: algún umbral no se cumple. Es un resultado que se informa, no un fallo de la ejecución (DD-007)
     if [[ $status -ne 0 && $status -ne 99 ]]; then fail "k6 terminó con $status en $op (repetición $rep)"; fi
+    # Un error HTTP en la preparación invalida la repetición: no se informa como resultado
+    node scripts/performance/kit/smoke.mjs --setup-only "$DIR/$op/summary.json" \
+      || fail "la preparación de $op tuvo errores HTTP (repetición $rep): no vale como medida"
     [[ $status -eq 99 ]] && echo "   ($op no cumple algún SLO en esta repetición: queda en summary.json)"
   done
   node scripts/performance/kit/meta.mjs finish "$DIR/meta.json"

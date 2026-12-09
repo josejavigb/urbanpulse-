@@ -123,7 +123,7 @@ jobs:
 
   # Humo del kit de k6 (spec shared/002, decisión 15): las ocho operaciones del experimento 1 con 1 usuario virtual y
   # 10 s cada una, contra el backend del job y la base del perfil dev. Falla si alguna tiene errores HTTP o fallos
-  # funcionales; la latencia solo se informa. Solo cuando la PR toca el backend, el kit o docker-compose.yml.
+  # funcionales; la latencia solo se informa. Solo cuando la PR toca el backend (src/ o pom.xml), el kit o docker-compose.yml.
   performance-smoke:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -184,7 +184,7 @@ jobs:
               -e BASE_URL=http://localhost:8080 -e MODE=smoke -e ACCOUNTS=dev -e OPERATION="$op" \
               -e EXPERIMENT=exp1-baseline -e CONDITION=smoke -e RESULTS_DIR="/results/$op" \
               grafana/k6:1.2.2 run --quiet --out "json=/results/$op/samples.json.gz" /scripts/exp1-baseline/baseline.js \
-              || [ $? -eq 99 ]  # 99: algún umbral de latencia; en el humo solo se informa
+              || [ $? -eq 99 ]  # 99: algún umbral no se cumple; errores y checks los decide smoke.mjs, la latencia solo se informa
           done
           node scripts/performance/kit/smoke.mjs smoke-results
           node scripts/performance/kit/privacy.mjs smoke-results

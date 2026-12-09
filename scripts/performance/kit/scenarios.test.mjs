@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PHASE_GAP_SECONDS, SYSTEM_TAGS, buildOptions, consoleSummary, phased, publicSummary, seconds } from './scenarios.mjs';
+import { MAX_TEST_SECONDS, PHASE_GAP_SECONDS, SYSTEM_TAGS, buildOptions, consoleSummary, phased, publicSummary, seconds, testSeconds } from './scenarios.mjs';
 
 test('duraciones', () => {
   assert.equal(seconds('30s'), 30);
@@ -54,4 +54,13 @@ test('resumen de consola por operación medida', () => {
   } });
   assert.match(text, /staff_inbox: p50 12\.3 ms · p95 40\.0 ms · p99 80\.0 ms · 1200 peticiones · errores 0\.00 % · checks 100\.00 %/);
   assert.ok(!text.includes('99.0'));
+});
+
+test('una ejecución de más de 50 minutos se rechaza: los tokens caducan a la hora (decisión 4)', () => {
+  const exp1 = phased('staff_inbox', { vus: 10, exec: 'run' });
+  assert.equal(testSeconds(exp1), 30 + PHASE_GAP_SECONDS + 120 + PHASE_GAP_SECONDS);
+  assert.ok(buildOptions({ scenarios: exp1, operations: ['staff_inbox'] }));
+  const long = phased('staff_inbox', { vus: 10, measure: '55m', exec: 'run' });
+  assert.ok(testSeconds(long) > MAX_TEST_SECONDS);
+  assert.throws(() => buildOptions({ scenarios: long, operations: ['staff_inbox'] }), /tokens caducan a la hora/);
 });
