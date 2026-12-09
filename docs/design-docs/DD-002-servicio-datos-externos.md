@@ -55,7 +55,7 @@ La razón principal es separar la gestión de fuentes manteniendo RF26; el mayor
 - O5. Hacer verificables reintentos, idempotencia, refresco y degradación.
 
 **No objetivos**
-- N1. Predicciones o modelos RF20/RF25, geocodificación, causalidad meteorológica o avisos automáticos por el tiempo.
+- N1. Predicciones o modelos RF20/RF25, geocodificadores externos, causalidad meteorológica o avisos automáticos por el tiempo. La dirección normalizada **desde el callejero municipal** (RF04, #335) sí pertenece a F4 para la entrega final: [spec propuesta](../specs/urbancontext/011-direccion-normalizada/spec.md), pendiente de validar la capa y acordar contrato/precisión; no implica una implementación ya autorizada.
 - N2. Rediseñar RF08, el panel, reportes normalizados, auditoría o identidad: DD-006, DD-004, DD-003 y DD-001 son sus dueños.
 - N3. Introducir broker, PostGIS, caché distribuida o un kit propio de métricas/k6.
 - N4. Implementar el servicio, migraciones, ADR o despliegue AWS en esta PR documental.
