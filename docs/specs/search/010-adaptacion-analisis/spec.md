@@ -37,6 +37,16 @@ Fuera: HTTP, auth, runner, k6 instalado, exporters, métricas nuevas, dataset/re
 
 ## Contrato (sin nueva API)
 
+### Integración con el kit publicado · 2026-12-09 · Refs #238/#338
+
+Juanjo autoriza esta continuación del normalizador previsto. La entrada concreta es `meta.json` schema 1, submétricas oficiales `operation/phase:measure` de `summary.json` y JSON de `kit/windows.mjs` de #338. Nombres oficiales `create_incident`/`incident_map`, traducidos a create/map solo para el análisis interno. Se mantienen los percentiles originales; no se recalculan a partir de percentiles ni de ventanas.
+
+El manifiesto debe acreditar ejecución terminada, SHA limpio, dataset verificado, versiones, máquina y cuentas. Las repeticiones son únicas y equivalentes en código, datos, configuración, SLO y recursos. No confundir tres archivos con tres repeticiones. Error/checks ausentes son desconocidos, no cero; los fallos funcionales se conservan separados de 5xx/red y se respetan los veredictos de thresholds del kit, sin inventar SLO.
+
+Para capacidad a partir del resumen de toda una ejecución se requiere un solo nivel declarado en `meta.parameters.capacity = { load, loadUnit, singleLevel: true }`. Si la ejecución tiene varios niveles, no se atribuye su percentil global a ninguna meseta: se necesitan las ventanas correctas del kit. No se añade ese campo al kit ajeno; es el contrato del experimento que se entregará en sus parámetros, aún sin tasas finales.
+
+Se puede normalizar y comparar evidencia local, pero ninguna salida del adaptador acredita por sí sola una medición oficial. Las ventanas incompletas/no verificables no permiten afirmar cumplimiento. No se ejecuta la campaña hasta v0.2.0 y la revisión del kit. Las pérdidas de niveles/drops detectadas en #338 requieren corrección en el exportador; no se sustituyen con otro recolector.
+
 Entrada de adaptación: plan de #183 como JSON y referencias simbólicas del kit para auth, destino, usuarios, SLO, telemetría/exportadores, dataset, muestras y restauración. Un descriptor completo solo significa enlaces declarados, no recursos disponibles ni permiso para medir. Las referencias no contienen tokens o contraseñas.
 
 Entrada de análisis: formato interno normalizado, descrito en [ANALYSIS.md](../../../../scripts/performance/block2/ANALYSIS.md). Nacho conserva su formato de exportación; un pequeño normalizador futuro convertirá sus resultados a esta entrada. No se configura su kit desde aquí. Según el reparto actualizado, capacidad corresponde a Juanjo y pico a Javi; las utilidades compartidas se preparan para su reutilización, sin asumir la ejecución de pico.

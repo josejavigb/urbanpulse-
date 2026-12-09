@@ -2,7 +2,28 @@
 
 Issue #184 · [Spec/plan](../../../docs/specs/search/010-adaptacion-analisis/spec.md) · [Plantilla](../../../docs/specs/search/010-adaptacion-analisis/informe-template.md).
 
-Sin kit ejecutable publicado. Estos son formatos internos de B2, no contratos impuestos a Nacho/José. El DD-007 (#220) orienta la integración: kit, autenticación, métricas y SLO de Nacho; dataset/restauración de José; capacidad de Juanjo y pico de Javi. Las funciones compartidas de pico son una entrega reutilizable para Javi, no un experimento adicional de Juanjo. No hay runner, HTTP, autenticación, instalación de k6, exportador ni restauración propios, mediciones reales ni SLO por defecto.
+Kit real publicado en #338 (Nacho), pendiente de revisión. `kit-results.mjs` y su CLI conectan las salidas existentes con B2; el descriptor anterior se conserva como preparación histórica. El DD-007 orienta la integración: kit, autenticación, métricas y SLO de Nacho; dataset/restauración de José; capacidad de Juanjo y pico de Javi. No hay runner, HTTP, autenticación, instalación de k6, exportador ni restauración propios, campaña oficial ni SLO por defecto.
+
+## Adaptador de resultados reales · #238/#338
+
+`normalizeKitWindows`: nombres oficiales → create/map, etiquetas y tiempos UTC conservados. Solo ventanas completas de 10 s, `verifiable=true` y ≥100 muestras acreditan latencias/rates para análisis. Las parciales conservan conteos y `reportedMetrics`, pero sus métricas de decisión son nulas; los drops ausentes nunca se inventan como cero. No se recuperan datos que el exportador haya descartado.
+
+`normalizeKitRun`: lee percentiles oficiales y veredictos del resumen de la operación en phase=measure. Se requieren los tres percentiles, error HTTP, checks y sus thresholds. Un fallo funcional no se suma al error HTTP. Sin duración acreditada, throughput nulo. Sin métrica propia de drops, drops nulos (no se atribuyen los globales a una operación por suposición).
+
+`evaluateCapacityLevels`: tres repeticiones únicas y comparables por nivel, con `meta.parameters.capacity = {load, loadUnit, singleLevel: true}`. Una ejecución que atraviesa varios niveles no aporta un resumen independiente para cada uno. La capacidad observada es el último nivel ensayado que cumple todos los thresholds oficiales en todas las repeticiones; se informa por separado el primer incumplimiento y la variabilidad. Datos/campañas incompatibles devuelven notVerifiable y no un punto de capacidad. Esto no es una búsqueda del máximo físico ni certifica una campaña oficial.
+
+Uso sin red ni escritura de resultados oficiales:
+
+```bash
+node scripts/performance/kit/windows.mjs ruta/samples.json.gz > /tmp/windows.json
+node scripts/performance/block2/kit-results-cli.mjs windows --input /tmp/windows.json --operation incident_map
+node scripts/performance/block2/kit-results-cli.mjs run --meta ruta/meta.json --summary ruta/incident_map/summary.json --operation incident_map --measure-seconds 120
+node scripts/performance/block2/kit-results-cli.mjs capacity --input ruta/index.json --operation incident_map
+```
+
+La primera orden requiere #338 disponible; no está copiada aquí. El índice es una lista de `{load, loadUnit, runs:[{meta, summary, measureSeconds}]}`; rutas relativas al índice. Todas las rutas apuntan a artefactos ya recogidos por el kit. No son un comando de carga ni configuran las tasas finales. SHA, dataset, kit/SLO, recursos, cuentas y parámetros deben coincidir entre repeticiones; diferencias entre niveles se limitan a `parameters.capacity`.
+
+Fixture `fixtures/kit-338-windows.json`: datos **sintéticos de contrato**, generados con computeWindows de #338/deecba58 (101 puntos a 100 ms, una carga constante), no resultados de Málaga ni de una medición. La revisión de #338 conserva pendientes los problemas reproducidos de mezcla de niveles, drops sin respuestas/al final y validación del informe común.
 
 ## Adaptación al kit
 
@@ -35,7 +56,7 @@ Salida: options.scenarios, thresholds solo si existen, referencias, windows/adap
 
 ## Procedencia y normalización
 
-El futuro normalizador leerá las salidas reales de Nacho y convertirá unidades/campos al formato de estas utilidades. No se escribe ahora un parser de una exportación desconocida.
+El normalizador concreto de arriba lee las salidas publicadas de Nacho. Las utilidades anteriores no se convierten en recolectores ni cambian el formato del kit.
 
 Separar create/map y fase, conservar petición iniciada/completada, errores HTTP/semánticos sin doble conteo y convenio temporal. Identificar cada entrada por tag/SHA, snapshot, hardware, kit, perfil, operación, fase y repetición. measurementId identifica versión de normalizador, criterio de fallo, estimador y asignación temporal; no comparar entradas con convenios diferentes.
 
@@ -124,4 +145,4 @@ El kit debe aportar relojes UTC sincronizados y desfase conocido antes de correl
 node --test 'scripts/performance/block2/**/*.test.mjs' 'scripts/demo-data/**/*.test.mjs'
 ```
 
-No hay comando de carga o recogida de resultados. La plantilla del informe sigue vacía; gráficos y resultados reales los exportarán las herramientas comunes cuando existan.
+No hay comando de carga o recogida propios. La CLI solo analiza artefactos existentes. La plantilla del informe sigue sin resultados oficiales; no se ejecuta la campaña antes de la etiqueta congelada.

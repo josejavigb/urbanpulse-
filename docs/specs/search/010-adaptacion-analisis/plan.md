@@ -4,6 +4,20 @@ Spec: [spec.md](spec.md). Issue #184. Hito autorizado por Juanjo; sin aprobar in
 
 ## Pasos
 
+### Integración real de #238 con #338 · 2026-12-09
+
+Autorizada expresamente por Juanjo en la sesión: revisar el kit publicado e integrar todo lo ejecutable sin medir antes de v0.2.0. Continúa el normalizador ya previsto, no crea otra infraestructura.
+
+1. Tests antes del módulo: `scripts/performance/block2/kit-results.test.mjs` y `kit-results-cli.test.mjs`; nombres oficiales, percentiles del resumen, datos ausentes, procedencia, niveles/repeticiones comparables y CLI sin HTTP. Rojo por módulo ausente y por mezcla de campañas; después verde.
+2. `kit-results.mjs`: consumir `meta.json`, `summary.json` y ventanas de #338; conservar nombres oficiales/procedencia y traducir create/map. Ventanas parciales/no verificables no acreditan SLO. Capacidad por resumen solo para un nivel explícito por ejecución y tres repeticiones comparables, sin extrapolar.
+3. `kit-results-cli.mjs`: leer resultados existentes con los modos windows/run/capacity; no llamar a k6 ni restaurar. Fixture sintética producida con el exportador real de #338, con SHA registrado, en `fixtures/kit-338-windows.json`.
+4. Documentar uso/límites en ANALYSIS y spec, y añadir entrada en CHANGELOG. Corregir atribución del kit autorizando a Nacho su nota en search/009 y README; no editar sus módulos.
+5. Verificar Node completo y `./mvnw -B verify`; revisar diff/status; PR contra develop con Refs #238, sin cerrar la campaña ni hacer merge. No cambia frontend, backend, OpenAPI, dependencias, esquema, SLO ni tasas finales.
+
+Pendiente externo confirmado en la revisión de #338: no mezclar niveles/stable en ventanas, conservar drops sin HTTP/al final y validar repeticiones/procedencia en el informe común. No se corrige código de Nacho desde esta rama. El adaptador no puede reconstruir datos que el exportador ya haya descartado.
+
+Verificación de esta entrega: tests iniciales rojos por módulo ausente y por mezcla de campañas, después **16 tests nuevos y 113 con B2/demo**, todos aprobados. Comprobación conjunta con los 58 tests del kit #338/deecba58: **171 tests aprobados**, sin ejecutar k6 ni mediciones. `./mvnw -B verify`: **2141 tests backend, cero fallos/errores/omitidos; BUILD SUCCESS**, incluidos OpenAPI/modularidad. Build frontend del develop actual correcto para la comprobación real del recorrido técnico; no se cambió código frontend ni su configuración. Diff-check y revisión de alcance correctos. La integración de ejecución por niveles sigue pendiente de corregir las pérdidas de información de #338 y de la congelación para la campaña oficial.
+
 Revisión 2026-11-30 (DD-007): regresión primero roja para notVerifiable frente a notObserved, incluyendo ausencia de fase de recuperación, huecos y cobertura temporal incompleta. Se conserva el control con horizonte completo sin recuperación. Verificación: suite Node de B2 y demo, 93 pruebas sin fallos. Sin parser de salidas desconocidas ni datos reales. Siguen pendientes del kit #237 el adaptador real, ventanas oficiales, capacidad en tres repeticiones y vuelta a SLO; no se declara completada esa integración ni se saca la PR de borrador.
 
 Revisión 2026-11-28 (#185): reproducidos en rojo los casos de solo rampas y menos de K ventanas; corrección de evidencia incompleta y regresiones en verde. Rama actualizada desde develop. Se mantiene en borrador hasta kit ejecutable real; sin modificar backend/frontend ni ejecutar mediciones. Las utilidades tipo 7 no sustituyen percentiles oficiales de k6.
