@@ -244,7 +244,7 @@ Después de congelar la `v0.2.0` (#234).
 ## Verificación final
 
 - [x] `node --test 'scripts/performance/kit/**/*.test.mjs'` en verde: 56 tests, 56 en verde y 0 fallos
-- [ ] `./mvnw -B verify` en verde (no cambia el backend, pero sí `docker-compose.yml`)
+- [x] `./mvnw -B verify` en verde (no cambia el backend, pero sí `docker-compose.yml`): `Tests run: 2141, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
 - [ ] El job `performance-smoke` en verde en la PR
 - [x] Cada criterio de aceptación tiene su test (el 10, con cuentas `volume`, cuando entre la PR de José; el 12, en la PR 2):
   - Criterio 1 → `slo.test.mjs`
