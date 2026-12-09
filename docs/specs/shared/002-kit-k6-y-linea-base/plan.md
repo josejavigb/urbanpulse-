@@ -110,7 +110,7 @@ Convención de ficheros:
   - las fechas van en UTC;
   - no hay ningún campo con el token ni con la contraseña.
 - Verificar: `node --test 'scripts/performance/kit/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. `run.sh`: restauración, reposo y resultados (criterios 7 y 8)
 
