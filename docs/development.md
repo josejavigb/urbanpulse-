@@ -147,7 +147,7 @@ scripts/performance/run.sh exp1-baseline 3                # tres repeticiones de
 node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baseline/base
 ```
 
-`run.sh` restaura la base de referencia en `urbanpulse_bench` antes de cada repetición, arranca el backend contra ella (variable `BACKEND_DB_NAME` de Docker Compose) con `dev,perf`, espera a que no quede trabajo pendiente y deja los resultados en `scripts/performance/results/`, que git ignora. Al terminar, el backend sigue apuntando a `urbanpulse_bench`: para volver a la base de desarrollo, `docker compose --profile app up -d backend`.
+`run.sh` restaura la base de referencia en `urbanpulse_bench` antes de cada repetición, arranca el backend contra ella (variable `BACKEND_DB_NAME` de Docker Compose) con `dev,perf`, espera a que no quede trabajo pendiente y deja los resultados en `scripts/performance/results/`, que git ignora. Al terminar, el backend sigue con la configuración de la medición: apunta a `urbanpulse_bench`, con `dev,perf` y, tras la condición `sin-histogramas`, sin histogramas (el panel del p95 del servidor se queda vacío). Para volver al de siempre: `docker compose --profile app up -d backend`. `run.sh` necesita bash (vale el 3.2 de macOS y el de Git Bash en Windows).
 
 ### Seguir una petición en los logs
 

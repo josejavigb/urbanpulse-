@@ -59,7 +59,9 @@ read_config() { node -e '
   console.log(c.script); console.log(ops.join(",")); console.log(JSON.stringify(c.parameters || {}));
   console.log(cond.histograms === false ? "false" : "true"); console.log(cond.springApplicationJson || "");
 ' "$CONFIG" "$CONDITION" "$ONLY"; }
-mapfile -t CFG < <(read_config) || true
+# Sin mapfile, que no existe en el bash 3.2 de macOS
+CFG=()
+while IFS= read -r line; do CFG+=("$line"); done < <(read_config || true)
 [[ ${#CFG[@]} -ge 4 ]] || fail "no se pudo leer $CONFIG"
 SCRIPT="${CFG[0]}"; OPERATIONS="${CFG[1]}"; PARAMS="${CFG[2]}"; HISTOGRAMS="${CFG[3]}"; SPRING_JSON="${CFG[4]:-}"
 [[ -n "$OPERATIONS" ]] || fail "ninguna operación que medir"
@@ -133,3 +135,5 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
 done
 
 echo "Resultados en $RESULTS_ROOT/$EXPERIMENT/$CONDITION/. Tabla: node scripts/performance/kit/report.mjs $RESULTS_ROOT/$EXPERIMENT/$CONDITION"
+echo "El backend sigue con la configuración de la medición (urbanpulse_bench, dev,perf y la de la condición)."
+echo "Para volver al de siempre: docker compose --profile app up -d backend"

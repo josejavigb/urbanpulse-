@@ -25,6 +25,10 @@ const PACING_SECONDS = OPERATION === 'validate_incident' ? 5 : 1;
 // (IncidentMapService.MAX_SPAN_DEGREES, comparado en decimal). Límite de 500 puntos
 const MALAGA_BOX = { minLatitude: 36.4713, maxLatitude: 36.9713, minLongitude: -4.6714, maxLongitude: -4.1714 };
 const NOT_FOUND_ID = 999999999;
+// newIncident usa la celda (n · 7919) mod 10000, que es una biyección de n mod 10000 (7919 y 10000 son coprimos). Con
+// la medida desplazada 5000, el calentamiento (unas 300 altas) y la medida (unas 1.200) caen en celdas distintas.
+// Un múltiplo de 10000 (como 100000) no desplazaría nada.
+const MEASURE_OFFSET = 5000;
 
 const RUNNERS = {
   login: d => {
@@ -39,9 +43,9 @@ const RUNNERS = {
   notifications: d => op.notifications(tokenFor(d.tokens, 'citizen')),
   staff_inbox: d => op.staffInbox(tokenFor(d.tokens, 'operator')),
   incident_map: d => op.incidentMap(tokenFor(d.tokens, 'operator'), MALAGA_BOX, 500),
-  // El calentamiento y la medida no repiten posiciones (la medida empieza en 100000)
+  // El calentamiento y la medida no repiten posiciones: la medida empieza en MEASURE_OFFSET
   create_incident: d => op.createIncident(tokenFor(d.tokens, 'citizen'),
-    newIncident(d.categories, exec.scenario.iterationInTest + (exec.scenario.name.endsWith('_measure') ? 100000 : 0))),
+    newIncident(d.categories, exec.scenario.iterationInTest + (exec.scenario.name.endsWith('_measure') ? MEASURE_OFFSET : 0))),
   validate_incident: d => {
     const index = reportedIndex();
     if (index >= d.reported.length) {

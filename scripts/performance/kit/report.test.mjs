@@ -74,3 +74,10 @@ test('las repeticiones que no terminaron se descartan y se nombran', () => {
   assert.equal(aborted.length, 2);
   assert.match(renderMarkdown({ condition: 'base', reps: done, rows: [], aborted }), /Descartadas por no terminar: .*-r2, sin-meta/);
 });
+
+test('sin la duración de la medida en meta.json, las peticiones por segundo no se suponen', () => {
+  const r = rep(1, { staff_inbox: summary('staff_inbox', { p50: 10, p95: 40, p99: 80 }) });
+  delete r.meta.parameters.measure;
+  const [row] = summarizeCondition([r], 1);
+  assert.equal(row.rps, null);
+});

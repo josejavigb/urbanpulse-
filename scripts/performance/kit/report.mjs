@@ -52,7 +52,8 @@ export function summarize(operation, runs, expected) {
     p50: stat('p50'),
     p95: stat('p95'),
     p99: stat('p99'),
-    rps: ok.length ? median(ok.map(r => r.data.count / r.measureSeconds)) : null,
+    // Sin la duración de la medida en meta.json no se sabe el ritmo: no se supone
+    rps: ok.length && ok.every(r => r.measureSeconds) ? median(ok.map(r => r.data.count / r.measureSeconds)) : null,
     errorRate: ok.length ? Math.max(...ok.map(r => r.data.errorRate ?? 0)) : null,
     functionalFailures: ok.length ? ok.reduce((s, r) => s + (r.data.functionalFailures ?? 0), 0) : null,
     sloByRepetition: runs.map(r => (r.data ? (r.data.sloOk ? 'cumple' : 'no cumple') : 'falta')),
@@ -87,7 +88,7 @@ export function summarizeCondition(reps, expected) {
   return operations.map(op => summarize(op, reps.map(r => ({
     repetition: r.meta?.repetition,
     data: r.summaries[op] ? extract(r.summaries[op], op) : null,
-    measureSeconds: seconds(r.meta?.parameters?.measure ?? '2m'),
+    measureSeconds: r.meta?.parameters?.measure ? seconds(r.meta.parameters.measure) : null,
   })), expected));
 }
 

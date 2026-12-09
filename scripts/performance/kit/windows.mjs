@@ -28,17 +28,32 @@ export function percentile(sorted, p) {
 
 const round = (x, digits = 3) => (x === null ? null : Number(x.toFixed(digits)));
 
+function minMax(points) {
+  let min = Infinity;
+  let max = -Infinity;
+  for (const p of points) {
+    if (p.time < min) min = p.time;
+    if (p.time > max) max = p.time;
+  }
+  return { min, max };
+}
+
 /**
- * Calcula las ventanas a partir de puntos ya leídos: { metric, time (ms), value, tags }. Puro.
- * Las peticiones de preparación (operation=setup) no cuentan.
+ * Calcula las ventanas a partir de puntos ya leídos: { metric, time (ms), value, tags }. Puro. Las peticiones de
+ * preparación (operation=setup) no cuentan. Una sola pasada por los puntos y sin spread: los experimentos 2 y 3
+ * generan cientos de miles de muestras, y Math.min(...array) con tantas revienta la pila.
  */
 export function computeWindows(points, { windowSeconds = DEFAULT_WINDOW_SECONDS, minSamples = DEFAULT_MIN_SAMPLES } = {}) {
-  const measured = points.filter(p => p.tags?.operation && p.tags.operation !== 'setup');
-  if (measured.length === 0) return [];
-  const testStart = Math.min(...points.map(p => p.time));
+  if (points.length === 0) return [];
+  const windowMs = windowSeconds * 1000;
+  const testStart = minMax(points).min;
   // Escenario → operación, para atribuir iterations y dropped_iterations, que no llevan la etiqueta operation
   const operationOf = new Map();
-  for (const p of measured) if (p.tags.scenario) operationOf.set(p.tags.scenario, p.tags.operation);
+  for (const p of points) {
+    if (p.metric === 'http_req_duration' && p.tags?.scenario && p.tags.operation && p.tags.operation !== 'setup') {
+      operationOf.set(p.tags.scenario, p.tags.operation);
+    }
+  }
 
   const groups = new Map();
   const groupOf = (operation, phase) => {
@@ -52,7 +67,7 @@ export function computeWindows(points, { windowSeconds = DEFAULT_WINDOW_SECONDS,
       if (!p.tags?.operation || p.tags.operation === 'setup') continue;
       const g = groupOf(p.tags.operation, phase);
       (p.metric === 'http_req_duration' ? g.durations : g.failed).push(p);
-      Object.assign(g.tags, p.tags);
+      if (p.metric === 'http_req_duration' && g.durations.length === 1) Object.assign(g.tags, p.tags);
     } else if (p.metric === 'iterations' || p.metric === 'dropped_iterations') {
       const operation = operationOf.get(p.tags?.scenario);
       if (!operation) continue;
@@ -64,20 +79,27 @@ export function computeWindows(points, { windowSeconds = DEFAULT_WINDOW_SECONDS,
   const windows = [];
   for (const g of groups.values()) {
     if (g.durations.length === 0) continue;
-    const start = Math.min(...g.durations.map(p => p.time));
-    const end = Math.max(...g.durations.map(p => p.time));
-    const slot = t => Math.floor((t - start) / (windowSeconds * 1000));
-    const count = slot(end) + 1;
-    for (let w = 0; w < count; w++) {
-      const from = start + w * windowSeconds * 1000;
-      const to = Math.min(from + windowSeconds * 1000, end + 1);
-      const inside = list => list.filter(p => p.time >= from && p.time < from + windowSeconds * 1000);
-      const durations = inside(g.durations).map(p => p.value).sort((a, b) => a - b);
-      const failed = inside(g.failed);
-      const iterations = inside(g.iterations).reduce((s, p) => s + p.value, 0);
-      const dropped = inside(g.dropped).reduce((s, p) => s + p.value, 0);
+    const { min: start, max: end } = minMax(g.durations);
+    const count = Math.floor((end - start) / windowMs) + 1;
+    const buckets = Array.from({ length: count }, () => ({ durations: [], failed: 0, total: 0, iterations: 0, dropped: 0 }));
+    const bucketOf = t => {
+      const i = Math.floor((t - start) / windowMs);
+      return i >= 0 && i < count ? buckets[i] : null;
+    };
+    for (const p of g.durations) bucketOf(p.time)?.durations.push(p.value);
+    for (const p of g.failed) {
+      const b = bucketOf(p.time);
+      if (b) { b.total += 1; if (p.value === 1) b.failed += 1; }
+    }
+    for (const p of g.iterations) { const b = bucketOf(p.time); if (b) b.iterations += p.value; }
+    for (const p of g.dropped) { const b = bucketOf(p.time); if (b) b.dropped += p.value; }
+
+    const stable = g.tags.stable !== undefined ? g.tags.stable === 'true' : g.phase === 'measure';
+    buckets.forEach((b, w) => {
+      const from = start + w * windowMs;
+      const to = Math.min(from + windowMs, end + 1);
+      const durations = b.durations.sort((x, y) => x - y);
       const spanSeconds = Math.max((to - from) / 1000, 0.001);
-      const stable = g.tags.stable !== undefined ? g.tags.stable === 'true' : g.phase === 'measure';
       windows.push({
         operation: g.operation,
         phase: g.phase,
@@ -95,12 +117,12 @@ export function computeWindows(points, { windowSeconds = DEFAULT_WINDOW_SECONDS,
           p95Ms: round(percentile(durations, 0.95)),
           p99Ms: round(percentile(durations, 0.99)),
           throughputRps: round(durations.length / spanSeconds),
-          errorRate: failed.length ? round(failed.filter(p => p.value === 1).length / failed.length, 6) : null,
-          droppedIterations: dropped,
-          dropRate: iterations + dropped > 0 ? round(dropped / (iterations + dropped), 6) : null,
+          errorRate: b.total ? round(b.failed / b.total, 6) : null,
+          droppedIterations: b.dropped,
+          dropRate: b.iterations + b.dropped > 0 ? round(b.dropped / (b.iterations + b.dropped), 6) : null,
         },
       });
-    }
+    });
   }
   return windows.sort((a, b) => a.operation.localeCompare(b.operation) || a.phase.localeCompare(b.phase) || a.startMs - b.startMs);
 }

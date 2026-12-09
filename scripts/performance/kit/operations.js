@@ -82,7 +82,9 @@ export function collectIds(token, path, params, max, name) {
       token, query: queryString(Object.assign({}, params, { pageSize: 100, pageToken })), operation: 'setup', name,
     });
     if (response.status !== 200) throw new Error(`No se pudo leer ${name} en la preparación (HTTP ${response.status})`);
-    for (const item of json(response, 'items')) ids.push(item.id);
+    const items = json(response, 'items');
+    if (!Array.isArray(items)) throw new Error(`${name} respondió 200 sin la lista items: ¿ha cambiado el contrato?`);
+    for (const item of items) ids.push(item.id);
     pageToken = json(response, 'nextPageToken') || undefined;
   } while (pageToken && ids.length < max);
   return ids.slice(0, max);

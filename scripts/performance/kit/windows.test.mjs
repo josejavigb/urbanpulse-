@@ -89,3 +89,11 @@ test('los campos que consume el adaptador de Juanjo (block2/ANALYSIS.md)', () =>
     assert.ok(field in w.metrics, `falta metrics.${field}`);
   }
 });
+
+test('con 300.000 muestras no revienta y reparte bien las ventanas (experimentos 2 y 3)', () => {
+  const points = synthetic({ count: 300000, every: 1 });
+  const windows = computeWindows(points);
+  assert.equal(windows.length, 30);
+  assert.equal(windows[0].metrics.samples, 10000);
+  assert.equal(windows.reduce((s, w) => s + w.metrics.samples, 0), 300000);
+});
