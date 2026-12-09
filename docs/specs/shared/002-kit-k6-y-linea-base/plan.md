@@ -190,7 +190,7 @@ Convención de ficheros:
   - el job de los tests de Node ejecuta también `node --test '../scripts/performance/kit/**/*.test.mjs'`;
   - job nuevo `performance-smoke`:
     1. calcula los ficheros cambiados (`git diff --name-only` contra la base de la PR; en un *push* a `develop` o `main`, siempre). Si no toca `src/**`, `scripts/performance/**` ni `docker-compose.yml`, termina en verde sin ejecutar nada;
-    2. si sí: `docker compose --profile app up -d --build postgres backend` con un `JWT_SECRET` de prueba;
+    2. si sí: PostgreSQL con Docker Compose y el backend con `java -jar` (empaquetado con Maven, que ya tiene caché en el runner; construir la imagen dentro de Docker descargaría todas las dependencias en cada ejecución), con un `JWT_SECRET` de usar y tirar; k6 corre en un contenedor con `--network host`;
     3. espera a que el backend responda;
     4. ejecuta las ocho operaciones de `exp1-baseline` con `MODE=smoke ACCOUNTS=dev` y `K6_OUT=` vacío (sin *remote write*);
     5. pasa `privacy.mjs` sobre la salida;
@@ -200,7 +200,7 @@ Convención de ficheros:
   - para el criterio 2, `setup()` del humo pide una incidencia que no existe y comprueba que el 404 no cuenta en `http_req_failed` (con `operation=setup`);
   - en una rama de prueba, cambiar un *check* para que falle pone el job en rojo. Se deshace antes de abrir la PR.
 - Verificar: el CI de la PR.
-- [ ] Hecho
+- [x] Hecho
 
 ### 12. Documentación y ensayo sobre `develop` (criterios 7 a 11 y 14)
 
