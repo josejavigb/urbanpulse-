@@ -182,7 +182,7 @@ Convención de ficheros:
   - si falta una repetición, "no verificable";
   - la comparación de RQ-06 dentro y fuera del rango.
 - Verificar: `node --test 'scripts/performance/kit/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho
 
 ### 11. CI (criterios 2, 13 y 15)
 
