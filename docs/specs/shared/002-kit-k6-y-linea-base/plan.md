@@ -218,7 +218,15 @@ Necesita la PR de José (cuentas generadas que pueden iniciar sesión) integrada
   - comprobación en Prometheus de que no hay series de k6 con la etiqueta `url`.
 - Test que lo demuestra: la salida del ensayo, la tabla y la captura van en la PR. Son los criterios 7, 9, 10 y 11; el 8 ya se hizo en el paso 7.
 - Verificar: `scripts/performance/run.sh exp1-baseline 1 && node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baseline/base --repetitions 1`
-- [ ] Hecho
+- [x] Hecho, con dos pendientes:
+  - **Ensayo (2026-12-09, commit 76eb5f8, plantilla de 10.000):** con `ACCOUNTS=dev`, porque la PR de José todavía no está en `develop`.
+    - `base`: las ocho operaciones, 1.200 peticiones medidas cada una (240 en `validate_incident`), 0 errores HTTP, 0 fallos funcionales y todas dentro de su SLO.
+    - `sin-histogramas`: `staff_inbox` y `create_incident`, con "Histogramas apagados, como pide la condición".
+    - `privacy.mjs`: "Sin url, ids ni tokens en 20 ficheros".
+    - Prometheus: 0 series de k6 con `url` o con ids en `name`; el p95 de k6 lleva las ocho operaciones más `setup`.
+    - La salida, la tabla y las capturas van en la PR.
+  - **Pendiente 1:** repetir el ensayo con `ACCOUNTS=volume` cuando entre la PR de José (criterio 10: una cuenta distinta por VU).
+  - **Pendiente 2:** la nota en `search/009` espera al permiso de Juanjo.
 
 ### 13. PR 2: medición oficial sobre la `v0.2.0` (criterio 12)
 
@@ -235,10 +243,10 @@ Después de congelar la `v0.2.0` (#234).
 
 ## Verificación final
 
-- [ ] `node --test 'scripts/performance/kit/**/*.test.mjs'` en verde (pega aquí el resumen de la salida)
+- [x] `node --test 'scripts/performance/kit/**/*.test.mjs'` en verde: 56 tests, 56 en verde y 0 fallos
 - [ ] `./mvnw -B verify` en verde (no cambia el backend, pero sí `docker-compose.yml`)
 - [ ] El job `performance-smoke` en verde en la PR
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] Cada criterio de aceptación tiene su test (el 10, con cuentas `volume`, cuando entre la PR de José; el 12, en la PR 2):
   - Criterio 1 → `slo.test.mjs`
   - Criterio 2 → humo del CI (404 en `setup()`)
   - Criterio 3 → `privacy.test.mjs` y `privacy.mjs` en el CI
@@ -252,8 +260,8 @@ Después de congelar la `v0.2.0` (#234).
   - Criterio 13 → job `performance-smoke`
   - Criterio 14 → `scripts/performance/README.md` y `docs/development.md`
   - Criterio 15 → tests del kit en el CI
-- [ ] `docs/api/openapi.json`: no cambia
-- [ ] `workspace.dsl` y ADR: no cambian (el kit ya está en ADR-0027)
+- [x] `docs/api/openapi.json`: no cambia
+- [x] `workspace.dsl` y ADR: no cambian (el kit ya está en ADR-0027)
 
 ## ¿Qué haría fallar esto?
 
