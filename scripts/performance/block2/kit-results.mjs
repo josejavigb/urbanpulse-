@@ -92,6 +92,16 @@ export function normalizeKitRun({ meta, summary, operation, measureSeconds = nul
   if (measureSeconds !== null && measureSeconds !== undefined && (!finite(measureSeconds) || measureSeconds === 0)) {
     throw new TypeError('Invalid measure duration');
   }
+  // El kit registra measure (p. ej. 2m); los experimentos pueden registrar measureSeconds explícitos.
+  const recorded = meta.parameters.measure;
+  const match = typeof recorded === 'string' ? /^(?:(\d+)m)?(?:(\d+)s)?$/.exec(recorded) : null;
+  const fromText = match && (match[1] !== undefined || match[2] !== undefined)
+    ? Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0) : null;
+  const durationSeconds = meta.parameters.measureSeconds ?? (typeof recorded === 'number' ? recorded : fromText);
+  const knownDuration = finite(durationSeconds) && durationSeconds > 0;
+  if (knownDuration && measureSeconds != null && measureSeconds !== durationSeconds) {
+    throw new TypeError('Measure duration differs from meta');
+  }
   const metric = key => summary?.metrics?.[`${key}{operation:${operation},phase:measure}`];
   const duration = metric('http_req_duration'), errors = metric('http_req_failed'), checks = metric('checks');
   const value = (metric, key, predicate = finite) => predicate(metric?.values?.[key]) ? metric.values[key] : null;
@@ -99,7 +109,7 @@ export function normalizeKitRun({ meta, summary, operation, measureSeconds = nul
   const metrics = { samples, p50Ms: value(duration, 'med'), p95Ms: value(duration, 'p(95)'),
     p99Ms: value(duration, 'p(99)'), errorRate: value(errors, 'rate', n => finite(n) && n <= 1),
     functionalFailures: value(checks, 'fails', integer),
-    throughputRps: samples !== null && measureSeconds > 0 ? samples / measureSeconds : null,
+    throughputRps: samples !== null && knownDuration ? samples / durationSeconds : null,
     droppedIterations: null, dropRate: null };
   const required = [duration, errors, checks];
   const thresholdEvidence = Object.keys(duration?.thresholds ?? {}).length >= 3 && required.every(m => m?.thresholds && Object.keys(m.thresholds).length

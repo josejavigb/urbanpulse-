@@ -18,6 +18,7 @@ function fixture(repetition = 1, overrides = {}) {
       versions: { k6: 'fixture', java: 'fixture', postgres: 'fixture' },
       containers: { backend: { cpus: 2 } }, backend: { profiles: 'dev,perf' },
       parameters: { accounts: 'volume', operations: [operation], profile: 'fixture',
+        measure: '30s',
         capacity: { load: 10, loadUnit: 'vus', singleLevel: true } },
     },
     summary: { metrics: Object.fromEntries([
@@ -118,12 +119,20 @@ test('functional failure is retained even when kit thresholds accept it in capac
 });
 
 test('no duration means no throughput; an unfinished/unverified run is rejected', () => {
-  assert.equal(normalizeKitRun(fixture(1, { measureSeconds: undefined })).metrics.throughputRps, null);
+  const missing = fixture(1, { measureSeconds: undefined }); delete missing.meta.parameters.measure;
+  assert.equal(normalizeKitRun(missing).metrics.throughputRps, null);
   for (const mutate of [m => m.endedAt = null, m => m.dataset.verifiedAt = null,
     m => m.git.dirty = true, m => m.parameters.accounts = null, m => m.machine.id = null]) {
     const input = fixture(); mutate(input.meta);
     assert.throws(() => normalizeKitRun(input), /meta/);
   }
+});
+
+test('throughput duration comes from the manifest, not an arbitrary CLI denominator', () => {
+  assert.throws(() => normalizeKitRun(fixture(1, { measureSeconds: 1 })), /duration.*meta/i);
+  assert.equal(normalizeKitRun(fixture(1, { measureSeconds: undefined })).metrics.throughputRps, 10);
+  const missing = fixture(); delete missing.meta.parameters.measure;
+  assert.equal(normalizeKitRun(missing).metrics.throughputRps, null);
 });
 
 test('capacity needs three unique comparable repetitions and uses official threshold verdicts', () => {
