@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: frontend
 rf: [RF11, RF18]        # la pantalla de la spec identity/014 (deuda D-L4 de lifecycle, #301)
 autor: Jose Javier

@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: identity        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF11, RF18]        # la parte de identity de la deuda D-L4 de lifecycle (#301)
 autor: Jose Javier

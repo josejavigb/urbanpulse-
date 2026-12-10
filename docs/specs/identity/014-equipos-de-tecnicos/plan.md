@@ -154,7 +154,7 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
 ## Verificación final
 
 - [ ] La suite completa en verde en el CI (pega aquí el enlace al run)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] Cada criterio de aceptación tiene su test (comprobado con `spec-verifier`):
   - Criterios 1 a 5 → `TeamAdminServiceTest`, `TeamControllerTest`, `DepartmentControllerTest`, `TeamRepositoryIntegrationTest` (unicidad)
   - Criterios 6 y 7 → `TeamAdminServiceTest`, `TeamControllerTest`, `TeamsApiIntegrationTest`
   - Criterios 8 a 11 → `TeamAdminServiceTest`, `TeamControllerTest`
@@ -170,8 +170,8 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
   - Criterio 37 → `TeamRepositoryIntegrationTest`, `DatabaseUserDirectoryIntegrationTest`, `TechnicianDepartmentsIntegrationTest`, `TeamMembersConcurrencyIntegrationTest`, `TeamQueryIntegrationTest`
   - Criterio 38 → `ModularityTests`, `OpenApiContractTest` y la suite completa en el CI
   - Criterios 39 a 43 → `StaffQueryServiceTest`, `UserControllerTest`, `AuthControllerTest`, `TeamRepositoryIntegrationTest`, `TechnicianDepartmentsIntegrationTest`
-- [ ] `docs/api/openapi.json` regenerado
-- [ ] `workspace.dsl` y ADR: no cambia la estructura (todo dentro de `identity`)
+- [x] `docs/api/openapi.json` regenerado
+- [x] `workspace.dsl` y ADR: no cambia la estructura (todo dentro de `identity`)
 
 ## ¿Qué haría fallar esto?
 

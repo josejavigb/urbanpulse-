@@ -94,12 +94,12 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
   | Lo reactiva | OK | OK |
   | Ve las cinco acciones en `/audit-logs?resourceType=TEAM&resourceId=<id>` | OK | OK |
 
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint`, `npm run build` y `npm test` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `npm run lint`, `npm run build` y `npm test` en verde (2026-12-10): lint sin errores (7 avisos `set-state-in-effect`, el mismo patrón que `AuditLogPage` y `TechnicianDepartmentsForm`), build `built in 1.01s` y `Test Files 63 passed (63)`, `Tests 744 passed (744)`
+- [x] Cada criterio de aceptación tiene su test (comprobado con `spec-verifier`):
   - Criterio 1 → `AdminHomePage.test.tsx`
   - Criterio 2 → `navigation.test.tsx`
   - Criterios 3 a 5 → `TeamsPage.test.tsx`
@@ -110,7 +110,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
   - Criterio 13 → prueba manual del paso 8
   - Criterio 14 → `AuditLogPage.test.tsx`
   - Criterio 15 → `npm run lint && npm run build && npm test`
-- [ ] Tipos regenerados de `docs/api/openapi.json`
+- [x] Tipos regenerados de `docs/api/openapi.json` (se generan en `prebuild` y `pretest`)
 
 ## ¿Qué haría fallar esto?
 
