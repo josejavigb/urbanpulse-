@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF14]
 autor: Jose Javier
@@ -37,7 +37,7 @@ Origen de cada parte:
 ## Decisiones de diseño
 
 1. **Días civiles, como la bandeja, no instantes.** **[Reglas del proyecto]** La #256 pide "los mismos nombres y el mismo formato que la bandeja", y la bandeja y el mapa usan `LocalDate` en `createdFrom` y `createdTo` (ADR-0008: "Instantes `Instant` en UTC [...]. Fechas civiles con `LocalDate`"). El diseño aprobado es un filtro por día. Un día civil evita que el cliente calcule la medianoche de Madrid en UTC (que cambia con el horario de verano) y que el mismo parámetro tenga dos formatos en la API. Lo decidió José el 2026-12-08, frente a la primera idea de pasar `from` y `to` como `Instant` en UTC.
-2. **Cómo se convierte el día.** `createdFrom` es el inicio de ese día en `Europe/Madrid`, incluido; `createdTo`, el inicio del día siguiente, excluido. Así `createdFrom = createdTo = 2026-12-07` da exactamente los avisos de ese día en Málaga, también los días de cambio de hora. Es la misma regla que `StaffIncidentInboxService` e `IncidentMapService`; `lifecycle` no puede llamar a `search` (no hay dependencia P3 → P4), así que lleva su propia conversión privada de dos líneas con la misma zona.
+2. **Cómo se convierte el día: con `shared.MalagaDays`.** `createdFrom` es el inicio de ese día en `Europe/Madrid`, incluido; `createdTo`, el inicio del día siguiente, excluido. Así `createdFrom = createdTo = 2026-12-07` da exactamente los avisos de ese día en Málaga, también los días de cambio de hora. La conversión es la de `shared` (revisión de Nacho del 2026-12-08): `shared.MalagaDays`, con `ZONE` (`Europe/Madrid`), `startOf(LocalDate)` y `startOfFollowingDay(LocalDate)`, que devuelven `Instant` (`null` con `null`) y lanzan `DateTimeException` si el instante no se puede representar; cada servicio la traduce a su error de validación con su campo. La usan `NotificationService` y, en esta misma PR, las dos copias privadas de `search` (`StaffIncidentInboxService` e `IncidentMapService`), que pasan a llamarla sin cambiar su comportamiento. Así hay una sola implementación, como pide `AGENTS.md`.
 3. **Los dos son opcionales e independientes.** Solo `createdFrom`: desde ese día hasta hoy. Solo `createdTo`: hasta ese día incluido. Ninguno: como hoy.
 4. **El filtro es un `and` más sobre el mismo listado.** **[Apuntes]** paginación por *keyset*. El orden (`created_at desc, id desc`) y el cursor (`createdAt`, `id` de la última fila) no cambian: la página siguiente añade "anterior al cursor" a las mismas condiciones. El token no guarda el filtro, igual que en la bandeja (`search/011`): el cliente vuelve a enviar los mismos `createdFrom` y `createdTo` con cada `pageToken`, y al cambiar el filtro empieza sin token. Un token usado con otro filtro no da error ni duplica: devuelve los avisos del filtro nuevo anteriores al cursor.
 5. **Errores.** **[Reglas del proyecto]** spec `identity/002` y lo que ya hacen la bandeja y el mapa:
@@ -88,6 +88,7 @@ Cada criterio se convertirá en al menos un test.
 
 **General**
 
+22. Dado `shared.MalagaDays`, cuando convierte el 29 de marzo y el 25 de octubre de 2026 (cambios de hora) y un día cualquiera, entonces `startOf` da la medianoche de Madrid en UTC y `startOfFollowingDay` la del día siguiente (23 h y 25 h después en los días de cambio de hora); con `null` devuelve `null`; con `LocalDate.MAX`, `startOfFollowingDay` lanza `DateTimeException`. Los tests actuales de `StaffIncidentInboxService` e `IncidentMapService` siguen en verde sin tocarlos. *Unitario.*
 21. Tests unitarios (`NotificationService` con el repositorio simulado: conversión del día y orden de las comprobaciones), web (`NotificationController`: 200, 400 `MALFORMED_REQUEST`, 401 y 422 `VALIDATION_ERROR` con ProblemDetail) e integración con Testcontainers (`postgres:16`; criterios 1 a 6 y 10). Después, `OpenApiContractTest` con la instantánea regenerada, `ModularityTests` y `./mvnw -B verify` en verde; en el frontend, tipos regenerados, `npm run lint`, `npm run build` y `npm test`.
 
 ## Contrato (ADR-0008)
@@ -110,7 +111,8 @@ Ninguna tabla, columna ni índice nuevo (decisión 6). Ninguna migración.
 
 ## Impacto en otros módulos
 
-- **search (Javi y Juanjo):** ninguno en el código. Se copian los nombres, el formato, la zona y el mensaje de error de su filtro de la bandeja para que la API sea igual en los dos sitios. Lo revisa Javi para comprobar que cuadra con la bandeja. Sacar la conversión del día a `shared` (pregunta abierta 2) es de Nacho, dueño de `shared`.
+- **shared (Nacho):** clase nueva `shared.MalagaDays` con su test unitario, como la propuso Nacho en la revisión (decisión 2).
+- **search (Javi y Juanjo):** `IncidentMapService` y `StaffIncidentInboxService` sustituyen su conversión privada (`MALAGA_ZONE`, `startOfDay` y el cálculo de `startOfFollowingDay`) por `shared.MalagaDays`, con el mismo comportamiento y el mismo error de validación en `createdTo`. Sus tests actuales no se tocan y tienen que seguir en verde. Se copian además los nombres, el formato y el mensaje de error de su filtro de la bandeja para que la API sea igual en los dos sitios. Lo revisa Javi.
 - **frontend (`NotificationList` y `notificationsApi`, de `lifecycle`, spec `frontend/003`):** criterios 14 a 20.
 - **identity, incidents y urbancontext:** ninguno.
 - **`scripts/volume-data`:** no cambia; solo se usa para la medición.
@@ -126,7 +128,8 @@ Ninguna tabla, columna ni índice nuevo (decisión 6). Ninguna migración.
 
 ## Preguntas abiertas
 
-La pregunta 1 (formato no válido: 400 `MALFORMED_REQUEST`, no 422) está resuelta en la decisión 5.
+Ninguna que bloquee:
 
-2. **Conversión del día en `shared` (Nacho).** Con esta spec habría tres copias privadas de "día de Madrid a instante" (`StaffIncidentInboxService` e `IncidentMapService`, de `search`, y `NotificationService`, de `lifecycle`), y `AGENTS.md` pide no duplicar. ¿Se mueve a `shared` (dueño P1) para que la usen los tres? Tocaría código de `search`, así que esta spec no lo hace por su cuenta: si se acepta, ¿en esta PR, declarado en el plan, o en una tarea técnica aparte?
-3. **Un campo o dos (Fernando, diseño #232).** El diseño habla de "filtro por día". La spec usa "Desde" y "Hasta", que también cubre un día. ¿Vale, o la pantalla de avisos debe tener un único campo "Día"?
+1. Formato no válido: resuelta en la decisión 5 (400 `MALFORMED_REQUEST`).
+2. Conversión del día en `shared`: resuelta en la decisión 2 (revisión de Nacho del 2026-12-08).
+3. **Un campo o dos (Fernando, diseño #232).** Sin respuesta al implementar: se usa "Desde" y "Hasta", como dice la spec (decisión 7), y se le pregunta en la descripción de la PR. Si prefiere un único campo "Día", es un cambio solo de la pantalla: la API no cambia.
