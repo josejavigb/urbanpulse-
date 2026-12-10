@@ -39,7 +39,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - la consulta de miembros de varios equipos devuelve los de cada uno con su nombre;
   - la de la fachada excluye a quien ya no es técnico del departamento, el equipo de baja y el de un departamento de baja.
 - Verificar: `./mvnw -Dtest='TeamRepositoryIntegrationTest,UserDepartmentRepositoryIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Fachada `departmentOfTeam` y `memberIdsOf` (criterios 27 a 30)
 
