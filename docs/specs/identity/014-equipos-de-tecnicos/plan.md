@@ -89,7 +89,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - `identity/catalog/TeamQueryServiceTest` (unitario): con tres equipos, el repositorio de miembros se llama **una vez** con los tres ids y cada equipo recibe solo los suyos; sin equipos, no se llama; orden por nombre; departamento de baja sin `includeInactive`, vacío; `includeInactive` con `OPERATOR`, 403; 404 de departamento y de equipo; ningún evento (criterios 13 a 16 y 18).
   - `identity/TeamQueryIntegrationTest` (Testcontainers, nuevo, con `spring.jpa.properties.hibernate.generate_statistics=true` solo en esta clase, por `@TestPropertySource`): se cuentan las sentencias con `Statistics.getPrepareStatementCount()` al listar un departamento con un equipo y con tres equipos con miembros; el número es el mismo y cada equipo trae sus miembros (criterios 13 y 37).
 - Verificar: `./mvnw -Dtest='TeamQueryServiceTest,TeamQueryIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Endpoints de equipos (criterios 1 a 19)
 
