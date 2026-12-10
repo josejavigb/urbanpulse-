@@ -249,3 +249,112 @@ describe('Equipos: baja y reactivación (spec frontend/020)', () => {
     expect(rowOf('Brigada sur')).toHaveTextContent('Inactivo')
   })
 })
+
+describe('Equipos: miembros (spec frontend/020)', () => {
+  const openMembers = async (user: ReturnType<typeof userEvent.setup>, team = 'Brigada norte') => {
+    await user.click(screen.getByRole('button', { name: `Cambiar miembros de ${team}` }))
+    return within(rowOf(team))
+  }
+
+  it('al abrir pide el equipo y los técnicos, y marca según el equipo recibido, no según la fila (criterio 9)', async () => {
+    const { requests, state } = api()
+    const user = await open()
+    // Otro ADMIN ha quitado a Luis después de cargar la lista
+    state.teams.find(team => team.id === 40)!.memberIds = [10]
+
+    const row = await openMembers(user)
+
+    expect(await row.findByRole('checkbox', { name: 'Ana Técnica' })).toBeChecked()
+    expect(row.getByRole('checkbox', { name: 'Luis Técnico' })).not.toBeChecked()
+    expect(requests).toContainEqual({ method: 'GET', path: '/teams/40' })
+    expect(requests).toContainEqual({ method: 'GET', path: '/departments/1/technicians' })
+  })
+
+  it('mientras cargan no se puede guardar (criterio 9)', async () => {
+    api()
+    server.use(http.get('*/api/v1/departments/:id/technicians', async () => {
+      await delay(200)
+      return HttpResponse.json([ANA, LUIS])
+    }, { once: true }))
+    const user = await open()
+
+    const row = await openMembers(user)
+
+    expect(row.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+    expect(await row.findByRole('button', { name: 'Guardar' })).toBeEnabled()
+  })
+
+  it('guarda los marcados, la fila muestra los miembros de la respuesta y avisa (criterio 10)', async () => {
+    const { requests } = api()
+    const user = await open()
+
+    const row = await openMembers(user)
+    await user.click(await row.findByRole('checkbox', { name: 'Luis Técnico' }))
+    await user.click(row.getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('Miembros de «Brigada norte» guardados.')).toBeInTheDocument()
+    expect(requests).toContainEqual({ method: 'PUT', path: '/teams/40/members', body: { memberIds: [10] } })
+    expect(rowOf('Brigada norte')).toHaveTextContent('Ana Técnica')
+    expect(rowOf('Brigada norte')).not.toHaveTextContent('Luis Técnico')
+    expect(within(rowOf('Brigada norte')).queryByRole('checkbox')).not.toBeInTheDocument()
+  })
+
+  it('con todas desmarcadas lo deja sin miembros (criterio 10)', async () => {
+    const { requests } = api()
+    const user = await open()
+
+    const row = await openMembers(user)
+    await user.click(await row.findByRole('checkbox', { name: 'Ana Técnica' }))
+    await user.click(row.getByRole('checkbox', { name: 'Luis Técnico' }))
+    await user.click(row.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(rowOf('Brigada norte')).toHaveTextContent('Sin miembros'))
+    expect(requests).toContainEqual({ method: 'PUT', path: '/teams/40/members', body: { memberIds: [] } })
+  })
+
+  it('con 422 INVALID_TEAM_MEMBER conserva lo marcado y vuelve a pedir los técnicos (criterio 11)', async () => {
+    const { requests } = api()
+    server.use(http.put('*/api/v1/teams/:id/members', () => HttpResponse.json({ status: 422, code: 'INVALID_TEAM_MEMBER' }, { status: 422 }), { once: true }))
+    const user = await open()
+
+    const row = await openMembers(user)
+    await user.click(await row.findByRole('checkbox', { name: 'Luis Técnico' }))
+    await user.click(row.getByRole('button', { name: 'Guardar' }))
+
+    expect(await row.findByText('Algún técnico ya no es de este departamento.')).toBeInTheDocument()
+    await waitFor(() => expect(requests.filter(request => request.path === '/departments/1/technicians')).toHaveLength(2))
+    expect(row.getByRole('checkbox', { name: 'Ana Técnica' })).toBeChecked()
+    expect(row.getByRole('checkbox', { name: 'Luis Técnico' })).not.toBeChecked()
+  })
+
+  it.each([
+    ['INVALID_DEPARTMENT', 422, 'El departamento del equipo está de baja.'],
+    ['TEAM_NOT_FOUND', 404, 'Ese equipo ya no existe.'],
+  ])('con %s lo explica y vuelve a pedir la lista (criterio 11)', async (code, status, text) => {
+    const { requests } = api()
+    server.use(http.put('*/api/v1/teams/:id/members', () => HttpResponse.json({ status, code }, { status }), { once: true }))
+    const user = await open()
+    const listed = requests.filter(request => request.path.startsWith('/departments/1/teams?')).length
+
+    const row = await openMembers(user)
+    await user.click(await row.findByRole('checkbox', { name: 'Luis Técnico' }))
+    await user.click(row.getByRole('button', { name: 'Guardar' }))
+
+    expect(await row.findByText(text)).toBeInTheDocument()
+    await waitFor(() => expect(requests.filter(request => request.path.startsWith('/departments/1/teams?')).length).toBe(listed + 1))
+    expect(row.getByRole('checkbox', { name: 'Luis Técnico' })).not.toBeChecked()
+  })
+
+  it('si el formulario no carga, muestra el error con "Reintentar" y no deja guardar (criterio 12)', async () => {
+    api()
+    server.use(http.get('*/api/v1/departments/:id/technicians', serverError, { once: true }))
+    const user = await open()
+
+    const row = await openMembers(user)
+
+    expect(await row.findByText('Ha fallado algo en el servidor.')).toBeInTheDocument()
+    expect(row.queryByRole('button', { name: 'Guardar' })).not.toBeInTheDocument()
+    await user.click(row.getByRole('button', { name: 'Reintentar' }))
+    expect(await row.findByRole('checkbox', { name: 'Ana Técnica' })).toBeChecked()
+  })
+})

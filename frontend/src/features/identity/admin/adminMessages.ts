@@ -47,6 +47,15 @@ export const teamActivationErrors: Record<string, UserMessage> = {
   INVALID_DEPARTMENT: { title: 'No se puede reactivar: su departamento está de baja.' },
 }
 
+/** Al guardar los miembros de un equipo (spec frontend/020, criterio 11). */
+export const teamMemberErrors: Record<string, UserMessage> = {
+  ...teamErrors,
+  INVALID_TEAM_MEMBER: {
+    title: 'Algún técnico ya no es de este departamento.',
+    detail: 'Hemos actualizado la lista de técnicos: revisa lo marcado y vuelve a guardar.',
+  },
+}
+
 /** Con estos code el técnico ya no está o ha dejado de serlo: la pantalla vuelve a cargar la lista. */
 export const technicianReloadCodes = new Set(['USER_NOT_FOUND', 'USER_NOT_TECHNICIAN'])
 

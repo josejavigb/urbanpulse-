@@ -45,6 +45,12 @@ export function TeamsPage() {
     setNotice(message)
     reload()
   }
+
+  // La fila muestra los miembros que devuelve la API (criterio 10)
+  function membersSaved(saved: Team) {
+    setTeams(current => current && { ...current, items: current.items.map(team => team.id === saved.id ? saved : team) })
+    setNotice(`Miembros de «${saved.name}» guardados.`)
+  }
   const shown = teams && teams.departmentId === departmentId ? teams.items : undefined
 
   if (!departments) {
@@ -73,7 +79,9 @@ export function TeamsPage() {
             <>
               {shown.length === 0 && <p className="up-admin__empty">Este departamento no tiene equipos.</p>}
               <ul className="up-admin__list" aria-label="Equipos">
-                {shown.map(team => <TeamItem key={team.id} team={team} onChanged={changed} />)}
+                {shown.map(team => (
+                  <TeamItem key={team.id} team={team} onChanged={changed} onMembersSaved={membersSaved} onStale={reload} />
+                ))}
               </ul>
             </>
           )}

@@ -6,27 +6,33 @@ import { Button } from '../../../ui/Button'
 import { renameTeam, setTeamActive } from './adminApi'
 import type { Team } from './adminApi'
 import { teamActivationErrors } from './adminMessages'
+import { TeamMembersForm } from './TeamMembersForm'
 import { TeamNameForm } from './TeamNameForm'
 
 type Props = {
   team: Team
   /** Un cambio terminado bien: la pantalla avisa y vuelve a pedir la lista */
   onChanged: (notice: string) => void
+  /** Los miembros guardados: la pantalla actualiza la fila con la respuesta y avisa */
+  onMembersSaved: (team: Team) => void
+  /** La lista se ha quedado antigua: la pantalla la vuelve a pedir */
+  onStale: () => void
 }
 
 const memberNames = (team: Team) =>
   team.members.length ? team.members.map(member => member.fullName).join(', ') : 'Sin miembros'
 
 /**
- * Un equipo con su estado en texto, sus miembros y sus acciones (spec frontend/020, criterios 3, 7 y 8), con el mismo
- * marcado que CatalogItem: renombrar, dar de baja con confirmación y reactivar sin ella, porque es fácil de deshacer.
+ * Un equipo con su estado en texto, sus miembros y sus acciones (spec frontend/020, criterios 3 y 7 a 11), con el mismo
+ * marcado que CatalogItem: renombrar, cambiar los miembros, dar de baja con confirmación y reactivar sin ella, porque
+ * es fácil de deshacer.
  */
-export function TeamItem({ team, onChanged }: Props) {
-  const [mode, setMode] = useState<'view' | 'rename' | 'confirm'>('view')
+export function TeamItem({ team, onChanged, onMembersSaved, onStale }: Props) {
+  const [mode, setMode] = useState<'view' | 'rename' | 'confirm' | 'members'>('view')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<UserMessage>()
 
-  function show(next: 'view' | 'rename' | 'confirm') {
+  function show(next: 'view' | 'rename' | 'confirm' | 'members') {
     setMode(next)
     setError(undefined)
   }
@@ -64,6 +70,10 @@ export function TeamItem({ team, onChanged }: Props) {
             onChanged(`«${name}» renombrado.`)
           }} />
       )}
+      {mode === 'members' && (
+        <TeamMembersForm team={team} onStale={onStale} onCancel={() => show('view')}
+          onSaved={saved => { setMode('view'); onMembersSaved(saved) }} />
+      )}
       {mode === 'confirm' && (
         <div className="up-admin__confirm">
           <p>¿Dar de baja «{team.name}»? Dejará de ofrecerse al asignar, pero conserva sus miembros.</p>
@@ -77,6 +87,7 @@ export function TeamItem({ team, onChanged }: Props) {
       {mode === 'view' && (
         <div className="up-admin__actions">
           <Button variant="secondary" aria-label={`Renombrar ${team.name}`} onClick={() => show('rename')}>Renombrar</Button>
+          <Button variant="secondary" aria-label={`Cambiar miembros de ${team.name}`} onClick={() => show('members')}>Cambiar miembros</Button>
           {team.active
             ? <Button variant="secondary" aria-label={`Dar de baja ${team.name}`} onClick={() => show('confirm')}>Dar de baja</Button>
             : <Button variant="secondary" aria-label={`Reactivar ${team.name}`} loading={sending} onClick={() => void setActive(true)}>Reactivar</Button>}

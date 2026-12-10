@@ -66,7 +66,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
   - 422 `INVALID_TEAM_MEMBER` conserva lo marcado y vuelve a pedir los técnicos; 422 `INVALID_DEPARTMENT` y 404 `TEAM_NOT_FOUND` muestran su mensaje y vuelven a pedir la lista (criterio 11);
   - error al cargar el formulario con "Reintentar" y sin poder guardar (criterio 12).
 - Verificar: `npx vitest run src/features/identity/admin`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Acceso desde administración (criterios 1 y 2)
 
