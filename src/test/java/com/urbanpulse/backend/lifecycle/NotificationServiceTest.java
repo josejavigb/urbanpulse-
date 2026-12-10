@@ -7,7 +7,10 @@ import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -193,6 +196,24 @@ class NotificationServiceTest {
         // then
         assertThat(exception).isNotNull();
         assertThat(exception.field()).isEqualTo("createdTo");
+        verifyNoInteractions(repository);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-5000-01-01, , createdFrom", ", +300000-12-31, createdTo"})
+    @Tag("regression")
+    void findMine_withADayPostgresCannotStore_throws422OnItsFieldWithoutQuerying(LocalDate from, LocalDate to,
+                                                                                 String field) {
+        // given (revisión de la PR #332): Java los convierte, pero PostgreSQL no guarda instantes tan lejanos
+        when(currentUserService.currentUserId()).thenReturn(USER);
+
+        // when
+        InvalidNotificationFilterException exception = catchThrowableOfType(
+                () -> service.findMine(20, null, from, to), InvalidNotificationFilterException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.field()).isEqualTo(field);
         verifyNoInteractions(repository);
     }
 

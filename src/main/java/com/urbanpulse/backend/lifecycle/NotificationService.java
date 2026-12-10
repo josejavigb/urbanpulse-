@@ -23,7 +23,8 @@ public class NotificationService {
 
     /**
      * Límites del rango cuando solo llega uno de los dos días (spec lifecycle/019, decisión 3): fuera de cualquier aviso
-     * y representables en PostgreSQL. Así las consultas con rango tienen siempre los dos extremos en el índice.
+     * y representables en PostgreSQL. Así las consultas con rango tienen siempre los dos extremos en el índice. Un día
+     * que da un instante fuera de estos límites es 422 en su campo, porque PostgreSQL no lo podría comparar.
      */
     static final Instant MIN_CREATED_AT = Instant.parse("0001-01-01T00:00:00Z");
     static final Instant MAX_CREATED_AT = Instant.parse("9999-12-31T00:00:00Z");
@@ -72,19 +73,30 @@ public class NotificationService {
     /** Inicio del día en Málaga (shared.MalagaDays), o 422 en createdFrom si no se puede representar. */
     private static Instant startOf(LocalDate createdFrom) {
         try {
-            return MalagaDays.startOf(createdFrom);
+            return withinLimits(MalagaDays.startOf(createdFrom), "createdFrom");
         } catch (DateTimeException exception) {
-            throw new InvalidNotificationFilterException("createdFrom", "createdFrom está fuera de rango");
+            throw outOfRange("createdFrom");
         }
     }
 
     /** Inicio del día siguiente en Málaga (shared.MalagaDays), o 422 en createdTo si no se puede representar. */
     private static Instant startOfFollowingDay(LocalDate createdTo) {
         try {
-            return MalagaDays.startOfFollowingDay(createdTo);
+            return withinLimits(MalagaDays.startOfFollowingDay(createdTo), "createdTo");
         } catch (DateTimeException exception) {
-            throw new InvalidNotificationFilterException("createdTo", "createdTo está fuera de rango");
+            throw outOfRange("createdTo");
         }
+    }
+
+    private static Instant withinLimits(Instant instant, String field) {
+        if (instant.isBefore(MIN_CREATED_AT) || instant.isAfter(MAX_CREATED_AT)) {
+            throw outOfRange(field);
+        }
+        return instant;
+    }
+
+    private static InvalidNotificationFilterException outOfRange(String field) {
+        return new InvalidNotificationFilterException(field, field + " está fuera de rango");
     }
 
     private PageCursor cursorOf(Notification notification) {
