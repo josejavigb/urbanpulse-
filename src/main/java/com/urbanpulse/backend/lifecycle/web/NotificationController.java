@@ -10,6 +10,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.http.MediaType;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -17,6 +18,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
 
 /**
  * Notificaciones del usuario actual (spec lifecycle/003): listarlas, marcar una como leída y contar las no
@@ -44,8 +47,10 @@ public class NotificationController {
     @GetMapping
     public CursorPage<NotificationResponse> listMine(
             @RequestParam(defaultValue = PageSizes.DEFAULT) @Min(PageSizes.MIN) @Max(PageSizes.MAX) int pageSize,
-            @RequestParam(required = false) String pageToken) {
-        return notifications.findMine(pageSize, pageToken);
+            @RequestParam(required = false) String pageToken,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo) {
+        return notifications.findMine(pageSize, pageToken, createdFrom, createdTo);
     }
 
     /** Cuántas notificaciones mías no están leídas (spec lifecycle/009). */

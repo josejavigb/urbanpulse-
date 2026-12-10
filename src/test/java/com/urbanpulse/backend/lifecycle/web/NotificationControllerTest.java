@@ -44,7 +44,7 @@ class NotificationControllerTest {
     @Test
     void listMine_withDefaults_passesPageSize20AndNullToken() throws Exception {
         // given (criterio 6)
-        when(notificationService.findMine(20, null)).thenReturn(new CursorPage<>(List.of(notification(false)), null));
+        when(notificationService.findMine(20, null, null, null)).thenReturn(new CursorPage<>(List.of(notification(false)), null));
 
         // when / then
         mvc.perform(get("/api/v1/notifications"))
@@ -56,20 +56,20 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.items[0].createdAt").value("2026-10-29T10:00:00Z"))
                 .andExpect(jsonPath("$.nextPageToken").doesNotExist());
 
-        verify(notificationService).findMine(20, null);
+        verify(notificationService).findMine(20, null, null, null);
     }
 
     @Test
     void listMine_withPageSizeAndToken_passesThem() throws Exception {
         // given
-        when(notificationService.findMine(5, "abc")).thenReturn(new CursorPage<>(List.of(notification(false)), "def"));
+        when(notificationService.findMine(5, "abc", null, null)).thenReturn(new CursorPage<>(List.of(notification(false)), "def"));
 
         // when / then
         mvc.perform(get("/api/v1/notifications?pageSize=5&pageToken=abc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nextPageToken").value("def"));
 
-        verify(notificationService).findMine(5, "abc");
+        verify(notificationService).findMine(5, "abc", null, null);
     }
 
     @ParameterizedTest
@@ -87,7 +87,7 @@ class NotificationControllerTest {
     @Test
     void listMine_withUndecodableToken_returns400() throws Exception {
         // given
-        when(notificationService.findMine(20, "%%%")).thenThrow(new PageCursor.InvalidPageTokenException("%%%"));
+        when(notificationService.findMine(20, "%%%", null, null)).thenThrow(new PageCursor.InvalidPageTokenException("%%%"));
 
         // when / then
         mvc.perform(get("/api/v1/notifications").param("pageToken", "%%%"))
@@ -98,7 +98,7 @@ class NotificationControllerTest {
     @Test
     void listMine_whenServiceSaysUnauthenticated_returns401() throws Exception {
         // given
-        when(notificationService.findMine(20, null)).thenThrow(new UnauthenticatedException());
+        when(notificationService.findMine(20, null, null, null)).thenThrow(new UnauthenticatedException());
 
         // when / then
         mvc.perform(get("/api/v1/notifications"))
