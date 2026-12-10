@@ -78,7 +78,7 @@ public class TeamAdminService {
     @Transactional
     public Team renameTeam(Long teamId, String name) {
         Long actorId = requireAdmin();
-        Team team = teamRepository.findById(teamId).orElseThrow(TeamNotFoundException::new);
+        Team team = findTeam(teamId);
         if (name == null || name.strip().equals(team.getName())) {
             return team;
         }
@@ -91,6 +91,38 @@ public class TeamAdminService {
         Team saved = save(team);
         audit(actorId, "TEAM_UPDATED", teamId, "Nombre: '" + oldName + "' → '" + saved.getName() + "'");
         return saved;
+    }
+
+    /** Se puede siempre, también con el departamento de baja. Conserva los miembros. Repetir no da error (criterio 6). */
+    @Transactional
+    public Team deactivateTeam(Long teamId) {
+        Long actorId = requireAdmin();
+        Team team = findTeam(teamId);
+        if (team.deactivate()) {
+            audit(actorId, "TEAM_DEACTIVATED", teamId, "Nombre: '" + team.getName() + "'");
+        }
+        return team;
+    }
+
+    /**
+     * Solo si su departamento está activo, como al reactivar una categoría (criterio 7). Vuelve con sus miembros.
+     * Repetir no da error.
+     */
+    @Transactional
+    public Team activateTeam(Long teamId) {
+        Long actorId = requireAdmin();
+        Team team = findTeam(teamId);
+        if (departmentRepository.findById(team.getDepartmentId()).filter(Department::isActive).isEmpty()) {
+            throw new InvalidDepartmentException();
+        }
+        if (team.activate()) {
+            audit(actorId, "TEAM_ACTIVATED", teamId, "Nombre: '" + team.getName() + "'");
+        }
+        return team;
+    }
+
+    private Team findTeam(Long teamId) {
+        return teamRepository.findById(teamId).orElseThrow(TeamNotFoundException::new);
     }
 
     // El rol y el actor se leen una sola vez, al empezar, como en CatalogAdminService

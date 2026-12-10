@@ -206,6 +206,102 @@ class TeamAdminServiceTest {
         verifyNoInteractions(teams, events);
     }
 
+    // --- Baja y reactivación (criterios 6, 7 y 17)
+
+    @Test
+    void deactivateTeam_keepsTheMembersAndAuditsIt() {
+        // given: criterio 6
+        Team team = team(40L, 4L, "Brigada", true);
+        when(teams.findById(40L)).thenReturn(Optional.of(team));
+
+        // when
+        Team deactivated = service.deactivateTeam(40L);
+
+        // then: los miembros no se tocan
+        assertThat(deactivated.isActive()).isFalse();
+        verifyNoInteractions(members);
+        AuditableAction event = published();
+        assertThat(event.action()).isEqualTo("TEAM_DEACTIVATED");
+        assertThat(event.resourceId()).isEqualTo(40L);
+    }
+
+    @Test
+    void deactivateTeam_ofADeactivatedDepartment_isAllowed() {
+        // given: criterio 7, darlo de baja se puede siempre
+        Team team = team(40L, 4L, "Brigada", true);
+        when(teams.findById(40L)).thenReturn(Optional.of(team));
+        when(departments.findById(4L)).thenReturn(Optional.of(department(4L, false)));
+
+        // when / then
+        assertThat(service.deactivateTeam(40L).isActive()).isFalse();
+    }
+
+    @Test
+    void activateTeam_inAnActiveDepartment_keepsTheMembersAndAuditsIt() {
+        // given: criterio 6
+        Team team = team(40L, 4L, "Brigada", false);
+        when(teams.findById(40L)).thenReturn(Optional.of(team));
+        when(departments.findById(4L)).thenReturn(Optional.of(department(4L, true)));
+
+        // when
+        Team activated = service.activateTeam(40L);
+
+        // then
+        assertThat(activated.isActive()).isTrue();
+        verifyNoInteractions(members);
+        assertThat(published().action()).isEqualTo("TEAM_ACTIVATED");
+    }
+
+    @Test
+    void deactivateOrActivateTwice_changesNothingAndDoesNotAudit() {
+        // given: criterios 6 y 21
+        when(teams.findById(40L)).thenReturn(Optional.of(team(40L, 4L, "Brigada", false)));
+        when(teams.findById(41L)).thenReturn(Optional.of(team(41L, 4L, "Otra", true)));
+        when(departments.findById(4L)).thenReturn(Optional.of(department(4L, true)));
+
+        // when
+        service.deactivateTeam(40L);
+        service.activateTeam(41L);
+
+        // then
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void activateTeam_ofADeactivatedDepartment_throwsInvalidDepartmentWithoutChanges() {
+        // given: criterio 7
+        Team team = team(40L, 4L, "Brigada", false);
+        when(teams.findById(40L)).thenReturn(Optional.of(team));
+        when(departments.findById(4L)).thenReturn(Optional.of(department(4L, false)));
+
+        // when / then
+        assertThatThrownBy(() -> service.activateTeam(40L)).isInstanceOf(InvalidDepartmentException.class);
+        assertThat(team.isActive()).isFalse();
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void deactivateOrActivate_anUnknownTeam_throwsTeamNotFound() {
+        // given: criterio 17
+        when(teams.findById(99L)).thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> service.deactivateTeam(99L)).isInstanceOf(TeamNotFoundException.class);
+        assertThatThrownBy(() -> service.activateTeam(99L)).isInstanceOf(TeamNotFoundException.class);
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void deactivateOrActivate_withoutTheAdminRole_isForbiddenBeforeReadingAnything() {
+        // given: criterio 19
+        doThrow(new ForbiddenException()).when(currentUser).requireAnyRole(Role.ADMIN);
+
+        // when / then
+        assertThatThrownBy(() -> service.deactivateTeam(40L)).isInstanceOf(ForbiddenException.class);
+        assertThatThrownBy(() -> service.activateTeam(40L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(teams, departments, events);
+    }
+
     private AuditableAction published() {
         ArgumentCaptor<AuditableAction> captor = ArgumentCaptor.forClass(AuditableAction.class);
         verify(events).publishEvent(captor.capture());

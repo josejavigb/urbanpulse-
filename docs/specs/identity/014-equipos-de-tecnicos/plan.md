@@ -68,7 +68,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
 - Ficheros: `TeamAdminService.java`: `deactivateTeam(teamId)` y `activateTeam(teamId)`. Repetir no cambia nada ni publica; reactivar con el departamento de baja da 422 `INVALID_DEPARTMENT`; dar de baja se puede siempre. Los miembros no se tocan. `TEAM_DEACTIVATED` y `TEAM_ACTIVATED`.
 - Test que lo demuestra (primero): `TeamAdminServiceTest`: baja y alta conservan los miembros, repetir sin evento, 422 al reactivar con el departamento de baja, 404 `TEAM_NOT_FOUND` (criterios 6, 7 y 17).
 - Verificar: `./mvnw -Dtest=TeamAdminServiceTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Fijar los miembros, con su bloqueo (criterios 8 a 12, 20 y 21)
 
