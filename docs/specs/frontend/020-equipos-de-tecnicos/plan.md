@@ -15,7 +15,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
   - `features/identity/admin/teamTestApi.ts`: la API simulada con estado para MSW (departamentos, equipos, técnicos por departamento y los errores de la spec), como `technicianTestApi.ts`.
 - Test que lo demuestra (primero): `npm run build` (los tipos compilan con las llamadas nuevas y con `teamIds` en los usuarios de ejemplo) y los tests existentes en verde con los tipos regenerados.
 - Verificar: `cd frontend && npm run generate:api && npm run lint && npm run build && npx vitest run src/features/identity`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Textos de la auditoría (criterio 14)
 
