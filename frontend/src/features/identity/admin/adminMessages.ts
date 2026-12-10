@@ -41,6 +41,12 @@ export const teamErrors: Record<string, UserMessage> = {
   DEPARTMENT_NOT_FOUND: { title: 'Ese departamento ya no existe.', detail: 'Vuelve a cargar la página.' },
 }
 
+/** Al reactivar, el departamento de baja se explica junto al equipo (spec frontend/020, criterio 8). */
+export const teamActivationErrors: Record<string, UserMessage> = {
+  ...teamErrors,
+  INVALID_DEPARTMENT: { title: 'No se puede reactivar: su departamento está de baja.' },
+}
+
 /** Con estos code el técnico ya no está o ha dejado de serlo: la pantalla vuelve a cargar la lista. */
 export const technicianReloadCodes = new Set(['USER_NOT_FOUND', 'USER_NOT_TECHNICIAN'])
 

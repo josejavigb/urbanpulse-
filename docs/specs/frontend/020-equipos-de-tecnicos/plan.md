@@ -52,7 +52,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 - Ficheros: `TeamsPage.tsx`: "Dar de baja" con confirmación y "Reactivar" sin ella, como `CatalogItem`. El 422 `INVALID_DEPARTMENT` al reactivar se muestra junto al equipo ("No se puede reactivar: su departamento está de baja.", en `adminMessages.ts`).
 - Test que lo demuestra (primero): `TeamsPage.test.tsx`: confirmar la baja envía `:deactivate` y la fila pasa a "Inactivo" con sus miembros; cancelar no envía nada; "Reactivar" envía `:activate` sin confirmar; el 422 se muestra en la fila.
 - Verificar: `npx vitest run src/features/identity/admin/TeamsPage.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Formulario de miembros (criterios 9, 10, 11 y 12)
 

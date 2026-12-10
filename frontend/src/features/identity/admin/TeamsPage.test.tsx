@@ -201,3 +201,51 @@ describe('Equipos: crear y renombrar (spec frontend/020)', () => {
     expect(requests.some(request => request.method === 'PATCH')).toBe(false)
   })
 })
+
+describe('Equipos: baja y reactivación (spec frontend/020)', () => {
+  it('"Dar de baja" pide confirmación y el equipo pasa a "Inactivo" con sus miembros (criterio 8)', async () => {
+    const { requests } = api()
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Dar de baja Brigada norte' }))
+    await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Sí, dar de baja' }))
+
+    expect(await screen.findByText('«Brigada norte» dado de baja.')).toBeInTheDocument()
+    expect(requests).toContainEqual({ method: 'POST', path: '/teams/40:deactivate' })
+    await waitFor(() => expect(rowOf('Brigada norte')).toHaveTextContent('Inactivo'))
+    expect(rowOf('Brigada norte')).toHaveTextContent('Ana Técnica, Luis Técnico')
+  })
+
+  it('cancelar la baja no envía nada (criterio 8)', async () => {
+    const { requests } = api()
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Dar de baja Brigada norte' }))
+    await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Cancelar' }))
+
+    expect(within(rowOf('Brigada norte')).getByRole('button', { name: 'Dar de baja Brigada norte' })).toBeInTheDocument()
+    expect(requests.some(request => request.path.includes(':deactivate'))).toBe(false)
+  })
+
+  it('"Reactivar" no pide confirmación (criterio 8)', async () => {
+    const { requests } = api()
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Reactivar Brigada sur' }))
+
+    expect(await screen.findByText('«Brigada sur» reactivado.')).toBeInTheDocument()
+    expect(requests).toContainEqual({ method: 'POST', path: '/teams/41:activate' })
+    await waitFor(() => expect(rowOf('Brigada sur')).toHaveTextContent('Activo'))
+  })
+
+  it('si su departamento está de baja, lo dice junto al equipo (criterio 8)', async () => {
+    api()
+    server.use(http.post('*/api/v1/teams/:action', () => HttpResponse.json({ status: 422, code: 'INVALID_DEPARTMENT' }, { status: 422 }), { once: true }))
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Reactivar Brigada sur' }))
+
+    expect(await within(rowOf('Brigada sur')).findByText('No se puede reactivar: su departamento está de baja.')).toBeInTheDocument()
+    expect(rowOf('Brigada sur')).toHaveTextContent('Inactivo')
+  })
+})
