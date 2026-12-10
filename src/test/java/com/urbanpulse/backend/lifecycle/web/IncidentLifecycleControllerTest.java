@@ -49,9 +49,9 @@ class IncidentLifecycleControllerTest {
 
     private static final String REASON = "Datos completos";
 
-    // Las 7 acciones de la spec lifecycle/001: :start y :close no llevan cuerpo
+    // Las 7 acciones de la spec lifecycle/001 y :confirm de la 016: :start, :close y :confirm no llevan cuerpo
     private static final List<String> ACTIONS =
-            List.of("validate", "reject", "request-info", "start", "resolve", "close", "reopen");
+            List.of("validate", "reject", "request-info", "start", "resolve", "close", "reopen", "confirm");
 
     private static final List<String> ACTIONS_WITH_REASON =
             List.of("validate", "reject", "request-info", "resolve", "reopen");
@@ -99,6 +99,17 @@ class IncidentLifecycleControllerTest {
         mvc.perform(request(action))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void confirm_withNonNumericId_returns400WithoutCallingService() throws Exception {
+        // when / then (spec 016, criterio 8)
+        mvc.perform(post("/api/v1/incidents/abc:confirm"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(statusChanges);
     }
 
     @Test
@@ -318,6 +329,7 @@ class IncidentLifecycleControllerTest {
             case "resolve" -> target.resolve(eq(42L), eq(reason));
             case "close" -> target.close(eq(42L));
             case "reopen" -> target.reopen(eq(42L), eq(reason));
+            case "confirm" -> target.confirm(eq(42L));
             default -> throw new IllegalArgumentException(action);
         };
     }
