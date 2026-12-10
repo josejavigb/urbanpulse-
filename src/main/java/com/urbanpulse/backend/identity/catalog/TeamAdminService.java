@@ -1,0 +1,109 @@
+package com.urbanpulse.backend.identity.catalog;
+
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.DepartmentNotFoundException;
+import com.urbanpulse.backend.identity.InvalidDepartmentException;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.TeamNameTakenException;
+import com.urbanpulse.backend.identity.TeamNotFoundException;
+import com.urbanpulse.backend.identity.domain.Department;
+import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.identity.domain.Team;
+import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
+import com.urbanpulse.backend.identity.domain.TeamRepository;
+import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
+import com.urbanpulse.backend.identity.domain.UserRepository;
+import com.urbanpulse.backend.shared.AuditableAction;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+
+/**
+ * Gestión de los equipos de técnicos por el ADMIN (spec identity/014). Como los catálogos (CatalogAdminService), el
+ * rol se comprueba antes de buscar nada, y cada cambio real se publica en la auditoría dentro de la transacción,
+ * después de guardar: lo que falla o no cambia nada no deja rastro (criterios 20 y 21).
+ */
+@Service
+public class TeamAdminService {
+
+    private static final String TEAM = "TEAM";
+    private static final String TEAM_NAME_UNIQUE_INDEX = "teams_department_name_key";
+
+    private final TeamRepository teamRepository;
+    private final TeamMemberRepository teamMemberRepository;
+    private final DepartmentRepository departmentRepository;
+    private final UserRepository userRepository;
+    private final UserDepartmentRepository userDepartmentRepository;
+    private final CurrentUserService currentUserService;
+    private final ApplicationEventPublisher events;
+
+    TeamAdminService(TeamRepository teamRepository, TeamMemberRepository teamMemberRepository,
+                     DepartmentRepository departmentRepository, UserRepository userRepository,
+                     UserDepartmentRepository userDepartmentRepository, CurrentUserService currentUserService,
+                     ApplicationEventPublisher events) {
+        this.teamRepository = teamRepository;
+        this.teamMemberRepository = teamMemberRepository;
+        this.departmentRepository = departmentRepository;
+        this.userRepository = userRepository;
+        this.userDepartmentRepository = userDepartmentRepository;
+        this.currentUserService = currentUserService;
+        this.events = events;
+    }
+
+    /**
+     * Crea un equipo activo y sin miembros en un departamento activo (criterios 1, 3 y 4). El departamento se bloquea,
+     * como al crear una categoría, para que no se dé de baja a la vez.
+     */
+    @Transactional
+    public Team createTeam(Long departmentId, String name) {
+        Long actorId = requireAdmin();
+        Department department = departmentRepository.findForUpdateById(departmentId)
+                .orElseThrow(DepartmentNotFoundException::new);
+        if (!department.isActive()) {
+            throw new InvalidDepartmentException();
+        }
+        String stripped = name.strip();
+        if (teamRepository.existsByDepartmentIdAndNameIgnoreCase(departmentId, stripped)) {
+            throw new TeamNameTakenException();
+        }
+        Team created = save(Team.create(departmentId, stripped));
+        audit(actorId, "TEAM_CREATED", created.getId(),
+                "Nombre: '" + created.getName() + "'. Departamento: " + departmentId);
+        return created;
+    }
+
+    /** Con name null o con el mismo nombre, no cambia nada (criterio 2). */
+    @Transactional
+    public Team renameTeam(Long teamId, String name) {
+        Long actorId = requireAdmin();
+        Team team = teamRepository.findById(teamId).orElseThrow(TeamNotFoundException::new);
+        if (name == null || name.strip().equals(team.getName())) {
+            return team;
+        }
+        String stripped = name.strip();
+        if (teamRepository.existsByDepartmentIdAndNameIgnoreCaseAndIdNot(team.getDepartmentId(), stripped, teamId)) {
+            throw new TeamNameTakenException();
+        }
+        String oldName = team.getName();
+        team.rename(stripped);
+        Team saved = save(team);
+        audit(actorId, "TEAM_UPDATED", teamId, "Nombre: '" + oldName + "' → '" + saved.getName() + "'");
+        return saved;
+    }
+
+    // El rol y el actor se leen una sola vez, al empezar, como en CatalogAdminService
+    private Long requireAdmin() {
+        currentUserService.requireAnyRole(Role.ADMIN);
+        return currentUserService.currentUserId();
+    }
+
+    private Team save(Team team) {
+        return CatalogAdminService.saveOrThrow(teamRepository, team, TEAM_NAME_UNIQUE_INDEX, TeamNameTakenException::new);
+    }
+
+    private void audit(Long actorId, String action, Long teamId, String detail) {
+        events.publishEvent(AuditableAction.of(actorId, action, TEAM, teamId, detail, Instant.now()));
+    }
+}

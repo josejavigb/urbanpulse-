@@ -61,7 +61,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - El índice único es la última defensa: una `DataIntegrityViolationException` de esa restricción se traduce a `TeamNameTakenException` con `saveOrThrow` de `CatalogAdminService`, que pasa de privado a visible en el paquete `catalog` para no duplicarlo, sin cambiar lo que hace (Ignacio, revisión de la #327, 2026-12-08 19:49). Los dos servicios de equipos van en `identity/catalog/`, junto a los departamentos, por eso; y así reutilizan también el bloqueo del departamento (`DepartmentRepository.findForUpdateById`) al crear, para que no se dé de baja a la vez.
 - Test que lo demuestra (primero): `identity/catalog/TeamAdminServiceTest` (unitario, con los repositorios y `CurrentUserService` simulados): alta en departamento activo, de baja (422) e inexistente (404); nombre repetido con otras mayúsculas y espacios (409) en el mismo departamento y admitido en otro; renombrar con `null` y con el mismo nombre sin cambios ni evento; 403 antes de leer nada; y los dos `AuditableAction` con su detalle, o ninguno si falla o no cambia (criterios 1 a 4, 20 y 21).
 - Verificar: `./mvnw -Dtest=TeamAdminServiceTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Baja y reactivación (criterios 6, 7, 20 y 21)
 
