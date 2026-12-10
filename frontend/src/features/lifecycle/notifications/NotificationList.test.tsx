@@ -383,6 +383,33 @@ describe('NotificationList: filtro por días (spec lifecycle/019)', () => {
     expect(queries.at(-1)).toBe('createdFrom=2026-12-06')
   })
 
+  it('si cambia el filtro mientras "Cargar más" espera, la página vieja no se mezcla con la nueva (revisión de la PR #332)', async () => {
+    let releaseOld: () => void = () => undefined
+    const oldPageHeld = new Promise<void>(resolve => { releaseOld = resolve })
+    const old = { id: 50, incidentId: 46, message: 'Aviso de otro día que no debe aparecer.', read: true, createdAt: minutesAgo(5000) }
+    filteredRespond(params => {
+      if (params.has('createdFrom')) return { items: DAY_6, nextPageToken: 'cursor-filtrado' }
+      return { items: FIRST_PAGE, nextPageToken: 'cursor-sin-filtro' }
+    })
+    server.use(http.get('*/api/v1/notifications', async ({ request }) => {
+      if (new URL(request.url).searchParams.get('pageToken') !== 'cursor-sin-filtro') return undefined
+      await oldPageHeld
+      return HttpResponse.json({ items: [old], nextPageToken: 'cursor-viejo' })
+    }))
+    renderList()
+    await screen.findByText(FIRST_PAGE[0].message)
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Cargar más' }))
+    setDate(from(), '2026-12-06')
+    expect(await screen.findByText(DAY_6[0].message)).toBeInTheDocument()
+    releaseOld()
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+
+    expect(screen.queryByText(old.message)).not.toBeInTheDocument()
+    expect(rows()).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Cargar más' })).toBeEnabled()
+  })
+
   it('con un filtro activo, abrir un aviso lo marca como leído y la campana baja con el total (criterio 20)', async () => {
     const unread = new Set([7, 3, 2])
     server.use(

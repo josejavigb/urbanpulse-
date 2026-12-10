@@ -46,6 +46,8 @@ export function NotificationList() {
   const { refresh: refreshUnreadCount } = useUnreadCount()
   const [filter, setFilter] = useState<NotificationDateFilter>(NO_FILTER)
   const fromRef = useRef<HTMLInputElement>(null)
+  // Sube al cambiar el filtro o reintentar: una página de "Cargar más" pedida antes ya no es de esta lista
+  const generation = useRef(0)
   const rangeErrorId = useId()
   const filtered = filter.createdFrom !== '' || filter.createdTo !== ''
   // Las fechas AAAA-MM-DD se comparan bien como texto
@@ -81,6 +83,8 @@ export function NotificationList() {
 
   // Cambiar el filtro empieza de cero, como "Reintentar"
   function changeFilter(next: NotificationDateFilter) {
+    generation.current += 1
+    setLoadingMore(false)
     setFilter(next)
     setError(null)
     setMoreError(null)
@@ -96,6 +100,8 @@ export function NotificationList() {
   }
 
   function retry() {
+    generation.current += 1
+    setLoadingMore(false)
     setError(null)
     setMoreError(null)
     setCursorRejected(false)
@@ -107,13 +113,16 @@ export function NotificationList() {
 
   async function loadMore() {
     if (!nextPageToken) return
+    const requested = generation.current
     setLoadingMore(true)
     setMoreError(null)
     try {
       const page = await fetchNotifications(nextPageToken, filter)
+      if (requested !== generation.current) return
       setItems(current => [...current, ...(page.items ?? [])])
       setNextPageToken(page.nextPageToken ?? null)
     } catch (caught) {
+      if (requested !== generation.current) return
       // Se conserva lo que ya se ve. Repetir con un cursor rechazado fallaría siempre: se ofrece volver a cargar
       setMoreError(messageForError(caught, notificationMessages))
       if (caught instanceof ApiError && caught.code === 'INVALID_PAGE_TOKEN') {
@@ -121,7 +130,7 @@ export function NotificationList() {
         setCursorRejected(true)
       }
     } finally {
-      setLoadingMore(false)
+      if (requested === generation.current) setLoadingMore(false)
     }
   }
 
@@ -137,10 +146,11 @@ export function NotificationList() {
         <label className="up-field">
           <span className="up-field__label">Hasta</span>
           <input className="up-field__control" type="date" value={filter.createdTo}
+            aria-describedby={rangeInvalid ? rangeErrorId : undefined}
             onChange={event => changeFilter({ ...filter, createdTo: event.target.value })} />
         </label>
         {filtered ? <Button variant="secondary" onClick={clearFilter}>Quitar filtro</Button> : null}
-        {rangeInvalid ? <p id={rangeErrorId} className="up-notices__filter-error">{RANGE_ERROR}</p> : null}
+        {rangeInvalid ? <p id={rangeErrorId} role="alert" className="up-notices__filter-error">{RANGE_ERROR}</p> : null}
       </div>
       {/* Región aria-live siempre presente para los textos de estado; los errores (Alert) ya son role="alert" */}
       <div aria-live="polite">
