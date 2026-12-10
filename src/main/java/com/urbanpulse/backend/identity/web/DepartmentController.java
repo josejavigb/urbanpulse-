@@ -58,13 +58,13 @@ class DepartmentController {
 
     // Pide token: solo OPERATOR y ADMIN (spec identity/014, decisión 9)
     @GetMapping("/{id}/technicians")
-    List<TechnicianSummary> technicians(@PathVariable Long id) {
+    List<TechnicianSummary> departmentTechnicians(@PathVariable Long id) {
         return staff.departmentTechnicians(id).stream().map(TechnicianSummary::from).toList();
     }
 
     // Pide token: OPERATOR y ADMIN; includeInactive=true, solo ADMIN (spec identity/014, criterios 13 a 15)
     @GetMapping("/{id}/teams")
-    List<TeamResponse> teams(
+    List<TeamResponse> departmentTeams(
             @PathVariable Long id,
             @Parameter(description = "true: también los equipos de baja, y aunque el departamento esté de baja. Solo para ADMIN")
             @RequestParam(defaultValue = "false") boolean includeInactive) {

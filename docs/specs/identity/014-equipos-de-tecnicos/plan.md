@@ -121,7 +121,7 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
   - `identity/domain/TeamMemberRepository.java`: una consulta más, `findActiveTeamIdsOf(userId)`, que devuelve los ids de los equipos del usuario en **una sola sentencia**: unión de `team_members` con `teams` (activo), `departments` (activo), `users` (`TECHNICIAN`) y `user_departments` (el técnico sigue en el departamento del equipo), ordenados por id. La misma regla que la consulta de la fachada del paso 2, pero por usuario en lugar de por equipo.
   - `identity/admin/StaffQueryService.java`: `teamIdsOf(User user)`, junto a `departmentsOf(user)`: para quien no es `TECHNICIAN`, lista vacía sin consultar; para un técnico, la consulta anterior.
   - `identity/web/UserResponse.java`: gana `List<Long> teamIds` al final, y `from(user, departments, teamIds)`. `UserController.me()` lo rellena con `staff.teamIdsOf(user)`; `AuthController` (registro, siempre ciudadano) pasa `List.of()`.
-  - `docs/api/openapi.json`, regenerado en este paso: solo añade `teamIds` a `UserResponse`.
+  - `docs/api/openapi.json`, regenerado en este paso: añade `teamIds` a `UserResponse` y, como no se había regenerado antes, las rutas y los esquemas de los pasos 1 a 8. Los métodos de `TeamController` y los nuevos de `DepartmentController` llevan nombres propios (`getTeam`, `updateTeam`, `departmentTeams`…) para que springdoc no renumere los `operationId` de las rutas de departamentos y categorías que ya existían (`get` → `get_1`).
 - Test que lo demuestra (primero):
   - `identity/admin/StaffQueryServiceTest`: `teamIdsOf` de un `OPERATOR`, un `CITIZEN` y un `ADMIN` es vacío sin tocar el repositorio; de un técnico, una sola llamada a `findActiveTeamIdsOf` y su resultado tal cual (criterios 40 y 42).
   - `identity/web/UserControllerTest`: `/users/me` de un técnico trae `teamIds` junto a `id`, `email`, `fullName`, `role`, `createdAt` y `departments` con los valores de siempre; de otro rol, `teamIds` vacío (criterios 40 y 42).
@@ -130,7 +130,7 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
   - `identity/TechnicianDepartmentsIntegrationTest` (Testcontainers, con tokens reales): `GET /api/v1/users/me` del técnico antes y después de que el `ADMIN` le quite el departamento con `PUT /api/v1/users/{id}/departments`: el equipo sale y deja de salir, y `departments` es el de siempre (criterios 39, 41 y 42).
   - `OpenApiContractTest`, con la instantánea regenerada.
 - Verificar: `./mvnw -Dtest='StaffQueryServiceTest,UserControllerTest,AuthControllerTest,TeamRepositoryIntegrationTest,TechnicianDepartmentsIntegrationTest' test`, después `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y `./mvnw -Dtest=OpenApiContractTest test`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 11. Equipos de ejemplo del perfil `dev` (criterio 36)
 

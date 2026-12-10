@@ -15,6 +15,7 @@ import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
 import com.urbanpulse.backend.identity.domain.TechnicianName;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
@@ -36,7 +37,9 @@ class StaffQueryServiceTest {
     private final UserDepartmentRepository memberships = mock(UserDepartmentRepository.class);
     private final CurrentUserService currentUser = mock(CurrentUserService.class);
     private final DepartmentRepository departments = mock(DepartmentRepository.class);
-    private final StaffQueryService service = new StaffQueryService(users, memberships, departments, currentUser);
+    private final TeamMemberRepository teamMembers = mock(TeamMemberRepository.class);
+    private final StaffQueryService service = new StaffQueryService(users, memberships, departments, teamMembers,
+            currentUser);
 
     @Test
     @SuppressWarnings("unchecked")
@@ -198,6 +201,25 @@ class StaffQueryServiceTest {
         // when / then
         assertThatThrownBy(() -> service.departmentTechnicians(4L)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(departments, memberships);
+    }
+
+    @Test
+    void teamIdsOf_aUserWhoIsNotATechnician_isEmptyWithoutQuerying() {
+        // when / then: spec identity/014, criterio 40
+        for (Role role : List.of(Role.OPERATOR, Role.CITIZEN, Role.ADMIN, Role.AUDITOR)) {
+            assertThat(service.teamIdsOf(user(3L, role))).isEmpty();
+        }
+        verifyNoInteractions(teamMembers);
+    }
+
+    @Test
+    void teamIdsOf_aTechnician_returnsTheResultOfASingleQuery() {
+        // given: criterios 39 y 42
+        when(teamMembers.findActiveTeamIdsOf(5L, Role.TECHNICIAN)).thenReturn(List.of(10L, 12L));
+
+        // when / then
+        assertThat(service.teamIdsOf(user(5L, Role.TECHNICIAN))).containsExactly(10L, 12L);
+        verify(teamMembers, times(1)).findActiveTeamIdsOf(5L, Role.TECHNICIAN);
     }
 
     private static User user(long id, Role role) {

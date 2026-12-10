@@ -4,6 +4,7 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
 import com.urbanpulse.backend.identity.domain.TechnicianName;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
@@ -41,13 +42,16 @@ public class StaffQueryService {
     private final UserRepository userRepository;
     private final UserDepartmentRepository memberships;
     private final DepartmentRepository departmentRepository;
+    private final TeamMemberRepository teamMembers;
     private final CurrentUserService currentUserService;
 
     StaffQueryService(UserRepository userRepository, UserDepartmentRepository memberships,
-                      DepartmentRepository departmentRepository, CurrentUserService currentUserService) {
+                      DepartmentRepository departmentRepository, TeamMemberRepository teamMembers,
+                      CurrentUserService currentUserService) {
         this.userRepository = userRepository;
         this.memberships = memberships;
         this.departmentRepository = departmentRepository;
+        this.teamMembers = teamMembers;
         this.currentUserService = currentUserService;
     }
 
@@ -135,6 +139,18 @@ public class StaffQueryService {
             return List.of();
         }
         return memberships.findActiveDepartmentNames(List.of(user.getId()), Role.TECHNICIAN);
+    }
+
+    /**
+     * Los ids de los equipos activos del usuario, ordenados, con la misma regla que la fachada (spec identity/014,
+     * decisión 11). Vacío si no es técnico, sin consultar; para un técnico, una sola consulta.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> teamIdsOf(User user) {
+        if (user.getRole() != Role.TECHNICIAN) {
+            return List.of();
+        }
+        return teamMembers.findActiveTeamIdsOf(user.getId(), Role.TECHNICIAN);
     }
 
     private Map<Long, List<UserDepartmentName>> departmentsOf(Collection<Long> userIds) {

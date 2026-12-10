@@ -282,6 +282,37 @@ class TechnicianDepartmentsIntegrationTest {
         assertThat(teamsOf(technician)).containsExactly(inC);
     }
 
+    @Test
+    void me_asTechnician_listsTheActiveTeamsAndStopsAfterLosingTheirDepartment() throws Exception {
+        // given: spec identity/014, criterios 39, 41 y 42. T es de A y B; equipo activo y de baja en A
+        User admin = user(Role.ADMIN);
+        User technician = user(Role.TECHNICIAN);
+        Long a = newDepartment();
+        Long b = newDepartment();
+        joinDepartments(technician, a, b);
+        Long active = team(a, true, technician);
+        team(a, false, technician);
+        String before = mvc.perform(as(technician, get("/api/v1/users/me")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.teamIds", contains(active.intValue())))
+                .andExpect(jsonPath("$.departments", hasSize(2)))
+                .andReturn().getResponse().getContentAsString();
+
+        // when: el ADMIN le quita A
+        mvc.perform(as(admin, put("/api/v1/users/{id}/departments", technician.getId()))
+                        .content("{\"departmentIds\": [" + b + "]}"))
+                .andExpect(status().isOk());
+
+        // then: el equipo deja de salir; el resto del perfil es el de siempre
+        mvc.perform(as(technician, get("/api/v1/users/me")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.teamIds", hasSize(0)))
+                .andExpect(jsonPath("$.departments[*].id", contains(b.intValue())))
+                .andExpect(jsonPath("$.id").value(technician.getId()))
+                .andExpect(jsonPath("$.email").value(com.jayway.jsonpath.JsonPath.<String>read(before, "$.email")))
+                .andExpect(jsonPath("$.role").value("TECHNICIAN"));
+    }
+
     private Long newDepartment() {
         Long id = jdbc.queryForObject("INSERT INTO departments (name, active) VALUES (?, true) RETURNING id",
                 Long.class, "Prueba " + UUID.randomUUID());

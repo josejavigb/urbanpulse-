@@ -178,6 +178,41 @@ class TeamRepositoryIntegrationTest {
         assertThat(members.findActiveMemberIds(other, Role.TECHNICIAN)).containsExactly(technician);
     }
 
+    @Test
+    void findActiveTeamIdsOf_countsOnlyActiveTeamsOfActiveDepartmentsOfTheTechnician() {
+        // given: spec identity/014, criterio 39. Un equipo activo, otro de baja y otro de un departamento de baja
+        Long department = department(true);
+        Long other = department(true);
+        Long technician = technicianIn(department, "T");
+        memberships.save(UserDepartment.of(technician, other));
+        Long active = teams.save(Team.create(department, "Activo")).getId();
+        Team deactivatedTeam = Team.create(department, "De baja");
+        deactivatedTeam.deactivate();
+        Long deactivated = teams.save(deactivatedTeam).getId();
+        Long ofInactiveDepartment = teams.save(Team.create(other, "Otro")).getId();
+        members.saveAll(List.of(TeamMember.of(active, technician), TeamMember.of(deactivated, technician),
+                TeamMember.of(ofInactiveDepartment, technician)));
+        members.flush();
+        jdbc.update("UPDATE departments SET active = false WHERE id = ?", other);
+
+        // when / then
+        assertThat(members.findActiveTeamIdsOf(technician, Role.TECHNICIAN)).containsExactly(active);
+    }
+
+    @Test
+    void findActiveTeamIdsOf_aUserWithoutTeamsOrNoLongerInTheDepartment_isEmpty() {
+        // given: criterio 39, la misma regla que memberIdsOf
+        Long department = department(true);
+        Long team = teams.save(Team.create(department, "Brigada")).getId();
+        Long gone = technicianIn(department, "Ido");
+        members.saveAndFlush(TeamMember.of(team, gone));
+        jdbc.update("DELETE FROM user_departments WHERE user_id = ?", gone);
+
+        // when / then
+        assertThat(members.findActiveTeamIdsOf(gone, Role.TECHNICIAN)).isEmpty();
+        assertThat(members.findActiveTeamIdsOf(technicianIn(department, "Sin equipos"), Role.TECHNICIAN)).isEmpty();
+    }
+
     private Long technicianIn(Long departmentId, String fullName) {
         String email = "user-" + UUID.randomUUID() + "@example.com";
         Long id = users.save(User.register(email, "hash", fullName, Role.TECHNICIAN, Instant.now())).getId();

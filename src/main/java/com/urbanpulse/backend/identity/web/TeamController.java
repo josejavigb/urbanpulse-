@@ -29,27 +29,27 @@ class TeamController {
     }
 
     @GetMapping("/{id}")
-    TeamResponse get(@PathVariable Long id) {
+    TeamResponse getTeam(@PathVariable Long id) {
         return TeamResponse.from(query.team(id));
     }
 
     @PatchMapping("/{id}")
-    TeamResponse update(@PathVariable Long id, @Valid @RequestBody UpdateTeamRequest request) {
+    TeamResponse updateTeam(@PathVariable Long id, @Valid @RequestBody UpdateTeamRequest request) {
         return TeamResponse.from(query.withMembers(admin.renameTeam(id, request.name())));
     }
 
     @PostMapping("/{id}:deactivate")
-    TeamResponse deactivate(@PathVariable Long id) {
+    TeamResponse deactivateTeam(@PathVariable Long id) {
         return TeamResponse.from(query.withMembers(admin.deactivateTeam(id)));
     }
 
     @PostMapping("/{id}:activate")
-    TeamResponse activate(@PathVariable Long id) {
+    TeamResponse activateTeam(@PathVariable Long id) {
         return TeamResponse.from(query.withMembers(admin.activateTeam(id)));
     }
 
     @PutMapping("/{id}/members")
-    TeamResponse setMembers(@PathVariable Long id, @Valid @RequestBody TeamMembersRequest request) {
+    TeamResponse setTeamMembers(@PathVariable Long id, @Valid @RequestBody TeamMembersRequest request) {
         return TeamResponse.from(query.withMembers(admin.setMembers(id, request.memberIds())));
     }
 }

@@ -35,6 +35,18 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, TeamMemb
             order by tm.id.userId""")
     List<Long> findActiveMemberIds(@Param("teamId") Long teamId, @Param("role") Role role);
 
+    /**
+     * Los equipos de un usuario que cuentan para la fachada, en una sola sentencia: la misma regla que
+     * findActiveMemberIds, por usuario en lugar de por equipo (spec identity/014, decisión 11). Ordenados por id.
+     */
+    @Query("""
+            select tm.id.teamId from TeamMember tm, Team t, Department d, User u, UserDepartment ud
+            where t.id = tm.id.teamId and d.id = t.departmentId and u.id = tm.id.userId
+              and ud.id.userId = u.id and ud.id.departmentId = t.departmentId
+              and tm.id.userId = :userId and t.active = true and d.active = true and u.role = :role
+            order by tm.id.teamId""")
+    List<Long> findActiveTeamIdsOf(@Param("userId") Long userId, @Param("role") Role role);
+
     /** Los ids de los miembros del equipo, tal como están guardados, ordenados. */
     @Query("select tm.id.userId from TeamMember tm where tm.id.teamId = :teamId order by tm.id.userId")
     List<Long> findMemberIds(@Param("teamId") Long teamId);
