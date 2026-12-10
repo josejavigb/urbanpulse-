@@ -53,7 +53,7 @@ Cada criterio se convertirá en al menos un test.
 11. Dados una zona sin incidencias y la carga en curso, entonces se dice "No hay incidencias en esta zona con estos filtros" y "Cargando incidencias…".
 12. Dada la bandeja con filtros, cuando se pulsa "Ver en el mapa", entonces `/map` abre con los mismos filtros; y "Ver en la lista" lleva de vuelta a `/inbox` con ellos.
 13. Dados los filtros activos en el mapa, entonces se muestran como en la bandeja y cada uno se puede quitar sin perder los demás.
-14. Dada la navegación, entonces `OPERATOR` y `ADMIN` ven "Mapa" como enlace; `TECHNICIAN` no lo ve, y si abre `/map` vuelve a su inicio.
+14. Dada la navegación, entonces `OPERATOR` y `ADMIN` ven "Mapa" como enlace; `TECHNICIAN` no lo ve, y si abre `/map` vuelve a su inicio. Desde la spec `frontend/019`, ve el aviso "Acceso denegado" y vuelve a su inicio con "Ir a mi área".
 
 ## Contrato (ADR-0008)
 

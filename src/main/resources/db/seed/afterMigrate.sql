@@ -15,7 +15,10 @@ values ('ciudadano@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfO
        ('tecnico@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
         'Tecnica de ejemplo', 'TECHNICIAN', now()),
        ('admin@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
-        'Administrador de ejemplo', 'ADMIN', now())
+        'Administrador de ejemplo', 'ADMIN', now()),
+       -- Solo lee la auditoria (spec identity/013)
+       ('auditor@urbanpulse.dev', '$2a$10$CPH9AYRhNw8hk2z/Zim.de5Epacy.u1PKIfOeGI1EZu3FFOfp1A2C',
+        'Auditora de ejemplo', 'AUDITOR', now())
 on conflict (email) do nothing;
 
 -- Mas personal de ejemplo para los datos sinteticos de la demo (spec identity/010): 3 operadores y 8 tecnicos, con la

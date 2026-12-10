@@ -36,8 +36,13 @@ const adminItems: Item[] = [
   { to: '/map', label: 'Mapa', Icon: MapIcon },
 ]
 
+// El auditor solo lee la auditoría (spec frontend/019)
+const auditorItems: Item[] = [
+  { to: '/audit-logs', label: 'Auditoría', Icon: ListIcon },
+]
+
 const itemsOf: Record<Role, Item[]> = {
-  CITIZEN: citizenItems, OPERATOR: operatorItems, TECHNICIAN: technicianItems, ADMIN: adminItems,
+  CITIZEN: citizenItems, OPERATOR: operatorItems, TECHNICIAN: technicianItems, ADMIN: adminItems, AUDITOR: auditorItems,
 }
 
 // A partir de 100 se ve "99+"; el nombre accesible dice el número real (spec frontend/010, decisión 4)

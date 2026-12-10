@@ -1,10 +1,12 @@
 package com.urbanpulse.backend.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import java.util.Arrays;
 import java.util.List;
@@ -51,6 +53,7 @@ class DevSeedIntegrationTest {
             "operador@urbanpulse.dev, OPERATOR",
             "tecnico@urbanpulse.dev, TECHNICIAN",
             "admin@urbanpulse.dev, ADMIN",
+            "auditor@urbanpulse.dev, AUDITOR", // spec identity/013, criterio 11
             // Personal de la demo (spec identity/010, criterio 7)
             "operador2@urbanpulse.dev, OPERATOR",
             "operador3@urbanpulse.dev, OPERATOR",
@@ -74,6 +77,20 @@ class DevSeedIntegrationTest {
                         .content("{\"email\":\"" + email + "\",\"password\":\"urbanpulse-dev\"}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessToken").isNotEmpty());
+    }
+
+    @Test
+    void devProfile_auditorReadsTheAuditLog() throws Exception {
+        // given: spec identity/013, criterio 11
+        String login = mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"auditor@urbanpulse.dev\",\"password\":\"urbanpulse-dev\"}"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // when / then
+        mvc.perform(get("/api/v1/audit-logs").header("Authorization", "Bearer " + JsonPath.read(login, "$.accessToken")))
+                .andExpect(status().isOk());
     }
 
     @Test

@@ -158,6 +158,7 @@ Uno por rol, y más personal para repartir el trabajo de la demo. Todos tienen l
 | `operador@urbanpulse.dev` | `OPERATOR` | Validar, rechazar, pedir información, asignar, priorizar y cerrar |
 | `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar y resolver las incidencias asignadas |
 | `admin@urbanpulse.dev` | `ADMIN` | Gestionar categorías, departamentos y los departamentos de los técnicos, y consultar la auditoría |
+| `auditor@urbanpulse.dev` | `AUDITOR` | Consultar la auditoría, solo leerla (spec `identity/013`) |
 | De `operador2@` a `operador4@urbanpulse.dev` | `OPERATOR` | Lo mismo que `operador@` |
 | De `tecnico2@` a `tecnico9@urbanpulse.dev` | `TECHNICIAN` | Lo mismo que `tecnico@` |
 

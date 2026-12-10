@@ -15,7 +15,7 @@ Fuente: enunciado del proyecto y propuesta de reparto v12. **La lista oficial de
 | Activo urbano | `UrbanAsset` | Parada EMT, contenedor, semáforo…, con distancia y confianza |
 | Contexto urbano | `UrbanContext` | Fotografía reproducible del contexto en el instante del reporte |
 | Observación externa | `ExternalObservation` | Fuente, `observedAt`, `ingestedAt`, `expiresAt`, unidad y calidad |
-| Usuario | `User` | Roles: `CITIZEN`, `OPERATOR`, `TECHNICIAN`, `ADMIN` (`ANALYST` más adelante) |
+| Usuario | `User` | Roles: `CITIZEN`, `OPERATOR`, `TECHNICIAN`, `ADMIN` y `AUDITOR` (solo lee la auditoría, spec `identity/013`; `ANALYST` más adelante) |
 | Categoría / Departamento | `Category` / `Department` | Catálogos que gestiona el administrador |
 | Registro de auditoría | `AuditLog` | Acciones administrativas y decisiones asistidas |
 

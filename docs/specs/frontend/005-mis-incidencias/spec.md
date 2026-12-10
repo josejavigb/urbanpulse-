@@ -68,7 +68,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library + MSW
 4. **Dado** un ciudadano sin incidencias, **cuando** abre `/incidents`, **entonces** ve un mensaje de lista vacía y un enlace "Crear incidencia" a `/incidents/new`.
 5. **Dado** que el listado falla, **cuando** se muestra el error, **entonces** sale un mensaje según su `code` con un botón para reintentar; con `INVALID_PAGE_TOKEN`, el botón vuelve a cargar la lista desde el principio.
 6. **Dadas** las categorías, **entonces** se piden una sola vez; `categoryId` nulo muestra "Sin categoría"; un id que la API ya no devuelve (categoría dada de baja) no muestra un nombre inventado; y si falla `GET /api/v1/categories`, la lista se muestra igual, sin nombres de categoría.
-7. **Dado** un usuario de personal (`OPERATOR`, `TECHNICIAN` o `ADMIN`), **cuando** abre `/incidents`, **entonces** vuelve a su inicio y no se pide el listado.
+7. **Dado** un usuario de personal (`OPERATOR`, `TECHNICIAN` o `ADMIN`), **cuando** abre `/incidents`, **entonces** vuelve a su inicio y no se pide el listado. Desde la spec `frontend/019`, ve el aviso "Acceso denegado" (sin pedir el listado) y vuelve a su inicio con "Ir a mi área".
 8. **Dada** la maqueta `docs/frontend/guia-visual/04-mis-incidencias.png`, la pantalla funciona a 360 px sin desbordarse, usa los tokens `--up-*` y los componentes de `ui/`, los controles miden al menos 48 px, y las cargas y los errores se anuncian (`aria-live`).
 
 ## Eventos (ADR-0004)

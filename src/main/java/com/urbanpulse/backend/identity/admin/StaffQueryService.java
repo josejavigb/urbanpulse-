@@ -29,8 +29,8 @@ import java.util.stream.Collectors;
 @Service
 public class StaffQueryService {
 
-    /** Los roles del personal: el listado nunca devuelve ciudadanos (spec identity/012, criterio 10). */
-    public static final Set<Role> STAFF_ROLES = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+    /** Los roles del personal, también el auditor (spec identity/013): el listado nunca devuelve ciudadanos (spec identity/012, criterio 10). */
+    public static final Set<Role> STAFF_ROLES = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN, Role.AUDITOR);
 
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 

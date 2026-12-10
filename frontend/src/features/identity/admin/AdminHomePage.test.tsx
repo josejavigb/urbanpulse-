@@ -7,12 +7,12 @@ import { server, startApiServer } from '../../../test/server'
 startApiServer()
 
 describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
-  it('lleva a Departamentos, Categorías, Cuentas de personal (spec frontend/017, criterio 1), Técnicos (spec frontend/016, criterio 3) y Auditoría', async () => {
+  it('lleva a Departamentos, Categorías, Cuentas de personal (spec frontend/017, criterio 1), Técnicos (spec frontend/016, criterio 3) y Auditoría, ya en /audit-logs (spec frontend/019, criterio 4)', async () => {
     const router = renderApp('/admin', 'ADMIN')
     await screen.findByRole('heading', { level: 1, name: 'Administración' })
 
     const links = ['Departamentos', 'Categorías', 'Cuentas de personal', 'Técnicos', 'Auditoría'].map(name => screen.getByRole('link', { name: new RegExp(`^${name}`) }))
-    expect(links.map(link => link.getAttribute('href'))).toEqual(['/admin/departments', '/admin/categories', '/admin/staff', '/admin/technicians', '/admin/audit-logs'])
+    expect(links.map(link => link.getAttribute('href'))).toEqual(['/admin/departments', '/admin/categories', '/admin/staff', '/admin/technicians', '/audit-logs'])
 
     await act(() => links[0].click())
     expect(router.state.location.pathname).toBe('/admin/departments')
