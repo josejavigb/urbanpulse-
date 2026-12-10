@@ -97,3 +97,46 @@ test('con 300.000 muestras no revienta y reparte bien las ventanas (experimentos
   assert.equal(windows[0].metrics.samples, 10000);
   assert.equal(windows.reduce((s, w) => s + w.metrics.samples, 0), 300000);
 });
+
+// Revisión de Juanjo en #338: niveles de carga, descartes sin respuestas y fuera del rango de las duraciones
+
+function level({ load, start, count = 100, scenario = `incident_map_l${load}` }) {
+  const tags = { operation: 'incident_map', phase: 'measure', scenario, load: String(load), load_unit: 'vus', stable: 'true' };
+  const pts = [];
+  for (let i = 0; i < count; i++) {
+    pts.push({ metric: 'http_req_duration', time: start + i * 100, value: load + i / 100, tags });
+    pts.push({ metric: 'http_req_failed', time: start + i * 100, value: 0, tags });
+  }
+  return pts;
+}
+
+test('dos niveles de carga de la misma operación y fase no se mezclan', () => {
+  const windows = computeWindows([...level({ load: 1, start: 0 }), ...level({ load: 20, start: 10000 })]);
+  assert.deepEqual(windows.map(w => [w.load, w.scenario, w.metrics.samples]), [[1, 'incident_map_l1', 100], [20, 'incident_map_l20', 100]]);
+  assert.ok(windows.every(w => w.loadUnit === 'vus' && w.stable === true));
+});
+
+test('un escenario saturado que solo tiene dropped_iterations conserva sus descartes, sin latencias', () => {
+  const tags = { scenario: 'incident_map_l50', phase: 'measure', operation: 'incident_map', load: '50', load_unit: 'iterations/s' };
+  const [w] = computeWindows([{ metric: 'dropped_iterations', time: 0, value: 25, tags }]);
+  assert.equal(w.operation, 'incident_map');
+  assert.equal(w.metrics.droppedIterations, 25);
+  assert.equal(w.metrics.samples, 0);
+  assert.equal(w.metrics.p95Ms, null);
+  assert.equal(w.verifiable, false);
+});
+
+test('los descartes fuera del rango de las duraciones del mismo escenario no se pierden', () => {
+  const pts = synthetic({ count: 100 });
+  pts.push({ metric: 'dropped_iterations', time: 10500, value: 25, tags: { scenario: 'staff_inbox_measure', phase: 'measure' } });
+  pts.push({ metric: 'dropped_iterations', time: -2000, value: 5, tags: { scenario: 'staff_inbox_measure', phase: 'measure' } });
+  const windows = computeWindows(pts);
+  assert.equal(windows.reduce((s, w) => s + w.metrics.droppedIterations, 0), 30);
+  assert.equal(windows[0].metrics.droppedIterations, 5);
+});
+
+test('la última ventana, más corta que 10 s, no se da por completa', () => {
+  const windows = computeWindows(synthetic({ count: 150 }));
+  assert.equal(windows[0].complete, true);
+  assert.equal(windows[1].complete, false);
+});

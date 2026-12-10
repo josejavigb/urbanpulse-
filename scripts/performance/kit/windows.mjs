@@ -2,10 +2,10 @@
 //
 //   node scripts/performance/kit/windows.mjs <samples.json.gz> [--window 10] [--min-samples 100]   → JSON por stdout
 //
-// Por operación, fase y ventana: muestras, p50/p95/p99 (el mismo estimador que k6), peticiones por segundo, tasa de
+// Por escenario (con su operación, fase y nivel de carga) y ventana: muestras, p50/p95/p99 (el mismo estimador que k6), peticiones por segundo, tasa de
 // errores HTTP, dropped_iterations y su tasa. Los campos son los que consume el adaptador de Juanjo
 // (scripts/performance/block2/ANALYSIS.md): {operation, loadUnit, load, stable, startSeconds, endSeconds, metrics}, más
-// phase, startMs/endMs (UTC) y verifiable. Una ventana con menos de --min-samples muestras sale "no verificable": sus
+// scenario, phase, startMs/endMs (UTC), complete y verifiable. Cada escenario, fase y nivel de carga va por separado. Una ventana con menos de --min-samples muestras sale "no verificable": sus
 // percentiles se dan, pero no sirven para decidir nada. Nunca se interpolan ventanas desde Prometheus (lee cada 15 s).
 import { createReadStream } from 'node:fs';
 import { createInterface } from 'node:readline';
@@ -38,16 +38,31 @@ function minMax(points) {
   return { min, max };
 }
 
+// Identidad de una serie de ventanas: el escenario (o la operación, si el punto no trae escenario), su fase y su nivel
+// de carga. Dos niveles de un mismo experimento nunca se mezclan, aunque compartan operación y fase (revisión de Juanjo
+// en #338). Puro.
+export function seriesKey(tags = {}) {
+  return [tags.scenario ?? '', tags.operation ?? '', tags.phase ?? 'none', tags.load ?? '', tags.load_unit ?? '', tags.stable ?? '']
+    .join('\u0000');
+}
+
 /**
- * Calcula las ventanas a partir de puntos ya leídos: { metric, time (ms), value, tags }. Puro. Las peticiones de
- * preparación (operation=setup) no cuentan. Una sola pasada por los puntos y sin spread: los experimentos 2 y 3
- * generan cientos de miles de muestras, y Math.min(...array) con tantas revienta la pila.
+ * Calcula las ventanas a partir de puntos ya leídos: { metric, time (ms), value, tags }. Puro.
+ *
+ * - Cada serie es un escenario con su fase y su nivel de carga (seriesKey). La operación de los puntos que no la llevan
+ *   (iterations, dropped_iterations) sale del escenario.
+ * - El intervalo de una serie va del primer al último punto de cualquier métrica suya, también de los descartes: una
+ *   serie saturada que solo tiene dropped_iterations conserva sus ventanas, sin latencias (no verificable) pero con sus
+ *   descartes.
+ * - Las peticiones de preparación (operation=setup) no cuentan.
+ * - Una sola pasada por los puntos y sin spread: los experimentos 2 y 3 generan cientos de miles de muestras.
  */
 export function computeWindows(points, { windowSeconds = DEFAULT_WINDOW_SECONDS, minSamples = DEFAULT_MIN_SAMPLES } = {}) {
   if (points.length === 0) return [];
   const windowMs = windowSeconds * 1000;
   const testStart = minMax(points).min;
-  // Escenario → operación, para atribuir iterations y dropped_iterations, que no llevan la etiqueta operation
+  const wanted = new Set(['http_req_duration', 'http_req_failed', 'iterations', 'dropped_iterations']);
+  // Escenario → operación, de las peticiones medidas
   const operationOf = new Map();
   for (const p of points) {
     if (p.metric === 'http_req_duration' && p.tags?.scenario && p.tags.operation && p.tags.operation !== 'setup') {
@@ -55,61 +70,50 @@ export function computeWindows(points, { windowSeconds = DEFAULT_WINDOW_SECONDS,
     }
   }
 
-  const groups = new Map();
-  const groupOf = (operation, phase) => {
-    const key = `${operation}\u0000${phase}`;
-    if (!groups.has(key)) groups.set(key, { operation, phase, durations: [], failed: [], iterations: [], dropped: [], tags: {} });
-    return groups.get(key);
-  };
+  const series = new Map();
   for (const p of points) {
-    const phase = p.tags?.phase ?? 'none';
-    if (p.metric === 'http_req_duration' || p.metric === 'http_req_failed') {
-      if (!p.tags?.operation || p.tags.operation === 'setup') continue;
-      const g = groupOf(p.tags.operation, phase);
-      (p.metric === 'http_req_duration' ? g.durations : g.failed).push(p);
-      if (p.metric === 'http_req_duration' && g.durations.length === 1) Object.assign(g.tags, p.tags);
-    } else if (p.metric === 'iterations' || p.metric === 'dropped_iterations') {
-      const operation = operationOf.get(p.tags?.scenario);
-      if (!operation) continue;
-      const g = groupOf(operation, phase);
-      (p.metric === 'iterations' ? g.iterations : g.dropped).push(p);
-    }
+    if (!wanted.has(p.metric)) continue;
+    const tags = p.tags ?? {};
+    if (tags.operation === 'setup') continue;
+    const operation = tags.operation ?? operationOf.get(tags.scenario);
+    if (!operation) continue;
+    const key = seriesKey(Object.assign({}, tags, { operation }));
+    if (!series.has(key)) series.set(key, { operation, tags: Object.assign({}, tags), points: [] });
+    series.get(key).points.push(p);
   }
 
   const windows = [];
-  for (const g of groups.values()) {
-    if (g.durations.length === 0) continue;
-    const { min: start, max: end } = minMax(g.durations);
+  for (const s of series.values()) {
+    const { min: start, max: end } = minMax(s.points);
     const count = Math.floor((end - start) / windowMs) + 1;
     const buckets = Array.from({ length: count }, () => ({ durations: [], failed: 0, total: 0, iterations: 0, dropped: 0 }));
-    const bucketOf = t => {
-      const i = Math.floor((t - start) / windowMs);
-      return i >= 0 && i < count ? buckets[i] : null;
-    };
-    for (const p of g.durations) bucketOf(p.time)?.durations.push(p.value);
-    for (const p of g.failed) {
-      const b = bucketOf(p.time);
-      if (b) { b.total += 1; if (p.value === 1) b.failed += 1; }
+    for (const p of s.points) {
+      const b = buckets[Math.floor((p.time - start) / windowMs)];
+      if (p.metric === 'http_req_duration') b.durations.push(p.value);
+      else if (p.metric === 'http_req_failed') { b.total += 1; if (p.value === 1) b.failed += 1; }
+      else if (p.metric === 'iterations') b.iterations += p.value;
+      else b.dropped += p.value;
     }
-    for (const p of g.iterations) { const b = bucketOf(p.time); if (b) b.iterations += p.value; }
-    for (const p of g.dropped) { const b = bucketOf(p.time); if (b) b.dropped += p.value; }
-
-    const stable = g.tags.stable !== undefined ? g.tags.stable === 'true' : g.phase === 'measure';
+    const phase = s.tags.phase ?? 'none';
+    const stable = s.tags.stable !== undefined ? s.tags.stable === 'true' : phase === 'measure';
     buckets.forEach((b, w) => {
       const from = start + w * windowMs;
       const to = Math.min(from + windowMs, end + 1);
       const durations = b.durations.sort((x, y) => x - y);
       const spanSeconds = Math.max((to - from) / 1000, 0.001);
       windows.push({
-        operation: g.operation,
-        phase: g.phase,
-        loadUnit: g.tags.load_unit ?? null,
-        load: g.tags.load !== undefined ? Number(g.tags.load) : null,
+        operation: s.operation,
+        scenario: s.tags.scenario ?? null,
+        phase,
+        loadUnit: s.tags.load_unit ?? null,
+        load: s.tags.load !== undefined ? Number(s.tags.load) : null,
         stable,
         startSeconds: round((from - testStart) / 1000),
         endSeconds: round((to - testStart) / 1000),
         startMs: from,
         endMs: to,
+        // Una ventana más corta que la pedida (la última de una serie) tampoco acredita sus 10 s
+        complete: to - from >= windowMs,
         verifiable: durations.length >= minSamples,
         metrics: {
           samples: durations.length,
@@ -124,7 +128,8 @@ export function computeWindows(points, { windowSeconds = DEFAULT_WINDOW_SECONDS,
       });
     });
   }
-  return windows.sort((a, b) => a.operation.localeCompare(b.operation) || a.phase.localeCompare(b.phase) || a.startMs - b.startMs);
+  return windows.sort((a, b) => a.operation.localeCompare(b.operation) || a.phase.localeCompare(b.phase)
+    || (a.load ?? 0) - (b.load ?? 0) || String(a.scenario).localeCompare(String(b.scenario)) || a.startMs - b.startMs);
 }
 
 /** Lee samples.json(.gz) línea a línea y devuelve solo los puntos que hacen falta. */

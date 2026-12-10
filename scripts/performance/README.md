@@ -81,7 +81,7 @@ Crea `scripts/performance/<experimento>/` con un script de k6 y un `operations.j
 | `kit/accounts.mjs` | Las cuentas de prueba y `accountFor(lista, __VU)`. `volume`: los ciudadanos y operadores generados que pueden entrar con la contraseña del perfil `dev`; `dev`: las cuentas del perfil `dev` |
 | `kit/auth.js` | `loginAll(cuentas)` en `setup()` (fuera de lo medido) y `tokenFor(tokens, rol)` en cada VU |
 | `kit/operations.js` | Una función por operación del DD-007, con sus *checks*: `login`, `myIncidents`, `incidentDetail`, `notifications`, `staffInbox`, `incidentMap`, `createIncident`, `validateIncident`; y `collectIds`/`activeCategoryIds` para la preparación |
-| `kit/scenarios.mjs` | `phased(operación, { vus, warmup, measure, exec, tags })`, que da dos escenarios `constant-vus` (calentamiento y medida); `buildOptions` (umbrales, estadísticas del resumen y etiquetas de sistema). Rechaza una ejecución de más de 50 minutos: los tokens duran 1 h y el kit todavía no los renueva |
+| `kit/scenarios.mjs` | `phased(operación, { vus, warmup, measure, exec, tags })`, que da dos escenarios `constant-vus` (calentamiento y medida); `buildOptions` (umbrales, estadísticas del resumen y etiquetas de sistema). Rechaza una ejecución de más de 50 minutos, contando los `stages` de las rampas: los tokens duran 1 h y el kit todavía no los renueva |
 | `kit/pacing.js` | `paced(segundos, fn)`: el *pacing* del modelo cerrado |
 | `kit/summary.js` | `handleSummaryTo(dir)`: escribe `summary.json` sin los tokens |
 | `kit/slo.mjs` | La tabla de SLO del DD-007 y `thresholdsFor(operaciones, { baseline })` |
@@ -101,15 +101,16 @@ Solo los 5xx y los errores de red cuentan en `http_req_failed`. Un 4xx inesperad
 
 ### Ventanas para `block2`
 
-`windows.mjs` devuelve, por operación, fase y ventana de 10 s:
+`windows.mjs` devuelve, por serie (escenario, operación, fase y nivel de carga; dos niveles nunca se mezclan) y ventana de 10 s:
 
 ```js
-{ operation, phase, loadUnit, load, stable, startSeconds, endSeconds, startMs, endMs, verifiable,
+{ operation, scenario, phase, loadUnit, load, stable, startSeconds, endSeconds, startMs, endMs, complete, verifiable,
   metrics: { samples, p50Ms, p95Ms, p99Ms, throughputRps, errorRate, droppedIterations, dropRate } }
 ```
 
 - Los percentiles usan el mismo estimador que k6.
-- Con menos de 100 muestras, `verifiable` es `false`.
+- Con menos de 100 muestras, `verifiable` es `false`; una ventana de menos de 10 s (la última de una serie) tiene `complete: false`.
+- Los descartes (`dropped_iterations`) se conservan aunque la serie no tenga ninguna respuesta: la ventana sale sin latencias y con sus descartes.
 - Las ventanas salen de las muestras en bruto, nunca de Prometheus (lee cada 15 s).
 
 ## Humo en el CI

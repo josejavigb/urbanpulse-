@@ -14,9 +14,9 @@ export const PHASE_GAP_SECONDS = 2;
 /** '30s', '2m', '1m30s' o un número de segundos → segundos. */
 export function seconds(duration) {
   if (typeof duration === 'number') return duration;
-  const match = /^(?:(\d+)m)?(?:(\d+)s)?$/.exec(duration ?? '');
-  if (!match || (match[1] === undefined && match[2] === undefined)) throw new Error(`Duración no válida: ${duration}`);
-  return Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0);
+  const match = /^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/.exec(duration ?? '');
+  if (!match || match.slice(1).every(x => x === undefined)) throw new Error(`Duración no válida: ${duration}`);
+  return Number(match[1] ?? 0) * 3600 + Number(match[2] ?? 0) * 60 + Number(match[3] ?? 0);
 }
 
 /**
@@ -47,10 +47,18 @@ export function phased(operation, { vus, warmup = '30s', measure = '2m', exec, t
  */
 export const MAX_TEST_SECONDS = 50 * 60;
 
-/** Lo que dura una ejecución con estos escenarios: el final más tardío (inicio + duración + margen de parada). Puro. */
+/**
+ * Lo que dura un escenario: su duración o, en los ejecutores con etapas (ramping-vus, ramping-arrival-rate), la suma de
+ * sus stages; más el margen de parada (y el de bajada de ramping-vus). Puro.
+ */
+export function scenarioSeconds(s) {
+  const body = Array.isArray(s.stages) ? s.stages.reduce((sum, stage) => sum + seconds(stage.duration), 0) : seconds(s.duration ?? 0);
+  return body + seconds(s.gracefulStop ?? '30s') + (s.executor === 'ramping-vus' ? seconds(s.gracefulRampDown ?? '30s') : 0);
+}
+
+/** Lo que dura una ejecución con estos escenarios: el final más tardío (inicio + duración del escenario). Puro. */
 export function testSeconds(scenarios) {
-  return Math.max(0, ...Object.values(scenarios).map(s => seconds(s.startTime ?? 0) + seconds(s.duration ?? 0)
-    + seconds(s.gracefulStop ?? '30s')));
+  return Math.max(0, ...Object.values(scenarios).map(s => seconds(s.startTime ?? 0) + scenarioSeconds(s)));
 }
 
 /** Opciones de k6 de un experimento: escenarios, umbrales de los SLO, estadísticas del resumen y etiquetas de sistema. */

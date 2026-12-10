@@ -19,7 +19,11 @@ export function extract(summary, operation) {
   const metric = name => summary.metrics?.[submetric(name, operation)];
   const duration = metric('http_req_duration');
   if (!duration || !duration.values?.count) return null;
-  const thresholds = ['http_req_duration', 'http_req_failed', 'checks'].flatMap(name => Object.values(metric(name)?.thresholds ?? {}));
+  // Sin la métrica de errores, la de checks o los umbrales de las tres, la repetición no acredita su SLO: lo que falta
+  // no es cero ni cumplimiento (revisión de Juanjo en #338)
+  const required = ['http_req_duration', 'http_req_failed', 'checks'];
+  const missing = required.filter(name => !metric(name)?.values || Object.keys(metric(name)?.thresholds ?? {}).length === 0);
+  const thresholds = required.flatMap(name => Object.values(metric(name)?.thresholds ?? {}));
   return {
     p50: duration.values.med,
     p95: duration.values['p(95)'],
@@ -27,8 +31,43 @@ export function extract(summary, operation) {
     count: duration.values.count,
     errorRate: metric('http_req_failed')?.values?.rate ?? null,
     functionalFailures: metric('checks')?.values?.fails ?? null,
-    sloOk: thresholds.length > 0 && thresholds.every(t => t.ok),
+    missing,
+    sloOk: missing.length ? null : thresholds.every(t => t.ok),
   };
+}
+
+/** Lo que tiene que coincidir entre repeticiones para poder juntarlas, sacado de meta.json. */
+export const COMPARABLE = Object.freeze({
+  experimento: m => m.experiment,
+  condición: m => m.condition,
+  código: m => m.git?.sha,
+  'cambios sin subir': m => m.git?.dirty,
+  datos: m => m.dataset?.fingerprint,
+  'versión del kit': m => m.kitVersion,
+  'versión de los SLO': m => m.sloVersion,
+  cuentas: m => m.parameters?.accounts,
+  parámetros: m => JSON.stringify(Object.assign({}, m.parameters, { operations: undefined })),
+  'perfiles del backend': m => m.backend?.profiles,
+  'configuración del backend': m => m.backend?.springApplicationJson ?? null,
+  máquina: m => m.machine?.id,
+});
+
+/**
+ * Problemas que impiden juntar unas repeticiones: números de repetición repetidos o que faltan, o un contexto distinto
+ * (código, datos, cuentas, configuración…). Puro. Sin problemas, devuelve [].
+ */
+export function comparabilityProblems(reps) {
+  const metas = reps.map(r => r.meta);
+  if (metas.some(m => !m)) return ['hay repeticiones sin meta.json'];
+  const problems = [];
+  const numbers = metas.map(m => m.repetition);
+  if (new Set(numbers).size !== numbers.length) problems.push(`números de repetición repetidos (${numbers.join(', ')})`);
+  for (const [label, read] of Object.entries(COMPARABLE)) {
+    const values = new Set(metas.map(m => JSON.stringify(read(m) ?? null)));
+    if (values.size > 1) problems.push(`${label} distinto entre repeticiones`);
+  }
+  if (metas.some(m => m.git?.dirty)) problems.push('alguna repetición se midió con cambios sin subir');
+  return problems;
 }
 
 const median = values => {
@@ -38,7 +77,7 @@ const median = values => {
 };
 
 /** Resume una operación a lo largo de sus repeticiones. Puro. `runs` = [{ repetition, data|null, measureSeconds }]. */
-export function summarize(operation, runs, expected) {
+export function summarize(operation, runs, expected, problems = []) {
   const ok = runs.filter(r => r.data);
   const stat = key => {
     const values = ok.map(r => r.data[key]);
@@ -48,15 +87,20 @@ export function summarize(operation, runs, expected) {
     operation,
     slo: sloFor(operation).latency,
     repetitions: ok.length,
-    verifiable: ok.length >= expected && ok.every(r => r.data.count > 0),
+    verifiable: problems.length === 0 && ok.length >= expected && ok.every(r => r.data.count > 0 && r.data.missing.length === 0),
     p50: stat('p50'),
     p95: stat('p95'),
     p99: stat('p99'),
     // Sin la duración de la medida en meta.json no se sabe el ritmo: no se supone
     rps: ok.length && ok.every(r => r.measureSeconds) ? median(ok.map(r => r.data.count / r.measureSeconds)) : null,
-    errorRate: ok.length ? Math.max(...ok.map(r => r.data.errorRate ?? 0)) : null,
-    functionalFailures: ok.length ? ok.reduce((s, r) => s + (r.data.functionalFailures ?? 0), 0) : null,
-    sloByRepetition: runs.map(r => (r.data ? (r.data.sloOk ? 'cumple' : 'no cumple') : 'falta')),
+    errorRate: ok.length && ok.every(r => r.data.errorRate !== null) ? Math.max(...ok.map(r => r.data.errorRate)) : null,
+    functionalFailures: ok.length && ok.every(r => r.data.functionalFailures !== null)
+      ? ok.reduce((s, r) => s + r.data.functionalFailures, 0) : null,
+    sloByRepetition: runs.map(r => {
+      if (!r.data) return 'falta';
+      if (r.data.sloOk === null) return `no verificable (falta ${r.data.missing.join(', ')})`;
+      return r.data.sloOk ? 'cumple' : 'no cumple';
+    }),
   };
 }
 
@@ -84,12 +128,13 @@ function loadCondition(dir) {
 
 /** Resúmenes por operación de una condición ya cargada. Puro. */
 export function summarizeCondition(reps, expected) {
+  const problems = comparabilityProblems(reps);
   const operations = [...new Set(reps.flatMap(r => [...(r.meta?.parameters?.operations ?? []), ...Object.keys(r.summaries)]))];
   return operations.map(op => summarize(op, reps.map(r => ({
     repetition: r.meta?.repetition,
     data: r.summaries[op] ? extract(r.summaries[op], op) : null,
     measureSeconds: r.meta?.parameters?.measure ? seconds(r.meta.parameters.measure) : null,
-  })), expected));
+  })), expected, problems));
 }
 
 const ms = x => (x === null || x === undefined ? '—' : x.toFixed(1));
@@ -115,8 +160,9 @@ export function renderMarkdown({ condition, reps, rows, comparison, aborted = []
     lines.push(`- Máquina ${distinct(x => x.machine?.id).join(', ')} (${m.machine?.cpus} CPU, ${Math.round((m.machine?.memoryBytes ?? 0) / 2 ** 30)} GiB), perfiles ${m.backend?.profiles}`);
     lines.push(`- Repeticiones: ${reps.map(r => r.name).join(', ')}`);
     if (aborted.length) lines.push(`- Descartadas por no terminar: ${aborted.map(r => r.name).join(', ')}`);
-    if (distinct(x => x.git?.sha).length > 1 || distinct(x => x.dataset?.fingerprint).length > 1) {
-      lines.push('- **Atención:** las repeticiones no son del mismo código o de los mismos datos: no son comparables.');
+    const problems = comparabilityProblems(reps);
+    if (problems.length) {
+      lines.push(`- **Atención: estas repeticiones no se pueden juntar** (${problems.join('; ')}). Ninguna operación es verificable.`);
     }
     lines.push('');
   }

@@ -7,7 +7,8 @@ test('duraciones', () => {
   assert.equal(seconds('2m'), 120);
   assert.equal(seconds('1m30s'), 90);
   assert.equal(seconds(10), 10);
-  assert.throws(() => seconds('2h'), /Duración no válida/);
+  assert.equal(seconds('1h'), 3600);
+  assert.throws(() => seconds('2d'), /Duración no válida/);
 });
 
 test('la medida empieza cuando acaba el calentamiento, cada una con su fase', () => {
@@ -63,4 +64,15 @@ test('una ejecución de más de 50 minutos se rechaza: los tokens caducan a la h
   const long = phased('staff_inbox', { vus: 10, measure: '55m', exec: 'run' });
   assert.ok(testSeconds(long) > MAX_TEST_SECONDS);
   assert.throws(() => buildOptions({ scenarios: long, operations: ['staff_inbox'] }), /tokens caducan a la hora/);
+});
+
+test('las rampas cuentan la suma de sus stages: una de 60 minutos se rechaza (revisión de Juanjo en #338)', () => {
+  const ramp = { capacity: { executor: 'ramping-vus', startTime: '0s', stages: [{ duration: '60m', target: 10 }], gracefulStop: '2s' } };
+  assert.ok(testSeconds(ramp) >= 3600);
+  assert.throws(() => buildOptions({ scenarios: ramp, operations: ['incident_map'] }), /tokens caducan a la hora/);
+  const arrival = { spike: { executor: 'ramping-arrival-rate', startTime: '5m', stages: [{ duration: '20m', target: 50 }, { duration: '30m', target: 0 }] } };
+  assert.equal(testSeconds(arrival), 300 + 50 * 60 + 30);
+  assert.throws(() => buildOptions({ scenarios: arrival, operations: ['incident_map'] }), /tokens caducan/);
+  const ok = { ramp: { executor: 'ramping-vus', stages: [{ duration: '10m', target: 50 }, { duration: '10m', target: 0 }] } };
+  assert.ok(buildOptions({ scenarios: ok, operations: ['incident_map'] }));
 });
