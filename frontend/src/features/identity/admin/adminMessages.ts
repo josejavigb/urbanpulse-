@@ -36,8 +36,8 @@ export const staffErrors: Record<string, UserMessage> = {
 // Los textos de los code de la API de equipos (spec identity/014) que ve el administrador (spec frontend/020)
 export const teamErrors: Record<string, UserMessage> = {
   TEAM_NAME_TAKEN: { title: 'Ya hay un equipo con ese nombre en este departamento.' },
-  TEAM_NOT_FOUND: { title: 'Ese equipo ya no existe.', detail: 'Hemos vuelto a cargar la lista.' },
-  INVALID_DEPARTMENT: { title: 'El departamento del equipo está de baja.', detail: 'Hemos vuelto a cargar la lista.' },
+  TEAM_NOT_FOUND: { title: 'Ese equipo ya no existe.', detail: 'Vuelve a cargar la lista.' },
+  INVALID_DEPARTMENT: { title: 'El departamento del equipo está de baja.', detail: 'Vuelve a cargar la página.' },
   DEPARTMENT_NOT_FOUND: { title: 'Ese departamento ya no existe.', detail: 'Vuelve a cargar la página.' },
 }
 
@@ -47,9 +47,11 @@ export const teamActivationErrors: Record<string, UserMessage> = {
   INVALID_DEPARTMENT: { title: 'No se puede reactivar: su departamento está de baja.' },
 }
 
-/** Al guardar los miembros de un equipo (spec frontend/020, criterio 11). */
+/** Al guardar los miembros de un equipo (spec frontend/020, criterio 11): con estos code la pantalla sí vuelve a pedir la lista. */
 export const teamMemberErrors: Record<string, UserMessage> = {
   ...teamErrors,
+  TEAM_NOT_FOUND: { title: 'Ese equipo ya no existe.', detail: 'Hemos vuelto a cargar la lista.' },
+  INVALID_DEPARTMENT: { title: 'El departamento del equipo está de baja.', detail: 'Hemos vuelto a cargar la lista.' },
   INVALID_TEAM_MEMBER: {
     title: 'Algún técnico ya no es de este departamento.',
     detail: 'Hemos actualizado la lista de técnicos: revisa lo marcado y vuelve a guardar.',

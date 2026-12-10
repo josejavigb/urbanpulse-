@@ -101,6 +101,21 @@ describe('Equipos: departamento y lista (spec frontend/020)', () => {
     expect(screen.queryByText('Ha fallado algo en el servidor.')).not.toBeInTheDocument()
   })
 
+  it('si falla la recarga después de un cambio, la lista anterior se queda con el error y "Reintentar" (criterio 12)', async () => {
+    api()
+    const user = await open()
+    server.use(http.get('*/api/v1/departments/:id/teams', serverError, { once: true }))
+
+    await user.type(screen.getByLabelText('Nombre'), 'Brigada este')
+    await user.click(screen.getByRole('button', { name: 'Crear equipo' }))
+
+    expect(await screen.findByText('Ha fallado algo en el servidor.')).toBeInTheDocument()
+    expect(rowOf('Brigada norte')).toBeDefined()
+    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
+    await waitFor(() => expect(rowOf('Brigada este')).toBeDefined())
+    expect(screen.queryByText('Ha fallado algo en el servidor.')).not.toBeInTheDocument()
+  })
+
   it('con un error de red al cargar también ofrece "Reintentar" (criterio 12)', async () => {
     api()
     server.use(http.get('*/api/v1/departments/:id/teams', () => HttpResponse.error(), { once: true }))
@@ -188,6 +203,19 @@ describe('Equipos: crear y renombrar (spec frontend/020)', () => {
 
     expect(await within(rowOf('Brigada norte')).findByText('Ya hay un equipo con ese nombre en este departamento.')).toBeInTheDocument()
     expect(field).toHaveValue('Brigada SUR')
+  })
+
+  it('si el equipo ya no existe al renombrar, lo dice sin prometer una recarga que no hace (criterio 7)', async () => {
+    api()
+    server.use(http.patch('*/api/v1/teams/:id', () => HttpResponse.json({ status: 404, code: 'TEAM_NOT_FOUND' }, { status: 404 }), { once: true }))
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Renombrar Brigada norte' }))
+    await user.type(within(rowOf('Brigada norte')).getByLabelText('Nombre'), ' 2')
+    await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(rowOf('Brigada norte')).findByText('Ese equipo ya no existe.')).toBeInTheDocument()
+    expect(within(rowOf('Brigada norte')).getByText('Vuelve a cargar la lista.')).toBeInTheDocument()
   })
 
   it('sin cambiar el nombre no envía nada (criterio 7)', async () => {
@@ -341,6 +369,7 @@ describe('Equipos: miembros (spec frontend/020)', () => {
     await user.click(row.getByRole('button', { name: 'Guardar' }))
 
     expect(await row.findByText(text)).toBeInTheDocument()
+    expect(row.getByText('Hemos vuelto a cargar la lista.')).toBeInTheDocument()
     await waitFor(() => expect(requests.filter(request => request.path.startsWith('/departments/1/teams?')).length).toBe(listed + 1))
     expect(row.getByRole('checkbox', { name: 'Luis Técnico' })).not.toBeChecked()
   })
