@@ -36,7 +36,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
   - cambiar de departamento con la respuesta anterior retrasada (`delay` de MSW): solo se ven los equipos del elegido (criterio 4);
   - error 5xx y de red con "Reintentar", sin datos a medias, y 401 que cierra la sesión (criterio 12).
 - Verificar: `npx vitest run src/features/identity/admin/TeamsPage.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Crear y renombrar (criterios 6 y 7)
 
