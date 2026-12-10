@@ -126,6 +126,11 @@ class TeamsApiIntegrationTest {
                 "TEAM_MEMBERS_CHANGED", "TEAM_DEACTIVATED", "TEAM_ACTIVATED");
         assertThat(jdbc.queryForList("SELECT DISTINCT actor_id FROM audit_logs WHERE resource_type = 'TEAM' AND"
                 + " resource_id = ?", Long.class, team.longValue())).containsExactly(admin.getId());
+        // and: criterio 21 sin depender del listener asíncrono: el registro de eventos se escribe dentro de la
+        // transacción, así que al terminar las peticiones ya tiene todas las publicaciones, y son solo las cinco
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM event_publication WHERE event_type LIKE '%AuditableAction'"
+                + " AND serialized_event LIKE '%\"resourceType\":\"TEAM\"%' AND serialized_event LIKE ?",
+                Integer.class, "%\"resourceId\":" + team + ",%")).isEqualTo(5);
     }
 
     @Test

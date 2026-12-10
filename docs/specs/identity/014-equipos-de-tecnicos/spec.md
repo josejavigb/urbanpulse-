@@ -107,8 +107,8 @@ Cada criterio se convertirá en al menos un test: unitarios de los servicios y d
 ### Auditoría (spec `identity/008`)
 
 20. Dado un cambio real de un equipo, cuando termina bien, entonces se publica `AuditableAction`, dentro de la transacción, con el `ADMIN` como actor, recurso `TEAM` y su id:
-    - `TEAM_CREATED`: "Nombre: <nombre>. Departamento: <id>".
-    - `TEAM_UPDATED`: "Nombre: <antes> → <después>".
+    - `TEAM_CREATED`: "Nombre: '<nombre>'. Departamento: <id>" (entre comillas simples, como en los catálogos).
+    - `TEAM_UPDATED`: "Nombre: '<antes>' → '<después>'".
     - `TEAM_DEACTIVATED` y `TEAM_ACTIVATED`.
     - `TEAM_MEMBERS_CHANGED`: "Miembros: <ids antes> → <ids después>" (ids ordenados, o "ninguno").
 21. Dado una acción que no cambia nada (renombrar con el mismo nombre, dar de baja un equipo ya de baja, fijar los mismos miembros) o que falla (401, 403, 404, 409 o 422), entonces no se publica nada.

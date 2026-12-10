@@ -169,10 +169,14 @@ class TeamMembersConcurrencyIntegrationTest {
         await().atMost(Duration.ofSeconds(TIMEOUT_SECONDS)).until(() -> sessionsWaitingForALock() >= 1);
     }
 
+    // Solo las sesiones que esperan en un SELECT ... FOR UPDATE de equipos o usuarios: otra espera (un listener
+    // asíncrono, por ejemplo) no debe dar por buena la condición antes de tiempo
     private int sessionsWaitingForALock() {
         return jdbc.queryForObject("""
                 SELECT count(*) FROM pg_stat_activity
-                WHERE datname = current_database() AND wait_event_type = 'Lock'""", Integer.class);
+                WHERE datname = current_database() AND wait_event_type = 'Lock'
+                  AND query ILIKE '%for %update%' AND (query ILIKE '%from teams%' OR query ILIKE '%from users%')""",
+                Integer.class);
     }
 
     private List<Long> membersOfTeam() {
