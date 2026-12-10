@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.identity;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
@@ -12,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.auth.JwtTokenService;
 import com.urbanpulse.backend.identity.domain.User;
+import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
 import com.urbanpulse.backend.identity.domain.UserRepository;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,7 +29,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -55,11 +60,19 @@ class TechnicianDepartmentsIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    // Llama a los métodos reales; un test lo hace fallar después de sacar al técnico de los equipos (criterio 24)
+    @MockitoSpyBean
+    private UserDepartmentRepository userDepartments;
+
     private final List<Long> created = new ArrayList<>();
     private final List<Long> createdDepartments = new ArrayList<>();
 
     @AfterEach
     void removeCreatedUsers() {
+        for (Long id : createdDepartments) {
+            jdbc.update("DELETE FROM team_members WHERE team_id IN (SELECT id FROM teams WHERE department_id = ?)", id);
+            jdbc.update("DELETE FROM teams WHERE department_id = ?", id);
+        }
         for (Long id : created) {
             jdbc.update("DELETE FROM user_departments WHERE user_id = ?", id);
             jdbc.update("DELETE FROM users WHERE id = ?", id);
@@ -198,6 +211,108 @@ class TechnicianDepartmentsIntegrationTest {
         mvc.perform(as(user(Role.OPERATOR), get("/api/v1/users").param("role", "TECHNICIAN")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void setDepartments_takesTheTechnicianOutOfTheTeamsOfTheDepartmentsHeLoses() throws Exception {
+        // given: spec identity/014, criterio 22. T es de A y B, y de E1 (A, activo), E2 (A, de baja) y E3 (B)
+        User admin = user(Role.ADMIN);
+        User technician = user(Role.TECHNICIAN);
+        Long a = newDepartment();
+        Long b = newDepartment();
+        joinDepartments(technician, a, b);
+        Long e1 = team(a, true, technician);
+        Long e2 = team(a, false, technician);
+        Long e3 = team(b, true, technician);
+
+        // when: el ADMIN le deja solo B
+        mvc.perform(as(admin, put("/api/v1/users/{id}/departments", technician.getId()))
+                        .content("{\"departmentIds\": [" + b + "]}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(technician.getId()))
+                .andExpect(jsonPath("$.departments", hasSize(1)));
+
+        // then: sale de E1 y E2 y sigue en E3; criterio 23, la auditoría lo dice
+        assertThat(teamsOf(technician)).containsExactly(e3);
+        await().atMost(Duration.ofSeconds(10)).until(() -> !departmentChanges(technician).isEmpty());
+        assertThat(departmentChanges(technician)).containsExactly("Departamentos: " + a + ", " + b + " → " + b
+                + ". Sale de los equipos: " + e1 + ", " + e2);
+    }
+
+    @Test
+    void setDepartments_whenSomethingFailsAfterLeavingTheTeams_rollsBackEverything() throws Exception {
+        // given: criterio 24, guardar los departamentos nuevos falla después de sacarlo de los equipos de A
+        User admin = user(Role.ADMIN);
+        User technician = user(Role.TECHNICIAN);
+        Long a = newDepartment();
+        Long b = newDepartment();
+        joinDepartments(technician, a);
+        Long e1 = team(a, true, technician);
+        Long e2 = team(a, false, technician);
+        doThrow(new DataAccessResourceFailureException("base de datos caída")).when(userDepartments).saveAll(any());
+
+        // when
+        mvc.perform(as(admin, put("/api/v1/users/{id}/departments", technician.getId()))
+                        .content("{\"departmentIds\": [" + b + "]}"))
+                .andExpect(status().isInternalServerError());
+
+        // then: sigue en A, en E1 y en E2, y no se audita nada
+        assertThat(teamsOf(technician)).containsExactly(e1, e2);
+        assertThat(directory.departmentIdsOf(technician.getId())).containsExactly(a);
+        assertThat(departmentChanges(technician)).isEmpty();
+    }
+
+    @Test
+    void setDepartments_keepsTheTeamsOfADeactivatedDepartmentAmongHisMemberships() throws Exception {
+        // given: criterio 26, C está de baja y el ADMIN solo envía los activos
+        User admin = user(Role.ADMIN);
+        User technician = user(Role.TECHNICIAN);
+        Long a = newDepartment();
+        Long c = newDepartment();
+        joinDepartments(technician, a, c);
+        Long inC = team(c, true, technician);
+        jdbc.update("UPDATE departments SET active = false WHERE id = ?", c);
+
+        // when: le quita A, el único activo
+        mvc.perform(as(admin, put("/api/v1/users/{id}/departments", technician.getId()))
+                        .content("{\"departmentIds\": []}"))
+                .andExpect(status().isOk());
+
+        // then: el equipo de C no se toca
+        assertThat(teamsOf(technician)).containsExactly(inC);
+    }
+
+    private Long newDepartment() {
+        Long id = jdbc.queryForObject("INSERT INTO departments (name, active) VALUES (?, true) RETURNING id",
+                Long.class, "Prueba " + UUID.randomUUID());
+        createdDepartments.add(id);
+        return id;
+    }
+
+    private void joinDepartments(User technician, Long... departmentIds) {
+        for (Long departmentId : departmentIds) {
+            jdbc.update("INSERT INTO user_departments (user_id, department_id) VALUES (?, ?)", technician.getId(),
+                    departmentId);
+        }
+    }
+
+    private Long team(Long departmentId, boolean active, User member) {
+        Long id = jdbc.queryForObject("INSERT INTO teams (department_id, name, active) VALUES (?, ?, ?) RETURNING id",
+                Long.class, departmentId, "Equipo " + UUID.randomUUID(), active);
+        jdbc.update("INSERT INTO team_members (team_id, user_id) VALUES (?, ?)", id, member.getId());
+        return id;
+    }
+
+    private List<Long> teamsOf(User user) {
+        return jdbc.queryForList("SELECT team_id FROM team_members WHERE user_id = ? ORDER BY team_id", Long.class,
+                user.getId());
+    }
+
+    private List<String> departmentChanges(User technician) {
+        return jdbc.queryForList("""
+                SELECT detail FROM audit_logs
+                WHERE action = 'USER_DEPARTMENTS_CHANGED' AND resource_type = 'USER' AND resource_id = ?""",
+                String.class, technician.getId());
     }
 
     private User user(Role role) {

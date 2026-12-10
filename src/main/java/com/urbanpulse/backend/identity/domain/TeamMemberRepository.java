@@ -39,6 +39,14 @@ public interface TeamMemberRepository extends JpaRepository<TeamMember, TeamMemb
     @Query("select tm.id.userId from TeamMember tm where tm.id.teamId = :teamId order by tm.id.userId")
     List<Long> findMemberIds(@Param("teamId") Long teamId);
 
+    /** Los equipos de esos departamentos, activos o de baja, de los que el usuario es miembro, ordenados por id. */
+    @Query("""
+            select tm.id.teamId from TeamMember tm, Team t
+            where t.id = tm.id.teamId and tm.id.userId = :userId and t.departmentId in :departmentIds
+            order by tm.id.teamId""")
+    List<Long> findTeamIdsOfUserInDepartments(@Param("userId") Long userId,
+                                              @Param("departmentIds") Collection<Long> departmentIds);
+
     /** Saca al usuario de los equipos de esos departamentos, activos o de baja (decisión 5). */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("""

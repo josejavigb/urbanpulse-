@@ -64,7 +64,7 @@ class TeamMembersConcurrencyIntegrationTest {
     @Autowired
     private TransactionTemplate transactions;
 
-    private final ExecutorService executor = Executors.newFixedThreadPool(2);
+    private final ExecutorService executor = Executors.newCachedThreadPool();
     private final List<Long> createdUsers = new ArrayList<>();
     private Long department;
     private Long team;
@@ -112,6 +112,28 @@ class TeamMembersConcurrencyIntegrationTest {
                 .isInstanceOf(ExecutionException.class)
                 .hasCauseInstanceOf(InvalidTeamMemberException.class);
         assertThat(membersOfTeam()).isEmpty();
+    }
+
+    @Test
+    void setMembersArrivesFirst_thenSetDepartmentsTakesTheTechnicianOutOfTheTeam() throws Exception {
+        // given: T tiene un id menor que U; el test retiene a U, así que setMembers bloquea el equipo y a T y espera
+        Long technician = technicianInDepartment();
+        Long other = technicianInDepartment();
+        CountDownLatch release = new CountDownLatch(1);
+        Future<?> otherLock = holdLock("SELECT id FROM users WHERE id = ? FOR UPDATE", other, release);
+        Future<?> setMembers = asAdmin(() -> teamAdmin.setMembers(team, List.of(technician, other)));
+        awaitWaitingForALock();
+
+        // when: setDepartments llega y espera a T; después se suelta a U
+        Future<?> setDepartments = asAdmin(() -> technicianDepartments.setDepartments(technician, List.of()));
+        await().atMost(Duration.ofSeconds(TIMEOUT_SECONDS)).until(() -> sessionsWaitingForALock() >= 2);
+        release.countDown();
+        otherLock.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        setMembers.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        setDepartments.get(TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+        // then: setDepartments lo saca del equipo después de que setMembers lo metiera
+        assertThat(membersOfTeam()).containsExactly(other);
     }
 
     private Future<?> holdLock(String sql, Long id, CountDownLatch release) throws Exception {

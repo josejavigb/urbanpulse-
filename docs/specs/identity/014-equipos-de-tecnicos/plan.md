@@ -111,7 +111,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - `identity/TeamMembersConcurrencyIntegrationTest`: el segundo orden del criterio 12 (la petición de miembros llega primero y `setDepartments` saca a T después), que depende de este paso.
   - `identity/TechnicianDepartmentsIntegrationTest` (Testcontainers): el caso T, A, B, E1, E2 y E3 de la spec (criterio 22); la fila de `audit_logs` con el detalle (criterio 23); un departamento de baja entre sus pertenencias conserva sus equipos (criterio 26); y la vuelta atrás: con `@MockitoSpyBean` sobre `UserDepartmentRepository`, `saveAll` lanza después de sacarlo de los equipos, y T sigue en E1 y E2 sin auditoría (criterio 24).
 - Verificar: `./mvnw -Dtest='TechnicianDepartment*Test,TeamMembersConcurrencyIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. Equipos del técnico en `/users/me` (decisión 11, criterios 39 a 43)
 
