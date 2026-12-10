@@ -22,7 +22,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 - Ficheros: `features/identity/admin/adminMessages.ts`: "Equipo creado", "Equipo renombrado", "Equipo dado de baja", "Equipo reactivado" y "Miembros del equipo cambiados" para `TEAM_CREATED`, `TEAM_UPDATED`, `TEAM_DEACTIVATED`, `TEAM_ACTIVATED` y `TEAM_MEMBERS_CHANGED`, y "Equipo" para el recurso `TEAM` en `resourceTypes`.
 - Test que lo demuestra (primero): `features/identity/admin/AuditLogPage.test.tsx`: entradas simuladas con las cinco acciones y el recurso `TEAM` muestran esos textos; y al elegir "Equipo" en el filtro "Tipo de recurso" y filtrar, la petición lleva `resourceType=TEAM`.
 - Verificar: `npx vitest run src/features/identity/admin/AuditLogPage.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Pantalla: departamento y lista de equipos (criterios 3, 4, 5 y 12)
 

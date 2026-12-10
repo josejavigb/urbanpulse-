@@ -60,6 +60,11 @@ export const auditActions: Record<string, string> = {
   PRIORITY_SUGGESTION_SET: 'Prioridad sugerida fijada',
   PRIORITY_SUGGESTION_REMOVED: 'Prioridad sugerida quitada',
   USER_CREATED: 'Cuenta de personal creada',
+  TEAM_CREATED: 'Equipo creado',
+  TEAM_UPDATED: 'Equipo renombrado',
+  TEAM_DEACTIVATED: 'Equipo dado de baja',
+  TEAM_ACTIVATED: 'Equipo reactivado',
+  TEAM_MEMBERS_CHANGED: 'Miembros del equipo cambiados',
 }
 
 export const resourceTypes: Record<string, string> = {
@@ -67,4 +72,5 @@ export const resourceTypes: Record<string, string> = {
   CATEGORY: 'Categoría',
   DEPARTMENT: 'Departamento',
   USER: 'Usuario',
+  TEAM: 'Equipo',
 }
