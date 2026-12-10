@@ -75,7 +75,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
   - `features/identity/admin/AdminHomePage.test.tsx`: el acceso nuevo y su enlace (criterio 1);
   - `app/navigation.test.tsx`: `CITIZEN`, `OPERATOR`, `TECHNICIAN` y `AUDITOR` ven en `/admin/teams` el aviso "Acceso denegado" y vuelven a su inicio con "Ir a mi área", con el patrón de los demás tests de acceso denegado de ese fichero (criterio 2).
 - Verificar: `npx vitest run src/app src/features/identity/admin`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Cierre y prueba manual (criterios 13 y 15)
 
