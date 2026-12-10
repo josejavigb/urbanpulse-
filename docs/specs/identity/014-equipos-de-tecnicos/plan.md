@@ -20,7 +20,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - `identity/web/DepartmentControllerTest`: 200 con solo `id` y `fullName` (sin `email` ni `role` en el JSON), 401, 403 `FORBIDDEN` para `CITIZEN`, `TECHNICIAN` y `AUDITOR` y 404 con ProblemDetail (criterios 31, 33 y 34).
   - `identity/DepartmentTechniciansIntegrationTest` (Testcontainers, nuevo): técnicos de dos departamentos, uno de baja (lista vacía); un técnico de los dos sale en el activo; un operador con fila de pertenencia no sale; y no se escribe nada en `audit_logs` (criterios 31, 32, 34 y 35).
 - Verificar: `./mvnw -Dtest='StaffQueryServiceTest,DepartmentControllerTest,DepartmentTechniciansIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Tablas y entidades de equipos (criterios 3 y 37, datos)
 

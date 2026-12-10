@@ -13,9 +13,11 @@ import com.urbanpulse.backend.identity.DepartmentNameTakenException;
 import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.identity.admin.StaffQueryService;
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
 import com.urbanpulse.backend.identity.catalog.DepartmentQueryService;
 import com.urbanpulse.backend.identity.domain.Department;
+import com.urbanpulse.backend.identity.domain.TechnicianName;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
@@ -37,6 +39,9 @@ class DepartmentControllerTest {
 
     @MockitoBean
     private CatalogAdminService admin;
+
+    @MockitoBean
+    private StaffQueryService staff;
 
     @Test
     void list_returnsDepartmentsInServiceOrder() throws Exception {
@@ -243,6 +248,51 @@ class DepartmentControllerTest {
         mvc.perform(post("/api/v1/departments/3:activate"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void technicians_returnsOnlyIdAndFullNameInServiceOrder() throws Exception {
+        // given: spec identity/014, criterio 31
+        when(staff.departmentTechnicians(4L)).thenReturn(List.of(new TechnicianName(7L, "Ana"),
+                new TechnicianName(3L, "Luis")));
+
+        // when / then: sin correo, rol ni fechas
+        mvc.perform(get("/api/v1/departments/4/technicians"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].fullName").value("Ana"))
+                .andExpect(jsonPath("$[0].length()").value(2))
+                .andExpect(jsonPath("$[0].email").doesNotExist())
+                .andExpect(jsonPath("$[0].role").doesNotExist())
+                .andExpect(jsonPath("$[1].fullName").value("Luis"));
+    }
+
+    @Test
+    void technicians_withoutTokenOrRole_returns401Or403() throws Exception {
+        // given: criterio 34
+        when(staff.departmentTechnicians(1L)).thenThrow(new UnauthenticatedException());
+        when(staff.departmentTechnicians(2L)).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(get("/api/v1/departments/1/technicians"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/departments/2/technicians"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void technicians_ofAnUnknownDepartment_returns404() throws Exception {
+        // given: criterio 33
+        when(staff.departmentTechnicians(99L)).thenThrow(new DepartmentNotFoundException());
+
+        // when / then
+        mvc.perform(get("/api/v1/departments/99/technicians"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DEPARTMENT_NOT_FOUND"))
+                .andExpect(jsonPath("$.status").value(404));
     }
 
     // En el test, Department se construye con su constructor protegido

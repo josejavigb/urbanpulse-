@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.web;
 
+import com.urbanpulse.backend.identity.admin.StaffQueryService;
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
 import com.urbanpulse.backend.identity.catalog.DepartmentQueryService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -25,10 +26,12 @@ class DepartmentController {
 
     private final DepartmentQueryService departments;
     private final CatalogAdminService admin;
+    private final StaffQueryService staff;
 
-    DepartmentController(DepartmentQueryService departments, CatalogAdminService admin) {
+    DepartmentController(DepartmentQueryService departments, CatalogAdminService admin, StaffQueryService staff) {
         this.departments = departments;
         this.admin = admin;
+        this.staff = staff;
     }
 
     // Público y sin paginar, como las categorías. includeInactive=true solo para ADMIN (spec identity/006)
@@ -44,6 +47,12 @@ class DepartmentController {
     @GetMapping("/{id}")
     DepartmentResponse get(@PathVariable Long id) {
         return DepartmentResponse.from(departments.findById(id));
+    }
+
+    // Pide token: solo OPERATOR y ADMIN (spec identity/014, decisión 9)
+    @GetMapping("/{id}/technicians")
+    List<TechnicianSummary> technicians(@PathVariable Long id) {
+        return staff.departmentTechnicians(id).stream().map(TechnicianSummary::from).toList();
     }
 
     @PostMapping

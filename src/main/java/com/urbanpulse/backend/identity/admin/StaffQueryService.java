@@ -1,7 +1,10 @@
 package com.urbanpulse.backend.identity.admin;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.identity.domain.TechnicianName;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
 import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
@@ -24,7 +27,8 @@ import java.util.stream.Collectors;
 
 /**
  * Las cuentas de personal con sus departamentos, para el ADMIN (spec identity/012, criterios 10 a 12), los
- * departamentos de un técnico (spec identity/011, criterio 17) y los de un usuario para su perfil (criterio 14).
+ * departamentos de un técnico (spec identity/011, criterio 17), los de un usuario para su perfil (criterio 14) y los
+ * técnicos de un departamento (spec identity/014, decisión 9).
  */
 @Service
 public class StaffQueryService {
@@ -36,12 +40,14 @@ public class StaffQueryService {
 
     private final UserRepository userRepository;
     private final UserDepartmentRepository memberships;
+    private final DepartmentRepository departmentRepository;
     private final CurrentUserService currentUserService;
 
     StaffQueryService(UserRepository userRepository, UserDepartmentRepository memberships,
-                           CurrentUserService currentUserService) {
+                      DepartmentRepository departmentRepository, CurrentUserService currentUserService) {
         this.userRepository = userRepository;
         this.memberships = memberships;
+        this.departmentRepository = departmentRepository;
         this.currentUserService = currentUserService;
     }
 
@@ -107,6 +113,19 @@ public class StaffQueryService {
             throw new UserNotTechnicianException();
         }
         return memberships.findActiveDepartmentNames(List.of(userId), Role.TECHNICIAN);
+    }
+
+    /**
+     * Los técnicos de un departamento, por nombre, para OPERATOR y ADMIN (spec identity/014, criterios 31 a 34). El rol
+     * va antes que el departamento, para que un 403 no revele si existe. De un departamento de baja, lista vacía.
+     */
+    @Transactional(readOnly = true)
+    public List<TechnicianName> departmentTechnicians(Long departmentId) {
+        currentUserService.requireAnyRole(Role.OPERATOR, Role.ADMIN);
+        if (!departmentRepository.existsById(departmentId)) {
+            throw new DepartmentNotFoundException();
+        }
+        return memberships.findTechniciansInActiveDepartment(departmentId, Role.TECHNICIAN);
     }
 
     /** Los departamentos activos del usuario, ordenados por nombre. Vacío si no es técnico, sin consultar. */
