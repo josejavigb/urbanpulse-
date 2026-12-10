@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router'
 import { ApiError } from '../../../api/client'
 import { relativeTime } from '../../../lib/format'
@@ -8,7 +8,7 @@ import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { notificationMessages } from './notificationMessages'
 import { fetchNotifications, markNotificationRead } from './notificationsApi'
-import type { Notification } from './notificationsApi'
+import type { Notification, NotificationDateFilter } from './notificationsApi'
 import { useUnreadCount } from './unreadCount'
 import './notifications.css'
 
@@ -34,12 +34,22 @@ function content(notification: Notification) {
   )
 }
 
+const NO_FILTER: NotificationDateFilter = { createdFrom: '', createdTo: '' }
+const RANGE_ERROR = 'La fecha de inicio no puede ser posterior a la de fin'
+
 /**
  * Mis avisos, en el orden de la API, con "Cargar más" mientras haya cursor (spec frontend/003, criterios 1 a 4). Sin
- * leer y leído se distinguen con texto, no solo con el punto. Cada aviso lleva al detalle de su incidencia.
+ * leer y leído se distinguen con texto, no solo con el punto. Cada aviso lleva al detalle de su incidencia. "Desde" y
+ * "Hasta" filtran por días en el servidor al cambiar y vuelven a la primera página (spec lifecycle/019, decisión 7).
  */
 export function NotificationList() {
   const { refresh: refreshUnreadCount } = useUnreadCount()
+  const [filter, setFilter] = useState<NotificationDateFilter>(NO_FILTER)
+  const fromRef = useRef<HTMLInputElement>(null)
+  const rangeErrorId = useId()
+  const filtered = filter.createdFrom !== '' || filter.createdTo !== ''
+  // Las fechas AAAA-MM-DD se comparan bien como texto
+  const rangeInvalid = filter.createdFrom !== '' && filter.createdTo !== '' && filter.createdFrom > filter.createdTo
   const [items, setItems] = useState<Notification[]>([])
   const [nextPageToken, setNextPageToken] = useState<string | null>(null)
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading')
@@ -52,8 +62,9 @@ export function NotificationList() {
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (rangeInvalid) return
     let active = true
-    fetchNotifications()
+    fetchNotifications(undefined, filter)
       .then(page => {
         if (!active) return
         setItems(page.items ?? [])
@@ -66,7 +77,23 @@ export function NotificationList() {
         setStatus('failed')
       })
     return () => { active = false }
-  }, [attempt])
+  }, [attempt, filter, rangeInvalid])
+
+  // Cambiar el filtro empieza de cero, como "Reintentar"
+  function changeFilter(next: NotificationDateFilter) {
+    setFilter(next)
+    setError(null)
+    setMoreError(null)
+    setCursorRejected(false)
+    setItems([])
+    setNextPageToken(null)
+    setStatus('loading')
+  }
+
+  function clearFilter() {
+    changeFilter(NO_FILTER)
+    fromRef.current?.focus()
+  }
 
   function retry() {
     setError(null)
@@ -83,7 +110,7 @@ export function NotificationList() {
     setLoadingMore(true)
     setMoreError(null)
     try {
-      const page = await fetchNotifications(nextPageToken)
+      const page = await fetchNotifications(nextPageToken, filter)
       setItems(current => [...current, ...(page.items ?? [])])
       setNextPageToken(page.nextPageToken ?? null)
     } catch (caught) {
@@ -100,10 +127,27 @@ export function NotificationList() {
 
   return (
     <section className="up-notices">
+      <div className="up-notices__filter">
+        <label className="up-field">
+          <span className="up-field__label">Desde</span>
+          <input ref={fromRef} className="up-field__control" type="date" value={filter.createdFrom}
+            aria-invalid={rangeInvalid ? true : undefined} aria-describedby={rangeInvalid ? rangeErrorId : undefined}
+            onChange={event => changeFilter({ ...filter, createdFrom: event.target.value })} />
+        </label>
+        <label className="up-field">
+          <span className="up-field__label">Hasta</span>
+          <input className="up-field__control" type="date" value={filter.createdTo}
+            onChange={event => changeFilter({ ...filter, createdTo: event.target.value })} />
+        </label>
+        {filtered ? <Button variant="secondary" onClick={clearFilter}>Quitar filtro</Button> : null}
+        {rangeInvalid ? <p id={rangeErrorId} className="up-notices__filter-error">{RANGE_ERROR}</p> : null}
+      </div>
       {/* Región aria-live siempre presente para los textos de estado; los errores (Alert) ya son role="alert" */}
       <div aria-live="polite">
-        {status === 'loading' ? <p className="up-notices__hint">Cargando avisos…</p> : null}
-        {status === 'ready' && items.length === 0 ? <p className="up-notices__hint">No tienes avisos</p> : null}
+        {status === 'loading' && !rangeInvalid ? <p className="up-notices__hint">Cargando avisos…</p> : null}
+        {status === 'ready' && items.length === 0
+          ? <p className="up-notices__hint">{filtered ? 'No tienes avisos en esas fechas' : 'No tienes avisos'}</p>
+          : null}
       </div>
       {error ? <Alert message={error} /> : null}
       {status === 'failed' ? <Button variant="secondary" onClick={retry}>Reintentar</Button> : null}
