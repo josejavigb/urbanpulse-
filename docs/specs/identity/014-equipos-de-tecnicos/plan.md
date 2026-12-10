@@ -101,7 +101,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - `identity/web/TeamControllerTest` y `DepartmentControllerTest` (web, con los servicios simulados): 201 con `Location`, 200 de cada acción, 409, 404, 422 `INVALID_DEPARTMENT`, `INVALID_TEAM_MEMBER` y `VALIDATION_ERROR` (nombre vacío, de espacios o de más de 100; más de 50 ids, id no positivo, `memberIds` nulo), 401 y 403, todo con ProblemDetail; el JSON sin `email` ni `role` (criterios 1 a 17 y 19).
   - `identity/TeamsApiIntegrationTest` (Testcontainers, nuevo, con tokens reales): crear, renombrar, fijar miembros, dar de baja y reactivar de punta a punta, con una fila en `audit_logs` por cada acción y ninguna por las lecturas o los fallos; el `OPERATOR` lista los equipos activos y recibe 403 en la gestión, en `GET /teams/{id}` y con `includeInactive`; `CITIZEN`, `TECHNICIAN` y `AUDITOR`, 403 en el listado de equipos y en el de técnicos de un departamento (criterios 18 a 21 y 34; la #320 ya está en `develop`).
 - Verificar: `./mvnw -Dtest='TeamControllerTest,DepartmentControllerTest,TeamsApiIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. `setDepartments` saca al técnico de los equipos (criterios 22 a 26)
 
