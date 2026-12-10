@@ -88,8 +88,8 @@ Cada criterio se convertirá en al menos un test.
 
 **General**
 
-22. Dado `shared.MalagaDays`, cuando convierte el 29 de marzo y el 25 de octubre de 2026 (cambios de hora) y un día cualquiera, entonces `startOf` da la medianoche de Madrid en UTC y `startOfFollowingDay` la del día siguiente (23 h y 25 h después en los días de cambio de hora); con `null` devuelve `null`; con `LocalDate.MAX`, `startOfFollowingDay` lanza `DateTimeException`. Los tests actuales de `StaffIncidentInboxService` e `IncidentMapService` siguen en verde sin tocarlos. *Unitario.*
 21. Tests unitarios (`NotificationService` con el repositorio simulado: conversión del día y orden de las comprobaciones), web (`NotificationController`: 200, 400 `MALFORMED_REQUEST`, 401 y 422 `VALIDATION_ERROR` con ProblemDetail) e integración con Testcontainers (`postgres:16`; criterios 1 a 6 y 10). Después, `OpenApiContractTest` con la instantánea regenerada, `ModularityTests` y `./mvnw -B verify` en verde; en el frontend, tipos regenerados, `npm run lint`, `npm run build` y `npm test`.
+22. Dado `shared.MalagaDays`, cuando convierte el 29 de marzo y el 25 de octubre de 2026 (cambios de hora) y un día cualquiera, entonces `startOf` da la medianoche de Madrid en UTC y `startOfFollowingDay` la del día siguiente (23 h y 25 h después en los días de cambio de hora); con `null` devuelve `null`; con `LocalDate.MAX`, `startOfFollowingDay` lanza `DateTimeException`. Los tests actuales de `StaffIncidentInboxService` e `IncidentMapService` siguen en verde sin tocarlos. *Unitario.*
 
 ## Contrato (ADR-0008)
 
