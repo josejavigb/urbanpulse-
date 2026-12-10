@@ -191,7 +191,6 @@ with prioritized as (
      pools as (
          select (select count(*) from vd_citizens)    as citizens,
                 (select count(*) from vd_operators)   as operators,
-                (select count(*) from vd_technicians) as technicians,
                 -- El ciudadano del perfil dev reporta exactamente devCitizenIncidents, repartidas por todo el rango de g
                 (p.distribution #>> '{users,devCitizenIncidents}')::integer                as dev_total,
                 p.size / (p.distribution #>> '{users,devCitizenIncidents}')::integer         as dev_step,
@@ -233,8 +232,12 @@ from vd_base b
            2 * pi() * b.u[9]          as angle) as pos
          join vd_citizens citizen on citizen.idx = floor(b.u[12] * pools.citizens)
          join vd_operators operator on operator.idx = floor(b.u[16] * pools.operators)
-         join vd_technicians technician on technician.idx = floor(b.u[17] * pools.technicians)
-         join vd_technicians second_technician on second_technician.idx = floor(b.u[18] * pools.technicians)
+         -- Los técnicos, entre los del departamento de la categoría, que es el de la asignación (spec lifecycle/010)
+         join vd_technicians technician
+              on technician.department_id = b.department_id and technician.idx = floor(b.u[17] * technician.total)
+         join vd_technicians second_technician
+              on second_technician.department_id = b.department_id
+                  and second_technician.idx = floor(b.u[18] * second_technician.total)
          left join prioritized pz using (g)
          left join vd_shares pr on pr.list = 'priority' and pz.f >= pr.lo and pz.f < pr.hi;
 
