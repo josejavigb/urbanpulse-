@@ -51,7 +51,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - `identity/auth/DatabaseUserDirectoryTest` (unitario, con el repositorio simulado que lanza): la excepción llega al llamante en los dos métodos (criterio 30).
   - `identity/UserDirectoryMockedIntegrationTest`: la aplicación sigue arrancando con `UserDirectory` simulado.
 - Verificar: `./mvnw -Dtest='DatabaseUserDirectory*Test,UserDirectoryMockedIntegrationTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Crear y renombrar equipos (criterios 1 a 5, 20 y 21)
 

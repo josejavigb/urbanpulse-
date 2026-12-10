@@ -6,6 +6,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
+import com.urbanpulse.backend.identity.domain.TeamRepository;
 import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
 import com.urbanpulse.backend.identity.domain.UserRepository;
 import org.junit.jupiter.api.Test;
@@ -13,13 +15,16 @@ import org.springframework.dao.DataAccessResourceFailureException;
 
 /**
  * Un fallo de la base de datos llega al llamante: nunca se devuelve un conjunto vacío por un error (spec
- * identity/011, criterio 6). Así ningún consumidor confunde un fallo con "sin departamentos".
+ * identity/011, criterio 6, e identity/014, criterio 30). Así ningún consumidor confunde un fallo con "sin
+ * departamentos" o "equipo sin miembros".
  */
 class DatabaseUserDirectoryTest {
 
     private final UserDepartmentRepository memberships = mock(UserDepartmentRepository.class);
+    private final TeamRepository teams = mock(TeamRepository.class);
+    private final TeamMemberRepository teamMembers = mock(TeamMemberRepository.class);
     private final DatabaseUserDirectory directory =
-            new DatabaseUserDirectory(mock(UserRepository.class), memberships);
+            new DatabaseUserDirectory(mock(UserRepository.class), memberships, teams, teamMembers);
 
     @Test
     void departmentIdsOf_whenTheQueryFails_propagatesTheException() {
@@ -29,6 +34,28 @@ class DatabaseUserDirectoryTest {
 
         // when / then
         assertThatThrownBy(() -> directory.departmentIdsOf(1L))
+                .isInstanceOf(DataAccessResourceFailureException.class);
+    }
+
+    @Test
+    void departmentOfTeam_whenTheQueryFails_propagatesTheException() {
+        // given
+        when(teams.findActiveDepartmentIdOf(anyLong()))
+                .thenThrow(new DataAccessResourceFailureException("base de datos caída"));
+
+        // when / then
+        assertThatThrownBy(() -> directory.departmentOfTeam(1L))
+                .isInstanceOf(DataAccessResourceFailureException.class);
+    }
+
+    @Test
+    void memberIdsOf_whenTheQueryFails_propagatesTheException() {
+        // given
+        when(teamMembers.findActiveMemberIds(anyLong(), any()))
+                .thenThrow(new DataAccessResourceFailureException("base de datos caída"));
+
+        // when / then
+        assertThatThrownBy(() -> directory.memberIdsOf(1L))
                 .isInstanceOf(DataAccessResourceFailureException.class);
     }
 
