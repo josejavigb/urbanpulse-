@@ -149,7 +149,7 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
   - La spec a `estado: implementada` al terminar la pantalla.
 - Test que lo demuestra: `OpenApiContractTest` y `ModularityTests`; y la suite entera, que la hace el CI al hacer push.
 - Verificar: `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y `./mvnw -Dtest='OpenApiContractTest,ModularityTests' test`. La suite completa la hace el CI.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
