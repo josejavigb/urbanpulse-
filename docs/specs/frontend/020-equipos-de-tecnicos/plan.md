@@ -45,7 +45,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
   - crear: `POST /departments/{id}/teams`, la lista se vuelve a pedir y sale el aviso; 409 `TEAM_NAME_TAKEN` junto al campo conservando lo escrito; nombre vacío sin petición (criterio 6);
   - renombrar: `PATCH /teams/{id}` solo con `name`; los mismos errores; sin cambios, ninguna petición (criterio 7).
 - Verificar: `npx vitest run src/features/identity/admin/TeamsPage.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Baja y reactivación (criterio 8)
 

@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react'
 import { Page } from '../../../app/Page'
 import { Alert } from '../../../ui/Alert'
+import { Card } from '../../../ui/Card'
 import { SelectField } from '../../../ui/SelectField'
-import { listDepartmentTeams } from './adminApi'
+import { createTeam, listDepartmentTeams } from './adminApi'
 import type { Department, Team } from './adminApi'
 import { LoadState } from './CatalogPageState'
+import { TeamItem } from './TeamItem'
+import { TeamNameForm } from './TeamNameForm'
 import { useCatalog } from './useCatalog'
 import './admin.css'
-
-const memberNames = (team: Team) =>
-  team.members.length ? team.members.map(member => member.fullName).join(', ') : 'Sin miembros'
 
 /**
  * Los equipos de técnicos de cada departamento (spec frontend/020): se elige un departamento activo y se ven sus
@@ -22,6 +22,7 @@ export function TeamsPage() {
   const [teams, setTeams] = useState<{ departmentId: number; items: Team[] }>()
   const [teamsError, setTeamsError] = useState<unknown>()
   const [revision, setRevision] = useState(0)
+  const [notice, setNotice] = useState<string>()
 
   const active = (departments ?? []).filter(department => department.active)
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
@@ -39,6 +40,11 @@ export function TeamsPage() {
   }, [departmentId, revision])
 
   const reload = () => setRevision(value => value + 1)
+
+  function changed(message: string) {
+    setNotice(message)
+    reload()
+  }
   const shown = teams && teams.departmentId === departmentId ? teams.items : undefined
 
   if (!departments) {
@@ -53,25 +59,21 @@ export function TeamsPage() {
         <>
           <SelectField label="Departamento" value={String(departmentId)} onChange={value => setChosen(Number(value))}
             options={active.map(department => ({ value: String(department.id), label: department.name }))} />
+          <Card>
+            <h2 className="up-admin__title">Nuevo equipo</h2>
+            <TeamNameForm key={departmentId} submitLabel="Crear equipo" onSubmit={async name => {
+              await createTeam(departmentId!, name)
+              changed(`«${name}» creado.`)
+            }} />
+          </Card>
+          <div aria-live="polite">{notice && <Alert tone="info" message={{ title: notice }} />}</div>
           {/* Si falla la recarga, la lista anterior se queda, con el error y "Reintentar" */}
           {shown && teamsError ? <LoadState error={teamsError} onRetry={reload} /> : null}
           {!shown ? <LoadState error={teamsError} onRetry={reload} /> : (
             <>
               {shown.length === 0 && <p className="up-admin__empty">Este departamento no tiene equipos.</p>}
               <ul className="up-admin__list" aria-label="Equipos">
-                {shown.map(team => (
-                  <li key={team.id} className="up-admin__item">
-                    <div className="up-admin__item-header">
-                      <div>
-                        <strong>{team.name}</strong>
-                        <span className="up-admin__meta">{memberNames(team)}</span>
-                      </div>
-                      <span className={`up-admin__state${team.active ? '' : ' up-admin__state--inactive'}`}>
-                        {team.active ? 'Activo' : 'Inactivo'}
-                      </span>
-                    </div>
-                  </li>
-                ))}
+                {shown.map(team => <TeamItem key={team.id} team={team} onChanged={changed} />)}
               </ul>
             </>
           )}

@@ -119,3 +119,85 @@ describe('Equipos: departamento y lista (spec frontend/020)', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/login'))
   })
 })
+
+describe('Equipos: crear y renombrar (spec frontend/020)', () => {
+  it('crea un equipo en el departamento elegido, vuelve a pedir la lista y avisa (criterio 6)', async () => {
+    const { requests } = api()
+    const user = await open()
+    const listed = requests.filter(request => request.path.startsWith('/departments/1/teams?')).length
+
+    await user.type(screen.getByLabelText('Nombre'), '  Brigada este ')
+    await user.click(screen.getByRole('button', { name: 'Crear equipo' }))
+
+    expect(await screen.findByText('«Brigada este» creado.')).toBeInTheDocument()
+    expect(requests).toContainEqual({ method: 'POST', path: '/departments/1/teams', body: { name: 'Brigada este' } })
+    await waitFor(() => expect(rowOf('Brigada este')).toHaveTextContent('Sin miembros'))
+    expect(requests.filter(request => request.path.startsWith('/departments/1/teams?')).length).toBe(listed + 1)
+    expect(screen.getByLabelText('Nombre')).toHaveValue('')
+  })
+
+  it('con un nombre repetido lo dice junto al campo y conserva lo escrito (criterio 6)', async () => {
+    api()
+    const user = await open()
+
+    await user.type(screen.getByLabelText('Nombre'), 'brigada NORTE')
+    await user.click(screen.getByRole('button', { name: 'Crear equipo' }))
+
+    const field = screen.getByLabelText('Nombre')
+    expect(await screen.findByText('Ya hay un equipo con ese nombre en este departamento.')).toBeInTheDocument()
+    expect(field).toHaveAccessibleDescription(/Ya hay un equipo con ese nombre en este departamento\./)
+    expect(field).toHaveValue('brigada NORTE')
+  })
+
+  it('con el nombre vacío no envía nada y pide el nombre (criterio 6)', async () => {
+    const { requests } = api()
+    const user = await open()
+
+    await user.type(screen.getByLabelText('Nombre'), '   ')
+    await user.click(screen.getByRole('button', { name: 'Crear equipo' }))
+
+    expect(await screen.findByText('Escribe un nombre.')).toBeInTheDocument()
+    expect(requests.some(request => request.method === 'POST')).toBe(false)
+  })
+
+  it('renombra un equipo enviando solo el nombre (criterio 7)', async () => {
+    const { requests } = api()
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Renombrar Brigada norte' }))
+    const field = within(rowOf('Brigada norte')).getByLabelText('Nombre')
+    expect(field).toHaveValue('Brigada norte')
+    await user.clear(field)
+    await user.type(field, 'Brigada centro')
+    await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Guardar' }))
+
+    expect(await screen.findByText('«Brigada centro» renombrado.')).toBeInTheDocument()
+    expect(requests).toContainEqual({ method: 'PATCH', path: '/teams/40', body: { name: 'Brigada centro' } })
+    await waitFor(() => expect(rowOf('Brigada centro')).toBeDefined())
+  })
+
+  it('al renombrar con un nombre repetido lo dice junto al campo (criterio 7)', async () => {
+    api()
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Renombrar Brigada norte' }))
+    const field = within(rowOf('Brigada norte')).getByLabelText('Nombre')
+    await user.clear(field)
+    await user.type(field, 'Brigada SUR')
+    await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Guardar' }))
+
+    expect(await within(rowOf('Brigada norte')).findByText('Ya hay un equipo con ese nombre en este departamento.')).toBeInTheDocument()
+    expect(field).toHaveValue('Brigada SUR')
+  })
+
+  it('sin cambiar el nombre no envía nada (criterio 7)', async () => {
+    const { requests } = api()
+    const user = await open()
+
+    await user.click(screen.getByRole('button', { name: 'Renombrar Brigada norte' }))
+    await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(within(rowOf('Brigada norte')).queryByLabelText('Nombre')).not.toBeInTheDocument())
+    expect(requests.some(request => request.method === 'PATCH')).toBe(false)
+  })
+})

@@ -33,6 +33,14 @@ export const staffErrors: Record<string, UserMessage> = {
   },
 }
 
+// Los textos de los code de la API de equipos (spec identity/014) que ve el administrador (spec frontend/020)
+export const teamErrors: Record<string, UserMessage> = {
+  TEAM_NAME_TAKEN: { title: 'Ya hay un equipo con ese nombre en este departamento.' },
+  TEAM_NOT_FOUND: { title: 'Ese equipo ya no existe.', detail: 'Hemos vuelto a cargar la lista.' },
+  INVALID_DEPARTMENT: { title: 'El departamento del equipo está de baja.', detail: 'Hemos vuelto a cargar la lista.' },
+  DEPARTMENT_NOT_FOUND: { title: 'Ese departamento ya no existe.', detail: 'Vuelve a cargar la página.' },
+}
+
 /** Con estos code el técnico ya no está o ha dejado de serlo: la pantalla vuelve a cargar la lista. */
 export const technicianReloadCodes = new Set(['USER_NOT_FOUND', 'USER_NOT_TECHNICIAN'])
 
