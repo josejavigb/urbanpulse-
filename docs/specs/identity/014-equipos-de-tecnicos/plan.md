@@ -77,9 +77,9 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - `identity/InvalidTeamMemberException.java` (422 `INVALID_TEAM_MEMBER`).
 - Test que lo demuestra (primero):
   - `TeamAdminServiceTest`: sustituir, lista vacía, ids repetidos, equipo de baja, id inexistente, no técnico o de otro departamento (422 sin cambios), departamento de baja (422), los mismos miembros sin evento, y el orden de bloqueo por id (con `InOrder` de Mockito) (criterios 8 a 10, 12, 20 y 21).
-  - `identity/TeamMembersConcurrencyIntegrationTest` (Testcontainers, nuevo, dos hilos con `CountDownLatch`): un hilo fija los miembros de un equipo con T mientras otro le quita a T el departamento con `setDepartments`. Al terminar los dos, T no está en el equipo, en los dos órdenes de llegada (criterio 12).
+  - `identity/TeamMembersConcurrencyIntegrationTest` (Testcontainers, nuevo, dos hilos con `CountDownLatch`): un hilo fija los miembros de un equipo con T mientras otro le quita a T el departamento con `setDepartments`. Al terminar los dos, T no está en el equipo, en los dos órdenes de llegada (criterio 12). En este paso entra el orden en que `setDepartments` llega primero (la petición de miembros da 422); el otro, en que `setDepartments` saca a T después, necesita la salida de los equipos y entra en el paso 9.
 - Verificar: `./mvnw -Dtest='TeamAdminServiceTest,TeamMembersConcurrencyIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Consultar equipos, con los miembros en una sola consulta (criterios 13 a 16 y 18)
 
@@ -108,6 +108,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
 - Ficheros: `identity/admin/TechnicianDepartmentService.java`. Dentro de la misma transacción y después del bloqueo del técnico: si pierde departamentos activos, lee los equipos de esos departamentos de los que es miembro (activos o de baja), borra esas filas con la consulta del paso 2 y añade al detalle de `USER_DEPARTMENTS_CHANGED` ". Sale de los equipos: <ids>" (ordenados). Sin equipos, el detalle es el de ahora. Las pertenencias a departamentos de baja no se tocan, así que sus equipos tampoco. La respuesta no cambia.
 - Test que lo demuestra (primero):
   - `identity/admin/TechnicianDepartmentServiceTest`: el borrado de las filas de los equipos de A y el detalle con "Sale de los equipos"; sin equipos, el detalle de siempre; añadir departamentos no borra nada (criterios 22, 23 y 25).
+  - `identity/TeamMembersConcurrencyIntegrationTest`: el segundo orden del criterio 12 (la petición de miembros llega primero y `setDepartments` saca a T después), que depende de este paso.
   - `identity/TechnicianDepartmentsIntegrationTest` (Testcontainers): el caso T, A, B, E1, E2 y E3 de la spec (criterio 22); la fila de `audit_logs` con el detalle (criterio 23); un departamento de baja entre sus pertenencias conserva sus equipos (criterio 26); y la vuelta atrás: con `@MockitoSpyBean` sobre `UserDepartmentRepository`, `saveAll` lanza después de sacarlo de los equipos, y T sigue en E1 y E2 sin auditoría (criterio 24).
 - Verificar: `./mvnw -Dtest='TechnicianDepartment*Test,TeamMembersConcurrencyIntegrationTest' test`
 - [ ] Hecho

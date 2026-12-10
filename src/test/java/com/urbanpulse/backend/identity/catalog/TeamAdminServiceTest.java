@@ -14,21 +14,28 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.InvalidDepartmentException;
+import com.urbanpulse.backend.identity.InvalidTeamMemberException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.TeamNameTakenException;
 import com.urbanpulse.backend.identity.TeamNotFoundException;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
 import com.urbanpulse.backend.identity.domain.Team;
+import com.urbanpulse.backend.identity.domain.TeamMember;
 import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
 import com.urbanpulse.backend.identity.domain.TeamRepository;
+import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
 import com.urbanpulse.backend.identity.domain.UserRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.Mockito;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -300,6 +307,167 @@ class TeamAdminServiceTest {
         assertThatThrownBy(() -> service.deactivateTeam(40L)).isInstanceOf(ForbiddenException.class);
         assertThatThrownBy(() -> service.activateTeam(40L)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(teams, departments, events);
+    }
+
+    // --- Miembros (criterios 8 a 10 y 12)
+
+    @Test
+    void setMembers_replacesThemCountingRepeatedIdsOnceAndAuditsTheChange() {
+        // given: criterio 8, el equipo tenía al 2 y se piden el 5, el 3 y otra vez el 5
+        givenTeam(team(40L, 4L, "Brigada", true), true);
+        when(members.findMemberIds(40L)).thenReturn(List.of(2L));
+        givenTechnicians(4L, 3L, 5L);
+
+        // when
+        service.setMembers(40L, List.of(5L, 3L, 5L));
+
+        // then
+        verify(members).deleteByTeamId(40L);
+        assertThat(savedMembers()).containsExactly(3L, 5L);
+        AuditableAction event = published();
+        assertThat(event.action()).isEqualTo("TEAM_MEMBERS_CHANGED");
+        assertThat(event.resourceId()).isEqualTo(40L);
+        assertThat(event.detail()).isEqualTo("Miembros: 2 → 3, 5");
+    }
+
+    @Test
+    void setMembers_withAnEmptyList_leavesTheTeamWithoutMembers() {
+        // given: criterio 8
+        givenTeam(team(40L, 4L, "Brigada", true), true);
+        when(members.findMemberIds(40L)).thenReturn(List.of(2L, 7L));
+
+        // when
+        service.setMembers(40L, List.of());
+
+        // then
+        verify(members).deleteByTeamId(40L);
+        assertThat(published().detail()).isEqualTo("Miembros: 2, 7 → ninguno");
+    }
+
+    @Test
+    void setMembers_ofADeactivatedTeam_isAllowed() {
+        // given: criterio 8, para dejarlo listo antes de reactivarlo
+        givenTeam(team(40L, 4L, "Brigada", false), true);
+        when(members.findMemberIds(40L)).thenReturn(List.of());
+        givenTechnicians(4L, 3L);
+
+        // when
+        service.setMembers(40L, List.of(3L));
+
+        // then
+        assertThat(published().detail()).isEqualTo("Miembros: ninguno → 3");
+    }
+
+    @Test
+    void setMembers_withTheSameMembers_changesNothingAndDoesNotAudit() {
+        // given: criterio 21
+        givenTeam(team(40L, 4L, "Brigada", true), true);
+        when(members.findMemberIds(40L)).thenReturn(List.of(3L, 5L));
+        givenTechnicians(4L, 3L, 5L);
+
+        // when
+        service.setMembers(40L, List.of(5L, 3L));
+
+        // then
+        verify(members, never()).deleteByTeamId(any());
+        verify(members, never()).saveAll(any());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void setMembers_withAnUnknownUserANonTechnicianOrATechnicianOfAnotherDepartment_throwsWithoutChanges() {
+        // given: criterio 9
+        givenTeam(team(40L, 4L, "Brigada", true), true);
+        givenTechnicians(4L, 3L);
+        when(users.findForUpdateById(8L)).thenReturn(Optional.empty());
+        when(users.findForUpdateById(9L)).thenReturn(Optional.of(user(9L, Role.OPERATOR)));
+        when(memberships.findActiveDepartmentIds(9L, Role.TECHNICIAN)).thenReturn(List.of());
+        when(users.findForUpdateById(10L)).thenReturn(Optional.of(user(10L, Role.TECHNICIAN)));
+        when(memberships.findActiveDepartmentIds(10L, Role.TECHNICIAN)).thenReturn(List.of(6L));
+
+        // when / then
+        for (Long invalid : List.of(8L, 9L, 10L)) {
+            assertThatThrownBy(() -> service.setMembers(40L, List.of(3L, invalid)))
+                    .isInstanceOf(InvalidTeamMemberException.class);
+        }
+        verify(members, never()).deleteByTeamId(any());
+        verify(members, never()).saveAll(any());
+        verifyNoInteractions(events);
+    }
+
+    @Test
+    void setMembers_ofATeamOfADeactivatedDepartment_throwsInvalidDepartmentBeforeLockingTechnicians() {
+        // given: criterio 10
+        givenTeam(team(40L, 4L, "Brigada", true), false);
+
+        // when / then
+        assertThatThrownBy(() -> service.setMembers(40L, List.of(3L))).isInstanceOf(InvalidDepartmentException.class);
+        verifyNoInteractions(users, members, events);
+    }
+
+    @Test
+    void setMembers_ofAnUnknownTeam_throwsTeamNotFound() {
+        // given: criterio 17
+        when(teams.findForUpdateById(99L)).thenReturn(Optional.empty());
+
+        // when / then
+        assertThatThrownBy(() -> service.setMembers(99L, List.of(3L))).isInstanceOf(TeamNotFoundException.class);
+        verifyNoInteractions(users, members, events);
+    }
+
+    @Test
+    void setMembers_locksTheTeamAndThenTheTechniciansInIdOrder() {
+        // given: criterio 12, el mismo bloqueo que setDepartments
+        givenTeam(team(40L, 4L, "Brigada", true), true);
+        when(members.findMemberIds(40L)).thenReturn(List.of());
+        givenTechnicians(4L, 3L, 5L, 9L);
+
+        // when
+        service.setMembers(40L, List.of(9L, 3L, 5L));
+
+        // then
+        InOrder order = Mockito.inOrder(teams, users);
+        order.verify(teams).findForUpdateById(40L);
+        order.verify(users).findForUpdateById(3L);
+        order.verify(users).findForUpdateById(5L);
+        order.verify(users).findForUpdateById(9L);
+    }
+
+    @Test
+    void setMembers_withoutTheAdminRole_isForbiddenBeforeReadingAnything() {
+        // given: criterio 19
+        doThrow(new ForbiddenException()).when(currentUser).requireAnyRole(Role.ADMIN);
+
+        // when / then
+        assertThatThrownBy(() -> service.setMembers(40L, List.of(3L))).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(teams, users, members, events);
+    }
+
+    private void givenTeam(Team team, boolean departmentActive) {
+        when(teams.findForUpdateById(team.getId())).thenReturn(Optional.of(team));
+        when(departments.findById(team.getDepartmentId()))
+                .thenReturn(Optional.of(department(team.getDepartmentId(), departmentActive)));
+    }
+
+    private void givenTechnicians(Long departmentId, Long... ids) {
+        for (Long id : ids) {
+            when(users.findForUpdateById(id)).thenReturn(Optional.of(user(id, Role.TECHNICIAN)));
+            when(memberships.findActiveDepartmentIds(id, Role.TECHNICIAN)).thenReturn(List.of(departmentId));
+        }
+    }
+
+    private static User user(Long id, Role role) {
+        User user = User.register("persona" + id + "@ejemplo.es", "hash", "Persona " + id, role, Instant.now());
+        ReflectionTestUtils.setField(user, "id", id);
+        return user;
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Long> savedMembers() {
+        ArgumentCaptor<List<TeamMember>> captor = ArgumentCaptor.forClass(List.class);
+        verify(members).saveAll(captor.capture());
+        assertThat(captor.getValue()).allSatisfy(member -> assertThat(member.getId().teamId()).isEqualTo(40L));
+        return captor.getValue().stream().map(member -> member.getId().userId()).toList();
     }
 
     private AuditableAction published() {
