@@ -5,10 +5,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.lifecycle.InvalidNotificationFilterException;
 import com.urbanpulse.backend.lifecycle.NotificationNotFoundException;
 import com.urbanpulse.backend.lifecycle.NotificationResponse;
 import com.urbanpulse.backend.lifecycle.NotificationService;
@@ -16,12 +18,14 @@ import com.urbanpulse.backend.lifecycle.UnreadNotificationCountResponse;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -82,6 +86,50 @@ class NotificationControllerTest {
                 .andExpect(jsonPath("$.errors[0].field").value("pageSize"));
 
         verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void listMine_withCreationDays_passesThemAsLocalDates() throws Exception {
+        // given (spec lifecycle/019)
+        LocalDate from = LocalDate.of(2026, 12, 6);
+        LocalDate to = LocalDate.of(2026, 12, 7);
+        when(notificationService.findMine(20, "abc", from, to))
+                .thenReturn(new CursorPage<>(List.of(notification(false)), null));
+
+        // when / then
+        mvc.perform(get("/api/v1/notifications?createdFrom=2026-12-06&createdTo=2026-12-07&pageToken=abc"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(5));
+
+        verify(notificationService).findMine(20, "abc", from, to);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"createdFrom=2026-13-01", "createdTo=ayer", "createdFrom=2026-12-07T10:00:00Z"})
+    void listMine_withUnparsableDate_returns400WithoutCallingService(String query) throws Exception {
+        // when / then (spec lifecycle/019, criterio 8)
+        mvc.perform(get("/api/v1/notifications?" + query))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(notificationService);
+    }
+
+    @Test
+    void listMine_withFromAfterTo_returns422() throws Exception {
+        // given (spec lifecycle/019, criterio 7): lo decide el servicio
+        when(notificationService.findMine(20, null, LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 6)))
+                .thenThrow(new InvalidNotificationFilterException("createdFrom",
+                        "createdFrom no puede ser posterior a createdTo"));
+
+        // when / then
+        mvc.perform(get("/api/v1/notifications?createdFrom=2026-12-07&createdTo=2026-12-06"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("createdFrom"))
+                .andExpect(jsonPath("$.errors[0].message").value("createdFrom no puede ser posterior a createdTo"));
     }
 
     @Test

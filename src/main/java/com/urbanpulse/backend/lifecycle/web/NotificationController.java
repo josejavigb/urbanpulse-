@@ -4,6 +4,7 @@ import com.urbanpulse.backend.lifecycle.NotificationResponse;
 import com.urbanpulse.backend.lifecycle.NotificationService;
 import com.urbanpulse.backend.lifecycle.UnreadNotificationCountResponse;
 import com.urbanpulse.backend.shared.CursorPage;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -36,19 +37,24 @@ public class NotificationController {
         this.notifications = notifications;
     }
 
-    /** Mis notificaciones, de la más reciente a la más antigua, paginadas por cursor (criterio 6). */
+    /**
+     * Mis notificaciones, de la más reciente a la más antigua, paginadas por cursor (criterio 6), filtradas si se pide
+     * por días de creación de Málaga (spec lifecycle/019). El filtro se envía con cada página.
+     */
     @ApiResponse(responseCode = "200", description = "OK")
-    @ApiResponse(responseCode = "400", description = "Petición mal formada (pageSize no numérico) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN", content = @Content(
+    @ApiResponse(responseCode = "400", description = "Petición mal formada (pageSize no numérico o fecha que no se puede interpretar) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "422", description = "pageSize fuera de rango: VALIDATION_ERROR", content = @Content(
+    @ApiResponse(responseCode = "422", description = "pageSize fuera de rango, createdFrom posterior a createdTo o fecha fuera de rango: VALIDATION_ERROR", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping
     public CursorPage<NotificationResponse> listMine(
             @RequestParam(defaultValue = PageSizes.DEFAULT) @Min(PageSizes.MIN) @Max(PageSizes.MAX) int pageSize,
             @RequestParam(required = false) String pageToken,
+            @Parameter(description = "Día de creación inicial, incluido, en Europe/Madrid.")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdFrom,
+            @Parameter(description = "Día de creación final, incluido, en Europe/Madrid.")
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate createdTo) {
         return notifications.findMine(pageSize, pageToken, createdFrom, createdTo);
     }
