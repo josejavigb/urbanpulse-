@@ -17,7 +17,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - `identity/web/DepartmentController.java`: `GET /api/v1/departments/{id}/technicians`, sin `@SecurityRequirements` (pide token).
 - Test que lo demuestra (primero):
   - `identity/admin/StaffQueryServiceTest`: el rol se comprueba antes que el departamento (con el repositorio sin tocar), 404, lista vacía de un departamento de baja y orden por nombre (criterios 31 a 34).
-  - `identity/web/DepartmentControllerTest`: 200 con solo `id` y `fullName` (sin `email` ni `role` en el JSON), 401, 403 `FORBIDDEN` para `CITIZEN` y `TECHNICIAN` y 404 con ProblemDetail (criterios 31, 33 y 34).
+  - `identity/web/DepartmentControllerTest`: 200 con solo `id` y `fullName` (sin `email` ni `role` en el JSON), 401, 403 `FORBIDDEN` para `CITIZEN`, `TECHNICIAN` y `AUDITOR` y 404 con ProblemDetail (criterios 31, 33 y 34).
   - `identity/DepartmentTechniciansIntegrationTest` (Testcontainers, nuevo): técnicos de dos departamentos, uno de baja (lista vacía); un técnico de los dos sale en el activo; un operador con fila de pertenencia no sale; y no se escribe nada en `audit_logs` (criterios 31, 32, 34 y 35).
 - Verificar: `./mvnw -Dtest='StaffQueryServiceTest,DepartmentControllerTest,DepartmentTechniciansIntegrationTest' test`
 - [ ] Hecho
@@ -58,7 +58,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
 - Ficheros:
   - `identity/catalog/TeamAdminService.java` (nuevo): `createTeam(departmentId, name)` y `renameTeam(teamId, name)`. `requireAnyRole(ADMIN)` antes de nada; nombre recortado; 404 `DEPARTMENT_NOT_FOUND` o 422 `INVALID_DEPARTMENT` (las excepciones que ya existen); 409 si el nombre ya está en el departamento, activo o de baja; `null` o el mismo nombre no cambian nada. Publica `TEAM_CREATED` ("Nombre: <nombre>. Departamento: <id>") y `TEAM_UPDATED` ("Nombre: <antes> → <después>") dentro de la transacción y solo si cambia algo.
   - `identity/TeamNotFoundException.java` (404 `TEAM_NOT_FOUND`) y `identity/TeamNameTakenException.java` (409 `TEAM_NAME_TAKEN`), que extienden `shared.DomainException`, en el paquete raíz como `DepartmentNameTakenException`.
-  - El índice único es la última defensa: una `DataIntegrityViolationException` de esa restricción se traduce a `TeamNameTakenException` con `saveOrThrow` de `CatalogAdminService`, que pasa de privado a visible en el paquete `catalog` para no duplicarlo (sin cambiar lo que hace). Los dos servicios de equipos van en `identity/catalog/`, junto a los departamentos, por eso; y así reutilizan también el bloqueo del departamento (`DepartmentRepository.findForUpdateById`) al crear, para que no se dé de baja a la vez.
+  - El índice único es la última defensa: una `DataIntegrityViolationException` de esa restricción se traduce a `TeamNameTakenException` con `saveOrThrow` de `CatalogAdminService`, que pasa de privado a visible en el paquete `catalog` para no duplicarlo, sin cambiar lo que hace (Ignacio, revisión de la #327, 2026-12-08 19:49). Los dos servicios de equipos van en `identity/catalog/`, junto a los departamentos, por eso; y así reutilizan también el bloqueo del departamento (`DepartmentRepository.findForUpdateById`) al crear, para que no se dé de baja a la vez.
 - Test que lo demuestra (primero): `identity/catalog/TeamAdminServiceTest` (unitario, con los repositorios y `CurrentUserService` simulados): alta en departamento activo, de baja (422) e inexistente (404); nombre repetido con otras mayúsculas y espacios (409) en el mismo departamento y admitido en otro; renombrar con `null` y con el mismo nombre sin cambios ni evento; 403 antes de leer nada; y los dos `AuditableAction` con su detalle, o ninguno si falla o no cambia (criterios 1 a 4, 20 y 21).
 - Verificar: `./mvnw -Dtest=TeamAdminServiceTest test`
 - [ ] Hecho
@@ -99,7 +99,7 @@ Va primero porque no necesita migración y es lo que espera la parte A de `lifec
   - `identity/web/TeamResponse.java`, `CreateTeamRequest.java`, `UpdateTeamRequest.java` y `TeamMembersRequest.java` (records de la spec; `TeamResponse` usa `TechnicianSummary` del paso 1).
 - Test que lo demuestra (primero):
   - `identity/web/TeamControllerTest` y `DepartmentControllerTest` (web, con los servicios simulados): 201 con `Location`, 200 de cada acción, 409, 404, 422 `INVALID_DEPARTMENT`, `INVALID_TEAM_MEMBER` y `VALIDATION_ERROR` (nombre vacío, de espacios o de más de 100; más de 50 ids, id no positivo, `memberIds` nulo), 401 y 403, todo con ProblemDetail; el JSON sin `email` ni `role` (criterios 1 a 17 y 19).
-  - `identity/TeamsApiIntegrationTest` (Testcontainers, nuevo, con tokens reales): crear, renombrar, fijar miembros, dar de baja y reactivar de punta a punta, con una fila en `audit_logs` por cada acción y ninguna por las lecturas o los fallos; el `OPERATOR` lista los equipos activos y recibe 403 en la gestión, en `GET /teams/{id}` y con `includeInactive`; `CITIZEN` y `TECHNICIAN`, 403 en el listado (criterios 18 a 21). Si la #320 ya está en `develop`, también el `AUDITOR`.
+  - `identity/TeamsApiIntegrationTest` (Testcontainers, nuevo, con tokens reales): crear, renombrar, fijar miembros, dar de baja y reactivar de punta a punta, con una fila en `audit_logs` por cada acción y ninguna por las lecturas o los fallos; el `OPERATOR` lista los equipos activos y recibe 403 en la gestión, en `GET /teams/{id}` y con `includeInactive`; `CITIZEN`, `TECHNICIAN` y `AUDITOR`, 403 en el listado de equipos y en el de técnicos de un departamento (criterios 18 a 21 y 34; la #320 ya está en `develop`).
 - Verificar: `./mvnw -Dtest='TeamControllerTest,DepartmentControllerTest,TeamsApiIntegrationTest' test`
 - [ ] Hecho
 
@@ -146,13 +146,13 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
   - `docs/specs/identity/deuda-tecnica.md`: la fila D-I7 de la spec, con Origen "Spec identity/014; revisión de la PR #327" y Estado "Abierta". Se vuelve a comprobar que D-I7 sigue libre en `develop` y en las ramas abiertas.
   - `CHANGELOG.md`: entrada en `[Unreleased]` → Added (equipos, el listado de técnicos y la pantalla).
   - La spec a `estado: implementada` al terminar la pantalla.
-- Test que lo demuestra: `OpenApiContractTest` y `ModularityTests`; y la suite entera.
-- Verificar: `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y después `./mvnw -B verify`.
+- Test que lo demuestra: `OpenApiContractTest` y `ModularityTests`; y la suite entera, que la hace el CI al hacer push.
+- Verificar: `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test` y `./mvnw -Dtest='OpenApiContractTest,ModularityTests' test`. La suite completa la hace el CI.
 - [ ] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
+- [ ] La suite completa en verde en el CI (pega aquí el enlace al run)
 - [ ] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 5 → `TeamAdminServiceTest`, `TeamControllerTest`, `DepartmentControllerTest`, `TeamRepositoryIntegrationTest` (unicidad)
   - Criterios 6 y 7 → `TeamAdminServiceTest`, `TeamControllerTest`, `TeamsApiIntegrationTest`
@@ -167,7 +167,7 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
   - Criterios 31 a 35 → `StaffQueryServiceTest`, `DepartmentControllerTest`, `DepartmentTechniciansIntegrationTest`
   - Criterio 36 → `DevSeedIntegrationTest`
   - Criterio 37 → `TeamRepositoryIntegrationTest`, `DatabaseUserDirectoryIntegrationTest`, `TechnicianDepartmentsIntegrationTest`, `TeamMembersConcurrencyIntegrationTest`, `TeamQueryIntegrationTest`
-  - Criterio 38 → `ModularityTests`, `OpenApiContractTest`, `./mvnw -B verify`
+  - Criterio 38 → `ModularityTests`, `OpenApiContractTest` y la suite completa en el CI
   - Criterios 39 a 43 → `StaffQueryServiceTest`, `UserControllerTest`, `AuthControllerTest`, `TeamRepositoryIntegrationTest`, `TechnicianDepartmentsIntegrationTest`
 - [ ] `docs/api/openapi.json` regenerado
 - [ ] `workspace.dsl` y ADR: no cambia la estructura (todo dentro de `identity`)
@@ -188,5 +188,5 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
 
 - Docker hace falta para los tests de integración. Si no hay Docker en local, el CI es la evidencia.
 - Sin índices nuevos: ni para `team_members.user_id` (paso 9) ni para nada más, salvo una medición con la carga por SQL (`EXPLAIN ANALYZE`).
-- Si la #320 (rol `AUDITOR`) llega antes a `develop`, los tests de 403 del listado de equipos y del de técnicos añaden el `AUDITOR`.
+- La #320 (rol `AUDITOR`) ya está en `develop`: los tests de 403 del listado de equipos y del de técnicos incluyen el `AUDITOR`.
 - `TechnicianSummary` lo comparten los miembros de un equipo y el listado de técnicos; la #317 lo consumirá con los tipos generados.

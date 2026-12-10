@@ -35,7 +35,7 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 ### Acceso
 
 1. Dado un `ADMIN` en `/admin`, entonces ve el acceso "Equipos" ("Los técnicos de cada departamento que trabajan juntos."), que lleva a `/admin/teams`.
-2. Dado un `CITIZEN`, `OPERATOR` o `TECHNICIAN`, y un `AUDITOR` si la #320 ya está en `develop`, cuando abre `/admin/teams`, entonces no la ve: el guardia de rutas actúa como en las demás rutas `/admin…` (spec `frontend/008`, criterio 2, o el aviso de acceso denegado de la spec `frontend/019` si ya está integrada). La ruta solo tiene el rol `ADMIN` en `access.ts`.
+2. Dado un `CITIZEN`, `OPERATOR`, `TECHNICIAN` o `AUDITOR`, cuando abre `/admin/teams`, entonces no la ve: ve el aviso "Acceso denegado" de la spec `frontend/019` (criterio 8), como en las demás rutas `/admin…`, y "Ir a mi área" lo lleva a su inicio. La ruta solo tiene el rol `ADMIN` en `access.ts`.
 
 ### Lista por departamento
 
@@ -62,7 +62,7 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 
 12. Dado que no cargan los departamentos o los equipos (error de red o 5xx), entonces se muestra `LoadState` con el mensaje común y "Reintentar", sin datos a medias (spec `frontend/008`, criterio 15); si falla la recarga después de un cambio, la lista anterior se queda con el error y "Reintentar", como en las categorías. Si lo que no carga es el formulario de miembros, el error y "Reintentar" salen en el formulario, sin poder guardar. Con 401 se cierra la sesión.
 13. **Manual**, con el backend real a 360 px y en tema claro y oscuro: el `ADMIN` crea un equipo, le pone dos técnicos, lo renombra, lo da de baja y lo reactiva, y ve las cinco acciones en la auditoría. Sin desplazamiento horizontal y con botones de al menos 48 px. Solo usa clases de `admin.css` y componentes de la base (spec `frontend/012`).
-14. Dadas entradas de auditoría con las acciones `TEAM_*` y el recurso `TEAM`, cuando el `ADMIN` abre la auditoría, entonces ve "Equipo creado", "Equipo renombrado", "Equipo dado de baja", "Equipo reactivado", "Miembros del equipo cambiados" y el tipo "Equipo".
+14. Dadas entradas de auditoría con las acciones `TEAM_*` y el recurso `TEAM`, cuando el `ADMIN` abre la auditoría, entonces ve "Equipo creado", "Equipo renombrado", "Equipo dado de baja", "Equipo reactivado", "Miembros del equipo cambiados" y el tipo "Equipo". Además, "Equipo" aparece en el filtro "Tipo de recurso" de `/audit-logs`, que comparten el `ADMIN` y el `AUDITOR`: al filtrar por él se envía `resourceType=TEAM` [Revisión de Ignacio, #327].
 
 ### General
 
@@ -81,7 +81,7 @@ No añade API: usa la de la spec `identity/014` (equipos y `GET /api/v1/departme
 ## Supuestos
 
 - `[CONFIRMADO]` La pantalla va en una spec de `frontend`, con `admin.css` y `LoadState` como en la #302 (Ignacio, #317, 2026-12-08).
-- `[CONFIRMADO]` Solo la ve el `ADMIN`; el `AUDITOR` de la #320 tampoco, como el resto de `/admin` salvo la auditoría.
+- `[CONFIRMADO]` Solo la ve el `ADMIN`; el `AUDITOR` (#320, ya en `develop`) ve "Acceso denegado" con "Ir a mi área", como el resto de `/admin` salvo la auditoría (Ignacio, revisión de la #327, 2026-12-08 19:49).
 - `[INFERIDO]` Los equipos se ven de un departamento cada vez, elegido en un desplegable, porque el listado del backend es por departamento. El desplegable solo ofrece departamentos activos: en uno de baja no se puede crear ni reactivar un equipo.
 - `[INFERIDO]` Los miembros se eligen del listado de técnicos de un departamento y no de `GET /api/v1/users?role=TECHNICIAN`, que está paginado y trae todos los departamentos.
 - `[CONFIRMADO]` El listado de técnicos de un departamento está en `identity/014`, en esta misma PR, y la pantalla no depende de la #317 (Ignacio, revisión de la #327, 2026-12-08).

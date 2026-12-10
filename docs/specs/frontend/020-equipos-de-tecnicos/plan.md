@@ -20,7 +20,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 ### 2. Textos de la auditoría (criterio 14)
 
 - Ficheros: `features/identity/admin/adminMessages.ts`: "Equipo creado", "Equipo renombrado", "Equipo dado de baja", "Equipo reactivado" y "Miembros del equipo cambiados" para `TEAM_CREATED`, `TEAM_UPDATED`, `TEAM_DEACTIVATED`, `TEAM_ACTIVATED` y `TEAM_MEMBERS_CHANGED`, y "Equipo" para el recurso `TEAM` en `resourceTypes`.
-- Test que lo demuestra (primero): `features/identity/admin/AuditLogPage.test.tsx`: entradas simuladas con las cinco acciones y el recurso `TEAM` muestran esos textos.
+- Test que lo demuestra (primero): `features/identity/admin/AuditLogPage.test.tsx`: entradas simuladas con las cinco acciones y el recurso `TEAM` muestran esos textos; y al elegir "Equipo" en el filtro "Tipo de recurso" y filtrar, la petición lleva `resourceType=TEAM`.
 - Verificar: `npx vitest run src/features/identity/admin/AuditLogPage.test.tsx`
 - [ ] Hecho
 
@@ -73,7 +73,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 - Ficheros: `features/identity/admin/AdminHomePage.tsx`: el acceso "Equipos" ("Los técnicos de cada departamento que trabajan juntos.") a `/admin/teams`.
 - Test que lo demuestra (primero):
   - `features/identity/admin/AdminHomePage.test.tsx`: el acceso nuevo y su enlace (criterio 1);
-  - `app/navigation.test.tsx`: `CITIZEN`, `OPERATOR` y `TECHNICIAN` (y `AUDITOR`, si la #320 ya está en `develop`) no ven `/admin/teams`, con el comportamiento del guardia que haya en ese momento (criterio 2).
+  - `app/navigation.test.tsx`: `CITIZEN`, `OPERATOR`, `TECHNICIAN` y `AUDITOR` ven en `/admin/teams` el aviso "Acceso denegado" y vuelven a su inicio con "Ir a mi área", con el patrón de los demás tests de acceso denegado de ese fichero (criterio 2).
 - Verificar: `npx vitest run src/app src/features/identity/admin`
 - [ ] Hecho
 
@@ -81,7 +81,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 
 - Ficheros: `frontend/README.md` (la ruta nueva), la tabla de rutas de la spec `frontend/001` (`/admin/teams`, `ADMIN`, P1) y la spec a `estado: implementada`.
 - Prueba manual (criterio 13): con el backend real (perfil `dev`) y Chromium a 360 px, en tema claro y oscuro: el `ADMIN` crea un equipo, le pone dos técnicos, lo renombra, lo da de baja y lo reactiva, y ve las cinco acciones en la auditoría. Sin desplazamiento horizontal y con botones y casillas de al menos 48 px. Se anota aquí la fecha y el resultado.
-- Verificar: `cd frontend && npm ci && npm run lint && npm run build && npm test` (criterio 15), y `./mvnw -B verify`.
+- Verificar: `cd frontend && npm ci && npm run lint && npm run build && npm test` (criterio 15). La suite completa del backend la hace el CI al hacer push.
 - [ ] Hecho
 
 ## Verificación final
@@ -105,7 +105,7 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 - La instantánea del backend cambia después de generar los tipos → `npm run build` falla o los tipos no coinciden. Se regeneran en el paso 1 y otra vez antes del push si cambia `docs/api/openapi.json`.
 - Una respuesta lenta de otro departamento pisa la lista → lo cubre el test con `delay` del paso 3.
 - Repetir el marcado de `CatalogItem` en vez de usarlo → duplicación. Se intenta usar tal cual; si no encaja sin cambiarlo, se para y se pregunta a Ignacio antes de tocar componentes comunes.
-- La #320 cambia el guardia de rutas (aviso de acceso denegado de `frontend/019`) → el test del criterio 2 se escribe contra lo que haya en `develop` al hacer el build.
+- La #320 ya está en `develop` con el aviso de acceso denegado de `frontend/019`: si otra PR cambia el guardia de rutas, falla el test del criterio 2.
 
 ## Riesgos y notas
 
