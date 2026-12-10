@@ -47,10 +47,12 @@ export const teamActivationErrors: Record<string, UserMessage> = {
   INVALID_DEPARTMENT: { title: 'No se puede reactivar: su departamento está de baja.' },
 }
 
-/** Al guardar los miembros de un equipo (spec frontend/020, criterio 11): con estos code la pantalla sí vuelve a pedir la lista. */
+/** Al renombrar, dar de baja o reactivar un equipo que ya no existe: la pantalla vuelve a pedir la lista. */
+export const teamGoneError: UserMessage = { title: 'Ese equipo ya no existe.', detail: 'Hemos vuelto a cargar la lista.' }
+
+/** Al guardar los miembros de un equipo (spec frontend/020, criterio 11): con el departamento de baja la pantalla vuelve a pedir la lista. */
 export const teamMemberErrors: Record<string, UserMessage> = {
   ...teamErrors,
-  TEAM_NOT_FOUND: { title: 'Ese equipo ya no existe.', detail: 'Hemos vuelto a cargar la lista.' },
   INVALID_DEPARTMENT: { title: 'El departamento del equipo está de baja.', detail: 'Hemos vuelto a cargar la lista.' },
   INVALID_TEAM_MEMBER: {
     title: 'Algún técnico ya no es de este departamento.',

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Page } from '../../../app/Page'
+import type { UserMessage } from '../../../lib/errors'
 import { Alert } from '../../../ui/Alert'
 import { Card } from '../../../ui/Card'
 import { SelectField } from '../../../ui/SelectField'
@@ -23,6 +24,7 @@ export function TeamsPage() {
   const [teamsError, setTeamsError] = useState<unknown>()
   const [revision, setRevision] = useState(0)
   const [notice, setNotice] = useState<string>()
+  const [problem, setProblem] = useState<UserMessage>()
 
   const active = (departments ?? []).filter(department => department.active)
     .sort((a, b) => a.name.localeCompare(b.name, 'es'))
@@ -43,6 +45,13 @@ export function TeamsPage() {
 
   function changed(message: string) {
     setNotice(message)
+    setProblem(undefined)
+    reload()
+  }
+
+  function gone(message: UserMessage) {
+    setNotice(undefined)
+    setProblem(message)
     reload()
   }
 
@@ -50,6 +59,7 @@ export function TeamsPage() {
   function membersSaved(saved: Team) {
     setTeams(current => current && { ...current, items: current.items.map(team => team.id === saved.id ? saved : team) })
     setNotice(`Miembros de «${saved.name}» guardados.`)
+    setProblem(undefined)
   }
   const shown = teams && teams.departmentId === departmentId ? teams.items : undefined
 
@@ -72,7 +82,10 @@ export function TeamsPage() {
               changed(`«${name}» creado.`)
             }} />
           </Card>
-          <div aria-live="polite">{notice && <Alert tone="info" message={{ title: notice }} />}</div>
+          <div aria-live="polite">
+            {notice && <Alert tone="info" message={{ title: notice }} />}
+            {problem && <Alert message={problem} />}
+          </div>
           {/* Si falla la recarga, la lista anterior se queda, con el error y "Reintentar" */}
           {shown && teamsError ? <LoadState error={teamsError} onRetry={reload} /> : null}
           {!shown ? <LoadState error={teamsError} onRetry={reload} /> : (
@@ -80,7 +93,7 @@ export function TeamsPage() {
               {shown.length === 0 && <p className="up-admin__empty">Este departamento no tiene equipos.</p>}
               <ul className="up-admin__list" aria-label="Equipos">
                 {shown.map(team => (
-                  <TeamItem key={team.id} team={team} onChanged={changed} onMembersSaved={membersSaved} onStale={reload} />
+                  <TeamItem key={team.id} team={team} onChanged={changed} onMembersSaved={membersSaved} onStale={reload} onGone={gone} />
                 ))}
               </ul>
             </>

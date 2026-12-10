@@ -205,17 +205,28 @@ describe('Equipos: crear y renombrar (spec frontend/020)', () => {
     expect(field).toHaveValue('Brigada SUR')
   })
 
-  it('si el equipo ya no existe al renombrar, lo dice sin prometer una recarga que no hace (criterio 7)', async () => {
-    api()
-    server.use(http.patch('*/api/v1/teams/:id', () => HttpResponse.json({ status: 404, code: 'TEAM_NOT_FOUND' }, { status: 404 }), { once: true }))
+  it.each([
+    ['renombrar', 'Renombrar Brigada norte'],
+    ['dar de baja', 'Dar de baja Brigada norte'],
+  ])('si el equipo ya no existe al %s, lo dice y vuelve a pedir la lista (criterios 7 y 8)', async (_, button) => {
+    const { requests, state } = api()
     const user = await open()
+    const listed = requests.filter(request => request.path.startsWith('/departments/1/teams?')).length
+    // Otro ADMIN lo ha borrado de la base de datos
+    state.teams = state.teams.filter(team => team.id !== 40)
 
-    await user.click(screen.getByRole('button', { name: 'Renombrar Brigada norte' }))
-    await user.type(within(rowOf('Brigada norte')).getByLabelText('Nombre'), ' 2')
-    await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Guardar' }))
+    await user.click(screen.getByRole('button', { name: button }))
+    if (button.startsWith('Renombrar')) {
+      await user.type(within(rowOf('Brigada norte')).getByLabelText('Nombre'), ' 2')
+      await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Guardar' }))
+    } else {
+      await user.click(within(rowOf('Brigada norte')).getByRole('button', { name: 'Sí, dar de baja' }))
+    }
 
-    expect(await within(rowOf('Brigada norte')).findByText('Ese equipo ya no existe.')).toBeInTheDocument()
-    expect(within(rowOf('Brigada norte')).getByText('Vuelve a cargar la lista.')).toBeInTheDocument()
+    expect(await screen.findByText('Ese equipo ya no existe.')).toBeInTheDocument()
+    expect(screen.getByText('Hemos vuelto a cargar la lista.')).toBeInTheDocument()
+    await waitFor(() => expect(requests.filter(request => request.path.startsWith('/departments/1/teams?')).length).toBe(listed + 1))
+    await waitFor(() => expect(screen.queryByText('Brigada norte')).not.toBeInTheDocument())
   })
 
   it('sin cambiar el nombre no envía nada (criterio 7)', async () => {
@@ -355,9 +366,22 @@ describe('Equipos: miembros (spec frontend/020)', () => {
     expect(row.getByRole('checkbox', { name: 'Luis Técnico' })).not.toBeChecked()
   })
 
+  it('si el equipo ya no existe al guardar, lo explica fuera de la fila, que desaparece, y vuelve a pedir la lista (criterio 11)', async () => {
+    const { state } = api()
+    const user = await open()
+
+    const row = await openMembers(user)
+    await user.click(await row.findByRole('checkbox', { name: 'Luis Técnico' }))
+    state.teams = state.teams.filter(team => team.id !== 40)
+    await user.click(row.getByRole('button', { name: 'Guardar' }))
+
+    await waitFor(() => expect(screen.queryByText('Brigada norte')).not.toBeInTheDocument())
+    expect(screen.getByText('Ese equipo ya no existe.')).toBeInTheDocument()
+    expect(screen.getByText('Hemos vuelto a cargar la lista.')).toBeInTheDocument()
+  })
+
   it.each([
     ['INVALID_DEPARTMENT', 422, 'El departamento del equipo está de baja.'],
-    ['TEAM_NOT_FOUND', 404, 'Ese equipo ya no existe.'],
   ])('con %s lo explica y vuelve a pedir la lista (criterio 11)', async (code, status, text) => {
     const { requests } = api()
     server.use(http.put('*/api/v1/teams/:id/members', () => HttpResponse.json({ status, code }, { status }), { once: true }))

@@ -157,6 +157,33 @@ class DevSeedIntegrationTest {
     }
 
     @Test
+    void devProfile_seedAgain_keepsTheAdminChangesToTheSampleTeams() {
+        // given: el ADMIN renombra un equipo de ejemplo y le quita un miembro
+        Long team = jdbc.queryForObject("SELECT id FROM teams WHERE name = 'Brigada de alumbrado'", Long.class);
+        Long tecnico3 = jdbc.queryForObject("SELECT id FROM users WHERE email = 'tecnico3@urbanpulse.dev'", Long.class);
+        jdbc.update("UPDATE teams SET name = 'Brigada norte' WHERE id = ?", team);
+        jdbc.update("DELETE FROM team_members WHERE team_id = ? AND user_id = ?", team, tecnico3);
+        try {
+            // when: el seed se vuelve a aplicar, como en cada arranque
+            new ResourceDatabasePopulator(new ClassPathResource("db/seed/afterMigrate.sql"))
+                    .execute(jdbc.getDataSource());
+
+            // then: ni vuelve el equipo con el nombre antiguo ni el miembro quitado
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM teams WHERE name = 'Brigada de alumbrado'",
+                    Integer.class)).isZero();
+            assertThat(jdbc.queryForList("SELECT user_id FROM team_members WHERE team_id = ?", Long.class, team))
+                    .doesNotContain(tecnico3);
+        } finally {
+            jdbc.update("DELETE FROM team_members WHERE team_id IN (SELECT id FROM teams WHERE name = 'Brigada de"
+                    + " alumbrado' AND id <> ?)", team);
+            jdbc.update("DELETE FROM teams WHERE name = 'Brigada de alumbrado' AND id <> ?", team);
+            jdbc.update("UPDATE teams SET name = 'Brigada de alumbrado' WHERE id = ?", team);
+            jdbc.update("INSERT INTO team_members (team_id, user_id) VALUES (?, ?) ON CONFLICT DO NOTHING", team,
+                    tecnico3);
+        }
+    }
+
+    @Test
     void devProfile_seedTwice_duplicatesNothing() {
         // given
         Integer users = jdbc.queryForObject("SELECT count(*) FROM users", Integer.class);

@@ -1,11 +1,12 @@
 import { useState } from 'react'
+import { ApiError } from '../../../api/client'
 import { messageForError } from '../../../lib/errors'
 import type { UserMessage } from '../../../lib/errors'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { renameTeam, setTeamActive } from './adminApi'
 import type { Team } from './adminApi'
-import { teamActivationErrors } from './adminMessages'
+import { teamActivationErrors, teamGoneError } from './adminMessages'
 import { TeamMembersForm } from './TeamMembersForm'
 import { TeamNameForm } from './TeamNameForm'
 
@@ -17,7 +18,11 @@ type Props = {
   onMembersSaved: (team: Team) => void
   /** La lista se ha quedado antigua: la pantalla la vuelve a pedir */
   onStale: () => void
+  /** El equipo ya no existe: la pantalla lo explica, porque la fila desaparece, y vuelve a pedir la lista */
+  onGone: (message: UserMessage) => void
 }
+
+const isGone = (failure: unknown) => failure instanceof ApiError && failure.code === 'TEAM_NOT_FOUND'
 
 const memberNames = (team: Team) =>
   team.members.length ? team.members.map(member => member.fullName).join(', ') : 'Sin miembros'
@@ -27,7 +32,7 @@ const memberNames = (team: Team) =>
  * marcado que CatalogItem: renombrar, cambiar los miembros, dar de baja con confirmación y reactivar sin ella, porque
  * es fácil de deshacer.
  */
-export function TeamItem({ team, onChanged, onMembersSaved, onStale }: Props) {
+export function TeamItem({ team, onChanged, onMembersSaved, onStale, onGone }: Props) {
   const [mode, setMode] = useState<'view' | 'rename' | 'confirm' | 'members'>('view')
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<UserMessage>()
@@ -45,7 +50,8 @@ export function TeamItem({ team, onChanged, onMembersSaved, onStale }: Props) {
       setMode('view')
       onChanged(`«${team.name}» ${active ? 'reactivado' : 'dado de baja'}.`)
     } catch (failure) {
-      setError(messageForError(failure, teamActivationErrors))
+      if (isGone(failure)) onGone(teamGoneError)
+      else setError(messageForError(failure, teamActivationErrors))
     } finally {
       setSending(false)
     }
@@ -65,13 +71,19 @@ export function TeamItem({ team, onChanged, onMembersSaved, onStale }: Props) {
       {mode === 'rename' && (
         <TeamNameForm initial={team.name} submitLabel="Guardar" onCancel={() => show('view')}
           onSubmit={async name => {
-            await renameTeam(team.id, name)
+            try {
+              await renameTeam(team.id, name)
+            } catch (failure) {
+              if (!isGone(failure)) throw failure
+              onGone(teamGoneError)
+              return
+            }
             setMode('view')
             onChanged(`«${name}» renombrado.`)
           }} />
       )}
       {mode === 'members' && (
-        <TeamMembersForm team={team} onStale={onStale} onCancel={() => show('view')}
+        <TeamMembersForm team={team} onStale={onStale} onGone={() => onGone(teamGoneError)} onCancel={() => show('view')}
           onSaved={saved => { setMode('view'); onMembersSaved(saved) }} />
       )}
       {mode === 'confirm' && (

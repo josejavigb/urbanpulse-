@@ -119,9 +119,7 @@ public class TeamAdminService {
     public Team activateTeam(Long teamId) {
         Long actorId = requireAdmin();
         Team team = findTeam(teamId);
-        if (departmentRepository.findById(team.getDepartmentId()).filter(Department::isActive).isEmpty()) {
-            throw new InvalidDepartmentException();
-        }
+        requireActiveDepartment(team);
         if (team.activate()) {
             audit(actorId, "TEAM_ACTIVATED", teamId, "Nombre: '" + team.getName() + "'");
         }
@@ -129,17 +127,15 @@ public class TeamAdminService {
     }
 
     /**
-     * Sustituye los miembros del equipo (criterios 8 a 10 y 12). Bloquea el equipo y después a cada técnico en orden de
+     * Sustituye los miembros del equipo (criterios 8 a 10 y 12). Bloquea el equipo, su departamento y después a cada técnico en orden de
      * id, con el mismo bloqueo que setDepartments: si los dos se cruzan, uno espera al otro, y un técnico que pierde el
      * departamento nunca queda en el equipo. Vale también con el equipo de baja, no con el departamento de baja.
      */
     @Transactional
     public Team setMembers(Long teamId, Collection<Long> memberIds) {
         Long actorId = requireAdmin();
-        Team team = teamRepository.findForUpdateById(teamId).orElseThrow(TeamNotFoundException::new);
-        if (departmentRepository.findById(team.getDepartmentId()).filter(Department::isActive).isEmpty()) {
-            throw new InvalidDepartmentException();
-        }
+        Team team = findTeam(teamId);
+        requireActiveDepartment(team);
         Set<Long> requested = new TreeSet<>(memberIds);
         for (Long userId : requested) {
             requireTechnicianOf(userId, team.getDepartmentId());
@@ -166,8 +162,19 @@ public class TeamAdminService {
         return ids.isEmpty() ? "ninguno" : ids.stream().map(String::valueOf).collect(Collectors.joining(", "));
     }
 
+    /**
+     * Toda escritura bloquea el equipo: Team no tiene @Version, y sin el bloqueo un renombrado y una baja a la vez
+     * podrían deshacer el uno al otro.
+     */
     private Team findTeam(Long teamId) {
-        return teamRepository.findById(teamId).orElseThrow(TeamNotFoundException::new);
+        return teamRepository.findForUpdateById(teamId).orElseThrow(TeamNotFoundException::new);
+    }
+
+    /** Bloquea el departamento, como createTeam, para que no se dé de baja a la vez (criterios 7 y 10). */
+    private void requireActiveDepartment(Team team) {
+        if (departmentRepository.findForUpdateById(team.getDepartmentId()).filter(Department::isActive).isEmpty()) {
+            throw new InvalidDepartmentException();
+        }
     }
 
     // El rol y el actor se leen una sola vez, al empezar, como en CatalogAdminService

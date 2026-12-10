@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.Role;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +44,9 @@ class TeamRepositoryIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    @PersistenceContext
+    private EntityManager entityManager;
+
     @Test
     void save_sameNameWithOtherCaseAndSpacesInTheSameDepartment_violatesTheUniqueIndex() {
         // given: criterio 3, lo impone la base de datos
@@ -65,6 +70,23 @@ class TeamRepositoryIntegrationTest {
         // then
         assertThat(other.getId()).isNotNull();
         assertThat(other.isActive()).isTrue();
+    }
+
+    @Test
+    void saveMember_aNewOneIsPersistedAndALoadedOneIsNotNew() {
+        // given: con el id asignado, sin Persistable saveAll haría un merge, con un SELECT antes de cada INSERT
+        Long department = department(true);
+        Long team = teams.saveAndFlush(Team.create(department, "Brigada")).getId();
+        TeamMember member = TeamMember.of(team, technicianIn(department, "Ana"));
+        assertThat(member.isNew()).isTrue();
+
+        // when
+        members.saveAndFlush(member);
+        entityManager.clear();
+
+        // then: persist marca el que se guarda y el que se lee ya no es nuevo
+        assertThat(member.isNew()).isFalse();
+        assertThat(members.findById(member.getId())).hasValueSatisfying(loaded -> assertThat(loaded.isNew()).isFalse());
     }
 
     @Test

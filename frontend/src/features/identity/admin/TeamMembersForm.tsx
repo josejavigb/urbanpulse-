@@ -13,8 +13,10 @@ import { LoadState } from './CatalogPageState'
 type Props = {
   team: Team
   onSaved: (team: Team) => void
-  /** El equipo o su departamento han cambiado por debajo: la pantalla vuelve a pedir la lista */
+  /** El departamento del equipo se ha dado de baja: la pantalla vuelve a pedir la lista */
   onStale: () => void
+  /** El equipo ya no existe: la pantalla lo explica, porque la fila desaparece, y vuelve a pedir la lista */
+  onGone: () => void
   onCancel: () => void
 }
 
@@ -25,7 +27,7 @@ const isCode = (failure: unknown, codes: string[]) => failure instanceof ApiErro
  * TechnicianDepartmentsForm. Al abrirse pide el equipo y los técnicos en ese momento y marca según el equipo recibido,
  * no según la fila, que puede ser antigua. Si falla al guardar, el error va junto al formulario y lo marcado se conserva.
  */
-export function TeamMembersForm({ team, onSaved, onStale, onCancel }: Props) {
+export function TeamMembersForm({ team, onSaved, onStale, onGone, onCancel }: Props) {
   const [technicians, setTechnicians] = useState<TeamMember[]>()
   const [selected, setSelected] = useState<Set<number>>(new Set())
   const [loadError, setLoadError] = useState<unknown>()
@@ -69,7 +71,11 @@ export function TeamMembersForm({ team, onSaved, onStale, onCancel }: Props) {
       if (isCode(failure, ['INVALID_TEAM_MEMBER'])) {
         fetchDepartmentTechnicians(team.departmentId).then(setTechnicians).catch(() => undefined)
       }
-      if (isCode(failure, ['INVALID_DEPARTMENT', 'TEAM_NOT_FOUND'])) onStale()
+      if (isCode(failure, ['TEAM_NOT_FOUND'])) {
+        onGone()
+        return
+      }
+      if (isCode(failure, ['INVALID_DEPARTMENT'])) onStale()
       setError(messageForError(failure, teamMemberErrors))
       setSending(false)
     }

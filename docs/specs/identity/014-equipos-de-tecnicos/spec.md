@@ -274,6 +274,7 @@ Se añade a `docs/specs/identity/deuda-tecnica.md` en la fase de build:
 | ID | Decisión | Por qué | Riesgo si no se revisa | Revisar cuando | Se resuelve con |
 |---|---|---|---|---|---|
 | D-I7 | Los miembros de un equipo se guardan sin control de versión: si dos `ADMIN` guardan a la vez los del mismo equipo, gana el último | Como D-I4: el bloqueo del equipo evita que se mezclen las dos listas, y el formulario parte de los miembros actuales al abrirse (criterio 16) | Uno de los dos cambios se pierde sin aviso | Haya más administradores o se despliegue en AWS | `ETag` o versión en `GET /teams/{id}` y `PUT /teams/{id}/members` con `If-Match`, y 412 si ha cambiado, junto con D-I4 |
+| D-I8 | `team_members` no tiene índice que empiece por `user_id` (añadida en la revisión del código) | No se añaden índices sin medir (decisión 10) | `GET /users/me` de los técnicos se vuelve lento con muchos equipos | Al medir con los datos de volumen | Índice sobre `team_members (user_id)` si la medición lo justifica |
 
 ## Preguntas abiertas
 

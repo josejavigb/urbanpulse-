@@ -151,7 +151,7 @@ class TeamAdminServiceTest {
     void renameTeam_withAnotherName_renamesItAndAuditsTheChange() {
         // given
         Team team = team(40L, 4L, "Brigada 1", true);
-        when(teams.findById(40L)).thenReturn(Optional.of(team));
+        when(teams.findForUpdateById(40L)).thenReturn(Optional.of(team));
 
         // when
         Team renamed = service.renameTeam(40L, " Brigada norte ");
@@ -168,7 +168,7 @@ class TeamAdminServiceTest {
     void renameTeam_withNullOrTheSameName_changesNothingAndDoesNotAudit() {
         // given: criterios 2 y 21
         Team team = team(40L, 4L, "Brigada 1", true);
-        when(teams.findById(40L)).thenReturn(Optional.of(team));
+        when(teams.findForUpdateById(40L)).thenReturn(Optional.of(team));
 
         // when
         service.renameTeam(40L, null);
@@ -184,7 +184,7 @@ class TeamAdminServiceTest {
     void renameTeam_toANameTakenInTheDepartment_throwsNameTaken() {
         // given: criterio 3, el de otro equipo del departamento, activo o de baja
         Team team = team(40L, 4L, "Brigada 1", true);
-        when(teams.findById(40L)).thenReturn(Optional.of(team));
+        when(teams.findForUpdateById(40L)).thenReturn(Optional.of(team));
         when(teams.existsByDepartmentIdAndNameIgnoreCaseAndIdNot(4L, "BRIGADA 2", 40L)).thenReturn(true);
 
         // when / then
@@ -196,7 +196,7 @@ class TeamAdminServiceTest {
     @Test
     void renameTeam_ofAnUnknownTeam_throwsTeamNotFound() {
         // given: criterio 17
-        when(teams.findById(99L)).thenReturn(Optional.empty());
+        when(teams.findForUpdateById(99L)).thenReturn(Optional.empty());
 
         // when / then
         assertThatThrownBy(() -> service.renameTeam(99L, "Brigada")).isInstanceOf(TeamNotFoundException.class);
@@ -219,7 +219,7 @@ class TeamAdminServiceTest {
     void deactivateTeam_keepsTheMembersAndAuditsIt() {
         // given: criterio 6
         Team team = team(40L, 4L, "Brigada", true);
-        when(teams.findById(40L)).thenReturn(Optional.of(team));
+        when(teams.findForUpdateById(40L)).thenReturn(Optional.of(team));
 
         // when
         Team deactivated = service.deactivateTeam(40L);
@@ -236,8 +236,8 @@ class TeamAdminServiceTest {
     void deactivateTeam_ofADeactivatedDepartment_isAllowed() {
         // given: criterio 7, darlo de baja se puede siempre
         Team team = team(40L, 4L, "Brigada", true);
-        when(teams.findById(40L)).thenReturn(Optional.of(team));
-        when(departments.findById(4L)).thenReturn(Optional.of(department(4L, false)));
+        when(teams.findForUpdateById(40L)).thenReturn(Optional.of(team));
+        when(departments.findForUpdateById(4L)).thenReturn(Optional.of(department(4L, false)));
 
         // when / then
         assertThat(service.deactivateTeam(40L).isActive()).isFalse();
@@ -247,8 +247,8 @@ class TeamAdminServiceTest {
     void activateTeam_inAnActiveDepartment_keepsTheMembersAndAuditsIt() {
         // given: criterio 6
         Team team = team(40L, 4L, "Brigada", false);
-        when(teams.findById(40L)).thenReturn(Optional.of(team));
-        when(departments.findById(4L)).thenReturn(Optional.of(department(4L, true)));
+        when(teams.findForUpdateById(40L)).thenReturn(Optional.of(team));
+        when(departments.findForUpdateById(4L)).thenReturn(Optional.of(department(4L, true)));
 
         // when
         Team activated = service.activateTeam(40L);
@@ -262,9 +262,9 @@ class TeamAdminServiceTest {
     @Test
     void deactivateOrActivateTwice_changesNothingAndDoesNotAudit() {
         // given: criterios 6 y 21
-        when(teams.findById(40L)).thenReturn(Optional.of(team(40L, 4L, "Brigada", false)));
-        when(teams.findById(41L)).thenReturn(Optional.of(team(41L, 4L, "Otra", true)));
-        when(departments.findById(4L)).thenReturn(Optional.of(department(4L, true)));
+        when(teams.findForUpdateById(40L)).thenReturn(Optional.of(team(40L, 4L, "Brigada", false)));
+        when(teams.findForUpdateById(41L)).thenReturn(Optional.of(team(41L, 4L, "Otra", true)));
+        when(departments.findForUpdateById(4L)).thenReturn(Optional.of(department(4L, true)));
 
         // when
         service.deactivateTeam(40L);
@@ -278,8 +278,8 @@ class TeamAdminServiceTest {
     void activateTeam_ofADeactivatedDepartment_throwsInvalidDepartmentWithoutChanges() {
         // given: criterio 7
         Team team = team(40L, 4L, "Brigada", false);
-        when(teams.findById(40L)).thenReturn(Optional.of(team));
-        when(departments.findById(4L)).thenReturn(Optional.of(department(4L, false)));
+        when(teams.findForUpdateById(40L)).thenReturn(Optional.of(team));
+        when(departments.findForUpdateById(4L)).thenReturn(Optional.of(department(4L, false)));
 
         // when / then
         assertThatThrownBy(() -> service.activateTeam(40L)).isInstanceOf(InvalidDepartmentException.class);
@@ -290,7 +290,7 @@ class TeamAdminServiceTest {
     @Test
     void deactivateOrActivate_anUnknownTeam_throwsTeamNotFound() {
         // given: criterio 17
-        when(teams.findById(99L)).thenReturn(Optional.empty());
+        when(teams.findForUpdateById(99L)).thenReturn(Optional.empty());
 
         // when / then
         assertThatThrownBy(() -> service.deactivateTeam(99L)).isInstanceOf(TeamNotFoundException.class);
@@ -416,7 +416,7 @@ class TeamAdminServiceTest {
     }
 
     @Test
-    void setMembers_locksTheTeamAndThenTheTechniciansInIdOrder() {
+    void setMembers_locksTheTeamItsDepartmentAndThenTheTechniciansInIdOrder() {
         // given: criterio 12, el mismo bloqueo que setDepartments
         givenTeam(team(40L, 4L, "Brigada", true), true);
         when(members.findMemberIds(40L)).thenReturn(List.of());
@@ -426,8 +426,10 @@ class TeamAdminServiceTest {
         service.setMembers(40L, List.of(9L, 3L, 5L));
 
         // then
-        InOrder order = Mockito.inOrder(teams, users);
+        // and: el departamento también, para que no se dé de baja a la vez (criterio 10)
+        InOrder order = Mockito.inOrder(teams, departments, users);
         order.verify(teams).findForUpdateById(40L);
+        order.verify(departments).findForUpdateById(4L);
         order.verify(users).findForUpdateById(3L);
         order.verify(users).findForUpdateById(5L);
         order.verify(users).findForUpdateById(9L);
@@ -445,7 +447,7 @@ class TeamAdminServiceTest {
 
     private void givenTeam(Team team, boolean departmentActive) {
         when(teams.findForUpdateById(team.getId())).thenReturn(Optional.of(team));
-        when(departments.findById(team.getDepartmentId()))
+        when(departments.findForUpdateById(team.getDepartmentId()))
                 .thenReturn(Optional.of(department(team.getDepartmentId(), departmentActive)));
     }
 
