@@ -82,6 +82,18 @@ Todo está en `frontend/src/` (las rutas de abajo son relativas a esa carpeta), 
 - Ficheros: `frontend/README.md` (la ruta nueva), la tabla de rutas de la spec `frontend/001` (`/admin/teams`, `ADMIN`, P1) y la spec a `estado: implementada`.
 - Prueba manual (criterio 13): con el backend real (perfil `dev`) y Chromium a 360 px, en tema claro y oscuro: el `ADMIN` crea un equipo, le pone dos técnicos, lo renombra, lo da de baja y lo reactiva, y ve las cinco acciones en la auditoría. Sin desplazamiento horizontal y con botones y casillas de al menos 48 px. Se anota aquí la fecha y el resultado.
 - Verificar: `cd frontend && npm ci && npm run lint && npm run build && npm test` (criterio 15). La suite completa del backend la hace el CI al hacer push.
+- Resultado de la prueba a 360 px (2026-12-10, automatizada con Playwright y Chromium fuera del repositorio, backend real con el perfil `dev` en una base de datos propia; departamento «Alumbrado público»). En cada paso se comprueba que no hay desplazamiento horizontal (ancho del documento 360/360), que todos los botones, desplegables, campos y casillas miden al menos 48 px de alto y que la consola no da errores:
+
+  | Paso | Claro | Oscuro |
+  |---|---|---|
+  | Abre Equipos desde Administración | OK | OK |
+  | Crea el equipo | OK | OK |
+  | Le pone dos técnicos (Elena Romero Diaz y Tecnica de ejemplo) | OK | OK |
+  | Lo renombra | OK | OK |
+  | Lo da de baja (con confirmación) | OK | OK |
+  | Lo reactiva | OK | OK |
+  | Ve las cinco acciones en `/audit-logs?resourceType=TEAM&resourceId=<id>` | OK | OK |
+
 - [ ] Hecho
 
 ## Verificación final
