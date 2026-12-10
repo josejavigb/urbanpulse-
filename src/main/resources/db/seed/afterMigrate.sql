@@ -68,3 +68,24 @@ from (values ('tecnico@urbanpulse.dev', 'Vía pública'),
 join users u on u.email = m.email
 join departments d on d.name = m.department
 on conflict do nothing;
+
+-- Equipos de ejemplo (spec identity/014): cada miembro es tecnico del departamento del equipo. Se buscan por nombre del
+-- departamento y por correo, como las pertenencias. El indice unico sobre (department_id, lower(name)) hace de clave
+-- del conflicto: volver a arrancar no duplica nada.
+insert into teams (department_id, name)
+select d.id, t.name
+from (values ('Brigada de alumbrado', 'Alumbrado público'),
+             ('Brigada de vía pública', 'Vía pública')) as t (name, department)
+join departments d on d.name = t.department
+on conflict do nothing;
+
+insert into team_members (team_id, user_id)
+select t.id, u.id
+from (values ('Brigada de alumbrado', 'Alumbrado público', 'tecnico@urbanpulse.dev'),
+             ('Brigada de alumbrado', 'Alumbrado público', 'tecnico3@urbanpulse.dev'),
+             ('Brigada de vía pública', 'Vía pública', 'tecnico@urbanpulse.dev'),
+             ('Brigada de vía pública', 'Vía pública', 'tecnico7@urbanpulse.dev')) as m (team, department, email)
+join departments d on d.name = m.department
+join teams t on t.department_id = d.id and t.name = m.team
+join users u on u.email = m.email
+on conflict do nothing;

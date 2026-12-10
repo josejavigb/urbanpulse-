@@ -130,10 +130,39 @@ class DevSeedIntegrationTest {
     }
 
     @Test
+    void devProfile_seedsTwoTeamsWhoseMembersAreTechniciansOfTheirDepartment() {
+        // when: spec identity/014, criterio 36
+        List<String> members = jdbc.queryForList("""
+                SELECT t.name || ' (' || d.name || '): ' || u.email FROM teams t
+                JOIN departments d ON d.id = t.department_id
+                JOIN team_members tm ON tm.team_id = t.id
+                JOIN users u ON u.id = tm.user_id
+                WHERE t.name IN ('Brigada de alumbrado', 'Brigada de vía pública') AND t.active
+                ORDER BY t.name, u.email""", String.class);
+
+        // then
+        assertThat(members).containsExactly(
+                "Brigada de alumbrado (Alumbrado público): tecnico3@urbanpulse.dev",
+                "Brigada de alumbrado (Alumbrado público): tecnico@urbanpulse.dev",
+                "Brigada de vía pública (Vía pública): tecnico7@urbanpulse.dev",
+                "Brigada de vía pública (Vía pública): tecnico@urbanpulse.dev");
+        // and: cada miembro es técnico del departamento del equipo
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM team_members tm
+                JOIN teams t ON t.id = tm.team_id
+                JOIN users u ON u.id = tm.user_id
+                WHERE u.role <> 'TECHNICIAN' OR NOT EXISTS (
+                    SELECT 1 FROM user_departments ud WHERE ud.user_id = tm.user_id AND ud.department_id = t.department_id)""",
+                Integer.class)).isZero();
+    }
+
+    @Test
     void devProfile_seedTwice_duplicatesNothing() {
         // given
         Integer users = jdbc.queryForObject("SELECT count(*) FROM users", Integer.class);
         Integer memberships = jdbc.queryForObject("SELECT count(*) FROM user_departments", Integer.class);
+        Integer teams = jdbc.queryForObject("SELECT count(*) FROM teams", Integer.class);
+        Integer teamMembers = jdbc.queryForObject("SELECT count(*) FROM team_members", Integer.class);
 
         // when: spec identity/011, criterio 15, el seed se vuelve a aplicar (como en cada arranque)
         new ResourceDatabasePopulator(new ClassPathResource("db/seed/afterMigrate.sql"))
@@ -143,5 +172,7 @@ class DevSeedIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM users", Integer.class)).isEqualTo(users);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_departments", Integer.class))
                 .isEqualTo(memberships);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM teams", Integer.class)).isEqualTo(teams);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM team_members", Integer.class)).isEqualTo(teamMembers);
     }
 }

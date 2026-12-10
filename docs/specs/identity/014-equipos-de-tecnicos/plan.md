@@ -137,7 +137,7 @@ Va después del paso 9 porque el criterio 41 usa `setDepartments` ya con la sali
 - Ficheros: `src/main/resources/db/seed/afterMigrate.sql`: "Brigada de alumbrado" (Alumbrado público: `tecnico@` y `tecnico3@`) y "Brigada de vía pública" (Vía pública: `tecnico@` y `tecnico7@`), por nombre de departamento y correo, no por id, con `on conflict do nothing` (el índice único sobre `lower(name)` hace de clave del conflicto). `docs/development.md`: los dos equipos.
 - Test que lo demuestra (primero): `identity/DevSeedIntegrationTest`: existen los dos equipos con sus miembros, cada miembro es técnico del departamento del equipo, y aplicar el seed dos veces no duplica nada.
 - Verificar: `./mvnw -Dtest=DevSeedIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 12. Contrato, documentación, deuda y cierre (criterio 38)
 
