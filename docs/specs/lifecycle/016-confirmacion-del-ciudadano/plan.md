@@ -63,7 +63,7 @@ Todo el backend es de `lifecycle` (P3), salvo la etiqueta de auditoría de `admi
   - Criterio 5 → `StatusChangeServiceTest.confirm_outsideResolved_*`, `IncidentLifecycleControllerTest` (409) y `StatusChangeIntegrationTest.confirm_outsideResolved_returns409AndChangesNothing`
   - Criterio 6 → `StatusChangeIntegrationTest.confirm_asStaffOrAuditor_returns403AndChangesNothing` e `IncidentLifecycleControllerTest` (403)
   - Criterio 7 → `StatusChangeServiceTest.confirm_onOthersIncident_*` y `StatusChangeIntegrationTest.confirm_onOthersOrMissingIncident_returns404AndChangesNothing`
-  - Criterio 8 → `IncidentLifecycleControllerTest` (401) y `confirm_withNonNumericId_returns400`
+  - Criterio 8 → `IncidentLifecycleControllerTest` (401 sin sesión), `confirm_withInvalidToken_returns401` y `confirm_withNonNumericId_returns400WithoutCallingService`
   - Criterio 9 → `StatusChangeIntegrationTest.reopen_asOwnerCitizenFromResolved_requiresReason`
   - Criterio 10 → `AutoCloseIntegrationTest.closeExpired_confirmedByTheCitizen_leavesItAlone` y el criterio 1 de la spec 006
   - Criterio 11 → `StatusChangeIntegrationTest.confirm_afterTheOperatorCloses_returns409`

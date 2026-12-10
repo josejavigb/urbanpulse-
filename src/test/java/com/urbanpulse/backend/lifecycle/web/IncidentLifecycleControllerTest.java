@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
@@ -99,6 +100,18 @@ class IncidentLifecycleControllerTest {
         mvc.perform(request(action))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void confirm_withInvalidToken_returns401() throws Exception {
+        // given (spec 016, criterio 8)
+        when(statusChanges.confirm(42L)).thenThrow(new InvalidTokenException());
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:confirm"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
     }
 
     @Test
