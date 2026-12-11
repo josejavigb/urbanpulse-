@@ -20,74 +20,74 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 - Ficheros: `db/migration/V202612111215__lifecycle_create_auto_close_deadlines.sql`, `lifecycle/domain/AutoCloseDeadline.java`, `lifecycle/domain/AutoCloseDeadlineRepository.java`.
 - Test: `AutoCloseDeadlineRepositoryIntegrationTest` (guardar y listar por `categoryId`, `CHECK` de 3 a 90, bloqueo).
 - Verificar: `./mvnw -q -Dtest=AutoCloseDeadlineRepositoryIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Servicio de plazos
 
 - Ficheros: `lifecycle/AutoCloseDeadlineService.java`, `AutoCloseDeadlineResponse.java`, `AutoCloseDeadlinesResponse.java`, `AutoCloseDeadlineSetResult.java`, `AutoCloseDeadlineNotFoundException.java`.
 - Test: `AutoCloseDeadlineServiceTest` (criterios 1, 2, 3, 5, 6 y 7: auditoría, sin auditoría si es el mismo, 422, 404, roles).
 - Verificar: `./mvnw -q -Dtest=AutoCloseDeadlineServiceTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Controlador y contrato
 
 - Ficheros: `lifecycle/web/AutoCloseDeadlineController.java`, `lifecycle/web/SetAutoCloseDeadlineRequest.java`, `docs/api/openapi.json`.
 - Test: `AutoCloseDeadlineControllerTest` (criterios 1 a 7: 201/200/204, `Location`, 400, 401, 403 con los cuatro roles, 404, 422) y `OpenApiContractTest`.
 - Verificar: `./mvnw -q -Dtest=AutoCloseDeadlineControllerTest,OpenApiContractTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Integración y concurrencia de la gestión
 
 - Ficheros: solo tests.
 - Test: `AutoCloseDeadlineIntegrationTest` (criterios 1, 2, 5 y 6 contra PostgreSQL, con la auditoría) y `AutoCloseDeadlineConcurrencyIntegrationTest` (criterio 8).
 - Verificar: `./mvnw -q -Dtest='AutoCloseDeadline*IntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Aviso previo al cierre
 
 - Ficheros: `notification/NotificationMessages.java` (`autoCloseWarning`, con "confírmala o reábrela"), `notification/EventKeys.java` (`autoCloseWarning`), `notification/NotificationWriter.java` (extraído de `NotificationListener`), `notification/AutoCloseWarnings.java`.
 - Test: `NotificationMessagesTest` (texto con 1 y con N días), `EventKeysTest` (una clave por resolución), `AutoCloseWarningsTest` (clave, `PENDING` y un solo `NotificationCreated` con el correo activo, nada si ya estaba). Siguen en verde `NotificationListenerTest`, `NotificationListenerIntegrationTest` y `NotificationIntegrationTest`.
 - Verificar: `./mvnw -q -Dtest='NotificationMessagesTest,EventKeysTest,AutoCloseWarningsTest,NotificationListener*,NotificationIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. La tarea con el plazo de cada categoría y el aviso
 
 - Ficheros: `lifecycle/AutoCloseTask.java`, `application.yml` (`auto-close-warning-days`).
 - Test: `AutoCloseTaskTest` (criterios 9 a 12, 15, 17, 18, 21 y 22 con `Clock` fijo; los de la spec 006 solo cambian el constructor), `AutoCloseWarningDaysStartupTest` (criterio 22: con un valor negativo no arranca) y, sin cambios, `AutoCloseDeadlinePropertyIntegrationTest`.
 - Verificar: `./mvnw -q -Dtest='AutoCloseTaskTest,AutoCloseWarningDaysStartupTest,AutoCloseDeadlinePropertyIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. La tarea de punta a punta
 
 - Ficheros: solo tests.
 - Test: `AutoCloseByCategoryIntegrationTest` (criterios 9, 10, 11, 13, 15, 16, 18, 19 y 20) y, sin cambios, `AutoCloseIntegrationTest` (criterio 14).
 - Verificar: `./mvnw -q -Dtest='AutoClose*IntegrationTest,StatusChangeRepositoryIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Frontend: pantalla "Plazo de cierre"
 
 - Ficheros: `frontend/src/api/generated/api.ts` (regenerado), `features/lifecycle/admin/autoCloseDeadlinesApi.ts`, `AutoCloseDeadlinesPage.tsx` y sus tests; `app/access.ts`, `app/routes.tsx`; de P1, `AdminHomePage.tsx` y `adminMessages.ts` (declarados en la spec).
 - Test: `autoCloseDeadlinesApi.test.ts`, `AutoCloseDeadlinesPage.test.tsx` (criterios 24 a 28), `navigation.test.tsx` (criterio 29), `AdminHomePage.test.tsx` (criterio 29) y `AuditLogPage.test.tsx` (criterio 30).
 - Verificar: `cd frontend && npx vitest run <ficheros tocados>`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Medición
 
 - Ficheros: `medicion.md`.
 - Plantilla de 1.000.000 con volume-data v2 (`generate --size 1000000`) y `restore 1000000` en `urbanpulse_bench`; un plazo de 3 días en una categoría y el general de 7. `EXPLAIN (ANALYZE, BUFFERS)` del SQL de Hibernate con el corte `ahora − 1 día` (una de calentamiento y la mediana de tres), número de candidatas y duración de `closeExpired` (línea de log).
 - Umbrales (decisión 12): consulta < 2 s y tarea < 5 min. Si no se cumplen, primero la lectura por páginas con cursor por id y se vuelve a medir; un índice solo si sigue sin cumplirse.
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. Documentación y cierre
 
 - Ficheros: `deuda-tecnica.md` (D-L16 "Cerrada (spec 017, #330)"), nota en la spec 006, fila en `docs/specs/lifecycle/README.md`, `docs/deployment.md`, tabla de rutas de la spec `frontend/001`, `CHANGELOG.md`, spec en `implementada`.
 - Verificar: `cd frontend && npm run lint && npm run build && npm test`.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
 - [ ] Suite completa: la ejecuta el CI de la PR.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] Cada criterio de aceptación tiene su test:
   - 1, 2 → `AutoCloseDeadlineServiceTest`, `AutoCloseDeadlineControllerTest`, `AutoCloseDeadlineIntegrationTest`
   - 3, 4 → `AutoCloseDeadlineServiceTest` (3), `AutoCloseDeadlineControllerTest`
   - 5, 6 → `AutoCloseDeadlineServiceTest`, `AutoCloseDeadlineControllerTest`, `AutoCloseDeadlineIntegrationTest`
@@ -101,8 +101,8 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
   - 24 a 28 → `AutoCloseDeadlinesPage.test.tsx`, `autoCloseDeadlinesApi.test.ts`
   - 29 → `navigation.test.tsx`, `AdminHomePage.test.tsx`
   - 30 → `AuditLogPage.test.tsx`
-- [ ] `docs/api/openapi.json` y tipos del frontend regenerados.
-- [ ] `ModularityTests` en verde: solo se usan las API públicas de `identity` e `incidents`.
+- [x] `docs/api/openapi.json` y tipos del frontend regenerados.
+- [x] `ModularityTests` en verde: solo se usan las API públicas de `identity` e `incidents`.
 
 ## ¿Qué haría fallar esto?
 
