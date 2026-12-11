@@ -8,7 +8,7 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 
 1. **El modelo es la spec 012.** Entidad, repositorio con `lockForChange` (bloqueo consultivo por categoría), servicio con `requireAnyRole(Role.ADMIN)` y auditoría, resultado `SetResult` para elegir entre 201 y 200 en el controlador, y excepción 404 propia.
 2. **La selección de candidatas no cambia.** La tarea sigue usando `findIncidentIdsWhoseLastChangeIs` (la consulta de la spec 006, decisión 9 de la spec), solo con otro corte. Así los tests de la spec 006 siguen igual (criterio 14) y lo que se mide es la misma consulta. Para cada candidata, además de `IncidentService.findById`, la tarea lee su último cambio con el método que ya existe (`findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc`): da el instante del `RESOLVED` y su id, que es la clave del aviso. Si ya no es un `RESOLVED`, la salta.
-3. **El aviso vive en `lifecycle.notification`.** `AutoCloseWarnings` (público dentro del módulo, para la tarea del paquete raíz) crea el aviso en su propia transacción. La inserción con correo (`insertAndQueueEmail` de `NotificationListener`) pasa a un componente propio del paquete, `NotificationWriter`, que usan los dos, para no duplicarla.
+3. **El aviso vive en `lifecycle.notification`.** `AutoCloseWarnings` (público dentro del módulo, para la tarea del paquete raíz) crea el aviso en su propia transacción. La inserción con correo (`insertAndQueueEmail` de `NotificationListener`) pasa a una clase propia del paquete, `NotificationWriter`, que crean los dos con sus mismos repositorios, para no duplicarla; el constructor de `NotificationListener` no cambia.
 4. **Días que faltan.** `ceil((resolvedAt + plazo − ahora) / 1 día)`, como mínimo 1.
 5. **`auto-close-warning-days`** se valida en el constructor de `AutoCloseTask`, como `auto-close-days`: negativo, la aplicación no arranca.
 6. **Migración** `V202612111215__lifecycle_create_auto_close_deadlines.sql`: posterior a la última de `develop` (`V202612081600`). La #317 todavía no tiene migración; si al hacer merge entra una más nueva, se renombra esta.
@@ -46,8 +46,8 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 ### 5. Aviso previo al cierre
 
 - Ficheros: `notification/NotificationMessages.java` (`autoCloseWarning`, con "confírmala o reábrela"), `notification/EventKeys.java` (`autoCloseWarning`), `notification/NotificationWriter.java` (extraído de `NotificationListener`), `notification/AutoCloseWarnings.java`.
-- Test: `NotificationMessagesTest` (texto con 1 y con N días), `AutoCloseWarningsIntegrationTest` (un aviso por clave, `PENDING` y un solo `NotificationCreated` con el correo activo). Siguen en verde `NotificationListenerTest` y `NotificationIntegrationTest`.
-- Verificar: `./mvnw -q -Dtest='NotificationMessagesTest,AutoCloseWarningsIntegrationTest,NotificationListener*,NotificationIntegrationTest' test`
+- Test: `NotificationMessagesTest` (texto con 1 y con N días), `EventKeysTest` (una clave por resolución), `AutoCloseWarningsTest` (clave, `PENDING` y un solo `NotificationCreated` con el correo activo, nada si ya estaba). Siguen en verde `NotificationListenerTest`, `NotificationListenerIntegrationTest` y `NotificationIntegrationTest`.
+- Verificar: `./mvnw -q -Dtest='NotificationMessagesTest,EventKeysTest,AutoCloseWarningsTest,NotificationListener*,NotificationIntegrationTest' test`
 - [ ] Hecho
 
 ### 6. La tarea con el plazo de cada categoría y el aviso
@@ -95,7 +95,7 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
   - 8 → `AutoCloseDeadlineConcurrencyIntegrationTest`
   - 9 a 13 → `AutoCloseTaskTest`, `AutoCloseByCategoryIntegrationTest`
   - 14 → `AutoCloseIntegrationTest`, `AutoCloseTaskTest` (los de la spec 006)
-  - 15 a 21 → `AutoCloseTaskTest`, `AutoCloseWarningsIntegrationTest`, `AutoCloseByCategoryIntegrationTest`
+  - 15 a 21 → `AutoCloseTaskTest`, `AutoCloseWarningsTest`, `NotificationMessagesTest`, `AutoCloseByCategoryIntegrationTest`
   - 22 → `AutoCloseTaskTest`, `AutoCloseDeadlinePropertyIntegrationTest`
   - 23 → `medicion.md`
   - 24 a 28 → `AutoCloseDeadlinesPage.test.tsx`, `autoCloseDeadlinesApi.test.ts`
@@ -107,7 +107,7 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 ## ¿Qué haría fallar esto?
 
 - Que la tarea lea mal el plazo (el de otra categoría o el general) → `AutoCloseTaskTest` con dos categorías y el general.
-- Que el aviso se duplique al repetir la tarea → `AutoCloseByCategoryIntegrationTest` (dos ejecuciones) y `AutoCloseWarningsIntegrationTest`.
+- Que el aviso se duplique al repetir la tarea → `AutoCloseByCategoryIntegrationTest` (dos ejecuciones) y `AutoCloseWarningsTest`.
 - Que una incidencia que ya toca cerrar reciba también el aviso → criterio 18.
 - Que la selección se vuelva lenta con el corte de 1 día → medición (paso 9).
 - Que la migración quede antes que otra de `develop` → se comprueba en cada merge.
