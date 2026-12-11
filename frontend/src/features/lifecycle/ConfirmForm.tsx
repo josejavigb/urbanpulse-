@@ -8,8 +8,9 @@ import { lifecycleMessages } from './lifecycleMessages'
 type Props = { title: string; onConfirm: () => Promise<unknown>; onCancel: () => void; onDone: () => void }
 
 /**
- * "¿Seguro?" para las acciones sin motivo, "Empezar" y "Cerrar" (spec frontend/002, decisión 5): un toque por error
- * no cambia el estado. Solo "Confirmar" llama a la API.
+ * "¿Seguro?" para las acciones sin motivo: "Empezar" y "Cerrar" del personal (spec frontend/002, decisión 5) y "Sí, está
+ * resuelta" del ciudadano (spec lifecycle/016, decisión 9). Un toque por error no cambia el estado: solo "Confirmar"
+ * llama a la API.
  */
 export function ConfirmForm({ title, onConfirm, onCancel, onDone }: Props) {
   const [error, setError] = useState<UserMessage | null>(null)

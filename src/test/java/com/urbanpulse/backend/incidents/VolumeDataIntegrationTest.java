@@ -25,6 +25,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Order;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -132,7 +133,7 @@ class VolumeDataIntegrationTest {
 
         // then
         assertThat(info).containsEntry("seed", (long) SEED).containsEntry("size", SIZE)
-                .containsEntry("reference_date", REFERENCE_DATE).containsEntry("script_version", "1")
+                .containsEntry("reference_date", REFERENCE_DATE).containsEntry("script_version", "2")
                 .containsEntry("has_generated_at", true).containsEntry("incidents", SIZE)
                 .containsEntry("counts_ok", true).containsEntry("has_distribution", true)
                 .containsEntry("fingerprint_ok", true).containsEntry("last_migration", true);
@@ -375,24 +376,44 @@ class VolumeDataIntegrationTest {
     // ---------------------------------------------------------------- criterio 11 y decisión 10
 
     @Test
-    void generatedUsers_cannotLogIn() throws Exception {
-        // given
-        List<Map<String, Object>> generated = jdbc.queryForList("""
-                select email, password_hash from users where email like '%@volumen.urbanpulse.invalid'
-                order by id limit 3""");
+    void generatedUsers_onlyTheFirst50CitizensAndAllGeneratedStaffLogInWithTheDevPassword() throws Exception {
+        // given: con 1.000 incidencias hay 100 ciudadanos generados, así que el número 51 existe
+        Long citizens = jdbc.queryForObject("""
+                select count(*) from users where role = 'CITIZEN' and email like '%@volumen.urbanpulse.invalid'""",
+                Long.class);
+        assertThat(citizens).isGreaterThan(50);
 
-        // then: ninguno tiene un hash BCrypt, así que ninguna contraseña le vale
-        assertThat(jdbc.queryForObject("""
-                select count(*) from users
-                where email like '%@volumen.urbanpulse.invalid' and password_hash ~ '^\\$2[aby]\\$'""", Long.class))
-                .isZero();
-        for (Map<String, Object> user : generated) {
-            for (String password : List.of((String) user.get("password_hash"), "urbanpulse-dev")) {
-                mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(user.get("email"), password)))
-                        .andExpect(status().isUnauthorized())
-                        .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
-            }
+        // then: los 50 primeros ciudadanos y todo el personal generado tienen un hash BCrypt; los demás, no
+        Map<String, Object> withHash = jdbc.queryForMap("""
+                select count(*) filter (where role = 'CITIZEN') as citizens,
+                       count(*) filter (where role = 'CITIZEN'
+                                          and substring(email from '^carga-citizen-([0-9]{7})@')::integer <= 50) as first_citizens,
+                       count(*) filter (where role = 'OPERATOR') as operators,
+                       count(*) filter (where role = 'TECHNICIAN') as technicians,
+                       count(*) filter (where role not in ('CITIZEN', 'OPERATOR', 'TECHNICIAN')) as others
+                from users
+                where email like '%@volumen.urbanpulse.invalid' and password_hash ~ '^\\$2[aby]\\$'""");
+        assertThat(withHash).containsEntry("citizens", 50L).containsEntry("first_citizens", 50L)
+                .containsEntry("operators", 10L).containsEntry("technicians", 30L).containsEntry("others", 0L);
+
+        // and: entran con la contraseña del perfil dev, también con el dominio .invalid
+        for (String email : List.of("carga-citizen-0000001@volumen.urbanpulse.invalid",
+                "carga-citizen-0000050@volumen.urbanpulse.invalid", "carga-operator-0000001@volumen.urbanpulse.invalid",
+                "carga-technician-0000030@volumen.urbanpulse.invalid")) {
+            mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"%s\",\"password\":\"urbanpulse-dev\"}".formatted(email)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.accessToken").isNotEmpty());
+        }
+
+        // and: el ciudadano 51 sigue sin poder entrar, ni con la contraseña del perfil dev ni con su valor guardado
+        String citizen51 = "carga-citizen-0000051@volumen.urbanpulse.invalid";
+        String stored = jdbc.queryForObject("select password_hash from users where email = ?", String.class, citizen51);
+        for (String password : List.of(stored, "urbanpulse-dev")) {
+            mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                            .content("{\"email\":\"%s\",\"password\":\"%s\"}".formatted(citizen51, password)))
+                    .andExpect(status().isUnauthorized())
+                    .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
         }
     }
 
@@ -438,6 +459,36 @@ class VolumeDataIntegrationTest {
         // then
         assertThat((Long) closes.get("automatic")).isPositive();
         assertThat(closes.get("with_reason")).isEqualTo(closes.get("automatic"));
+    }
+
+    // ---------------------------------------------------------------- regla de la spec lifecycle/010 (D-L21, #328)
+
+    @Test
+    @Tag("regression")
+    void history_startsAndAssignmentsOnlyByTechniciansOfTheAssignedDepartment() {
+        // when: quien empieza cada ciclo, frente a la asignación activa en ese momento, y el técnico de cada
+        // asignación, fuera de los departamentos de esa asignación (user_departments)
+        Map<String, Object> outside = jdbc.queryForMap("""
+                select (select count(*)
+                        from status_changes sc
+                                 join assignments a on a.incident_id = sc.incident_id
+                                     and a.started_at <= sc.created_at
+                                     and (a.ended_at is null or a.ended_at > sc.created_at)
+                        where sc.to_status = 'IN_PROGRESS'
+                          and not exists (select 1 from user_departments ud
+                                          where ud.user_id = sc.actor_id and ud.department_id = a.department_id))
+                           as starts,
+                       (select count(*)
+                        from assignments a
+                        where a.technician_id is not null
+                          and not exists (select 1 from user_departments ud
+                                          where ud.user_id = a.technician_id and ud.department_id = a.department_id))
+                           as assignments,
+                       (select count(*) from status_changes where to_status = 'IN_PROGRESS') as total_starts""");
+
+        // then
+        assertThat((Long) outside.get("total_starts")).isPositive();
+        assertThat(outside).containsEntry("starts", 0L).containsEntry("assignments", 0L);
     }
 
     // ---------------------------------------------------------------- criterio 9

@@ -4,7 +4,7 @@
 
 **Plataforma de gestión de incidencias urbanas de Málaga.** La ciudadanía comunica desde el móvil los problemas que ve en la calle (una farola apagada, un bache, un contenedor desbordado), con su ubicación y fotos, y sigue cómo se resuelven. El personal municipal las valida, las prioriza, las asigna al departamento que toca y documenta la resolución. Cada incidencia se enriquece con el contexto urbano de los datos abiertos del Ayuntamiento: el barrio, el distrito y los activos urbanos cercanos.
 
-Proyecto de la asignatura en la Universidad de Málaga, desarrollado por un equipo de 5 personas. Esta es la **primera versión (v1)**: preliminar, móvil primero y centrada en el nivel urbano de Málaga.
+Proyecto de la asignatura en la Universidad de Málaga, desarrollado por un equipo de 5 personas. Esta descripción parte de la **primera versión (`v0.1.0`)**: preliminar, móvil primero y centrada en el nivel urbano de Málaga. La segunda iteración, en curso, termina con la entrega final (`v1.0.0`).
 
 ## Características principales
 
@@ -32,7 +32,7 @@ Proyecto de la asignatura en la Universidad de Málaga, desarrollado por un equi
 
 **Para la siguiente versión:** el mapa de incidencias (RF08), las estadísticas (RF15), la pantalla de duplicados y la similitud por texto (RF16) y el análisis por zona (RF17).
 
-**Fuera de la v1:** la meteorología, el geocodificador (las incidencias no tienen dirección normalizada) y cualquier predicción o modelo (RF20, RF25). Los informes exportables (RF19) quedan para una versión posterior.
+**Fuera de la `v0.1.0`:** la meteorología, la dirección normalizada, la similitud por texto, los informes exportables y cualquier predicción o modelo. La entrega final (`v1.0.0`) cubre los 26 RF: RF04, RF16, RF19 y la meteorología entran en ella, y RF20, RF25 y el RAG están pendientes de decidir con el profesor (`docs/reparto.md`).
 
 ## Tecnologías
 

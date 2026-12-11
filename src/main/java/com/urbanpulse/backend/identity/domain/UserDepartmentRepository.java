@@ -29,6 +29,16 @@ public interface UserDepartmentRepository extends JpaRepository<UserDepartment, 
             order by ud.id.userId""")
     List<Long> findUserIdsInActiveDepartment(@Param("departmentId") Long departmentId, @Param("role") Role role);
 
+    /** Los técnicos de un departamento activo, por nombre (spec identity/014, decisión 9). Vacío si está de baja. */
+    @Query("""
+            select new com.urbanpulse.backend.identity.domain.TechnicianName(u.id, u.fullName)
+            from UserDepartment ud, Department d, User u
+            where d.id = ud.id.departmentId and u.id = ud.id.userId
+              and ud.id.departmentId = :departmentId and d.active = true and u.role = :role
+            order by u.fullName, u.id""")
+    List<TechnicianName> findTechniciansInActiveDepartment(@Param("departmentId") Long departmentId,
+                                                           @Param("role") Role role);
+
     /** Los departamentos activos de varios técnicos en una sola consulta, ordenados por nombre (listado y perfil). */
     @Query("""
             select new com.urbanpulse.backend.identity.domain.UserDepartmentName(ud.id.userId, d.id, d.name)
