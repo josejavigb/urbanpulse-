@@ -1,7 +1,11 @@
 package com.urbanpulse.backend.identity.admin;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
+import com.urbanpulse.backend.identity.domain.TechnicianName;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
 import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
@@ -24,24 +28,30 @@ import java.util.stream.Collectors;
 
 /**
  * Las cuentas de personal con sus departamentos, para el ADMIN (spec identity/012, criterios 10 a 12), los
- * departamentos de un técnico (spec identity/011, criterio 17) y los de un usuario para su perfil (criterio 14).
+ * departamentos de un técnico (spec identity/011, criterio 17), los de un usuario para su perfil (criterio 14) y los
+ * técnicos de un departamento (spec identity/014, decisión 9).
  */
 @Service
 public class StaffQueryService {
 
-    /** Los roles del personal: el listado nunca devuelve ciudadanos (spec identity/012, criterio 10). */
-    public static final Set<Role> STAFF_ROLES = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+    /** Los roles del personal, también el auditor (spec identity/013): el listado nunca devuelve ciudadanos (spec identity/012, criterio 10). */
+    public static final Set<Role> STAFF_ROLES = EnumSet.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN, Role.AUDITOR);
 
     private static final Sort NEWEST_FIRST = Sort.by(Sort.Order.desc("createdAt"), Sort.Order.desc("id"));
 
     private final UserRepository userRepository;
     private final UserDepartmentRepository memberships;
+    private final DepartmentRepository departmentRepository;
+    private final TeamMemberRepository teamMembers;
     private final CurrentUserService currentUserService;
 
     StaffQueryService(UserRepository userRepository, UserDepartmentRepository memberships,
-                           CurrentUserService currentUserService) {
+                      DepartmentRepository departmentRepository, TeamMemberRepository teamMembers,
+                      CurrentUserService currentUserService) {
         this.userRepository = userRepository;
         this.memberships = memberships;
+        this.departmentRepository = departmentRepository;
+        this.teamMembers = teamMembers;
         this.currentUserService = currentUserService;
     }
 
@@ -109,6 +119,19 @@ public class StaffQueryService {
         return memberships.findActiveDepartmentNames(List.of(userId), Role.TECHNICIAN);
     }
 
+    /**
+     * Los técnicos de un departamento, por nombre, para OPERATOR y ADMIN (spec identity/014, criterios 31 a 34). El rol
+     * va antes que el departamento, para que un 403 no revele si existe. De un departamento de baja, lista vacía.
+     */
+    @Transactional(readOnly = true)
+    public List<TechnicianName> departmentTechnicians(Long departmentId) {
+        currentUserService.requireAnyRole(Role.OPERATOR, Role.ADMIN);
+        if (!departmentRepository.existsById(departmentId)) {
+            throw new DepartmentNotFoundException();
+        }
+        return memberships.findTechniciansInActiveDepartment(departmentId, Role.TECHNICIAN);
+    }
+
     /** Los departamentos activos del usuario, ordenados por nombre. Vacío si no es técnico, sin consultar. */
     @Transactional(readOnly = true)
     public List<UserDepartmentName> departmentsOf(User user) {
@@ -116,6 +139,18 @@ public class StaffQueryService {
             return List.of();
         }
         return memberships.findActiveDepartmentNames(List.of(user.getId()), Role.TECHNICIAN);
+    }
+
+    /**
+     * Los ids de los equipos activos del usuario, ordenados, con la misma regla que la fachada (spec identity/014,
+     * decisión 11). Vacío si no es técnico, sin consultar; para un técnico, una sola consulta.
+     */
+    @Transactional(readOnly = true)
+    public List<Long> teamIdsOf(User user) {
+        if (user.getRole() != Role.TECHNICIAN) {
+            return List.of();
+        }
+        return teamMembers.findActiveTeamIdsOf(user.getId(), Role.TECHNICIAN);
     }
 
     private Map<Long, List<UserDepartmentName>> departmentsOf(Collection<Long> userIds) {

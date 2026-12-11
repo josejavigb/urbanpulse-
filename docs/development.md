@@ -158,6 +158,7 @@ Uno por rol, y más personal para repartir el trabajo de la demo. Todos tienen l
 | `operador@urbanpulse.dev` | `OPERATOR` | Validar, rechazar, pedir información, asignar, priorizar y cerrar |
 | `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar y resolver las incidencias asignadas |
 | `admin@urbanpulse.dev` | `ADMIN` | Gestionar categorías, departamentos y los departamentos de los técnicos, y consultar la auditoría |
+| `auditor@urbanpulse.dev` | `AUDITOR` | Consultar la auditoría, solo leerla (spec `identity/013`) |
 | De `operador2@` a `operador4@urbanpulse.dev` | `OPERATOR` | Lo mismo que `operador@` |
 | De `tecnico2@` a `tecnico9@urbanpulse.dev` | `TECHNICIAN` | Lo mismo que `tecnico@` |
 
@@ -176,6 +177,15 @@ Cada técnico de ejemplo pertenece a uno o dos departamentos (spec `identity/011
 | `tecnico9@` | Aguas y saneamiento, y Movilidad |
 
 El `ADMIN` los cambia con `PUT /api/v1/users/{id}/departments` o desde Administración → Técnicos, y cada técnico ve los suyos en `GET /api/v1/users/me` y en su perfil. Los de esta tabla se vuelven a añadir en cada arranque con `dev`, así que uno que quites vuelve al reiniciar; los que añadas se quedan.
+
+Hay también dos equipos de ejemplo (spec `identity/014`), con técnicos de su departamento:
+
+| Equipo | Departamento | Miembros |
+|---|---|---|
+| Brigada de alumbrado | Alumbrado público | `tecnico@` y `tecnico3@` |
+| Brigada de vía pública | Vía pública | `tecnico@` y `tecnico7@` |
+
+El `ADMIN` los gestiona desde Administración → Equipos o con la API de `/api/v1/teams`. Como los departamentos, se vuelven a añadir en cada arranque con `dev`: un miembro que quites vuelve al reiniciar. Si a `tecnico@` le quitas un departamento, sale de su equipo hasta el siguiente arranque.
 
 Cualquiera puede crear una cuenta de ciudadano desde la aplicación o con `POST /api/v1/auth/register`. Las de operadores y técnicos las crea el `ADMIN` desde Administración → Cuentas de personal, o con `POST /api/v1/users` (spec `identity/012`), con una contraseña inicial que se le pasa a la persona. No hay forma de cambiarla (deuda D-I5).
 

@@ -43,7 +43,7 @@ flowchart LR
 | Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
 | Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
 
-Fuera de la v1: el servicio meteorológico, el geocodificador y cualquier predicción o modelo. En el C4 aparecen con el tag `Futuro`.
+La `v0.1.0` dejó fuera el servicio meteorológico, la dirección normalizada y cualquier predicción o modelo. En la entrega final (`v1.0.0`), la meteorología llega con el servicio de datos externos (DD-002) y la dirección normalizada sale del callejero municipal, sin geocodificador externo (RF04, #335); las predicciones y los modelos (RF20, RF25) están pendientes de decidir con el profesor. En el C4, lo que todavía no existe lleva el tag `Futuro`.
 
 ## Backend: módulos por dominio
 
@@ -148,7 +148,7 @@ Convenciones de ADR-0008:
 
 - **Autenticación** (ADR-0001): JWT firmado a mano con `jjwt` (1 hora) y contraseñas con BCrypt (`spring-security-crypto`), sin el framework completo de Spring Security. ADR-0007, que lo proponía, está rechazado para la v1.
 - **Autorización:** cada acción protegida exige su rol en el servicio, con `CurrentUserService.requireAnyRole(...)`. Sin token responde `401`, y con un rol que no toca, `403 FORBIDDEN`. `ADMIN` no hereda los permisos de los demás roles.
-- **Roles:** `CITIZEN` (cualquiera que se registra), `OPERATOR`, `TECHNICIAN` y `ADMIN`.
+- **Roles:** `CITIZEN` (cualquiera que se registra), `OPERATOR`, `TECHNICIAN`, `ADMIN` y `AUDITOR`, que solo lee la auditoría (ADR-0021, spec `identity/013`). Ningún rol hereda los permisos de otro.
 - **Secretos:** solo en variables de entorno, nunca en el repositorio ni en los logs. Los logs tampoco llevan datos personales como el correo.
 
 ## Frontend

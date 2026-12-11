@@ -93,6 +93,26 @@ class DatabaseMigrationTest {
     }
 
     @Test
+    void roleCheckConstraint_acceptsAnAuditorAndRejectsAnUnknownRole() {
+        // given: spec identity/013, criterio 2
+        String insert = """
+                INSERT INTO users (email, password_hash, full_name, role, created_at)
+                VALUES (?, '$2a$10$abcdefghijklmnopqrstuuabcdefghijklmnopqrstuvwxyz01234', 'Auditora', ?, now())""";
+        String suffix = UUID.randomUUID().toString();
+
+        // when / then
+        try {
+            assertThat(jdbc.update(insert, "auditora-" + suffix + "@ejemplo.es", "AUDITOR")).isOne();
+            assertThatThrownBy(() -> jdbc.update(insert, "superusuario-" + suffix + "@ejemplo.es", "SUPERUSER"))
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("users_role_check");
+        } finally {
+            // Sin dejar un auditor en la base de datos que comparten los tests
+            jdbc.update("DELETE FROM users WHERE email = ?", "auditora-" + suffix + "@ejemplo.es");
+        }
+    }
+
+    @Test
     void accuracyMetersCheckConstraint_withNegativeValue_rejectsRow() {
         // given: una fila válida salvo la precisión
         String insert = """

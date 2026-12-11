@@ -5,6 +5,7 @@ import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.contains;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -139,6 +140,68 @@ class StaffAccountsIntegrationTest {
                 SELECT count(*) FROM audit_logs
                 WHERE action = 'USER_CREATED' AND resource_type = 'USER' AND resource_id = ? AND actor_id = ?""",
                 Integer.class, id, admin.getId()) == 1);
+    }
+
+    @Test
+    void createStaffUser_asAdmin_createsAnAuditorWhoCanLogInWithoutDepartments() throws Exception {
+        // given: spec identity/013, criterio 8
+        User admin = user(Role.ADMIN);
+        String email = "auditora-" + UUID.randomUUID() + "@ejemplo.es";
+
+        // when
+        String body = mvc.perform(as(admin, post("/api/v1/users")).content("""
+                        {"fullName": "Auditora nueva", "email": "%s", "password": "contrasena-inicial",
+                         "role": "AUDITOR"}""".formatted(email)))
+                .andExpect(status().isCreated())
+                .andExpect(header().exists("Location"))
+                .andExpect(jsonPath("$.role").value("AUDITOR"))
+                .andExpect(jsonPath("$.departments").isEmpty())
+                .andReturn().getResponse().getContentAsString();
+        Long id = ((Number) JsonPath.read(body, "$.id")).longValue();
+        created.add(id);
+
+        // then: entra como AUDITOR y el alta queda auditada con el rol
+        String login = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\": \"%s\", \"password\": \"contrasena-inicial\"}".formatted(email)))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        mvc.perform(get("/api/v1/users/me").header("Authorization", "Bearer " + JsonPath.read(login, "$.accessToken")))
+                .andExpect(jsonPath("$.role").value("AUDITOR"));
+        await().atMost(Duration.ofSeconds(10)).until(() -> jdbc.queryForObject("""
+                SELECT count(*) FROM audit_logs
+                WHERE action = 'USER_CREATED' AND resource_id = ? AND detail LIKE '%AUDITOR%'""", Integer.class, id) == 1);
+    }
+
+    @Test
+    void createStaffUser_anAuditorWithDepartments_returns422AndCreatesNothing() throws Exception {
+        // given: spec identity/013, criterio 9
+        User admin = user(Role.ADMIN);
+        String email = "auditora-" + UUID.randomUUID() + "@ejemplo.es";
+
+        // when / then
+        mvc.perform(as(admin, post("/api/v1/users")).content("""
+                        {"fullName": "Auditora", "email": "%s", "password": "contrasena-inicial",
+                         "role": "AUDITOR", "departmentIds": [%d]}""".formatted(email, department("Movilidad"))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("USER_NOT_TECHNICIAN"));
+        assertThat(users.findByEmail(email)).isEmpty();
+    }
+
+    @Test
+    void findStaff_includesAuditorsAndFiltersByThem() throws Exception {
+        // given: spec identity/013, criterio 10
+        User operator = user(Role.OPERATOR);
+        User auditor = user(Role.AUDITOR);
+        User admin = user(Role.ADMIN);
+
+        // when / then
+        mvc.perform(as(admin, get("/api/v1/users").param("pageSize", "3")))
+                .andExpect(jsonPath("$.items[*].id", contains(admin.getId().intValue(), auditor.getId().intValue(),
+                        operator.getId().intValue())))
+                .andExpect(jsonPath("$.items[*].role", contains("ADMIN", "AUDITOR", "OPERATOR")));
+        mvc.perform(as(admin, get("/api/v1/users").param("role", "AUDITOR").param("pageSize", "1")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].id", contains(auditor.getId().intValue())));
     }
 
     @Test

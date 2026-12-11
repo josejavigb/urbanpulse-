@@ -125,16 +125,45 @@ class AuditLogQueryIntegrationTest {
     }
 
     @Test
-    void find_withoutTokenOrAsOperator_returns401Or403() throws Exception {
-        // when / then: criterio 11
+    void find_withoutTokenOrWithAnotherRole_returns401Or403() throws Exception {
+        // when / then: criterio 11, y spec identity/013, criterio 4
         mvc.perform(get(PATH))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
-        mvc.perform(get(PATH).header("Authorization", bearer(Role.OPERATOR)))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        for (Role role : new Role[] {Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN}) {
+            mvc.perform(get(PATH).header("Authorization", bearer(role)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
         mvc.perform(get(PATH).header("Authorization", bearer(Role.ADMIN)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void find_asAuditor_returnsTheSameEntriesFiltersAndPagesAsTheAdmin() throws Exception {
+        // given: spec identity/013, criterio 3
+        String type = uniqueType();
+        Long first = save(type, 1L, 7L, T0);
+        Long second = save(type, 2L, 8L, T0.plusSeconds(60));
+        Long third = save(type, 1L, 7L, T0.plusSeconds(120));
+
+        // when / then: sin filtros más allá del tipo, con filtros y por páginas, lo mismo que el ADMIN
+        for (Role role : new Role[] {Role.AUDITOR, Role.ADMIN}) {
+            mvc.perform(get(PATH).param("resourceType", type).header("Authorization", bearer(role)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.items[*].id").value(ids(third, second, first)));
+            mvc.perform(get(PATH).param("resourceType", type).param("actorId", "7")
+                            .header("Authorization", bearer(role)))
+                    .andExpect(jsonPath("$.items[*].id").value(ids(third, first)));
+            String body = mvc.perform(get(PATH).param("resourceType", type).param("pageSize", "2")
+                            .header("Authorization", bearer(role)))
+                    .andExpect(jsonPath("$.items[*].id").value(ids(third, second)))
+                    .andReturn().getResponse().getContentAsString();
+            mvc.perform(get(PATH).param("resourceType", type).param("pageSize", "2")
+                            .param("pageToken", JsonPath.<String>read(body, "$.nextPageToken"))
+                            .header("Authorization", bearer(role)))
+                    .andExpect(jsonPath("$.items[*].id").value(ids(first)));
+        }
     }
 
     @Test
