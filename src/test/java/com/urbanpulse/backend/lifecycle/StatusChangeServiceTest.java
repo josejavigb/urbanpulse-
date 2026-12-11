@@ -800,6 +800,82 @@ class StatusChangeServiceTest {
         verify(incidentService).changeStatus(42L, IncidentStatus.REOPENED);
     }
 
+    @Test
+    void confirm_asOwner_checksTheRoleThenOwnershipThenClosesWithTheFixedReason() {
+        // given (spec 016, criterio 1 y decisiones 4 y 6)
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        IncidentResponse result = service.confirm(42L);
+
+        // then
+        assertThat(result.status()).isEqualTo(IncidentStatus.CLOSED);
+        InOrder order = inOrder(currentUserService, incidentService);
+        order.verify(currentUserService).requireAnyRole(Role.CITIZEN);
+        order.verify(incidentService).findForCurrentUser(42L);
+        order.verify(incidentService).changeStatus(42L, IncidentStatus.CLOSED);
+        StatusChange saved = savedChange();
+        assertThat(saved.getActorId()).isEqualTo(7L);
+        assertThat(saved.getFromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(saved.getReason()).isEqualTo("Resolución confirmada por el ciudadano");
+        IncidentStatusChanged event = publishedEvent();
+        assertThat(event.actorId()).isEqualTo(7L);
+        assertThat(event.fromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(event.toStatus()).isEqualTo(IncidentStatus.CLOSED);
+    }
+
+    @Test
+    void confirm_asOwner_auditsIncidentConfirmedWithTheCitizen() {
+        // given (spec 016, decisión 7)
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.confirm(42L);
+
+        // then
+        AuditableAction audit = published(AuditableAction.class);
+        assertThat(audit.action()).isEqualTo("INCIDENT_CONFIRMED");
+        assertThat(audit.actorId()).isEqualTo(7L);
+        assertThat(audit.resourceId()).isEqualTo(42L);
+        assertThat(audit.detail()).isEqualTo("RESOLVED → CLOSED. Motivo: Resolución confirmada por el ciudadano");
+    }
+
+    @Test
+    void confirm_onOthersOrMissingIncident_propagates404AndChangesNothing() {
+        // given (spec 016, criterio 7): findForCurrentUser da 404 si no existe o es de otro ciudadano
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(() -> service.confirm(42L),
+                IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+    }
+
+    @Test
+    void confirm_outsideResolved_propagates409AndSavesNothing() {
+        // given (spec 016, criterio 5): changeStatus rechaza IN_PROGRESS -> CLOSED
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
+        when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.IN_PROGRESS, IncidentStatus.CLOSED));
+
+        // when
+        InvalidStatusTransitionException exception = catchThrowableOfType(() -> service.confirm(42L),
+                InvalidStatusTransitionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+    }
+
     @ParameterizedTest
     @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
     void history_asStaff_returnsFirstPageWithoutCheckingOwnership(Role role) {
@@ -1217,6 +1293,7 @@ class StatusChangeServiceTest {
             case RESOLVE -> service.resolve(42L, "nota");
             case CLOSE -> service.close(42L);
             case REOPEN -> service.reopen(42L, "motivo");
+            case CONFIRM -> service.confirm(42L);
         }
     }
 

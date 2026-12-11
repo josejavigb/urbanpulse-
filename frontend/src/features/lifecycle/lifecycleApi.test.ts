@@ -43,15 +43,17 @@ describe('llamadas de las acciones del ciclo de vida', () => {
     expect(calls[0].authorization).toBe('Bearer token-2')
   })
 
-  it(':start y :close van sin cuerpo', async () => {
+  it(':start, :close y :confirm van sin cuerpo', async () => {
     const calls = capture()
 
     await runAction(42, 'start')
     await runAction(42, 'close')
+    await runAction(42, 'confirm')
 
     expect(calls.map(call => [call.path, call.body])).toEqual([
       ['/api/v1/incidents/42:start', undefined],
       ['/api/v1/incidents/42:close', undefined],
+      ['/api/v1/incidents/42:confirm', undefined],
     ])
   })
 

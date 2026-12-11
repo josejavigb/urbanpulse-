@@ -81,6 +81,7 @@ export const auditActions: Record<string, string> = {
   INCIDENT_RESOLVED: 'Incidencia resuelta',
   INCIDENT_CLOSED: 'Incidencia cerrada',
   INCIDENT_REOPENED: 'Incidencia reabierta',
+  INCIDENT_CONFIRMED: 'Resolución confirmada por el ciudadano',
   INCIDENT_PRIORITY_CHANGED: 'Prioridad cambiada',
   URBAN_CONTEXT_ASSET_SELECTED: 'Activo urbano asociado',
   USER_DEPARTMENTS_CHANGED: 'Departamentos del técnico cambiados',

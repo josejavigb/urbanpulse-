@@ -10,10 +10,11 @@ export type IncidentPrioritySuggestion = Schemas['IncidentPrioritySuggestionResp
 
 /**
  * Acciones del ciclo de vida que se hacen con POST /api/v1/incidents/{id}:<acción> (spec frontend/002). Las que llevan
- * motivo (en :resolve, la nota de resolución) lo exigen en la firma; :start y :close van sin cuerpo.
+ * motivo (en :resolve, la nota de resolución) lo exigen en la firma; :start, :close y :confirm (spec lifecycle/016) van
+ * sin cuerpo.
  */
 type ReasonCall = 'validate' | 'reject' | 'request-info' | 'resolve' | 'reopen'
-type PlainCall = 'start' | 'close'
+type PlainCall = 'start' | 'close' | 'confirm'
 
 export function runAction(incidentId: number, action: ReasonCall, reason: string): Promise<IncidentResponse>
 export function runAction(incidentId: number, action: PlainCall): Promise<IncidentResponse>

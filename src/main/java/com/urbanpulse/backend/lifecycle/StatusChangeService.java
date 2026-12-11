@@ -34,6 +34,9 @@ import java.util.List;
 @Service
 public class StatusChangeService {
 
+    /** Motivo del StatusChange cuando el ciudadano confirma la resolución (spec 016, decisión 6). */
+    static final String CONFIRMATION_REASON = "Resolución confirmada por el ciudadano";
+
     private static final Role[] HISTORY_ROLES = {Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
 
     /** Máximo de incidencias por página de resolutionDates (spec 013, decisión 6). */
@@ -215,6 +218,20 @@ public class StatusChangeService {
             incidentService.findForCurrentUser(incidentId);
         }
         return applyTransition(LifecycleAction.REOPEN, currentUserService.currentUserId(), incidentId, reason);
+    }
+
+    /**
+     * El ciudadano que la reportó confirma la resolución y la incidencia pasa de RESOLVED a CLOSED (spec 016). Como en
+     * reopen: primero el rol, después la propiedad (404 si es ajena o no existe) y por último la transición, que valida
+     * changeStatus (409 fuera de RESOLVED). Sin cuerpo; el motivo del StatusChange es fijo (decisión 6).
+     */
+    @Transactional
+    public IncidentResponse confirm(Long incidentId) {
+
+        currentUserService.requireAnyRole(LifecycleAction.CONFIRM.allowedRoles());
+        incidentService.findForCurrentUser(incidentId);
+        return applyTransition(LifecycleAction.CONFIRM, currentUserService.currentUserId(), incidentId,
+                CONFIRMATION_REASON);
     }
 
     /**
