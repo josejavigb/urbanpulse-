@@ -8,13 +8,15 @@ const sections = [
   { to: '/admin/categories', title: 'Categorías', detail: 'Crear, cambiar su nombre o su departamento, dar de baja y reactivar.' },
   { to: '/admin/staff', title: 'Cuentas de personal', detail: 'Dar de alta operadores, técnicos y auditores, y ver todo el personal.' },
   { to: '/admin/technicians', title: 'Técnicos', detail: 'Los departamentos de cada técnico.' },
+  { to: '/admin/teams', title: 'Equipos', detail: 'Los técnicos de cada departamento que trabajan juntos.' },
   { to: '/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
   { to: '/admin/priority-suggestions', title: 'Prioridad sugerida', detail: 'La prioridad que se propone para las incidencias de cada categoría.' },
 ]
 
 /**
  * El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, a Cuentas de personal
- * (spec frontend/017), a Técnicos (spec frontend/016) y a Prioridad sugerida (spec lifecycle/012).
+ * (spec frontend/017), a Técnicos (spec frontend/016), a Equipos (spec frontend/020) y a Prioridad sugerida (spec
+ * lifecycle/012).
  */
 export function AdminHomePage() {
   return (

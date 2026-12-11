@@ -11,8 +11,12 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
+import com.urbanpulse.backend.identity.domain.TechnicianName;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
 import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
@@ -32,7 +36,10 @@ class StaffQueryServiceTest {
     private final UserRepository users = mock(UserRepository.class);
     private final UserDepartmentRepository memberships = mock(UserDepartmentRepository.class);
     private final CurrentUserService currentUser = mock(CurrentUserService.class);
-    private final StaffQueryService service = new StaffQueryService(users, memberships, currentUser);
+    private final DepartmentRepository departments = mock(DepartmentRepository.class);
+    private final TeamMemberRepository teamMembers = mock(TeamMemberRepository.class);
+    private final StaffQueryService service = new StaffQueryService(users, memberships, departments, teamMembers,
+            currentUser);
 
     @Test
     @SuppressWarnings("unchecked")
@@ -152,6 +159,67 @@ class StaffQueryServiceTest {
         // when / then
         assertThatThrownBy(() -> service.findStaffUser(5L)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(users, memberships);
+    }
+
+    @Test
+    void departmentTechnicians_returnsTheTechniciansOfTheDepartmentAsTheRepositoryOrdersThem() {
+        // given: spec identity/014, criterio 31. El repositorio los ordena por nombre
+        when(departments.existsById(4L)).thenReturn(true);
+        List<TechnicianName> technicians = List.of(new TechnicianName(7L, "Ana"), new TechnicianName(3L, "Luis"));
+        when(memberships.findTechniciansInActiveDepartment(4L, Role.TECHNICIAN)).thenReturn(technicians);
+
+        // when / then
+        assertThat(service.departmentTechnicians(4L)).isEqualTo(technicians);
+        verify(currentUser).requireAnyRole(Role.OPERATOR, Role.ADMIN);
+    }
+
+    @Test
+    void departmentTechnicians_ofADeactivatedDepartment_isEmpty() {
+        // given: criterio 32, la consulta solo cuenta departamentos activos
+        when(departments.existsById(5L)).thenReturn(true);
+        when(memberships.findTechniciansInActiveDepartment(5L, Role.TECHNICIAN)).thenReturn(List.of());
+
+        // when / then
+        assertThat(service.departmentTechnicians(5L)).isEmpty();
+    }
+
+    @Test
+    void departmentTechnicians_ofAnUnknownDepartment_throwsDepartmentNotFound() {
+        // given: criterio 33
+        when(departments.existsById(99L)).thenReturn(false);
+
+        // when / then
+        assertThatThrownBy(() -> service.departmentTechnicians(99L)).isInstanceOf(DepartmentNotFoundException.class);
+        verifyNoInteractions(memberships);
+    }
+
+    @Test
+    void departmentTechnicians_withoutTheRole_isForbiddenBeforeReadingTheDepartment() {
+        // given: criterio 34, un 403 nunca revela si el departamento existe
+        Mockito.doThrow(new ForbiddenException()).when(currentUser).requireAnyRole(Role.OPERATOR, Role.ADMIN);
+
+        // when / then
+        assertThatThrownBy(() -> service.departmentTechnicians(4L)).isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(departments, memberships);
+    }
+
+    @Test
+    void teamIdsOf_aUserWhoIsNotATechnician_isEmptyWithoutQuerying() {
+        // when / then: spec identity/014, criterio 40
+        for (Role role : List.of(Role.OPERATOR, Role.CITIZEN, Role.ADMIN, Role.AUDITOR)) {
+            assertThat(service.teamIdsOf(user(3L, role))).isEmpty();
+        }
+        verifyNoInteractions(teamMembers);
+    }
+
+    @Test
+    void teamIdsOf_aTechnician_returnsTheResultOfASingleQuery() {
+        // given: criterios 39 y 42
+        when(teamMembers.findActiveTeamIdsOf(5L, Role.TECHNICIAN)).thenReturn(List.of(10L, 12L));
+
+        // when / then
+        assertThat(service.teamIdsOf(user(5L, Role.TECHNICIAN))).containsExactly(10L, 12L);
+        verify(teamMembers, times(1)).findActiveTeamIdsOf(5L, Role.TECHNICIAN);
     }
 
     private static User user(long id, Role role) {

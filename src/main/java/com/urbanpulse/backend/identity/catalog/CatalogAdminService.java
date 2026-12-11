@@ -213,8 +213,9 @@ public class CatalogAdminService {
                 DepartmentNameTakenException::new);
     }
 
-    // Solo se traduce la violación del índice único del nombre; cualquier otra sigue siendo un error no previsto
-    private static <T> T saveOrThrow(JpaRepository<T, Long> repository, T entity, String uniqueIndex,
+    // Solo se traduce la violación del índice único del nombre; cualquier otra sigue siendo un error no previsto.
+    // También lo usan los equipos (TeamAdminService, spec identity/014)
+    static <T> T saveOrThrow(JpaRepository<T, Long> repository, T entity, String uniqueIndex,
                                      Supplier<DomainException> nameTaken) {
         try {
             return repository.saveAndFlush(entity);
