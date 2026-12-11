@@ -60,8 +60,8 @@ public class AssignmentService {
     /**
      * Asigna o reasigna una incidencia a un departamento, con motivo y, si el operador lo elige, con un técnico o un
      * equipo designado del departamento (spec 015; nunca los dos, lo valida la petición). Los errores salen en este
-     * orden (decisión 8 y spec 015, criterio 9): rol (401, 403), departamento (422 INVALID_DEPARTMENT), técnico
-     * (422 INVALID_TECHNICIAN), incidencia (404) y estado (409). La incidencia se lee con bloqueo de fila (decisión
+     * orden (decisión 8 y spec 015, criterio 9): rol (401, 403), departamento (422 INVALID_DEPARTMENT), técnico o
+     * equipo (422 INVALID_TECHNICIAN o INVALID_TEAM), incidencia (404) y estado (409). La incidencia se lee con bloqueo de fila (decisión
      * 13). En ASSIGNED es una reasignación: no pasa por changeStatus ni publica IncidentStatusChanged (decisión 9).
      *
      * @throws AssignmentConflictException si otra asignación de la misma incidencia choca con el índice único
@@ -74,6 +74,7 @@ public class AssignmentService {
             throw new InvalidDepartmentException();
         }
         requireTechnicianOf(departmentId, technicianId);
+        requireTeamOf(departmentId, teamId);
         Long actorId = currentUserService.currentUserId();
         AssignedIncident assigned = moveToAssigned(incidentId);
         recordAssignment(incidentId, new Designation(departmentId, technicianId, teamId), actorId,
@@ -89,6 +90,21 @@ public class AssignmentService {
 
         if (technicianId != null && !userDirectory.departmentIdsOf(technicianId).contains(departmentId)) {
             throw new InvalidTechnicianException();
+        }
+    }
+
+    /**
+     * Con equipo designado, el equipo tiene que estar activo en el departamento elegido y tener algún miembro (spec 015,
+     * parte B). Si la consulta falla, la excepción sube y no cambia nada.
+     */
+    private void requireTeamOf(Long departmentId, Long teamId) {
+
+        if (teamId == null) {
+            return;
+        }
+        if (userDirectory.departmentOfTeam(teamId).filter(departmentId::equals).isEmpty()
+                || userDirectory.memberIdsOf(teamId).isEmpty()) {
+            throw new InvalidTeamException();
         }
     }
 
