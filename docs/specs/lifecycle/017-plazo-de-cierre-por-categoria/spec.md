@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF12, RF14, RF18]
 autor: Jose Javier
@@ -52,7 +52,7 @@ Cada decisión de abajo lleva la marca de dónde sale.
 3. **`PUT` crea o sustituye, `DELETE` quita.** [Proyecto: spec 012, decisión 2; ADR-0008] `PUT` responde 201 con `Location` a la misma ruta si la categoría no tenía plazo, y 200 si lo sustituye o ya era el mismo; es idempotente. `DELETE` responde 204 y deja la categoría con el plazo general; sin plazo propio, 404. Sin historial propio: los cambios quedan en la auditoría (decisión 7).
 4. **Solo se fija para una categoría activa** [Proyecto: spec 012, decisión 3] (`CatalogService.categoryExists`); si no, 422 `INVALID_CATEGORY`, reutilizando `incidents.InvalidCategoryException`, como la 012. Quitarlo no comprueba la categoría, para poder limpiar el de una dada de baja.
 5. **Un plazo ya fijado sigue valiendo si la categoría se da de baja.** [Proyecto: spec 012, decisión 4] Las incidencias antiguas conservan su categoría inactiva y siguen resolviéndose y cerrándose. El `ADMIN` puede quitarlo.
-6. **Solo el `ADMIN` lista y gestiona los plazos** (`requireAnyRole(Role.ADMIN)`). [Proyecto: spec `identity/005`, criterio de la issue] El resto de roles, 403 `FORBIDDEN`, también el `AUDITOR` cuando exista (spec del rol en la PR #320): no hereda permisos (ADR-0021) y no está en la lista. La pantalla, solo para `ADMIN` en el guardia de rutas.
+6. **Solo el `ADMIN` lista y gestiona los plazos** (`requireAnyRole(Role.ADMIN)`). [Proyecto: spec `identity/005`, criterio de la issue] El resto de roles, 403 `FORBIDDEN`, también el `AUDITOR` (spec `identity/013`, #320): no hereda permisos (ADR-0021) y no está en la lista. La pantalla, solo para `ADMIN` en el guardia de rutas; el resto ve el aviso "Acceso denegado" de la spec `frontend/019`.
 7. **Auditoría (RF18) con `shared.AuditableAction`**, dentro de la transacción y solo si algo cambia. [Apuntes: RF18; Proyecto: spec 012, decisión 8] Tipo `CATEGORY` y el id de la categoría:
    - `AUTO_CLOSE_DEADLINE_SET`: "plazo general → 15 días" o "10 días → 15 días". Fijar el mismo que ya tiene responde 200 y no audita.
    - `AUTO_CLOSE_DEADLINE_REMOVED`: "15 días → plazo general".
@@ -60,11 +60,11 @@ Cada decisión de abajo lleva la marca de dónde sale.
    - **Cuándo:** la misma tarea diaria de la spec 006, antes de cerrar, avisa de las incidencias a las que les quedan `urbanpulse.lifecycle.auto-close-warning-days` días o menos (2 por defecto, decidido en la revisión de la PR #330) y que todavía no toca cerrar en esa ejecución. Si a una ya le toca cerrarse, se cierra sin aviso (decisión 10).
    - **A quién:** a quien la reportó (`reporterId`), por el mismo camino que el resto de avisos: en la app y, si tiene el correo activo (spec 005), también por correo.
    - **Una sola vez por resolución (idempotente):** la clave es `AutoCloseWarning:<id del StatusChange a RESOLVED>`. Si la tarea corre dos veces, o en dos instancias (D-L15), la segunda inserción no hace nada y no se envía otro correo. Si el ciudadano la reabre y se vuelve a resolver, es otra resolución y otro plazo: recibe otro aviso.
-   - **Texto:** "Tu incidencia «{título}» se cerrará automáticamente dentro de {N} días si no la reabres." (o "dentro de 1 día"), con `N` los días que faltan según el plazo vigente, redondeados hacia arriba. Va en `NotificationMessages`, como los demás.
+   - **Texto:** "Tu incidencia «{título}» se cerrará automáticamente dentro de {N} días. Si quieres, confírmala o reábrela antes." (o "dentro de 1 día"), con `N` los días que faltan según el plazo vigente, redondeados hacia arriba. "Confírmala" remite a `:confirm` (spec `lifecycle/016`, #329, ya integrada) y "reábrela" a `:reopen`. Va en `NotificationMessages`, como los demás.
    - **Sin bloqueo:** el aviso no bloquea la incidencia ni cambia su estado; se guarda en su propia transacción. Si falla, se registra en el log con el id de la incidencia y la tarea sigue (como el cierre, spec 006, decisión 5); al día siguiente se vuelve a intentar.
 9. **Cómo elige la tarea el plazo de cada incidencia.** [Proyecto: spec 006, decisión 4; ADR-0003] `status_changes` no tiene la categoría, y `lifecycle` no lee tablas de `incidents`. La tarea:
    1. Lee al empezar todos los plazos por categoría (tabla pequeña, decenas de filas) y el general.
-   2. Busca las candidatas con la consulta de la spec 006, con el corte del plazo más corto en vigor menos los días de aviso (sin bajar de 0): así entran todas las que pueden necesitar aviso o cierre.
+   2. Busca las candidatas con la consulta de la spec 006, con el corte del plazo más corto en vigor menos los días de aviso (sin bajar de 0): así entran todas las que pueden necesitar aviso o cierre. Hoy las lee todas en una sola lista, sin paginar; con un plazo de 3 días el corte baja a 1 día y entran casi todas las resueltas, cada una con su `findById`. Por eso la medición (decisión 12) apunta el número de candidatas y, si no se cumplen los umbrales, **antes que un índice** se prueba a leer las candidatas por páginas con cursor por id, que es solo de `lifecycle`.
    3. Para cada candidata, lee su categoría, título y dueño con `IncidentService.findById` (sin bloqueo), calcula su plazo (el de su categoría o el general) y decide: cerrar si su `RESOLVED` es anterior a `ahora − plazo`; avisar si es anterior a `ahora − (plazo − días de aviso)`; si no, nada.
    4. El cierre sigue siendo `StatusChangeService.closeResolvedByDeadline`, con su bloqueo y su segunda comprobación (spec 006, decisión 5 y criterio 11), con el corte y los días del plazo de esa incidencia. El texto del historial dice los días que se aplicaron.
    La categoría de una incidencia no cambia después de crearla (supuesto 1 de la spec 012), así que leerla sin bloqueo basta.
@@ -76,11 +76,11 @@ Cada decisión de abajo lleva la marca de dónde sale.
     Se descarta cerrar solo las que ya tienen aviso: obligaría a la tarea a leer los avisos y retrasaría un día el cierre de las que no lo tienen. Que una incidencia pueda cerrarse sin aviso al acortar el plazo o al desplegar es una consecuencia aceptada y queda escrita aquí a propósito.
 11. **Fijar y quitar se serializan por categoría** con un bloqueo consultivo de PostgreSQL (`pg_advisory_xact_lock(hashtext('auto_close_deadlines'), categoryId)`). [Proyecto: spec 012, decisión 13] Dos administradores a la vez sobre la misma categoría no dan 500 por la clave primaria: el segundo espera y ve lo que guardó el primero. La tarea no toma el bloqueo: lee los plazos una vez al empezar, y un cambio a mitad de ejecución vale en la siguiente.
 12. **Sin índices nuevos salvo medición; el cierre automático sí se mide con 1.000.000.** [Apuntes: DD-007, umbrales hasta medir; Proyecto: regla de índices y umbrales decididos en la PR #330] `auto_close_deadlines` se lee entera (decenas de filas) y por su clave primaria. Lo que cambia de carga es la tarea: con un plazo por categoría más corto que el general, el corte de candidatas baja (decisión 9) y cada candidata añade una lectura de la incidencia por clave primaria. La consulta de candidatas (subconsulta `not exists` sobre `status_changes`) no se midió en la spec 006. Cómo se mide, en la fase de build:
-    - `node scripts/volume-data/volume.mjs restore 1000000`, con un plazo de 3 días en una categoría y el general de 7.
+    - La plantilla de 1.000.000 generada con los datos de la versión 2 de `scripts/volume-data` (`generate --size 1000000`) y `restore 1000000` en `urbanpulse_bench`, con un plazo de 3 días en una categoría y el general de 7.
     - `EXPLAIN (ANALYZE, BUFFERS)` de la consulta de candidatas (el SQL que genera Hibernate) con el corte del caso peor: `ahora − (3 − 2) días`. Una de calentamiento y la mediana de tres, como `explain.mjs`.
-    - El número de candidatas, y la duración de una ejecución de `closeExpired` contra esa base (línea de log de la tarea).
+    - El número de candidatas con ese corte, y la duración de una ejecución de `closeExpired` contra esa base (línea de log de la tarea).
     - Resultados en `medicion.md` de esta carpeta.
-    - **Umbrales, fijados antes de medir:** la consulta de candidatas por debajo de **2 s** (mediana de tres) y la ejecución completa de `closeExpired` por debajo de **5 minutos**. Si no se cumplen, se propone el índice en esta misma PR, con su medición antes y después.
+    - **Umbrales, fijados antes de medir:** la consulta de candidatas por debajo de **2 s** (mediana de tres) y la ejecución completa de `closeExpired` por debajo de **5 minutos**. Si no se cumplen, primero se prueba la lectura de candidatas por páginas con cursor por id (decisión 9, solo `lifecycle`) y se vuelve a medir; solo si sigue sin cumplirse se propone el índice en esta misma PR, con su medición antes y después.
     - **De dónde salen:** el DD-007 no fija SLO para tareas en segundo plano ni para la duración de una consulta. Sus SLO (sección 7.2) son de operaciones HTTP (lecturas, mapa, escrituras e inicio de sesión), del tiempo de espera de una conexión del pool y de la antigüedad del outbox; y su Q-5 descarta expresamente un SLO de tiempo por consulta (el p50 ≤ 80 ms del temario). Los SLO HTTP no aplican: la tarea no atiende ninguna petición. Por eso los umbrales son del proyecto, decididos en la revisión de la PR #330: la tarea corre de madrugada, una vez al día, y no bloquea las incidencias que no cierra, así que basta con que no se acerque a la siguiente ejecución ni ocupe una conexión del pool durante mucho tiempo; 2 s para la consulta deja margen sobre el SLO de lecturas (p99 ≤ 1 s) sin exigirle el de una petición.
 13. **El listado no se pagina y lleva el plazo general.** [Apuntes: RQ-05; Proyecto: spec 012, y envoltorio decidido en la revisión de la PR #330] Tiene como mucho una fila por categoría, un catálogo cerrado de decenas, como `GET /categories`. La respuesta incluye `defaultDays` (el general) para que la pantalla muestre "Plazo general (7 días)" sin otra ruta. Es la única diferencia de forma con el listado de la 012, que devolvía una lista sin envoltorio; se prefiere a una ruta aparte para el plazo general porque la pantalla lo carga todo con una sola llamada.
 14. **La pantalla reutiliza lo mismo que "Prioridad sugerida".** [Proyecto: spec 012, decisión 14, con permiso de Nacho en la #302] `listCatalog<Category>('categories')` y `Category` de `features/identity/admin/adminApi.ts`, `LoadState` de `features/identity/admin/CatalogPageState.tsx` y los estilos de `admin.css`, sin cambiarlos. Su cliente propio solo tiene las tres llamadas de `/auto-close-deadlines`.
@@ -97,7 +97,7 @@ Cada criterio se convertirá en al menos un test. Backend: unitarios de los serv
 4. Dado una petición sin `days`, o con `days` menor que 3 o mayor que 90, responde 422 `VALIDATION_ERROR` con el campo en `errors[]`; con `days` que no es un número entero, o un `categoryId` que no es un número, 400 `MALFORMED_REQUEST`. *Web.*
 5. Dado una categoría con plazo, cuando un `ADMIN` lo quita, entonces responde 204, la categoría vuelve al plazo general y se publica `AUTO_CLOSE_DEADLINE_REMOVED` con "15 días → plazo general", aunque la categoría esté inactiva. Dado una categoría sin plazo, responde 404 `AUTO_CLOSE_DEADLINE_NOT_FOUND`. *Unitario, web e integración.*
 6. Dado varios plazos, cuando un `ADMIN` los lista, entonces recibe `defaultDays` con el plazo general y todos los plazos, ordenados por `categoryId`. *Web e integración.*
-7. Dado un usuario sin sesión, cuando lista, fija o quita un plazo, entonces responde 401. Dado un `OPERATOR`, un `TECHNICIAN` o un `CITIZEN` (y el `AUDITOR`, si ya existe al implementarla), responde 403 `FORBIDDEN`. En ningún caso cambia nada. *Web y unitario.*
+7. Dado un usuario sin sesión, cuando lista, fija o quita un plazo, entonces responde 401. Dado un `OPERATOR`, un `TECHNICIAN`, un `CITIZEN` o un `AUDITOR`, responde 403 `FORBIDDEN`. En ningún caso cambia nada. *Web y unitario.*
 8. Dado dos administradores que fijan a la vez el plazo de una categoría sin plazo, cuando terminan, entonces ninguno recibe 500, uno obtiene 201 y el otro 200, y queda el valor del segundo. *Integración.*
 
 ### Cierre automático con el plazo de la categoría
@@ -111,7 +111,7 @@ Cada criterio se convertirá en al menos un test. Backend: unitarios de los serv
 
 ### Aviso antes del cierre
 
-15. Dado una incidencia con plazo de 7 días, resuelta hace 5 y medio (le quedan menos de 2), cuando se ejecuta la tarea, entonces su dueño tiene un aviso nuevo con el texto de la decisión 8 ("dentro de 2 días") y la incidencia sigue en `RESOLVED`. *Unitario e integración.*
+15. Dado una incidencia con plazo de 7 días, resuelta hace 5 y medio (le quedan menos de 2), cuando se ejecuta la tarea, entonces su dueño tiene un aviso nuevo con el texto de la decisión 8 ("dentro de 2 días" y "confírmala o reábrela") y la incidencia sigue en `RESOLVED`. *Unitario e integración.*
 16. Dado esa misma incidencia, cuando la tarea se ejecuta otra vez (o la ejecutan dos instancias), entonces no se crea un segundo aviso ni se envía un segundo correo. *Integración.*
 17. Dado una incidencia resuelta hace 3 días con plazo de 7 (le quedan más de 2), cuando se ejecuta la tarea, entonces no hay aviso. *Unitario.*
 18. Dado una incidencia que ya toca cerrar en esta ejecución, cuando se ejecuta la tarea, entonces se cierra y no recibe el aviso previo (solo el de "cerrada" de la spec 003). *Unitario e integración.*
@@ -122,7 +122,7 @@ Cada criterio se convertirá en al menos un test. Backend: unitarios de los serv
 
 ### Medición
 
-23. Dado la base de 1.000.000 de incidencias, cuando se mide la tarea como dice la decisión 12, entonces `medicion.md` recoge el plan, la mediana, el número de candidatas y la duración, y se cumplen los umbrales o la PR propone el índice con su medición. *Medición manual, en la fase de build.*
+23. Dado la base de 1.000.000 de incidencias, cuando se mide la tarea como dice la decisión 12, entonces `medicion.md` recoge el plan, la mediana, el número de candidatas y la duración, y se cumplen los umbrales; si no, la PR prueba antes la lectura por páginas (decisión 9) y solo después, si hace falta, propone el índice con su medición. *Medición manual, en la fase de build.*
 
 ### Frontend (pantalla "Plazo de cierre" en `/admin`, Vitest + Testing Library + MSW)
 
@@ -131,8 +131,8 @@ Cada criterio se convertirá en al menos un test. Backend: unitarios de los serv
 26. Dado un valor vacío, no entero, menor que 3 o mayor que 90, cuando intenta fijarlo, entonces no se envía nada y ve "Escribe un número de días entre 3 y 90."
 27. Dado una categoría con plazo, cuando el `ADMIN` pulsa "Quitar" y lo confirma, entonces se envía `DELETE /api/v1/auto-close-deadlines/{categoryId}` y la categoría pasa a "Plazo general (7 días)".
 28. Dado una respuesta 422 `INVALID_CATEGORY` o 404 `AUTO_CLOSE_DEADLINE_NOT_FOUND`, entonces ve su mensaje y la lista se vuelve a cargar; dado un 403 `FORBIDDEN` al cargar, fijar o quitar, ve "No tienes permiso.". En ningún caso la lista muestra un cambio que no se ha guardado.
-29. Dado un `CITIZEN`, un `OPERATOR`, un `TECHNICIAN` (o un `AUDITOR`, si ya existe), cuando abre `/admin/auto-close-deadlines`, entonces el guardia de rutas lo lleva a su inicio. Dado un `ADMIN` en `/admin`, entonces ve el acceso "Plazo de cierre".
-30. Dado entradas de auditoría con `AUTO_CLOSE_DEADLINE_SET` y `AUTO_CLOSE_DEADLINE_REMOVED`, cuando el `ADMIN` abre `/admin/audit-logs`, entonces ve "Plazo de cierre fijado" y "Plazo de cierre quitado".
+29. Dado un `CITIZEN`, un `OPERATOR`, un `TECHNICIAN` o un `AUDITOR`, cuando abre `/admin/auto-close-deadlines`, entonces ve el aviso "Acceso denegado" con "Ir a mi área" (spec `frontend/019`), sin que se pida ningún plazo. Dado un `ADMIN` en `/admin`, entonces ve el acceso "Plazo de cierre".
+30. Dado entradas de auditoría con `AUTO_CLOSE_DEADLINE_SET` y `AUTO_CLOSE_DEADLINE_REMOVED`, cuando el `ADMIN` abre la auditoría (`/audit-logs`; `/admin/audit-logs` solo redirige ahí), entonces ve "Plazo de cierre fijado" y "Plazo de cierre quitado".
 
 Las fronteras de módulo las sigue verificando `ModularityTests`, y el contrato, `OpenApiContractTest`.
 
@@ -189,10 +189,10 @@ Quitar el plazo borra la fila. Sin más índices que la clave primaria (decisió
   - `frontend/src/features/identity/admin/adminMessages.ts`: `AUTO_CLOSE_DEADLINE_SET` ("Plazo de cierre fijado") y `AUTO_CLOSE_DEADLINE_REMOVED` ("Plazo de cierre quitado") en `auditActions` (test en `AuditLogPage.test.tsx`).
   - `frontend/src/features/identity/admin/AdminHomePage.tsx`: el acceso "Plazo de cierre" (test en `AdminHomePage.test.tsx`).
   - Se reutilizan sin cambiarlos `listCatalog`, `Category`, `LoadState` y `admin.css` (decisión 14).
-  - Con el rol `AUDITOR` (PR #320): no hace falta nada; si se integra antes que esta, los criterios 7 y 29 lo prueban.
+  - El rol `AUDITOR` (spec `identity/013`, #320) ya está en `develop`: no hace falta nada en P1; los criterios 7 y 29 lo prueban.
 - **P2 (`incidents`):** ninguno. Se usa `IncidentService.findById` (categoría, título y dueño) e `InvalidCategoryException`, públicos.
 - **P4 (`search`), P5 (`urbancontext`):** ninguno. Los eventos no cambian.
-- **lifecycle, specs 003, 005 y 006:** la tarea gana el cálculo del plazo y el aviso; la inserción idempotente y el correo no cambian. La spec #228 (confirmación del ciudadano, en curso) añade otro camino de `RESOLVED` a `CLOSED`: una incidencia confirmada ya no es candidata, porque su último cambio deja de ser `RESOLVED`. El texto del aviso no menciona la confirmación; si la #228 se integra antes, se puede añadir "confírmala o reábrela" en el build.
+- **lifecycle, specs 003, 005 y 006:** la tarea gana el cálculo del plazo y el aviso; la inserción idempotente y el correo no cambian. La spec `lifecycle/016` (confirmación del ciudadano, #329, ya integrada) añade otro camino de `RESOLVED` a `CLOSED`: una incidencia confirmada ya no es candidata, porque su último cambio deja de ser `RESOLVED`. Por eso el aviso dice "confírmala o reábrela" (decisión 8).
 - **Frontend de `lifecycle`:** `frontend/src/features/lifecycle/admin/` (página, cliente y tests). La ruta `/admin/auto-close-deadlines` (solo `ADMIN`, dueño P3) en `frontend/src/app/access.ts`, `frontend/src/app/routes.tsx` y la tabla "Rutas" de la spec `frontend/001`.
 - **Documentación, en la fase de build:** cerrar la D-L16 en `docs/specs/lifecycle/deuda-tecnica.md` y anotarlo en la spec 006, la fila de la 017 en `docs/specs/lifecycle/README.md`, la propiedad nueva en `docs/deployment.md` y `CHANGELOG.md`.
 
