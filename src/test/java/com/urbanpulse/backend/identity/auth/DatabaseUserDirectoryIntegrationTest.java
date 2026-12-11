@@ -7,6 +7,10 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.identity.domain.Department;
 import com.urbanpulse.backend.identity.domain.DepartmentRepository;
+import com.urbanpulse.backend.identity.domain.Team;
+import com.urbanpulse.backend.identity.domain.TeamMember;
+import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
+import com.urbanpulse.backend.identity.domain.TeamRepository;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartment;
 import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
@@ -17,12 +21,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.context.request.RequestContextHolder;
 
 /**
  * El correo de un usuario (spec identity/009, criterios 1 a 3) y los departamentos de los técnicos (spec
- * identity/011, criterios 1 a 5) para otros módulos. Cada test se deshace al terminar.
+ * identity/011, criterios 1 a 5) y los equipos (spec identity/014, criterios 27 a 29) para otros módulos. Cada test se
+ * deshace al terminar.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -40,6 +46,15 @@ class DatabaseUserDirectoryIntegrationTest {
 
     @Autowired
     private UserDepartmentRepository memberships;
+
+    @Autowired
+    private TeamRepository teams;
+
+    @Autowired
+    private TeamMemberRepository teamMembers;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void emailOf_registeredUser_returnsNormalizedEmail() {
@@ -138,6 +153,99 @@ class DatabaseUserDirectoryIntegrationTest {
         // when / then: no lee el usuario actual ni exige rol
         assertThat(directory.departmentIdsOf(technician)).containsExactly(department);
         assertThat(directory.technicianIdsIn(department)).containsExactly(technician);
+    }
+
+    @Test
+    void teamOfAnActiveDepartment_returnsItsDepartmentAndItsThreeMembers() {
+        // given: criterios 27 y 28
+        Long department = department(true);
+        Long team = team(department, true);
+        Long a = technicianIn(department);
+        Long b = technicianIn(department);
+        Long c = technicianIn(department);
+        addMembers(team, a, b, c);
+
+        // when / then
+        assertThat(directory.departmentOfTeam(team)).contains(department);
+        assertThat(directory.memberIdsOf(team)).containsExactlyInAnyOrder(a, b, c);
+    }
+
+    @Test
+    void memberIdsOf_aMemberWhoLostTheDepartment_doesNotCount() {
+        // given: criterio 28, a uno se le quitó el departamento por SQL
+        Long department = department(true);
+        Long team = team(department, true);
+        Long kept = technicianIn(department);
+        Long gone = technicianIn(department);
+        addMembers(team, kept, gone);
+        jdbc.update("DELETE FROM user_departments WHERE user_id = ?", gone);
+
+        // when / then
+        assertThat(directory.memberIdsOf(team)).containsExactly(kept);
+    }
+
+    @Test
+    void teamWithoutMembers_returnsItsDepartmentAndNoMembers() {
+        // given: criterio 28
+        Long department = department(true);
+        Long team = team(department, true);
+
+        // when / then
+        assertThat(directory.departmentOfTeam(team)).contains(department);
+        assertThat(directory.memberIdsOf(team)).isEmpty();
+    }
+
+    @Test
+    void teamDeactivatedOrOfADeactivatedDepartmentUnknownOrNull_isEmpty() {
+        // given: criterios 27 y 28
+        Long active = department(true);
+        Long deactivatedTeam = team(active, false);
+        addMembers(deactivatedTeam, technicianIn(active));
+        Long inactive = department(true);
+        Long teamOfInactive = team(inactive, true);
+        addMembers(teamOfInactive, technicianIn(inactive));
+        jdbc.update("UPDATE departments SET active = false WHERE id = ?", inactive);
+
+        // when / then
+        for (Long team : new Long[] {deactivatedTeam, teamOfInactive, Long.MAX_VALUE, null}) {
+            assertThat(directory.departmentOfTeam(team)).isEmpty();
+            assertThat(directory.memberIdsOf(team)).isEmpty();
+        }
+    }
+
+    @Test
+    void teams_outsideAnHttpRequest_work() {
+        // given: criterio 29, como desde un listener
+        Long department = department(true);
+        Long team = team(department, true);
+        Long technician = technicianIn(department);
+        addMembers(team, technician);
+        RequestContextHolder.resetRequestAttributes();
+        assertThat(RequestContextHolder.getRequestAttributes()).isNull();
+
+        // when / then: no lee el usuario actual ni exige rol
+        assertThat(directory.departmentOfTeam(team)).contains(department);
+        assertThat(directory.memberIdsOf(team)).containsExactly(technician);
+    }
+
+    private Long team(Long departmentId, boolean active) {
+        Team team = Team.create(departmentId, "Equipo " + UUID.randomUUID());
+        if (!active) {
+            team.deactivate();
+        }
+        return teams.saveAndFlush(team).getId();
+    }
+
+    private Long technicianIn(Long departmentId) {
+        Long technician = user(Role.TECHNICIAN);
+        join(technician, departmentId);
+        return technician;
+    }
+
+    private void addMembers(Long teamId, Long... userIds) {
+        for (Long userId : userIds) {
+            teamMembers.saveAndFlush(TeamMember.of(teamId, userId));
+        }
     }
 
     private Long user(Role role) {

@@ -27,9 +27,9 @@ class AuthController {
     @SecurityRequirements
     @PostMapping("/register")
     ResponseEntity<UserResponse> register(@Valid @RequestBody RegisterRequest request) {
-        // El registro siempre crea un ciudadano, que no tiene departamentos (spec identity/011)
+        // El registro siempre crea un ciudadano, que no tiene departamentos ni equipos (specs identity/011 e identity/014)
         UserResponse created = UserResponse.from(
-                authService.register(request.email(), request.password(), request.fullName()), List.of());
+                authService.register(request.email(), request.password(), request.fullName()), List.of(), List.of());
         URI location = ServletUriComponentsBuilder.fromCurrentContextPath().path("/api/v1/users/me").build().toUri();
         return ResponseEntity.created(location).body(created);
     }

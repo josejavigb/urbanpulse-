@@ -1,6 +1,6 @@
 # UrbanPulse · Segunda iteración: reparto del trabajo
 
-Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Sustituye al reparto del 2026-11-15 · Última revisión: 2026-12-01
+Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Sustituye al reparto del 2026-11-15 · Última revisión: 2026-12-08
 
 ## Qué cambia respecto al reparto anterior
 
@@ -74,7 +74,7 @@ Los RF que quedaron fuera, las mejoras que salieron al probar la aplicación y l
 | V1-17 | `incidentIdsAssignedTo` sin paginar (D-L8) | Deuda y R1 | José | Media |
 | V1-18 | Tests del frontend que se cuelgan en "Cargando" (issue #157) | Bug | Nacho (base del frontend) | Baja |
 
-Los RF que siguen fuera de alcance (informes exportables, asistencia inteligente, correlación histórica, similitud por texto, prioridad asistida y dirección normalizada) no entran en este reparto. Los hablaremos en grupo más adelante.
+Los RF que quedaron fuera de la `v0.1.0` entran en la entrega final (actualizado el 2026-12-08): la prioridad asistida ya está hecha (spec `lifecycle/012`), y los informes exportables (RF19, #45, Nacho), la similitud por texto (RF16, #334, Javi) y la dirección normalizada (RF04, #335, Juanjo, dentro de F4) van en la etapa 4. La asistencia inteligente (RF20), la correlación histórica (RF25) y el RAG están pendientes de decidir con el profesor.
 
 ## 2. Reparto por persona
 
@@ -112,6 +112,8 @@ El trabajo se hace en este orden de prioridad. Una etapa puede empezar antes de 
 | 2 | **Terminar la primera versión** | Lo que completa la aplicación actual sin la arquitectura nueva, **sobre todo el mapa**: V1-01, V1-04, V1-05, V1-06, V1-07, V1-08, V1-09, V1-10, V1-17 y V1-18 | Una etiqueta de la primera versión terminada (por ejemplo, `v0.2.0`), congelada |
 | 3 | **Métricas y atributos de calidad** | El entorno de observabilidad (R4), los SLI y SLO (Q1), el kit de k6 (Q2), los cuatro experimentos (Q3 a Q6) con la carga de datos por SQL (V1-16) y el informe (Q8) | El informe de la práctica de k6, medido sobre la etiqueta de la etapa 2 |
 | 4 | **Resto de funcionalidades para la entrega final** | F1 a F5 (panel, imágenes externas, incidencias normalizadas, servicio de datos externos y servicio de auditoría), R1 a R3, las pruebas de resiliencia (Q7) y los pendientes que van con ellas: V1-02, V1-03, V1-11, V1-12, V1-13, V1-14 y V1-15. Al final, el despliegue en AWS | La versión final, desplegada en AWS |
+
+**Etiquetas y milestones.** Cada issue lleva la etiqueta de su etapa (`etapa: 1` a `etapa: 4`). El milestone dice en qué versión sale: `v0.2.0` para la etapa 2 y `v1.0.0` para la entrega final (etapa 4). Los documentos (etapa 1) y los experimentos (etapa 3) no llevan milestone, como el resto de tareas que no son funcionalidad del producto (`AGENTS.md`, "Issues y Project").
 
 **La línea base se mide sobre la primera versión terminada (etapa 2), antes de las funcionalidades nuevas (etapa 4).** Así la práctica de k6 mide una aplicación completa y estable, y en la entrega final se puede comparar con lo que cambie la arquitectura nueva.
 

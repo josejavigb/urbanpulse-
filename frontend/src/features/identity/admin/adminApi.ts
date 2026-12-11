@@ -89,3 +89,40 @@ export function saveTechnicianDepartments(id: number, departmentIds: number[]): 
   return apiFetch<{ departments?: DepartmentSummary[] }>(`/api/v1/users/${id}/departments`, { method: 'PUT', body: { departmentIds } })
     .then(response => response.departments ?? [])
 }
+
+// Equipos de técnicos de un departamento (spec frontend/020, API de la spec identity/014)
+export type TeamMember = Required<Schemas['TechnicianSummary']>
+export type Team = Required<Omit<Schemas['TeamResponse'], 'members'>> & { members: TeamMember[] }
+
+/** Todos los equipos del departamento, también los de baja: la pantalla es del ADMIN (spec identity/014, criterio 15). */
+export function listDepartmentTeams(departmentId: number, signal?: AbortSignal): Promise<Team[]> {
+  return apiFetch<Team[]>(`/api/v1/departments/${departmentId}/teams?includeInactive=true`, { signal })
+}
+
+/** El equipo en este momento, para no partir de una fila antigua al cambiar sus miembros (spec identity/014, criterio 16). */
+export function fetchTeam(id: number, signal?: AbortSignal): Promise<Team> {
+  return apiFetch<Team>(`/api/v1/teams/${id}`, { signal })
+}
+
+export function createTeam(departmentId: number, name: string): Promise<Team> {
+  return apiFetch<Team>(`/api/v1/departments/${departmentId}/teams`, { method: 'POST', body: { name } })
+}
+
+/** Solo el nombre: en un PATCH, un campo que no se envía no cambia. */
+export function renameTeam(id: number, name: string): Promise<Team> {
+  return apiFetch<Team>(`/api/v1/teams/${id}`, { method: 'PATCH', body: { name } })
+}
+
+export function setTeamActive(id: number, active: boolean): Promise<Team> {
+  return apiFetch<Team>(`/api/v1/teams/${id}:${active ? 'activate' : 'deactivate'}`, { method: 'POST' })
+}
+
+/** Sustituye todos los miembros; con la lista vacía lo deja sin ninguno (spec identity/014, criterio 8). */
+export function saveTeamMembers(id: number, memberIds: number[]): Promise<Team> {
+  return apiFetch<Team>(`/api/v1/teams/${id}/members`, { method: 'PUT', body: { memberIds } })
+}
+
+/** Los técnicos de un departamento activo, por nombre, sin correo ni rol (spec identity/014, decisión 9). */
+export function fetchDepartmentTechnicians(departmentId: number, signal?: AbortSignal): Promise<TeamMember[]> {
+  return apiFetch<TeamMember[]>(`/api/v1/departments/${departmentId}/technicians`, { signal })
+}

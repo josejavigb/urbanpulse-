@@ -73,6 +73,8 @@ class LifecycleOpenApiErrorsIntegrationTest {
                 Arguments.of("post", "/api/v1/incidents/{id}:resolve", statusAction),
                 Arguments.of("post", "/api/v1/incidents/{id}:close", statusActionWithoutBody),
                 Arguments.of("post", "/api/v1/incidents/{id}:reopen", statusAction),
+                // spec lifecycle/016
+                Arguments.of("post", "/api/v1/incidents/{id}:confirm", statusActionWithoutBody),
                 // sin 403: el historial de estados lo pueden consultar los cuatro roles (spec 001)
                 Arguments.of("get", "/api/v1/incidents/{id}/status-changes", Map.of(
                         "400", MALFORMED_OR_PAGE_TOKEN, "401", UNAUTHORIZED, "404", INCIDENT_NOT_FOUND, "422", VALIDATION)),
