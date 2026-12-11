@@ -10,7 +10,7 @@ import { AssignForm } from './AssignForm'
 import { availableActions } from './availableActions'
 import type { StaffAction } from './availableActions'
 import { ConfirmForm } from './ConfirmForm'
-import { activeDepartmentId, runAction } from './lifecycleApi'
+import { activeAssignment, runAction } from './lifecycleApi'
 import { lifecycleMessages, resolveMessages } from './lifecycleMessages'
 import { PriorityForm } from './PriorityForm'
 import { ReasonForm } from './ReasonForm'
@@ -164,8 +164,8 @@ function useCanStart(incidentId: number, enabled: boolean, departmentIds: number
   useEffect(() => {
     if (!enabled) return
     const request = new AbortController()
-    activeDepartmentId(incidentId, request.signal)
-      .then(departmentId => { if (!request.signal.aborted) setResult({ key, departmentId }) })
+    activeAssignment(incidentId, request.signal)
+      .then(assignment => { if (!request.signal.aborted) setResult({ key, departmentId: assignment?.departmentId ?? null }) })
       .catch(() => { if (!request.signal.aborted) setResult({ key, departmentId: null, failed: true }) })
     // Al salir de ASSIGNED se olvida: si vuelve, se consulta otra vez (pudo reasignarse a otro departamento)
     return () => {
