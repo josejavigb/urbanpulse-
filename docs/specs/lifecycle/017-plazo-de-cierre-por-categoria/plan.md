@@ -33,7 +33,7 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 
 - Ficheros: `lifecycle/web/AutoCloseDeadlineController.java`, `lifecycle/web/SetAutoCloseDeadlineRequest.java`, `docs/api/openapi.json`.
 - Test: `AutoCloseDeadlineControllerTest` (criterios 1 a 7: 201/200/204, `Location`, 400, 401, 403 con los cuatro roles, 404, 422) y `OpenApiContractTest`.
-- Verificar: `./mvnw -q -Dtest=AutoCloseDeadlineControllerTest+OpenApiContractTest test`
+- Verificar: `./mvnw -q -Dtest=AutoCloseDeadlineControllerTest,OpenApiContractTest test`
 - [ ] Hecho
 
 ### 4. Integración y concurrencia de la gestión
@@ -47,21 +47,21 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 
 - Ficheros: `notification/NotificationMessages.java` (`autoCloseWarning`, con "confírmala o reábrela"), `notification/EventKeys.java` (`autoCloseWarning`), `notification/NotificationWriter.java` (extraído de `NotificationListener`), `notification/AutoCloseWarnings.java`.
 - Test: `NotificationMessagesTest` (texto con 1 y con N días), `AutoCloseWarningsIntegrationTest` (un aviso por clave, `PENDING` y un solo `NotificationCreated` con el correo activo). Siguen en verde `NotificationListenerTest` y `NotificationIntegrationTest`.
-- Verificar: `./mvnw -q -Dtest='NotificationMessagesTest+AutoCloseWarningsIntegrationTest+NotificationListener*+NotificationIntegrationTest' test`
+- Verificar: `./mvnw -q -Dtest='NotificationMessagesTest,AutoCloseWarningsIntegrationTest,NotificationListener*,NotificationIntegrationTest' test`
 - [ ] Hecho
 
 ### 6. La tarea con el plazo de cada categoría y el aviso
 
 - Ficheros: `lifecycle/AutoCloseTask.java`, `application.yml` (`auto-close-warning-days`).
 - Test: `AutoCloseTaskTest` (criterios 9 a 12, 15, 17, 18, 21 y 22 con `Clock` fijo) y `AutoCloseDeadlinePropertyIntegrationTest` (criterio 22, valor negativo).
-- Verificar: `./mvnw -q -Dtest='AutoCloseTaskTest+AutoCloseDeadlinePropertyIntegrationTest' test`
+- Verificar: `./mvnw -q -Dtest='AutoCloseTaskTest,AutoCloseDeadlinePropertyIntegrationTest' test`
 - [ ] Hecho
 
 ### 7. La tarea de punta a punta
 
 - Ficheros: solo tests.
 - Test: `AutoCloseByCategoryIntegrationTest` (criterios 9, 10, 11, 13, 15, 16, 18, 19 y 20) y, sin cambios, `AutoCloseIntegrationTest` (criterio 14).
-- Verificar: `./mvnw -q -Dtest='AutoClose*IntegrationTest+StatusChangeRepositoryIntegrationTest' test`
+- Verificar: `./mvnw -q -Dtest='AutoClose*IntegrationTest,StatusChangeRepositoryIntegrationTest' test`
 - [ ] Hecho
 
 ### 8. Frontend: pantalla "Plazo de cierre"
