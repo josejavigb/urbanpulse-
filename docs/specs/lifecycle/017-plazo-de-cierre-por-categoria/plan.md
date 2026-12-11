@@ -11,13 +11,13 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 3. **El aviso vive en `lifecycle.notification`.** `AutoCloseWarnings` (público dentro del módulo, para la tarea del paquete raíz) crea el aviso en su propia transacción. La inserción con correo (`insertAndQueueEmail` de `NotificationListener`) pasa a un componente propio del paquete, `NotificationWriter`, que usan los dos, para no duplicarla.
 4. **Días que faltan.** `ceil((resolvedAt + plazo − ahora) / 1 día)`, como mínimo 1.
 5. **`auto-close-warning-days`** se valida en el constructor de `AutoCloseTask`, como `auto-close-days`: negativo, la aplicación no arranca.
-6. **Migración** `V202612111900__lifecycle_create_auto_close_deadlines.sql`: posterior a la última de `develop` (`V202612081600`). La #317 todavía no tiene migración; si al hacer merge entra una más nueva, se renombra esta.
+6. **Migración** `V202612111215__lifecycle_create_auto_close_deadlines.sql`: posterior a la última de `develop` (`V202612081600`). La #317 todavía no tiene migración; si al hacer merge entra una más nueva, se renombra esta.
 
 ## Pasos
 
 ### 1. Tabla, entidad y repositorio
 
-- Ficheros: `db/migration/V202612111900__lifecycle_create_auto_close_deadlines.sql`, `lifecycle/domain/AutoCloseDeadline.java`, `lifecycle/domain/AutoCloseDeadlineRepository.java`.
+- Ficheros: `db/migration/V202612111215__lifecycle_create_auto_close_deadlines.sql`, `lifecycle/domain/AutoCloseDeadline.java`, `lifecycle/domain/AutoCloseDeadlineRepository.java`.
 - Test: `AutoCloseDeadlineRepositoryIntegrationTest` (guardar y listar por `categoryId`, `CHECK` de 3 a 90, bloqueo).
 - Verificar: `./mvnw -q -Dtest=AutoCloseDeadlineRepositoryIntegrationTest test`
 - [ ] Hecho
