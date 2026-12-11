@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF11, RF14]        # deuda D-L4
 autor: Jose Javier
@@ -147,7 +147,7 @@ record AssignmentResponse(Long id, Long incidentId, Long departmentId, Long tech
 - **Por qué lleva el técnico:** el aviso tiene que salir solo de los campos del evento, para ser idempotente y no depender de lo que haya en la tabla cuando se procese (una reasignación posterior). Leer la asignación en el listener sería otra consulta y otro método del repositorio para lo mismo.
 - **`search` lo ignora (decisión Q-3):** cuando `search` consuma `IncidentAssigned` para el panel, solo usará `incidentId`, `departmentId` y `occurredAt` (DD-006, 7.2). El ámbito del técnico sigue saliendo de `departmentIdsOf` e `incidentIdsAssignedTo` (ADR-0019, DD-006 7.5): designar un técnico no cambia quién ve la incidencia, así que el ADR-0019 no cambia.
 - Publica, sin cambios: `IncidentStatusChanged` (solo si cambia el estado) y `AuditableAction` `INCIDENT_ASSIGNED` (con el técnico en el detalle) e `INCIDENT_STARTED`.
-- Consume, cambiado: `IncidentAssigned` en `NotificationListener`, con los destinatarios de los criterios 19 y 20. Mensaje nuevo en `NotificationMessages`.
+- Consume, cambiado: `IncidentAssigned` en `NotificationListener`, con los destinatarios de los criterios 19 y 20. Mensajes nuevos en `NotificationMessages`: "Se te ha asignado la incidencia: «<título>»" para el técnico designado y "Nueva incidencia asignada a tu equipo: «<título>»" para cada miembro del equipo designado.
 
 ## Datos (ADR-0005)
 

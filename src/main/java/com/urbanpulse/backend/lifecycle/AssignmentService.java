@@ -61,8 +61,9 @@ public class AssignmentService {
      * Asigna o reasigna una incidencia a un departamento, con motivo y, si el operador lo elige, con un técnico o un
      * equipo designado del departamento (spec 015; nunca los dos, lo valida la petición). Los errores salen en este
      * orden (decisión 8 y spec 015, criterio 9): rol (401, 403), departamento (422 INVALID_DEPARTMENT), técnico o
-     * equipo (422 INVALID_TECHNICIAN o INVALID_TEAM), incidencia (404) y estado (409). La incidencia se lee con bloqueo de fila (decisión
-     * 13). En ASSIGNED es una reasignación: no pasa por changeStatus ni publica IncidentStatusChanged (decisión 9).
+     * equipo (422 INVALID_TECHNICIAN o INVALID_TEAM), incidencia (404) y estado (409). La incidencia se lee con
+     * bloqueo de fila (decisión 13). En ASSIGNED es una reasignación: no pasa por changeStatus ni publica
+     * IncidentStatusChanged (decisión 9).
      *
      * @throws AssignmentConflictException si otra asignación de la misma incidencia choca con el índice único
      */
