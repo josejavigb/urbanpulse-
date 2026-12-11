@@ -40,12 +40,12 @@ class UserController {
         this.staffAccounts = staffAccounts;
     }
 
-    // El frontend lo usa para saber quién ha iniciado sesión, con qué rol y, si es técnico, en qué departamentos
-    // (specs identity/003 e identity/011)
+    // El frontend lo usa para saber quién ha iniciado sesión, con qué rol y, si es técnico, en qué departamentos y en
+    // qué equipos (specs identity/003, identity/011 e identity/014)
     @GetMapping("/me")
     UserResponse me() {
         User user = authService.currentUser();
-        return UserResponse.from(user, staff.departmentsOf(user));
+        return UserResponse.from(user, staff.departmentsOf(user), staff.teamIdsOf(user));
     }
 
     // Solo ADMIN (lo exige el servicio): las cuentas de personal con su rol y sus departamentos, paginadas por cursor

@@ -12,10 +12,17 @@ import com.urbanpulse.backend.identity.DepartmentInUseException;
 import com.urbanpulse.backend.identity.DepartmentNameTakenException;
 import com.urbanpulse.backend.identity.DepartmentNotFoundException;
 import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.InvalidDepartmentException;
+import com.urbanpulse.backend.identity.TeamNameTakenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.identity.admin.StaffQueryService;
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
 import com.urbanpulse.backend.identity.catalog.DepartmentQueryService;
+import com.urbanpulse.backend.identity.catalog.TeamAdminService;
+import com.urbanpulse.backend.identity.catalog.TeamQueryService;
+import com.urbanpulse.backend.identity.domain.Team;
 import com.urbanpulse.backend.identity.domain.Department;
+import com.urbanpulse.backend.identity.domain.TechnicianName;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
@@ -37,6 +44,15 @@ class DepartmentControllerTest {
 
     @MockitoBean
     private CatalogAdminService admin;
+
+    @MockitoBean
+    private StaffQueryService staff;
+
+    @MockitoBean
+    private TeamAdminService teamAdmin;
+
+    @MockitoBean
+    private TeamQueryService teamQuery;
 
     @Test
     void list_returnsDepartmentsInServiceOrder() throws Exception {
@@ -243,6 +259,149 @@ class DepartmentControllerTest {
         mvc.perform(post("/api/v1/departments/3:activate"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Test
+    void technicians_returnsOnlyIdAndFullNameInServiceOrder() throws Exception {
+        // given: spec identity/014, criterio 31
+        when(staff.departmentTechnicians(4L)).thenReturn(List.of(new TechnicianName(7L, "Ana"),
+                new TechnicianName(3L, "Luis")));
+
+        // when / then: sin correo, rol ni fechas
+        mvc.perform(get("/api/v1/departments/4/technicians"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].id").value(7))
+                .andExpect(jsonPath("$[0].fullName").value("Ana"))
+                .andExpect(jsonPath("$[0].length()").value(2))
+                .andExpect(jsonPath("$[0].email").doesNotExist())
+                .andExpect(jsonPath("$[0].role").doesNotExist())
+                .andExpect(jsonPath("$[1].fullName").value("Luis"));
+    }
+
+    @Test
+    void technicians_withoutTokenOrRole_returns401Or403() throws Exception {
+        // given: criterio 34
+        when(staff.departmentTechnicians(1L)).thenThrow(new UnauthenticatedException());
+        when(staff.departmentTechnicians(2L)).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(get("/api/v1/departments/1/technicians"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+        mvc.perform(get("/api/v1/departments/2/technicians"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void technicians_ofAnUnknownDepartment_returns404() throws Exception {
+        // given: criterio 33
+        when(staff.departmentTechnicians(99L)).thenThrow(new DepartmentNotFoundException());
+
+        // when / then
+        mvc.perform(get("/api/v1/departments/99/technicians"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DEPARTMENT_NOT_FOUND"))
+                .andExpect(jsonPath("$.status").value(404));
+    }
+
+    @Test
+    void teams_returnsTheTeamsWithTheirMembersWithoutEmailOrRole() throws Exception {
+        // given: spec identity/014, criterio 13
+        Team team = TeamControllerTest.team(40L, true);
+        when(teamQuery.departmentTeams(4L, false)).thenReturn(List.of(TeamControllerTest.view(team,
+                new TechnicianName(7L, "Ana"))));
+
+        // when / then
+        mvc.perform(get("/api/v1/departments/4/teams"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").value(40))
+                .andExpect(jsonPath("$[0].departmentId").value(4))
+                .andExpect(jsonPath("$[0].active").value(true))
+                .andExpect(jsonPath("$[0].members[0].fullName").value("Ana"))
+                .andExpect(jsonPath("$[0].members[0].email").doesNotExist())
+                .andExpect(jsonPath("$[0].members[0].role").doesNotExist());
+    }
+
+    @Test
+    void teams_withIncludeInactive_passesItToTheService() throws Exception {
+        // given: criterio 15
+        when(teamQuery.departmentTeams(4L, true)).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(get("/api/v1/departments/4/teams").param("includeInactive", "true"))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+    }
+
+    @Test
+    void teams_withoutTokenOrOfAnUnknownDepartment_returns401Or404() throws Exception {
+        // given: criterios 14 y 19
+        when(teamQuery.departmentTeams(1L, false)).thenThrow(new UnauthenticatedException());
+        when(teamQuery.departmentTeams(99L, false)).thenThrow(new DepartmentNotFoundException());
+
+        // when / then
+        mvc.perform(get("/api/v1/departments/1/teams")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/v1/departments/99/teams"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DEPARTMENT_NOT_FOUND"));
+    }
+
+    @Test
+    void createTeam_returns201WithTheLocationOfTheTeam() throws Exception {
+        // given: criterio 1, el equipo cuelga de /teams y no del departamento
+        Team created = TeamControllerTest.team(40L, true);
+        when(teamAdmin.createTeam(4L, "Brigada")).thenReturn(created);
+        when(teamQuery.withMembers(created)).thenReturn(TeamControllerTest.view(created));
+
+        // when / then
+        mvc.perform(post("/api/v1/departments/4/teams").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"  Brigada \"}"))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "http://localhost/api/v1/teams/40"))
+                .andExpect(jsonPath("$.id").value(40))
+                .andExpect(jsonPath("$.departmentId").value(4))
+                .andExpect(jsonPath("$.active").value(true))
+                .andExpect(jsonPath("$.members.length()").value(0));
+    }
+
+    @Test
+    void createTeam_withBlankOrTooLongName_returns422() throws Exception {
+        // when / then: criterio 5
+        for (String body : List.of("{\"name\": \"   \"}", "{\"name\": \"" + "x".repeat(101) + "\"}", "{}")) {
+            mvc.perform(post("/api/v1/departments/4/teams").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isUnprocessableContent())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[0].field").value("name"));
+        }
+    }
+
+    @Test
+    void createTeam_withATakenNameADeactivatedOrUnknownDepartmentOrWithoutAdmin_returnsTheError() throws Exception {
+        // given: criterios 3, 4 y 19
+        when(teamAdmin.createTeam(4L, "Repetido")).thenThrow(new TeamNameTakenException());
+        when(teamAdmin.createTeam(5L, "Brigada")).thenThrow(new InvalidDepartmentException());
+        when(teamAdmin.createTeam(99L, "Brigada")).thenThrow(new DepartmentNotFoundException());
+        when(teamAdmin.createTeam(6L, "Brigada")).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(post("/api/v1/departments/4/teams").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Repetido\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("TEAM_NAME_TAKEN"));
+        mvc.perform(post("/api/v1/departments/5/teams").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Brigada\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("INVALID_DEPARTMENT"));
+        mvc.perform(post("/api/v1/departments/99/teams").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Brigada\"}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("DEPARTMENT_NOT_FOUND"));
+        mvc.perform(post("/api/v1/departments/6/teams").contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Brigada\"}"))
+                .andExpect(status().isForbidden());
     }
 
     // En el test, Department se construye con su constructor protegido
