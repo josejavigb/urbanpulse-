@@ -54,6 +54,21 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(within(created).getByText(/5 nov 2026/)).toBeInTheDocument()
   })
 
+  it('muestra en texto las acciones del plazo de cierre en /audit-logs (spec lifecycle/017, criterio 30)', async () => {
+    const set = entry(7, { action: 'AUTO_CLOSE_DEADLINE_SET', actorId: 7, actorName: 'Ana Admin', detail: 'plazo general → 15 días' })
+    const removed = entry(8, { action: 'AUTO_CLOSE_DEADLINE_REMOVED', actorId: 7, actorName: 'Ana Admin', detail: '15 días → plazo general' })
+    auditRespond(() => ({ items: [set, removed] }))
+    await open('/audit-logs')
+
+    const [first, second] = entries()
+    expect(first).toHaveTextContent('Plazo de cierre fijado')
+    expect(first).toHaveTextContent('Categoría 3 · Ana Admin')
+    expect(first).toHaveTextContent('plazo general → 15 días')
+    expect(second).toHaveTextContent('Plazo de cierre quitado')
+    expect(screen.queryByText('AUTO_CLOSE_DEADLINE_SET')).not.toBeInTheDocument()
+    expect(screen.queryByText('AUTO_CLOSE_DEADLINE_REMOVED')).not.toBeInTheDocument()
+  })
+
   it('muestra en texto las acciones de la prioridad sugerida (spec lifecycle/012, criterio 29)', async () => {
     const set = entry(5, { action: 'PRIORITY_SUGGESTION_SET', actorId: 7, actorName: 'Ana Admin', detail: 'sin sugerencia → HIGH' })
     const removed = entry(6, { action: 'PRIORITY_SUGGESTION_REMOVED', actorId: 7, actorName: 'Ana Admin', detail: 'HIGH → sin sugerencia' })

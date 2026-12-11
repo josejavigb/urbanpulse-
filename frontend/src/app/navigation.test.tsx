@@ -116,6 +116,23 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
 
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'AUDITOR'])('%s ve el aviso de acceso denegado en /admin/auto-close-deadlines, sin pedir los plazos, y vuelve a su inicio con "Ir a mi área" (spec lifecycle/017, criterio 29)', async role => {
+    let asked = 0
+    server.use(http.get('*/api/v1/auto-close-deadlines', () => {
+      asked++
+      return HttpResponse.json({ defaultDays: 7, deadlines: [] })
+    }))
+    const router = renderAt('/admin/auto-close-deadlines', role)
+
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/auto-close-deadlines')
+    expect(asked).toBe(0)
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
+    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Bandeja', '/inbox'], TECHNICIAN: ['Bandeja', '/inbox'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
+    expect(await heading(home[role as keyof typeof home][0])).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
+  })
+
   it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'AUDITOR'])('%s ve el aviso de acceso denegado en /admin/teams y vuelve a su inicio con "Ir a mi área" (spec frontend/020, criterio 2)', async role => {
     const router = renderAt('/admin/teams', role)
 
