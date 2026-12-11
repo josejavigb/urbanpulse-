@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: shared          # transversal: regla de paginación (R1, DD-001)
 rf: []                  # no implementa RF: verifica RQ-05 del DD-001 en todos los listados
 autor: Nacho
@@ -71,7 +71,11 @@ No cambia ninguna ruta. Solo se añade `maxItems` (y su descripción) en el esqu
 - `[INFERIDO]` Un test sobre `/v3/api-docs` basta para que la regla no se rompa: todos los listados están en el contrato, porque lo exige `OpenApiContractTest`.
 - `[INFERIDO]` `maxItems` es un tamaño documentado, no una limitación que el servidor aplique.
 
+## Decisiones de la revisión (Nacho, 2026-12-11)
+
+- Los tests de continuidad que falten los hace Nacho en el módulo de cada dueño, declarados en el plan para que los revise.
+- `maxItems`: categorías 100, departamentos 50, distritos 20, sugerencias de prioridad 100, equipos de un departamento 50 y técnicos de un departamento 200. Solo documentan un orden de magnitud; el servidor no los aplica.
+
 ## Preguntas abiertas
 
-1. **¿Quién hace los tests de continuidad que falten en los listados de otros bloques?** Propuesta: yo hago el inventario de qué test acredita cada ruta y los que falten, en el módulo de su dueño y con su revisión. Así no pido trabajo a quienes están cerrando la etapa 2. Si prefieres que cada dueño haga los suyos, abro una issue por bloque.
-2. **¿Qué `maxItems` ponemos?** Propuesta: categorías 100, departamentos 50, distritos 20 (Málaga tiene 11), sugerencias de prioridad las mismas 100 que categorías, equipos de un departamento 50 y técnicos de un departamento 200. Son holgados y solo documentan un orden de magnitud.
+Ninguna.
