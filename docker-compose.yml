@@ -28,7 +28,8 @@ services:
       # dev por defecto; para medir, SPRING_PROFILES_ACTIVE=dev,perf en .env (ADR-0027, spec shared/001)
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       JWT_SECRET: ${JWT_SECRET:-}
-      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-urbanpulse}
+      # Las mediciones apuntan el backend a la base restaurada (urbanpulse_bench) sin tocar la de PostgreSQL (spec shared/002)
+      DB_URL: jdbc:postgresql://postgres:5432/${BACKEND_DB_NAME:-${DB_NAME:-urbanpulse}}
       DB_USER: ${DB_USER:-urbanpulse}
       DB_PASSWORD: ${DB_PASSWORD:-urbanpulse}
       SPRING_MAIL_HOST: mailpit
@@ -36,6 +37,8 @@ services:
       URBANPULSE_CONTEXT_IMPORT_ENABLED: ${URBANPULSE_CONTEXT_IMPORT_ENABLED:-false}
       # Logs en JSON en Docker (ADR-0027, spec shared/001)
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      # Configuración de una condición de medición, p. ej. sin histogramas (spec shared/002, decisión 13); vacía por defecto
+      SPRING_APPLICATION_JSON: ${SPRING_APPLICATION_JSON:-}
     volumes:
       - urbanpulse_attachments:/data/attachments
     # Solo la API. El puerto de gestión (8081, métricas y salud) no se publica: Prometheus lo lee por la red interna
@@ -133,6 +136,8 @@ services:
       K6_PROMETHEUS_RW_TREND_STATS: p(50),p(95),p(99)
     volumes:
       - ./scripts/performance:/scripts:ro
+      # Resultados de cada repetición (summary.json y muestras), ignorados por git (spec shared/002, decisión 8)
+      - ./scripts/performance/results:/results
 
 volumes:
   urbanpulse_pgdata:
