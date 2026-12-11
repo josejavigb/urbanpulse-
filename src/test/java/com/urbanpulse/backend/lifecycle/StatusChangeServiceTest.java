@@ -225,6 +225,91 @@ class StatusChangeServiceTest {
         verify(incidentService, never()).changeStatus(any(), any());
     }
 
+    // --- Equipo designado (spec lifecycle/015, parte B) ---
+
+    @Test
+    void start_byTeamMember_succeeds() {
+        // given: equipo 6 designado; el 7 es miembro y del departamento
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of(7L, 8L));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        service.start(42L);
+
+        // then
+        assertThat(designated.getTechnicianId()).isEqualTo(7L);
+    }
+
+    @Test
+    void start_byNonMemberOfDepartment_throwsForbidden() {
+        // given: el 7 es del departamento, pero no del equipo
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of(8L));
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_withInactiveOrEmptyTeam_throwsForbiddenForEveryone() {
+        // given: equipo de baja o sin miembros (memberIdsOf vacío), como un departamento de baja
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of());
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_byTechnicianWhoLeftTeam_throwsForbidden() {
+        // given (Q-4): era miembro al asignar y ya no lo es; cuentan los miembros actuales
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of(8L));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_byTechnicianWhoJoinedTeam_succeeds() {
+        // given (Q-4): entró en el equipo después de asignar
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of(8L)).thenReturn(Set.of(8L, 7L));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+
+        // when
+        service.start(42L);
+
+        // then
+        assertThat(designated.getTechnicianId()).isEqualTo(7L);
+    }
+
+    @Test
+    void start_whenMembersLookupFails_propagatesAndChangesNothing() {
+        // given: un fallo no es "miembro" ni "no miembro"
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        IllegalStateException failure = new IllegalStateException("identity no responde");
+        when(userDirectory.memberIdsOf(6L)).thenThrow(failure);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isSameAs(failure);
+        assertForbiddenChangedNothing(designated);
+    }
+
     private Assignment givenActiveAssignmentDesignating(Long technicianId, Long teamId) {
         Assignment assignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"), technicianId,
                 teamId);
