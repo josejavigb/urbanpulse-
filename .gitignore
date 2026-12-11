@@ -21,6 +21,9 @@ target/
 ### Adjuntos en local (spec incidents/005) ###
 /data/
 
+### Resultados de k6 (spec shared/002): solo se suben las tablas finales ###
+scripts/performance/results/
+
 ### SO ###
 .DS_Store
 

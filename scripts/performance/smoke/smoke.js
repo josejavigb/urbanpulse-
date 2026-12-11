@@ -21,6 +21,10 @@ export const options = {
 // escribe entonces su aviso de acceso denegado, y su X-Request-ID se busca en los logs.
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
+// Solo 5xx y errores de red cuentan en http_req_failed. Va en el contexto de inicio para que valga en setup() y en
+// cada usuario virtual (spec shared/002)
+http.setResponseCallback(http.expectedStatuses({ min: 200, max: 499 }));
+
 function login(email, password) {
   const response = http.post(`${BASE_URL}/api/v1/auth/login`, JSON.stringify({ email, password }),
     { headers: JSON_HEADERS, tags: { operation: 'login' } });
@@ -29,7 +33,6 @@ function login(email, password) {
 }
 
 export function setup() {
-  http.setResponseCallback(http.expectedStatuses({ min: 200, max: 499 }));
   const token = login('ciudadano@urbanpulse.dev', 'urbanpulse-dev');
   const incident = http.post(`${BASE_URL}/api/v1/incidents`,
     JSON.stringify({ title: 'Prueba de humo', latitude: 36.7196, longitude: -4.4214, locationSource: 'MAP' }),
@@ -48,7 +51,6 @@ export function setup() {
 }
 
 export default function (data) {
-  http.setResponseCallback(http.expectedStatuses({ min: 200, max: 499 }));
   const auth = { headers: { Authorization: `Bearer ${data.token}` } };
   check(http.get(`${BASE_URL}/api/v1/incidents?reporter=me`, Object.assign({ tags: { operation: 'my_incidents' } }, auth)),
     { 'my_incidents 200': r => r.status === 200 });
