@@ -28,7 +28,7 @@ node scripts/performance/block2/kit-results-cli.mjs capacity --operation inciden
 
 Cada entrada de runs de niveles.json puede indicar `scenario` además de meta/summary. Se leen submétricas oficiales con operation/phase/scenario; nunca se reparte el summary global entre niveles. Los umbrales de cada escenario se derivan de los mismos SLO del kit. Los contadores se exponen mediante `count>=0`, que no impone un SLO de descartes. Ausencia de contador sigue siendo null; complete=false o menos de 100 muestras nunca prueba una ventana válida.
 
-El índice para capacidad exige al menos tres números de repetición y runIds distintos, misma procedencia/configuración/campaña y nivel declarado. Los perfiles diferentes no se mezclan automáticamente; la salida de una sola repetición es evidencia técnica, no capacidad. Los resultados conservan officialMeasurement=false: congelación/condiciones de campaña se verifican aparte.
+El índice para capacidad exige al menos tres números de repetición y runIds distintos, misma procedencia/configuración/campaña y nivel declarado. En llegada fija, solo rate puede variar entre niveles de una campaña; presupuesto VU, duración, datos y recursos siguen teniendo que coincidir. Los demás perfiles diferentes no se mezclan automáticamente; una sola repetición es evidencia técnica, no capacidad. Los resultados conservan officialMeasurement=false: congelación/condiciones de campaña se verifican aparte.
 
 ### Impacto de integraciones nuevas
 

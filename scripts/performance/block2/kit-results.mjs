@@ -135,6 +135,8 @@ export function normalizeKitRun({ meta, summary, operation, scenario = null, mea
   const singleLevel = declared?.singleLevel === true && finite(declared.load) && units.has(declared.loadUnit);
   const campaignParameters = clone(meta.parameters);
   delete campaignParameters.capacity;
+  // En llegada fija la tasa ofrecida es el eje del ensayo; los demás parámetros/recursos siguen siendo comparables.
+  if (campaignParameters.profile?.model === 'constant-arrival-rate') delete campaignParameters.profile.rate;
   const campaignId = fingerprint({ operation, experiment: meta.experiment, condition: meta.condition,
     sha: meta.git.sha, dataset: meta.dataset.fingerprint, machine: meta.machine, containers: meta.containers,
     backend: meta.backend, versions: meta.versions, parameters: campaignParameters,

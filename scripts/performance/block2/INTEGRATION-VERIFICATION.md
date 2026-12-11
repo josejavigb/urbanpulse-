@@ -31,7 +31,7 @@ Las altas usaron una partición de 10 coordenadas/categorías únicas extraídas
 
 ## Verificaciones automáticas
 
-- Node: **281 tests**, 23 suites, 0 fallos/omitidos; block2, demo, volume-data y los 66 tests del kit real.
+- Node: **282 tests**, 23 suites, 0 fallos/omitidos; block2, demo, volume-data y los 66 tests del kit real. Incluye regresión roja/verde para comparar tasas fijas distintas sin permitir presupuestos VU distintos entre niveles.
 - `./mvnw -B clean verify` con configuración Maven del entorno: **2279 tests, 0 fallos, 0 errores, 0 omitidos; BUILD SUCCESS**, contrato y modularidad incluidos.
 - Regresiones del kit #338 repetidas; revisión APPROVE sobre 6b7d98e. No se modificó backend, frontend, contrato RF08, permisos, esquema ni dependencia.
 

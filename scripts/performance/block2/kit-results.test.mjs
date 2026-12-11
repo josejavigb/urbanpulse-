@@ -62,6 +62,19 @@ test('scenario summaries prove each declared level, use its duration and retain 
   assert.throws(() => normalizeKitRun({ ...f, scenario: 'unknown' }), /Scenario absent/);
 });
 
+test('regression: fixed-arrival levels vary only offered load while retaining comparable resources', () => {
+  const levels = [10, 20].map(load => ({ load, loadUnit: 'iterations/s', runs: [1, 2, 3].map(n => {
+    const f = fixture(n);
+    f.meta.parameters.profile = { model: 'constant-arrival-rate', rate: load, maxVUs: 5, durationSeconds: 30 };
+    f.meta.parameters.capacity = { singleLevel: true, load, loadUnit: 'iterations/s' };
+    return normalizeKitRun(f);
+  }) }));
+  assert.equal(evaluateCapacityLevels(levels).status, 'complete');
+  const changed = fixture(1);
+  changed.meta.parameters.profile = { model: 'constant-arrival-rate', rate: 10, maxVUs: 6, durationSeconds: 30 };
+  assert.notEqual(normalizeKitRun(changed).campaignId, levels[0].runs[0].campaignId);
+});
+
 test('fixture produced by the real #338 exporter integrates without percentile recalculation', () => {
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/kit-338-windows.json', import.meta.url), 'utf8'));
   assert.match(fixture.notice, /SYNTHETIC/);
