@@ -3,6 +3,7 @@ package com.urbanpulse.backend.lifecycle.notification;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -200,6 +201,89 @@ class NotificationListenerIntegrationTest {
 
         // then: durante un rato no aparece
         await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3)).until(() -> countFor(technician) == 0);
+    }
+
+    @Test
+    void onAssigned_redelivered_noSecondNotificationOrEmail() {
+        // given (spec 015, criterio 21): técnico designado con correo y un equipo designado de dos miembros
+        long department = NEXT_USER.incrementAndGet();
+        long designated = NEXT_USER.incrementAndGet();
+        long teamMember = NEXT_USER.incrementAndGet();
+        long otherMember = NEXT_USER.incrementAndGet();
+        long team = NEXT_USER.incrementAndGet();
+        String address = "tecnico-" + designated + "@test.urbanpulse.dev";
+        when(userDirectory.emailOf(designated)).thenReturn(Optional.of(address));
+        when(userDirectory.memberIdsOf(team)).thenReturn(Set.of(teamMember, otherMember));
+        jdbc.update("insert into notification_preferences (user_id, email_enabled, updated_at) values (?, true, now())",
+                designated);
+        IncidentAssigned toTechnician = new IncidentAssigned(incidentOf(NEXT_USER.incrementAndGet()), department,
+                Instant.now(), designated, null);
+        IncidentAssigned toTeam = new IncidentAssigned(incidentOf(NEXT_USER.incrementAndGet()), department,
+                Instant.now(), null, team);
+
+        // when: cada evento entregado dos veces
+        listener.on(toTechnician);
+        listener.on(toTechnician);
+        listener.on(toTeam);
+        listener.on(toTeam);
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> countFor(designated) == 1 && countFor(teamMember) == 1
+                && countFor(otherMember) == 1);
+        verify(mailSender, timeout(MAX_WAIT.toMillis())).send(sentTo(address));
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).until(() -> countFor(designated) == 1
+                && countFor(teamMember) == 1 && countFor(otherMember) == 1);
+        verify(mailSender, times(1)).send(sentTo(address));
+        verify(userDirectory, never()).technicianIdsIn(department);
+    }
+
+    @Test
+    void onAssigned_afterPartialFailure_retryCompletesWithoutDuplicates() {
+        // given (spec 015, parte B): el primer miembro ya tenía el aviso; falla la consulta y, al reenviar, el
+        // equipo tiene también al segundo
+        long department = NEXT_USER.incrementAndGet();
+        long team = NEXT_USER.incrementAndGet();
+        long first = NEXT_USER.incrementAndGet();
+        long second = NEXT_USER.incrementAndGet();
+        when(userDirectory.memberIdsOf(team)).thenReturn(Set.of(first))
+                .thenThrow(new IllegalStateException("identity no responde"))
+                .thenReturn(Set.of(first, second));
+        IncidentAssigned event = new IncidentAssigned(incidentOf(NEXT_USER.incrementAndGet()), department,
+                Instant.now(), null, team);
+        listener.on(event);
+        await().atMost(MAX_WAIT).until(() -> countFor(first) == 1);
+
+        // when: el intento que falla y el reenvío
+        listener.on(event);
+        verify(userDirectory, timeout(MAX_WAIT.toMillis()).times(2)).memberIdsOf(team);
+        int secondAfterFailure = countFor(second);
+        listener.on(event);
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> countFor(second) == 1);
+        assertThat(secondAfterFailure).isZero();
+        assertThat(countFor(first)).isEqualTo(1);
+    }
+
+    @Test
+    void reassign_notifiesOnlyNewDesignee() {
+        // given (spec 015, criterio 22): de T1 a T2; cada asignación es un evento con su occurredAt
+        long department = NEXT_USER.incrementAndGet();
+        long previous = NEXT_USER.incrementAndGet();
+        long next = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(NEXT_USER.incrementAndGet());
+        Instant assignedAt = Instant.now();
+        listener.on(new IncidentAssigned(incidentId, department, assignedAt, previous, null));
+        await().atMost(MAX_WAIT).until(() -> countFor(previous) == 1);
+
+        // when
+        listener.on(new IncidentAssigned(incidentId, department, assignedAt.plusSeconds(60), next, null));
+
+        // then: al anterior no se le avisa otra vez
+        await().atMost(MAX_WAIT).until(() -> countFor(next) == 1);
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).until(() -> countFor(previous) == 1);
+        assertThat(jdbc.queryForObject("select message from notifications where recipient_id = ?", String.class, next))
+                .isEqualTo("Se te ha asignado la incidencia: «Farola apagada»");
     }
 
     private static SimpleMailMessage sentTo(String address) {

@@ -426,6 +426,89 @@ class NotificationListenerTest {
         verifyNoInteractions(eventPublisher);
     }
 
+    // --- Técnico o equipo designado (spec lifecycle/015) ---
+
+    @Test
+    void onAssigned_withTechnician_notifiesOnlyHimWithoutQueryingDepartment() {
+        // given (criterio 19)
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, 21L, null));
+
+        // then
+        Notification created = createdNotification();
+        assertThat(created.getRecipientId()).isEqualTo(21L);
+        assertThat(created.getMessage()).isEqualTo("Se te ha asignado la incidencia: «Farola apagada»");
+        assertThat(created.getEventKey()).isEqualTo("IncidentAssigned:42:3:2026-10-29T10:00:00.123456Z");
+        verify(userDirectory, never()).technicianIdsIn(any());
+        verify(userDirectory, never()).memberIdsOf(any());
+    }
+
+    @Test
+    void onAssigned_withoutDesignation_notifiesDepartment() {
+        // given (criterio 20)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of(21L, 22L));
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
+
+        // then
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId).containsExactlyInAnyOrder(21L, 22L);
+        verify(userDirectory, never()).memberIdsOf(any());
+    }
+
+    @Test
+    void onAssigned_withTeam_notifiesEachMember() {
+        // given (parte B)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.memberIdsOf(5L)).thenReturn(Set.of(21L, 22L));
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, 5L));
+
+        // then
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId).containsExactlyInAnyOrder(21L, 22L);
+        assertThat(captor.getAllValues()).allSatisfy(notification -> {
+            assertThat(notification.getMessage()).isEqualTo("Nueva incidencia asignada a tu equipo: «Farola apagada»");
+            assertThat(notification.getEventKey()).isEqualTo("IncidentAssigned:42:3:2026-10-29T10:00:00.123456Z");
+        });
+        verify(userDirectory, never()).technicianIdsIn(any());
+    }
+
+    @Test
+    void onAssigned_withInactiveOrEmptyTeam_notifiesNobody() {
+        // given (parte B): identity da vacío si el equipo está de baja o no tiene miembros
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.memberIdsOf(5L)).thenReturn(Set.of());
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, 5L));
+
+        // then: el evento se da por procesado, sin avisos
+        verify(notificationRepository, never()).insertIfAbsent(any());
+        verify(userDirectory, never()).technicianIdsIn(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void onAssigned_whenMembersLookupFails_throws() {
+        // given (parte B): sin aviso parcial, para que se reintente
+        when(incidentService.findById(42L)).thenReturn(incident());
+        IllegalStateException failure = new IllegalStateException("identity no responde");
+        when(userDirectory.memberIdsOf(5L)).thenThrow(failure);
+
+        // when / then
+        assertThatThrownBy(() -> listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, 5L))).isSameAs(failure);
+        verify(notificationRepository, never()).insertIfAbsent(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
     @Test
     void onIncidentAssigned_reassignedFromAToB_asksOnlyForTheTechniciansOfB() {
         // given (spec 010, criterio 16): el evento de la reasignación solo lleva el departamento nuevo, el 4
