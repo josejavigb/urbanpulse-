@@ -7,7 +7,7 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 ## Decisiones del plan
 
 1. **El modelo es la spec 012.** Entidad, repositorio con `lockForChange` (bloqueo consultivo por categoría), servicio con `requireAnyRole(Role.ADMIN)` y auditoría, resultado `SetResult` para elegir entre 201 y 200 en el controlador, y excepción 404 propia.
-2. **La selección de candidatas no cambia.** La tarea sigue usando `findIncidentIdsWhoseLastChangeIs` (la consulta de la spec 006, decisión 9 de la spec), solo con otro corte. Así los tests de la spec 006 siguen igual (criterio 14) y lo que se mide es la misma consulta. Para cada candidata, además de `IncidentService.findById`, la tarea lee su último cambio con el método que ya existe (`findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc`): da el instante del `RESOLVED` y su id, que es la clave del aviso. Si ya no es un `RESOLVED`, la salta.
+2. **La selección de candidatas no cambia.** La tarea sigue usando `findIncidentIdsWhoseLastChangeIs` (la consulta de la spec 006, decisión 9 de la spec), solo con otro corte. Así los tests de la spec 006 siguen igual (criterio 14) y lo que se mide es la misma consulta. Para cada candidata, además de `IncidentService.findById`, la tarea lee su último cambio con el método que ya existe (`findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc`): da el instante del `RESOLVED` y su id, que es la clave del aviso. Si ya no es el `RESOLVED` seleccionado (cambió después de la selección), lo deja en el log como "ya no cumple el plazo", como la spec 006. Sin plazos propios y sin ventana de aviso (`auto-close-warning-days` = 0), toda candidata cumple el plazo general y la tarea la cierra directamente, como en la spec 006, sin esas dos lecturas.
 3. **El aviso vive en `lifecycle.notification`.** `AutoCloseWarnings` (público dentro del módulo, para la tarea del paquete raíz) crea el aviso en su propia transacción. La inserción con correo (`insertAndQueueEmail` de `NotificationListener`) pasa a una clase propia del paquete, `NotificationWriter`, que crean los dos con sus mismos repositorios, para no duplicarla; el constructor de `NotificationListener` no cambia.
 4. **Días que faltan.** `ceil((resolvedAt + plazo − ahora) / 1 día)`, como mínimo 1.
 5. **`auto-close-warning-days`** se valida en el constructor de `AutoCloseTask`, como `auto-close-days`: negativo, la aplicación no arranca.
@@ -53,8 +53,8 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 ### 6. La tarea con el plazo de cada categoría y el aviso
 
 - Ficheros: `lifecycle/AutoCloseTask.java`, `application.yml` (`auto-close-warning-days`).
-- Test: `AutoCloseTaskTest` (criterios 9 a 12, 15, 17, 18, 21 y 22 con `Clock` fijo) y `AutoCloseDeadlinePropertyIntegrationTest` (criterio 22, valor negativo).
-- Verificar: `./mvnw -q -Dtest='AutoCloseTaskTest,AutoCloseDeadlinePropertyIntegrationTest' test`
+- Test: `AutoCloseTaskTest` (criterios 9 a 12, 15, 17, 18, 21 y 22 con `Clock` fijo; los de la spec 006 solo cambian el constructor), `AutoCloseWarningDaysStartupTest` (criterio 22: con un valor negativo no arranca) y, sin cambios, `AutoCloseDeadlinePropertyIntegrationTest`.
+- Verificar: `./mvnw -q -Dtest='AutoCloseTaskTest,AutoCloseWarningDaysStartupTest,AutoCloseDeadlinePropertyIntegrationTest' test`
 - [ ] Hecho
 
 ### 7. La tarea de punta a punta
@@ -96,7 +96,7 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
   - 9 a 13 → `AutoCloseTaskTest`, `AutoCloseByCategoryIntegrationTest`
   - 14 → `AutoCloseIntegrationTest`, `AutoCloseTaskTest` (los de la spec 006)
   - 15 a 21 → `AutoCloseTaskTest`, `AutoCloseWarningsTest`, `NotificationMessagesTest`, `AutoCloseByCategoryIntegrationTest`
-  - 22 → `AutoCloseTaskTest`, `AutoCloseDeadlinePropertyIntegrationTest`
+  - 22 → `AutoCloseTaskTest`, `AutoCloseWarningDaysStartupTest`
   - 23 → `medicion.md`
   - 24 a 28 → `AutoCloseDeadlinesPage.test.tsx`, `autoCloseDeadlinesApi.test.ts`
   - 29 → `navigation.test.tsx`, `AdminHomePage.test.tsx`

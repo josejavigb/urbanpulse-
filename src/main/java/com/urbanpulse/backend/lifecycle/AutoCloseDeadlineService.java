@@ -112,11 +112,6 @@ public class AutoCloseDeadlineService {
                 .collect(Collectors.toMap(AutoCloseDeadline::getCategoryId, AutoCloseDeadline::getDays));
     }
 
-    /** El plazo general (urbanpulse.lifecycle.auto-close-days). */
-    int defaultDays() {
-        return defaultDays;
-    }
-
     private void audit(String action, Long actorId, Long categoryId, String detail, Instant occurredAt) {
         eventPublisher.publishEvent(AuditableAction.of(actorId, action, RESOURCE_TYPE, categoryId, detail, occurredAt));
     }

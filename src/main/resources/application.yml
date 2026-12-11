@@ -129,6 +129,8 @@ urbanpulse:
   lifecycle:
     # Cierre automatico de las incidencias resueltas (spec lifecycle/006): dias en RESOLVED sin reabrir antes de cerrarlas
     auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}
+    # Dias antes del cierre automatico en que se avisa al ciudadano (spec lifecycle/017); 0 desactiva el aviso
+    auto-close-warning-days: ${URBANPULSE_AUTO_CLOSE_WARNING_DAYS:2}
     # Cuando corre la tarea: cron de Spring (segundo minuto hora dia mes dia-semana) en la zona horaria del servidor; "-" la desactiva
     auto-close-cron: ${URBANPULSE_AUTO_CLOSE_CRON:0 0 3 * * *}
   mail:
