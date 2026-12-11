@@ -93,7 +93,7 @@ Migración nueva `V202610301600__lifecycle_allow_system_actor.sql`: `status_chan
 
 ## Deuda técnica que introduce esta spec
 
-Registrada en `docs/specs/lifecycle/deuda-tecnica.md` como D-L15 y D-L16.
+Registrada en `docs/specs/lifecycle/deuda-tecnica.md` como D-L15 y D-L16. La D-L16 la cierra la spec [`lifecycle/017`](../017-plazo-de-cierre-por-categoria/spec.md) (#330): plazo por categoría y aviso previo.
 
 | ID | Decisión | Revisar cuando | Se resuelve con |
 |---|---|---|---|
