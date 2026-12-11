@@ -34,6 +34,34 @@ const window = (extra = {}) => ({ operation: 'incident_map', phase: 'measure', l
   metrics: { samples: 100, p50Ms: 2, p95Ms: 5, p99Ms: 9, throughputRps: 10, errorRate: 0, droppedIterations: 3, dropRate: .03 },
   ...extra });
 
+test('regression: scenario separates overlapping levels and complete=false never certifies a window', () => {
+  const rows = normalizeKitWindows([window({ scenario: 'a', complete: true }),
+    window({ scenario: 'b', load: 20, complete: false })]);
+  assert.deepEqual(rows.map(w => w.scenario), ['a', 'b']);
+  assert.equal(rows[1].complete, false);
+  assert.equal(rows[1].verifiable, false);
+  assert.throws(() => normalizeKitWindows([window({ scenario: 'a' }), window({ scenario: 'a' })]), /overlap/);
+});
+
+test('scenario summaries prove each declared level, use its duration and retain drops', () => {
+  const f = fixture();
+  f.scenario = 'capacity_1_measure';
+  delete f.measureSeconds;
+  f.meta.parameters.capacity = { levels: [{ scenario: f.scenario, load: 20, loadUnit: 'vus', measureSeconds: 60 }] };
+  f.summary.metrics = Object.fromEntries(Object.entries(f.summary.metrics).map(([k, v]) =>
+    [k.replace('}', `,scenario:${f.scenario}}`), v]));
+  f.summary.metrics[`dropped_iterations{scenario:${f.scenario}}`] = { values: { count: 7 } };
+  f.summary.metrics[`iterations{scenario:${f.scenario}}`] = { values: { count: 300 } };
+  const row = normalizeKitRun(f);
+  assert.equal(row.scenario, f.scenario);
+  assert.equal(row.load, 20);
+  assert.equal(row.metrics.throughputRps, 5);
+  assert.equal(row.metrics.droppedIterations, 7);
+  assert.equal(row.metrics.dropRate, 7 / 307);
+  assert.equal(row.sloStatus, 'met');
+  assert.throws(() => normalizeKitRun({ ...f, scenario: 'unknown' }), /Scenario absent/);
+});
+
 test('fixture produced by the real #338 exporter integrates without percentile recalculation', () => {
   const fixture = JSON.parse(readFileSync(new URL('./fixtures/kit-338-windows.json', import.meta.url), 'utf8'));
   assert.match(fixture.notice, /SYNTHETIC/);

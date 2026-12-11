@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Ejecución de capacidad con el kit común corregido (#238/#340): perfiles y summaries por escenario/nivel, etiquetas de contadores enlazadas al manifiesto, configuración para el runner compartido y validación de cuentas/muestras. Sin campaña oficial ni runner paralelo.
+
 - Adaptador del experimento de capacidad a los JSON del kit común (#238/#338, spec `search/010`): nombres oficiales, percentiles del resumen, ventanas y procedencia, comprobación de tres repeticiones comparables y CLI offline. Sin runner paralelo, tasas/SLO nuevos ni mediciones oficiales.
 
 - El ciudadano confirma la resolución (spec `lifecycle/016`, issue #228, RF12): `POST /api/v1/incidents/{id}:confirm`, solo para quien reportó la incidencia y desde `RESOLVED`, la cierra con un `StatusChange` de motivo fijo, `IncidentStatusChanged`, la auditoría `INCIDENT_CONFIRMED` y la métrica de la spec 014, sin avisos nuevos. 403 para el personal, el `ADMIN` y el `AUDITOR`; 404 si es de otro ciudadano; 409 fuera de `RESOLVED`. El operador conserva `:close` y el cierre por plazo no cambia. En el detalle, la tarjeta "¿Sigue igual?" muestra "Sí, está resuelta" junto a "Reabrir incidencia". Cierra la deuda D-L17.

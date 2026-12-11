@@ -44,14 +44,17 @@ export function normalizeKitWindows(windows, { minSamples = 100 } = {}) {
       metrics[key] = value;
     }
     const reasons = [];
+    if (w.scenario != null && !present(w.scenario)) throw new TypeError('Invalid scenario');
+    if (w.complete !== undefined && typeof w.complete !== 'boolean') throw new TypeError('Invalid completeness');
     if (!w.verifiable || metrics.samples < minSamples) reasons.push('insufficientSamples');
-    if (w.endMs - w.startMs !== 10000) reasons.push('partialWindow');
+    if (w.complete === false || w.endMs - w.startMs !== 10000) reasons.push('partialWindow');
     if ([...latency, 'throughputRps', 'errorRate'].some(k => metrics[k] === null)) reasons.push('missingMetrics');
     const reportedMetrics = clone(metrics);
     if (reasons.length) {
       for (const key of [...latency, 'throughputRps', 'errorRate', 'dropRate']) metrics[key] = null;
     }
-    return { operation, officialOperation: w.operation, phase: w.phase, load: w.load, loadUnit: w.loadUnit,
+    return { operation, officialOperation: w.operation, scenario: w.scenario ?? null,
+      complete: w.complete ?? w.endMs - w.startMs === 10000, phase: w.phase, load: w.load, loadUnit: w.loadUnit,
       stable: w.phase === 'measure' && w.stable, startMs: w.startMs, endMs: w.endMs,
       startSeconds: (w.startMs - origin) / 1000, endSeconds: (w.endMs - origin) / 1000,
       verifiable: reasons.length === 0, reasons, metrics, reportedMetrics,
@@ -59,7 +62,7 @@ export function normalizeKitWindows(windows, { minSamples = 100 } = {}) {
   }).sort((a, b) => a.operation.localeCompare(b.operation) || a.phase.localeCompare(b.phase) || a.startMs - b.startMs);
   const ends = new Map();
   for (const w of normalized) {
-    const key = `${w.operation}/${w.phase}`;
+    const key = JSON.stringify([w.operation, w.phase, w.scenario, w.load, w.loadUnit, w.stable]);
     if ((ends.get(key) ?? -1) > w.startMs) throw new TypeError('Kit windows overlap');
     ends.set(key, w.endMs);
   }
@@ -86,9 +89,11 @@ function manifest(meta) {
 }
 
 /** summary.json es la única fuente de percentiles oficiales; no se promedian percentiles ni se sustituyen métricas. */
-export function normalizeKitRun({ meta, summary, operation, measureSeconds = null }) {
+export function normalizeKitRun({ meta, summary, operation, scenario = null, measureSeconds = null }) {
   const name = internal(operation), contextId = manifest(meta);
   if (!meta.parameters.operations?.includes(operation)) throw new TypeError('Operation absent from meta');
+  const selected = scenario === null ? null : meta.parameters.capacity?.levels?.find(l => l.scenario === scenario);
+  if (scenario !== null && (!selected || !present(scenario))) throw new TypeError('Scenario absent from meta');
   if (measureSeconds !== null && measureSeconds !== undefined && (!finite(measureSeconds) || measureSeconds === 0)) {
     throw new TypeError('Invalid measure duration');
   }
@@ -97,12 +102,12 @@ export function normalizeKitRun({ meta, summary, operation, measureSeconds = nul
   const match = typeof recorded === 'string' ? /^(?:(\d+)m)?(?:(\d+)s)?$/.exec(recorded) : null;
   const fromText = match && (match[1] !== undefined || match[2] !== undefined)
     ? Number(match[1] ?? 0) * 60 + Number(match[2] ?? 0) : null;
-  const durationSeconds = meta.parameters.measureSeconds ?? (typeof recorded === 'number' ? recorded : fromText);
+  const durationSeconds = selected?.measureSeconds ?? meta.parameters.measureSeconds ?? (typeof recorded === 'number' ? recorded : fromText);
   const knownDuration = finite(durationSeconds) && durationSeconds > 0;
   if (knownDuration && measureSeconds != null && measureSeconds !== durationSeconds) {
     throw new TypeError('Measure duration differs from meta');
   }
-  const metric = key => summary?.metrics?.[`${key}{operation:${operation},phase:measure}`];
+  const metric = key => summary?.metrics?.[`${key}{operation:${operation},phase:measure${scenario === null ? '' : `,scenario:${scenario}`}}`];
   const duration = metric('http_req_duration'), errors = metric('http_req_failed'), checks = metric('checks');
   const value = (metric, key, predicate = finite) => predicate(metric?.values?.[key]) ? metric.values[key] : null;
   const samples = value(duration, 'count', integer);
@@ -117,7 +122,16 @@ export function normalizeKitRun({ meta, summary, operation, measureSeconds = nul
   const dataEvidence = samples >= 100 && [...latency, 'errorRate', 'functionalFailures'].every(k => metrics[k] !== null);
   const sloStatus = !thresholdEvidence || !dataEvidence ? 'notVerifiable'
     : required.every(m => Object.values(m.thresholds).every(t => t.ok)) ? 'met' : 'breached';
-  const declared = meta.parameters.capacity;
+  if (scenario !== null) {
+    const drops = summary?.metrics?.[`dropped_iterations{scenario:${scenario}}`];
+    const iterations = summary?.metrics?.[`iterations{scenario:${scenario}}`];
+    metrics.droppedIterations = value(drops, 'count', integer);
+    const completed = value(iterations, 'count', integer);
+    if (completed !== null && metrics.droppedIterations !== null && completed + metrics.droppedIterations > 0) {
+      metrics.dropRate = metrics.droppedIterations / (completed + metrics.droppedIterations);
+    }
+  }
+  const declared = selected ? { ...selected, singleLevel: true } : meta.parameters.capacity;
   const singleLevel = declared?.singleLevel === true && finite(declared.load) && units.has(declared.loadUnit);
   const campaignParameters = clone(meta.parameters);
   delete campaignParameters.capacity;
@@ -125,7 +139,7 @@ export function normalizeKitRun({ meta, summary, operation, measureSeconds = nul
     sha: meta.git.sha, dataset: meta.dataset.fingerprint, machine: meta.machine, containers: meta.containers,
     backend: meta.backend, versions: meta.versions, parameters: campaignParameters,
     kitVersion: meta.kitVersion, sloVersion: meta.sloVersion });
-  return { operation: name, officialOperation: operation, source: 'k6-summary', metrics, sloStatus,
+  return { operation: name, officialOperation: operation, scenario, source: 'k6-summary', metrics, sloStatus,
     load: singleLevel ? declared.load : null, loadUnit: singleLevel ? declared.loadUnit : null, campaignId,
     repetition: meta.repetition, runId: meta.runId, contextId,
     provenance: { sha: meta.git.sha, datasetFingerprint: meta.dataset.fingerprint,

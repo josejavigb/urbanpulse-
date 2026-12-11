@@ -1,5 +1,39 @@
 # Contratos provisionales de adaptación y análisis offline · Bloque 2
 
+## Integración ejecutable con el kit corregido (#238/#338/#340, 2026-12-11)
+
+`capacity.js` importa directamente auth, operaciones/checks, pacing, SLO y summary del kit. No hay runner paralelo: se usa `scripts/performance/run.sh`. La configuración se genera de un perfil explícito y queda en meta.parameters con niveles, duración, particiones de muestras y huella. No se incluyen tasas finales en el código.
+
+```bash
+mkdir -p scripts/performance/exp2-capacity
+node scripts/performance/block2/capacity-config.mjs perfil.json > scripts/performance/exp2-capacity/operations.json
+# Altas: añadir samples.json acordado con José y pasarlo también al generador (segundo argumento).
+# Tras #338 integrada y #234 congelada, con plantilla v2 verificada y reposo:
+scripts/performance/run.sh exp2-capacity 3 --size 10000
+```
+
+El perfil reutiliza los formatos de examples.json (son ejemplos, no tasas oficiales). `warmupSeconds` vale 30 por defecto; `samplesPerScenario` es obligatorio para altas y reserva particiones disjuntas, también para calentamiento/rampas. No se reciclan muestras. Con volume v2 se permiten como máximo 10 VUs de mapa u 50 de altas; por encima faltan cuentas distintas y se rechaza, no se comparten silenciosamente. Ampliar esas cuentas corresponde al contrato de datos de José/Nacho.
+
+Cada rampa y meseta tiene un escenario, y un margen gracefulStop antes del siguiente. Las rampas llevan phase=ramp/stable=false y no acreditan capacidad sostenida. Las mesetas llevan phase=measure/stable=true y carga/unidad/duración declaradas. El plazo total, incluidos márgenes, debe caber en los 50 minutos del kit; no se renuevan tokens por cuenta propia.
+
+### Ventanas y summaries por nivel
+
+El humo real mostró que `dropped_iterations`/`iterations` del ejecutor pueden traer solo `scenario`, sin etiquetas personalizadas. Para no perderlos ni atribuirlos a otra serie, se enlazan **los puntos originales** con las etiquetas del escenario declarado antes de llamar al lector/estimador oficial del kit. No se infiere carga por fecha/latencia, ni se cambian valores ni percentiles. Escenario desconocido o etiqueta contradictoria: error.
+
+```bash
+node scripts/performance/block2/kit-samples-cli.mjs --samples samples.json.gz --config operations.json > ventanas.json
+node scripts/performance/block2/kit-results-cli.mjs run --operation incident_map --scenario capacity_1_measure --meta meta.json --summary summary.json
+node scripts/performance/block2/kit-results-cli.mjs capacity --operation incident_map --input niveles.json
+```
+
+Cada entrada de runs de niveles.json puede indicar `scenario` además de meta/summary. Se leen submétricas oficiales con operation/phase/scenario; nunca se reparte el summary global entre niveles. Los umbrales de cada escenario se derivan de los mismos SLO del kit. Los contadores se exponen mediante `count>=0`, que no impone un SLO de descartes. Ausencia de contador sigue siendo null; complete=false o menos de 100 muestras nunca prueba una ventana válida.
+
+El índice para capacidad exige al menos tres números de repetición y runIds distintos, misma procedencia/configuración/campaña y nivel declarado. Los perfiles diferentes no se mezclan automáticamente; la salida de una sola repetición es evidencia técnica, no capacidad. Los resultados conservan officialMeasurement=false: congelación/condiciones de campaña se verifican aparte.
+
+### Impacto de integraciones nuevas
+
+#342 aporta scriptVersion=2 y cuentas con contraseña; las plantillas v1 deben regenerarse. #327 añade equipos; #329 añade confirmación ciudadana; ninguna cambia nuestras dos operaciones. #317 sigue abierta: cambia designación/contribución, no concede visibilidad de mapa por técnico. #333 sigue abierta: altas solo CITIZEN, categoryId nullable en IncidentCreated y contador `incidents_creation_total`; el ejecutor ya usa CITIZEN/OPERATOR, y la correlación de ese contador se activará al integrarse. Permisos definitivos siguen en #192. No se cambia frontend ni se atribuye un cuello de botella a estas novedades.
+
 Issue #184 · [Spec/plan](../../../docs/specs/search/010-adaptacion-analisis/spec.md) · [Plantilla](../../../docs/specs/search/010-adaptacion-analisis/informe-template.md).
 
 Kit real publicado en #338 (Nacho), pendiente de revisión. `kit-results.mjs` y su CLI conectan las salidas existentes con B2; el descriptor anterior se conserva como preparación histórica. El DD-007 orienta la integración: kit, autenticación, métricas y SLO de Nacho; dataset/restauración de José; capacidad de Juanjo y pico de Javi. No hay runner, HTTP, autenticación, instalación de k6, exportador ni restauración propios, campaña oficial ni SLO por defecto.

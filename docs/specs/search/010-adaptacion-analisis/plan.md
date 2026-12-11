@@ -4,6 +4,18 @@ Spec: [spec.md](spec.md). Issue #184. Hito autorizado por Juanjo; sin aprobar in
 
 ## Pasos
 
+### Kit corregido y ejecución por niveles · 2026-12-11
+
+Continuación autorizada por Juanjo tras #342 y correcciones #338/6b7d98e; no cambia RF08 ni SLO. Las cuatro regresiones del kit pasan (66 tests); revisión aprobada. El pendiente de pérdida de información descrito el 9 de diciembre queda resuelto.
+
+1. Actualizar con develop y conservar ambas entradas del CHANGELOG. Regresión roja/verde en kit-results: scenario distingue series superpuestas y complete=false invalida una ventana.
+2. `kit-execution.mjs`/test: vincular los tres modelos ya aprobados al kit, con calentamiento, rampas no estables y mesetas separadas y etiquetadas. Registrar escenario, carga/unidad/duración; el margen gracefulStop separa fases para no mezclar respuestas tardías. Tests de cuentas por VU y horizonte JWT.
+3. `capacity-config.mjs`: generar operations.json para **run.sh común**, sin runner propio. `capacity.js`: importar auth, HTTP/checks, pacing, SLO y resumen del kit real. Muestras de escritura externas, únicas por partición de escenario, con huella y aborto si se agotan. No generar coordenadas finales ni compartir una cuenta silenciosamente si excede el presupuesto v2.
+4. Leer percentiles/umbrales/counters del summary por escenario declarado en meta; CLI run/capacity acepta scenario. Nunca usar el resumen global para acreditar cada nivel. Rampas no prueban capacidad sostenida.
+5. Regenerar plantilla v2 con utilidad de José, verificar/restaurar y ejecutar humo técnico corto contra API real con k6 del kit. No campaña, sin interpretar capacidad ni comparar tres repeticiones oficiales. Pruebas Node conjuntas y verify completo; publicar evidencia y actualizar #238/#340.
+
+Archivos: solo block2, esta spec/plan, ANALYSIS/README, CHANGELOG y regla gitignore para configuración generada; no editar kit, volume-data, backend/frontend, permisos ni esquema. Revisión de ejecución por Nacho. Para mediciones oficiales faltan #234 y muestras representativas acordadas de escritura; no los sustituye el humo.
+
 ### Integración real de #238 con #338 · 2026-12-09
 
 Autorizada expresamente por Juanjo en la sesión: revisar el kit publicado e integrar todo lo ejecutable sin medir antes de v0.2.0. Continúa el normalizador ya previsto, no crea otra infraestructura.
