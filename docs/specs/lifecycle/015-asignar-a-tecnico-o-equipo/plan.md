@@ -10,22 +10,23 @@ Cada paso empieza por sus tests (en rojo), después el cambio mínimo y, al fina
 
 ### 0. Dependencias y orden
 
-- El build empieza cuando la **#327** (`identity/014` y `frontend/020`) esté en `develop`. Usa de ella:
+- La **#327** (`identity/014` y `frontend/020`) ya está en `develop` (2026-12-11). Usa de ella:
   - la fachada `UserDirectory.departmentOfTeam(teamId)` y `UserDirectory.memberIdsOf(teamId)`;
   - `GET /api/v1/departments/{id}/technicians` (`TechnicianSummary`) y `GET /api/v1/departments/{id}/teams` (`TeamResponse`);
   - su migración `V202612081600__identity_create_teams.sql`, para fijar el instante de la nuestra;
+  - su cliente del frontend `fetchDepartmentTechnicians` y los tipos `TeamMember` y `Team` (`identity/admin/adminApi.ts`);
   - el campo `teamIds` de `GET /api/v1/users/me` (decisión 11 de `identity/014`), para el botón "Empezar" con equipo (paso 12, Q-5).
 - **Lo que no depende de la #327** (pasos 1, 2, 4 y la parte de técnico de los pasos 6, 7 y 8): solo usa `UserDirectory.departmentIdsOf` y `technicianIdsIn`, que ya están en `develop`. Se podría adelantar si el equipo lo pide, pero por defecto no: el contrato y la instantánea OpenAPI se regenerarían dos veces y el frontend de la parte A necesita igualmente el listado de técnicos de la #327.
 - **Lo que sí depende** (pasos 3, 5, la parte de equipo de 6, 7, 8 y 9, y 10 a 12).
 - **Fuera de este plan:** la regla de aportar (Q-4). La implementa `lifecycle` en `TechnicianIncidentAccess.canContribute` cuando esa interfaz exista (paso 2 del plan de `incidents/011`, #192). Hoy no está en `develop`: queda como dependencia de la #192.
 - Verificar: `git fetch origin && git log origin/develop --oneline | grep -i team` muestra la #327 fusionada, y `git grep -n "memberIdsOf" origin/develop -- src/main/java` encuentra la fachada.
-- [ ] Hecho
+- [x] Hecho
 
 ### 1. Migración y entidad `Assignment` (datos, criterios 6 y 32)
 
 - Depende de la #327: no (solo el instante de la migración, que tiene que ser posterior a `V202612081600`).
 - Ficheros:
-  - `src/main/resources/db/migration/V202612081800__lifecycle_add_assignment_designated_technician_and_team.sql` (nuevo): las dos columnas y `assignments_designated_one_check`, tal como están en la spec. Se vuelve a comprobar el instante contra `develop` y las PR abiertas antes de cada push.
+  - `src/main/resources/db/migration/V202612111200__lifecycle_add_assignment_designated_technician_and_team.sql` (nuevo): las dos columnas y `assignments_designated_one_check`, tal como están en la spec. Posterior a la última de `develop` (`V202612081600`); ninguna PR abierta trae aún su migración (la #330 la fija en su build). Se vuelve a comprobar el instante contra `develop` y las PR abiertas antes de cada push.
   - `lifecycle/domain/Assignment.java`: campos `designatedTechnicianId` y `designatedTeamId`, nulos, y una fábrica que rechaza los dos a la vez (`IllegalArgumentException`).
 - Tests primero:
   - `AssignmentTest.create_withTechnicianAndTeam_throws`, `create_withDesignatedTechnician_keepsTechnicianIdNull`.
@@ -142,8 +143,8 @@ Cada paso empieza por sus tests (en rojo), después el cambio mínimo y, al fina
 ### 10. Frontend: tipos y cliente
 
 - Depende de la #327: sí (los dos listados).
-- Ficheros: `frontend/src/api/generated/api.d.ts` (`npm run generate:api`), `frontend/src/features/lifecycle/lifecycleApi.ts` (`assign` con `technicianId` o `teamId` opcional; `fetchDepartmentTechnicians` y `fetchDepartmentTeams`, si la #327 no los deja ya en un cliente reutilizable de `identity`, que se reutiliza en vez de duplicar).
-- Tests primero (`lifecycleApi.test.ts`, con MSW): `assign` sin designación no envía los campos; con técnico envía solo `technicianId`; con equipo, solo `teamId`; los dos listados piden su ruta.
+- Ficheros: `frontend/src/api/generated/api.d.ts` (`npm run generate:api`), `frontend/src/features/lifecycle/lifecycleApi.ts` (`assign` con `technicianId` o `teamId` opcional; `fetchActiveDepartmentTeams`, sin `includeInactive`, porque el `listDepartmentTeams` de la #327 pide también los de baja y es solo para `ADMIN`; los técnicos, con el `fetchDepartmentTechnicians` que ya deja la #327 en `identity/admin/adminApi.ts`, sin duplicarlo).
+- Tests primero (`lifecycleApi.test.ts`, con MSW): `assign` sin designación no envía los campos; con técnico envía solo `technicianId`; con equipo, solo `teamId`; `fetchActiveDepartmentTeams` pide `/departments/{id}/teams` sin `includeInactive`.
 - Verificar: `cd frontend && npm run generate:api && npm test -- src/features/lifecycle/lifecycleApi.test.ts`
 - [ ] Hecho
 
@@ -227,7 +228,7 @@ Cada paso empieza por sus tests (en rojo), después el cambio mínimo y, al fina
 
 ## Riesgos y notas
 
-- **Decidido (Q-5): el frontend sabe si el técnico es miembro del equipo designado por los `teamIds` de `GET /api/v1/users/me`.** Los añade `identity/014` (decisión 11, PR #327), porque `GET /api/v1/departments/{id}/teams` es solo para `OPERATOR` y `ADMIN`. `StaffActionPanel` muestra "Empezar" al designado o a los miembros del equipo designado; el servidor sigue siendo quien decide (403). Si Ignacio no acepta el campo en la #327, se vuelve a esta decisión antes del paso 12. Como los `teamIds` se leen al cargar la sesión, un cambio de equipo no se ve en el botón hasta recargar; el servidor decide con los miembros actuales.
+- **Decidido (Q-5): el frontend sabe si el técnico es miembro del equipo designado por los `teamIds` de `GET /api/v1/users/me`.** Los añade `identity/014` (decisión 11, PR #327, ya en `develop`), porque `GET /api/v1/departments/{id}/teams` es solo para `OPERATOR` y `ADMIN`. `StaffActionPanel` muestra "Empezar" al designado o a los miembros del equipo designado; el servidor sigue siendo quien decide (403). Como los `teamIds` se leen al cargar la sesión, un cambio de equipo no se ve en el botón hasta recargar; el servidor decide con los miembros actuales.
 - La regla de aportar (Q-4) la aplica `incidents` con `TechnicianIncidentAccess.canContribute`, que aún no existe. Hasta entonces, el detalle del técnico (`useTechnicianAssignment`, de `incidents`) solo considera "suya" la incidencia que empezó: es de la #192, no de este plan.
 - Dos llamadas más a `identity` por `:start` con equipo (`memberIdsOf`) y una por aviso: en el mismo proceso, sin red. No se añaden índices; si la carga por SQL mostrara lo contrario, se mide con `EXPLAIN ANALYZE` antes de proponer uno.
 - `IncidentAssigned` cambia de forma: las publicaciones antiguas sin completar en el registro JDBC se deserializan con los campos nuevos a nulo (asignación a todo el departamento), que es el comportamiento anterior.
