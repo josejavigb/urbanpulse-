@@ -50,7 +50,8 @@ public class AssignmentController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping("/{id}:assign")
     public IncidentResponse assign(@PathVariable Long id, @Valid @RequestBody AssignRequest request) {
-        return assignments.assign(id, request.departmentId(), request.reason());
+        return assignments.assign(id, request.departmentId(), request.technicianId(), request.teamId(),
+                request.reason());
     }
 
     /** Historial de asignaciones, de la más reciente a la más antigua, paginado por cursor (criterio 15). */

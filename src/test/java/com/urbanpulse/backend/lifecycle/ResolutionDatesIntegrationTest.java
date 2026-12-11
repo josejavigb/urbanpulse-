@@ -99,7 +99,7 @@ class ResolutionDatesIntegrationTest {
         Instant reopenedResolvedAt = resolve(reopened);
         asUser(Role.OPERATOR);
         statusChangeService.reopen(reopened, REASON);
-        assignmentService.assign(reopened, departmentB, REASON);
+        assignmentService.assign(reopened, departmentB, null, null, REASON);
         long withoutChanges = reported();
 
         // when: todas las páginas desde la primera, sin usuario
@@ -179,7 +179,7 @@ class ResolutionDatesIntegrationTest {
         Instant firstResolvedAt = resolve(incidentId);
         asUser(Role.OPERATOR);
         statusChangeService.reopen(incidentId, REASON);
-        assignmentService.assign(incidentId, departmentA, REASON);
+        assignmentService.assign(incidentId, departmentA, null, null, REASON);
         start(incidentId);
         resolve(incidentId);
         Instant closedAt = close(incidentId);
@@ -237,11 +237,11 @@ class ResolutionDatesIntegrationTest {
         // given (criterio 11)
         long assigned = validated();
         asUser(Role.OPERATOR);
-        assignmentService.assign(assigned, departmentA, REASON);
+        assignmentService.assign(assigned, departmentA, null, null, REASON);
         long reassigned = validated();
         asUser(Role.OPERATOR);
-        assignmentService.assign(reassigned, departmentA, REASON);
-        assignmentService.assign(reassigned, departmentB, REASON);
+        assignmentService.assign(reassigned, departmentA, null, null, REASON);
+        assignmentService.assign(reassigned, departmentB, null, null, REASON);
         long closed = inProgress(departmentA);
         resolve(closed);
         close(closed);
@@ -300,7 +300,7 @@ class ResolutionDatesIntegrationTest {
     /** Validada, asignada al departamento y aceptada por un técnico, que es el usuario actual al terminar. */
     private long inProgress(long departmentId) {
         long incidentId = validated();
-        assignmentService.assign(incidentId, departmentId, REASON);
+        assignmentService.assign(incidentId, departmentId, null, null, REASON);
         start(incidentId);
         return incidentId;
     }

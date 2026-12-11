@@ -3,6 +3,7 @@ package com.urbanpulse.backend.lifecycle;
 import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.InvalidDepartmentException;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -39,11 +40,13 @@ public class AssignmentService {
     private final StatusChangeRepository statusChangeRepository;
     private final ApplicationEventPublisher eventPublisher;
     private final StatusChangeMetrics statusChangeMetrics;
+    private final UserDirectory userDirectory;
 
     public AssignmentService(IncidentService incidentService, CatalogService catalogService,
                              CurrentUserService currentUserService, AssignmentRepository assignmentRepository,
                              StatusChangeRepository statusChangeRepository,
-                             ApplicationEventPublisher eventPublisher, StatusChangeMetrics statusChangeMetrics) {
+                             ApplicationEventPublisher eventPublisher, StatusChangeMetrics statusChangeMetrics,
+                             UserDirectory userDirectory) {
         this.incidentService = incidentService;
         this.catalogService = catalogService;
         this.currentUserService = currentUserService;
@@ -51,27 +54,42 @@ public class AssignmentService {
         this.statusChangeRepository = statusChangeRepository;
         this.eventPublisher = eventPublisher;
         this.statusChangeMetrics = statusChangeMetrics;
+        this.userDirectory = userDirectory;
     }
 
     /**
-     * Asigna o reasigna una incidencia a un departamento, con motivo. Los errores salen en este orden (decisión 8):
-     * rol (401, 403), departamento (422 INVALID_DEPARTMENT), incidencia (404) y estado (409). La incidencia se lee
-     * con bloqueo de fila (decisión 13). En ASSIGNED es una reasignación: no pasa por changeStatus ni publica
-     * IncidentStatusChanged (decisión 9).
+     * Asigna o reasigna una incidencia a un departamento, con motivo y, si el operador lo elige, con un técnico o un
+     * equipo designado del departamento (spec 015; nunca los dos, lo valida la petición). Los errores salen en este
+     * orden (decisión 8 y spec 015, criterio 9): rol (401, 403), departamento (422 INVALID_DEPARTMENT), técnico
+     * (422 INVALID_TECHNICIAN), incidencia (404) y estado (409). La incidencia se lee con bloqueo de fila (decisión
+     * 13). En ASSIGNED es una reasignación: no pasa por changeStatus ni publica IncidentStatusChanged (decisión 9).
      *
      * @throws AssignmentConflictException si otra asignación de la misma incidencia choca con el índice único
      */
     @Transactional
-    public IncidentResponse assign(Long incidentId, Long departmentId, String reason) {
+    public IncidentResponse assign(Long incidentId, Long departmentId, Long technicianId, Long teamId, String reason) {
 
         currentUserService.requireAnyRole(LifecycleAction.ASSIGN.allowedRoles());
         if (!catalogService.departmentExists(departmentId)) {
             throw new InvalidDepartmentException();
         }
+        requireTechnicianOf(departmentId, technicianId);
         Long actorId = currentUserService.currentUserId();
         AssignedIncident assigned = moveToAssigned(incidentId);
-        recordAssignment(incidentId, departmentId, actorId, assigned.fromStatus(), reason);
+        recordAssignment(incidentId, new Designation(departmentId, technicianId, teamId), actorId,
+                assigned.fromStatus(), reason);
         return assigned.incident();
+    }
+
+    /**
+     * Con técnico designado, tiene que estar entre los técnicos activos del departamento (spec 015, criterio 8). Si
+     * la consulta falla, la excepción sube: un fallo no es "pertenece" ni "no pertenece" (criterio 10).
+     */
+    private void requireTechnicianOf(Long departmentId, Long technicianId) {
+
+        if (technicianId != null && !userDirectory.departmentIdsOf(technicianId).contains(departmentId)) {
+            throw new InvalidTechnicianException();
+        }
     }
 
     /**
@@ -94,11 +112,12 @@ public class AssignmentService {
      * publica siempre, al final y en la misma transacción, con el startedAt de la asignación nueva (spec 010): si algo
      * falla antes, no se publica.
      */
-    private void recordAssignment(Long incidentId, Long departmentId, Long actorId, IncidentStatus fromStatus,
+    private void recordAssignment(Long incidentId, Designation designation, Long actorId, IncidentStatus fromStatus,
                                   String reason) {
 
+        Long departmentId = designation.departmentId();
         Instant now = Instant.now();
-        Assignment assignment = replaceActiveAssignment(incidentId, departmentId, actorId, now);
+        Assignment assignment = replaceActiveAssignment(incidentId, designation, actorId, now);
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId, fromStatus,
                 IncidentStatus.ASSIGNED, reason, now));
         statusChangeMetrics.countAfterCommit(saved.getToStatus());
@@ -146,12 +165,13 @@ public class AssignmentService {
      * Cierra la asignación activa y crea la nueva, que devuelve. La activa se cierra primero para respetar el índice
      * único (decisión 4).
      */
-    private Assignment replaceActiveAssignment(Long incidentId, Long departmentId, Long actorId, Instant now) {
+    private Assignment replaceActiveAssignment(Long incidentId, Designation designation, Long actorId, Instant now) {
 
         assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).ifPresent(active -> active.end(now));
         assignmentRepository.flush();
         try {
-            return assignmentRepository.saveAndFlush(Assignment.start(incidentId, departmentId, actorId, now));
+            return assignmentRepository.saveAndFlush(Assignment.start(incidentId, designation.departmentId(), actorId,
+                    now, designation.technicianId(), designation.teamId()));
         } catch (DataIntegrityViolationException e) {
             if (violatesActiveIndex(e)) {
                 throw new AssignmentConflictException(incidentId);
@@ -183,6 +203,10 @@ public class AssignmentService {
                 assignment.getStartedAt(),
                 assignment.getEndedAt()
         );
+    }
+
+    /** El departamento de la asignación y el técnico o el equipo designado, si los hay (spec 015). */
+    private record Designation(Long departmentId, Long technicianId, Long teamId) {
     }
 
     /** Estado de origen de la asignación y la incidencia que devuelve :assign. */

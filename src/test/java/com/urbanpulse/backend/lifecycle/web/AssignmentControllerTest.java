@@ -58,7 +58,7 @@ class AssignmentControllerTest {
     @Test
     void assign_withValidRequest_returns200WithIncident() throws Exception {
         // given (criterio 1)
-        when(assignments.assign(42L, 3L, REASON)).thenReturn(incident());
+        when(assignments.assign(42L, 3L, null, null, REASON)).thenReturn(incident());
 
         // when / then
         mvc.perform(assign("{\"departmentId\":3,\"reason\":\"" + REASON + "\"}"))
@@ -66,7 +66,7 @@ class AssignmentControllerTest {
                 .andExpect(jsonPath("$.id").value(42))
                 .andExpect(jsonPath("$.status").value("ASSIGNED"));
 
-        verify(assignments).assign(42L, 3L, REASON);
+        verify(assignments).assign(42L, 3L, null, null, REASON);
     }
 
     static Stream<Arguments> invalidBodies() {
@@ -93,7 +93,7 @@ class AssignmentControllerTest {
     void assign_withExactly2000CharsReason_returns200() throws Exception {
         // given
         String reason = "a".repeat(2000);
-        when(assignments.assign(42L, 3L, reason)).thenReturn(incident());
+        when(assignments.assign(42L, 3L, null, null, reason)).thenReturn(incident());
 
         // when / then
         mvc.perform(assign("{\"departmentId\":3,\"reason\":\"" + reason + "\"}")).andExpect(status().isOk());
@@ -116,7 +116,7 @@ class AssignmentControllerTest {
     void assign_whenServiceFails_returnsItsStatusAndCode(DomainException error, int status, String code)
             throws Exception {
         // given (criterios 5, 7, 8 y 9)
-        when(assignments.assign(anyLong(), anyLong(), anyString())).thenThrow(error);
+        when(assignments.assign(anyLong(), anyLong(), any(), any(), anyString())).thenThrow(error);
 
         // when / then
         mvc.perform(assign("{\"departmentId\":3,\"reason\":\"" + REASON + "\"}"))
