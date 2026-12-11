@@ -38,10 +38,10 @@ Completar RF04 con una dirección obtenida de datos municipales de Málaga y su 
 No se añade todavía un endpoint, campo de evento ni escritura en Incident. `normalizedAddress` pertenece a incidents; su existencia no autoriza a P5 a rellenarlo directamente.
 
 - **Q-1 · Fuente (Juanjo, con evidencia municipal):** capa de portales o de vías/tramos, URL real, campos de identificador/nombre/número, geometrías, CRS, cobertura, licencia y fecha. No están verificados aquí; no se propone una URL ni campos supuestos. La comprobación de barrios/paradas anterior no valida esta capa nueva.
-- **Q-2 · Resolución/precisión (Juanjo/equipo, geometría con Nacho):** según la geometría verificada, cálculo de proximidad con una sola implementación compartida, umbral, desempate y representación de vía/tramo frente a portal. Haversine entre puntos no acredita por sí solo la distancia a una línea. No se decide aquí un nuevo empaquetado geográfico ni una precisión numérica arbitraria.
+- **Q-2 · Resolución/precisión (Juanjo/equipo, geometría con Nacho):** Nacho confirma en #339 que, para tramos, basta punto–segmento con proyección local en `shared.geo` (ADR-0006), sin librería nueva. La geometría real, umbral, desempate y representación de vía/tramo frente a portal siguen abiertos hasta Q-1. Haversine entre puntos no acredita distancia a una línea; no se decide un nuevo empaquetado geográfico.
 - **Q-3 · Entrega y privacidad (Fernando/Juanjo, con DD-001/DD-004):** dirección en la foto de contexto, proyección en `normalizedAddress`, o ambas; identidad de reporte/foto y semántica de actualización, permisos, versionado/idempotencia y exposición de distancia/procedencia. Debe permitir la lectura de RF04 sin que P5 escriba en repositorios de P2. El cambio público requiere revisión de Fernando.
 - **Q-4 · Relleno y copia local (Fernando/Nacho/Juanjo):** fachada paginada, estado/reanudación, foto retrospectiva y relación con Q-2/Q-5 de DD-002. No basta reutilizar un listado sin confirmar que aporta coordenadas, instante e identidad necesarios.
-- **Q-5 · Refresco (Juanjo/Nacho):** descarga inicial, refresco manual/poco frecuente y política de caducidad; confirmar el comentario del profesor registrado en DD-002. No se fija una descarga por incidencia ni una cadencia sin evidencia.
+- **Q-5 · Refresco (Juanjo/Nacho):** confirmado por Nacho: manual o diario, como los catálogos actuales. Nunca una descarga por incidencia. La política de caducidad ante fallos se concretará con la fuente real.
 - **Q-6 · Consumidores (Javier/Juanjo):** el contexto actual es exclusivo OPERATOR, mientras RF04 usa el campo de incidents. Acordar qué roles ven dirección/distancia/procedencia en detalle/mapa sin ampliar permisos de contexto por accidente. Mantener el contrato RF08 salvo cambio explícitamente aprobado.
 
 ## Orden de trabajo cuando se desbloquee
@@ -51,6 +51,19 @@ No se añade todavía un endpoint, campo de evento ni escritura en Incident. `no
 3. Aprobar esta spec y su plan, declarando cada cambio de módulo/contrato y las verificaciones.
 4. Implementar por pasos con tests y API pública, fixture saneada y prueba de recuperación/retrospectiva.
 5. Validar la fuente real, actualizar D-05 y cerrar #335 solo tras integración y revisión.
+
+## Acuerdos y propuestas recibidas (2026-12-11)
+
+- #337 ya integrada confirma RF04 dentro de F4; no aprueba los contratos de esta spec.
+- Nacho propone incluir la dirección en la foto de contexto de F4 y revisar su escritura. Esa foto sigue pendiente de DD-001: no se da por aprobada su identidad ni su proyección.
+- Fernando confirma que el grafo vigente no permite escritura directa de P5 ni que incidents escuche urbancontext (ciclo). Propone **un ADR nuevo y estrecho**, todavía no aprobado, para `IncidentService.recordNormalizedAddress(incidentId, address, source, distanceMeters)`: idempotente para la misma dirección, solo `normalizedAddress`, sin tocar reportes/fotos ni exigir rol de usuario al listener. La dirección del detalle usaría los permisos de incidents, sin ampliar RF24 ni RF08.
+- Para Q-4, Fernando propone usar las coordenadas ya conservadas desde `IncidentCreated` en urbancontext, con lotes y progreso reanudable; no hace falta una nueva fachada de lectura de incidents. Debe verificarse la cobertura histórica real y registrar ausencias, sin inventar coordenadas.
+- #197/ADR-0029 puede trasladar la dirección al reporte. Debe quedar explícito en el futuro ADR y coordinarse antes de fijar la identidad de la escritura. D-05 la cerrará Fernando tras integrar la implementación.
+- La propuesta de Fernando y la de la foto no se fusionan unilateralmente: falta acordar cuál es fuente de verdad, identidad de reporte/foto, procedencia e idempotencia. El [plan condicionado](plan.md) separa preparación autorizada de implementación bloqueada.
+
+### Verificación externa
+
+El 2026-12-11 se reintentó acceso HTTPS a `datosabiertos.malaga.eu`: el proxy rechazó CONNECT con HTTP 403, antes del TLS del servidor. No prueba ausencia de la capa ni un problema de certificado FNMT. Q-1 sigue pendiente: no se ha verificado URL, campos ni portales con número. No se sustituye por datos inventados ni un geocodificador externo.
 
 ## Pruebas necesarias (todavía no ejecutadas)
 
@@ -65,4 +78,4 @@ No se añade todavía un endpoint, campo de evento ni escritura en Incident. `no
 
 #337 aclara el reparto de RF04 para la entrega final; no añade el contrato ni el parser. #243 sigue condicionado a las decisiones de F4. #324 ya está integrada, pero ADR-0017 sigue proposed y las preguntas compartidas de DD-002 no quedan resueltas por esa aceptación. Este borrador no cierra ninguna de ellas ni autoriza implementar el servicio.
 
-No se ha descargado/verificado la nueva capa, elegido umbral, añadido código, dependencia, esquema, migración ni optimización. Tampoco se cambia un ADR aceptado. El plan de implementación se preparará después de la revisión del contrato.
+No se ha descargado/verificado la nueva capa, elegido umbral, añadido código, dependencia, esquema, migración ni optimización. Tampoco se cambia un ADR aceptado. El plan condicionado no autoriza comenzar código hasta aprobar esta spec, el plan y los contratos/ADR pendientes.
