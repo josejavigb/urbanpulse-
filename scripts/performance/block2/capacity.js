@@ -50,7 +50,8 @@ export function run(data) {
     return createIncident(tokenFor(data.tokens, 'citizen'), createPayload(samples, {
       runId: `r${config.repetition}`, scenarioId: exec.scenario.name, iteration: index }));
   };
-  if (profile.model === 'ramping-vus') paced(binding.pacingSeconds, action);
+  if (exec.scenario.name === 'capacity_warmup') paced(binding.warmupPacingSeconds, action);
+  else if (profile.model === 'ramping-vus') paced(binding.pacingSeconds, action);
   else action();
 }
 export const handleSummary = handleSummaryTo(config.resultsDir);

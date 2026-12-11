@@ -28,6 +28,7 @@ test('real kit binding separates ramps from holds and records load and duration 
       assert.equal(s.duration, level.measureSeconds + 's');
     }
     assert.equal(result.scenarios.capacity_warmup.tags.phase, 'warmup');
+    assert.equal(result.warmupPacingSeconds, 1);
     assert.ok(Object.values(result.scenarios).filter(s => s.tags.stable === 'false')
       .every(s => ['ramp', 'warmup'].includes(s.tags.phase)));
   }

@@ -53,5 +53,6 @@ export function capacityExecution(profile, tags = {}) {
     previous = w.target;
   }
   if (elapsed > 3000) throw new TypeError('Kit JWT horizon: maximum 50 minutes');
-  return { scenarios, levels, budget, pacingSeconds: profile.pacingSeconds ?? 0 };
+  return { scenarios, levels, budget, pacingSeconds: profile.pacingSeconds ?? 0,
+    warmupPacingSeconds: profile.pacingSeconds ?? 1 };
 }

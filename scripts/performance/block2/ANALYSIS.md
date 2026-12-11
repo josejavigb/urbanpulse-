@@ -12,7 +12,7 @@ node scripts/performance/block2/capacity-config.mjs perfil.json > scripts/perfor
 scripts/performance/run.sh exp2-capacity 3 --size 10000
 ```
 
-El perfil reutiliza los formatos de examples.json (son ejemplos, no tasas oficiales). `warmupSeconds` vale 30 por defecto; `samplesPerScenario` es obligatorio para altas y reserva particiones disjuntas, también para calentamiento/rampas. No se reciclan muestras. Con volume v2 se permiten como máximo 10 VUs de mapa u 50 de altas; por encima faltan cuentas distintas y se rechaza, no se comparten silenciosamente. Ampliar esas cuentas corresponde al contrato de datos de José/Nacho.
+El perfil reutiliza los formatos de examples.json (son ejemplos, no tasas oficiales). `warmupSeconds` vale 30 por defecto, con 1 VU y pacing de 1 s del kit (o el pacing explícito del perfil cerrado), para no calentar con un bucle sin límite; `samplesPerScenario` es obligatorio para altas y reserva particiones disjuntas, también para calentamiento/rampas. No se reciclan muestras. Con volume v2 se permiten como máximo 10 VUs de mapa u 50 de altas; por encima faltan cuentas distintas y se rechaza, no se comparten silenciosamente. Ampliar esas cuentas corresponde al contrato de datos de José/Nacho.
 
 Cada rampa y meseta tiene un escenario, y un margen gracefulStop antes del siguiente. Las rampas llevan phase=ramp/stable=false y no acreditan capacidad sostenida. Las mesetas llevan phase=measure/stable=true y carga/unidad/duración declaradas. El plazo total, incluidos márgenes, debe caber en los 50 minutos del kit; no se renuevan tokens por cuenta propia.
 
