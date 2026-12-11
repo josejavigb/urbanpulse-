@@ -141,6 +141,104 @@ class StatusChangeServiceTest {
         verifyNoInteractions(eventPublisher);
     }
 
+    // --- Técnico designado (spec lifecycle/015, criterios 13 a 17) ---
+
+    @Test
+    void start_byDesignatedTechnician_movesToInProgressAndAccepts() {
+        // given (criterio 13): designado el usuario actual (7), técnico del departamento 3
+        Assignment designated = givenActiveAssignmentDesignating(7L, null);
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        IncidentResponse response = service.start(42L);
+
+        // then
+        assertThat(response.status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(designated.getTechnicianId()).isEqualTo(7L);
+    }
+
+    @Test
+    void start_byOtherTechnicianOfDepartment_throwsForbiddenAndChangesNothing() {
+        // given (criterio 14): designado el 8; el 7 es del departamento, pero no es el designado
+        Assignment designated = givenActiveAssignmentDesignating(8L, null);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_byDesignatedTechnicianNoLongerInDepartment_throwsForbidden() {
+        // given (criterio 15): sigue designado, pero ya no es del departamento (o el departamento está de baja)
+        Assignment designated = givenActiveAssignmentDesignating(7L, null);
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of());
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_withoutDesignation_anyTechnicianOfDepartment() {
+        // given (criterio 16)
+        Assignment withoutDesignation = givenActiveAssignmentDesignating(null, null);
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        service.start(42L);
+
+        // then
+        assertThat(withoutDesignation.getTechnicianId()).isEqualTo(7L);
+        verify(userDirectory, never()).memberIdsOf(any());
+    }
+
+    @Test
+    void start_errorOrder_roleNotFoundConflictThenForbidden() {
+        // given (criterio 17): designado otro, pero la incidencia ya no está en ASSIGNED: 409, no 403
+        givenActiveAssignmentDesignating(8L, null);
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        when(incidentService.changeStatus(42L, IncidentStatus.IN_PROGRESS))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.IN_PROGRESS));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(InvalidStatusTransitionException.class);
+        verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void start_afterReassignment_usesCurrentAssignmentNotPrevious() {
+        // given (Q-4): designado el 7, y se reasigna al 8 antes de la siguiente petición del 7
+        givenActiveAssignmentDesignating(7L, null);
+        givenActiveAssignmentDesignating(8L, null);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then: manda la asignación vigente al leerla en la petición, no la que había
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).changeStatus(any(), any());
+    }
+
+    private Assignment givenActiveAssignmentDesignating(Long technicianId, Long teamId) {
+        Assignment assignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"), technicianId,
+                teamId);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(assignment));
+        return assignment;
+    }
+
+    private void assertForbiddenChangedNothing(Assignment active) {
+        assertThat(active.getTechnicianId()).isNull();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+    }
+
     @Test
     void start_technicianOfTwoDepartments_startsTheOneOfTheSecond() {
         // given (spec 010, criterio 3)
