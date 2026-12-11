@@ -25,7 +25,9 @@ class LifecycleActionTest {
                 Arguments.of(LifecycleAction.START, IncidentStatus.IN_PROGRESS, Set.of(Role.TECHNICIAN), false),
                 Arguments.of(LifecycleAction.RESOLVE, IncidentStatus.RESOLVED, Set.of(Role.TECHNICIAN), true),
                 Arguments.of(LifecycleAction.CLOSE, IncidentStatus.CLOSED, Set.of(Role.OPERATOR), false),
-                Arguments.of(LifecycleAction.REOPEN, IncidentStatus.REOPENED, Set.of(Role.CITIZEN, Role.OPERATOR), true));
+                Arguments.of(LifecycleAction.REOPEN, IncidentStatus.REOPENED, Set.of(Role.CITIZEN, Role.OPERATOR), true),
+                // Spec lifecycle/016, decisión 3: el ciudadano confirma la resolución
+                Arguments.of(LifecycleAction.CONFIRM, IncidentStatus.CLOSED, Set.of(Role.CITIZEN), false));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -39,9 +41,9 @@ class LifecycleActionTest {
     }
 
     @Test
-    void values_comparedWithSpecTable_haveEightActions() {
-        // when / then: las 7 de la spec 001 y la asignación (ASSIGN) de la spec 002
-        assertThat(LifecycleAction.values()).hasSize(8);
+    void values_comparedWithSpecTable_haveNineActions() {
+        // when / then: las 7 de la spec 001, la asignación (ASSIGN) de la spec 002 y la confirmación (CONFIRM) de la 016
+        assertThat(LifecycleAction.values()).hasSize(9);
     }
 
     @Test
@@ -62,7 +64,8 @@ class LifecycleActionTest {
                 Arguments.of(LifecycleAction.START, "INCIDENT_STARTED"),
                 Arguments.of(LifecycleAction.RESOLVE, "INCIDENT_RESOLVED"),
                 Arguments.of(LifecycleAction.CLOSE, "INCIDENT_CLOSED"),
-                Arguments.of(LifecycleAction.REOPEN, "INCIDENT_REOPENED"));
+                Arguments.of(LifecycleAction.REOPEN, "INCIDENT_REOPENED"),
+                Arguments.of(LifecycleAction.CONFIRM, "INCIDENT_CONFIRMED"));
     }
 
     @ParameterizedTest(name = "{0}")
