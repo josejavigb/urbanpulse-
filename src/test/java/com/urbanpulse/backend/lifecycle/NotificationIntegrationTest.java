@@ -134,6 +134,22 @@ class NotificationIntegrationTest {
     }
 
     @Test
+    void confirm_citizenConfirmsOwnIncident_isNotNotified() throws Exception {
+        // given (spec lifecycle/016, criterio 3)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(citizen);
+        jdbc.update("update incidents set status = 'RESOLVED' where id = ?", incidentId);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        MvcResult result = mvc.perform(post("/api/v1/incidents/" + incidentId + ":confirm")).andReturn();
+
+        // then: el cambio se hace, pero durante un rato no aparece ningún aviso para él
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3)).until(() -> countFor(citizen) == 0);
+    }
+
+    @Test
     void criterion3_requestInfo_notifiesTheReporterWithTheReason() throws Exception {
         // given
         long citizen = NEXT_USER.incrementAndGet();

@@ -55,6 +55,7 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.fullName").value("Ana Pérez"))
                 .andExpect(jsonPath("$.role").value("CITIZEN"))
                 .andExpect(jsonPath("$.createdAt").value("2026-10-27T09:00:00Z"))
+                .andExpect(jsonPath("$.teamIds.length()").value(0))
                 .andExpect(jsonPath("$.password").doesNotExist())
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
     }

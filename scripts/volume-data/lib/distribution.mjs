@@ -7,7 +7,7 @@
 
 /* distribution:begin */
 const DISTRIBUTION_JSON = {
-  "scriptVersion": "1",
+  "scriptVersion": "2",
   "weekdayShare": 0.75,
   "workingHoursShare": 0.85,
   "workingHours": [8, 21],

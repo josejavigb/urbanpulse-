@@ -51,20 +51,18 @@ Transiciones que define el enunciado: REPORTED→VALIDATED, REPORTED→REJECTED,
 
 Toda transición no listada devuelve **409** con `code: INVALID_STATUS_TRANSITION`.
 
-## Requisitos de la v1 (propuesta v12)
+## Alcance por versión
 
-Según la propuesta v12 se cubren 23 de los 26, y quedan fuera **RF20** (asistencia con un modelo entrenado), **RF25** (correlación histórica) y **RAG**. Además, el equipo acotó la v1 a lo urbano con datos de Málaga:
-
-- **RF10:** prioridad manual o asistida por una sugerencia por categoría (spec `lifecycle/012`); la predicción es el RF20, fuera de la v1.
+- **`v0.1.0`** (primera versión, entregada; es la "v1" de las specs y ADR anteriores): según la propuesta v12, 23 de los 26 RF, acotados a lo urbano con datos de Málaga. Sin meteorología (RF23), sin dirección normalizada (RF04, deuda D-05 de `incidents`), sin similitud por texto (RF16) y sin informes (RF19).
+- **`v1.0.0`** (entrega final): los 26 RF de `docs/rf.md`. RF04 sale del callejero municipal, sin geocodificador externo (#335); RF16 suma la similitud por texto (#334); RF19 va en #45; RF23 trae la meteorología de la AEMET con el servicio de datos externos (DD-002). **RF20** (asistencia con un modelo), **RF25** (correlación histórica) y el **RAG** están pendientes de decidir con el profesor: la propuesta v12 los dejaba fuera.
+- **RF10:** prioridad manual o asistida por una sugerencia por categoría (spec `lifecycle/012`); la predicción sería el RF20.
 - **RF14:** notificaciones dentro de la app y, si el usuario lo activa, también por correo (ADR-0013, spec `lifecycle/005`).
-- **RF23:** solo fuentes de Málaga, sin meteorología.
-- **RF04:** sin geocodificador externo.
 
 Requisitos con trampa:
 
 - **RF04:** coordenadas + dirección normalizada + **precisión** de la localización (`accuracyMeters`).
 - **RF05:** validar tipo y tamaño de los adjuntos.
 - **RF10:** prioridad manual o asistida, **guardando siempre la justificación**.
-- **RF16:** proximidad + tiempo (+ semántica, que no entra en la v1). Se sugiere; no se bloquea.
+- **RF16:** proximidad + tiempo + semántica (la similitud por texto llega en la `v1.0.0`, #334). Se sugiere; no se bloquea.
 - **RF22:** si hay varios activos cercanos, se **presentan opciones**; no se asume uno.
 - **RF26:** una fuente externa caída nunca impide crear la incidencia (ADR-0004).

@@ -116,6 +116,17 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
 
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'AUDITOR'])('%s ve el aviso de acceso denegado en /admin/teams y vuelve a su inicio con "Ir a mi área" (spec frontend/020, criterio 2)', async role => {
+    const router = renderAt('/admin/teams', role)
+
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/admin/teams')
+    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
+    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Bandeja', '/inbox'], TECHNICIAN: ['Bandeja', '/inbox'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
+    expect(await heading(home[role as keyof typeof home][0])).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
+  })
+
   it('el ciudadano llega a Nueva desde la navegación y solo marca esa sección', async () => {
     const router = renderAt('/', 'CITIZEN')
     await heading('Mis incidencias')

@@ -34,7 +34,7 @@ Mientras no haya una elección explícita, la aplicación usa el tema del sistem
 
 - Ciudadano: Mis incidencias, Nueva, Avisos y Perfil.
 - Operador: Bandeja, Mapa, Avisos y Perfil. Técnico: Bandeja, Avisos y Perfil. El formulario de alta es de uso ciudadano.
-- Administrador: Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en `/admin` (spec `frontend/008`): departamentos, categorías, cuentas de personal (spec `frontend/017`), técnicos (spec `frontend/016`) y auditoría.
+- Administrador: Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en `/admin` (spec `frontend/008`): departamentos, categorías, cuentas de personal (spec `frontend/017`), técnicos (spec `frontend/016`), equipos de técnicos (`/admin/teams`, spec `frontend/020`) y auditoría.
 - Mapa (`/map`, spec `frontend/018`) es para `OPERATOR` y `ADMIN`. El técnico no lo tiene hasta que `search` lo limite a sus departamentos (deuda D-S2).
 
 La disponibilidad de un enlace es presentación; no sustituye las guardas de sesión y rol ni los permisos del backend. Las pantallas de negocio, la sesión y los contratos de API conservan sus responsables originales.

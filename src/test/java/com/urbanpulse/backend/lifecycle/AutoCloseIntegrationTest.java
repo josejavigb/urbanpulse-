@@ -152,6 +152,23 @@ class AutoCloseIntegrationTest {
     }
 
     @Test
+    void closeExpired_confirmedByTheCitizen_leavesItAlone() {
+        // given (spec lifecycle/016, criterio 10): el ciudadano confirma antes de que pase la tarea
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedDaysAgo(citizen, 8);
+        asUser(citizen, Role.CITIZEN);
+        statusChangeService.confirm(incidentId);
+
+        // when
+        task.closeExpired();
+
+        // then: un solo cierre, el del ciudadano
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(changesTo(incidentId, IncidentStatus.CLOSED)).singleElement()
+                .satisfies(change -> assertThat(((Number) change.get("actor_id")).longValue()).isEqualTo(citizen));
+    }
+
+    @Test
     void closeExpired_withCitizenCommentAfterResolving_closesAnyway() {
         // given (criterio 4): el comentario no reinicia el plazo
         long citizen = NEXT_USER.incrementAndGet();
