@@ -219,7 +219,9 @@ public class AssignmentService {
                 assignment.getTechnicianId(),
                 assignment.getAssignedBy(),
                 assignment.getStartedAt(),
-                assignment.getEndedAt()
+                assignment.getEndedAt(),
+                assignment.getDesignatedTechnicianId(),
+                assignment.getDesignatedTeamId()
         );
     }
 
