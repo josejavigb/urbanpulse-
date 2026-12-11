@@ -84,4 +84,21 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     await screen.findByRole('heading', { name: incident.title })
     expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument()
   })
+  it('el ciudadano dueño de una RESOLVED ve "Sí, está resuelta" junto a "Reabrir incidencia" (spec lifecycle/016)', async () => {
+    renderApp('/incidents/42', 'CITIZEN')
+    expect(await screen.findByRole('button', { name: 'Sí, está resuelta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reabrir incidencia' })).toBeInTheDocument()
+  })
+  it.each([
+    ['CITIZEN', 'IN_PROGRESS', 1],
+    ['CITIZEN', 'CLOSED', 1],
+    ['CITIZEN', 'RESOLVED', 99],
+    ['OPERATOR', 'RESOLVED', 1],
+    ['ADMIN', 'RESOLVED', 1],
+  ] as const)('%s no ve confirmar en una %s del usuario %i (spec lifecycle/016, criterio 15)', async (role, status, reporterId) => {
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status, reporterId })))
+    renderApp('/incidents/42', role)
+    await screen.findByRole('heading', { name: incident.title })
+    expect(screen.queryByRole('button', { name: 'Sí, está resuelta' })).not.toBeInTheDocument()
+  })
 })

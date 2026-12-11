@@ -4,8 +4,9 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Datos de los usuarios para otros módulos (API pública de identity, specs identity/009 e identity/011). No lee el
- * usuario actual ni exige ningún rol: se puede llamar desde un listener. Los demás módulos la simulan en sus tests.
+ * Datos de los usuarios y de los equipos para otros módulos (API pública de identity, specs identity/009, identity/011
+ * e identity/014). No lee el usuario actual ni exige ningún rol: se puede llamar desde un listener. Los demás módulos
+ * la simulan en sus tests.
  */
 public interface UserDirectory {
 
@@ -27,4 +28,17 @@ public interface UserDirectory {
      * técnicos, está dado de baja, no existe o el id es null. Si la consulta falla, lanza la excepción.
      */
     Set<Long> technicianIdsIn(Long departmentId);
+
+    /**
+     * El departamento del equipo, si el equipo existe y está activo y su departamento también (spec identity/014).
+     * Vacío en cualquier otro caso o si el id es null. Si la consulta falla, lanza la excepción.
+     */
+    Optional<Long> departmentOfTeam(Long teamId);
+
+    /**
+     * Los ids de los miembros del equipo que siguen siendo técnicos de su departamento, si el equipo y el departamento
+     * están activos (spec identity/014). Vacío si no tiene, si alguno de los dos está de baja, si no existe o si el id
+     * es null. Si la consulta falla, lanza la excepción: nunca devuelve vacío por un error.
+     */
+    Set<Long> memberIdsOf(Long teamId);
 }

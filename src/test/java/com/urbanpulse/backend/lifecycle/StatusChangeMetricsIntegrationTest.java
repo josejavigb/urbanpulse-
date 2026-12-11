@@ -144,6 +144,36 @@ class StatusChangeMetricsIntegrationTest {
     }
 
     @Test
+    void confirm_byTheOwner_countsOneClosed() throws Exception {
+        // given (spec 016, criterio 4)
+        long incidentId = incidentIn(IncidentStatus.RESOLVED);
+        asReporterOf(incidentId);
+        Map<IncidentStatus, Double> before = counts();
+
+        // when
+        MvcResult result = confirm(incidentId);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(deltas(before)).isEqualTo(onlyOne(IncidentStatus.CLOSED));
+    }
+
+    @Test
+    void confirm_outsideResolved_returns409AndCountsNothing() throws Exception {
+        // given (spec 016, criterio 4)
+        long incidentId = incidentIn(IncidentStatus.IN_PROGRESS);
+        asReporterOf(incidentId);
+        Map<IncidentStatus, Double> before = counts();
+
+        // when
+        MvcResult result = confirm(incidentId);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(deltas(before)).isEqualTo(none());
+    }
+
+    @Test
     void validate_withoutTheRole_returns403AndCountsNothing() throws Exception {
         // given (criterio 5)
         long incidentId = incidentIn(IncidentStatus.REPORTED);
@@ -243,6 +273,16 @@ class StatusChangeMetricsIntegrationTest {
                 "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
         jdbc.update("update incidents set status = ? where id = ?", status.name(), incidentId);
         return incidentId;
+    }
+
+    // El usuario actual pasa a ser el ciudadano que reportó la incidencia
+    private void asReporterOf(long incidentId) {
+        long reporterId = jdbc.queryForObject("select reporter_id from incidents where id = ?", Long.class, incidentId);
+        LifecycleTestUsers.asUser(currentUserService, reporterId, Role.CITIZEN);
+    }
+
+    private MvcResult confirm(long incidentId) throws Exception {
+        return mvc.perform(post("/api/v1/incidents/" + incidentId + ":confirm")).andReturn();
     }
 
     private long department() {

@@ -32,9 +32,10 @@ Toda PR necesita un issue previo, salvo los cambios triviales: una línea, una e
 - **Labels:**
   - `block: <módulo>`, o `documentation` si no es de un módulo;
   - el tipo (`bug`, `enhancement`, `refactor`…);
-  - la prioridad (`priority: low`, `priority: medium` o `priority: high`).
+  - la prioridad (`priority: low`, `priority: medium` o `priority: high`);
+  - la etapa del reparto (`etapa: 1` a `etapa: 4`, `docs/reparto.md`, sección 4).
 - **Asignado** a quien lo va a hacer, y **añadido al Project UrbanPulse**. Muévelo por sus columnas según avance: Backlog → Ready → In Progress → In Review. Al fusionar la PR pasa solo a Done.
-- **Milestone** solo si implementa algo del alcance de esa versión, como un RF de la v1.
+- **Milestone** con la versión en la que sale, `v0.2.0` o `v1.0.0`, solo si es funcionalidad del producto o la tarea que cierra la versión. La documentación, los tests y los experimentos no llevan milestone.
 
 ### 2. Spec → plan → build → test
 
