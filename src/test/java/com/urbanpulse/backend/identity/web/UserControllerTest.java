@@ -119,6 +119,27 @@ class UserControllerTest {
     }
 
     @Test
+    void me_asTechnician_returnsTheTeamIdsBesideTheUsualFields() throws Exception {
+        // given: spec identity/014, criterios 40 y 42
+        User technician = user(5L, Role.TECHNICIAN);
+        when(authService.currentUser()).thenReturn(technician);
+        when(staff.departmentsOf(technician)).thenReturn(List.of(new UserDepartmentName(5L, 2L, "Alumbrado público")));
+        when(staff.teamIdsOf(technician)).thenReturn(List.of(10L, 12L));
+
+        // when / then
+        mvc.perform(get("/api/v1/users/me"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(5))
+                .andExpect(jsonPath("$.email").value(technician.getEmail()))
+                .andExpect(jsonPath("$.fullName").value(technician.getFullName()))
+                .andExpect(jsonPath("$.role").value("TECHNICIAN"))
+                .andExpect(jsonPath("$.createdAt").exists())
+                .andExpect(jsonPath("$.departments[0].name").value("Alumbrado público"))
+                .andExpect(jsonPath("$.teamIds", contains(10, 12)))
+                .andExpect(jsonPath("$.length()").value(7));
+    }
+
+    @Test
     void me_asTechnicianWithoutDepartments_returnsAnEmptyList() throws Exception {
         // given: criterio 14
         User technician = user(5L, Role.TECHNICIAN);
@@ -136,10 +157,11 @@ class UserControllerTest {
         // given: criterio 14, el servicio devuelve vacío para quien no es técnico
         when(authService.currentUser()).thenReturn(user(3L, Role.OPERATOR));
 
-        // when / then
+        // when / then: y teamIds vacío (spec identity/014, criterio 40)
         mvc.perform(get("/api/v1/users/me"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.departments", hasSize(0)));
+                .andExpect(jsonPath("$.departments", hasSize(0)))
+                .andExpect(jsonPath("$.teamIds", hasSize(0)));
     }
 
     @Test

@@ -20,6 +20,7 @@ import com.urbanpulse.backend.identity.domain.DepartmentRepository;
 import com.urbanpulse.backend.identity.domain.User;
 import com.urbanpulse.backend.identity.domain.UserDepartment;
 import com.urbanpulse.backend.identity.domain.UserDepartmentName;
+import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
 import com.urbanpulse.backend.identity.domain.UserDepartmentRepository;
 import com.urbanpulse.backend.identity.domain.UserRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
@@ -34,7 +35,10 @@ import org.mockito.Mockito;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.util.ReflectionTestUtils;
 
-/** Fijar los departamentos de un técnico (spec identity/011, criterios 7 a 12). */
+/**
+ * Fijar los departamentos de un técnico (spec identity/011, criterios 7 a 12), que lo saca de los equipos de los
+ * departamentos que pierde (spec identity/014, criterios 22, 23 y 25).
+ */
 class TechnicianDepartmentServiceTest {
 
     private static final long ADMIN_ID = 1L;
@@ -45,8 +49,9 @@ class TechnicianDepartmentServiceTest {
     private final UserDepartmentRepository memberships = mock(UserDepartmentRepository.class);
     private final CurrentUserService currentUser = mock(CurrentUserService.class);
     private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
-    private final TechnicianDepartmentService service =
-            new TechnicianDepartmentService(users, new ActiveDepartments(departments), memberships, currentUser, events);
+    private final TeamMemberRepository teamMembers = mock(TeamMemberRepository.class);
+    private final TechnicianDepartmentService service = new TechnicianDepartmentService(users,
+            new ActiveDepartments(departments), memberships, teamMembers, currentUser, events);
 
     @BeforeEach
     void givenAnAdminAndATechnician() {
@@ -76,6 +81,53 @@ class TechnicianDepartmentServiceTest {
         assertThat(audited.getValue().resourceId()).isEqualTo(TECHNICIAN_ID);
         assertThat(audited.getValue().actorId()).isEqualTo(ADMIN_ID);
         assertThat(audited.getValue().detail()).isEqualTo("Departamentos: 1 → 2, 3");
+    }
+
+    @Test
+    void setDepartments_removingADepartmentWithTeams_takesTheTechnicianOutOfThemAndSaysSoInTheAudit() {
+        // given: spec identity/014, criterios 22 y 23. Tenía el 1 y el 2, se queda con el 2; en el 1 era de los equipos 10 y 11
+        when(departments.findAllById(any())).thenReturn(List.of(department(2L, true)));
+        when(memberships.findActiveDepartmentIds(TECHNICIAN_ID, Role.TECHNICIAN)).thenReturn(List.of(1L, 2L));
+        when(teamMembers.findTeamIdsOfUserInDepartments(TECHNICIAN_ID, List.of(1L))).thenReturn(List.of(10L, 11L));
+
+        // when
+        service.setDepartments(TECHNICIAN_ID, List.of(2L));
+
+        // then
+        verify(teamMembers).deleteFromTeamsOfDepartments(TECHNICIAN_ID, List.of(1L));
+        ArgumentCaptor<AuditableAction> audited = ArgumentCaptor.forClass(AuditableAction.class);
+        verify(events).publishEvent(audited.capture());
+        assertThat(audited.getValue().detail()).isEqualTo("Departamentos: 1, 2 → 2. Sale de los equipos: 10, 11");
+    }
+
+    @Test
+    void setDepartments_removingADepartmentWithoutTeamsOfHis_keepsTheUsualDetail() {
+        // given: criterio 25
+        when(departments.findAllById(any())).thenReturn(List.of(department(2L, true)));
+        when(memberships.findActiveDepartmentIds(TECHNICIAN_ID, Role.TECHNICIAN)).thenReturn(List.of(1L, 2L));
+        when(teamMembers.findTeamIdsOfUserInDepartments(TECHNICIAN_ID, List.of(1L))).thenReturn(List.of());
+
+        // when
+        service.setDepartments(TECHNICIAN_ID, List.of(2L));
+
+        // then
+        verify(teamMembers, never()).deleteFromTeamsOfDepartments(any(), any());
+        ArgumentCaptor<AuditableAction> audited = ArgumentCaptor.forClass(AuditableAction.class);
+        verify(events).publishEvent(audited.capture());
+        assertThat(audited.getValue().detail()).isEqualTo("Departamentos: 1, 2 → 2");
+    }
+
+    @Test
+    void setDepartments_onlyAddingDepartments_doesNotTouchTheTeams() {
+        // given: criterio 25
+        when(departments.findAllById(any())).thenReturn(List.of(department(1L, true), department(2L, true)));
+        when(memberships.findActiveDepartmentIds(TECHNICIAN_ID, Role.TECHNICIAN)).thenReturn(List.of(1L));
+
+        // when
+        service.setDepartments(TECHNICIAN_ID, List.of(1L, 2L));
+
+        // then
+        verifyNoInteractions(teamMembers);
     }
 
     @Test
