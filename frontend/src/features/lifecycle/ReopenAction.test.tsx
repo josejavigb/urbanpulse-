@@ -104,3 +104,64 @@ describe('ReopenAction (spec frontend/002, criterio 7)', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Revisa los campos marcados.')
   })
 })
+
+type Confirm = { body: string; authorization: string | null }
+
+// :confirm de la incidencia 42, con la respuesta que pida cada test
+function confirmResponds(status: number, problem?: Record<string, unknown>): Confirm[] {
+  const calls: Confirm[] = []
+  server.use(http.post('*/api/v1/incidents/42:confirm', async ({ request }) => {
+    calls.push({ body: await request.text(), authorization: request.headers.get('Authorization') })
+    return problem
+      ? HttpResponse.json({ status, requestId: 'req-test', ...problem }, { status })
+      : HttpResponse.json({ id: 42, status: 'CLOSED' })
+  }))
+  return calls
+}
+
+describe('ReopenAction: el ciudadano confirma la resolución (spec lifecycle/016)', () => {
+  it('"Sí, está resuelta" pide el "¿Seguro?" y, al confirmar, llama a :confirm sin cuerpo, avisa y recarga (criterio 13)', async () => {
+    const calls = confirmResponds(200)
+    const onChanged = vi.fn()
+    renderWithSession(<ReopenAction incidentId={42} onChanged={onChanged} />, 'CITIZEN')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Sí, está resuelta' }))
+    expect(screen.getByText('¿Seguro?')).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByRole('status')).toHaveTextContent('Gracias, la incidencia queda cerrada.')
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    expect(calls).toEqual([{ body: '', authorization: 'Bearer token-1' }])
+    expect(screen.queryByRole('button', { name: 'Sí, está resuelta' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument()
+  })
+
+  it('Cancelar en el "¿Seguro?" no llama a la API y vuelve a los dos botones (criterio 13)', async () => {
+    const calls = confirmResponds(200)
+    renderWithSession(<ReopenAction incidentId={42} onChanged={vi.fn()} />, 'CITIZEN')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Sí, está resuelta' }))
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }))
+
+    expect(calls).toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Sí, está resuelta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reabrir incidencia' })).toBeInTheDocument()
+  })
+
+  it('un 409 muestra el texto de INVALID_STATUS_TRANSITION y no el de éxito (criterio 14)', async () => {
+    confirmResponds(409, { code: 'INVALID_STATUS_TRANSITION', detail: 'texto del servidor que no se enseña' })
+    const onChanged = vi.fn()
+    renderWithSession(<ReopenAction incidentId={42} onChanged={onChanged} />, 'CITIZEN')
+    const user = userEvent.setup()
+
+    await user.click(screen.getByRole('button', { name: 'Sí, está resuelta' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Otra persona ha cambiado la incidencia mientras tanto.')
+    expect(screen.queryByText('Gracias, la incidencia queda cerrada.')).not.toBeInTheDocument()
+    expect(onChanged).not.toHaveBeenCalled()
+  })
+})

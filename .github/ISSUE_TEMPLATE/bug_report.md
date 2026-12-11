@@ -6,7 +6,7 @@ labels: bug
 ---
 
 <!-- Título con el prefijo de Conventional Commits: fix(<modulo>): descripción en minúsculas y sin corchetes.
-     Labels: bug (ya puesto), block: <modulo> (o documentation) y priority: low/medium/high.
+     Labels: bug (ya puesto), block: <modulo> (o documentation), priority: low/medium/high y etapa: 1 a 4 (docs/reparto.md, sección 4).
      Milestone: solo si el bug afecta a algo de la versión en curso (AGENTS.md, "Issues y Project"). -->
 
 ## Descripción

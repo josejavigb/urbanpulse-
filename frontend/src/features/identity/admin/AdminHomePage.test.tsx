@@ -18,6 +18,20 @@ describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
     expect(router.state.location.pathname).toBe('/admin/departments')
   })
 
+  it('lleva a Equipos (spec frontend/020, criterio 1)', async () => {
+    server.use(http.get('*/api/v1/departments', () => HttpResponse.json([])))
+    const router = renderApp('/admin', 'ADMIN')
+    await screen.findByRole('heading', { level: 1, name: 'Administración' })
+
+    const link = screen.getByRole('link', { name: /^Equipos/ })
+    expect(link).toHaveAttribute('href', '/admin/teams')
+    expect(link).toHaveTextContent('Los técnicos de cada departamento que trabajan juntos.')
+
+    await act(() => link.click())
+    expect(router.state.location.pathname).toBe('/admin/teams')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Equipos' })).toBeInTheDocument()
+  })
+
   it('lleva a Prioridad sugerida (spec lifecycle/012, criterio 28)', async () => {
     server.use(
       http.get('*/api/v1/categories', () => HttpResponse.json([])),

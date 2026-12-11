@@ -6,8 +6,8 @@ labels: ""
 ---
 
 <!-- Título con el prefijo de Conventional Commits del tipo de cambio: refactor(<modulo>): …, test(<modulo>): …, build: …, ci: …, docs: …, en minúsculas y sin corchetes.
-     Labels: block: <modulo> (o documentation), el tipo (refactor, dependencies…) y priority: low/medium/high.
-     Milestone: solo si la tarea forma parte de una funcionalidad de la versión (AGENTS.md, "Issues y Project"). -->
+     Labels: block: <modulo> (o documentation), el tipo (refactor, dependencies…), priority: low/medium/high y etapa: 1 a 4 (docs/reparto.md, sección 4).
+     Milestone: solo si la tarea forma parte de una funcionalidad de la versión o la cierra (AGENTS.md, "Issues y Project"). -->
 
 ## Objetivo
 
