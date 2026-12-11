@@ -139,7 +139,7 @@ class NotificationListenerIntegrationTest {
         jdbc.update("insert into notification_preferences (user_id, email_enabled, updated_at) values (?, true, now())",
                 withEmail);
         long incidentId = incidentOf(NEXT_USER.incrementAndGet());
-        IncidentAssigned event = new IncidentAssigned(incidentId, department, Instant.now());
+        IncidentAssigned event = new IncidentAssigned(incidentId, department, Instant.now(), null, null);
 
         // when: entregado dos veces, a través del proxy asíncrono
         listener.on(event);
@@ -167,7 +167,7 @@ class NotificationListenerIntegrationTest {
                 .thenThrow(new IllegalStateException("identity no responde"))
                 .thenReturn(Set.of(first, second));
         long incidentId = incidentOf(NEXT_USER.incrementAndGet());
-        IncidentAssigned event = new IncidentAssigned(incidentId, department, Instant.now());
+        IncidentAssigned event = new IncidentAssigned(incidentId, department, Instant.now(), null, null);
         listener.on(event);
         await().atMost(MAX_WAIT).until(() -> countFor(first) == 1);
 
@@ -190,7 +190,7 @@ class NotificationListenerIntegrationTest {
         long technician = NEXT_USER.incrementAndGet();
         when(userDirectory.technicianIdsIn(department)).thenReturn(Set.of(technician));
         long incidentId = incidentOf(NEXT_USER.incrementAndGet());
-        IncidentAssigned event = new IncidentAssigned(incidentId, department, Instant.now());
+        IncidentAssigned event = new IncidentAssigned(incidentId, department, Instant.now(), null, null);
 
         // when
         new TransactionTemplate(transactionManager).executeWithoutResult(status -> {

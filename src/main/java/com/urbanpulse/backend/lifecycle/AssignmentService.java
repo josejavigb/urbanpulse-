@@ -142,8 +142,10 @@ public class AssignmentService {
                     actorId, saved.getCreatedAt()));
         }
         eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.ASSIGN, actorId, incidentId, fromStatus,
-                IncidentStatus.ASSIGNED, departmentId, reason, saved.getCreatedAt()));
-        eventPublisher.publishEvent(new IncidentAssigned(incidentId, departmentId, assignment.getStartedAt()));
+                IncidentStatus.ASSIGNED, departmentId, designation.technicianId(), designation.teamId(), reason,
+                saved.getCreatedAt()));
+        eventPublisher.publishEvent(new IncidentAssigned(incidentId, departmentId, assignment.getStartedAt(),
+                designation.technicianId(), designation.teamId()));
     }
 
     /**

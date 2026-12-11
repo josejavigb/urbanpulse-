@@ -347,7 +347,7 @@ class NotificationListenerTest {
         when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of(21L, 22L, 23L));
 
         // when
-        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT));
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
 
         // then
         ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
@@ -376,7 +376,7 @@ class NotificationListenerTest {
                 21L)).thenReturn(Optional.of(stored));
 
         // when
-        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT));
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
 
         // then
         assertThat(createdNotification().getEmailStatus()).isEqualTo(EmailStatus.PENDING);
@@ -392,7 +392,7 @@ class NotificationListenerTest {
         when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
 
         // when
-        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT));
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
 
         // then
         assertThat(createdNotification().getEmailStatus()).isNull();
@@ -406,7 +406,7 @@ class NotificationListenerTest {
         when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of());
 
         // when
-        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT));
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
 
         // then
         verify(notificationRepository, never()).insertIfAbsent(any());
@@ -421,7 +421,7 @@ class NotificationListenerTest {
         when(userDirectory.technicianIdsIn(3L)).thenThrow(failure);
 
         // when / then
-        assertThatThrownBy(() -> listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT))).isSameAs(failure);
+        assertThatThrownBy(() -> listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null))).isSameAs(failure);
         verify(notificationRepository, never()).insertIfAbsent(any());
         verifyNoInteractions(eventPublisher);
     }
@@ -433,7 +433,7 @@ class NotificationListenerTest {
         when(userDirectory.technicianIdsIn(4L)).thenReturn(Set.of(24L));
 
         // when
-        listener.on(new IncidentAssigned(42L, 4L, OCCURRED_AT));
+        listener.on(new IncidentAssigned(42L, 4L, OCCURRED_AT, null, null));
 
         // then
         assertThat(createdNotification().getRecipientId()).isEqualTo(24L);

@@ -849,6 +849,57 @@ class AssignmentServiceTest {
         assertThat(captor.getAllValues().get(1).getDesignatedTeamId()).isNull();
     }
 
+    @Test
+    void assign_withTechnician_publishesDesignatedTechnician() {
+        // given (criterio 18 y 23)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.designatedTechnicianId()).isEqualTo(TECHNICIAN_ID);
+            assertThat(event.designatedTeamId()).isNull();
+        });
+        assertThat(published(AuditableAction.class).get(0).detail())
+                .isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Técnico: 9. Motivo: " + REASON);
+    }
+
+    @Test
+    void assign_withTeam_publishesDesignatedTeam() {
+        // given (parte B)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        givenTeam(Optional.of(DEPARTMENT_ID), Set.of(TECHNICIAN_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, TEAM_ID, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.designatedTeamId()).isEqualTo(TEAM_ID);
+            assertThat(event.designatedTechnicianId()).isNull();
+        });
+        assertThat(published(AuditableAction.class).get(0).detail())
+                .isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Equipo: 5. Motivo: " + REASON);
+    }
+
+    @Test
+    void assign_withoutDesignation_publishesNulls() {
+        // given (criterio 18)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.designatedTechnicianId()).isNull();
+            assertThat(event.designatedTeamId()).isNull();
+        });
+    }
+
     private void givenTeam(Optional<Long> department, Set<Long> members) {
         when(userDirectory.departmentOfTeam(TEAM_ID)).thenReturn(department);
         when(userDirectory.memberIdsOf(TEAM_ID)).thenReturn(members);
