@@ -221,6 +221,71 @@ describe('StaffActionPanel: "Empezar" solo en los departamentos del técnico (sp
   })
 })
 
+describe('StaffActionPanel: "Empezar" con técnico o equipo designado (spec lifecycle/015, criterio 28 y Q-5)', () => {
+  // La técnica de prueba tiene id 3 y los departamentos 2 y 1
+  function meRespond(teamIds: number[]) {
+    server.use(http.get('*/api/v1/users/me', () => HttpResponse.json({ ...users.TECHNICIAN, teamIds })))
+  }
+
+  it('con otro técnico designado no ve "Empezar", aunque sea del departamento', async () => {
+    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: 99, designatedTeamId: null }])
+    renderPanel('TECHNICIAN', 'ASSIGNED')
+
+    expect(await actionButtons()).toEqual([])
+  })
+
+  it('si el designado es ella y es del departamento, ve "Empezar"', async () => {
+    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: 3, designatedTeamId: null }])
+    renderPanel('TECHNICIAN', 'ASSIGNED')
+
+    expect(await actionButtons()).toEqual(['Empezar'])
+  })
+
+  it('si es la designada pero ya no es del departamento, no ve "Empezar"', async () => {
+    assignmentsRespond([{ id: 8, departmentId: 9, technicianId: null, endedAt: null, designatedTechnicianId: 3, designatedTeamId: null }])
+    renderPanel('TECHNICIAN', 'ASSIGNED')
+
+    expect(await actionButtons()).toEqual([])
+  })
+
+  it('con un equipo designado lo ve si el equipo está en sus teamIds', async () => {
+    meRespond([7, 5])
+    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: null, designatedTeamId: 5 }])
+    renderPanel('TECHNICIAN', 'ASSIGNED')
+
+    expect(await actionButtons()).toEqual(['Empezar'])
+  })
+
+  it.each([[[]], [[7]]])('con un equipo designado no lo ve un técnico del departamento con teamIds %j', async teamIds => {
+    meRespond(teamIds)
+    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: null, designatedTeamId: 5 }])
+    renderPanel('TECHNICIAN', 'ASSIGNED')
+
+    expect(await actionButtons()).toEqual([])
+  })
+
+  it('si /users/me llega sin teamIds, con un equipo designado no lo ve', async () => {
+    server.use(http.get('*/api/v1/users/me', () => HttpResponse.json({ ...users.TECHNICIAN, teamIds: undefined })))
+    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: null, designatedTeamId: 5 }])
+    renderPanel('TECHNICIAN', 'ASSIGNED')
+
+    expect(await actionButtons()).toEqual([])
+  })
+
+  it('un 403 al empezar muestra el error y no rompe la pantalla (el servidor sigue decidiendo)', async () => {
+    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: 3, designatedTeamId: null }])
+    actionsRespond({ action: 'start', status: 403, code: 'FORBIDDEN' })
+    renderPanel('TECHNICIAN', 'ASSIGNED')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+    await user.click(await screen.findByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Acciones del personal' })).toBeInTheDocument()
+  })
+})
+
 describe('StaffActionPanel: acciones con motivo (criterios 2, 3 y 4)', () => {
   it.each([
     ['OPERATOR', 'REPORTED', 'Validar', 'validate'],
