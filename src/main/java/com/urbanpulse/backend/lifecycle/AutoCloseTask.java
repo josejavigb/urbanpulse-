@@ -33,7 +33,7 @@ import java.util.Optional;
 class AutoCloseTask {
 
     private static final Logger log = LoggerFactory.getLogger(AutoCloseTask.class);
-    private static final long SECONDS_PER_DAY = ChronoUnit.DAYS.getDuration().toSeconds();
+    private static final long NANOS_PER_DAY = ChronoUnit.DAYS.getDuration().toNanos();
 
     private final StatusChangeRepository statusChangeRepository;
     private final StatusChangeService statusChangeService;
@@ -163,12 +163,13 @@ class AutoCloseTask {
      */
     private Outcome warn(IncidentResponse incident, StatusChange resolved, Instant now, int days) {
 
-        long secondsLeft = Duration.between(now, resolved.getCreatedAt().plus(days, ChronoUnit.DAYS)).toSeconds();
+        long nanosLeft = Duration.between(now, resolved.getCreatedAt().plus(days, ChronoUnit.DAYS)).toNanos();
         // Redondeo hacia arriba: -floorDiv(-x, d) es el techo de x / d
-        long daysLeft = Math.max(1, -Math.floorDiv(-secondsLeft, SECONDS_PER_DAY));
+        long daysLeft = Math.max(1, -Math.floorDiv(-nanosLeft, NANOS_PER_DAY));
         try {
-            warnings.warn(incident.reporterId(), incident.id(), incident.title(), resolved.getId(), daysLeft, now);
-            return Outcome.WARNED;
+            // Solo cuenta si el aviso es nuevo: en las ejecuciones siguientes ya lo tiene
+            return warnings.warn(incident.reporterId(), incident.id(), incident.title(), resolved.getId(), daysLeft,
+                    now) ? Outcome.WARNED : Outcome.NONE;
         } catch (RuntimeException e) {
             log.warn("Cierre automatico: fallo al avisar de la incidencia {}", incident.id(), e);
             return Outcome.NONE;

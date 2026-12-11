@@ -25,8 +25,11 @@ final class NotificationWriter {
         this.eventPublisher = eventPublisher;
     }
 
-    /** Inserta el aviso si es nuevo (clave event_key y destinatario) y encola su correo si hace falta. */
-    void insertAndQueueEmail(Notification notification) {
+    /**
+     * Inserta el aviso si es nuevo (clave event_key y destinatario) y encola su correo si hace falta. Devuelve si lo
+     * ha insertado: false si ya existía.
+     */
+    boolean insertAndQueueEmail(Notification notification) {
 
         boolean emailEnabled = preferenceRepository.findByUserId(notification.getRecipientId())
                 .map(NotificationPreference::isEmailEnabled)
@@ -34,12 +37,14 @@ final class NotificationWriter {
         if (emailEnabled) {
             notification.requestEmail();
         }
-        if (notificationRepository.insertIfAbsent(notification) == 1 && emailEnabled) {
+        boolean inserted = notificationRepository.insertIfAbsent(notification) == 1;
+        if (inserted && emailEnabled) {
             Long notificationId = notificationRepository
                     .findByEventKeyAndRecipientId(notification.getEventKey(), notification.getRecipientId())
                     .orElseThrow()
                     .getId();
             eventPublisher.publishEvent(new NotificationCreated(notificationId));
         }
+        return inserted;
     }
 }

@@ -56,9 +56,10 @@ class AutoCloseWarningsTest {
         when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
 
         // when
-        warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 2, NOW);
+        boolean inserted = warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 2, NOW);
 
         // then (criterio 15)
+        assertThat(inserted).isTrue();
         Notification stored = inserted();
         assertThat(stored.getRecipientId()).isEqualTo(REPORTER);
         assertThat(stored.getIncidentId()).isEqualTo(INCIDENT);
@@ -98,9 +99,10 @@ class AutoCloseWarningsTest {
         when(notificationRepository.insertIfAbsent(any())).thenReturn(0);
 
         // when
-        warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 2, NOW);
+        boolean inserted = warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 2, NOW);
 
         // then
+        assertThat(inserted).isFalse();
         verifyNoInteractions(eventPublisher);
     }
 

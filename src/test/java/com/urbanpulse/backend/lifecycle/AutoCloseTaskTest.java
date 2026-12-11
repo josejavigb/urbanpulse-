@@ -35,6 +35,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -323,6 +324,34 @@ class AutoCloseTaskTest {
     }
 
     @Test
+    void closeExpired_withAFractionOfASecondOverWholeDays_roundsUpToTheNextDay() {
+        // given (decisión 8, revisión del código): le quedan 1 día y medio segundo, así que son 2
+        givenCategoryDeadlines();
+        givenCandidate(1L, null, NOW.minus(Duration.ofDays(6)).plusMillis(500));
+
+        // when
+        withWarnings(2).closeExpired();
+
+        // then
+        verify(warnings).warn(8L, 1L, "Farola apagada", 101L, 2, NOW);
+    }
+
+    @Test
+    void closeExpired_whenTheWarningWasAlreadyStored_doesNotCountIt(CapturedOutput output) {
+        // given (revisión del código): la segunda ejecución no inserta el aviso, así que no cuenta como avisada
+        givenCategoryDeadlines();
+        givenCandidate(1L, null, daysAgo(6));
+        givenCandidate(2L, null, daysAgo(6));
+        when(warnings.warn(eq(8L), eq(2L), any(), any(), anyLong(), any())).thenReturn(false);
+
+        // when
+        withWarnings(2).closeExpired();
+
+        // then
+        assertThat(output).contains("0 de 2 candidatas cerradas, 1 avisadas");
+    }
+
+    @Test
     void closeExpired_beforeTheWarningWindow_neitherWarnsNorCloses() {
         // given (criterio 17): resuelta hace 3 días con el plazo de 7 (le quedan 4); entra por el plazo de 3 días
         givenCategoryDeadlines();
@@ -427,6 +456,8 @@ class AutoCloseTaskTest {
         ReflectionTestUtils.setField(resolved, "id", 100L + incidentId);
         when(repository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(incidentId, NOW))
                 .thenReturn(Optional.of(resolved));
+        // El aviso es nuevo salvo que el test diga otra cosa; no todas las candidatas llegan a avisarse
+        lenient().when(warnings.warn(eq(8L), eq(incidentId), any(), any(), anyLong(), any())).thenReturn(true);
     }
 
     private static Instant daysAgo(int days) {

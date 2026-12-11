@@ -28,12 +28,12 @@ public class AutoCloseWarnings {
     /**
      * Avisa al dueño de que su incidencia se cerrará dentro de daysLeft días, en su propia transacción: el correo, si lo
      * tiene activo, sale después del commit. resolvedChangeId es el StatusChange a RESOLVED: otra resolución, otro
-     * aviso.
+     * aviso. Devuelve si lo ha creado: false si ya lo tenía de una ejecución anterior.
      */
     @Transactional
-    public void warn(Long reporterId, Long incidentId, String title, Long resolvedChangeId, long daysLeft,
+    public boolean warn(Long reporterId, Long incidentId, String title, Long resolvedChangeId, long daysLeft,
                      Instant now) {
-        writer.insertAndQueueEmail(Notification.create(reporterId, incidentId,
+        return writer.insertAndQueueEmail(Notification.create(reporterId, incidentId,
                 NotificationMessages.autoCloseWarning(title, daysLeft), EventKeys.autoCloseWarning(resolvedChangeId),
                 now));
     }
