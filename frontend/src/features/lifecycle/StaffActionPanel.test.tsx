@@ -16,6 +16,14 @@ beforeEach(() => {
   server.use(http.get('*/api/v1/incidents/:id/priority-suggestion', () => HttpResponse.json({ incidentId: 42, categoryId: null, suggestedPriority: null })))
 })
 
+// Al elegir departamento en "Asignar" se piden sus técnicos y equipos (spec lifecycle/015): por defecto, ninguno
+beforeEach(() => {
+  server.use(
+    http.get('*/api/v1/departments/:id/technicians', () => HttpResponse.json([])),
+    http.get('*/api/v1/departments/:id/teams', () => HttpResponse.json([])),
+  )
+})
+
 // La asignación activa de la incidencia 42 es del departamento 2, uno de los de la técnica de prueba: solo así ve
 // "Empezar" (spec lifecycle/010, decisión P-2). Cada test que lo necesite la cambia con server.use.
 beforeEach(() => assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null }]))
