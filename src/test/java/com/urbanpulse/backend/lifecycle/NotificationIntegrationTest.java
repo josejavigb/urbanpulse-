@@ -21,6 +21,7 @@ import com.urbanpulse.backend.lifecycle.domain.Notification;
 import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -286,6 +287,33 @@ class NotificationIntegrationTest {
         assertThat(JsonPath.<List<Integer>>read(page1, "$.items[*].id")).containsExactly(second.getId().intValue());
         assertThat(JsonPath.<List<Integer>>read(page2, "$.items[*].id")).containsExactly(first.getId().intValue());
         assertThat(JsonPath.<Object>read(page2, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void paginacion_myNotifications_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
+        // given: spec shared/003, criterio 2. Tres avisos míos a la misma hora, uno anterior y uno de otra persona
+        long me = NEXT_USER.incrementAndGet();
+        long other = NEXT_USER.incrementAndGet();
+        Notification oldest = save(me, "t0", "2026-10-29T09:00:00Z");
+        Notification tiedA = save(me, "t1", "2026-10-29T10:00:00Z");
+        Notification tiedB = save(me, "t2", "2026-10-29T10:00:00Z");
+        Notification tiedC = save(me, "t3", "2026-10-29T10:00:00Z");
+        save(other, "t4", "2026-10-29T10:00:00Z");
+        asUser(me, Role.CITIZEN);
+
+        // when: se recorren todas las páginas de dos en dos
+        List<Long> walked = new ArrayList<>();
+        String token = null;
+        String page;
+        do {
+            page = list(2, token).getResponse().getContentAsString();
+            JsonPath.<List<Number>>read(page, "$.items[*].id").forEach(id -> walked.add(id.longValue()));
+            token = JsonPath.read(page, "$.nextPageToken");
+        } while (token != null && walked.size() <= 4);
+
+        // then: el empate se desempata por id descendente, sin repetir ni perder ninguno, y la última página es nula
+        assertThat(walked).containsExactly(tiedC.getId(), tiedB.getId(), tiedA.getId(), oldest.getId());
+        assertThat(JsonPath.<Object>read(page, "$.nextPageToken")).isNull();
     }
 
     @Test
