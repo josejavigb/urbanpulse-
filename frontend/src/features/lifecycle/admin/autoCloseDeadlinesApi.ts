@@ -3,7 +3,7 @@ import type { components } from '../../../api/generated/api'
 
 type Schemas = components['schemas']
 export type AutoCloseDeadline = Required<Schemas['AutoCloseDeadlineResponse']>
-export type AutoCloseDeadlines = { defaultDays: number; deadlines: AutoCloseDeadline[] }
+export type AutoCloseDeadlines = Required<Omit<Schemas['AutoCloseDeadlinesResponse'], 'deadlines'>> & { deadlines: AutoCloseDeadline[] }
 
 /**
  * Cliente de la pantalla "Plazo de cierre" (spec lifecycle/017, criterios 24 a 28). Las categorías las pide
