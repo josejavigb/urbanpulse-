@@ -4,7 +4,7 @@
 
 Develop 03f02b3a ya incorpora #338 y #317/#331/#332/#333. #340 se actualiza contra esa base sin copiar módulos del kit. Las cuentas/dataset v2 y SLO del kit están disponibles; no siguen siendo dependencias sin publicar. Repetidos juntos 282 tests Node (kit/B2/demo/volume-data), sin fallos.
 
-- Altas: CITIZEN, con `incidents_creation_total{source="GPS|MAP|MANUAL"}` después del commit (#333); para nuestros payloads la etiqueta es MAP. Comparar incremento del contador con altas 201 y periodo medido, separando calentamiento/preparación y trabajo asíncrono. No convertir una diferencia en pérdida de altas sin verificar el horizonte, reinicios y etiquetas.
+- Altas: CITIZEN, con `incidents_creation_total{location_source="MAP"}` después del commit (#333); los demás valores son GPS y MANUAL. Comparar incremento del contador con altas 201 y periodo medido, separando calentamiento/preparación y trabajo asíncrono. No convertir una diferencia en pérdida de altas sin verificar el horizonte, reinicios y etiquetas.
 - Servidor: HTTP/JVM/Hikari, PostgreSQL, tareas y outbox del entorno común. Prometheus consulta cada 15 s: no interpolar sus datos a ventanas k6 de 10 s ni usar ausencia de muestra como cero. El pool y ejecutores siguen siendo hipótesis, no causas demostradas.
 - #331 permite reasignar IN_PROGRESS, #317 designación/equipo y #332 días de Málaga compartidos: no cambian nuestras dos operaciones. El mapa de carga usa OPERATOR. La autorización del técnico sigue pendiente de #346 más la implementación de lifecycle; no se certifica con dobles ni se mezcla su coste D-32 con el operador.
 - #345 conserva ADR-0016 como excepción al cursor; #347 elimina una ruta de duplicados que no consume el ensayo; #343 corrige el picker de alta, sin efecto en la API de carga.
