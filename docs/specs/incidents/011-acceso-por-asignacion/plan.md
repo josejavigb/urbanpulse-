@@ -2,104 +2,159 @@
 
 Spec: [spec.md](spec.md)
 
-Preparación de #192, revisada tras la #293 y la #313. El paso 1 ya está hecho. Los pasos de código dependen de las preguntas abiertas de la spec y de la implementación de la interfaz en `lifecycle` (José). Hasta entonces, P2 prueba con un doble de la interfaz.
+Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (equipos, `identity/014`) y #333 (`incidents/017`). Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. La interfaz solo se consulta cuando el actor es `TECHNICIAN` (criterio 8).
 
 ## Pasos
 
-### 1. Acordar la matriz y los contratos
-
-- Ficheros: esta spec.
-- Prueba y resultado esperado: la matriz y las fachadas de P1, P3 y P4 quedan registradas en "Supuestos".
-- Verificar: revisión de Nacho, José y Javi en la #293.
-- [x] Hecho. La matriz se revisó tras la #293: se lee lo asignado a alguno de sus departamentos, y aporta quien empezó la incidencia o, antes, el designado. El ámbito del mapa va dentro de `findForMap`, sin tope de lotes y con el `truncated` de `search/008` (revisión de Juanjo en la #313).
-
-### 2. Interfaz de acceso del técnico y su doble
+### 1. Interfaz `TechnicianIncidentAccess` y bean por defecto que cierra (criterio 7)
 
 - Ficheros:
-  - `src/main/java/com/urbanpulse/backend/incidents/TechnicianIncidentAccess.java` (nuevo): interfaz pública del paquete raíz con tres métodos:
+  - `src/main/java/com/urbanpulse/backend/incidents/TechnicianIncidentAccess.java` (nuevo, API pública del módulo), con Javadoc en español:
     - `boolean canSee(Long technicianId, Long incidentId)`;
-    - `Set<Long> visibleAmong(Long technicianId, Collection<Long> incidentIds)`, con un lote acotado de como mucho 1.001 ids;
-    - `boolean canContribute(Long technicianId, Long incidentId)`.
-  - `src/test/java/com/urbanpulse/backend/incidents/FakeTechnicianIncidentAccess.java` (nuevo): doble con asignaciones sintéticas (departamento, técnico que empezó y designado) y pertenencias.
-  - Mientras `lifecycle` no la implemente, la aplicación necesita un bean. La opción conservadora es que ningún técnico vea nada (no se amplía el acceso), y queda como deuda.
-- Prueba y resultado esperado:
-  - `ModularityTests`: `incidents` no depende de `lifecycle`.
-  - `FakeTechnicianIncidentAccessTest`: el doble responde según la matriz de la spec.
-- Verificar: `.\mvnw.cmd -B '-Dtest=ModularityTests,FakeTechnicianIncidentAccessTest' test`
+    - `Set<Long> visibleAmong(Long technicianId, Collection<Long> incidentIds)`, con `int MAX_IDS_PER_CALL = 1001`; devuelve un subconjunto de los ids recibidos y lanza `IllegalArgumentException` si recibe más;
+    - `boolean canContribute(Long technicianId, Long incidentId)`;
+    - el contrato: lee la asignación vigente en cada llamada, sin caché, y si falla lanza la excepción, nunca responde "sin ámbito" ni "todo".
+  - `src/main/java/com/urbanpulse/backend/incidents/domain/ClosedTechnicianIncidentAccess.java` (nuevo): `false`, conjunto vacío y `false`, y valida el tope de ids.
+  - `src/main/java/com/urbanpulse/backend/incidents/config/IncidentsConfiguration.java`: `@Bean @Fallback TechnicianIncidentAccess`. Se usa solo si no hay otro bean, sea cual sea el orden de registro. `@ConditionalOnMissingBean` no es fiable fuera de una autoconfiguración.
+- Test (rojo: no compila):
+  - `ClosedTechnicianIncidentAccessTest`: no ve nada, no aporta nada, y 1.002 ids lanzan `IllegalArgumentException`.
+  - `TechnicianIncidentAccessFallbackTest` (`ApplicationContextRunner`): sin otro bean, se inyecta el que cierra; con otro bean (como el de `lifecycle`), se inyecta ese, sin ambigüedad.
+  - `ModularityTests` en verde.
+- Verificar: `.\mvnw.cmd -B '-Dtest=ClosedTechnicianIncidentAccessTest,TechnicianIncidentAccessFallbackTest,ModularityTests' test`
+- Después: push y PR en borrador para que José implemente `lifecycle` contra la interfaz.
 - [ ] Hecho
 
-### 3. Proteger el detalle
+### 2. Leer: detalle, listados de comentarios y adjuntos, y descarga (criterios 1, 2, 3 y 8)
 
-- Ficheros: `IncidentService.java` (`findForCurrentUser`, con la rama de `TECHNICIAN` usando `canSee`), `IncidentServiceTest` e `IncidentApiIntegrationTest`. Los usos internos de `findById`, que no vienen de una petición del usuario, no cambian.
-- Prueba y resultado esperado (CA1, CA3 y CA4):
-  - `IncidentServiceTest.findForCurrentUser_technicianOutOfScope_throwsNotFound`
-  - `IncidentServiceTest.findForCurrentUser_afterReassignment_usesNewAssignment`
-  - `IncidentServiceTest.findForCurrentUser_unassignedIncident_isNotVisibleToAnyTechnician`
-  - `IncidentApiIntegrationTest.getIncident_twoTechniciansOfDifferentDepartments_onlyOneSeesIt`
-  - Los tests existentes del ciudadano, el operador y el administrador no cambian.
-- Verificar: `.\mvnw.cmd -B '-Dtest=IncidentServiceTest,IncidentApiIntegrationTest' test`
+- Ficheros: `IncidentService.java`. En `checkAccess`, si el rol es `TECHNICIAN`, `canSee` y si no, 404 `INCIDENT_NOT_FOUND` con el mismo log que al ciudadano. La posición respecto a la autoría depende de la pregunta abierta 3. Los demás roles siguen igual que hoy, sin llamar a la interfaz.
+- Tests (primero en rojo):
+  - `IncidentServiceTest`:
+    - `findForCurrentUser_technicianOutOfScope_throwsNotFound`
+    - `findForCurrentUser_technicianInScope_returnsIncident`
+    - `findForCurrentUser_accessChangesBetweenRequests_usesLatestAnswer` (criterio 3, sin caché)
+    - `findForCurrentUser_nonTechnicianRoles_neverAskTechnicianAccess` (criterio 8)
+  - `IncidentApiIntegrationTest.getIncident_twoTechnicians_onlyTheOneInScopeSeesIt`: 200 y 404 `INCIDENT_NOT_FOUND` (criterio 1).
+  - `CommentIntegrationTest` y `AttachmentIntegrationTest`: listar fuera de ámbito da 404 `INCIDENT_NOT_FOUND`, y descargar, 404 `ATTACHMENT_NOT_FOUND`, sin tocar el almacén (criterio 2).
+  - La interfaz se simula con `@MockitoBean TechnicianIncidentAccess`. Departamentos múltiples o vacíos, equipos y reasignaciones reales los prueba la PR de José. Aquí se prueba que `incidents` obedece la respuesta de cada petición.
+- Tests de otros bloques: con el bean que cierra, cualquier test que actúe como `TECHNICIAN` sobre detalle, comentarios o adjuntos daría 404. Se adaptan simulando `TechnicianIncidentAccess` con acceso, sin quitar aserciones, y se apunta aquí cuáles son.
+- Verificar: `.\mvnw.cmd -B '-Dtest=IncidentServiceTest,IncidentApiIntegrationTest,CommentIntegrationTest,AttachmentIntegrationTest,IncidentListIntegrationTest' test` y después `.\mvnw.cmd -B verify`, para encontrar los tests de otros bloques.
 - [ ] Hecho
 
-### 4. Comentarios, adjuntos y quién aporta
+### 3. Aportar (criterios 2, 6 y 8)
 
-- Ficheros: `AttachmentService.java` y `CommentService.java` (leer y descargar con `canSee`; aportar con `canContribute`), con sus tests de servicio y web.
-- Prueba y resultado esperado (CA2, CA4 y CA6):
-  - `AttachmentServiceTest.loadContent_technicianOutOfScope_throwsAttachmentNotFound`
-  - `AttachmentServiceTest.upload_technicianWhoSeesButCannotContribute_throws403AndStoresNothing`
-  - `AttachmentServiceTest.upload_technicianWhoStartedIt_succeeds`
-  - `AttachmentServiceTest.upload_designatedTechnicianBeforeStart_succeeds`
-  - `CommentServiceTest.add_technicianWhoSeesButCannotContribute_throws403`
-  - `AttachmentControllerTest` y `CommentControllerTest`: 404 fuera de ámbito y 403 `FORBIDDEN` al aportar sin poder.
-- Verificar: `.\mvnw.cmd -B '-Dtest=AttachmentServiceTest,CommentServiceTest,AttachmentControllerTest,CommentControllerTest,AttachmentIntegrationTest' test`
+- Ficheros: `IncidentService.checkAccess` con `contribution = true` para `TECHNICIAN`:
+  - si no la ve, 404 `INCIDENT_NOT_FOUND`;
+  - si la ve pero `canContribute` es falso, 403 `FORBIDDEN` (`identity.ForbiddenException`);
+  - si no, pasa.
+
+  La regla del autor de la 017 (`CITIZEN`) no cambia. `CommentService.add` y `AttachmentService.prepare` ya comprueban antes de escribir.
+- Tests (primero en rojo):
+  - `IncidentServiceTest`:
+    - `findForContribution_technicianOutOfScope_throwsNotFoundWithoutAskingContribute`
+    - `findForContribution_technicianSeesButCannotContribute_throwsForbidden`
+    - `findForContribution_technicianCanContribute_returnsIncident`
+  - `CommentIntegrationTest.add_technicianSeesButCannotContribute_returns403AndStoresNothing` (cero filas).
+  - `AttachmentIntegrationTest.upload_technicianSeesButCannotContribute_returns403AndStoresNothing` (ni filas ni fichero), con y sin clave de idempotencia.
+  - Los tests de la 008 y la 017 (ADMIN 403, ciudadano 404, autor con rol de solo lectura 403) siguen sin cambios (criterio 8).
+- Verificar: `.\mvnw.cmd -B '-Dtest=IncidentServiceTest,CommentIntegrationTest,AttachmentIntegrationTest,AttachmentUploadIntegrationTest' test`
 - [ ] Hecho
 
-### 5. Ámbito del mapa dentro de `findForMap`
+### 4. Mapa por lotes: consulta con cursor
 
 - Ficheros:
-  - `IncidentService.findForMap`: si el actor es `TECHNICIAN`, lee lotes de `limit + 1` candidatos y los filtra con `visibleAmong` hasta reunir `limit + 1` visibles o hasta que no queden candidatos. Sin tope de lotes.
-  - `IncidentRepository.findMapCandidates`: añade un cursor por (`priority_rank`, `created_at`, `id`) para el lote siguiente, con el mismo orden y los mismos filtros.
-  - El SQL capturado de C2 (`scripts/volume-data/sql/explain/c2-map-candidates.sql`) y `IncidentQuerySqlCaptureTest` se regeneran si cambia la consulta.
-  - Prueba nueva `IncidentMapScopeIntegrationTest`.
-- Prueba y resultado esperado (CA5), con el doble de la interfaz y casos separados. En los casos 1 a 5 hay muchos candidatos ajenos repartidos en varios lotes (más de `limit + 1`, antes y entre los visibles en el orden del mapa), y en cada caso se comprueban las filas devueltas (cuáles y en qué orden) y `truncated`:
-  1. 0 visibles: lista vacía y `truncated=false`, aunque se recorran todos los lotes.
-  2. Menos de `limit` visibles: devuelve todas, en el orden del mapa, y `truncated=false`.
-  3. Exactamente `limit` visibles: devuelve las `limit` y `truncated=false`.
-  4. `limit + 1` visibles: devuelve las primeras `limit` y `truncated=true`.
-  5. Visibles solo en lotes tardíos (todos los lotes anteriores son ajenos): con menos de `limit` visibles, las devuelve todas y `truncated=false`; con `limit + 1`, las primeras `limit` y `truncated=true`.
-  6. Además, un punto del mismo ámbito fuera del área y otro que no cumple los filtros no salen.
-  7. Dos técnicos de ámbitos distintos consultan la misma área con los mismos filtros. Cada uno recibe solo los puntos de su ámbito.
-  8. Tras confirmar una reasignación entre ámbitos, los dos técnicos repiten la consulta. El anterior pierde el punto y el nuevo lo recibe.
-  9. Operador y administrador no cambian: el resultado es igual que antes (`IncidentQueryIndexesIntegrationTest` sigue en verde).
-  10. Cada llamada a `visibleAmong` recibe como mucho 1.001 ids, y la lectura para en cuanto hay `limit + 1` visibles.
+  - `IncidentRepository.findMapCandidates`: añade `hasCursor`, `afterPriorityRank`, `afterCreatedAt` y `afterId`, con la misma condición que `findStaffCandidates`. El orden y los filtros no cambian.
+  - `IncidentService.findForMap`, para operador y administrador: la misma llamada con `hasCursor = false`.
+  - `scripts/volume-data/sql/explain/c2-map-candidates.sql`: regenerado con `IncidentQuerySqlCaptureTest` (`-DupdateSnapshot=true`), revisando el diff.
+- Tests: `IncidentMapQueryIntegrationTest.findForMap_cursor_continuesInMapOrderWithoutGapsOrRepeats` (en rojo antes del cambio). `IncidentQueryIndexesIntegrationTest` sigue en verde: mismos resultados y orden para el personal.
 - Verificar:
-  - `.\mvnw.cmd -B '-Dtest=IncidentMapScopeIntegrationTest,IncidentQueryIndexesIntegrationTest,IncidentQuerySqlCaptureTest,IncidentMapQueryIntegrationTest,ModularityTests' test`
-  - La prueba HTTP del mapa con dos técnicos es de Javi, en `search`, cuando añada `TECHNICIAN` y cierre D-S2.
+  - `.\mvnw.cmd -B '-Dtest=IncidentQuerySqlCaptureTest' '-DupdateSnapshot=true' test`
+  - `.\mvnw.cmd -B '-Dtest=IncidentMapQueryIntegrationTest,IncidentQueryIndexesIntegrationTest,IncidentQuerySqlCaptureTest,IncidentMapFacadeTest' test`
+  - `node --test 'scripts/volume-data/**/*.test.mjs'`
 - [ ] Hecho
 
-### 6. Cierre
+### 5. Ámbito del técnico en `findForMap` (criterio 5)
+
+- Ficheros: `IncidentService.findForMap`. Si el rol es `TECHNICIAN`:
+  - lee lotes de `limit + 1` candidatos (como mucho 1.001) con el cursor del último de cada lote;
+  - se queda, en orden, con los que devuelve `visibleAmong`;
+  - para al reunir `limit + 1` visibles o cuando un lote viene incompleto;
+  - devuelve `items` = las primeras `limit` visibles y `truncated = visibles > limit`. No hay tope de lotes.
+
+  Los demás roles, igual que en el paso 4. `IncidentMapQueryIntegrationTest` pasa a simular `CurrentUserService` como OPERATOR, porque `findForMap` ahora lee el rol.
+- Test nuevo `IncidentMapScopeIntegrationTest` (Testcontainers, con `CurrentUserService` como TECHNICIAN y `visibleAmong` respondiendo con un conjunto fijo). Usa un `limit` pequeño y muchos candidatos ajenos repartidos en varios lotes, antes y entre los visibles. En cada caso comprueba qué filas salen, en qué orden y `truncated`:
+  1. 0 visibles: vacío y `false`, tras recorrer todos los lotes.
+  2. Menos de `limit` visibles: todas, en orden, y `false`.
+  3. Exactamente `limit`: todas y `false`.
+  4. `limit + 1`: las primeras `limit` y `true`.
+  5. Visibles solo en lotes tardíos: con menos de `limit` sale `false`, y con `limit + 1`, `true`.
+  6. Un punto visible fuera del área y otro que no cumple los filtros no salen.
+  7. Dos técnicos con conjuntos distintos, misma área y mismos filtros: cada uno recibe solo lo suyo.
+  8. Cambia la respuesta de `visibleAmong` entre dos consultas (reasignación): el anterior pierde el punto y el nuevo lo recibe.
+  9. Cada llamada a `visibleAmong` recibe como mucho 1.001 ids (con `limit = 1000`), y no hay más lecturas tras reunir `limit + 1`.
+  10. Operador y administrador no llaman a la interfaz y obtienen lo mismo que antes.
+- Verificar: `.\mvnw.cmd -B '-Dtest=IncidentMapScopeIntegrationTest,IncidentMapQueryIntegrationTest,IncidentMapFacadeTest,ModularityTests' test`
+- [ ] Hecho
+
+### 6. Medir el coste del peor caso (D-32, pregunta abierta 2)
+
+- Ficheros: `scripts/volume-data/map-scope-cost.mjs` (nuevo, mínimo), que reutiliza `lib/psql.mjs` y `lib/explain.mjs`. Con la plantilla restaurada (`volume.mjs restore <N>`):
+  - elige el técnico con menos incidencias visibles en la caja más grande admitida (0,5°);
+  - recorre la consulta C2 con cursor por lotes de 501 y de 1.001 hasta reunir `limit + 1` visibles o agotar los candidatos;
+  - simula `visibleAmong` con la consulta equivalente sobre `assignments` y `user_departments`;
+  - mide lotes, filas leídas y tiempo, con la mediana de tres.
+
+  El resultado va a la spec ("Coste") y a la fila D-32.
+- Tamaños: 2.000 (demo) y 100.000.
+- Verificar: `node scripts/volume-data/map-scope-cost.mjs --size 100000`. La semántica ya la prueba el paso 5, así que este paso solo mide.
+- Si el coste no es aceptable, **no se cambia el diseño**: se para y se pregunta a Fernando.
+- [ ] Hecho
+
+### 7. `search`: el técnico entra en el mapa (paso declarado; lo revisa Javier-Hernando)
 
 - Ficheros:
-  - `docs/specs/incidents/deuda-tecnica.md`: D-22 resuelta o actualizada según lo integrado; D-32 con el coste medido; una deuda nueva por el doble de la interfaz mientras `lifecycle` no la implemente.
-  - `CHANGELOG.md`.
-  - `docs/api/openapi.json` (solo si cambia la descripción de algún 403 o 404).
-- Verificar: `.\mvnw.cmd -B verify`, y `.\mvnw.cmd -Dtest=OpenApiContractTest -DupdateSnapshot=true test` si cambia el contrato.
+  - `search/IncidentMapService.java`: `requireAnyRole(Role.OPERATOR, Role.ADMIN, Role.TECHNICIAN)`.
+  - `IncidentMapAuthenticatedHttpTest`: `TECHNICIAN` sale del caso parametrizado de 403, que sigue cubriendo `CITIZEN`, y se añaden `AUDITOR` y un caso nuevo `search_technician_isAllowed` (200).
+  - `IncidentMapServiceTest`: el técnico pasa la comprobación y se llama a `findForMap`.
+  - `docs/specs/search/deuda-tecnica.md`: D-S2 pasa a `Cerrada (spec incidents/011, #192): …`.
+- La prueba HTTP del mapa con dos técnicos y la pantalla (`frontend/018`, #304) siguen siendo de Javi.
+- Verificar: `.\mvnw.cmd -B '-Dtest=IncidentMapAuthenticatedHttpTest,IncidentMapServiceTest,IncidentMapOpenApiContractTest' test`
+- [ ] Hecho
+
+### 8. Deuda
+
+- `docs/specs/incidents/deuda-tecnica.md`:
+  - **D-33 (nueva):** hasta la PR de `lifecycle`, `TechnicianIncidentAccess` solo tiene el bean por defecto que cierra, y las pruebas de `incidents` usan un doble. Se resuelve con la PR de José.
+  - **D-22:** sigue abierta. El ámbito ya está en el código; falta validarlo con datos reales tras la PR de José.
+  - **D-32:** con el coste medido en el paso 6.
+- [ ] Hecho
+
+### 9. Cierre
+
+- `CHANGELOG.md`: entrada en `[Unreleased]`.
+- `.\mvnw.cmd -B verify`.
+- `OpenApiContractTest`: se regenera con `-DupdateSnapshot=true` solo si cambia el contrato. Las rutas y los DTO no cambian.
+- Subagente `spec-verifier` con `docs/specs/incidents/011-acceso-por-asignacion/spec.md`, y `/code-review` sobre el diff.
+- La spec pasa a `estado: implementada`.
 - [ ] Hecho
 
 ## Verificación final
 
-- [ ] `.\mvnw.cmd -B verify` en verde, con la evidencia de CA1 a CA6.
-- [ ] OpenAPI regenerado si cambia el contrato observable. D-22, D-32 y el CHANGELOG actualizados según lo realmente integrado.
+- [ ] `.\mvnw.cmd -B verify` en verde, con la tabla criterio → test (criterios 1 a 8).
 - [ ] `ModularityTests` en verde: `incidents` no depende de `lifecycle`.
+- [ ] Tests de otros bloques adaptados, con su motivo.
 
 ## ¿Qué haría fallar esto?
 
-- **Dar acceso con pertenencias vacías o antiguas.** Lo detectan los casos sin departamento y con reasignación.
-- **Filtrar en memoria después del límite.** Ocultaría resultados propios y podría revelar la existencia de otros a través de `truncated`. Lo detectan los casos 1, 3 y 5 del paso 5.
-- **Que los candidatos ajenos cambien `truncated`.** Lo detectan los casos 1 y 3 del paso 5.
-- **Parar antes de tiempo o leer de más.** Lo detectan los casos 5 y 10 del paso 5.
+- **Abrir por defecto.** El paso 1 prueba que el bean por defecto cierra y que el de `lifecycle` lo sustituye.
+- **Filtrar después del límite.** Ocultaría filas propias y revelaría otras a través de `truncated`. Lo detectan los casos 1, 3 y 5 del paso 5.
+- **Que los candidatos ajenos cambien `truncated`, parar antes de tiempo o leer de más.** Casos 1, 3, 5 y 9.
+- **Cachear el ámbito.** Paso 2 (`accessChangesBetweenRequests`) y caso 8 del paso 5.
+- **Cambiar la matriz de otros roles.** Los tests de la 008 y la 017, y `nonTechnicianRoles_neverAsk…`.
 
 ## Riesgos y notas
 
-- La implementación real de la interfaz es de José (`lifecycle`). Hasta entonces, P2 prueba con el doble.
-- La regla de aportar usa `assignments.designated_technician_id` de #317; los equipos siguen abiertos (pregunta abierta 1).
-- Sin tope, las lecturas crecen con los candidatos ajenos del área. El peor caso se mide con `scripts/volume-data` (pregunta abierta 3 y D-32).
+- **No se fusiona sin la PR de José.** Con solo el bean que cierra, los técnicos dejan de ver incidencias. Las dos se fusionan seguidas (#192).
+- La pregunta abierta 1 (ADR-0019, IgnacioUMA) sigue abierta y no bloquea el paso 1.
+- La pregunta 3 (técnico autor) bloquea el paso 2, y la 4 (estado de una subida), el paso 3 solo si hay que aplicarle el ámbito.
+- Mientras falte la PR de José, los datos de la demo con aportes de técnicos fallarían. Se comprueba al terminar las dos.
+- La pantalla del mapa para el técnico (`frontend/018`) es de Javi y queda fuera de esta spec.

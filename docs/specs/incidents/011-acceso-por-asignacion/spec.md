@@ -94,7 +94,7 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
 - [CONFIRMADO] Matriz del técnico, revisada tras la #293 (Javi y Nacho):
   - **Leer** (detalle, comentarios, evidencias y mapa): la incidencia tiene la asignación vigente en alguno de sus departamentos. No cuenta la categoría. Así la bandeja (`incidentIdsAssignedTo`, ADR-0019), el mapa y el panel muestran lo mismo.
   - **Sin asignación:** no la ve ningún técnico.
-  - **Aportar** (comentarios y evidencias): el técnico que empezó la asignación vigente con `:start`. Antes de empezarla, el técnico designado si lo hay (#317). Otro técnico que la ve recibe 403 `FORBIDDEN`.
+  - **Aportar** (comentarios y evidencias): el técnico que empezó la asignación vigente con `:start`. Antes de empezarla, el técnico designado o un miembro actual del equipo designado (#317); si está asignada solo al departamento, nadie (criterio 6). Otro técnico que la ve recibe 403 `FORBIDDEN`.
   - **Reasignación o baja de departamento:** cuentan en la siguiente petición, también con la sesión abierta.
   - **Roles combinados:** no existen. Cada usuario tiene un único rol, que va en el token y se renueva con la sesión (1 h).
 - [CONFIRMADO] Pertenencias (P1, Nacho en la #293, ya en develop con #280):
@@ -111,7 +111,9 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
 ## Preguntas abiertas
 
 1. **Lectura por lotes y ADR-0019.** El ADR-0019 dice que `search` no filtra por lotes de ids. Aquí el filtro por lotes vive en `incidents`, con la interfaz que implementa `lifecycle`, y no en `search`. Hay que confirmar con Nacho, como coordinador del DD-001, que no contradice el ADR-0019 ni obliga a ampliarlo.
-2. **Coste sin tope.** Sin tope, una petición lee todos los candidatos del área hasta reunir `limit + 1` visibles, con una llamada a la interfaz por lote de como mucho 1.001 ids. El peor caso es un técnico con pocas visibles en un área grande. Se medirá con `scripts/volume-data` antes de aprobar el plan de código (D-32).
+2. **Coste sin tope.** Sin tope, una petición lee todos los candidatos del área hasta reunir `limit + 1` visibles, con una llamada a la interfaz por lote de como mucho 1.001 ids. El peor caso es un técnico con pocas visibles en un área grande. Se mide con `scripts/volume-data` en el paso 6 del plan, y el resultado queda en esta spec y en D-32. Si el coste no es aceptable, el diseño no cambia sin una decisión explícita.
+3. **Técnico autor de una incidencia histórica.** Hoy el autor de una incidencia la lee, y aporta con `CITIZEN`, `OPERATOR` o `TECHNICIAN`, antes de que se mire su rol (`IncidentService.checkAccess`). Un técnico que reportó una incidencia antes de [`incidents/017`](../017-alta-auditada-y-medida/spec.md) la vería y podría aportar aunque esté fuera de su ámbito. La 017 dice que ser autor solo da permiso al `CITIZEN` para aportar, pero no dice nada de leer. Propuesta: para `TECHNICIAN` decide solo el ámbito (criterios 1 y 6) y la autoría no cuenta. Bloquea el paso 2 del plan.
+4. **Estado de una subida (`GET /api/v1/incidents/{id}/attachment-uploads/{key}`).** `AttachmentService.findUpload` no comprueba el acceso a la incidencia: solo devuelve la subida si es del usuario actual. La tabla de contrato no la incluye. Propuesta: no cambia, porque no revela nada que el técnico no haya enviado él mismo. Bloquea el paso 3 del plan solo si hay que aplicarle el ámbito.
 
 Resueltas tras la revisión de la #313:
 
