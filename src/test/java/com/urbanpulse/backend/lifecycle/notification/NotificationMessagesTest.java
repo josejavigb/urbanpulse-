@@ -31,4 +31,25 @@ class NotificationMessagesTest {
         assertThat(NotificationMessages.assignedToDepartment("Farola apagada"))
                 .isEqualTo("Nueva incidencia asignada a tu departamento: «Farola apagada»");
     }
+
+    @Test
+    void assignedToYou_includesTheTitle() {
+        // when / then (spec lifecycle/015, criterio 19)
+        assertThat(NotificationMessages.assignedToYou("Farola apagada"))
+                .isEqualTo("Se te ha asignado la incidencia: «Farola apagada»");
+    }
+
+    @Test
+    void withdrawn_includesTheTitle() {
+        // when / then (spec lifecycle/018, decisión 8)
+        assertThat(NotificationMessages.withdrawn("Farola apagada"))
+                .isEqualTo("Se te ha retirado la incidencia «Farola apagada»: ya no la tienes asignada");
+    }
+
+    @Test
+    void assignedToTeam_includesTheTitle() {
+        // when / then (spec lifecycle/015, parte B)
+        assertThat(NotificationMessages.assignedToTeam("Farola apagada"))
+                .isEqualTo("Nueva incidencia asignada a tu equipo: «Farola apagada»");
+    }
 }

@@ -8,6 +8,7 @@ import com.urbanpulse.backend.incidents.IncidentSearchCriteria;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
+import com.urbanpulse.backend.shared.MalagaDays;
 import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -16,7 +17,6 @@ import java.math.BigDecimal;
 import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.Set;
 
@@ -25,7 +25,6 @@ public class IncidentMapService {
     public static final int DEFAULT_LIMIT = 500;
     public static final String MAX_SPAN_DEGREES = "0.5";
     private static final BigDecimal MAX_SPAN = new BigDecimal(MAX_SPAN_DEGREES);
-    private static final ZoneId MALAGA_ZONE = ZoneId.of("Europe/Madrid");
 
     private final CurrentUserService currentUserService;
     private final CatalogService catalogService;
@@ -64,7 +63,7 @@ public class IncidentMapService {
                         filters.minLongitude().doubleValue(), filters.maxLongitude().doubleValue()),
                 new IncidentSearchCriteria(filters.statuses() == null
                         ? EnumSet.allOf(IncidentStatus.class) : filters.statuses(), filters.categoryId(),
-                        startOfDay(filters.createdFrom()), startOfFollowingDay(filters.createdTo()), filters.priority()),
+                        MalagaDays.startOf(filters.createdFrom()), startOfFollowingDay(filters.createdTo()), filters.priority()),
                 limit, Set.copyOf(duplicateCandidates.findConfirmedDuplicateIncidentIds()));
         var result = incidentService.findForMap(criteria);
         return new IncidentMapResponse(result.items().stream().map(point -> new IncidentMapPoint(
@@ -87,14 +86,9 @@ public class IncidentMapService {
         }
     }
 
-    private static Instant startOfDay(LocalDate date) {
-        return date == null ? null : date.atStartOfDay(MALAGA_ZONE).toInstant();
-    }
-
     private static Instant startOfFollowingDay(LocalDate date) {
-        if (date == null) return null;
         try {
-            return date.plusDays(1).atStartOfDay(MALAGA_ZONE).toInstant();
+            return MalagaDays.startOfFollowingDay(date);
         } catch (DateTimeException exception) {
             throw new InvalidIncidentMapFilterException("createdTo");
         }

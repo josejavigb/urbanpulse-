@@ -25,6 +25,24 @@ describe('llamadas de la pantalla de avisos (spec frontend/003)', () => {
     ])
   })
 
+  it('el filtro por días manda createdFrom y createdTo, solo los que tienen valor, también con el cursor (spec lifecycle/019)', async () => {
+    const seen: string[] = []
+    server.use(http.get('*/api/v1/notifications', ({ request }) => {
+      seen.push(new URL(request.url).search)
+      return HttpResponse.json({ items: [], nextPageToken: null })
+    }))
+
+    await fetchNotifications(undefined, { createdFrom: '2026-12-06', createdTo: '2026-12-07' })
+    await fetchNotifications('cursor-2', { createdFrom: '', createdTo: '2026-12-07' })
+    await fetchNotifications(undefined, { createdFrom: '', createdTo: '' })
+
+    expect(seen).toEqual([
+      '?createdFrom=2026-12-06&createdTo=2026-12-07',
+      '?createdTo=2026-12-07&pageToken=cursor-2',
+      '',
+    ])
+  })
+
   it('marcar como leído es un POST a :read de ese aviso', async () => {
     const calls: string[] = []
     server.use(http.post('*/api/v1/notifications/:id', ({ request }) => {

@@ -28,7 +28,7 @@ class UrbanContextConcurrencyTest {
 
     @Test
     void enrich_simultaneousDuplicates_persistsSingleSnapshotAndObservations() throws Exception {
-        var event = new IncidentCreated(910001L, 36.72, -4.42, Instant.now(), UUID.randomUUID());
+        var event = new IncidentCreated(910001L, 36.72, -4.42, Instant.now(), UUID.randomUUID(), null);
         var ready = new CyclicBarrier(4);
         ExecutorService executor = Executors.newFixedThreadPool(4);
         try {
@@ -51,7 +51,7 @@ class UrbanContextConcurrencyTest {
                 new UrbanAsset("BUS_STOPS", "concurrent-a", "Activo sintético A", 36.72, -4.42),
                 new UrbanAsset("BUS_STOPS", "concurrent-b", "Activo sintético B", 36.7201, -4.42)));
         Long id = 910002L;
-        service.enrich(new IncidentCreated(id, 36.72, -4.42, Instant.now(), UUID.randomUUID()));
+        service.enrich(new IncidentCreated(id, 36.72, -4.42, Instant.now(), UUID.randomUUID(), null));
         CyclicBarrier ready = new CyclicBarrier(2);
         ExecutorService executor = Executors.newFixedThreadPool(2);
         try {

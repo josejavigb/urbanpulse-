@@ -3,12 +3,14 @@ package com.urbanpulse.backend.identity;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import io.micrometer.core.instrument.MeterRegistry;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.auth.JwtTokenService;
 import com.urbanpulse.backend.identity.domain.User;
@@ -20,14 +22,17 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -60,6 +65,9 @@ class AuditorRoleIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private MeterRegistry meters;
 
     private User auditor;
     private String token;
@@ -143,6 +151,66 @@ class AuditorRoleIntegrationTest {
         // urbancontext: el activo urbano que elige el operador
         expectForbidden(json(post("/api/v1/incidents/{id}/urban-context:select-asset", incident),
                 "{\"externalId\": \"parada-1\", \"source\": \"BUS_STOPS\"}"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN", "AUDITOR"})
+    void createIncident_asNonCitizen_isForbiddenAndSavesNothing(Role role) throws Exception {
+        User actor = User.register("personal@ejemplo.es", "hash", "Personal", role, Instant.now());
+        ReflectionTestUtils.setField(actor, "id", 913_002L);
+        String accessToken = role == Role.AUDITOR ? token : tokenService.issue(actor);
+        long incidents = count("incidents");
+        double measured = meters.get("incidents.creation").tag("location_source", "MANUAL").counter().count();
+
+        mvc.perform(json(post("/api/v1/incidents"), """
+                        {"title":"Alta denegada","latitude":36.72,"longitude":-4.42,
+                         "locationSource":"MANUAL","categoryId":2147483647}
+                        """).header("Authorization", "Bearer " + accessToken))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        assertThat(count("incidents")).isEqualTo(incidents);
+        assertThat(meters.get("incidents.creation").tag("location_source", "MANUAL").counter().count())
+                .isEqualTo(measured);
+    }
+
+    @Test
+    void createIncident_withoutSession_isUnauthorized() throws Exception {
+        mvc.perform(json(post("/api/v1/incidents"), """
+                        {"title":"Alta sin sesión","latitude":36.72,"longitude":-4.42,"locationSource":"MAP"}
+                        """))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Tag("regression")
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"ADMIN", "AUDITOR"})
+    void historicalIncident_asReadOnlyOwner_cannotCommentOrUpload(Role role) throws Exception {
+        long incidentId = reportIncident();
+        User actor = User.register("personal@ejemplo.es", "hash", "Personal", role, Instant.now());
+        ReflectionTestUtils.setField(actor, "id", 913_002L);
+        long ownerId = role == Role.AUDITOR ? auditor.getId() : actor.getId();
+        String bearer = "Bearer " + (role == Role.AUDITOR ? token : tokenService.issue(actor));
+        jdbc.update("update incidents set reporter_id = ? where id = ?", ownerId, incidentId);
+
+        mvc.perform(json(post("/api/v1/incidents/{id}/comments", incidentId), """
+                        {"body":"Comentario denegado"}
+                        """).header("Authorization", bearer))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+        for (boolean keyed : List.of(false, true)) {
+            var upload = multipart("/api/v1/incidents/{id}/attachments", incidentId)
+                    .file(new MockMultipartFile("file", "foto.jpg", "image/jpeg", new byte[]{1, 2, 3}))
+                    .header("Authorization", bearer);
+            if (keyed) {
+                upload.header("Idempotency-Key", UUID.randomUUID().toString());
+            }
+            mvc.perform(upload).andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
+        }
+        assertThat(jdbc.queryForObject("select count(*) from comments where incident_id = ?", Long.class, incidentId))
+                .isZero();
+        assertThat(jdbc.queryForObject("select count(*) from attachments where incident_id = ?", Long.class, incidentId))
+                .isZero();
     }
 
     private void expectForbidden(MockHttpServletRequestBuilder request) throws Exception {

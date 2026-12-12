@@ -107,7 +107,10 @@ public class StatusChangeService {
      * en resolve: una incidencia inexistente da 404 y una que no esté en ASSIGNED da el 409 de changeStatus, no un
      * 403, y una reasignación simultánea no deja empezar con el departamento antiguo. Los departamentos del técnico
      * los da identity (solo los activos); si la consulta falla, la excepción sube y nada se confirma. Toda incidencia
-     * en ASSIGNED tiene una asignación activa: si falta, es un fallo y nada se confirma.
+     * en ASSIGNED tiene una asignación activa: si falta, es un fallo y nada se confirma. Si el operador designó un
+     * técnico, además tiene que ser él, y si designó un equipo, uno de sus miembros actuales (spec 015). La asignación
+     * vigente y los miembros se leen en cada petición, así que una reasignación o un cambio de equipo se aplica en la
+     * siguiente aunque la sesión siga abierta.
      */
     @Transactional
     public IncidentResponse start(Long incidentId) {
@@ -118,7 +121,8 @@ public class StatusChangeService {
         Assignment active = null;
         if (incident.status() == IncidentStatus.ASSIGNED) {
             active = activeAssignmentOf(incidentId);
-            if (!userDirectory.departmentIdsOf(technicianId).contains(active.getDepartmentId())) {
+            if (!userDirectory.departmentIdsOf(technicianId).contains(active.getDepartmentId())
+                    || !isDesignee(active, technicianId)) {
                 throw new ForbiddenException();
             }
         }
@@ -128,6 +132,20 @@ public class StatusChangeService {
         }
         active.acceptBy(technicianId);
         return started;
+    }
+
+    /**
+     * Sin designación, cualquier técnico del departamento; con técnico designado, solo él; con equipo designado, sus
+     * miembros actuales, que identity da vacíos si el equipo está de baja (spec 015). Si la consulta falla, sube.
+     */
+    private boolean isDesignee(Assignment active, Long technicianId) {
+        if (active.getDesignatedTechnicianId() != null) {
+            return active.getDesignatedTechnicianId().equals(technicianId);
+        }
+        if (active.getDesignatedTeamId() != null) {
+            return userDirectory.memberIdsOf(active.getDesignatedTeamId()).contains(technicianId);
+        }
+        return true;
     }
 
     /** La asignación activa de la incidencia; si falta, es un fallo. */
