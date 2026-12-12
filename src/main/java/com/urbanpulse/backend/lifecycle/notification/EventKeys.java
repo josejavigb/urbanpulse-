@@ -31,6 +31,14 @@ final class EventKeys {
         return "IncidentAssigned:" + event.incidentId() + ":" + event.departmentId() + ":" + event.occurredAt();
     }
 
+    /**
+     * Clave única del aviso de retirada (spec lifecycle/018, decisión 8): distinta de la de la asignación, para que el
+     * técnico que también recibe el aviso de la asignación nueva tenga los dos.
+     */
+    static String of(AssignmentWithdrawn event) {
+        return "AssignmentWithdrawn:" + event.incidentId() + ":" + event.occurredAt();
+    }
+
     /** Clave única del aviso de un comentario. */
     static String of(CommentAdded event) {
         return "CommentAdded:" + event.commentId();

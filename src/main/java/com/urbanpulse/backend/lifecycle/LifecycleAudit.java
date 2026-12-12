@@ -26,16 +26,17 @@ final class LifecycleAudit {
      */
     static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, IncidentStatus from,
                               IncidentStatus to, Long departmentId, String reason, Instant occurredAt) {
-        return of(action, actorId, incidentId, from, to, departmentId, null, null, reason, occurredAt);
+        return of(action, actorId, incidentId, from, to, departmentId, null, null, null, reason, occurredAt);
     }
 
     /**
      * Como la anterior, con el técnico o el equipo designado de :assign después del departamento, si los hay (spec
-     * lifecycle/015, criterio 23).
+     * lifecycle/015, criterio 23), y después el técnico que la había empezado si se reasigna desde IN_PROGRESS (spec
+     * lifecycle/018, decisión 9).
      */
     static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, IncidentStatus from,
                               IncidentStatus to, Long departmentId, Long designatedTechnicianId,
-                              Long designatedTeamId, String reason, Instant occurredAt) {
+                              Long designatedTeamId, Long previousTechnicianId, String reason, Instant occurredAt) {
         StringBuilder detail = new StringBuilder().append(from).append(" → ").append(to);
         if (departmentId != null) {
             detail.append(". Departamento: ").append(departmentId);
@@ -45,6 +46,9 @@ final class LifecycleAudit {
         }
         if (designatedTeamId != null) {
             detail.append(". Equipo: ").append(designatedTeamId);
+        }
+        if (previousTechnicianId != null) {
+            detail.append(". Técnico anterior: ").append(previousTechnicianId);
         }
         if (reason != null) {
             detail.append(". Motivo: ").append(reason);

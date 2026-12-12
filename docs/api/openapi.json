@@ -3456,7 +3456,7 @@
                 }
               }
             },
-            "description": "Transición no permitida, asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED"
+            "description": "Transición no permitida (solo se asigna desde VALIDATED, REOPENED, ASSIGNED o IN_PROGRESS), asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED"
           },
           "422": {
             "content": {
@@ -4608,6 +4608,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Día de creación inicial, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Día de creación final, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4629,7 +4649,7 @@
                 }
               }
             },
-            "description": "Petición mal formada (pageSize no numérico) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN"
+            "description": "Petición mal formada (pageSize no numérico o fecha que no se puede interpretar) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN"
           },
           "401": {
             "content": {
@@ -4649,7 +4669,7 @@
                 }
               }
             },
-            "description": "pageSize fuera de rango: VALIDATION_ERROR"
+            "description": "pageSize fuera de rango, createdFrom posterior a createdTo o fecha fuera de rango: VALIDATION_ERROR"
           }
         },
         "tags": [

@@ -95,7 +95,7 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
     const onDone = () => finish(action)
     switch (action) {
       case 'assign':
-        return <AssignForm title={TITLES[action]} incidentId={incidentId} onCancel={close} onDone={onDone} />
+        return <AssignForm title={TITLES[action]} incidentId={incidentId} inProgress={status === 'IN_PROGRESS'} onCancel={close} onDone={onDone} />
       case 'set-priority':
         return <PriorityForm title={TITLES[action]} incidentId={incidentId} priority={priority} onCancel={close} onDone={onDone} />
       case 'start':

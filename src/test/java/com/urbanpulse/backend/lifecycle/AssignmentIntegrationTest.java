@@ -224,7 +224,7 @@ class AssignmentIntegrationTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = IncidentStatus.class, names = {"REPORTED", "IN_PROGRESS", "RESOLVED", "REJECTED", "CLOSED"})
+    @EnumSource(value = IncidentStatus.class, names = {"REPORTED", "RESOLVED", "REJECTED", "CLOSED"})
     void assign_inNotAssignableStatus_returns409AndChangesNothing(IncidentStatus status) throws Exception {
         // given (criterio 7)
         long incidentId = incidentIn(status);
@@ -449,6 +449,8 @@ class AssignmentIntegrationTest {
         technicianOf(technician, otherDepartment);
         action(incidentId, "start", null);
         asUser(Role.OPERATOR);
+        // desde la spec 018, IN_PROGRESS se puede reasignar: el 409 se provoca desde CLOSED
+        jdbc.update("update incidents set status = 'CLOSED' where id = ?", incidentId);
         assign(incidentId, department, REASON); // 409: no se audita
 
         // then

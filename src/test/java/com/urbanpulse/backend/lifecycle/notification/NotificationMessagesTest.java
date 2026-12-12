@@ -56,6 +56,13 @@ class NotificationMessagesTest {
     }
 
     @Test
+    void withdrawn_includesTheTitle() {
+        // when / then (spec lifecycle/018, decisión 8)
+        assertThat(NotificationMessages.withdrawn("Farola apagada"))
+                .isEqualTo("Se te ha retirado la incidencia «Farola apagada»: ya no la tienes asignada");
+    }
+
+    @Test
     void assignedToTeam_includesTheTitle() {
         // when / then (spec lifecycle/015, parte B)
         assertThat(NotificationMessages.assignedToTeam("Farola apagada"))
