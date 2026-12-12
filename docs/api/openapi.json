@@ -3213,7 +3213,7 @@
                 }
               }
             },
-            "description": "Transición no permitida, asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED"
+            "description": "Transición no permitida (solo se asigna desde VALIDATED, REOPENED, ASSIGNED o IN_PROGRESS), asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED"
           },
           "422": {
             "content": {

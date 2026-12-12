@@ -13,6 +13,7 @@ import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
+import com.urbanpulse.backend.lifecycle.notification.AssignmentWithdrawn;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.hibernate.exception.ConstraintViolationException;
@@ -23,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 
 /**
  * Asignación de una incidencia a un departamento (spec lifecycle/002, RF11): asignar y reasignar, el historial de
@@ -63,7 +66,8 @@ public class AssignmentService {
      * orden (decisión 8 y spec 015, criterio 9): rol (401, 403), departamento (422 INVALID_DEPARTMENT), técnico o
      * equipo (422 INVALID_TECHNICIAN o INVALID_TEAM), incidencia (404) y estado (409). La incidencia se lee con
      * bloqueo de fila (decisión 13). En ASSIGNED es una reasignación: no pasa por changeStatus ni publica
-     * IncidentStatusChanged (decisión 9).
+     * IncidentStatusChanged (decisión 9). En IN_PROGRESS vuelve a ASSIGNED por changeStatus y se retira al técnico que
+     * la había empezado (spec 018).
      *
      * @throws AssignmentConflictException si otra asignación de la misma incidencia choca con el índice único
      */
@@ -127,14 +131,19 @@ public class AssignmentService {
      * Sustituye la asignación activa, guarda el StatusChange con el motivo y publica la auditoría.
      * IncidentStatusChanged solo se publica si el estado cambia: una reasignación no lo publica. IncidentAssigned se
      * publica siempre, al final y en la misma transacción, con el startedAt de la asignación nueva (spec 010): si algo
-     * falla antes, no se publica.
+     * falla antes, no se publica. Desde IN_PROGRESS, el técnico que la había empezado va en el detalle de la auditoría
+     * y, si no es el designado de la nueva, en AssignmentWithdrawn, el último (spec 018, decisiones 7 a 9).
      */
     private void recordAssignment(Long incidentId, Designation designation, Long actorId, IncidentStatus fromStatus,
                                   String reason) {
 
         Long departmentId = designation.departmentId();
         Instant now = Instant.now();
-        Assignment assignment = replaceActiveAssignment(incidentId, designation, actorId, now);
+        Optional<Assignment> active = assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId);
+        Long previousTechnicianId = fromStatus == IncidentStatus.IN_PROGRESS
+                ? active.map(Assignment::getTechnicianId).orElse(null)
+                : null;
+        Assignment assignment = replaceActiveAssignment(incidentId, active, designation, actorId, now);
         StatusChange saved = statusChangeRepository.save(StatusChange.record(incidentId, actorId, fromStatus,
                 IncidentStatus.ASSIGNED, reason, now));
         statusChangeMetrics.countAfterCommit(saved.getToStatus());
@@ -143,10 +152,14 @@ public class AssignmentService {
                     actorId, saved.getCreatedAt()));
         }
         eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.ASSIGN, actorId, incidentId, fromStatus,
-                IncidentStatus.ASSIGNED, departmentId, designation.technicianId(), designation.teamId(), reason,
-                saved.getCreatedAt()));
+                IncidentStatus.ASSIGNED, departmentId, designation.technicianId(), designation.teamId(),
+                previousTechnicianId, reason, saved.getCreatedAt()));
         eventPublisher.publishEvent(new IncidentAssigned(incidentId, departmentId, assignment.getStartedAt(),
                 designation.technicianId(), designation.teamId()));
+        if (previousTechnicianId != null && !Objects.equals(previousTechnicianId, designation.technicianId())) {
+            eventPublisher.publishEvent(new AssignmentWithdrawn(incidentId, previousTechnicianId,
+                    assignment.getStartedAt()));
+        }
     }
 
     /**
@@ -181,12 +194,13 @@ public class AssignmentService {
     }
 
     /**
-     * Cierra la asignación activa y crea la nueva, que devuelve. La activa se cierra primero para respetar el índice
-     * único (decisión 4).
+     * Cierra la asignación activa, si la hay, y crea la nueva, que devuelve. La activa se cierra primero para respetar
+     * el índice único (decisión 4).
      */
-    private Assignment replaceActiveAssignment(Long incidentId, Designation designation, Long actorId, Instant now) {
+    private Assignment replaceActiveAssignment(Long incidentId, Optional<Assignment> active, Designation designation,
+                                               Long actorId, Instant now) {
 
-        assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).ifPresent(active -> active.end(now));
+        active.ifPresent(assignment -> assignment.end(now));
         assignmentRepository.flush();
         try {
             return assignmentRepository.saveAndFlush(Assignment.start(incidentId, designation.departmentId(), actorId,

@@ -523,6 +523,58 @@ class NotificationListenerTest {
         verify(userDirectory, never()).technicianIdsIn(3L);
     }
 
+    @Test
+    void onAssignmentWithdrawn_notifiesThePreviousTechnicianWithItsOwnKey() {
+        // given (spec 018, criterio 15)
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new AssignmentWithdrawn(42L, 9L, OCCURRED_AT));
+
+        // then
+        Notification notification = createdNotification();
+        assertThat(notification.getRecipientId()).isEqualTo(9L);
+        assertThat(notification.getIncidentId()).isEqualTo(42L);
+        assertThat(notification.getMessage())
+                .isEqualTo("Se te ha retirado la incidencia «Farola apagada»: ya no la tienes asignada");
+        assertThat(notification.getEventKey()).isEqualTo("AssignmentWithdrawn:42:2026-10-29T10:00:00.123456Z");
+        assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
+        verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void onAssignmentWithdrawn_withEmail_queuesTheEmail() {
+        // given (spec 018, criterio 15)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        givenEmailPreference(9L, true);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
+        Notification stored = mock(Notification.class);
+        when(stored.getId()).thenReturn(58L);
+        when(notificationRepository.findByEventKeyAndRecipientId("AssignmentWithdrawn:42:2026-10-29T10:00:00.123456Z",
+                9L)).thenReturn(Optional.of(stored));
+
+        // when
+        listener.on(new AssignmentWithdrawn(42L, 9L, OCCURRED_AT));
+
+        // then
+        assertThat(createdNotification().getEmailStatus()).isEqualTo(EmailStatus.PENDING);
+        verify(eventPublisher).publishEvent(new NotificationCreated(58L));
+    }
+
+    @Test
+    void onAssignmentWithdrawn_alreadyStored_publishesNothing() {
+        // given (spec 018, criterio 16): el evento llega por segunda vez
+        when(incidentService.findById(42L)).thenReturn(incident());
+        givenEmailPreference(9L, true);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(0);
+
+        // when
+        listener.on(new AssignmentWithdrawn(42L, 9L, OCCURRED_AT));
+
+        // then
+        verifyNoInteractions(eventPublisher);
+    }
+
     private void givenEmailPreference(long userId, boolean emailEnabled) {
         NotificationPreference preference = mock(NotificationPreference.class);
         when(preference.isEmailEnabled()).thenReturn(emailEnabled);
