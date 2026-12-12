@@ -88,7 +88,13 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - `.\mvnw.cmd -B '-Dtest=IncidentQuerySqlCaptureTest' '-DupdateSnapshot=true' test`
   - `.\mvnw.cmd -B '-Dtest=IncidentMapQueryIntegrationTest,IncidentQueryIndexesIntegrationTest,IncidentQuerySqlCaptureTest,IncidentMapFacadeTest' test`
   - `node --test 'scripts/volume-data/**/*.test.mjs'`
-- [ ] Hecho
+- [x] Hecho.
+  - `IncidentMapQueryIntegrationTest.findMapCandidates_cursor_continuesInMapOrderWithoutGapsOrRepeats` falló antes del cambio. Usa lotes de 2 con empates de prioridad y de fecha en los bordes, y prioridad nula.
+  - `c2-map-candidates.sql` regenerado: solo añade la condición del cursor, y los parámetros pasan de 20 a 26.
+  - `IncidentQuerySqlCaptureTest` comprueba que el SQL es el mismo con el cursor activo y apagado.
+  - `scripts/volume-data/lib/queries.mjs` (`mapParams`) pasa el cursor apagado. `queries.test.mjs`, que compara el número de parámetros con el SQL, falló antes de ajustarlo.
+  - Tests existentes adaptados a la firma nueva, con el cursor apagado: `IncidentQueryIndexesIntegrationTest` (mismos resultados y orden para el personal) e `IncidentMapFacadeTest`.
+  - Resultado: 41 tests de Java y 94 de `scripts/volume-data` en verde. En Windows, `node --test` necesita los ficheros (`scripts/volume-data/lib/*.test.mjs scripts/volume-data/*.test.mjs`) en lugar del glob entrecomillado.
 
 ### 5. Ámbito del técnico en `findForMap` (criterio 5)
 

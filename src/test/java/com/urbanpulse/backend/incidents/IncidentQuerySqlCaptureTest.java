@@ -76,10 +76,10 @@ class IncidentQuerySqlCaptureTest {
         // given
         String withoutFilters = capture(() -> incidents.findMapCandidates(BOX, OPEN,
                 false, 0L, false, Instant.EPOCH, false, Instant.EPOCH, false, IncidentPriority.LOW,
-                false, Set.of(0L), Limit.of(501)));
+                false, Set.of(0L), false, 0, Instant.EPOCH, 0L, Limit.of(501)));
         String withFilters = capture(() -> incidents.findMapCandidates(BOX, OPEN,
                 true, 7L, true, NOW.minusSeconds(30L * 86_400), true, NOW, true, IncidentPriority.HIGH,
-                true, Set.of(5L), Limit.of(501)));
+                true, Set.of(5L), true, 1, NOW, 9L, Limit.of(501)));
 
         // when / then
         assertThat(withFilters).isEqualTo(withoutFilters);

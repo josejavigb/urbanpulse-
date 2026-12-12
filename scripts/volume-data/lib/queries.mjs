@@ -64,8 +64,11 @@ function staffParams({ category, from, to, priority, cursor }) {
   ]
 }
 
-/** Los 20 parámetros de C2: caja, cinco estados abiertos, cinco filtros opcionales y el límite. */
-function mapParams(box, { category, from, to, priority, excludedId }) {
+/**
+ * Los 26 parámetros de C2: caja, cinco estados abiertos, cinco filtros opcionales, el cursor del lote siguiente
+ * (spec incidents/011; apagado en la primera lectura, la del operador) y el límite.
+ */
+function mapParams(box, { category, from, to, priority, excludedId, cursor }) {
   return [
     p(DOUBLE, box.latMin), p(DOUBLE, box.latMax), p(DOUBLE, box.lonMin), p(DOUBLE, box.lonMax),
     ...OPEN_STATUSES.map(status => p(VARCHAR, status)),
@@ -74,6 +77,10 @@ function mapParams(box, { category, from, to, priority, excludedId }) {
     p(BOOLEAN, to !== undefined), p(TIMESTAMPTZ, to ?? NO_TIMESTAMP),
     p(BOOLEAN, priority !== undefined), p(VARCHAR, priority ?? 'LOW'),
     p(BOOLEAN, excludedId !== undefined), p(BIGINT, excludedId ?? NO_ID),
+    p(BOOLEAN, cursor !== undefined),
+    p(INTEGER, cursor?.rank ?? 0), p(INTEGER, cursor?.rank ?? 0),
+    p(TIMESTAMPTZ, cursor?.createdAt ?? NO_TIMESTAMP), p(TIMESTAMPTZ, cursor?.createdAt ?? NO_TIMESTAMP),
+    p(BIGINT, cursor?.id ?? NO_ID),
     p(BIGINT, MAP_LIMIT),
   ]
 }
