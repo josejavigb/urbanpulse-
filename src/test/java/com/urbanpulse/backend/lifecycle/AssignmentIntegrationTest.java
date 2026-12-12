@@ -19,6 +19,7 @@ import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -408,6 +409,35 @@ class AssignmentIntegrationTest {
             assertThat(JsonPath.<Object>read(second, "$.items[0].endedAt")).isNotNull();
             assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
         }
+    }
+
+    @Test
+    void paginacion_assignmentHistory_withTiedStartedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
+        // given: spec shared/003, criterio 2. Tres asignaciones con el mismo startedAt (fijado por SQL)
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        assign(incidentId, department, REASON);
+        assign(incidentId, otherDepartment, "Es de parques");
+        assign(incidentId, department, REASON);
+        jdbc.update("update assignments set started_at = timestamptz '2026-01-01 10:00:00+00' where incident_id = ?",
+                incidentId);
+        List<Long> expected = jdbc.queryForList(
+                "select id from assignments where incident_id = ? order by id desc", Long.class, incidentId);
+        assertThat(expected).hasSize(3);
+
+        // when: se recorren todas las páginas de una en una
+        List<Long> walked = new ArrayList<>();
+        String token = null;
+        String page;
+        do {
+            page = history(incidentId, 1, token).getResponse().getContentAsString();
+            JsonPath.<List<Number>>read(page, "$.items[*].id").forEach(id -> walked.add(id.longValue()));
+            token = JsonPath.read(page, "$.nextPageToken");
+        } while (token != null && walked.size() <= expected.size());
+
+        // then: el empate se desempata por id descendente, sin repetir ni perder ninguna, y la última página es nula
+        assertThat(walked).containsExactlyElementsOf(expected);
+        assertThat(JsonPath.<Object>read(page, "$.nextPageToken")).isNull();
     }
 
     @Test

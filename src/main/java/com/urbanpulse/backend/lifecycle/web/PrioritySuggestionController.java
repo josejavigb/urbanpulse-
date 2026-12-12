@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.lifecycle.web;
 
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import com.urbanpulse.backend.lifecycle.PrioritySuggestionResponse;
 import com.urbanpulse.backend.lifecycle.PrioritySuggestionService;
 import com.urbanpulse.backend.lifecycle.PrioritySuggestionSetResult;
@@ -42,6 +43,8 @@ public class PrioritySuggestionController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403", description = "Rol no permitido: FORBIDDEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "200", description = "Una sugerencia por categoría como mucho: hasta 100 (catálogo cerrado, spec shared/003)", content = @Content(
+            array = @ArraySchema(maxItems = 100, schema = @Schema(implementation = PrioritySuggestionResponse.class))))
     @GetMapping
     public List<PrioritySuggestionResponse> list() {
         return suggestions.list();

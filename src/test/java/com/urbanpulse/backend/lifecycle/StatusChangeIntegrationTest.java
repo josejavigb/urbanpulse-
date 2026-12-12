@@ -15,6 +15,7 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -173,6 +174,35 @@ class StatusChangeIntegrationTest {
         assertThat(JsonPath.<List<String>>read(first, "$.items[*].toStatus")).containsExactly("REJECTED", "VALIDATED");
         assertThat(JsonPath.<List<String>>read(second, "$.items[*].toStatus")).containsExactly("REPORTED");
         assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void paginacion_history_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
+        // given: spec shared/003, criterio 2. Tres cambios de estado con el mismo createdAt (fijado por SQL)
+        long incidentId = reportedIncident();
+        asUser(Role.OPERATOR);
+        action(incidentId, "request-info", "Falta una foto");
+        action(incidentId, "validate", REASON);
+        action(incidentId, "reject", "Duplicada");
+        jdbc.update("update status_changes set created_at = timestamptz '2026-01-01 10:00:00+00' where incident_id = ?",
+                incidentId);
+        List<Long> expected = jdbc.queryForList(
+                "select id from status_changes where incident_id = ? order by id desc", Long.class, incidentId);
+        assertThat(expected).hasSize(3);
+
+        // when: se recorren todas las páginas de dos en dos
+        List<Long> walked = new ArrayList<>();
+        String token = null;
+        String page;
+        do {
+            page = history(incidentId, 2, token).getResponse().getContentAsString();
+            JsonPath.<List<Number>>read(page, "$.items[*].id").forEach(id -> walked.add(id.longValue()));
+            token = JsonPath.read(page, "$.nextPageToken");
+        } while (token != null && walked.size() <= expected.size());
+
+        // then: el empate se desempata por id descendente, sin repetir ni perder ninguno, y la última página es nula
+        assertThat(walked).containsExactlyElementsOf(expected);
+        assertThat(JsonPath.<Object>read(page, "$.nextPageToken")).isNull();
     }
 
     @Test

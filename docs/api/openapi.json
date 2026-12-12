@@ -2061,11 +2061,12 @@
                   "items": {
                     "$ref": "#/components/schemas/CategoryResponse"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Catálogo cerrado (DD-001, Q-3): como mucho 100 categorías"
           }
         },
         "security": [ ],
@@ -2258,11 +2259,12 @@
                   "items": {
                     "$ref": "#/components/schemas/DepartmentResponse"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Catálogo cerrado (DD-001, Q-3): como mucho 50 departamentos"
           }
         },
         "security": [ ],
@@ -2402,11 +2404,12 @@
                   "items": {
                     "$ref": "#/components/schemas/TeamResponse"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Equipos del departamento: como mucho 50 (catálogo cerrado, spec shared/003)"
           }
         },
         "tags": [
@@ -2475,11 +2478,12 @@
                   "items": {
                     "$ref": "#/components/schemas/TechnicianSummary"
                   },
+                  "maxItems": 200,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Técnicos del departamento: como mucho 200 (catálogo cerrado, spec shared/003)"
           }
         },
         "tags": [
@@ -4779,11 +4783,12 @@
                   "items": {
                     "$ref": "#/components/schemas/PrioritySuggestionResponse"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Una sugerencia por categoría como mucho: hasta 100 (catálogo cerrado, spec shared/003)"
           },
           "401": {
             "content": {
@@ -4975,11 +4980,12 @@
                   "items": {
                     "$ref": "#/components/schemas/DistrictOption"
                   },
+                  "maxItems": 20,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Distritos de Málaga: como mucho 20 (catálogo cerrado, DD-001 Q-3)"
           }
         },
         "security": [
