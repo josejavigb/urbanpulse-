@@ -10,7 +10,7 @@ export class ExplainError extends Error {}
 export const WARMUP_RUNS = 1
 export const RUNS = 3
 export const WRITE_ROWS = 10_000
-const MARKER = '--explain-run--'
+export const MARKER = '--explain-run--'
 
 const SCAN_NODES = ['Seq Scan', 'Index Scan', 'Index Only Scan', 'Bitmap Heap Scan']
 const SORT_NODES = ['Sort', 'Incremental Sort']

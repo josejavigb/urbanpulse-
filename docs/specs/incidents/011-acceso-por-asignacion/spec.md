@@ -61,6 +61,22 @@ Las rutas y los DTO no cambian. Se conservan la autenticación y los permisos de
 - **Cómo se llena `limit + 1`.** El ámbito no se puede aplicar en el SQL de `incidents`, porque la asignación es de `lifecycle`. Por eso `findForMap` lee los candidatos (área y filtros) por lotes, en el orden del mapa y con un cursor sobre (`priority_rank`, `created_at`, `id`). Cada lote es de `limit + 1` filas (como mucho 1.001) y se filtra con `TechnicianIncidentAccess.visibleAmong`. Para cuando reúne `limit + 1` filas visibles o cuando no quedan candidatos. No hay tope de lotes.
 - **`truncated` (criterio 5).** Conserva el contrato de `search/008`: `truncated = (N_visibles > limit)`. Solo lo pone a `true` la fila visible `limit + 1`; los candidatos ajenos nunca lo cambian.
 - **Coste.** Las lecturas crecen con los candidatos ajenos del área: un técnico con pocas incidencias visibles en un área grande recorre todos los candidatos. Es un riesgo de coste, no de semántica (deuda D-32).
+
+  Medición del peor caso (paso 6 del plan, 2026-12-12, `node scripts/volume-data/map-scope-cost.mjs --size <N>`, plantillas de la versión 2 del script):
+  - **Qué se mide:** el técnico con menos incidencias visibles en la caja de toda la ciudad. `visibleAmong` se simula con la consulta equivalente sobre `assignments` y `user_departments`.
+  - **Cómo:** tiempo de servidor con `EXPLAIN (ANALYZE, BUFFERS)`, una vuelta de calentamiento y la mediana de tres. No incluye los viajes de ida y vuelta, que son 2 por lote.
+
+  | Tamaño | Visibles / candidatos | `limit` | Lotes leídos | Filas leídas | C2 (ms) | `visibleAmong` (ms) | Total (ms) |
+  |---|---|---|---|---|---|---|---|
+  | 2.000 | 9 / 540 | 500 | 2 | 540 | 3,4 | 0,4 | 3,9 |
+  | 2.000 | 9 / 540 | 1000 | 1 | 540 | 3,2 | 0,3 | 3,5 |
+  | 100.000 | 520 / 27.000 | 500 | 43 | 21.543 | 858,2 | 95,3 | 953,5 |
+  | 100.000 | 520 / 27.000 | 1000 | 27 | 27.000 | 488,4 | 94,2 | 582,6 |
+
+  - **Lectura con 100.000:** el peor caso con el `limit` por defecto (500) supera el p95 del mapa del DD-007 (800 ms) y queda por debajo del p99 (1,5 s).
+  - **Por qué:** C2 aplica el cursor como filtro y no como condición del índice (`incidents_open_priority_rank_created_idx`). Cada lote vuelve a recorrer el índice desde el principio, así que el coste crece de forma cuadrática con los lotes. El lote 41 descarta 20.040 filas y tarda 37 ms.
+  - **Plan del operador:** la primera lectura, con el cursor apagado, no cambia. Sigue siendo un Index Scan de unos 1,3 ms en plan `custom`.
+  - Pendiente de decisión: pregunta abierta 2.
 - **Fallos.** Si falla la consulta de pertenencias o de asignaciones, la petición falla (5xx). Nunca se interpreta como "sin ámbito" ni como "ámbito global".
 
 ### Despliegue
@@ -111,7 +127,7 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
 ## Preguntas abiertas
 
 1. **Lectura por lotes y ADR-0019.** El ADR-0019 dice que `search` no filtra por lotes de ids. Aquí el filtro por lotes vive en `incidents`, con la interfaz que implementa `lifecycle`, y no en `search`. Hay que confirmar con Nacho, como coordinador del DD-001, que no contradice el ADR-0019 ni obliga a ampliarlo.
-2. **Coste sin tope.** Sin tope, una petición lee todos los candidatos del área hasta reunir `limit + 1` visibles, con una llamada a la interfaz por lote de como mucho 1.001 ids. El peor caso es un técnico con pocas visibles en un área grande. Se mide con `scripts/volume-data` en el paso 6 del plan, y el resultado queda en esta spec y en D-32. Si el coste no es aceptable, el diseño no cambia sin una decisión explícita.
+2. **Coste sin tope.** Sin tope, una petición lee todos los candidatos del área hasta reunir `limit + 1` visibles, con una llamada a la interfaz por lote de como mucho 1.001 ids. El peor caso es un técnico con pocas visibles en un área grande. Medido el 2026-12-12 (tabla en "Coste"). Con 100.000 incidencias, el peor caso del técnico con `limit = 500` tarda unos 950 ms de servidor y supera el p95 del mapa del DD-007 (800 ms). Dentro del diseño actual, la causa es que el cursor no usa el índice. **Pendiente de decisión de Fernando:** aceptarlo como deuda (D-32) o reescribir la condición del cursor para que el índice la use (`(priority_rank, created_at, id) > (…)`), y volver a medir.
 
 Resueltas tras la revisión de la #313:
 

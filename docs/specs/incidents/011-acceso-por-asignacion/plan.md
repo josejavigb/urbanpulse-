@@ -140,7 +140,12 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
 - Tamaños: 2.000 (demo) y 100.000.
 - Verificar: `node scripts/volume-data/map-scope-cost.mjs --size 100000`. La semántica ya la prueba el paso 5, así que este paso solo mide.
 - Si el coste no es aceptable, **no se cambia el diseño**: se para y se pregunta a Fernando.
-- [ ] Hecho
+- [x] Hecho, con una decisión pendiente.
+  - Plantillas de 2.000 y 100.000 regeneradas con la versión 2 del script: las que había eran de la versión 1 y tenían el esquema de noviembre.
+  - `scripts/volume-data/map-scope-cost.mjs` reutiliza `restore`, `psql`, el SQL capturado de C2 y el formato de `explain.mjs` (exporta `mapParams`, `CITY_BOX`, `OPEN_STATUSES` y `MARKER`). `map-scope-cost.test.mjs` prueba cuántos lotes se leen.
+  - Resultado en la spec ("Coste") y en D-32. Con 100.000 y `limit = 500`, el peor caso tarda unos 950 ms de servidor y supera el p95 del mapa (800 ms), porque el cursor se aplica como filtro y no como condición del índice.
+  - El diseño no se ha cambiado: es la pregunta abierta 2 de la spec, para Fernando.
+  - La primera lectura del operador no cambia: sigue siendo un Index Scan de 1,3 ms en plan `custom`.
 
 ### 7. `search`: el técnico entra en el mapa (paso declarado; lo revisa Javier-Hernando)
 
