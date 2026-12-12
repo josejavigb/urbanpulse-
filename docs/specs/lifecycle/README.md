@@ -21,6 +21,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [007 · Errores en el contrato](007-errores-en-el-contrato/spec.md) | Respuestas de error de `lifecycle` en el contrato OpenAPI (ADR-0008) | RF09–RF12, RF14 | #150 |
 | [008 · Deuda D-L11, D-L12 y D-L15](008-deuda-d-l11-d-l12-d-l15/spec.md) | Lectura con bloqueo al avisar de una respuesta, reintentos del correo con reserva `SENDING` y planificador de 2 hilos | RF12, RF14 | #153 |
 | [014 · Métrica de cambios de estado](014-metrica-cambios-de-estado/spec.md) | Contador `incident_status_changes_total` por estado de destino, contado después del commit, y su panel de Grafana (DD-007) | — | #311 |
+| [015 · Asignar a un técnico o a un equipo](015-asignar-a-tecnico-o-equipo/spec.md) | Al asignar, un técnico o un equipo del departamento: solo él o sus miembros reciben el aviso y pueden empezarla | RF11, RF14 | #301 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -34,7 +35,7 @@ Cada spec tiene su `plan.md` en la misma carpeta; su «Verificación final» enl
 |---|---|---|---|---|
 | RF09 | Validar, rechazar y pedir información, siempre con motivo | [001](001-cambios-de-estado/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106; contrato de errores (spec 007) #156; cliente #131 | `StatusChangeService`, `LifecycleAction`, `IncidentLifecycleController`; `StaffActionPanel` |
 | RF10 | Prioridad manual con su motivo | [004](004-prioridad/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #120; contrato de errores (spec 007) #156; cliente #131 | `PriorityService`, `PriorityController`, `PriorityChange`; `PriorityForm` |
-| RF11 | Asignar y reasignar a un departamento | [002](002-asignacion/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #119; contrato de errores (spec 007) #156; cliente #131 | `AssignmentService`, `AssignmentController`, `Assignment`; `AssignForm` |
+| RF11 | Asignar y reasignar a un departamento, a un técnico o a un equipo | [002](002-asignacion/spec.md), [015](015-asignar-a-tecnico-o-equipo/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #119; contrato de errores (spec 007) #156; cliente #131; técnico o equipo #317 | `AssignmentService`, `AssignmentController`, `Assignment`; `AssignForm`, `StaffActionPanel` |
 | RF12 | Empezar, resolver, cerrar (a mano o por plazo) y reabrir, con historial | [001](001-cambios-de-estado/spec.md), [006](006-cierre-por-plazo/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106, #124; contrato de errores (spec 007) #156; cliente #131 | `StatusChangeService`, `AutoCloseTask`; `StaffActionPanel`, `ReopenAction` |
 | RF14 | Avisos en la app y, si el usuario lo activa, por correo | [003](003-notificaciones/spec.md), [005](005-correo/spec.md), [frontend/003](../frontend/003-pantalla-de-avisos/spec.md) | #107, #127, #154 (spec 008); contrato de errores (spec 007) #156; cliente #133 | `NotificationListener`, `NotificationService`, `NotificationPreferenceService`, `EmailNotificationListener`; `NotificationsPage` |
 
@@ -89,9 +90,9 @@ Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la 
 | POST | `:validate` | `OPERATOR` | `reason` | `REPORTED → VALIDATED` | 001 |
 | POST | `:reject` | `OPERATOR` | `reason` | `REPORTED` o `VALIDATED` → `REJECTED` | 001 |
 | POST | `:request-info` | `OPERATOR` | `reason` | `REPORTED → REPORTED`, sin cambiar el estado | 001 |
-| POST | `:assign` | `OPERATOR` | `departmentId` y `reason` | `VALIDATED` o `REOPENED` → `ASSIGNED`; en `ASSIGNED`, reasigna | 002 |
+| POST | `:assign` | `OPERATOR` | `departmentId`, `reason` y, opcional, `technicianId` o `teamId` del departamento (nunca los dos) | `VALIDATED` o `REOPENED` → `ASSIGNED`; en `ASSIGNED`, reasigna | 002, 015 |
 | POST | `:set-priority` | `OPERATOR` | `priority` y `reason` | Fija la prioridad en cualquier estado salvo `REJECTED` y `CLOSED` | 004 |
-| POST | `:start` | `TECHNICIAN` | — | `ASSIGNED → IN_PROGRESS`; queda como técnico de la asignación activa | 001, 002 |
+| POST | `:start` | `TECHNICIAN` del departamento y, si lo hay, el técnico designado o un miembro actual del equipo designado | — | `ASSIGNED → IN_PROGRESS`; queda como técnico de la asignación activa | 001, 002, 010, 015 |
 | POST | `:resolve` | `TECHNICIAN` que la empezó | `reason` (nota de resolución) | `IN_PROGRESS → RESOLVED` | 001, 002 |
 | POST | `:close` | `OPERATOR` | — | `RESOLVED → CLOSED` | 001 |
 | POST | `:reopen` | `CITIZEN` (solo las suyas) u `OPERATOR` | `reason` | `RESOLVED → REOPENED` | 001 |
@@ -164,6 +165,7 @@ Los módulos se comunican con eventos en proceso (ADR-0004): así los avisos no 
 |---|---|---|
 | `IncidentStatusChanged` | Cada cambio real de estado (no "pedir información" ni la reasignación). Con `actorId` nulo en el cierre automático | `NotificationListener` |
 | `InformationRequested` | "Pedir información" | `NotificationListener` |
+| `IncidentAssigned` | Cada asignación y reasignación, con el departamento y el técnico o el equipo designado, si los hay (specs 010 y 015) | `NotificationListener` |
 | `IncidentPriorityChanged` | Cada cambio real de prioridad (`PriorityService.setPriority`), con los datos e instante del `PriorityChange` guardado (spec 011) | Ninguno todavía: lo consumirá `search` en la tabla de resumen del panel (DD-006, ADR-0019) |
 | `incidents.CommentAdded` | `incidents`, al comentar | `NotificationListener` |
 | `NotificationCreated` (interno) | `NotificationListener`, si el destinatario quiere correo | `EmailNotificationListener` |
@@ -182,6 +184,7 @@ Hasta aquí cada acción empieza con una petición. Estas cosas ocurren por su c
 | Cambia el estado de una incidencia | Al ciudadano que la reportó, salvo si el cambio lo hizo él |
 | Un operador pide información | Al ciudadano que la reportó |
 | El ciudadano comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
+| Se asigna o reasigna una incidencia | Al técnico designado; si no hay, a cada miembro actual del equipo designado; si no hay ninguno de los dos, a cada técnico del departamento (specs 010 y 015) |
 
 Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008). Si la aplicación cae durante el envío, una tarea periódica lo pasa a `FAILED` cuando lleva en `SENDING` más de `urbanpulse.mail.sending-timeout` (10 min), sin reenviarlo (#260).
 
