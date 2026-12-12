@@ -41,12 +41,11 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
               and (:hasPriority = false or i.priority = :priority)
               and (:hasExcluded = false or i.id not in :excludedIds)
               and (:hasCursor = false or
-                   i.priorityRank > :afterPriorityRank or
-                   (i.priorityRank = :afterPriorityRank
-                   and (i.createdAt > :afterCreatedAt
-                        or (i.createdAt = :afterCreatedAt and i.id > :afterId))))
+                   (i.priorityRank, i.createdAt, i.id) > (:afterPriorityRank, :afterCreatedAt, :afterId))
             order by i.priorityRank, i.createdAt asc, i.id asc""")
-    // El cursor sigue el orden del mapa para leer por lotes el ámbito del técnico (spec 011), como findStaffCandidates
+    // El cursor sigue el orden del mapa para leer por lotes el ámbito del técnico (spec 011). Va como comparación de
+    // filas para que PostgreSQL lo use como condición del índice (priority_rank, created_at, id) y cada lote empiece
+    // donde acabó el anterior, en vez de recorrer otra vez el índice desde el principio (medición de la spec, D-32)
     List<IncidentMapCandidate> findMapCandidates(
             @Param("bounds") GeoBoundingBox bounds,
             @Param("statuses") Set<IncidentStatus> statuses,

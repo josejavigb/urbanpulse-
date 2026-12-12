@@ -145,6 +145,11 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - `scripts/volume-data/map-scope-cost.mjs` reutiliza `restore`, `psql`, el SQL capturado de C2 y el formato de `explain.mjs` (exporta `mapParams`, `CITY_BOX`, `OPEN_STATUSES` y `MARKER`). `map-scope-cost.test.mjs` prueba cuántos lotes se leen.
   - Resultado en la spec ("Coste") y en D-32. Con 100.000 y `limit = 500`, el peor caso tarda unos 950 ms de servidor y supera el p95 del mapa (800 ms), porque el cursor se aplica como filtro y no como condición del índice.
   - El diseño no se ha cambiado: es la pregunta abierta 2 de la spec, para Fernando.
+  - **Decisión (2026-12-12): comparación de filas.** `findMapCandidates` usa `(i.priorityRank, i.createdAt, i.id) > (…)`, que es índice y no filtro.
+    - `c2-map-candidates.sql` regenerado: pasa a 24 parámetros, y `mapParams` se ajusta.
+    - Medido de nuevo: con 100.000 y `limit = 500`, el total baja de 953 ms a 152 ms. El lote 41 baja de 37 ms a 1 ms, con 0 filas descartadas.
+    - El plan del operador no cambia.
+    - Siguen en verde 62 tests de Java (cursor, ámbito del mapa, índices, captura del SQL, fachada y HTTP del mapa) y los 96 de `scripts/volume-data`.
   - La primera lectura del operador no cambia: sigue siendo un Index Scan de 1,3 ms en plan `custom`.
 
 ### 7. `search`: el técnico entra en el mapa (paso declarado; lo revisa Javier-Hernando)

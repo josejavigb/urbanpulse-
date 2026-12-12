@@ -65,7 +65,7 @@ function staffParams({ category, from, to, priority, cursor }) {
 }
 
 /**
- * Los 26 parámetros de C2: caja, cinco estados abiertos, cinco filtros opcionales, el cursor del lote siguiente
+ * Los 24 parámetros de C2: caja, cinco estados abiertos, cinco filtros opcionales, el cursor del lote siguiente
  * (spec incidents/011; apagado en la primera lectura, la del operador) y el límite (limit + 1 filas: 501 por defecto).
  */
 export function mapParams(box, { category, from, to, priority, excludedId, cursor, rows = MAP_LIMIT }) {
@@ -77,10 +77,9 @@ export function mapParams(box, { category, from, to, priority, excludedId, curso
     p(BOOLEAN, to !== undefined), p(TIMESTAMPTZ, to ?? NO_TIMESTAMP),
     p(BOOLEAN, priority !== undefined), p(VARCHAR, priority ?? 'LOW'),
     p(BOOLEAN, excludedId !== undefined), p(BIGINT, excludedId ?? NO_ID),
+    // Comparación de filas (priority_rank, created_at, id) > (…): un valor de cada
     p(BOOLEAN, cursor !== undefined),
-    p(INTEGER, cursor?.rank ?? 0), p(INTEGER, cursor?.rank ?? 0),
-    p(TIMESTAMPTZ, cursor?.createdAt ?? NO_TIMESTAMP), p(TIMESTAMPTZ, cursor?.createdAt ?? NO_TIMESTAMP),
-    p(BIGINT, cursor?.id ?? NO_ID),
+    p(INTEGER, cursor?.rank ?? 0), p(TIMESTAMPTZ, cursor?.createdAt ?? NO_TIMESTAMP), p(BIGINT, cursor?.id ?? NO_ID),
     p(BIGINT, rows),
   ]
 }

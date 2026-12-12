@@ -68,15 +68,19 @@ Las rutas y los DTO no cambian. Se conservan la autenticación y los permisos de
 
   | Tamaño | Visibles / candidatos | `limit` | Lotes leídos | Filas leídas | C2 (ms) | `visibleAmong` (ms) | Total (ms) |
   |---|---|---|---|---|---|---|---|
-  | 2.000 | 9 / 540 | 500 | 2 | 540 | 3,4 | 0,4 | 3,9 |
-  | 2.000 | 9 / 540 | 1000 | 1 | 540 | 3,2 | 0,3 | 3,5 |
-  | 100.000 | 520 / 27.000 | 500 | 43 | 21.543 | 858,2 | 95,3 | 953,5 |
-  | 100.000 | 520 / 27.000 | 1000 | 27 | 27.000 | 488,4 | 94,2 | 582,6 |
+  | 2.000 | 9 / 540 | 500 | 2 | 540 | 2,9 | 0,3 | 3,2 |
+  | 2.000 | 9 / 540 | 1000 | 1 | 540 | 2,6 | 0,3 | 2,9 |
+  | 100.000 | 520 / 27.000 | 500 | 43 | 21.543 | 65,5 | 86,4 | 151,9 |
+  | 100.000 | 520 / 27.000 | 1000 | 27 | 27.000 | 73,8 | 83,7 | 157,5 |
 
-  - **Lectura con 100.000:** el peor caso con el `limit` por defecto (500) supera el p95 del mapa del DD-007 (800 ms) y queda por debajo del p99 (1,5 s).
-  - **Por qué:** C2 aplica el cursor como filtro y no como condición del índice (`incidents_open_priority_rank_created_idx`). Cada lote vuelve a recorrer el índice desde el principio, así que el coste crece de forma cuadrática con los lotes. El lote 41 descarta 20.040 filas y tarda 37 ms.
-  - **Plan del operador:** la primera lectura, con el cursor apagado, no cambia. Sigue siendo un Index Scan de unos 1,3 ms en plan `custom`.
-  - Pendiente de decisión: pregunta abierta 2.
+  - **Cursor del lote siguiente.** Va como comparación de filas `(priority_rank, created_at, id) > (…)`, y PostgreSQL la usa como condición del índice `incidents_open_priority_rank_created_idx`. Cada lote empieza donde acabó el anterior.
+  - **La primera versión** usaba la condición desplegada de `findStaffCandidates` (`priority_rank > … or (priority_rank = … and …)`), que el índice aplica como filtro:
+    - cada lote recorría el índice desde el principio y el coste crecía de forma cuadrática;
+    - con 100.000 y `limit = 500`, C2 tardaba 858 ms y el total, 953 ms, por encima del p95 del mapa del DD-007 (800 ms);
+    - el lote 41 descartaba 20.040 filas y tardaba 37 ms. Con la comparación de filas, 0 filas y 1 ms.
+  - **Con 100.000:** el peor caso queda por debajo del p50 del mapa (300 ms). La parte de `visibleAmong` es una estimación: la consulta real la escribe `lifecycle`.
+  - **Plan del operador:** la primera lectura, con el cursor apagado, no cambia. Sigue siendo un Index Scan de 1,1 ms en plan `custom`, igual que antes de esta spec.
+  - **No medido:** el millón, porque su plantilla es de la versión 1 del script. Queda en D-32.
 - **Fallos.** Si falla la consulta de pertenencias o de asignaciones, la petición falla (5xx). Nunca se interpreta como "sin ámbito" ni como "ámbito global".
 
 ### Despliegue
@@ -128,7 +132,15 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
 ## Preguntas abiertas
 
 1. **Lectura por lotes y ADR-0019.** El ADR-0019 dice que `search` no filtra por lotes de ids. Aquí el filtro por lotes vive en `incidents`, con la interfaz que implementa `lifecycle`, y no en `search`. Hay que confirmar con Nacho, como coordinador del DD-001, que no contradice el ADR-0019 ni obliga a ampliarlo.
-2. **Coste sin tope.** Sin tope, una petición lee todos los candidatos del área hasta reunir `limit + 1` visibles, con una llamada a la interfaz por lote de como mucho 1.001 ids. El peor caso es un técnico con pocas visibles en un área grande. Medido el 2026-12-12 (tabla en "Coste"). Con 100.000 incidencias, el peor caso del técnico con `limit = 500` tarda unos 950 ms de servidor y supera el p95 del mapa del DD-007 (800 ms). Dentro del diseño actual, la causa es que el cursor no usa el índice. **Pendiente de decisión de Fernando:** aceptarlo como deuda (D-32) o reescribir la condición del cursor para que el índice la use (`(priority_rank, created_at, id) > (…)`), y volver a medir.
+
+   **Decisión de Fernando (2026-12-12), pendiente de que Nacho la vea en la PR.** No contradice el ADR-0019 ni obliga a ampliarlo:
+   - el ADR regula qué puede usar `search` de `lifecycle`;
+   - aquí `search` no llama a `lifecycle`: llama a la misma `IncidentService.findForMap`;
+   - el filtro por lotes vive en `incidents`, mediante una interfaz propia que implementa `lifecycle`, que ya dependía de `incidents`;
+   - no hay ninguna dependencia nueva entre módulos.
+2. **Coste sin tope.** Sin tope, una petición lee todos los candidatos del área hasta reunir `limit + 1` visibles, con una llamada a la interfaz por lote de como mucho 1.001 ids. El peor caso es un técnico con pocas visibles en un área grande. Medido el 2026-12-12 (tabla en "Coste"). Con 100.000 incidencias, el peor caso del técnico con `limit = 500` tarda unos 950 ms de servidor y supera el p95 del mapa del DD-007 (800 ms). Dentro del diseño actual, la causa es que el cursor no usa el índice.
+
+   **Decisión de Fernando (2026-12-12):** reescribir el cursor como comparación de filas, sin cambiar el diseño. Medido de nuevo: 152 ms en el mismo caso (tabla en "Coste"). D-32 sigue abierta hasta medir el millón o el volumen real.
 
 Resueltas tras la revisión de la #313:
 
