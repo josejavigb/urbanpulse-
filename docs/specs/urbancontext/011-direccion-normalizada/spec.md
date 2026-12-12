@@ -42,7 +42,7 @@ No se añade todavía un endpoint, campo de evento ni escritura en Incident. `no
 - **Q-3 · Entrega y privacidad (Fernando/Juanjo, con DD-001/DD-004):** dirección en la foto de contexto, proyección en `normalizedAddress`, o ambas; identidad de reporte/foto y semántica de actualización, permisos, versionado/idempotencia y exposición de distancia/procedencia. Debe permitir la lectura de RF04 sin que P5 escriba en repositorios de P2. El cambio público requiere revisión de Fernando.
 - **Q-4 · Relleno y copia local (Fernando/Nacho/Juanjo):** fachada paginada, estado/reanudación, foto retrospectiva y relación con Q-2/Q-5 de DD-002. No basta reutilizar un listado sin confirmar que aporta coordenadas, instante e identidad necesarios.
 - **Q-5 · Refresco (Juanjo/Nacho):** confirmado por Nacho: manual o diario, como los catálogos actuales. Nunca una descarga por incidencia. La política de caducidad ante fallos se concretará con la fuente real.
-- **Q-6 · Consumidores (Javier/Juanjo):** el contexto actual es exclusivo OPERATOR, mientras RF04 usa el campo de incidents. Acordar qué roles ven dirección/distancia/procedencia en detalle/mapa sin ampliar permisos de contexto por accidente. Mantener el contrato RF08 salvo cambio explícitamente aprobado.
+- **Q-6 · Consumidores (Javier/Juanjo), acordada en #339:** el mapa muestra solo `normalizedAddress` tal como llega de incidents, nulo si falta, en la tarjeta del punto. El técnico lo verá solo en su ámbito cuando estén integradas ambas partes de #346/#192. La bandeja no muestra dirección. Distancia y procedencia permanecen en el contexto, solo OPERATOR; no se añaden a search. No hace falta cambiar RF08 ni search si incidents recibe la dirección por la API pública acordada con Fernando. Añadir procedencia al mapa exigiría otra spec y permiso.
 
 ## Orden de trabajo cuando se desbloquee
 
@@ -54,6 +54,8 @@ No se añade todavía un endpoint, campo de evento ni escritura en Incident. `no
 
 ## Acuerdos y propuestas recibidas (2026-12-11)
 
+Actualización 2026-12-12: Fernando aprueba esta entrega **como spec en borrador**, no para implementar. Redactará ADR-0030 tras ADR-0029/#197, cuando Q-1 esté validada. Javier confirma Q-6; su aprobación global espera Q-1 a Q-4. Se conserva estado borrador y no se cierra D-05.
+
 - #337 ya integrada confirma RF04 dentro de F4; no aprueba los contratos de esta spec.
 - Nacho propone incluir la dirección en la foto de contexto de F4 y revisar su escritura. Esa foto sigue pendiente de DD-001: no se da por aprobada su identidad ni su proyección.
 - Fernando confirma que el grafo vigente no permite escritura directa de P5 ni que incidents escuche urbancontext (ciclo). Propone **un ADR nuevo y estrecho**, todavía no aprobado, para `IncidentService.recordNormalizedAddress(incidentId, address, source, distanceMeters)`: idempotente para la misma dirección, solo `normalizedAddress`, sin tocar reportes/fotos ni exigir rol de usuario al listener. La dirección del detalle usaría los permisos de incidents, sin ampliar RF24 ni RF08.
@@ -64,6 +66,10 @@ No se añade todavía un endpoint, campo de evento ni escritura en Incident. `no
 ### Verificación externa
 
 El 2026-12-11 se reintentó acceso HTTPS a `datosabiertos.malaga.eu`: el proxy rechazó CONNECT con HTTP 403, antes del TLS del servidor. No prueba ausencia de la capa ni un problema de certificado FNMT. Q-1 sigue pendiente: no se ha verificado URL, campos ni portales con número. No se sustituye por datos inventados ni un geocodificador externo.
+
+El 2026-12-12 se repitió la comprobación y se intentó descubrimiento legítimo por el catálogo estatal `datos.gob.es`, la web municipal `www.malaga.eu`, SIG municipal y referencias públicas de código. Los portales responden CONNECT 403 del proxy; no se encontró una copia de callejero/portales con procedencia oficial verificable en esas referencias. El código de la extensión CKAN municipal no acredita ni el dataset ni sus campos.
+
+Vía para cerrar Q-1 sin eludir restricciones: desde una conexión permitida, descargar la capa publicada y su ficha/metadatos; aportar archivo original, URL de ficha y recurso, fecha, licencia y SHA-256. Juanjo comprobará geometrías/CRS, identificador, nombre y número realmente presentes, cobertura y ejemplos positivos/sin candidato. Una captura o descripción verbal no sustituye el archivo; no se valida la fuente por el nombre `.geojson`. No se requieren cambios del contrato para analizar esa evidencia. Hasta disponer de ella, Fernando no puede fijar ADR-0030 con datos reales.
 
 ## Pruebas necesarias (todavía no ejecutadas)
 

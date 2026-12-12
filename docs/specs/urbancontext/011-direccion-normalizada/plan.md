@@ -36,4 +36,6 @@ Las rutas de clases/migraciones del servicio F4 no se inventan antes del contrat
 
 ## Estado verificable actual
 
+Actualización 2026-12-12: Q-6 confirmada por Javier (solo normalizedAddress en mapa; distancia/procedencia OPERATOR en contexto; bandeja sin dirección). Fernando aprueba el borrador y será autor de ADR-0030, después de ADR-0029 y de validar Q-1. Los intentos de catálogo estatal/municipal y referencias públicas no proporcionan aún una capa verificable. Se mantiene la puerta de entrada; no hay autorización para código RF04/F4.
+
 Spec actualizada con comentarios de Nacho y propuesta explícita de Fernando, conflictos con develop resueltos conservando ambas entradas del CHANGELOG. Portal aún bloqueado por proxy. Sin código funcional RF04/F4 ni cierre de D-05. Próxima acción: evidencia Q-1 y acuerdo del nuevo ADR, no implementación especulativa.
