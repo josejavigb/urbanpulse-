@@ -31,7 +31,7 @@ Las únicas excepciones, con su motivo, están en `src/test/java/com/urbanpulse/
 | `/search/districts` | distritos de Málaga | 20 |
 | `/priority-suggestions` | una por categoría como mucho | 100 |
 | `/search/map-incidents` | selección acotada con `truncated` (ADR-0016) | `limit` (1–1000) |
-| `/search/duplicates/{incidentId}` | **temporal**: pendiente de paginar por su dueño (P4) | — |
+| `/search/duplicates/{incidentId}` | **temporal**: pendiente de paginar por su dueño (P4, #344) | — |
 
 Un catálogo cerrado declara su `maxItems` con `@ApiResponse(content = @Content(array = @ArraySchema(maxItems = …)))`: documenta un orden de magnitud, el servidor no lo aplica. Si un catálogo crece por encima, se pagina. Las lecturas internas entre módulos no son rutas REST: la de `AssignmentService.incidentIdsAssignedTo` sigue sin paginar (deuda D-L8, #229) hasta que la medición con k6 diga si hace falta.
 
