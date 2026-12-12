@@ -79,6 +79,34 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
                                               @Param("id") Long id, Limit limit);
 
     /**
+     * Primera página de los avisos de un usuario creados en [from, to), del más reciente al más antiguo (spec
+     * lifecycle/019). Igualdad en recipient_id y rango en created_at: lo resuelve notifications_recipient_created_idx
+     * sin ordenar. La siguiente la da findByRecipientIdInRangeAfter.
+     */
+    @Query("""
+            select n from Notification n
+            where n.recipientId = :recipientId
+              and n.createdAt >= :from and n.createdAt < :to
+            order by n.createdAt desc, n.id desc""")
+    List<Notification> findByRecipientIdInRange(@Param("recipientId") Long recipientId,
+                                                @Param("from") Instant from, @Param("to") Instant to, Limit limit);
+
+    /**
+     * Página siguiente de los avisos de un usuario creados en [from, to), a partir del cursor (createdAt, id) de la
+     * última fila vista (spec lifecycle/019, decisión 4).
+     */
+    @Query("""
+            select n from Notification n
+            where n.recipientId = :recipientId
+              and n.createdAt >= :from and n.createdAt < :to
+              and (n.createdAt < :createdAt or (n.createdAt = :createdAt and n.id < :id))
+            order by n.createdAt desc, n.id desc""")
+    List<Notification> findByRecipientIdInRangeAfter(@Param("recipientId") Long recipientId,
+                                                     @Param("from") Instant from, @Param("to") Instant to,
+                                                     @Param("createdAt") Instant createdAt,
+                                                     @Param("id") Long id, Limit limit);
+
+    /**
      * Cuántos avisos del destinatario no están leídos (spec lifecycle/009). Usa el índice que empieza por
      * recipient_id (decisión 2).
      */
