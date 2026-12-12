@@ -21,6 +21,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
@@ -197,6 +198,34 @@ class AttachmentIntegrationTest {
         assertThat(pageToken).isNotNull();
         assertThat(idsOf(page2)).containsExactly(first);
         assertThat(JsonPath.<Object>read(page2, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void paginacion_list_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
+        // given: spec shared/003, criterio 2. Tres adjuntos con la misma fecha (fijada por SQL) y uno anterior
+        long user = nextUser();
+        long incidentId = createIncidentFor(user);
+        long oldest = uploadJpegAndGetId(user, incidentId);
+        long tiedA = uploadJpegAndGetId(user, incidentId);
+        long tiedB = uploadJpegAndGetId(user, incidentId);
+        long tiedC = uploadJpegAndGetId(user, incidentId);
+        jdbc.update("update attachments set created_at = timestamptz '2026-01-01 10:00:00+00' where id in (?, ?, ?)",
+                tiedA, tiedB, tiedC);
+        jdbc.update("update attachments set created_at = timestamptz '2026-01-01 09:00:00+00' where id = ?", oldest);
+
+        // when: se recorren todas las páginas de una en una
+        List<Long> walked = new ArrayList<>();
+        String pageToken = null;
+        String page;
+        do {
+            page = list(user, incidentId, 1, pageToken).getResponse().getContentAsString();
+            walked.addAll(idsOf(page));
+            pageToken = JsonPath.read(page, "$.nextPageToken");
+        } while (pageToken != null && walked.size() <= 4);
+
+        // then: el empate se desempata por id descendente, sin repetir ni perder ninguno, y la última página es nula
+        assertThat(walked).containsExactly(tiedC, tiedB, tiedA, oldest);
+        assertThat(JsonPath.<Object>read(page, "$.nextPageToken")).isNull();
     }
 
     @Test
