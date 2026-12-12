@@ -1,5 +1,13 @@
 # Verificación de integración · capacidad · 2026-12-11
 
+## Continuación 2026-12-12
+
+Actualización de #340 con develop 03f02b3a, que ya incluye el kit #338 y #317/#331/#332/#333. Conflicto solo en CHANGELOG resuelto preservando entradas. Repetidos 282 tests Node conjuntos, sin fallos/omitidos. La nueva métrica de altas es incidents_creation_total y el ejecutor mantiene CITIZEN/OPERATOR, sin cambios de contrato RF08 ni implementación de permisos ajena.
+
+Revisión de #348: 12 tests originales/modularidad y 2 comprobaciones locales adicionales de atomicidad/concurrencia aprobados; APPROVE emitido para el paso 1. Revisión de #346: 101 tests de mapa/detalle/evidencias/fallback/modularidad aprobados, pero los permisos reales de equipo/designación/reasignación necesitan la implementación complementaria de José. #205/#231 no se cierran con esos dobles.
+
+Los ensayos del 11 de diciembre que siguen son evidencia histórica y no sustituyen la validación del nuevo esquema ni la campaña congelada. Los resultados y CI de la continuación se registran en #340/#238. Las muestras finales de nuevas altas siguen pendientes de validación representativa con José; el dataset precargado y su contraseña ya están disponibles.
+
 Refs #238/#340. **Humo técnico, no campaña ni resultado de capacidad.** Backend de develop c422adbc; adaptador 726565f4; kit #338/6b7d98e; PostgreSQL 16 y k6 1.2.2 en contenedor, Java 17 local con dev,perf. Hubo tests concurrentes: no comparar estas latencias con SLO como evidencia oficial. No hubo tres repeticiones ni v0.2.0 congelada.
 
 ## Datos y restauración reales

@@ -1,5 +1,20 @@
 # Contratos provisionales de adaptación y análisis offline · Bloque 2
 
+## Estado integrado · 2026-12-12
+
+Develop 03f02b3a ya incorpora #338 y #317/#331/#332/#333. #340 se actualiza contra esa base sin copiar módulos del kit. Las cuentas/dataset v2 y SLO del kit están disponibles; no siguen siendo dependencias sin publicar. Repetidos juntos 282 tests Node (kit/B2/demo/volume-data), sin fallos.
+
+- Altas: CITIZEN, con `incidents_creation_total{source="GPS|MAP|MANUAL"}` después del commit (#333); para nuestros payloads la etiqueta es MAP. Comparar incremento del contador con altas 201 y periodo medido, separando calentamiento/preparación y trabajo asíncrono. No convertir una diferencia en pérdida de altas sin verificar el horizonte, reinicios y etiquetas.
+- Servidor: HTTP/JVM/Hikari, PostgreSQL, tareas y outbox del entorno común. Prometheus consulta cada 15 s: no interpolar sus datos a ventanas k6 de 10 s ni usar ausencia de muestra como cero. El pool y ejecutores siguen siendo hipótesis, no causas demostradas.
+- #331 permite reasignar IN_PROGRESS, #317 designación/equipo y #332 días de Málaga compartidos: no cambian nuestras dos operaciones. El mapa de carga usa OPERATOR. La autorización del técnico sigue pendiente de #346 más la implementación de lifecycle; no se certifica con dobles ni se mezcla su coste D-32 con el operador.
+- #345 conserva ADR-0016 como excepción al cursor; #347 elimina una ruta de duplicados que no consume el ensayo; #343 corrige el picker de alta, sin efecto en la API de carga.
+
+### Datos de escritura y límites de lo validado
+
+La v2 de José precarga distribución por categorías/distritos y habilita 50 ciudadanos/10 operadores. Esas cuentas no prueban por sí solas representatividad espacial de nuevas escrituras. No reutilizar como pool final las coordenadas de incidencias ya existentes: puede aumentar duplicados artificialmente. Antes de campaña, José/Juanjo deben confirmar archivo de muestras, procedencia, versión/huella, cobertura municipal, separación/proximidad deliberada y reparto; `validateSamples` solo comprueba estructura/unicidad y no certifica esos criterios geográficos.
+
+Registrar cuentas por VU, presupuesto disponible y agotamiento del pool; si el nivel requiere más cuentas distintas que las disponibles, coordinar ampliación del dataset, no reciclarlas. Perfiles finales, recursos/reposo, restauración y al menos tres repeticiones quedan condicionados a #234/v0.2.0 congelada. Una ejecución `engineering-check` solo acredita integración, nunca satisface la campaña #238 ni autoriza optimizaciones.
+
 ## Integración ejecutable con el kit corregido (#238/#338/#340, 2026-12-11)
 
 `capacity.js` importa directamente auth, operaciones/checks, pacing, SLO y summary del kit. No hay runner paralelo: se usa `scripts/performance/run.sh`. La configuración se genera de un perfil explícito y queda en meta.parameters con niveles, duración, particiones de muestras y huella. No se incluyen tasas finales en el código.
