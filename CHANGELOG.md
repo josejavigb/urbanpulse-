@@ -100,6 +100,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - Adaptación y análisis offline de los experimentos de capacidad/pico (spec `search/010`, issue #184): contratos de conexión al kit, estadísticos, recuperación, comparación y plantilla con procedencia de datos, sin mediciones ni infraestructura nueva. La ausencia de mesetas o de K ventanas válidas se señala como evidencia incompleta; reparto alineado con DD-007 y percentiles oficiales de k6. Un resultado sin confirmar con datos incompletos se marca como no verificable, separado de no observado con evidencia suficiente.
 
+### Removed
+
+- `GET /api/v1/search/duplicates/{incidentId}` (spec `search/013`, issue #344): devolvía sin paginar los candidatos de una incidencia original y no lo usaba nadie. Los pendientes se siguen listando paginados en `GET /api/v1/search/duplicate-candidates/{incidentId}`; `:confirm` y `:reject` no cambian.
+
 ## [0.1.0] - 2026-11-06
 
 ### Added
