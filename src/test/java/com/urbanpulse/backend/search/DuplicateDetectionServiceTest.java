@@ -46,7 +46,7 @@ class DuplicateDetectionServiceTest {
     @Test
     void processIncidentCreated_createsCandidateForNearbyOpenIncident() {
         // given
-        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID());
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
         IncidentProximityCandidate nearby = new IncidentProximityCandidate(
                 10L, 36.71987, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
@@ -71,7 +71,7 @@ class DuplicateDetectionServiceTest {
     @Test
     void processIncidentCreated_scoreIs1_forSamePoint() {
         // given: incidencia en exactamente el mismo punto
-        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID());
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
         IncidentProximityCandidate samePoint = new IncidentProximityCandidate(
                 10L, 36.7196, -4.4214, NOW.minusSeconds(60), IncidentStatus.REPORTED, 1L);
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
@@ -91,7 +91,7 @@ class DuplicateDetectionServiceTest {
     @Test
     void processIncidentCreated_skipsIfAlreadyExists_idempotent() {
         // given: el par ya existe en la base de datos
-        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID());
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
         IncidentProximityCandidate nearby = new IncidentProximityCandidate(
                 10L, 36.7197, -4.4215, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
@@ -109,7 +109,7 @@ class DuplicateDetectionServiceTest {
     @Test
     void processIncidentCreated_noNearbyIncidents_savesNothing() {
         // given
-        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID());
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
                 .thenReturn(List.of());
 
@@ -125,7 +125,7 @@ class DuplicateDetectionServiceTest {
     @Tag("regression")
     void processIncidentCreated_candidateCreatedAfterEvent_doesNotCreateReversePair() {
         // given: la incidencia devuelta se creó después del evento que se está procesando
-        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID());
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
         IncidentProximityCandidate newerIncident = new IncidentProximityCandidate(
                 43L, 36.71987, -4.4214, NOW.plusSeconds(1), IncidentStatus.REPORTED, 1L);
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
@@ -144,7 +144,7 @@ class DuplicateDetectionServiceTest {
     @Tag("regression")
     void processIncidentCreated_nearbyIncidentOfAnotherCategory_isNotACandidate() {
         // given: una farola apagada y, a 30 m, un contenedor lleno (otra categoría): no son la misma incidencia
-        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID());
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
         IncidentProximityCandidate otherCategory = new IncidentProximityCandidate(
                 10L, 36.71987, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 2L);
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))

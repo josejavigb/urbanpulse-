@@ -118,6 +118,87 @@ jobs:
       - name: Tests de preparación de capacidad y pico (bloque 2)
         run: node --test '../scripts/performance/block2/**/*.test.mjs'
 
+      - name: Tests del kit de k6 (spec shared/002)
+        run: node --test '../scripts/performance/kit/**/*.test.mjs'
+
+  # Humo del kit de k6 (spec shared/002, decisión 15): las ocho operaciones del experimento 1 con 1 usuario virtual y
+  # 10 s cada una, contra el backend del job y la base del perfil dev. Falla si alguna tiene errores HTTP o fallos
+  # funcionales; la latencia solo se informa. Solo cuando la PR toca el backend (src/ o pom.xml), el kit o docker-compose.yml.
+  performance-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: ¿Toca el backend, el kit o Docker Compose?
+        id: changes
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+            | grep -qE '^(src/|scripts/performance/|docker-compose\.yml$|pom\.xml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Esta PR no toca el backend, el kit ni docker-compose.yml: no hace falta el humo"
+          fi
+
+      - name: Configurar JDK 17
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Configurar Node 22
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Empaquetar el backend
+        if: steps.changes.outputs.run == 'true'
+        run: ./mvnw -B -q -DskipTests package --no-transfer-progress
+
+      - name: Arrancar PostgreSQL y el backend (perfil dev)
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          docker compose up -d --wait postgres
+          # Secreto de usar y tirar, solo para este job
+          JWT_SECRET="$(openssl rand -base64 48)" SPRING_PROFILES_ACTIVE=dev \
+            nohup java -jar target/*.jar > backend.log 2>&1 &
+          for i in $(seq 1 90); do curl -fs http://localhost:8080/api/v1/categories > /dev/null && exit 0; sleep 2; done
+          cat backend.log; exit 1
+
+      - name: Humo del experimento 1
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          mkdir -p smoke-results
+          for op in $(node -p "require('./scripts/performance/exp1-baseline/operations.json').order.join(' ')"); do
+            mkdir -p "smoke-results/$op"
+            docker run --rm --network host --user "$(id -u):$(id -g)" \
+              -v "$PWD/scripts/performance:/scripts:ro" -v "$PWD/smoke-results:/results" \
+              -e BASE_URL=http://localhost:8080 -e MODE=smoke -e ACCOUNTS=dev -e OPERATION="$op" \
+              -e EXPERIMENT=exp1-baseline -e CONDITION=smoke -e RESULTS_DIR="/results/$op" \
+              grafana/k6:1.2.2 run --quiet --out "json=/results/$op/samples.json.gz" /scripts/exp1-baseline/baseline.js \
+              || [ $? -eq 99 ]  # 99: algún umbral no se cumple; errores y checks los decide smoke.mjs, la latencia solo se informa
+          done
+          node scripts/performance/kit/smoke.mjs smoke-results
+          node scripts/performance/kit/privacy.mjs smoke-results
+
+      - name: Guardar los resultados y el log del backend
+        if: failure() && steps.changes.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-smoke
+          path: |
+            smoke-results/
+            backend.log
+          retention-days: 7
+
   # Configuración de la observabilidad (ADR-0027, spec shared/001): Prometheus, sus alertas con sus tests, los paneles de
   # Grafana y los perfiles de Docker Compose. Solo ficheros: no arranca la aplicación.
   observability:

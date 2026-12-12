@@ -4,7 +4,7 @@
 |---|---|
 | Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |
 | Autoría | Nacho |
-| Fecha / última revisión | 2026-11-26 / 2026-12-03 |
+| Fecha / última revisión | 2026-11-26 / 2026-12-08 |
 | Iteración | Segunda iteración: poder medir los atributos de calidad de la aplicación y fijar los objetivos que se comprueban en la práctica de k6 |
 | Revisores | José y Juanjo; validado por el profesor en la sesión del 1 de diciembre (versión preliminar entregada en el Campus Virtual el 30 de noviembre) |
 | Enlaces | Issue #217 · PR #220 · [Reparto de los DD](README.md) · [Reparto del trabajo](../reparto.md) (Q1, Q2, Q3, Q8 y R4) · [DD-001](DD-001-arquitectura-segunda-iteracion.md) · ADR [0001](../architecture/adrs/0001-arquitectura-base-y-stack-tecnologico.md), [0011](../architecture/adrs/0011-estrategia-de-pruebas-y-ci.md) |
@@ -81,7 +81,7 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 | ID | Tipo | Necesidad / escenario | Criterio de aceptación y evidencia | Prioridad |
 |---|---|---|---|---|
 | RQ-01 | Calidad (observabilidad) | Entorno que combine k6, Micrometer, logs estructurados, Prometheus y Grafana (enunciado) | Con `docker compose --profile app --profile observability up`, Grafana muestra latencia, errores y peticiones por segundo de cada servicio, y las métricas de k6 de la última prueba | Alta |
-| RQ-02 | Calidad (rendimiento) | Caracterizar cada operación con poca carga (experimento 1) | Tabla de p50, p95, p99, peticiones/s y errores por operación, con la media y el rango de tres repeticiones | Alta |
+| RQ-02 | Calidad (rendimiento) | Caracterizar cada operación con poca carga (experimento 1) | Tabla de p50, p95, p99, peticiones/s y errores por operación, con la mediana y el rango de tres repeticiones | Alta |
 | RQ-03 | Calidad (rendimiento) | Saber cuándo el sistema deja de cumplir sus objetivos (experimentos 2 y 3) | SLO escritos por operación (sección 7.2), que el kit usa como umbrales (`thresholds`) de k6 | Alta |
 | RQ-04 | Calidad (trazabilidad) | Seguir una petición en los logs de varios servicios | Dado un `X-Request-ID`, aparecen todas sus líneas en los logs JSON de los servicios por los que pasó | Media |
 | RQ-05 | Calidad (seguridad) | Las métricas no deben quedar expuestas a cualquiera | Desde fuera de la red de Docker, `/actuator/*` no responde en ningún puerto publicado. Test de integración | Alta |
@@ -198,9 +198,9 @@ flowchart LR
 El inicio de sesión va aparte porque BCrypt es lento a propósito. Si se mezclara con el resto, falsearía las latencias.
 
 En k6, `setup()` se ejecuta **una vez por prueba**, no por usuario virtual:
-- inicia sesión una vez con cada cuenta de prueba (un conjunto de ciudadanos y una cuenta por rol de personal) y devuelve sus tokens;
+- inicia sesión una vez con cada cuenta de prueba (un conjunto de ciudadanos y de operadores de la base de referencia, que pueden entrar con la contraseña del perfil `dev`; 7.3) y devuelve sus tokens;
 - cada usuario virtual toma el suyo según su número (`__VU`);
-- el token dura 1 h y ninguna prueba dura tanto. Si alguna lo superase, el kit renueva el token antes de que caduque, con la etiqueta `operation=login`, fuera de las operaciones medidas.
+- el token dura 1 h y ninguna prueba dura tanto: el kit rechaza una ejecución de más de 50 minutos. Si un experimento lo necesitase, el kit renovaría el token antes de que caduque, con la etiqueta `operation=setup`, fuera de las operaciones medidas (spec `shared/002`, decisión 4).
 
 **SLI** **[Propuesta]**
 
@@ -300,7 +300,7 @@ Son reglas de Prometheus que se ven en Grafana, sin avisos a nadie (N3).
 - **Métricas:** Prometheus las guarda en su volumen, con 15 días de retención (la de por defecto). Bastan para la etapa 3, y no son datos de la aplicación.
 - **Paneles de Grafana:** se versionan en `observability/grafana/dashboards/*.json` y se cargan solos al arrancar (*provisioning*). Nadie los crea a mano en la interfaz.
 - **Resultados de k6:** JSON en `scripts/performance/results/`, ignorado por git.
-- **Datos de prueba:** la base de datos de referencia tiene **10.000 incidencias repartidas a lo largo de un año**. La prepara José con la carga por SQL del experimento 4 y se restaura antes de cada repetición (7.2). Para ensayar sirve el generador de la demo.
+- **Datos de prueba:** la base de datos de referencia tiene **10.000 incidencias repartidas a lo largo de un año**. La prepara José con la carga por SQL del experimento 4 y se restaura antes de cada repetición (7.2). Unos cuantos usuarios generados (ciudadanos y personal) pueden iniciar sesión con la contraseña del perfil `dev`, que ya es pública, para que el kit reparta la carga entre varias cuentas (spec `shared/002`). Para ensayar sirve el generador de la demo.
 - **Datos personales:** las métricas no llevan ids de usuario, correos ni ubicaciones. Las etiquetas son la ruta como plantilla (`/api/v1/incidents/{id}`), nunca la ruta con el id dentro, para no multiplicar las series. Los logs JSON siguen la regla del DD-001: ni coordenadas ni datos de personas.
 
 ### 7.4. Fallos, concurrencia y resiliencia
@@ -376,7 +376,7 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 3. **Logs y perfil de medición:** JSON fuera de `dev`, `show-sql` solo en `dev` y el perfil `perf`. Un test comprueba que una línea lleva `requestId` y no lleva el UUID de la incidencia.
 4. **Entorno:** Prometheus, Grafana, `postgres_exporter`, reglas y paneles en `observability/`, con los perfiles de Compose.
 5. **Kit de k6** (fases, submétricas, muestras en bruto, `meta.json`, restauración y espera al reposo) y una prueba de humo de 10 s con 1 usuario virtual, que también se ejecuta en el CI contra el backend del job. Con esto se desbloquean los experimentos 2, 3 y 4 (D3 del reparto).
-6. **Experimento 1, la línea base:** 10 usuarios virtuales y 2 min por operación, tres repeticiones, tabla y revisión de los SLO.
+6. **Experimento 1, la línea base:** 10 usuarios virtuales y 2 min por operación, tres repeticiones, tabla y revisión de los SLO. Para RQ-06, `staff_inbox` y `create_incident` se repiten sin histogramas.
 7. **Servicios nuevos:** lo mismo, cuando existan (etapa 4). Cada base de datos nueva lleva también su `postgres_exporter`: el DD-003 (sección 5) lo pide sobre `audit-db` para medir el panel de auditoría (RQ-5).
 
 **Dependencias:** el paso 6 necesita la base de datos de referencia (José) y la etiqueta de la etapa 2.
@@ -393,11 +393,11 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
 | Requisito | Prueba / experimento | Entorno y datos | Métrica / umbral | Evidencia esperada |
 |---|---|---|---|---|
 | RQ-01 | Levantar los perfiles `app` y `observability` y hacer unas peticiones | Docker Compose local | Los paneles muestran datos de los tres servicios | Capturas de Grafana |
-| RQ-02 | Experimento 1 | Máquina de medición, base de datos de referencia, tres repeticiones | Tabla por operación con media y rango | Informe (Q8) |
+| RQ-02 | Experimento 1 | Máquina de medición, base de datos de referencia, tres repeticiones | Tabla por operación con la mediana y el rango de las tres repeticiones (nunca la media de percentiles) | Informe (Q8) |
 | RQ-03 | Umbrales de k6 a partir de los SLO | Experimentos 1 a 3 | Cumple o no cada SLO | Resumen de k6 e informe |
 | RQ-04 | Una petición que cruza dos servicios (cuando existan) | Docker Compose local | Sus líneas aparecen con el mismo `requestId` | Salida de `docker compose logs \| jq` |
 | RQ-05 | Test de integración del puerto de gestión. `curl` a los puertos publicados | CI y local | `/actuator/*` no responde en 8080 | Test en el CI |
-| RQ-06 | Experimento 1 con y sin histogramas, y con y sin `show-sql` | Máquina de medición | Diferencia de p95 por debajo del rango entre repeticiones | Tabla en el informe |
+| RQ-06 | Experimento 1: las ocho operaciones con histogramas, y `staff_inbox` y `create_incident` (una lectura y una escritura) también sin ellos. `show-sql` no se compara: el perfil `perf` lo apaga siempre | Máquina de medición | Diferencia de p95 por debajo del rango entre repeticiones | Tabla en el informe |
 
 **Qué solo se puede validar en la nube:** la disponibilidad mensual y la latencia con la red real. En local se mide la aplicación y su base de datos, no la red ni el balanceador.
 
@@ -441,6 +441,9 @@ El orden sigue la etapa 3 del reparto, sobre la etiqueta de la primera versión 
   - **Q-1, logs:** JSON consultables con `jq`. Loki queda como mejora opcional si sobra tiempo al final, con su ADR (N2).
   - **Q-2, SLO:** se mantienen los propuestos como hipótesis, con el 99,5 % de disponibilidad. Los confirma o corrige la línea base del experimento 1 (7.2).
   - **Q-5, base de datos:** basta con el tiempo de espera de una conexión del pool como SLO y `pg_stat_statements` como diagnóstico. No se añade ninguna librería para medir el percentil de las consultas.
+- **Decididas al escribir el kit de k6 (spec `shared/002`, 8 de diciembre):**
+  - **RQ-06:** solo se comparan los histogramas, con una lectura y una escritura (`staff_inbox` y `create_incident`). `show-sql` no se compara porque nunca se mide con él encendido. Ahorra unas dos horas de medición y sigue comprobando H-2.
+  - **Cuentas de prueba:** unos cuantos usuarios generados de la base de referencia pueden iniciar sesión con la contraseña del perfil `dev` (cambio en la carga por SQL de José), para tener varios ciudadanos y operadores en vez de una sola cuenta por rol (7.2 y 7.3).
 - **Resolución:** revisado por el equipo y validado en la sesión del 1 de diciembre.
 - **Decisiones registradas:** ninguna todavía. ADR previsto en la sección 8.
 - **SLI y SLO tras la línea base:** pendiente del experimento 1. Aquí se anotará, por cada valor, si se confirma o se corrige y por qué.

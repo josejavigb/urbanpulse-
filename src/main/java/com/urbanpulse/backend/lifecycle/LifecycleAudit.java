@@ -26,9 +26,25 @@ final class LifecycleAudit {
      */
     static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, IncidentStatus from,
                               IncidentStatus to, Long departmentId, String reason, Instant occurredAt) {
+        return of(action, actorId, incidentId, from, to, departmentId, null, null, reason, occurredAt);
+    }
+
+    /**
+     * Como la anterior, con el técnico o el equipo designado de :assign después del departamento, si los hay (spec
+     * lifecycle/015, criterio 23).
+     */
+    static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, IncidentStatus from,
+                              IncidentStatus to, Long departmentId, Long designatedTechnicianId,
+                              Long designatedTeamId, String reason, Instant occurredAt) {
         StringBuilder detail = new StringBuilder().append(from).append(" → ").append(to);
         if (departmentId != null) {
             detail.append(". Departamento: ").append(departmentId);
+        }
+        if (designatedTechnicianId != null) {
+            detail.append(". Técnico: ").append(designatedTechnicianId);
+        }
+        if (designatedTeamId != null) {
+            detail.append(". Equipo: ").append(designatedTeamId);
         }
         if (reason != null) {
             detail.append(". Motivo: ").append(reason);

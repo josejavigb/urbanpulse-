@@ -79,7 +79,7 @@ Es una de las cinco funcionalidades nuevas de la segunda iteración (F5). El DD-
 **No objetivos**
 
 - N1. No se registran los inicios de sesión ni las consultas.
-- N2. No hay informes exportables (RF19 sigue fuera de la v1).
+- N2. No hay informes exportables: RF19 va en su propio issue (#45), fuera de este DD.
 - N3. No hay alertas sobre la actividad de las incidencias (por ejemplo, "muchas reaperturas hoy"). Las alertas técnicas del servicio son las del DD-007.
 - N4. En esta iteración no se borra nada por antigüedad: los plazos de conservación de los textos libres y del registro dependen de la normativa (Q-2 y Q-4, sección 7.3).
 - N5. Cómo se comunican los servicios y cómo se identifican los usuarios no se decide aquí: lo fija el DD-001.

@@ -97,7 +97,7 @@ public class IncidentLifecycleController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "403", description = "Rol no permitido, o la incidencia no es de uno de sus departamentos: FORBIDDEN", content = @Content(
+    @ApiResponse(responseCode = "403", description = "Rol no permitido, la incidencia no es de uno de sus departamentos o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "La incidencia no existe: INCIDENT_NOT_FOUND", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
@@ -161,6 +161,23 @@ public class IncidentLifecycleController {
     @PostMapping("/{id}:reopen")
     public IncidentResponse reopen(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return statusChanges.reopen(id, request.reason());
+    }
+
+    /** El ciudadano que la reportó confirma la resolución y la incidencia se cierra (spec 016); no lleva cuerpo. */
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "Petición mal formada (id no numérico): MALFORMED_REQUEST", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Rol no permitido (solo CITIZEN): FORBIDDEN", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "La incidencia no existe o es de otro ciudadano: INCIDENT_NOT_FOUND", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "No está en RESOLVED o está bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/{id}:confirm")
+    public IncidentResponse confirm(@PathVariable Long id) {
+        return statusChanges.confirm(id);
     }
 
     /** Historial de cambios de estado, del más reciente al más antiguo, paginado por cursor (criterio 6). */

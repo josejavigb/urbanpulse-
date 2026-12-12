@@ -36,6 +36,16 @@ async function open(path = '/admin/audit-logs', role: 'ADMIN' | 'AUDITOR' = 'ADM
 }
 
 describe('Auditoría (spec frontend/008)', () => {
+  it('muestra Incidencia creada para el alta auditada', async () => {
+    auditRespond(() => ({ items: [entry(8, {
+      action: 'INCIDENT_CREATED', resourceType: 'INCIDENT', resourceId: 120,
+      detail: 'locationSource=MAP, sin categoría',
+    })] }))
+    await open('/audit-logs', 'AUDITOR')
+    expect(entries()[0]).toHaveTextContent('Incidencia creada')
+    expect(entries()[0]).toHaveTextContent('locationSource=MAP, sin categoría')
+  })
+
   it('muestra cada entrada con su acción, recurso, quién y detalle (criterio 10)', async () => {
     const requests = auditRespond(() => ({ items: [CREATED, VALIDATED, CLOSED, UNKNOWN] }))
     await open()
@@ -66,6 +76,32 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(second).toHaveTextContent('Prioridad sugerida quitada')
     expect(screen.queryByText('PRIORITY_SUGGESTION_SET')).not.toBeInTheDocument()
     expect(screen.queryByText('PRIORITY_SUGGESTION_REMOVED')).not.toBeInTheDocument()
+  })
+
+  it('muestra en texto las acciones y el recurso de los equipos (spec frontend/020, criterio 14)', async () => {
+    const actions = ['TEAM_CREATED', 'TEAM_UPDATED', 'TEAM_DEACTIVATED', 'TEAM_ACTIVATED', 'TEAM_MEMBERS_CHANGED']
+    auditRespond(() => ({ items: actions.map((action, index) => entry(10 + index, { action, resourceType: 'TEAM', resourceId: 40, actorId: 7, actorName: 'Ana Admin' })) }))
+    await open()
+
+    const texts = ['Equipo creado', 'Equipo renombrado', 'Equipo dado de baja', 'Equipo reactivado', 'Miembros del equipo cambiados']
+    entries().forEach((item, index) => {
+      expect(item).toHaveTextContent(texts[index])
+      expect(item).toHaveTextContent('Equipo 40 · Ana Admin')
+    })
+    for (const action of actions) expect(screen.queryByText(action)).not.toBeInTheDocument()
+  })
+
+  it.each(['ADMIN', 'AUDITOR'] as const)('%s filtra por "Equipo" y se envía resourceType=TEAM (spec frontend/020, criterio 14)', async role => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    await open(role === 'ADMIN' ? '/admin/audit-logs' : '/audit-logs', role)
+    const user = userEvent.setup()
+
+    await user.selectOptions(screen.getByLabelText('Tipo de recurso'), 'Equipo')
+    await user.type(screen.getByLabelText('Id del recurso'), '40')
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(Object.fromEntries(requests[1])).toEqual({ pageSize: '20', resourceType: 'TEAM', resourceId: '40' })
   })
 
   it('"Cargar más" pide la página siguiente y desaparece al final (criterio 10)', async () => {

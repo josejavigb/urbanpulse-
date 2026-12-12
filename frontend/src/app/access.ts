@@ -12,7 +12,7 @@ export const INCIDENT_ROLES: Role[] = ['CITIZEN', ...STAFF]
  */
 export const protectedRoutes = [
   { path: '/incidents', screen: 'Mis incidencias', roles: ['CITIZEN'], owner: 'P2' },
-  { path: '/incidents/new', screen: 'Nueva incidencia', roles: INCIDENT_ROLES, owner: 'P2' },
+  { path: '/incidents/new', screen: 'Nueva incidencia', roles: ['CITIZEN'], owner: 'P2' },
   { path: '/incidents/:id', screen: 'Detalle de la incidencia', roles: INCIDENT_ROLES, owner: 'P5, y P3 el panel de acciones' },
   { path: '/inbox', screen: 'Bandeja', roles: STAFF, owner: 'P4' },
   // El técnico vuelve al mapa cuando search lo limite a sus departamentos (deuda D-S2, spec frontend/018)
@@ -25,6 +25,7 @@ export const protectedRoutes = [
   { path: '/admin/categories', screen: 'Categorías', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/audit-logs', screen: 'Auditoría', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/technicians', screen: 'Técnicos', roles: ['ADMIN'], owner: 'P1' },
+  { path: '/admin/teams', screen: 'Equipos', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/priority-suggestions', screen: 'Prioridad sugerida', roles: ['ADMIN'], owner: 'P3' },
   { path: '/admin/staff', screen: 'Cuentas de personal', roles: ['ADMIN'], owner: 'P1' },
 ] as const satisfies readonly { path: string; screen: string; roles: readonly Role[]; owner: string; available?: boolean }[]

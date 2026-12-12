@@ -16,6 +16,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
@@ -49,9 +50,9 @@ class IncidentLifecycleControllerTest {
 
     private static final String REASON = "Datos completos";
 
-    // Las 7 acciones de la spec lifecycle/001: :start y :close no llevan cuerpo
+    // Las 7 acciones de la spec lifecycle/001 y :confirm de la 016: :start, :close y :confirm no llevan cuerpo
     private static final List<String> ACTIONS =
-            List.of("validate", "reject", "request-info", "start", "resolve", "close", "reopen");
+            List.of("validate", "reject", "request-info", "start", "resolve", "close", "reopen", "confirm");
 
     private static final List<String> ACTIONS_WITH_REASON =
             List.of("validate", "reject", "request-info", "resolve", "reopen");
@@ -102,6 +103,29 @@ class IncidentLifecycleControllerTest {
     }
 
     @Test
+    void confirm_withInvalidToken_returns401() throws Exception {
+        // given (spec 016, criterio 8)
+        when(statusChanges.confirm(42L)).thenThrow(new InvalidTokenException());
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:confirm"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+    }
+
+    @Test
+    void confirm_withNonNumericId_returns400WithoutCallingService() throws Exception {
+        // when / then (spec 016, criterio 8)
+        mvc.perform(post("/api/v1/incidents/abc:confirm"))
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(statusChanges);
+    }
+
+    @Test
     void start_outsideTheTechnicianDepartments_returns403ProblemDetail() throws Exception {
         // given (spec lifecycle/010, criterio 2): el servicio rechaza al técnico de otro departamento
         when(statusChanges.start(42L)).thenThrow(new ForbiddenException());
@@ -113,6 +137,19 @@ class IncidentLifecycleControllerTest {
                 .andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.requestId").isNotEmpty())
                 .andExpect(header().exists("X-Request-ID"));
+    }
+
+    @Test
+    void start_byNonDesignatedTechnician_returns403ProblemDetail() throws Exception {
+        // given (spec lifecycle/015, criterio 14): el servicio rechaza al técnico que no es el designado
+        when(statusChanges.start(42L)).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:start"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.requestId").isNotEmpty());
     }
 
     @Test
@@ -318,6 +355,7 @@ class IncidentLifecycleControllerTest {
             case "resolve" -> target.resolve(eq(42L), eq(reason));
             case "close" -> target.close(eq(42L));
             case "reopen" -> target.reopen(eq(42L), eq(reason));
+            case "confirm" -> target.confirm(eq(42L));
             default -> throw new IllegalArgumentException(action);
         };
     }

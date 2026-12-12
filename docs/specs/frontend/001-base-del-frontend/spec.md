@@ -98,7 +98,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/login`, `/register` | Entrar, crear cuenta | sin sesión | P1 (esta spec) |
 | `/profile` | Perfil | todos | P1 (esta spec) |
 | `/incidents` | Mis incidencias | `CITIZEN` | P2 |
-| `/incidents/new` | Nueva incidencia | todos menos `AUDITOR` (spec `frontend/019`) | P2 |
+| `/incidents/new` | Nueva incidencia | `CITIZEN` (spec `incidents/017`) | P2 |
 | `/incidents/:id` | Detalle, con el panel de acciones del personal | todos menos `AUDITOR` (el ciudadano, solo las suyas) | P5, y P3 el panel |
 | `/inbox` | Bandeja del personal | `OPERATOR`, `TECHNICIAN`, `ADMIN` | P4 |
 | `/map` | Mapa de incidencias | `OPERATOR`, `ADMIN` (el `TECHNICIAN`, con la deuda D-S2; spec `frontend/018`) | P4 |
@@ -107,6 +107,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/audit-logs` | Auditoría (spec `frontend/008`); el área de solo lectura del auditor (spec `frontend/019`) | `AUDITOR`, `ADMIN` | P1 |
 | `/admin/audit-logs` | Lleva a `/audit-logs` con su consulta (spec `frontend/019`) | `ADMIN` | P1 |
 | `/admin/technicians` | Técnicos y sus departamentos (spec `frontend/016`) | `ADMIN` | P1 |
+| `/admin/teams` | Equipos de técnicos de cada departamento (spec `frontend/020`) | `ADMIN` | P1 |
 | `/admin/priority-suggestions` | Prioridad sugerida por categoría (spec `lifecycle/012`) | `ADMIN` | P3 |
 | `/admin/staff` | Cuentas de personal: alta y lista (spec `frontend/017`) | `ADMIN` | P1 |
 

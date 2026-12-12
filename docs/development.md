@@ -135,6 +135,20 @@ Métricas del backend y de PostgreSQL, alertas y paneles (ADR-0027, spec `shared
 
    Para medir de verdad, arranca el backend con `SPRING_PROFILES_ACTIVE=dev,perf` en `.env`: sin escribir cada consulta SQL, que cuesta tiempo en las mediciones.
 
+### Medir con el kit de k6 (experimentos de la etapa 3)
+
+Los experimentos se ejecutan con el kit común (spec `shared/002`). La guía completa, con la API del kit para tu experimento, está en [scripts/performance/README.md](../scripts/performance/README.md). Resumen:
+
+```bash
+export JWT_SECRET="$(openssl rand -base64 48)"           # el mismo durante todo el ensayo
+docker compose --profile app --profile observability up -d --build
+node scripts/volume-data/volume.mjs generate --size 10000 # una vez: la base de referencia
+scripts/performance/run.sh exp1-baseline 3                # tres repeticiones de la línea base
+node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baseline/base
+```
+
+`run.sh` restaura la base de referencia en `urbanpulse_bench` antes de cada repetición, arranca el backend contra ella (variable `BACKEND_DB_NAME` de Docker Compose) con `dev,perf`, espera a que no quede trabajo pendiente y deja los resultados en `scripts/performance/results/`, que git ignora. Al terminar, el backend sigue con la configuración de la medición: apunta a `urbanpulse_bench`, con `dev,perf` y, tras la condición `sin-histogramas`, sin histogramas (el panel del p95 del servidor se queda vacío). Para volver al de siempre: `docker compose --profile app up -d backend`. `run.sh` necesita bash (vale el 3.2 de macOS y el de Git Bash en Windows).
+
 ### Seguir una petición en los logs
 
 El backend en Docker escribe cada línea de log como JSON, con el `requestId` de su petición: el mismo valor que la cabecera `X-Request-ID` de la respuesta. Para ver todas las líneas de una petición:
@@ -177,6 +191,15 @@ Cada técnico de ejemplo pertenece a uno o dos departamentos (spec `identity/011
 | `tecnico9@` | Aguas y saneamiento, y Movilidad |
 
 El `ADMIN` los cambia con `PUT /api/v1/users/{id}/departments` o desde Administración → Técnicos, y cada técnico ve los suyos en `GET /api/v1/users/me` y en su perfil. Los de esta tabla se vuelven a añadir en cada arranque con `dev`, así que uno que quites vuelve al reiniciar; los que añadas se quedan.
+
+Hay también dos equipos de ejemplo (spec `identity/014`), con técnicos de su departamento:
+
+| Equipo | Departamento | Miembros |
+|---|---|---|
+| Brigada de alumbrado | Alumbrado público | `tecnico@` y `tecnico3@` |
+| Brigada de vía pública | Vía pública | `tecnico@` y `tecnico7@` |
+
+El `ADMIN` los gestiona desde Administración → Equipos o con la API de `/api/v1/teams`. Como los departamentos, se vuelven a añadir en cada arranque con `dev`: un miembro que quites vuelve al reiniciar. Si a `tecnico@` le quitas un departamento, sale de su equipo hasta el siguiente arranque.
 
 Cualquiera puede crear una cuenta de ciudadano desde la aplicación o con `POST /api/v1/auth/register`. Las de operadores y técnicos las crea el `ADMIN` desde Administración → Cuentas de personal, o con `POST /api/v1/users` (spec `identity/012`), con una contraseña inicial que se le pasa a la persona. No hay forma de cambiarla (deuda D-I5).
 

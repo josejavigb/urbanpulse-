@@ -19,6 +19,7 @@ import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * Crea los avisos dentro de la app a partir de los eventos del ciclo de vida y de los comentarios
@@ -74,17 +75,30 @@ class NotificationListener {
     }
 
     /**
-     * Avisa a cada técnico del departamento de la asignación nueva (spec lifecycle/010, criterios 12 a 17): a los que
-     * tiene cuando se procesa el evento. En una reasignación, el evento solo trae el departamento nuevo. Si la consulta
-     * de los técnicos falla, la excepción sale del listener, no se guarda ningún aviso y la publicación queda pendiente
-     * para reenviarse; al reenviarla, la clave del evento evita repetir el aviso a quien ya lo tenía.
+     * Avisa de la asignación nueva solo con los campos del evento (spec lifecycle/010, criterios 12 a 17, y spec 015):
+     * al técnico designado, si lo hay; si no, a cada miembro del equipo designado; y si no, a cada técnico del
+     * departamento. Miembros y técnicos son los que hay cuando se procesa el evento; un equipo de baja o sin miembros no
+     * avisa a nadie y el evento se da por procesado. En una reasignación, el evento solo trae la asignación nueva. Si la
+     * consulta falla, la excepción sale del listener, no se guarda ningún aviso y la publicación queda pendiente para
+     * reenviarse; al reenviarla, la clave del evento evita repetir el aviso a quien ya lo tenía.
      */
     @ApplicationModuleListener
     void on(IncidentAssigned event) {
         IncidentResponse incident = incidentService.findById(event.incidentId());
-        for (Long technicianId : userDirectory.technicianIdsIn(event.departmentId())) {
-            insertAndQueueEmail(Notification.create(technicianId, event.incidentId(),
-                    NotificationMessages.assignedToDepartment(incident.title()), EventKeys.of(event),
+        Set<Long> recipients;
+        String message;
+        if (event.designatedTechnicianId() != null) {
+            recipients = Set.of(event.designatedTechnicianId());
+            message = NotificationMessages.assignedToYou(incident.title());
+        } else if (event.designatedTeamId() != null) {
+            recipients = userDirectory.memberIdsOf(event.designatedTeamId());
+            message = NotificationMessages.assignedToTeam(incident.title());
+        } else {
+            recipients = userDirectory.technicianIdsIn(event.departmentId());
+            message = NotificationMessages.assignedToDepartment(incident.title());
+        }
+        for (Long recipientId : recipients) {
+            insertAndQueueEmail(Notification.create(recipientId, event.incidentId(), message, EventKeys.of(event),
                     event.occurredAt()));
         }
     }
