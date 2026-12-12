@@ -156,7 +156,15 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - `docs/specs/search/deuda-tecnica.md`: D-S2 pasa a `Cerrada (spec incidents/011, #192): …`.
 - La prueba HTTP del mapa con dos técnicos y la pantalla (`frontend/018`, #304) siguen siendo de Javi.
 - Verificar: `.\mvnw.cmd -B '-Dtest=IncidentMapAuthenticatedHttpTest,IncidentMapServiceTest,IncidentMapOpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho, pendiente de la revisión de Javier-Hernando.
+  - Fallaron antes del cambio:
+    - `IncidentMapServiceTest.search_requiresOperatorAdminOrTechnician`, que es nuevo;
+    - `IncidentMapServiceTest.search_unauthorized_checksRoleBeforeP2OrCatalog`, que simula el 403 con los tres roles;
+    - `IncidentMapAuthenticatedHttpTest.search_technician_returns200WithoutPointsOutsideItsScope`, que es nuevo: un punto sin asignación no sale.
+  - El 403 parametrizado pasa de `CITIZEN`, `TECHNICIAN` a `CITIZEN`, `AUDITOR`.
+  - La descripción del endpoint (`IncidentMapController`) añade el técnico. `docs/api/openapi.json` está regenerado y solo cambia esa descripción.
+  - D-S2 queda cerrada en `docs/specs/search/deuda-tecnica.md`.
+  - Resultado: 68 tests en verde, con `OpenApiContractTest`.
 
 ### 8. Deuda
 
