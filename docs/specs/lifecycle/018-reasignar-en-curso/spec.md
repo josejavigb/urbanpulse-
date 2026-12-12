@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF11, RF14]        # deuda D-L7
 autor: Jose Javier
@@ -8,7 +8,7 @@ fecha: 2026-12-08
 
 # 018 · Reasignar una incidencia en curso
 
-Issue: #226 · Deuda: D-L7 · Depende de: spec [`lifecycle/015`](../015-asignar-a-tecnico-o-equipo/spec.md) (#301, PR #317, todavía sin fusionar)
+Issue: #226 · Deuda: D-L7 · Depende de: spec [`lifecycle/015`](../015-asignar-a-tecnico-o-equipo/spec.md) (#301, PR #317, ya en `develop`)
 
 ## Objetivo
 
@@ -26,7 +26,7 @@ Origen de cada parte:
 - Incluye:
   - `:assign` acepta `IN_PROGRESS` como origen, con el mismo cuerpo que define la spec 015 (`departmentId`, `technicianId` o `teamId` opcionales, `reason` obligatorio). No hay endpoint nuevo.
   - La transición `IN_PROGRESS → ASSIGNED` en `IncidentStatus.canTransitionTo` (código de `incidents`, P2; lo revisa Fernando).
-  - El `StatusChange` `IN_PROGRESS → ASSIGNED`, `IncidentStatusChanged`, `IncidentAssigned` (con el técnico que la tenía empezada), la auditoría `INCIDENT_ASSIGNED` y la métrica de la spec 014.
+  - El `StatusChange` `IN_PROGRESS → ASSIGNED`, `IncidentStatusChanged`, `IncidentAssigned` (sin cambios de firma), un evento interno de `lifecycle` con el técnico que la tenía empezada, la auditoría `INCIDENT_ASSIGNED` y la métrica de la spec 014.
   - Un aviso nuevo al técnico que la tenía empezada, además de los avisos de la asignación nueva (specs 010 y 015).
   - Frontend del operador: "Asignar" también en `IN_PROGRESS`, con un aviso en el formulario.
   - Actualizar en la PR del build: D-L7 (se cierra), `.agents/context/domain.md` (regla 5 y diagrama), `docs/specs/lifecycle/README.md` y la nota 8b de la spec 001, que hoy dicen que `IN_PROGRESS` no se reasigna.
@@ -57,12 +57,12 @@ Origen de cada parte:
    - si gana `:assign`, `:resolve` responde 409 (ya está en `ASSIGNED`).
 
    Dos `:assign` simultáneos siguen chocando como hoy (409 `ASSIGNMENT_CONFLICT` o `INCIDENT_LOCKED`).
-7. **`IncidentAssigned` lleva al técnico que la tenía empezada.** **[Apuntes]** *Idempotent Consumer*: el aviso sale solo de campos del evento, como en las specs 010 y 015. Se añade un campo al final, `previousTechnicianId`: el `technicianId` de la asignación que se cierra si la incidencia estaba en `IN_PROGRESS`, y nulo en los demás casos (en `ASSIGNED` nadie la había aceptado). Un evento aparte sería otra publicación y otro listener para lo mismo; `search` ignora el campo nuevo, igual que los de la spec 015 (Q-3).
+7. **El técnico anterior va en un evento interno de `lifecycle`, no en `IncidentAssigned`.** **[Apuntes]** *Idempotent Consumer*: el aviso sale solo de campos del evento, como en las specs 010 y 015. Decidido en la revisión de la PR #331 (respuesta a la P3 de Javi): el evento público `IncidentAssigned` no cambia, y `AssignmentService` publica en la misma transacción `AssignmentWithdrawn(incidentId, technicianId, occurredAt)`, del subpaquete `lifecycle.notification` (interno del módulo, ADR-0003), solo si la incidencia estaba en `IN_PROGRESS` y el técnico que la tenía empezada no es el designado de la asignación nueva. `occurredAt` es el inicio de la asignación nueva, el mismo de `IncidentAssigned`. Así `search` no ve un dato que no usa.
 8. **Avisos: al nuevo y al anterior.** **[Reglas del proyecto]** specs 003, 005, 010 y 015; el aviso al anterior, decidido en la revisión de la PR #331.
    - Al nuevo, sin cambios: al técnico designado, a cada miembro del equipo designado o a todos los técnicos del departamento (specs 010 y 015).
    - Al anterior, nuevo: un aviso "Se te ha retirado la incidencia «<título>»: ya no la tienes asignada", con correo si lo tiene activado (spec 005). Es una excepción a la P-3 de la spec 010 (al departamento anterior no se le avisa): allí nadie había empezado nada; aquí hay una persona con trabajo a medias que tiene que saber que ya no la lleva y debe parar.
-   - Clave de idempotencia propia, `IncidentAssigned:withdrawn:<incidentId>:<occurredAt>`, distinta de la de la asignación, para que no la descarte el índice único `(event_key, recipient_id)` si esa persona también recibe el aviso de la asignación nueva (por ejemplo, porque sigue en el departamento y no hay técnico designado).
-   - Si el técnico designado en la asignación nueva es el mismo que la tenía empezada, no se le envía el aviso de retirada: solo el de asignación.
+   - Clave de idempotencia propia, `AssignmentWithdrawn:<incidentId>:<occurredAt>`, distinta de la de la asignación, para que no la descarte el índice único `(event_key, recipient_id)` si esa persona también recibe el aviso de la asignación nueva (por ejemplo, porque sigue en el departamento y no hay técnico designado).
+   - Si el técnico designado en la asignación nueva es el mismo que la tenía empezada, no se publica el evento de retirada: solo recibe el aviso de asignación.
    - El ciudadano recibe, como en todo cambio de estado, el aviso de `IncidentStatusChanged` (estado "asignada").
 9. **Auditoría y métrica.** `INCIDENT_ASSIGNED`, como cualquier asignación, con `IN_PROGRESS` como estado de origen y "Técnico anterior: <id>" en el detalle, después del departamento y del técnico o equipo designado (spec 015). La métrica de la spec 014 sube en 1 `to_status="ASSIGNED"` al hacer commit: se guarda un `StatusChange` y se cuenta en el mismo punto (`AssignmentService.recordAssignment`). Sin etiquetas nuevas (la spec 014 excluye el estado de origen).
 
@@ -73,7 +73,7 @@ Origen de cada parte:
 | VALIDATED | ASSIGNED | Sí | `Assignment` nueva y `StatusChange` | `IncidentStatusChanged`, `IncidentAssigned` |
 | REOPENED | ASSIGNED | Sí | Cierra la activa, `Assignment` nueva y `StatusChange` | `IncidentStatusChanged`, `IncidentAssigned` |
 | ASSIGNED | ASSIGNED | No | Cierra la activa, `Assignment` nueva y `StatusChange` | `IncidentAssigned` |
-| **IN_PROGRESS** | **ASSIGNED** | **Sí** | **Cierra la activa (con su técnico), `Assignment` nueva sin técnico y `StatusChange`** | **`IncidentStatusChanged`, `IncidentAssigned` con `previousTechnicianId`** |
+| **IN_PROGRESS** | **ASSIGNED** | **Sí** | **Cierra la activa (con su técnico), `Assignment` nueva sin técnico y `StatusChange`** | **`IncidentStatusChanged`, `IncidentAssigned` y `AssignmentWithdrawn` (interno)** |
 
 Desde `REPORTED`, `RESOLVED`, `REJECTED` y `CLOSED`, `:assign` sigue respondiendo 409 `INVALID_STATUS_TRANSITION`. Todas las filas publican además `AuditableAction` `INCIDENT_ASSIGNED`.
 
@@ -105,9 +105,9 @@ Cada criterio se convertirá en al menos un test.
 
 **Eventos, avisos, auditoría y métrica**
 
-14. Dado una reasignación en curso confirmada, entonces se publica `IncidentStatusChanged` (`IN_PROGRESS → ASSIGNED`, actor el operador) e `IncidentAssigned` con el departamento nuevo, el designado si lo hay y `previousTechnicianId` = T1. Dado una asignación desde `VALIDATED`, `REOPENED` o `ASSIGNED`, `previousTechnicianId` es nulo.
-15. Dado ese `IncidentAssigned`, cuando se procesa, entonces T1 recibe un aviso de retirada con el título de la incidencia (con correo si lo tiene activado), y los destinatarios de la asignación nueva reciben su aviso como en las specs 010 y 015.
-16. Dado ese mismo evento entregado dos veces, cuando se procesa la segunda vez, entonces ni T1 ni los demás reciben otro aviso ni otro correo.
+14. Dado una reasignación en curso confirmada, entonces se publica `IncidentStatusChanged` (`IN_PROGRESS → ASSIGNED`, actor el operador), `IncidentAssigned` con el departamento nuevo y el designado si lo hay, y `AssignmentWithdrawn` con T1 y el mismo `occurredAt`. Dado una asignación desde `VALIDATED`, `REOPENED` o `ASSIGNED`, o una reasignación en curso con T1 como técnico designado, no se publica `AssignmentWithdrawn`.
+15. Dado ese `AssignmentWithdrawn` y ese `IncidentAssigned`, cuando se procesan, entonces T1 recibe un aviso de retirada con el título de la incidencia (con correo si lo tiene activado), y los destinatarios de la asignación nueva reciben su aviso como en las specs 010 y 015.
+16. Dado esos mismos eventos entregados dos veces, cuando se procesa la segunda vez, entonces ni T1 ni los demás reciben otro aviso ni otro correo.
 17. Dado que T1 sigue en el departamento y la reasignación es al departamento sin técnico designado, entonces T1 recibe los dos avisos (retirada y asignación al departamento), uno de cada. Dado que T1 es el técnico designado de la asignación nueva, entonces solo recibe el de asignación.
 18. Dado el ciudadano que reportó la incidencia, cuando se procesa `IncidentStatusChanged`, entonces recibe el aviso de cambio a "asignada", como en cualquier cambio de estado.
 19. Dado una reasignación en curso, entonces se guarda una entrada de auditoría `INCIDENT_ASSIGNED` con `IN_PROGRESS` como origen, `ASSIGNED` como destino, el motivo y "Técnico anterior: T1" en el detalle.
@@ -135,19 +135,15 @@ Cada criterio se convertirá en al menos un test.
 
 ## Eventos (ADR-0004)
 
-- Publica, cambiado (API pública de `lifecycle`; partiendo de la firma de la spec 015):
+- Publica, nuevo e interno de `lifecycle` (subpaquete `lifecycle.notification`, no es API pública):
 
   ```java
-  /**
-   * ... previousTechnicianId: el técnico que había empezado la incidencia, si se reasigna desde IN_PROGRESS
-   * (spec 018); nulo en los demás casos.
-   */
-  public record IncidentAssigned(Long incidentId, Long departmentId, Instant occurredAt, Long designatedTechnicianId,
-                                 Long designatedTeamId, Long previousTechnicianId) {}
+  /** Al técnico que había empezado la incidencia se le ha retirado al reasignarla desde IN_PROGRESS (spec 018). */
+  public record AssignmentWithdrawn(Long incidentId, Long technicianId, Instant occurredAt) {}
   ```
 
-- Publica, sin cambios de firma: `IncidentStatusChanged` (ahora también `IN_PROGRESS → ASSIGNED`) y `AuditableAction` `INCIDENT_ASSIGNED`.
-- Consume, cambiado: `IncidentAssigned` en `NotificationListener`, con el aviso de retirada de la decisión 8. Mensaje nuevo en `NotificationMessages` y clave nueva en `EventKeys`.
+- Publica, sin cambios de firma: `IncidentAssigned` (spec 015), `IncidentStatusChanged` (ahora también `IN_PROGRESS → ASSIGNED`) y `AuditableAction` `INCIDENT_ASSIGNED`.
+- Consume, nuevo: `AssignmentWithdrawn` en `NotificationListener`, con el aviso de retirada de la decisión 8. Mensaje nuevo en `NotificationMessages` y clave nueva en `EventKeys`.
 - Consumidores de `IncidentStatusChanged` fuera de `lifecycle`: en `develop` no hay ninguno. Cuando `search` lo consuma para el panel (DD-006), tiene que admitir `IN_PROGRESS → ASSIGNED`; los dos estados están en `inResolution`.
 
 ## Datos (ADR-0005)
@@ -160,7 +156,7 @@ Ninguna tabla ni columna nueva. `assignments` ya guarda el técnico de la asigna
   - `IncidentStatus.canTransitionTo`: `IN_PROGRESS → ASSIGNED` (decisión 2), con su test. Es código de P2: se declara aquí para que lo revise Fernando (`AGENTS.md`, "Trabaja dentro de tu bloque").
   - Regla de aportar (`incidents/011`, criterio 6): no cambia; la reasignación solo cambia la asignación vigente que lee `TechnicianIncidentAccess`.
 - **lifecycle/015 (#317):** esta spec **depende de la #317** (técnico o equipo designado en `:assign`, `IncidentAssigned` con cinco campos, `INVALID_TECHNICIAN` e `INVALID_TEAM`). **Su código va después de que entre la #317 en `develop`.** Si la #317 cambiara su contrato, esta spec se revisa antes de su plan.
-- **search (Javi y Juanjo):** `IncidentAssigned` gana un campo nullable que `search` ignora, como los de la spec 015 (Q-3). La bandeja y el mapa leen la asignación vigente (ADR-0019), así que la incidencia pasa sola al departamento nuevo. Lo revisa Javi.
+- **search (Javi y Juanjo):** ninguno en los eventos: `IncidentAssigned` no cambia y el evento de retirada es interno de `lifecycle` (decisión 7). La bandeja y el mapa leen la asignación vigente (ADR-0019), así que la incidencia pasa sola al departamento nuevo. Lo revisa Javi.
 - **identity (Ignacio):** ninguno. Se usan las mismas consultas de `UserDirectory` que en las specs 010 y 015.
 - **frontend (`availableActions.ts`, `AssignForm` y `StaffActionPanel`, de `lifecycle`, spec `frontend/002`):** criterios 21 a 23.
 - **`scripts/demo-data` y `scripts/volume-data`:** no cambian.
@@ -171,15 +167,13 @@ Ninguna tabla ni columna nueva. `assignments` ya guarda el técnico de la asigna
 - `[CONFIRMADO]` Tras `:start` solo aporta el técnico que empezó la asignación vigente, y una reasignación se aplica en la siguiente petición (`incidents/011`, criterio 6; Fernando en la #317, Q-4 de la spec 015).
 - `[CONFIRMADO]` `:assign` lee la incidencia con `findByIdForUpdate` antes que nada (spec 002, decisión 13; código en `AssignmentService`).
 - `[CONFIRMADO]` En `develop` ningún módulo fuera de `lifecycle` consume `IncidentStatusChanged` ni `IncidentAssigned`.
-- `[INFERIDO]` **Depende de la #317 (lifecycle/015):** el contrato de `:assign` y la firma de `IncidentAssigned` de esta spec parten de los de la 015. Su plan y su código van después de que la #317 entre en `develop`.
-- `[INFERIDO]` El criterio 7 se prueba sobre `TechnicianIncidentAccess.canContribute` si ya existe en `develop` cuando se construya esta spec (paso 2 del plan de `incidents/011`, #192). Si todavía no existe, el criterio pasa a la PR que la implemente, que ya lee la asignación vigente, y aquí solo se prueba el `:resolve` (criterio 6).
+- `[CONFIRMADO]` **Depende de la #317 (lifecycle/015):** el contrato de `:assign` y la firma de `IncidentAssigned` parten de los de la 015, que ya está en `develop`.
+- `[CONFIRMADO]` `TechnicianIncidentAccess.canContribute` (paso 2 del plan de `incidents/011`, #192) todavía no está en `develop`: el criterio 7 pasa a la PR que la implemente, que ya lee la asignación vigente, y aquí solo se prueba el `:resolve` (criterio 6).
 - `[INFERIDO]` El aviso de retirada se envía aunque T1 ya no pertenezca al departamento: es una persona con trabajo a medias, no un permiso.
 
 ## Preguntas abiertas
 
-Las preguntas 1 (aviso al técnico anterior: sí se le avisa) y 2 (reasignarla al mismo técnico: se permite) están resueltas en las decisiones 8 y 3.
-
-3. **Campo en `IncidentAssigned` (Javi).** ¿Vale añadir `previousTechnicianId` al evento público (decisión 7), o `search` prefiere que la retirada vaya en un evento interno de `lifecycle`?
+Ninguna. Las preguntas 1 (aviso al técnico anterior: sí se le avisa), 2 (reasignarla al mismo técnico: se permite) y 3 (el técnico anterior no va en `IncidentAssigned`, sino en un evento interno de `lifecycle`) están resueltas en las decisiones 8, 3 y 7.
 
 ## Deuda técnica
 
