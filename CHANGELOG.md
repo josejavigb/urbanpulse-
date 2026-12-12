@@ -86,6 +86,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- `TeamQueryIntegrationTest` ya no falla a veces en el CI: cuenta solo las sentencias SQL del hilo del test con un `StatementInspector`, en lugar de las estadísticas de Hibernate, que sumaban las de los listeners y tareas en segundo plano.
 - Nueva incidencia (issue #325): el mapa salta al punto del GPS o de las coordenadas escritas sin animación. Si el ciudadano enviaba la incidencia mientras el mapa aún se movía, la pantalla se desmontaba a mitad de la animación y Leaflet lanzaba una excepción sin capturar (`_leaflet_pos`).
 - El alta requiere el rol ciudadano y la contribución por propiedad requiere ser ciudadano. La navegación del frontend aplica los permisos de alta y contribución de incidents/017 (D-I6).
 
