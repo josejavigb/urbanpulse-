@@ -117,7 +117,16 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   9. Cada llamada a `visibleAmong` recibe como mucho 1.001 ids (con `limit = 1000`), y no hay más lecturas tras reunir `limit + 1`.
   10. Operador y administrador no llaman a la interfaz y obtienen lo mismo que antes.
 - Verificar: `.\mvnw.cmd -B '-Dtest=IncidentMapScopeIntegrationTest,IncidentMapQueryIntegrationTest,IncidentMapFacadeTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho.
+  - `IncidentMapScopeIntegrationTest`: 11 casos, con `limit = 3` (lotes de 4) y `limit = 1000` (lotes de 1.001). Los 8 casos del técnico fallaron antes del cambio. El de fuera del área y filtros, y los de operador y administrador, ya pasaban.
+  - Casos con comprobaciones extra:
+    - el caso 1 comprueba que se recorren todos los lotes (`[4, 4, 2]`);
+    - el caso 4 comprueba que la lectura para al reunir `limit + 1` (`[4, 4, 4]` de 15 candidatos);
+    - el caso 9 comprueba `[1001, 1001, 498]` sin visibles y una sola llamada con todos visibles.
+  - Tests existentes adaptados:
+    - `IncidentMapQueryIntegrationTest`: simula `CurrentUserService` como OPERATOR, porque `findForMap` lee el rol y fuera de una petición daría 401.
+    - `IncidentMapFacadeTest`: `verifyNoInteractions(identity, events)` pasa a `verify(identity).currentUserRoles()` + `verifyNoMoreInteractions(identity)` + `verifyNoInteractions(events, access)`. Ahora hay que leer el rol, y se comprueba que no se lee nada más de la sesión.
+  - Resultado: 31 tests en verde, con `ModularityTests`.
 
 ### 6. Medir el coste del peor caso (D-32, pregunta abierta 2)
 

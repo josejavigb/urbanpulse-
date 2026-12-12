@@ -28,9 +28,9 @@ class IncidentMapFacadeTest {
         var repository = mock(IncidentRepository.class);
         var identity = mock(CurrentUserService.class);
         var events = mock(ApplicationEventPublisher.class);
+        var access = mock(TechnicianIncidentAccess.class);
         var service = new IncidentService(repository, identity, events, mock(EntityManager.class),
-                Duration.ofSeconds(3), mock(CatalogService.class), mock(IncidentCreationMetrics.class),
-                mock(TechnicianIncidentAccess.class));
+                Duration.ofSeconds(3), mock(CatalogService.class), mock(IncidentCreationMetrics.class), access);
         var bounds = new GeoBoundingBox(36.5, 37, -4.5, -4);
         var filters = new IncidentSearchCriteria(EnumSet.allOf(IncidentStatus.class), null, null, null, null);
         var candidates = IntStream.range(0, count).mapToObj(i -> new IncidentMapCandidate((long) i,
@@ -48,6 +48,10 @@ class IncidentMapFacadeTest {
                 eq(IncidentPriority.LOW), eq(false), eq(java.util.Set.of(0L)),
                 eq(false), eq(0), eq(Instant.EPOCH), eq(0L), eq(Limit.of(limit + 1)));
         verifyNoMoreInteractions(repository);
-        verifyNoInteractions(identity, events);
+        // De la sesión solo lee el rol, para saber si aplica el ámbito del técnico (spec 011); sin rol de técnico no
+        // consulta el ámbito ni publica nada
+        verify(identity).currentUserRoles();
+        verifyNoMoreInteractions(identity);
+        verifyNoInteractions(events, access);
     }
 }

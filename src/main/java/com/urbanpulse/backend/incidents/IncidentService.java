@@ -28,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
@@ -266,11 +267,46 @@ public class IncidentService {
                 Limit.of(candidateLimit + 1));
     }
 
-    /** Consulta pública acotada de RF08: sin entidades, conteo global ni lectura de detalles. */
+    /**
+     * Consulta pública acotada de RF08: sin entidades, conteo global ni lectura de detalles. OPERATOR y ADMIN ven
+     * todo el mapa en una sola lectura. El TECHNICIAN, solo lo de su ámbito vigente (spec 011, criterio 5): los
+     * candidatos se leen por lotes en el orden del mapa y se filtran con {@link TechnicianIncidentAccess#visibleAmong}
+     * hasta reunir limit + 1 visibles o agotarlos, así que {@code truncated} cuenta solo las visibles (CA7 de search/008).
+     */
     @Transactional(readOnly = true)
     public IncidentMapResult findForMap(IncidentMapCriteria criteria) {
+        int limit = criteria.limit();
+        if (!currentUserService.currentUserRoles().contains(Role.TECHNICIAN)) {
+            List<IncidentMapCandidate> fetched = mapCandidates(criteria, null);
+            return new IncidentMapResult(fetched.stream().limit(limit).toList(), fetched.size() > limit);
+        }
+        Long technicianId = currentUserService.currentUserId();
+        List<IncidentMapCandidate> visible = new ArrayList<>();
+        IncidentSearchCursor after = null;
+        List<IncidentMapCandidate> batch;
+        // ponytail: sin tope de lotes, las lecturas crecen con los candidatos ajenos del área (deuda D-32)
+        do {
+            batch = mapCandidates(criteria, after);
+            if (batch.isEmpty()) {
+                break;
+            }
+            Set<Long> allowed = technicianAccess.visibleAmong(technicianId,
+                    batch.stream().map(IncidentMapCandidate::id).toList());
+            for (IncidentMapCandidate candidate : batch) {
+                if (allowed.contains(candidate.id()) && visible.add(candidate) && visible.size() > limit) {
+                    break;
+                }
+            }
+            IncidentMapCandidate last = batch.get(batch.size() - 1);
+            after = new IncidentSearchCursor(last.priority(), last.createdAt(), last.id());
+        } while (visible.size() <= limit && batch.size() == limit + 1);
+        return new IncidentMapResult(visible.stream().limit(limit).toList(), visible.size() > limit);
+    }
+
+    // Un lote de limit + 1 candidatos (como mucho 1.001, MAX_IDS_PER_CALL) en el orden del mapa, tras el cursor
+    private List<IncidentMapCandidate> mapCandidates(IncidentMapCriteria criteria, IncidentSearchCursor after) {
         IncidentSearchCriteria filters = criteria.filters();
-        List<IncidentMapCandidate> fetched = incidentRepository.findMapCandidates(
+        return incidentRepository.findMapCandidates(
                 criteria.bounds(), filters.statuses(),
                 filters.categoryId() != null, filters.categoryId() == null ? 0L : filters.categoryId(),
                 filters.createdFromInclusive() != null,
@@ -281,10 +317,11 @@ public class IncidentService {
                 filters.priority() == null ? IncidentPriority.LOW : filters.priority(),
                 !criteria.excludedIncidentIds().isEmpty(),
                 criteria.excludedIncidentIds().isEmpty() ? Set.of(0L) : criteria.excludedIncidentIds(),
-                false, 0, Instant.EPOCH, 0L,
+                after != null,
+                after == null ? 0 : after.priorityRank(),
+                after == null ? Instant.EPOCH : after.createdAt(),
+                after == null ? 0L : after.id(),
                 Limit.of(criteria.limit() + 1));
-        return new IncidentMapResult(fetched.stream().limit(criteria.limit()).toList(),
-                fetched.size() > criteria.limit());
     }
 
     /**

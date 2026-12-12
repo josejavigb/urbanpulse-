@@ -1,9 +1,12 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
 import org.hibernate.resource.jdbc.spi.StatementInspector;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -12,6 +15,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -22,6 +26,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
         "spring.jpa.show-sql=false",
@@ -36,6 +41,13 @@ class IncidentMapQueryIntegrationTest {
     @Autowired private IncidentService service;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private IncidentRepository repository;
+    // findForMap lee el rol de la sesión (spec 011): estas consultas son las del personal que ve todo el mapa
+    @MockitoBean private CurrentUserService currentUserService;
+
+    @BeforeEach
+    void asOperator() {
+        when(currentUserService.currentUserRoles()).thenReturn(java.util.Set.of(Role.OPERATOR));
+    }
 
     @Test
     void findForMap_boundsAndCombinedFilters_applyBeforeLimit() {
