@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError } from '../../api/client'
 import type { FieldViolation } from '../../api/client'
@@ -25,6 +25,8 @@ type Props = {
   onFieldErrors?: (errors: FieldViolation[]) => FieldViolation[]
   /** Un error de la API que se pinta en uno de esos campos por su code; true si lo ha pintado, y entonces no hay aviso */
   onCodeError?: (code: string) => boolean
+  /** Texto que va antes de los botones y describe el formulario (aria-describedby) */
+  notice?: string
   onSubmit: (reason: string) => Promise<unknown>
   onCancel: () => void
   onDone: () => void
@@ -35,8 +37,9 @@ type Props = {
  * caracteres con contador, y los errores por code, nunca por el texto del servidor.
  */
 export function ReasonForm({
-  title, confirmLabel = 'Confirmar', messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, onSubmit, onCancel, onDone,
+  title, confirmLabel = 'Confirmar', messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, notice, onSubmit, onCancel, onDone,
 }: Props) {
+  const noticeId = useId()
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState<string>()
   const [error, setError] = useState<UserMessage | null>(null)
@@ -68,11 +71,12 @@ export function ReasonForm({
   }
 
   return (
-    <form className="up-lifecycle__form" onSubmit={submit} noValidate>
+    <form className="up-lifecycle__form" onSubmit={submit} noValidate aria-describedby={notice ? noticeId : undefined}>
       {title ? <h3 className="up-lifecycle__form-title">{title}</h3> : null}
       {extraFields}
       <TextField label="Motivo" value={reason} onChange={setReason} error={reasonError} multiline showCounter maxLength={MAX_REASON} />
       {error ? <Alert message={error} /> : null}
+      {notice ? <p id={noticeId} className="up-lifecycle__hint">{notice}</p> : null}
       <div className="up-lifecycle__buttons">
         <Button variant="secondary" onClick={onCancel} disabled={sending}>Cancelar</Button>
         <Button type="submit" loading={sending}>{confirmLabel}</Button>

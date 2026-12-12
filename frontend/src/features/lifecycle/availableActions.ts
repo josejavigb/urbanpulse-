@@ -10,7 +10,7 @@ const OPERATOR: Record<IncidentStatus, StaffAction[]> = {
   REPORTED: ['validate', 'reject', 'request-info', 'set-priority'],
   VALIDATED: ['assign', 'reject', 'set-priority'],
   ASSIGNED: ['assign', 'set-priority'],
-  IN_PROGRESS: ['set-priority'],
+  IN_PROGRESS: ['set-priority', 'assign'],
   RESOLVED: ['close', 'reopen', 'set-priority'],
   REOPENED: ['assign', 'set-priority'],
   REJECTED: [],

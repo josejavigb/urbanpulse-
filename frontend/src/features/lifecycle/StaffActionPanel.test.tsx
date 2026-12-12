@@ -80,7 +80,7 @@ describe('StaffActionPanel: acciones por estado y rol (criterio 1)', () => {
     ['OPERATOR', 'REPORTED', ['Validar', 'Rechazar', 'Pedir información', 'Cambiar prioridad']],
     ['OPERATOR', 'VALIDATED', ['Asignar a un departamento', 'Rechazar', 'Cambiar prioridad']],
     ['OPERATOR', 'ASSIGNED', ['Asignar a un departamento', 'Cambiar prioridad']],
-    ['OPERATOR', 'IN_PROGRESS', ['Cambiar prioridad']],
+    ['OPERATOR', 'IN_PROGRESS', ['Cambiar prioridad', 'Asignar a un departamento']],
     ['OPERATOR', 'RESOLVED', ['Cerrar', 'Reabrir', 'Cambiar prioridad']],
     ['OPERATOR', 'REOPENED', ['Asignar a un departamento', 'Cambiar prioridad']],
     ['OPERATOR', 'REJECTED', []],
@@ -481,6 +481,40 @@ describe('StaffActionPanel: asignar a un departamento', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
+  })
+
+  it('en curso reasigna con el aviso, confirma "Incidencia asignada." y recarga el detalle (spec lifecycle/018, criterio 23)', async () => {
+    departmentsRespond(DEPARTMENTS)
+    const calls = actionsRespond()
+    const onChanged = renderPanel('OPERATOR', 'IN_PROGRESS')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Asignar a un departamento' }))
+    await user.selectOptions(await screen.findByLabelText('Departamento'), 'Limpieza')
+    expect(screen.getByText(/La incidencia está en curso/)).toBeInTheDocument()
+    await user.type(screen.getByLabelText('Motivo'), 'El técnico está de baja.')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(calls).toEqual([{ path: '/api/v1/incidents/42:assign', body: { departmentId: 4, reason: 'El técnico está de baja.' } }])
+    expect(screen.getByRole('status')).toHaveTextContent('Incidencia asignada.')
+  })
+
+  it('en curso, un 409 porque ya la resolvieron muestra el error y deja el formulario abierto (spec lifecycle/018, criterio 23)', async () => {
+    departmentsRespond(DEPARTMENTS)
+    actionsRespond({ action: 'assign', status: 409, code: 'INVALID_STATUS_TRANSITION' })
+    const onChanged = renderPanel('OPERATOR', 'IN_PROGRESS')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Asignar a un departamento' }))
+    await user.selectOptions(await screen.findByLabelText('Departamento'), 'Limpieza')
+    await user.type(screen.getByLabelText('Motivo'), 'Motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Confirmar' })).toBeEnabled()
+    expect(screen.getByLabelText('Departamento')).toHaveValue('4')
+    expect(onChanged).not.toHaveBeenCalled()
   })
 
   it('un 422 con errors[departmentId] pone el error debajo del departamento', async () => {
