@@ -53,7 +53,7 @@ class LifecycleAuditTest {
     void assigned_withTechnician_includesTechnician() {
         // when (spec 015, criterio 23): después del departamento
         AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
-                IncidentStatus.ASSIGNED, 3L, 9L, null, "Es de parques", NOW);
+                IncidentStatus.ASSIGNED, 3L, 9L, null, null, "Es de parques", NOW);
 
         // then
         assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Técnico: 9. Motivo: Es de parques");
@@ -63,7 +63,7 @@ class LifecycleAuditTest {
     void assigned_withTeam_includesTeam() {
         // when (spec 015, parte B)
         AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
-                IncidentStatus.ASSIGNED, 3L, null, 5L, "Es de parques", NOW);
+                IncidentStatus.ASSIGNED, 3L, null, 5L, null, "Es de parques", NOW);
 
         // then
         assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Equipo: 5. Motivo: Es de parques");
@@ -73,10 +73,22 @@ class LifecycleAuditTest {
     void assigned_withoutDesignation_unchanged() {
         // when (spec 015, criterio 23): sin técnico ni equipo, el detalle no cambia
         AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
-                IncidentStatus.ASSIGNED, 3L, null, null, "Es de parques", NOW);
+                IncidentStatus.ASSIGNED, 3L, null, null, null, "Es de parques", NOW);
 
         // then
         assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Motivo: Es de parques");
+    }
+
+    @Test
+    void assigned_fromInProgress_includesPreviousTechnicianAfterTheDesignation() {
+        // when (spec 018, decisión 9 y criterio 19)
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.IN_PROGRESS,
+                IncidentStatus.ASSIGNED, 3L, 11L, null, 9L, "Está de baja", NOW);
+
+        // then
+        assertThat(audit.action()).isEqualTo("INCIDENT_ASSIGNED");
+        assertThat(audit.detail()).isEqualTo(
+                "IN_PROGRESS → ASSIGNED. Departamento: 3. Técnico: 11. Técnico anterior: 9. Motivo: Está de baja");
     }
 
     @Test

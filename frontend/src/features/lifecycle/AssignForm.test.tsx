@@ -48,9 +48,9 @@ function assignRespond(failing?: { status: number; code: string }): Call[] {
   return calls
 }
 
-function renderForm() {
+function renderForm(inProgress = false) {
   const onDone = vi.fn()
-  renderWithSession(<AssignForm title="Asignar" incidentId={42} onCancel={vi.fn()} onDone={onDone} />, 'OPERATOR')
+  renderWithSession(<AssignForm title="Asignar" incidentId={42} inProgress={inProgress} onCancel={vi.fn()} onDone={onDone} />, 'OPERATOR')
   return onDone
 }
 
@@ -199,5 +199,33 @@ describe('AssignForm: técnico o equipo del departamento (spec lifecycle/015)', 
 
     expect(screen.queryByLabelText('Técnico (opcional)')).not.toBeInTheDocument()
     expect(requested).toEqual([])
+  })
+})
+
+describe('AssignForm: reasignar una incidencia en curso (spec lifecycle/018)', () => {
+  const NOTICE = 'La incidencia está en curso. Al reasignarla vuelve a «asignada» y quien la había empezado deja de poder resolverla.'
+
+  it('en curso avisa antes del botón de enviar, asociado al formulario, y el motivo sigue siendo obligatorio (criterio 22)', async () => {
+    const calls = assignRespond()
+    renderForm(true)
+    const user = userEvent.setup()
+
+    await user.selectOptions(await screen.findByLabelText('Departamento'), 'Alumbrado público')
+    const notice = screen.getByText(NOTICE)
+    const form = notice.closest('form')
+    expect(form).toHaveAttribute('aria-describedby', notice.id)
+    expect(notice.compareDocumentPosition(screen.getByRole('button', { name: 'Confirmar' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(screen.getByText('Escribe el motivo.')).toBeInTheDocument()
+    expect(calls).toHaveLength(0)
+  })
+
+  it('fuera de curso no muestra el aviso', async () => {
+    renderForm()
+
+    await screen.findByLabelText('Departamento')
+    expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
+    expect(document.querySelector('form')).not.toHaveAttribute('aria-describedby')
   })
 })

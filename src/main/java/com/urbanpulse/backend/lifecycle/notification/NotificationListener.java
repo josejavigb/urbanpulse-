@@ -104,6 +104,18 @@ class NotificationListener {
     }
 
     /**
+     * Avisa al técnico que había empezado la incidencia de que se la han retirado al reasignarla (spec lifecycle/018,
+     * decisión 8), con correo si lo tiene activado. Solo con los campos del evento: se avisa aunque ya no sea del
+     * departamento. Un evento repetido no duplica el aviso.
+     */
+    @ApplicationModuleListener
+    void on(AssignmentWithdrawn event) {
+        IncidentResponse incident = incidentService.findById(event.incidentId());
+        insertAndQueueEmail(Notification.create(event.technicianId(), event.incidentId(),
+                NotificationMessages.withdrawn(incident.title()), EventKeys.of(event), event.occurredAt()));
+    }
+
+    /**
      * Avisa al operador que pidió información cuando el dueño responde (criterio 4).
      * Solo si el último cambio anterior al comentario es una solicitud de información (REPORTED -> REPORTED,
      * decisión 3). Los comentarios del personal no avisan, aunque el personal también puede comentar desde que se
