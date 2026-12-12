@@ -17,6 +17,7 @@ import com.urbanpulse.backend.shared.AuditableAction;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -145,6 +146,25 @@ class PrioritySuggestionIntegrationTest {
                 .containsExactly(
                         tuple("PRIORITY_SUGGESTION_SET", "sin sugerencia → HIGH"),
                         tuple("PRIORITY_SUGGESTION_REMOVED", "HIGH → sin sugerencia"));
+    }
+
+    @Test
+    @Tag("regression")
+    void setAndRemove_withACategoryIdBeyondInteger_return422And404() throws Exception {
+        // given: un id válido como Long que no cabe en un integer de PostgreSQL y no existe
+        long categoryId = 2_147_483_648L;
+        asUser(Role.ADMIN);
+
+        // when
+        MvcResult stored = set(categoryId, "HIGH");
+        MvcResult removed = remove(categoryId);
+
+        // then
+        assertThat(stored.getResponse().getStatus()).isEqualTo(422);
+        assertThat(codeOf(stored)).isEqualTo("INVALID_CATEGORY");
+        assertThat(removed.getResponse().getStatus()).isEqualTo(404);
+        assertThat(codeOf(removed)).isEqualTo("PRIORITY_SUGGESTION_NOT_FOUND");
+        assertThat(countSuggestions(categoryId)).isZero();
     }
 
     @Test
