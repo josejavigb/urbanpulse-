@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Arrays;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class AssignmentTest {
 
@@ -63,6 +64,45 @@ class AssignmentTest {
         // then
         assertThat(assignment.getTechnicianId()).isEqualTo(9L);
         assertThat(assignment.isActive()).isTrue();
+    }
+
+    @Test
+    void create_withDesignatedTechnician_keepsTechnicianIdNull() {
+        // when (spec 015, criterio 6): el designado no es quien la acepta
+        Assignment assignment = Assignment.start(42L, 3L, 7L, Instant.parse("2026-10-30T10:00:00Z"), 9L, null);
+
+        // then
+        assertThat(assignment.getDesignatedTechnicianId()).isEqualTo(9L);
+        assertThat(assignment.getDesignatedTeamId()).isNull();
+        assertThat(assignment.getTechnicianId()).isNull();
+        assertThat(assignment.isActive()).isTrue();
+    }
+
+    @Test
+    void create_withDesignatedTeam_keepsTheTeam() {
+        // when (spec 015, parte B)
+        Assignment assignment = Assignment.start(42L, 3L, 7L, Instant.parse("2026-10-30T10:00:00Z"), null, 5L);
+
+        // then
+        assertThat(assignment.getDesignatedTeamId()).isEqualTo(5L);
+        assertThat(assignment.getDesignatedTechnicianId()).isNull();
+    }
+
+    @Test
+    void create_withoutDesignation_hasNoDesignee() {
+        // when (spec 015, criterio 7)
+        Assignment assignment = Assignment.start(42L, 3L, 7L, Instant.parse("2026-10-30T10:00:00Z"));
+
+        // then
+        assertThat(assignment.getDesignatedTechnicianId()).isNull();
+        assertThat(assignment.getDesignatedTeamId()).isNull();
+    }
+
+    @Test
+    void create_withTechnicianAndTeam_throws() {
+        // when / then (spec 015: técnico o equipo, nunca los dos)
+        assertThatThrownBy(() -> Assignment.start(42L, 3L, 7L, Instant.parse("2026-10-30T10:00:00Z"), 9L, 5L))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

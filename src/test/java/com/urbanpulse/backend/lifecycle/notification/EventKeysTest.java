@@ -42,32 +42,42 @@ class EventKeysTest {
     @Test
     void incidentAssigned_usesIncidentDepartmentAndInstant() {
         // when / then (spec lifecycle/010)
-        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT)))
+        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null)))
                 .isEqualTo("IncidentAssigned:42:3:2026-10-29T10:00:00.123456Z");
     }
 
     @Test
     void incidentAssigned_sameEventTwice_givesTheSameKey() {
         // when / then: un evento reenviado da la misma clave (criterio 13)
-        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT)))
-                .isEqualTo(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT)));
+        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null)))
+                .isEqualTo(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null)));
     }
 
     @Test
     void incidentAssigned_otherDepartmentOrInstant_givesAnotherKey() {
         // given
-        String key = EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT));
+        String key = EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
 
         // when / then
-        assertThat(EventKeys.of(new IncidentAssigned(42L, 4L, OCCURRED_AT))).isNotEqualTo(key);
-        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT.plusNanos(1_000)))).isNotEqualTo(key);
+        assertThat(EventKeys.of(new IncidentAssigned(42L, 4L, OCCURRED_AT, null, null))).isNotEqualTo(key);
+        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT.plusNanos(1_000), null, null))).isNotEqualTo(key);
+    }
+
+    @Test
+    void incidentAssigned_keyIgnoresTheDesignation() {
+        // spec 015, criterio 21: misma clave con o sin técnico o equipo designado
+        String key = EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
+
+        // when / then
+        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT, 9L, null))).isEqualTo(key);
+        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, 5L))).isEqualTo(key);
     }
 
     @Test
     void incidentAssigned_longestKey_fitsInTheColumn() {
         // given: los ids más largos posibles (19 cifras)
         IncidentAssigned worst = new IncidentAssigned(Long.MAX_VALUE, Long.MAX_VALUE,
-                Instant.parse("2026-10-29T10:00:00.123456789Z"));
+                Instant.parse("2026-10-29T10:00:00.123456789Z"), null, null);
 
         // when / then: event_key es varchar(120)
         assertThat(EventKeys.of(worst)).hasSizeLessThanOrEqualTo(120);
