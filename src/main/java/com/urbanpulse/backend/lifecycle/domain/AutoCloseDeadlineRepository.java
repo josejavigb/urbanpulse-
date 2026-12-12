@@ -14,9 +14,10 @@ public interface AutoCloseDeadlineRepository extends JpaRepository<AutoCloseDead
     /**
      * Bloqueo consultivo de PostgreSQL por categoría hasta el final de la transacción, para fijar o quitar su plazo
      * (decisión 11): dos cambios a la vez se hacen uno detrás de otro, también cuando todavía no hay fila que bloquear.
+     * La segunda clave es un hash del id: el bloqueo pide un integer y el id es un bigint.
      */
     @Query(value = """
-            select 1 from (select pg_advisory_xact_lock(hashtext('auto_close_deadlines'), cast(:categoryId as integer))) l""",
+            select 1 from (select pg_advisory_xact_lock(hashtext('auto_close_deadlines'), hashtext(cast(:categoryId as text)))) l""",
             nativeQuery = true)
     int lockForChange(@Param("categoryId") Long categoryId);
 }
