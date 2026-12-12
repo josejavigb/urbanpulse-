@@ -7,11 +7,13 @@ import com.urbanpulse.backend.incidents.InvalidCategoryException;
 import com.urbanpulse.backend.lifecycle.domain.AutoCloseDeadline;
 import com.urbanpulse.backend.lifecycle.domain.AutoCloseDeadlineRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Optional;
@@ -33,15 +35,18 @@ public class AutoCloseDeadlineService {
     private final CatalogService catalogService;
     private final AutoCloseDeadlineRepository repository;
     private final ApplicationEventPublisher eventPublisher;
+    private final Clock clock;
     private final int defaultDays;
 
     public AutoCloseDeadlineService(CurrentUserService currentUserService, CatalogService catalogService,
                                     AutoCloseDeadlineRepository repository, ApplicationEventPublisher eventPublisher,
+                                    @Qualifier("lifecycleClock") Clock clock,
                                     @Value("${urbanpulse.lifecycle.auto-close-days}") int defaultDays) {
         this.currentUserService = currentUserService;
         this.catalogService = catalogService;
         this.repository = repository;
         this.eventPublisher = eventPublisher;
+        this.clock = clock;
         this.defaultDays = defaultDays;
     }
 
@@ -74,7 +79,7 @@ public class AutoCloseDeadlineService {
             return new AutoCloseDeadlineSetResult(toResponse(existing.get()), false);
         }
         String previous = existing.map(deadline -> label(deadline.getDays())).orElse(DEFAULT);
-        Instant now = Instant.now();
+        Instant now = clock.instant();
         AutoCloseDeadline deadline = existing.orElse(null);
         if (deadline == null) {
             deadline = AutoCloseDeadline.create(categoryId, days, actorId, now);
@@ -99,7 +104,7 @@ public class AutoCloseDeadlineService {
         AutoCloseDeadline deadline = repository.findById(categoryId)
                 .orElseThrow(AutoCloseDeadlineNotFoundException::new);
         repository.delete(deadline);
-        audit(REMOVED_ACTION, actorId, categoryId, label(deadline.getDays()) + " → " + DEFAULT, Instant.now());
+        audit(REMOVED_ACTION, actorId, categoryId, label(deadline.getDays()) + " → " + DEFAULT, clock.instant());
     }
 
     /**

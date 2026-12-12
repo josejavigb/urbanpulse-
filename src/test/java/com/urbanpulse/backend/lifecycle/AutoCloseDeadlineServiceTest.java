@@ -20,7 +20,9 @@ import com.urbanpulse.backend.lifecycle.domain.AutoCloseDeadline;
 import com.urbanpulse.backend.lifecycle.domain.AutoCloseDeadlineRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.DomainException;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -50,6 +52,7 @@ class AutoCloseDeadlineServiceTest {
     private static final Long ADMIN_ID = 9L;
     private static final Long CATEGORY_ID = 3L;
     private static final int DEFAULT_DAYS = 7;
+    private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
     private static final Instant EARLIER = Instant.parse("2026-12-01T10:00:00Z");
 
     @Mock
@@ -69,7 +72,7 @@ class AutoCloseDeadlineServiceTest {
     @BeforeEach
     void setUp() {
         service = new AutoCloseDeadlineService(currentUserService, catalogService, repository, eventPublisher,
-                DEFAULT_DAYS);
+                Clock.fixed(NOW, ZoneOffset.UTC), DEFAULT_DAYS);
         when(currentUserService.currentUserId()).thenReturn(ADMIN_ID);
         when(catalogService.categoryExists(CATEGORY_ID)).thenReturn(true);
         when(repository.findById(CATEGORY_ID)).thenReturn(Optional.empty());
@@ -86,7 +89,7 @@ class AutoCloseDeadlineServiceTest {
         assertThat(result.deadline().categoryId()).isEqualTo(CATEGORY_ID);
         assertThat(result.deadline().days()).isEqualTo(15);
         assertThat(result.deadline().updatedBy()).isEqualTo(ADMIN_ID);
-        assertThat(result.deadline().updatedAt()).isNotNull();
+        assertThat(result.deadline().updatedAt()).isEqualTo(NOW);
         AutoCloseDeadline saved = savedDeadline();
         assertThat(saved.getCategoryId()).isEqualTo(CATEGORY_ID);
         assertThat(saved.getDays()).isEqualTo(15);
@@ -115,7 +118,7 @@ class AutoCloseDeadlineServiceTest {
         assertThat(result.created()).isFalse();
         assertThat(result.deadline().days()).isEqualTo(15);
         assertThat(result.deadline().updatedBy()).isEqualTo(ADMIN_ID);
-        assertThat(result.deadline().updatedAt()).isAfter(EARLIER);
+        assertThat(result.deadline().updatedAt()).isEqualTo(NOW);
         assertThat(savedDeadline().getDays()).isEqualTo(15);
         assertThat(publishedAudit().detail()).isEqualTo("10 días → 15 días");
     }
@@ -187,6 +190,7 @@ class AutoCloseDeadlineServiceTest {
         assertThat(audit.resourceId()).isEqualTo(CATEGORY_ID);
         assertThat(audit.actorId()).isEqualTo(ADMIN_ID);
         assertThat(audit.detail()).isEqualTo("15 días → plazo general");
+        assertThat(audit.occurredAt()).isEqualTo(NOW);
         verifyNoInteractions(catalogService);
     }
 
