@@ -265,7 +265,7 @@ class AutoCloseByCategoryIntegrationTest {
 
     // Incidencia del ciudadano en RESOLVED, con su StatusChange IN_PROGRESS -> RESOLVED de hace ese intervalo
     private long resolvedAgo(long reporterId, Long categoryId, String interval) {
-        when(currentUserService.currentUserId()).thenReturn(reporterId);
+        LifecycleTestUsers.asUser(currentUserService, reporterId, Role.CITIZEN);
         long incidentId = incidentService.create(new ReportIncidentCommand(
                 "Farola apagada", null, categoryId, 36.7196, -4.4214, LocationSource.MAP, null)).id();
         jdbc.update("update incidents set status = 'RESOLVED' where id = ?", incidentId);
