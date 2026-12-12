@@ -7,7 +7,10 @@ import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -15,11 +18,14 @@ import org.springframework.data.domain.Limit;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -50,7 +56,7 @@ class NotificationServiceTest {
                 .thenReturn(List.of(notificationOf(2L), notificationOf(1L)));
 
         // when
-        CursorPage<NotificationResponse> page = service.findMine(2, null);
+        CursorPage<NotificationResponse> page = service.findMine(2, null, null, null);
 
         // then
         assertThat(page.items()).extracting(NotificationResponse::id).containsExactly(2L, 1L);
@@ -71,7 +77,7 @@ class NotificationServiceTest {
                 .thenReturn(List.of(notificationOf(9L), notificationOf(8L), notificationOf(7L)));
 
         // when
-        CursorPage<NotificationResponse> page = service.findMine(2, token);
+        CursorPage<NotificationResponse> page = service.findMine(2, token, null, null);
 
         // then
         assertThat(page.items()).hasSize(2);
@@ -82,7 +88,7 @@ class NotificationServiceTest {
     void findMine_withUndecodableToken_throws400WithoutQuerying() {
         // when
         PageCursor.InvalidPageTokenException exception = catchThrowableOfType(
-                () -> service.findMine(20, "%%%"), PageCursor.InvalidPageTokenException.class);
+                () -> service.findMine(20, "%%%", null, null), PageCursor.InvalidPageTokenException.class);
 
         // then
         assertThat(exception).isNotNull();
@@ -96,7 +102,130 @@ class NotificationServiceTest {
 
         // when
         UnauthenticatedException exception = catchThrowableOfType(
-                () -> service.findMine(20, null), UnauthenticatedException.class);
+                () -> service.findMine(20, null, null, null), UnauthenticatedException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findMine_withADay_queriesFromItsMadridMidnightToTheNextOne() {
+        // given (spec lifecycle/019, criterio 2 y decisión 2): en diciembre Madrid va una hora por delante de UTC
+        when(currentUserService.currentUserId()).thenReturn(USER);
+        LocalDate day = LocalDate.of(2026, 12, 7);
+        when(repository.findByRecipientIdInRange(USER, Instant.parse("2026-12-06T23:00:00Z"),
+                Instant.parse("2026-12-07T23:00:00Z"), Limit.of(3))).thenReturn(List.of(notificationOf(4L)));
+
+        // when
+        CursorPage<NotificationResponse> page = service.findMine(2, null, day, day);
+
+        // then
+        assertThat(page.items()).extracting(NotificationResponse::id).containsExactly(4L);
+        verify(repository, never()).findByRecipientIdOrderByCreatedAtDescIdDesc(any(), any());
+    }
+
+    @Test
+    void findMine_withOnlyCreatedFrom_hasNoUpperLimit() {
+        // given (spec lifecycle/019, criterio 3)
+        when(currentUserService.currentUserId()).thenReturn(USER);
+
+        // when
+        service.findMine(20, null, LocalDate.of(2026, 12, 6), null);
+
+        // then
+        verify(repository).findByRecipientIdInRange(USER, Instant.parse("2026-12-05T23:00:00Z"),
+                NotificationService.MAX_CREATED_AT, Limit.of(21));
+    }
+
+    @Test
+    void findMine_withOnlyCreatedTo_hasNoLowerLimit() {
+        // given (spec lifecycle/019, criterio 3)
+        when(currentUserService.currentUserId()).thenReturn(USER);
+
+        // when
+        service.findMine(20, null, null, LocalDate.of(2026, 12, 6));
+
+        // then
+        verify(repository).findByRecipientIdInRange(USER, NotificationService.MIN_CREATED_AT,
+                Instant.parse("2026-12-06T23:00:00Z"), Limit.of(21));
+    }
+
+    @Test
+    void findMine_withRangeAndToken_queriesInRangeAfterTheCursor() {
+        // given (spec lifecycle/019, criterio 4): el token no guarda el filtro; se envía otra vez con cada página
+        Instant cursorTime = Instant.parse("2026-12-07T10:00:00Z");
+        String token = new PageCursor(cursorTime, 10L).encode();
+        when(currentUserService.currentUserId()).thenReturn(USER);
+        LocalDate day = LocalDate.of(2026, 12, 7);
+
+        // when
+        service.findMine(2, token, day, day);
+
+        // then
+        verify(repository).findByRecipientIdInRangeAfter(USER, Instant.parse("2026-12-06T23:00:00Z"),
+                Instant.parse("2026-12-07T23:00:00Z"), cursorTime, 10L, Limit.of(3));
+    }
+
+    @Test
+    void findMine_withFromAfterTo_throws422OnCreatedFromWithoutQuerying() {
+        // given (spec lifecycle/019, criterio 7)
+        when(currentUserService.currentUserId()).thenReturn(USER);
+
+        // when
+        InvalidNotificationFilterException exception = catchThrowableOfType(
+                () -> service.findMine(20, null, LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 6)),
+                InvalidNotificationFilterException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.field()).isEqualTo("createdFrom");
+        assertThat(exception.getMessage()).isEqualTo("createdFrom no puede ser posterior a createdTo");
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findMine_withUnrepresentableCreatedTo_throws422OnCreatedToWithoutQuerying() {
+        // given (spec lifecycle/019, criterio 9): el día siguiente a LocalDate.MAX no existe
+        when(currentUserService.currentUserId()).thenReturn(USER);
+
+        // when
+        InvalidNotificationFilterException exception = catchThrowableOfType(
+                () -> service.findMine(20, null, null, LocalDate.MAX), InvalidNotificationFilterException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.field()).isEqualTo("createdTo");
+        verifyNoInteractions(repository);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"-5000-01-01, , createdFrom", ", +300000-12-31, createdTo"})
+    @Tag("regression")
+    void findMine_withADayPostgresCannotStore_throws422OnItsFieldWithoutQuerying(LocalDate from, LocalDate to,
+                                                                                 String field) {
+        // given (revisión de la PR #332): Java los convierte, pero PostgreSQL no guarda instantes tan lejanos
+        when(currentUserService.currentUserId()).thenReturn(USER);
+
+        // when
+        InvalidNotificationFilterException exception = catchThrowableOfType(
+                () -> service.findMine(20, null, from, to), InvalidNotificationFilterException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.field()).isEqualTo(field);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void findMine_withFilterButWithoutSession_propagates401WithoutQuerying() {
+        // given (spec lifecycle/019, criterio 12)
+        when(currentUserService.currentUserId()).thenThrow(new UnauthenticatedException());
+
+        // when
+        UnauthenticatedException exception = catchThrowableOfType(
+                () -> service.findMine(20, null, LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 6)),
+                UnauthenticatedException.class);
 
         // then
         assertThat(exception).isNotNull();
