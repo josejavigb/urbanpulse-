@@ -3,7 +3,6 @@ package com.urbanpulse.backend.lifecycle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -307,8 +306,8 @@ class PriorityIntegrationTest {
         setPriority(incidentId, "URGENT", REASON);
 
         // then
-        assertThat(events.stream(AuditableAction.class).filter(audit -> audit.resourceId() == incidentId))
-                .satisfiesExactly(
+        List<AuditableAction> audits = incidentAuditsAfterCreation(incidentId);
+        assertThat(audits).satisfiesExactly(
                         audit -> {
                             assertThat(audit.action()).isEqualTo("INCIDENT_PRIORITY_CHANGED");
                             assertThat(audit.resourceType()).isEqualTo("INCIDENT");
@@ -317,8 +316,6 @@ class PriorityIntegrationTest {
                         },
                         audit -> assertThat(audit.detail()).isEqualTo("HIGH → URGENT"));
         // spec 011, criterio 6: un evento por cambio confirmado, con el mismo actor e instante que su auditoría
-        List<AuditableAction> audits = events.stream(AuditableAction.class)
-                .filter(audit -> audit.resourceId() == incidentId).toList();
         assertThat(priorityChangedEventsOf(incidentId)).satisfiesExactly(
                 event -> {
                     assertThat(event.newPriority()).isEqualTo(IncidentPriority.HIGH);
@@ -346,7 +343,7 @@ class PriorityIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         assertThat(priorityOf(incidentId)).isEqualTo("HIGH");
         assertThat(assistedOf(incidentId)).containsExactly(true);
-        assertThat(incidentAudits(incidentId))
+        assertThat(incidentAuditsAfterCreation(incidentId))
                 .singleElement()
                 .satisfies(audit -> assertThat(audit.detail()).isEqualTo("sin prioridad → HIGH (asistida)"));
     }
@@ -366,7 +363,7 @@ class PriorityIntegrationTest {
         // then
         assertThat(result.getResponse().getStatus()).isEqualTo(422);
         assertThat(codeOf(result)).isEqualTo("PRIORITY_SUGGESTION_MISMATCH");
-        assertNothingChangedOnIncident(incidentId);
+        assertNothingChanged(incidentId, null);
     }
 
     @Test
@@ -383,7 +380,7 @@ class PriorityIntegrationTest {
             // then
             assertThat(result.getResponse().getStatus()).isEqualTo(422);
             assertThat(codeOf(result)).isEqualTo("PRIORITY_SUGGESTION_UNAVAILABLE");
-            assertNothingChangedOnIncident(incidentId);
+            assertNothingChanged(incidentId, null);
         }
     }
 
@@ -404,11 +401,10 @@ class PriorityIntegrationTest {
         assertThat(second.getResponse().getStatus()).isEqualTo(200);
         assertThat(assistedOf(withoutField)).containsExactly(false);
         assertThat(assistedOf(withFalse)).containsExactly(false);
-        assertThat(events.stream(AuditableAction.class)
-                .filter(audit -> audit.resourceType().equals("INCIDENT"))
-                .filter(audit -> audit.resourceId() == withoutField || audit.resourceId() == withFalse))
-                .extracting(AuditableAction::detail)
-                .containsExactly("sin prioridad → URGENT", "sin prioridad → URGENT");
+        for (long incidentId : List.of(withoutField, withFalse)) {
+            assertThat(incidentAuditsAfterCreation(incidentId)).extracting(AuditableAction::detail)
+                    .containsExactly("sin prioridad → URGENT");
+        }
     }
 
     @Test
@@ -475,9 +471,7 @@ class PriorityIntegrationTest {
     }
 
     private long reportedIncidentIn(long categoryId) {
-        when(currentUserService.currentUserId()).thenReturn(NEXT_USER.incrementAndGet());
-        return incidentService.create(new ReportIncidentCommand(
-                "Farola apagada", null, categoryId, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+        return reportedIncidentOf(NEXT_USER.incrementAndGet(), categoryId);
     }
 
     // Una categoría activa nueva del catálogo real de identity, con un departamento cualquiera
@@ -503,9 +497,13 @@ class PriorityIntegrationTest {
     }
 
     private long reportedIncidentOf(long reporterId) {
-        when(currentUserService.currentUserId()).thenReturn(reporterId);
+        return reportedIncidentOf(reporterId, null);
+    }
+
+    private long reportedIncidentOf(long reporterId, Long categoryId) {
+        asUser(reporterId, Role.CITIZEN);
         return incidentService.create(new ReportIncidentCommand(
-                "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+                "Farola apagada", null, categoryId, 36.7196, -4.4214, LocationSource.MAP, null)).id();
     }
 
     private long incidentWith(IncidentStatus status, String priority) {
@@ -546,7 +544,7 @@ class PriorityIntegrationTest {
     private void assertNothingChanged(long incidentId, String priority) {
         assertThat(priorityOf(incidentId)).isEqualTo(priority);
         assertThat(changesOf(incidentId)).isEmpty();
-        assertThat(events.stream(AuditableAction.class).filter(audit -> audit.resourceId() == incidentId)).isEmpty();
+        assertThat(incidentAuditsAfterCreation(incidentId)).isEmpty();
         assertThat(priorityChangedEventsOf(incidentId)).isEmpty();     // spec 011, criterios 3 y 4
     }
 
@@ -563,18 +561,13 @@ class PriorityIntegrationTest {
         return jdbc.queryForObject("select priority from incidents where id = ?", String.class, incidentId);
     }
 
-    // Como assertNothingChanged, sin prioridad, pero sin contar la auditoría de las categorías, que puede tener el mismo id
-    private void assertNothingChangedOnIncident(long incidentId) {
-        assertThat(priorityOf(incidentId)).isNull();
-        assertThat(changesOf(incidentId)).isEmpty();
-        assertThat(incidentAudits(incidentId)).isEmpty();
-    }
-
-    // Las de la incidencia: las de una categoría (PRIORITY_SUGGESTION_SET) pueden tener el mismo id
-    private List<AuditableAction> incidentAudits(long incidentId) {
-        return events.stream(AuditableAction.class)
+    // La primera entrada corresponde al alta de prueba. Las demás deben coincidir con las acciones probadas.
+    private List<AuditableAction> incidentAuditsAfterCreation(long incidentId) {
+        List<AuditableAction> audits = events.stream(AuditableAction.class)
                 .filter(audit -> audit.resourceType().equals("INCIDENT") && audit.resourceId() == incidentId)
                 .toList();
+        assertThat(audits).first().extracting(AuditableAction::action).isEqualTo("INCIDENT_CREATED");
+        return audits.subList(1, audits.size());
     }
 
     private List<Boolean> assistedOf(long incidentId) {

@@ -2,7 +2,6 @@ package com.urbanpulse.backend.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -229,7 +228,7 @@ class PrioritySuggestionIntegrationTest {
     }
 
     private long incidentIn(Long categoryId) {
-        when(currentUserService.currentUserId()).thenReturn(NEXT_USER.incrementAndGet());
+        asUser(Role.CITIZEN);
         return incidentService.create(new ReportIncidentCommand(
                 "Farola apagada", null, categoryId, 36.7196, -4.4214, LocationSource.MAP, null)).id();
     }

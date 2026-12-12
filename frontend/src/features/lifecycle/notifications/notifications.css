@@ -1,6 +1,9 @@
 /* Pantalla de avisos (spec frontend/003, maqueta 10). Solo variables --up-*. */
 .up-notices { display: grid; gap: 16px; }
 .up-notices__hint { margin: 0; color: var(--up-muted); }
+/* Filtro por días (spec lifecycle/019): dos campos y "Quitar filtro"; en el móvil, uno debajo de otro */
+.up-notices__filter { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); align-items: end; }
+.up-notices__filter-error { grid-column: 1 / -1; margin: 0; color: var(--up-danger); font-size: 14px; }
 .up-notices__list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--up-border); }
 .up-notice { border-bottom: 1px solid var(--up-border); background: var(--up-surface); }
 .up-notice--unread { background: var(--up-primary-tint); }

@@ -84,6 +84,19 @@ class EventKeysTest {
     }
 
     @Test
+    void assignmentWithdrawn_usesIncidentAndInstantAndDiffersFromTheAssignment() {
+        // when (spec lifecycle/018, decisión 8)
+        String key = EventKeys.of(new AssignmentWithdrawn(42L, 9L, OCCURRED_AT));
+
+        // then: el mismo evento da la misma clave y no coincide con la de IncidentAssigned del mismo instante
+        assertThat(key).isEqualTo("AssignmentWithdrawn:42:2026-10-29T10:00:00.123456Z");
+        assertThat(EventKeys.of(new AssignmentWithdrawn(42L, 9L, OCCURRED_AT))).isEqualTo(key);
+        assertThat(EventKeys.of(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null))).isNotEqualTo(key);
+        assertThat(EventKeys.of(new AssignmentWithdrawn(Long.MAX_VALUE, Long.MAX_VALUE,
+                Instant.parse("2026-10-29T10:00:00.123456789Z")))).hasSizeLessThanOrEqualTo(120);
+    }
+
+    @Test
     void longestKey_fitsInTheColumn() {
         // given: los ids más largos posibles y el estado más largo
         IncidentStatusChanged worst = new IncidentStatusChanged(Long.MAX_VALUE, IncidentStatus.ASSIGNED,

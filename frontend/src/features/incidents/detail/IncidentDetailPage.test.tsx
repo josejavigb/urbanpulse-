@@ -190,7 +190,7 @@ describe('Detalle integrado', () => {
     } else expect(screen.getByLabelText('Nuevo comentario')).toBeEnabled()
     expect(context).not.toHaveBeenCalled()
   })
-  it.each(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN'] as const)('regression: el dueño %s puede comentar y añadir archivos', async role => {
+  it.each(['CITIZEN', 'OPERATOR', 'TECHNICIAN'] as const)('el dueño %s puede comentar y añadir archivos', async role => {
     const owner = users[role]
     const post = vi.fn(async ({ request }: { request: Request }) => {
       expect(request.headers.get('Authorization')).toBe(`Bearer token-${owner.id}`)
@@ -207,7 +207,7 @@ describe('Detalle integrado', () => {
     expect(await screen.findByText('Comentario enviado.')).toBeInTheDocument()
     expect(post).toHaveBeenCalledTimes(1)
   })
-  it.each(['CLOSED', 'REJECTED'])('ADMIN dueño tampoco contribuye en %s', async status => {
+  it.each(['REPORTED', 'CLOSED', 'REJECTED'])('el administrador que fue autor tampoco contribuye en %s', async status => {
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, reporterId: users.ADMIN.id, status })))
     renderApp('/incidents/42', 'ADMIN')
     await screen.findByRole('heading', { name: incident.title })
