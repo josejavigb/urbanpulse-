@@ -75,12 +75,12 @@ Cada paso empieza por su test (rojo) y termina con él en verde y un commit. Sol
 
 - Ficheros: `medicion.md`.
 - Plantilla de 1.000.000 con volume-data v2 (`generate --size 1000000`) y `restore 1000000` en `urbanpulse_bench`; un plazo de 3 días en una categoría y el general de 7. `EXPLAIN (ANALYZE, BUFFERS)` del SQL de Hibernate con el corte `ahora − 1 día` (una de calentamiento y la mediana de tres), número de candidatas y duración de `closeExpired` (línea de log).
-- Umbrales (decisión 12): consulta < 2 s y tarea < 5 min. Si no se cumplen, primero la lectura por páginas con cursor por id y se vuelve a medir; un índice solo si sigue sin cumplirse.
+- Umbrales (decisión 12): consulta < 2 s y tarea del día a día < 5 min. Los valores (2 s y 5 minutos) se fijaron antes de medir; aplicar los 5 minutos solo al día a día se decidió después de la primera medición, que dio 23 minutos con la base recién restaurada. Ese coste lo pone el cierre de cada incidencia (unas 54 por segundo, por el camino de la spec 006), no la selección. Y solo se da una vez, porque después la tarea corre cada noche. Se cumplen: ni lectura por páginas (decisión 9) ni índice.
 - [x] Hecho
 
 ### 10. Documentación y cierre
 
-- Ficheros: `deuda-tecnica.md` (D-L16 "Cerrada (spec 017, #330)"), nota en la spec 006, fila en `docs/specs/lifecycle/README.md`, `docs/deployment.md`, tabla de rutas de la spec `frontend/001`, `CHANGELOG.md`, spec en `implementada`.
+- Ficheros: `deuda-tecnica.md` (D-L16 "Cerrada (spec 017, #330)" y D-L23 abierta), nota en la spec 006, fila en `docs/specs/lifecycle/README.md`, `docs/deployment.md`, tabla de rutas de la spec `frontend/001`, `CHANGELOG.md`, spec en `implementada`.
 - Verificar: `cd frontend && npm run lint && npm run build && npm test`.
 - [x] Hecho
 

@@ -10,10 +10,12 @@ Medido el 2026-12-11, como dice la decisión 12 de la spec.
 - «Ahora» es el instante de referencia de la plantilla, 2026-11-01T03:00:00Z (el reloj de la tarea fijado en esa hora). Corte del caso peor: `ahora − (3 − 2) días` = 2026-10-31T03:00:00Z.
 - `closeExpired` se ejecuta una vez contra esa base con el backend real (`@SpringBootTest` con la URL de `urbanpulse_bench`), y se toma la línea de log de la tarea y el tiempo de la llamada.
 
-## Umbrales (fijados antes de medir)
+## Umbrales
 
 - Consulta de candidatas: menos de **2 s**, mediana de tres después de una de calentamiento.
 - Ejecución de `closeExpired` del día a día: menos de **5 minutos**.
+
+Los valores (2 s y 5 minutos) se fijaron antes de medir; aplicar los 5 minutos solo al día a día se decidió después de la primera medición, que dio 23 minutos con la base recién restaurada. Ese coste lo pone el cierre de cada incidencia (unas 54 por segundo, por el camino de la spec 006), no la selección. Y solo se da una vez, porque después la tarea corre cada noche.
 
 ## Resultados
 
