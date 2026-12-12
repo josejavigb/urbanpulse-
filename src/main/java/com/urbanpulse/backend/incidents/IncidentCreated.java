@@ -9,7 +9,8 @@ import java.util.UUID;
  * <p>
  * {@code incidentUuid} es el identificador estable de la incidencia (spec incidents/015). Una
  * publicacion guardada antes de ese cambio se deserializa con {@code incidentUuid} nulo.
+ * {@code categoryId} puede ser nulo en altas sin categoría y publicaciones históricas.
  */
 public record IncidentCreated(Long incidentId, double latitude, double longitude, Instant createdAt,
-                              UUID incidentUuid) {
+                              UUID incidentUuid, Long categoryId) {
 }

@@ -23,6 +23,8 @@ type Props = {
   validateExtra?: () => boolean
   /** Los errors[] de un 422 que no son del motivo; devuelve los que no ha podido pintar en ningún campo */
   onFieldErrors?: (errors: FieldViolation[]) => FieldViolation[]
+  /** Un error de la API que se pinta en uno de esos campos por su code; true si lo ha pintado, y entonces no hay aviso */
+  onCodeError?: (code: string) => boolean
   onSubmit: (reason: string) => Promise<unknown>
   onCancel: () => void
   onDone: () => void
@@ -33,7 +35,7 @@ type Props = {
  * caracteres con contador, y los errores por code, nunca por el texto del servidor.
  */
 export function ReasonForm({
-  title, confirmLabel = 'Confirmar', messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onSubmit, onCancel, onDone,
+  title, confirmLabel = 'Confirmar', messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, onSubmit, onCancel, onDone,
 }: Props) {
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState<string>()
@@ -52,6 +54,7 @@ export function ReasonForm({
       await onSubmit(reason.trim())
       onDone()
     } catch (caught) {
+      if (caught instanceof ApiError && onCodeError?.(caught.code)) return
       const errors = caught instanceof ApiError ? caught.errors : []
       setReasonError(errors.find(violation => violation.field === 'reason')?.message)
       const others = errors.filter(violation => violation.field !== 'reason')

@@ -107,7 +107,7 @@ class AssignmentConcurrencyIntegrationTest {
         CountDownLatch aLocked = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         Future<IncidentResponse> a = inTransaction(() -> {
-            IncidentResponse result = assignmentService.assign(id, department, "Primera");
+            IncidentResponse result = assignmentService.assign(id, department, null, null, "Primera");
             aLocked.countDown();
             await(releaseA);
             return result;
@@ -115,7 +115,7 @@ class AssignmentConcurrencyIntegrationTest {
         await(aLocked);
 
         // when: B asigna a la vez, espera el bloqueo y A confirma
-        Future<IncidentResponse> b = inTransaction(() -> assignmentService.assign(id, otherDepartment, "Segunda"));
+        Future<IncidentResponse> b = inTransaction(() -> assignmentService.assign(id, otherDepartment, null, null, "Segunda"));
         awaitAnotherTransactionWaitingForLock();
         releaseA.countDown();
 
@@ -131,7 +131,7 @@ class AssignmentConcurrencyIntegrationTest {
     void reassign_whileStartHoldsTheLock_waitsAndGets409() throws Exception {
         // given: la incidencia asignada y un técnico que la acepta y retiene el bloqueo
         long id = incidentIn(IncidentStatus.VALIDATED);
-        assignmentService.assign(id, department, "Primera");
+        assignmentService.assign(id, department, null, null, "Primera");
         CountDownLatch aLocked = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         Future<IncidentResponse> start = inTransaction(() -> {
@@ -143,7 +143,7 @@ class AssignmentConcurrencyIntegrationTest {
         await(aLocked);
 
         // when: el operador reasigna a la vez
-        Future<IncidentResponse> reassign = inTransaction(() -> assignmentService.assign(id, otherDepartment, "Otra"));
+        Future<IncidentResponse> reassign = inTransaction(() -> assignmentService.assign(id, otherDepartment, null, null, "Otra"));
         awaitAnotherTransactionWaitingForLock();
         releaseA.countDown();
 
@@ -160,11 +160,11 @@ class AssignmentConcurrencyIntegrationTest {
     void start_whileReassignHoldsTheLock_waitsAndAcceptsTheNewAssignment() throws Exception {
         // given: el operador reasigna y retiene el bloqueo
         long id = incidentIn(IncidentStatus.VALIDATED);
-        assignmentService.assign(id, department, "Primera");
+        assignmentService.assign(id, department, null, null, "Primera");
         CountDownLatch aLocked = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         Future<IncidentResponse> reassign = inTransaction(() -> {
-            IncidentResponse result = assignmentService.assign(id, otherDepartment, "Otra");
+            IncidentResponse result = assignmentService.assign(id, otherDepartment, null, null, "Otra");
             aLocked.countDown();
             await(releaseA);
             return result;
@@ -189,7 +189,7 @@ class AssignmentConcurrencyIntegrationTest {
     void start_twoTechniciansOfTheSameDepartment_oneGets200AndTheOther409() throws Exception {
         // given (spec 010, criterio 8): dos técnicos del departamento; el primero empieza y retiene el bloqueo
         long id = incidentIn(IncidentStatus.VALIDATED);
-        assignmentService.assign(id, department, "Primera");
+        assignmentService.assign(id, department, null, null, "Primera");
         long first = 7301L;
         long second = 7302L;
         ThreadLocal<Long> technician = new ThreadLocal<>();

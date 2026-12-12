@@ -47,4 +47,18 @@ class NotificationMessagesTest {
                 .isEqualTo("Tu incidencia «Farola apagada» se cerrará automáticamente dentro de 1 día. "
                         + "Si quieres, confírmala o reábrela antes.");
     }
+
+    @Test
+    void assignedToYou_includesTheTitle() {
+        // when / then (spec lifecycle/015, criterio 19)
+        assertThat(NotificationMessages.assignedToYou("Farola apagada"))
+                .isEqualTo("Se te ha asignado la incidencia: «Farola apagada»");
+    }
+
+    @Test
+    void assignedToTeam_includesTheTitle() {
+        // when / then (spec lifecycle/015, parte B)
+        assertThat(NotificationMessages.assignedToTeam("Farola apagada"))
+                .isEqualTo("Nueva incidencia asignada a tu equipo: «Farola apagada»");
+    }
 }

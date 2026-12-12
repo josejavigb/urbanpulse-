@@ -83,6 +83,7 @@ class IncidentCreatedEventIntegrationTest {
         assertThat(event.latitude()).isEqualTo(response.latitude());
         assertThat(event.longitude()).isEqualTo(response.longitude());
         assertThat(event.createdAt()).isEqualTo(response.createdAt());
+        assertThat(event.categoryId()).isNull();
     }
 
     @Test

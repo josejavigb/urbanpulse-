@@ -26,15 +26,15 @@ Que el personal municipal vea las incidencias ajenas, sus adjuntos y sus comenta
 - Fuera de alcance:
   - Listados del personal (cola de trabajo, filtros por estado, categoría o departamento): RF07, de P4 (decisión 10 del #100).
   - `GET /incidents` (mis incidencias) no cambia: devuelve solo las del usuario actual, sea cual sea su rol.
-  - Quién crea incidencias no cambia: cualquier usuario con sesión (el personal puede registrar avisos telefónicos, a su nombre).
+  - El alta ciudadana se rige por [incidents/017](../017-alta-auditada-y-medida/spec.md).
   - Limitar al técnico a las incidencias de su departamento: los técnicos no tienen departamento (D-L5 de `lifecycle`). Queda como deuda D-22.
   - Reescribir las specs 004–006, que están implementadas (`docs/specs/README.md`): ver "Specs anteriores superadas".
 
 ## Decisiones de diseño
 
-1. **Quién accede.** Ver: el dueño, `OPERATOR`, `TECHNICIAN` y `ADMIN`. Aportar (subir adjuntos y comentar): el dueño, `OPERATOR` y `TECHNICIAN`. Es coherente con P3, donde `ADMIN` ve el historial de estados de cualquier incidencia pero no hace transiciones.
+1. **Quién accede.** Ver: el dueño, `OPERATOR`, `TECHNICIAN` y `ADMIN`. Aportar (subir adjuntos y comentar): el ciudadano dueño, `OPERATOR` y `TECHNICIAN`, según [incidents/017](../017-alta-auditada-y-medida/spec.md). Es coherente con P3, donde `ADMIN` ve el historial de estados de cualquier incidencia pero no hace transiciones.
 2. **404 para el ciudadano, 403 para el personal.** Un `CITIZEN` que pide una incidencia ajena sigue recibiendo 404, igual que si no existiera, para no revelar qué ids existen (spec 004); queda en el log como acceso denegado. Quien sí puede verla pero no aportar (`ADMIN`) recibe 403 `FORBIDDEN` (el común de `identity/005`) al intentar aportar: ya sabe que existe.
-3. **Una sola regla de acceso.** La comprobación vive en `IncidentService` y la usan el detalle, los adjuntos y los comentarios. Se basa en `currentUserRoles()`, no en `requireAnyRole`, porque el dueño ciudadano también entra. `findForCurrentUser` mantiene su nombre y pasa a significar "una incidencia que el usuario actual puede ver": para un ciudadano sigue siendo solo la suya, así que P3 (`reopen` e historial, que solo lo llaman con `CITIZEN`) no cambia. La descarga de un adjunto deja de leer `IncidentRepository` directamente y pasa por la misma regla.
+3. **Una sola regla de acceso.** La comprobación vive en `IncidentService` y la usan el detalle, los adjuntos y los comentarios. Los permisos del personal se comprueban con `currentUserRoles()`. Desde incidents/017, contribuir como dueño exige un rol de escritura mediante `requireAnyRole`. `findForCurrentUser` mantiene su nombre y pasa a significar "una incidencia que el usuario actual puede ver": para un ciudadano sigue siendo solo la suya, así que P3 (`reopen` e historial, que solo lo llaman con `CITIZEN`) no cambia. La descarga de un adjunto deja de leer `IncidentRepository` directamente y pasa por la misma regla.
 4. **Las reglas de estado no cambian.** En `REJECTED` y `CLOSED` nadie sube adjuntos ni comenta, tampoco el personal (409 de las specs 005 y 006). Ver, listar y descargar se permite en cualquier estado.
 5. **EXIF (D-17): se mantiene.** Los adjuntos solo los ven el dueño y el personal municipal, y la posición que puede llevar el EXIF ya está en la incidencia. La D-17 sigue abierta, con un nuevo "Revisar cuando": que otros ciudadanos puedan ver los adjuntos.
 6. **Descarga con `Authorization`.** `<img src>` y `<video src>` no envían la cabecera, así que el cliente pide el contenido con `fetch` y `Authorization: Bearer`, y lo muestra con `URL.createObjectURL`. El token no viaja en la URL, porque acabaría en los logs y en el historial. Se pierde el avance con `Range` en los vídeos, aceptable con 20 MB como máximo.
@@ -69,7 +69,7 @@ Cada criterio se convertirá en al menos un test.
 
 ### Dueño y P3
 
-15. Dado el dueño de una incidencia, cuando usa cualquiera de estos endpoints, entonces se comporta como en las specs 004, 005 y 006, sea cual sea su rol.
+15. El dueño conserva la lectura. Para aportar debe ser `CITIZEN`, `OPERATOR` o `TECHNICIAN`, según incidents/017.
 16. Dado un `CITIZEN`, cuando P3 llama a `findForCurrentUser` (`reopen` e historial de cambios de estado, #106), entonces sigue recibiendo 404 en las incidencias ajenas: el comportamiento para P3 no cambia.
 
 ### Contrato y módulos
@@ -84,13 +84,13 @@ Quién puede usar cada ruta:
 | Método | Ruta | Antes | Ahora |
 |---|---|---|---|
 | GET | `/api/v1/incidents/{id}` | Dueño | Dueño, `OPERATOR`, `TECHNICIAN`, `ADMIN` |
-| POST | `/api/v1/incidents/{id}/attachments` | Dueño | Dueño, `OPERATOR`, `TECHNICIAN` (`ADMIN`: 403) |
+| POST | `/api/v1/incidents/{id}/attachments` | Dueño | Ciudadano dueño, `OPERATOR`, `TECHNICIAN` |
 | GET | `/api/v1/incidents/{id}/attachments` | Dueño | Dueño, `OPERATOR`, `TECHNICIAN`, `ADMIN` |
 | GET | `/api/v1/attachments/{attachmentId}/content` | Dueño | Dueño, `OPERATOR`, `TECHNICIAN`, `ADMIN` |
-| POST | `/api/v1/incidents/{id}/comments` | Dueño | Dueño, `OPERATOR`, `TECHNICIAN` (`ADMIN`: 403) |
+| POST | `/api/v1/incidents/{id}/comments` | Dueño | Ciudadano dueño, `OPERATOR`, `TECHNICIAN` |
 | GET | `/api/v1/incidents/{id}/comments` | Dueño | Dueño, `OPERATOR`, `TECHNICIAN`, `ADMIN` |
 | GET | `/api/v1/incidents` | Las mías | Sin cambios |
-| POST | `/api/v1/incidents` | Cualquier usuario con sesión | Sin cambios |
+| POST | `/api/v1/incidents` | Cualquier usuario con sesión | `CITIZEN` según [incidents/017](../017-alta-auditada-y-medida/spec.md) |
 
 Los DTO no cambian. En el contrato, los tres `POST` pasan a declarar `201` (hoy declaran `200`, aunque ya devuelven `201`).
 

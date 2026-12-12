@@ -36,6 +36,16 @@ async function open(path = '/admin/audit-logs', role: 'ADMIN' | 'AUDITOR' = 'ADM
 }
 
 describe('Auditoría (spec frontend/008)', () => {
+  it('muestra Incidencia creada para el alta auditada', async () => {
+    auditRespond(() => ({ items: [entry(8, {
+      action: 'INCIDENT_CREATED', resourceType: 'INCIDENT', resourceId: 120,
+      detail: 'locationSource=MAP, sin categoría',
+    })] }))
+    await open('/audit-logs', 'AUDITOR')
+    expect(entries()[0]).toHaveTextContent('Incidencia creada')
+    expect(entries()[0]).toHaveTextContent('locationSource=MAP, sin categoría')
+  })
+
   it('muestra cada entrada con su acción, recurso, quién y detalle (criterio 10)', async () => {
     const requests = auditRespond(() => ({ items: [CREATED, VALIDATED, CLOSED, UNKNOWN] }))
     await open()

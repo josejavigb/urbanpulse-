@@ -40,6 +40,16 @@ final class NotificationMessages {
                 + ". Si quieres, confírmala o reábrela antes.";
     }
 
+    /** Al técnico designado al asignar (spec lifecycle/015, criterio 19). */
+    static String assignedToYou(String title) {
+        return "Se te ha asignado la incidencia: «" + title + "»";
+    }
+
+    /** A cada miembro del equipo designado al asignar (spec lifecycle/015, parte B). */
+    static String assignedToTeam(String title) {
+        return "Nueva incidencia asignada a tu equipo: «" + title + "»";
+    }
+
     /** Nombre en español del estado, para el texto del aviso. */
     private static String label(IncidentStatus status) {
         return switch (status) {

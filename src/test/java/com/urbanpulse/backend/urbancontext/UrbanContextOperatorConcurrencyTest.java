@@ -56,7 +56,7 @@ class UrbanContextOperatorConcurrencyTest {
         assets.saveAllAndFlush(List.of(
                 new UrbanAsset("BUS_STOPS", "operator-race-a", "Activo sintético A", 36.7213, -4.4214),
                 new UrbanAsset("BUS_STOPS", "operator-race-b", "Activo sintético B", 36.7214, -4.4214)));
-        enrichment.enrich(new IncidentCreated(id, 36.7213, -4.4214, Instant.now(), UUID.randomUUID()));
+        enrichment.enrich(new IncidentCreated(id, 36.7213, -4.4214, Instant.now(), UUID.randomUUID(), null));
         var ready = new CyclicBarrier(2);
         var executor = Executors.newFixedThreadPool(2);
         try {
@@ -90,7 +90,7 @@ class UrbanContextOperatorConcurrencyTest {
     @Test void select_outerRollback_keepsContextUnselectedAndLeavesNoAuditPublication() throws Exception {
         Long id = 940002L;
         assets.saveAndFlush(new UrbanAsset("BUS_STOPS", "operator-rollback", "Activo sintético rollback", 36.7213, -4.4214));
-        enrichment.enrich(new IncidentCreated(id, 36.7213, -4.4214, Instant.now(), UUID.randomUUID()));
+        enrichment.enrich(new IncidentCreated(id, 36.7213, -4.4214, Instant.now(), UUID.randomUUID(), null));
         actor.set(1L);
         try {
             new TransactionTemplate(transactions).executeWithoutResult(transaction -> {

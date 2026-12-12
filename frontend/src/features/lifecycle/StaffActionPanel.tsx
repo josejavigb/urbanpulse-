@@ -10,7 +10,8 @@ import { AssignForm } from './AssignForm'
 import { availableActions } from './availableActions'
 import type { StaffAction } from './availableActions'
 import { ConfirmForm } from './ConfirmForm'
-import { activeDepartmentId, runAction } from './lifecycleApi'
+import { activeAssignment, runAction } from './lifecycleApi'
+import type { ActiveAssignment } from './lifecycleApi'
 import { lifecycleMessages, resolveMessages } from './lifecycleMessages'
 import { PriorityForm } from './PriorityForm'
 import { ReasonForm } from './ReasonForm'
@@ -72,8 +73,11 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
     setSelected(null)
   }
 
-  const [canStart, retryCanStart] = useCanStart(incidentId, user?.role === 'TECHNICIAN' && status === 'ASSIGNED',
-    user?.departments.flatMap(department => department.id ?? []) ?? [])
+  const [canStart, retryCanStart] = useCanStart(incidentId, user?.role === 'TECHNICIAN' && status === 'ASSIGNED', {
+    id: user?.id,
+    departmentIds: user?.departments.flatMap(department => department.id ?? []) ?? [],
+    teamIds: user?.teamIds ?? [],
+  })
 
   if (!user || (user.role !== 'OPERATOR' && user.role !== 'TECHNICIAN')) return null
 
@@ -151,22 +155,26 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
   )
 }
 
+/** El técnico de la sesión: su id, sus departamentos y sus equipos activos de /users/me (spec lifecycle/015, Q-5). */
+type Viewer = { id?: number; departmentIds: number[]; teamIds: number[] }
+
 /**
  * Si el técnico puede empezar la incidencia: solo si el departamento de la asignación activa es uno de los suyos (spec
- * lifecycle/010, decisión P-2). 'loading' mientras se consulta, 'error' si la consulta falla (con un reintento) y false
- * si no aplica o no hay asignación activa. Solo decide qué se enseña: el servidor sigue respondiendo 403 fuera de sus
- * departamentos.
+ * lifecycle/010, decisión P-2) y, si el operador designó a alguien, si es el técnico designado o el equipo designado
+ * está entre sus teamIds (spec lifecycle/015, criterio 28 y Q-5). 'loading' mientras se consulta, 'error' si la
+ * consulta falla (con un reintento) y false si no aplica o no hay asignación activa. Solo decide qué se enseña: el
+ * servidor sigue respondiendo 403 con la asignación y los miembros del momento.
  */
-function useCanStart(incidentId: number, enabled: boolean, departmentIds: number[]): [boolean | 'loading' | 'error', () => void] {
-  const [result, setResult] = useState<{ key: string; departmentId: number | null; failed?: boolean } | null>(null)
+function useCanStart(incidentId: number, enabled: boolean, viewer: Viewer): [boolean | 'loading' | 'error', () => void] {
+  const [result, setResult] = useState<{ key: string; assignment: ActiveAssignment | null; failed?: boolean } | null>(null)
   const [attempt, setAttempt] = useState(0)
   const key = `${incidentId}:${enabled}:${attempt}`
   useEffect(() => {
     if (!enabled) return
     const request = new AbortController()
-    activeDepartmentId(incidentId, request.signal)
-      .then(departmentId => { if (!request.signal.aborted) setResult({ key, departmentId }) })
-      .catch(() => { if (!request.signal.aborted) setResult({ key, departmentId: null, failed: true }) })
+    activeAssignment(incidentId, request.signal)
+      .then(assignment => { if (!request.signal.aborted) setResult({ key, assignment }) })
+      .catch(() => { if (!request.signal.aborted) setResult({ key, assignment: null, failed: true }) })
     // Al salir de ASSIGNED se olvida: si vuelve, se consulta otra vez (pudo reasignarse a otro departamento)
     return () => {
       request.abort()
@@ -177,5 +185,12 @@ function useCanStart(incidentId: number, enabled: boolean, departmentIds: number
   if (!enabled) return [false, retry]
   if (result?.key !== key) return ['loading', retry]
   if (result.failed) return ['error', retry]
-  return [result.departmentId !== null && departmentIds.includes(result.departmentId), retry]
+  return [result.assignment !== null && isStartableBy(result.assignment, viewer), retry]
+}
+
+function isStartableBy(assignment: ActiveAssignment, viewer: Viewer): boolean {
+  if (assignment.departmentId === null || !viewer.departmentIds.includes(assignment.departmentId)) return false
+  if (assignment.designatedTechnicianId !== null) return assignment.designatedTechnicianId === viewer.id
+  if (assignment.designatedTeamId !== null) return viewer.teamIds.includes(assignment.designatedTeamId)
+  return true
 }
