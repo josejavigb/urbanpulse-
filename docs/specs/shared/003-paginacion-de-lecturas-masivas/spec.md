@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada        # borrador | aprobada | implementada
 modulo: shared          # transversal: regla de paginación (R1, DD-001)
 rf: []                  # no implementa RF: verifica RQ-05 del DD-001 en todos los listados
 autor: Nacho
