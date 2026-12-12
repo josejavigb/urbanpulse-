@@ -18,7 +18,7 @@ Aplicar en el servidor el ámbito vigente del técnico, incluso si abre directam
 
 - **P2 (esta spec):** protege el detalle, la lectura y la aportación de comentarios y adjuntos, y la descarga. Aplica el ámbito dentro de `IncidentService.findForMap`.
 - **P3 (José):** las transiciones, los avisos y la designación de técnico o equipo ([#225](https://github.com/josejavigb/urbanpulse-/issues/225), [#317](https://github.com/josejavigb/urbanpulse-/pull/317), spec [`lifecycle/015`](../../lifecycle/015-asignar-a-tecnico-o-equipo/spec.md), ya en develop). Implementa la interfaz de acceso que define esta spec, en una PR propia que se fusiona justo detrás de la de esta spec (ver "Despliegue").
-- **P4 (Javi):** la ruta y la pantalla del mapa ([#304](https://github.com/josejavigb/urbanpulse-/pull/304), spec `frontend/018`). Hoy el técnico recibe 403 en el mapa (deuda D-S2 de `search`), y Javi la cierra cuando entre esta spec: `search` sigue llamando a la misma firma de `findForMap` y solo añade `TECHNICIAN` a su `requireAnyRole`.
+- **P4 (Javi):** la ruta y la pantalla del mapa ([#304](https://github.com/josejavigb/urbanpulse-/pull/304), spec `frontend/018`). Hoy el técnico recibe 403 en el mapa (deuda D-S2 de `search`), y se cierra con esta spec: `search` sigue llamando a la misma firma de `findForMap` y solo añade `TECHNICIAN` a su `requireAnyRole`. Ese cambio va en la PR de esta spec como paso declarado (paso 7 del plan) y lo revisa Javi.
 
 ## Criterios de aceptación
 
@@ -97,7 +97,8 @@ P1 es dueño de las pertenencias, y P3 de las asignaciones y del técnico design
 ## Impacto en otros módulos
 
 - **`lifecycle` (José):** implementa `TechnicianIncidentAccess` con la asignación vigente, en su propia PR. La regla de aportar usa el técnico que la empezó (`Assignment.acceptBy` en `:start`, columna `technician_id`) y, antes, el técnico designado o los miembros actuales del equipo designado (`designated_technician_id` y `designated_team_id`, #317).
-- **`search` (Javi):** añade `TECHNICIAN` a `requireAnyRole` del mapa y cierra su D-S2. La prueba HTTP del mapa con dos técnicos es suya, con la pantalla de #304 (`frontend/018`). La bandeja (`search/011`) y el panel ya usan `incidentIdsAssignedTo` (ADR-0019), con la misma regla.
+  - **Lecturas de `lifecycle` sin ámbito.** Fuera del alcance de esta spec: el historial de estados (`StatusChangeService.history`), el de asignaciones (`AssignmentService.history`) y el de prioridad (`PriorityService`) leen la incidencia con `IncidentService.findById`. Así, un técnico fuera de su ámbito todavía los ve. Para cerrarlo, `lifecycle` puede usar `findForCurrentUser` en esos endpoints o comprobar `TechnicianIncidentAccess.canSee`. Se avisa a José en la PR y queda en D-22.
+- **`search` (Javi):** `TECHNICIAN` entra en `requireAnyRole` del mapa y se cierra su D-S2. Lo hace esta PR, en el paso 7 del plan, y lo revisa Javi. La prueba HTTP del mapa con dos técnicos es suya, con la pantalla de #304 (`frontend/018`). La bandeja (`search/011`) y el panel ya usan `incidentIdsAssignedTo` (ADR-0019), con la misma regla.
 - **`identity` (Nacho):** `departmentIdsOf`, `technicianIdsIn`, `memberIdsOf` y `departmentOfTeam` ya están en develop (#280, #327). No cambia nada en `identity`.
 - Se mantiene la privacidad por reporte de [DD-004](../../../design-docs/DD-004-incidencias-normalizadas.md) y [DD-005](../../../design-docs/DD-005-imagenes-en-servicio-externo.md).
 

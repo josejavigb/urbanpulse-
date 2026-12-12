@@ -71,7 +71,7 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - Los tests de la 008 y la 017 (ADMIN 403, ciudadano 404, autor con rol de solo lectura 403) siguen sin cambios (criterio 8).
 - Verificar: `.\mvnw.cmd -B '-Dtest=IncidentServiceTest,CommentIntegrationTest,AttachmentIntegrationTest,AttachmentUploadIntegrationTest' test`
 - [x] Hecho.
-  - Tests nuevos, en rojo antes del cambio (5 casos):
+  - Tests nuevos (6), de los que 5 fallaron antes del cambio; `technicianOutOfScope_throwsNotFoundWithoutAskingContribute` ya pasaba con el paso 2:
     - `IncidentServiceTest`: `technicianOutOfScope_throwsNotFoundWithoutAskingContribute`, `technicianSeesButCannotContribute_throwsForbiddenWithoutLog`, `technicianCanContribute_returnsIncident` y `technicianAuthorWhoCannotContribute_throwsForbidden`.
     - `CommentIntegrationTest.add_asTechnicianWhoSeesButCannotContribute_returns403AndSavesNothing`.
     - `AttachmentIntegrationTest.upload_asTechnicianWhoSeesButCannotContribute_returns403AndStoresNothing`, con y sin `Idempotency-Key`.
@@ -172,7 +172,7 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - **D-33 (nueva):** hasta la PR de `lifecycle`, `TechnicianIncidentAccess` solo tiene el bean por defecto que cierra, y las pruebas de `incidents` usan un doble. Se resuelve con la PR de José.
   - **D-22:** sigue abierta. El ámbito ya está en el código; falta validarlo con datos reales tras la PR de José.
   - **D-32:** con el coste medido en el paso 6.
-- [ ] Hecho
+- [x] Hecho. D-33 nueva (bean por defecto que cierra y dobles en las pruebas). En D-22 se rellena "Se resuelve con", y sigue abierta hasta validarla con datos reales. D-32 se actualizó con la medición en el paso 6.
 
 ### 9. Cierre
 
@@ -181,13 +181,24 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
 - `OpenApiContractTest`: se regenera con `-DupdateSnapshot=true` solo si cambia el contrato. Las rutas y los DTO no cambian.
 - Subagente `spec-verifier` con `docs/specs/incidents/011-acceso-por-asignacion/spec.md`, y `/code-review` sobre el diff.
 - La spec pasa a `estado: implementada`.
-- [ ] Hecho
+- [x] Hecho, salvo el estado de la spec.
+  - CHANGELOG: entrada en `[Unreleased]` → Changed.
+  - `.\mvnw.cmd -B verify`: 2399 tests, 0 fallos, 0 errores, 0 omitidos.
+  - `OpenApiContractTest`: regenerado en el paso 7, porque cambió la descripción del mapa.
+  - `spec-verifier`: sin hallazgos críticos. Se corrigió después:
+    - dos tests nuevos en `IncidentServiceTest`, que pasan también sin el cambio: `contributeChangesBetweenRequests_usesLatestAnswer` (criterio 6) y `readAndContribute_nonTechnicianOnOthersIncident_neverAskTechnicianAccess` (criterio 8). Resultado: 61 tests en verde;
+    - la nota en `search/008`;
+    - la autoría del paso de `search` en la spec;
+    - el aviso de los historiales de `lifecycle` en la spec y en D-22;
+    - el recuento del paso 3.
+  - Pendiente: `/code-review` sobre el diff.
+  - La spec sigue en `borrador` hasta decidir las preguntas abiertas 1 (ADR-0019) y 2 (coste del mapa) y fusionar la PR de `lifecycle`.
 
 ## Verificación final
 
-- [ ] `.\mvnw.cmd -B verify` en verde, con la tabla criterio → test (criterios 1 a 8).
-- [ ] `ModularityTests` en verde: `incidents` no depende de `lifecycle`.
-- [ ] Tests de otros bloques adaptados, con su motivo.
+- [x] `.\mvnw.cmd -B verify` en verde (2399 tests), con la tabla criterio → test de `spec-verifier`. Los criterios 3 y 6 solo los cubre `incidents` con dobles; la regla real la prueba la PR de `lifecycle` (D-33).
+- [x] `ModularityTests` en verde: `incidents` no depende de `lifecycle`.
+- [x] Tests de otros bloques: solo los de `search` del paso 7, que es un paso declarado. Con el bean que cierra no ha fallado ninguno más.
 
 ## ¿Qué haría fallar esto?
 

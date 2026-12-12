@@ -786,6 +786,42 @@ class IncidentServiceTest {
     }
 
     @Test
+    void findForContribution_contributeChangesBetweenRequests_usesLatestAnswer() {
+        // given: sale del equipo designado; cuenta en la siguiente petición (spec 011, criterio 6)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
+        when(technicianAccess.canContribute(8L, 1L)).thenReturn(true, false);
+
+        // when
+        IncidentResponse before = service.findForContribution(1L);
+        Throwable after = catchThrowable(() -> service.findForContribution(1L));
+
+        // then
+        assertThat(before.reporterId()).isEqualTo(7L);
+        assertThat(after).isInstanceOf(ForbiddenException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "ADMIN", "AUDITOR", "CITIZEN"})
+    void readAndContribute_nonTechnicianOnOthersIncident_neverAskTechnicianAccess(Role role) {
+        // given: incidencia ajena; cada rol conserva su resultado de la 008 y la 017 (spec 011, criterio 8)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+
+        // when
+        catchThrowable(() -> service.findForCurrentUser(1L));
+        catchThrowable(() -> service.findForContribution(1L));
+
+        // then
+        verifyNoInteractions(technicianAccess);
+    }
+
+    @Test
     void findForContribution_adminOnOthersIncident_throwsForbiddenWithoutLog(CapturedOutput output) {
         // given: el ADMIN puede ver la incidencia pero no aportar
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
