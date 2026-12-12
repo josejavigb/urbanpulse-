@@ -140,6 +140,19 @@ class IncidentLifecycleControllerTest {
     }
 
     @Test
+    void start_byNonDesignatedTechnician_returns403ProblemDetail() throws Exception {
+        // given (spec lifecycle/015, criterio 14): el servicio rechaza al técnico que no es el designado
+        when(statusChanges.start(42L)).thenThrow(new ForbiddenException());
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:start"))
+                .andExpect(status().isForbidden())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(jsonPath("$.requestId").isNotEmpty());
+    }
+
+    @Test
     void start_whenDirectoryFails_returns500WithoutDetails() throws Exception {
         // given (spec lifecycle/010, criterio 7): falla la consulta de los departamentos del técnico
         when(statusChanges.start(42L)).thenThrow(new IllegalStateException("identity no responde"));
