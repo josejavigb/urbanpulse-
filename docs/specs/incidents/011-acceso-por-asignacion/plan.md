@@ -26,7 +26,7 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
 
 ### 2. Leer: detalle, listados de comentarios y adjuntos, y descarga (criterios 1, 2, 3 y 8)
 
-- Ficheros: `IncidentService.java`. En `checkAccess`, si el rol es `TECHNICIAN`, `canSee` y si no, 404 `INCIDENT_NOT_FOUND` con el mismo log que al ciudadano. La posición respecto a la autoría depende de la pregunta abierta 3. Los demás roles siguen igual que hoy, sin llamar a la interfaz.
+- Ficheros: `IncidentService.java`. En `checkAccess`, si el rol es `TECHNICIAN`, `canSee` y si no, 404 `INCIDENT_NOT_FOUND` con el mismo log que al ciudadano. La rama del técnico va antes que la de la autoría: para `TECHNICIAN` decide solo el ámbito (decisión del 2026-12-12 en la spec). Test añadido: `findForCurrentUser_technicianAuthorOutOfScope_throwsNotFound`. Los demás roles siguen igual que hoy, sin llamar a la interfaz.
 - Tests (primero en rojo):
   - `IncidentServiceTest`:
     - `findForCurrentUser_technicianOutOfScope_throwsNotFound`
@@ -155,6 +155,6 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
 
 - **No se fusiona sin la PR de José.** Con solo el bean que cierra, los técnicos dejan de ver incidencias. Las dos se fusionan seguidas (#192).
 - La pregunta abierta 1 (ADR-0019, IgnacioUMA) sigue abierta y no bloquea el paso 1.
-- La pregunta 3 (técnico autor) bloquea el paso 2, y la 4 (estado de una subida), el paso 3 solo si hay que aplicarle el ámbito.
+- Técnico autor y estado de una subida: resueltos el 2026-12-12 (ver la spec). El estado de una subida no cambia.
 - Mientras falte la PR de José, los datos de la demo con aportes de técnicos fallarían. Se comprueba al terminar las dos.
 - La pantalla del mapa para el técnico (`frontend/018`) es de Javi y queda fuera de esta spec.
