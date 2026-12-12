@@ -43,4 +43,12 @@ final class EventKeys {
     static String of(CommentAdded event) {
         return "CommentAdded:" + event.commentId();
     }
+
+    /**
+     * Clave única del aviso previo al cierre automático (spec lifecycle/017, decisión 8): el id del StatusChange a
+     * RESOLVED, uno por resolución.
+     */
+    static String autoCloseWarning(Long resolvedChangeId) {
+        return "AutoCloseWarning:" + resolvedChangeId;
+    }
 }

@@ -12,6 +12,7 @@ import { RegisterPage } from '../features/identity/RegisterPage'
 import { IncidentDetailPage } from '../features/incidents/detail/IncidentDetailPage'
 import { MyIncidentsPage } from '../features/incidents/list/MyIncidentsPage'
 import { NewIncidentPage } from '../features/incidents/new/NewIncidentPage'
+import { AutoCloseDeadlinesPage } from '../features/lifecycle/admin/AutoCloseDeadlinesPage'
 import { PrioritySuggestionsPage } from '../features/lifecycle/admin/PrioritySuggestionsPage'
 import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
 import { InboxPage } from '../features/search/inbox/InboxPage'
@@ -37,6 +38,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/admin/technicians': <TechniciansPage />, // P1
   '/admin/teams': <TeamsPage />, // P1
   '/admin/priority-suggestions': <PrioritySuggestionsPage />, // P3
+  '/admin/auto-close-deadlines': <AutoCloseDeadlinesPage />, // P3
   '/admin/staff': <StaffPage />, // P1
 }
 
