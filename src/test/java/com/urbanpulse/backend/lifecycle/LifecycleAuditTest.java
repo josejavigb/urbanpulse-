@@ -50,6 +50,36 @@ class LifecycleAuditTest {
     }
 
     @Test
+    void assigned_withTechnician_includesTechnician() {
+        // when (spec 015, criterio 23): después del departamento
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
+                IncidentStatus.ASSIGNED, 3L, 9L, null, "Es de parques", NOW);
+
+        // then
+        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Técnico: 9. Motivo: Es de parques");
+    }
+
+    @Test
+    void assigned_withTeam_includesTeam() {
+        // when (spec 015, parte B)
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
+                IncidentStatus.ASSIGNED, 3L, null, 5L, "Es de parques", NOW);
+
+        // then
+        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Equipo: 5. Motivo: Es de parques");
+    }
+
+    @Test
+    void assigned_withoutDesignation_unchanged() {
+        // when (spec 015, criterio 23): sin técnico ni equipo, el detalle no cambia
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
+                IncidentStatus.ASSIGNED, 3L, null, null, "Es de parques", NOW);
+
+        // then
+        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Motivo: Es de parques");
+    }
+
+    @Test
     void of_withLongestReason_truncatesDetailToTheLimitInsteadOfThrowing() {
         // given: un motivo de 2000 caracteres, el máximo de la API, más el prefijo no cabe en AuditableAction
         String reason = "x".repeat(2000);

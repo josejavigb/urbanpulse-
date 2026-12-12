@@ -10,6 +10,8 @@ fecha: 2026-11-15
 
 Issue: [#182](https://github.com/josejavigb/urbanpulse-/issues/182).
 
+> **Nota (2026-12-10):** con el reparto vigente (`docs/reparto.md`, Q2), el kit común de k6 es de Nacho (spec [`shared/002`](../../../../docs/specs/shared/002-kit-k6-y-linea-base/spec.md), #338): donde aquí dice Fernando para el kit, sus cuentas, sus métricas o sus SLO, léase Nacho. La capacidad sigue siendo de Juanjo y el pico, de Javi. Lo autorizó Juanjo en la revisión de #338.
+
 ## Objetivo
 
 Preparar Exp2/Exp3 del Bloque 2 sin esperar al merge de RF08 ni duplicar el kit del Bloque 1. El hito es diseño, utilidades puras, ejemplos sintéticos y pruebas locales; no es una medición de capacidad.

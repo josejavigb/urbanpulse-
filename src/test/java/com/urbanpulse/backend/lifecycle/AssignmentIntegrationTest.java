@@ -454,7 +454,7 @@ class AssignmentIntegrationTest {
         // then
         assertThat(events.stream(AuditableAction.class).filter(audit -> audit.resourceId() == incidentId))
                 .extracting(AuditableAction::action)
-                .containsExactly("INCIDENT_ASSIGNED", "INCIDENT_ASSIGNED", "INCIDENT_STARTED");
+                .containsExactly("INCIDENT_CREATED", "INCIDENT_ASSIGNED", "INCIDENT_ASSIGNED", "INCIDENT_STARTED");
     }
 
     @Test
@@ -508,7 +508,7 @@ class AssignmentIntegrationTest {
     }
 
     private long reportedIncidentOf(long reporterId) {
-        when(currentUserService.currentUserId()).thenReturn(reporterId);
+        asUser(reporterId, Role.CITIZEN);
         return incidentService.create(new ReportIncidentCommand(
                 "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
     }

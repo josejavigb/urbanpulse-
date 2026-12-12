@@ -13,6 +13,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Limit;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -30,6 +31,9 @@ class AssignmentRepositoryIntegrationTest {
 
     @Autowired
     private TransactionTemplate transactionTemplate;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void save_withValidAssignment_isFoundAsTheActiveOne() {
@@ -147,6 +151,50 @@ class AssignmentRepositoryIntegrationTest {
 
         // when / then
         assertThat(repository.findActiveIncidentIdsByDepartmentId(department)).containsExactly(activeHere);
+    }
+
+    @Test
+    void save_withDesignatedTechnician_roundTrips() {
+        // given (spec 015, criterio 6)
+        long incidentId = NEXT_ID.incrementAndGet();
+        repository.save(Assignment.start(incidentId, 3L, 7L, Instant.parse("2026-10-30T10:00:00Z"), 9L, null));
+
+        // when
+        Assignment active = repository.findByIncidentIdAndEndedAtIsNull(incidentId).orElseThrow();
+
+        // then
+        assertThat(active.getDesignatedTechnicianId()).isEqualTo(9L);
+        assertThat(active.getDesignatedTeamId()).isNull();
+        assertThat(active.getTechnicianId()).isNull();
+    }
+
+    @Test
+    void save_withDesignatedTeam_roundTrips() {
+        // given (spec 015, parte B)
+        long incidentId = NEXT_ID.incrementAndGet();
+        repository.save(Assignment.start(incidentId, 3L, 7L, Instant.parse("2026-10-30T10:00:00Z"), null, 5L));
+
+        // when
+        Assignment active = repository.findByIncidentIdAndEndedAtIsNull(incidentId).orElseThrow();
+
+        // then
+        assertThat(active.getDesignatedTeamId()).isEqualTo(5L);
+        assertThat(active.getDesignatedTechnicianId()).isNull();
+    }
+
+    @Test
+    void insert_withBoth_violatesCheckConstraint() {
+        // given (spec 015, "Datos"): la restricción también en la base de datos, sin pasar por la entidad
+        long incidentId = NEXT_ID.incrementAndGet();
+
+        // when / then
+        assertThatThrownBy(() -> jdbcTemplate.update("""
+                insert into assignments (incident_id, department_id, assigned_by, started_at,
+                                         designated_technician_id, designated_team_id)
+                values (?, 3, 7, now(), 9, 5)
+                """, incidentId))
+                .isInstanceOf(DataIntegrityViolationException.class)
+                .hasMessageContaining("assignments_designated_one_check");
     }
 
     // Cerradas, para poder guardar varias de la misma incidencia sin chocar con el índice único

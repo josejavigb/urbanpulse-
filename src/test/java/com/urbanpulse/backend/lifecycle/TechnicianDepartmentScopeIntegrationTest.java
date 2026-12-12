@@ -190,7 +190,7 @@ class TechnicianDepartmentScopeIntegrationTest {
 
         // when
         new TransactionTemplate(transactionManager).executeWithoutResult(status ->
-                publisher.publishEvent(new IncidentAssigned(incidentId, department, Instant.now())));
+                publisher.publishEvent(new IncidentAssigned(incidentId, department, Instant.now(), null, null)));
 
         // then: identity no da técnicos de un departamento de baja; durante un rato no aparece ningún aviso
         await().during(Duration.ofSeconds(2)).atMost(Duration.ofSeconds(3))

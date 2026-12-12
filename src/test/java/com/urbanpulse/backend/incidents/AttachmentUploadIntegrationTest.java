@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.storage.InMemoryObjectAttachmentStorage;
@@ -36,6 +37,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -398,6 +400,33 @@ class AttachmentUploadIntegrationTest {
             assertThat(JsonPath.<String>read(notFound.getResponse().getContentAsString(), "$.code"))
                     .isEqualTo("ATTACHMENT_UPLOAD_NOT_FOUND");
         }
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN"})
+    void getUpload_asStaffWhoUploaded_returnsOwnOperationWithoutWriting(Role role) throws Exception {
+        long citizen = NEXT_USER.getAndIncrement();
+        long staff = NEXT_USER.getAndIncrement();
+        long incidentId = createIncidentFor(citizen);
+        UUID key = UUID.randomUUID();
+        when(currentUserService.currentUserRoles()).thenReturn(java.util.Set.of(role));
+        byte[] file = jpeg("foto del personal");
+        int writes = objectStorage.calls(Operation.STORE);
+
+        assertThat(post(staff, incidentId, key, file).getResponse().getStatus()).isEqualTo(201);
+        MvcResult own = getUpload(staff, incidentId, key);
+        assertThat(own.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(own.getResponse().getContentAsString(), "$.status")).isEqualTo("AVAILABLE");
+        MvcResult absent = getUpload(staff, incidentId, UUID.randomUUID());
+        MvcResult foreign = getUpload(citizen, incidentId, key);
+        for (MvcResult result : List.of(absent, foreign)) {
+            assertThat(result.getResponse().getStatus()).isEqualTo(404);
+            assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                    .isEqualTo("ATTACHMENT_UPLOAD_NOT_FOUND");
+        }
+
+        assertThat(post(staff, incidentId, key, file).getResponse().getStatus()).isEqualTo(201);
+        assertThat(objectStorage.calls(Operation.STORE)).isEqualTo(writes + 1);
     }
 
     @ParameterizedTest
