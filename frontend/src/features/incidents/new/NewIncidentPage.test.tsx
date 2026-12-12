@@ -522,9 +522,9 @@ describe('Nueva incidencia: envío y subidas', () => {
 })
 
 describe('Nueva incidencia: ruta', () => {
-  it.each(['CITIZEN', 'OPERATOR'] as const)('criterio 11: /incidents/new con %s muestra la pantalla y no "En construcción"', async role => {
+  it('muestra la pantalla de alta a un ciudadano', async () => {
     server.use(http.get('*/api/v1/categories', () => HttpResponse.json(CATEGORIES)))
-    renderApp('/incidents/new', role)
+    renderApp('/incidents/new', 'CITIZEN')
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Nueva incidencia' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'Título' })).toBeInTheDocument()

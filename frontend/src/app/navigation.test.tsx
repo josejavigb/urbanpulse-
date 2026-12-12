@@ -31,20 +31,20 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['/incidents', '/incidents/new', '/notifications', '/profile'])
   })
 
-  it('el operador ve Bandeja, Nueva, Mapa, Avisos y Perfil (spec frontend/018, criterio 14)', async () => {
+  it('el operador ve Bandeja, Mapa, Avisos y Perfil (spec frontend/018, criterio 14)', async () => {
     const router = renderAt('/', 'OPERATOR')
 
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
-    expect(tabs()).toEqual(['/inbox', '/incidents/new', '/map', '/notifications', '/profile'])
+    expect(tabs()).toEqual(['/inbox', '/map', '/notifications', '/profile'])
   })
 
-  it('el técnico ve Bandeja, Nueva, Avisos y Perfil, sin el mapa hasta que exista su ámbito (spec frontend/018, criterio 14)', async () => {
+  it('el técnico ve Bandeja, Avisos y Perfil, sin el mapa hasta que exista su ámbito (spec frontend/018, criterio 14)', async () => {
     const router = renderAt('/', 'TECHNICIAN')
 
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
-    expect(tabs()).toEqual(['/inbox', '/incidents/new', '/notifications', '/profile'])
+    expect(tabs()).toEqual(['/inbox', '/notifications', '/profile'])
     expect(screen.queryByRole('button', { name: /Mapa/ })).not.toBeInTheDocument()
   })
 
@@ -127,9 +127,9 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
 
-  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s llega a Nueva desde la navegación y solo marca esa sección', async role => {
-    const router = renderAt('/', role)
-    await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Bandeja')
+  it('el ciudadano llega a Nueva desde la navegación y solo marca esa sección', async () => {
+    const router = renderAt('/', 'CITIZEN')
+    await heading('Mis incidencias')
     const nav = screen.getByRole('navigation', { name: 'Navegación principal' })
     const link = within(nav).getByRole('link', { name: 'Nueva' })
     await act(() => link.click())
@@ -138,6 +138,14 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe('/incidents/new')
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1)
     expect(link).toHaveAttribute('aria-current', 'page')
+  })
+
+  it.each<Role>(['OPERATOR', 'TECHNICIAN', 'ADMIN', 'AUDITOR'])('%s recibe acceso denegado en la ruta de alta', async role => {
+    const router = renderAt('/incidents/new', role)
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/incidents/new')
+    expect(screen.getByRole('button', { name: 'Ir a mi área' })).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Nueva' })).not.toBeInTheDocument()
   })
 
   it('abre el menú por teclado y Escape devuelve el foco al botón', async () => {

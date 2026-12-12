@@ -79,7 +79,8 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
     return () => request.abort()
   }, [incident.categoryId])
   const canContribute = incident.status !== 'CLOSED' && incident.status !== 'REJECTED'
-    && (user.id === incident.reporterId || user.role === 'OPERATOR' || user.role === 'TECHNICIAN')
+    && ((user.role === 'CITIZEN' && user.id === incident.reporterId)
+      || user.role === 'OPERATOR' || user.role === 'TECHNICIAN')
   const technicalWork = user.role === 'TECHNICIAN' && incident.status === 'IN_PROGRESS'
   const assignment = useTechnicianAssignment(incident.id, user.id, staffReady && technicalWork, revision)
   const interventionOwnsForms = technicalWork && assignment.status === 'own'

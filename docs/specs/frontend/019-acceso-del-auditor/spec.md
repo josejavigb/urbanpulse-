@@ -63,6 +63,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 **Rutas por rol**
 
 12. Dado la tabla de rutas, entonces `AUDITOR` solo puede abrir `/audit-logs`, `/notifications` y `/profile`. `/incidents/new` e `/incidents/:id` dejan de estar abiertas a todos los roles y pasan a `CITIZEN` y al personal operativo (`OPERATOR`, `TECHNICIAN` y `ADMIN`), con el mismo comportamiento para ellos. El test de navegación que recorre todas las rutas con su primer rol sigue cubriendo cada una.
+   > **Nota (2026-12-12):** [`incidents/017`](../../incidents/017-alta-auditada-y-medida/spec.md) deja el alta solo al ciudadano: `/incidents/new` pasa a `CITIZEN` y el personal ya no ve «Nueva». Afecta a este criterio. Lo de aquí es la decisión original.
 
 **General**
 
@@ -80,6 +81,8 @@ No hay endpoints nuevos. Usa `GET /api/v1/audit-logs` (ahora también para `AUDI
 | `/admin/audit-logs` | Lleva a `/audit-logs` | `ADMIN` | P1 |
 | `/incidents/new`, `/incidents/:id` | Sin cambios | `CITIZEN`, `OPERATOR`, `TECHNICIAN`, `ADMIN` (antes, todos) | P2, P5 y P3 |
 | `/notifications`, `/profile` | Sin cambios | todos, también `AUDITOR` | P3, P1 |
+
+> **Nota (2026-12-12):** [`incidents/017`](../../incidents/017-alta-auditada-y-medida/spec.md) deja el alta solo al ciudadano: `/incidents/new` pasa a `CITIZEN` y el personal ya no ve «Nueva». Afecta a la fila de `/incidents/new`. Lo de aquí es la decisión original.
 
 Inicio del rol (`homeOf`): `CITIZEN` → `/incidents`; `ADMIN` → `/admin`; `AUDITOR` → `/audit-logs`; `OPERATOR` y `TECHNICIAN` → `/inbox`. El caso por defecto deja de existir: cada rol tiene su inicio explícito.
 

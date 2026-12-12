@@ -6,6 +6,7 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.InvalidDepartmentException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
@@ -18,6 +19,7 @@ import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
+import com.urbanpulse.backend.lifecycle.notification.AssignmentWithdrawn;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -27,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -42,6 +45,7 @@ import java.sql.SQLException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,6 +56,7 @@ import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -86,12 +91,15 @@ class AssignmentServiceTest {
     @Mock
     private StatusChangeMetrics statusChangeMetrics;
 
+    @Mock
+    private UserDirectory userDirectory;
+
     private AssignmentService service;
 
     @BeforeEach
     void setUp() {
         service = new AssignmentService(incidentService, catalogService, currentUserService, assignmentRepository,
-                statusChangeRepository, eventPublisher, statusChangeMetrics);
+                statusChangeRepository, eventPublisher, statusChangeMetrics, userDirectory);
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
         when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(true);
         when(statusChangeRepository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -106,7 +114,7 @@ class AssignmentServiceTest {
         givenIncidentIn(IncidentStatus.VALIDATED);
 
         // when
-        IncidentResponse response = service.assign(42L, DEPARTMENT_ID, REASON);
+        IncidentResponse response = service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         verify(incidentService).changeStatus(42L, IncidentStatus.ASSIGNED);
@@ -143,7 +151,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         assertThat(previous.isActive()).isFalse();
@@ -163,7 +171,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
 
         // when
-        IncidentResponse response = service.assign(42L, DEPARTMENT_ID, REASON);
+        IncidentResponse response = service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         verify(incidentService, never()).changeStatus(any(), any());
@@ -187,7 +195,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         assertThat(previous.isActive()).isFalse();
@@ -201,7 +209,7 @@ class AssignmentServiceTest {
         givenIncidentIn(IncidentStatus.VALIDATED);
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         InOrder order = inOrder(currentUserService, catalogService, incidentService);
@@ -219,7 +227,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         InOrder order = inOrder(assignmentRepository);
@@ -234,7 +242,7 @@ class AssignmentServiceTest {
         givenIncidentIn(IncidentStatus.VALIDATED);
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then: occurredAt es el startedAt de la asignación nueva, el mismo instante que el del StatusChange
         Assignment created = createdAssignment();
@@ -260,7 +268,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
@@ -277,7 +285,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
@@ -297,7 +305,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         assertThat(published(IncidentAssigned.class)).singleElement()
@@ -325,7 +333,7 @@ class AssignmentServiceTest {
         }
 
         // when
-        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, REASON));
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, null, null, REASON));
 
         // then
         assertThat(thrown).isNotNull();
@@ -333,13 +341,13 @@ class AssignmentServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = IncidentStatus.class, names = {"VALIDATED", "REOPENED", "ASSIGNED"})
+    @EnumSource(value = IncidentStatus.class, names = {"VALIDATED", "REOPENED", "ASSIGNED", "IN_PROGRESS"})
     void assign_countsAssignedAfterSavingTheChange(IncidentStatus status) {
         // given (spec 014, criterio 2): también la reasignación ASSIGNED -> ASSIGNED
         givenIncidentIn(status);
 
         // when
-        service.assign(42L, DEPARTMENT_ID, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
 
         // then
         InOrder order = inOrder(statusChangeRepository, statusChangeMetrics);
@@ -366,7 +374,7 @@ class AssignmentServiceTest {
         }
 
         // when
-        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, REASON));
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, null, null, REASON));
 
         // then
         assertThat(thrown).isNotNull();
@@ -380,7 +388,7 @@ class AssignmentServiceTest {
 
         // when
         InvalidDepartmentException exception = catchThrowableOfType(
-                () -> service.assign(42L, 99L, REASON), InvalidDepartmentException.class);
+                () -> service.assign(42L, 99L, null, null, REASON), InvalidDepartmentException.class);
 
         // then
         assertThat(exception).isNotNull();
@@ -389,7 +397,7 @@ class AssignmentServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = IncidentStatus.class, names = {"REPORTED", "IN_PROGRESS", "RESOLVED", "REJECTED", "CLOSED"})
+    @EnumSource(value = IncidentStatus.class, names = {"REPORTED", "RESOLVED", "REJECTED", "CLOSED"})
     void assign_inNotAssignableStatus_propagates409AndChangesNothing(IncidentStatus status) {
         // given (criterio 7): lo decide changeStatus
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(status));
@@ -398,7 +406,7 @@ class AssignmentServiceTest {
 
         // when
         InvalidStatusTransitionException exception = catchThrowableOfType(
-                () -> service.assign(42L, DEPARTMENT_ID, REASON), InvalidStatusTransitionException.class);
+                () -> service.assign(42L, DEPARTMENT_ID, null, null, REASON), InvalidStatusTransitionException.class);
 
         // then
         assertThat(exception).isNotNull();
@@ -412,7 +420,7 @@ class AssignmentServiceTest {
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(
-                () -> service.assign(42L, DEPARTMENT_ID, REASON), IncidentNotFoundException.class);
+                () -> service.assign(42L, DEPARTMENT_ID, null, null, REASON), IncidentNotFoundException.class);
 
         // then
         assertThat(exception).isNotNull();
@@ -426,7 +434,7 @@ class AssignmentServiceTest {
 
         // when
         ForbiddenException exception = catchThrowableOfType(
-                () -> service.assign(42L, DEPARTMENT_ID, REASON), ForbiddenException.class);
+                () -> service.assign(42L, DEPARTMENT_ID, null, null, REASON), ForbiddenException.class);
 
         // then
         assertThat(exception).isNotNull();
@@ -441,7 +449,7 @@ class AssignmentServiceTest {
 
         // when
         UnauthenticatedException exception = catchThrowableOfType(
-                () -> service.assign(42L, DEPARTMENT_ID, REASON), UnauthenticatedException.class);
+                () -> service.assign(42L, DEPARTMENT_ID, null, null, REASON), UnauthenticatedException.class);
 
         // then
         assertThat(exception).isNotNull();
@@ -459,7 +467,7 @@ class AssignmentServiceTest {
 
         // when
         AssignmentConflictException exception = catchThrowableOfType(
-                () -> service.assign(42L, DEPARTMENT_ID, REASON), AssignmentConflictException.class);
+                () -> service.assign(42L, DEPARTMENT_ID, null, null, REASON), AssignmentConflictException.class);
 
         // then
         assertThat(exception).isNotNull();
@@ -477,7 +485,7 @@ class AssignmentServiceTest {
         when(assignmentRepository.saveAndFlush(any(Assignment.class))).thenThrow(other);
 
         // when
-        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, REASON));
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, null, null, REASON));
 
         // then
         assertThat(thrown).isSameAs(other);
@@ -573,6 +581,520 @@ class AssignmentServiceTest {
         // when / then
         assertThat(service.incidentIdsAssignedTo(null)).isEmpty();
         verifyNoInteractions(assignmentRepository);
+    }
+
+    // --- Técnico designado (spec lifecycle/015, parte A) ---
+
+    private static final Long TECHNICIAN_ID = 9L;
+
+    @Test
+    void assign_withTechnicianOfDepartment_storesDesignatedTechnician() {
+        // given (criterio 6)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenReturn(Set.of(DEPARTMENT_ID, 4L));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON);
+
+        // then
+        Assignment created = createdAssignment();
+        assertThat(created.getDepartmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(created.getDesignatedTechnicianId()).isEqualTo(TECHNICIAN_ID);
+        assertThat(created.getDesignatedTeamId()).isNull();
+        assertThat(created.getTechnicianId()).isNull();
+    }
+
+    @Test
+    void assign_withoutTechnician_storesNoDesignation() {
+        // given (criterio 7)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
+
+        // then
+        Assignment created = createdAssignment();
+        assertThat(created.getDesignatedTechnicianId()).isNull();
+        assertThat(created.getDesignatedTeamId()).isNull();
+        verifyNoInteractions(userDirectory);
+    }
+
+    static List<Set<Long>> departmentsOfAnInvalidTechnician() {
+        // otro departamento; sin departamentos (no es técnico, no existe o el departamento está de baja)
+        return List.of(Set.of(4L), Set.of());
+    }
+
+    @ParameterizedTest
+    @MethodSource("departmentsOfAnInvalidTechnician")
+    void assign_withTechnicianNotInDepartment_throwsInvalidTechnicianAndChangesNothing(Set<Long> departments) {
+        // given (criterio 8)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenReturn(departments);
+
+        // when
+        InvalidTechnicianException exception = catchThrowableOfType(
+                () -> service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON), InvalidTechnicianException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INVALID_TECHNICIAN");
+        assertThat(exception.status().value()).isEqualTo(422);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher,
+                statusChangeMetrics);
+    }
+
+    @Test
+    void assign_errorOrder_departmentBeforeTechnicianBeforeIncident() {
+        // given (criterio 9)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON);
+
+        // then
+        InOrder order = inOrder(currentUserService, catalogService, userDirectory, incidentService);
+        order.verify(currentUserService).requireAnyRole(Role.OPERATOR);
+        order.verify(catalogService).departmentExists(DEPARTMENT_ID);
+        order.verify(userDirectory).departmentIdsOf(TECHNICIAN_ID);
+        order.verify(incidentService).findByIdForUpdate(42L);
+    }
+
+    @Test
+    void assign_withInvalidDepartmentAndTechnician_throwsInvalidDepartmentWithoutCheckingTheTechnician() {
+        // given (criterio 9): el departamento va antes
+        when(catalogService.departmentExists(99L)).thenReturn(false);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, 99L, TECHNICIAN_ID, null, REASON));
+
+        // then
+        assertThat(thrown).isInstanceOf(InvalidDepartmentException.class);
+        verifyNoInteractions(userDirectory, incidentService);
+    }
+
+    @Test
+    void assign_whenDepartmentLookupFails_propagatesAndChangesNothing() {
+        // given (criterio 10): un fallo no es "pertenece" ni "no pertenece"
+        RuntimeException failure = new IllegalStateException("base de datos caída");
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenThrow(failure);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON));
+
+        // then
+        assertThat(thrown).isSameAs(failure);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher);
+    }
+
+    @Test
+    void reassign_changesOrRemovesDesignatedTechnician() {
+        // given (criterio 11): en ASSIGNED, con T1 designado en A
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        Assignment active = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, Instant.parse("2026-10-30T10:00:00Z"),
+                8L, null);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(active));
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenReturn(Set.of(DEPARTMENT_ID));
+        when(catalogService.departmentExists(4L)).thenReturn(true);
+        when(userDirectory.departmentIdsOf(11L)).thenReturn(Set.of(4L));
+
+        // when: a A con T2, a A sin técnico y a B con T3 de B
+        service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
+        service.assign(42L, 4L, 11L, null, REASON);
+
+        // then
+        assertThat(active.isActive()).isFalse();
+        ArgumentCaptor<Assignment> captor = ArgumentCaptor.forClass(Assignment.class);
+        verify(assignmentRepository, times(3)).saveAndFlush(captor.capture());
+        List<Assignment> created = captor.getAllValues();
+        assertThat(created.get(0).getDepartmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(created.get(0).getDesignatedTechnicianId()).isEqualTo(TECHNICIAN_ID);
+        assertThat(created.get(1).getDesignatedTechnicianId()).isNull();
+        assertThat(created.get(2).getDepartmentId()).isEqualTo(4L);
+        assertThat(created.get(2).getDesignatedTechnicianId()).isEqualTo(11L);
+        assertThat(published(IncidentStatusChanged.class)).isEmpty();
+        ArgumentCaptor<StatusChange> changes = ArgumentCaptor.forClass(StatusChange.class);
+        verify(statusChangeRepository, times(3)).save(changes.capture());
+        assertThat(changes.getAllValues()).allSatisfy(change -> {
+            assertThat(change.getFromStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+            assertThat(change.getToStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+        });
+    }
+
+    @Test
+    void assign_fromReopened_withTechnician_storesDesignation() {
+        // given (criterio 12)
+        givenIncidentIn(IncidentStatus.REOPENED);
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON);
+
+        // then
+        verify(incidentService).changeStatus(42L, IncidentStatus.ASSIGNED);
+        assertThat(createdAssignment().getDesignatedTechnicianId()).isEqualTo(TECHNICIAN_ID);
+    }
+
+    // --- Equipo designado (spec lifecycle/015, parte B) ---
+
+    private static final Long TEAM_ID = 5L;
+
+    @Test
+    void assign_withTeamOfDepartment_storesDesignatedTeam() {
+        // given
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        givenTeam(Optional.of(DEPARTMENT_ID), Set.of(TECHNICIAN_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, TEAM_ID, REASON);
+
+        // then
+        Assignment created = createdAssignment();
+        assertThat(created.getDesignatedTeamId()).isEqualTo(TEAM_ID);
+        assertThat(created.getDesignatedTechnicianId()).isNull();
+        assertThat(created.getTechnicianId()).isNull();
+    }
+
+    static List<Optional<Long>> departmentOfAnUnavailableTeam() {
+        // inexistente, de baja o de un departamento de baja (vacío); de otro departamento
+        return List.of(Optional.empty(), Optional.of(4L));
+    }
+
+    @ParameterizedTest
+    @MethodSource("departmentOfAnUnavailableTeam")
+    void assign_withTeamOfOtherDepartmentInactiveOrUnknown_throwsInvalidTeam(Optional<Long> department) {
+        // given
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        givenTeam(department, Set.of(TECHNICIAN_ID));
+
+        // when
+        InvalidTeamException exception = catchThrowableOfType(
+                () -> service.assign(42L, DEPARTMENT_ID, null, TEAM_ID, REASON), InvalidTeamException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INVALID_TEAM");
+        assertThat(exception.status().value()).isEqualTo(422);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher,
+                statusChangeMetrics);
+    }
+
+    @Test
+    void assign_withTeamWithoutMembers_throwsInvalidTeam() {
+        // given
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        givenTeam(Optional.of(DEPARTMENT_ID), Set.of());
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, null, TEAM_ID, REASON));
+
+        // then
+        assertThat(thrown).isInstanceOf(InvalidTeamException.class);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher);
+    }
+
+    @Test
+    void assign_whenTeamLookupFails_propagatesAndChangesNothing() {
+        // given: la fachada lanza (500); nunca se trata como equipo válido ni como no válido
+        RuntimeException failure = new IllegalStateException("base de datos caída");
+        when(userDirectory.departmentOfTeam(TEAM_ID)).thenReturn(Optional.of(DEPARTMENT_ID));
+        when(userDirectory.memberIdsOf(TEAM_ID)).thenThrow(failure);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, null, TEAM_ID, REASON));
+
+        // then
+        assertThat(thrown).isSameAs(failure);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher);
+    }
+
+    @Test
+    void assign_errorOrder_teamAtSamePointAsTechnician() {
+        // given (criterio 9): el equipo, después del departamento y antes de leer la incidencia
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        givenTeam(Optional.of(DEPARTMENT_ID), Set.of(TECHNICIAN_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, TEAM_ID, REASON);
+
+        // then
+        InOrder order = inOrder(currentUserService, catalogService, userDirectory, incidentService);
+        order.verify(currentUserService).requireAnyRole(Role.OPERATOR);
+        order.verify(catalogService).departmentExists(DEPARTMENT_ID);
+        order.verify(userDirectory).departmentOfTeam(TEAM_ID);
+        order.verify(userDirectory).memberIdsOf(TEAM_ID);
+        order.verify(incidentService).findByIdForUpdate(42L);
+    }
+
+    @Test
+    void reassign_fromTeamToTechnicianOrDepartment_replacesDesignation() {
+        // given: en ASSIGNED, con un equipo designado
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        Assignment active = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, Instant.parse("2026-10-30T10:00:00Z"),
+                null, TEAM_ID);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(active));
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when: a un técnico y después a todo el departamento
+        service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON);
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
+
+        // then
+        assertThat(active.isActive()).isFalse();
+        ArgumentCaptor<Assignment> captor = ArgumentCaptor.forClass(Assignment.class);
+        verify(assignmentRepository, times(2)).saveAndFlush(captor.capture());
+        assertThat(captor.getAllValues().get(0).getDesignatedTechnicianId()).isEqualTo(TECHNICIAN_ID);
+        assertThat(captor.getAllValues().get(0).getDesignatedTeamId()).isNull();
+        assertThat(captor.getAllValues().get(1).getDesignatedTechnicianId()).isNull();
+        assertThat(captor.getAllValues().get(1).getDesignatedTeamId()).isNull();
+    }
+
+    @Test
+    void assign_withTechnician_publishesDesignatedTechnician() {
+        // given (criterio 18 y 23)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        when(userDirectory.departmentIdsOf(TECHNICIAN_ID)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, TECHNICIAN_ID, null, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.designatedTechnicianId()).isEqualTo(TECHNICIAN_ID);
+            assertThat(event.designatedTeamId()).isNull();
+        });
+        assertThat(published(AuditableAction.class).get(0).detail())
+                .isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Técnico: 9. Motivo: " + REASON);
+    }
+
+    @Test
+    void assign_withTeam_publishesDesignatedTeam() {
+        // given (parte B)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+        givenTeam(Optional.of(DEPARTMENT_ID), Set.of(TECHNICIAN_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, TEAM_ID, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.designatedTeamId()).isEqualTo(TEAM_ID);
+            assertThat(event.designatedTechnicianId()).isNull();
+        });
+        assertThat(published(AuditableAction.class).get(0).detail())
+                .isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Equipo: 5. Motivo: " + REASON);
+    }
+
+    @Test
+    void assign_withoutDesignation_publishesNulls() {
+        // given (criterio 18)
+        givenIncidentIn(IncidentStatus.VALIDATED);
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
+
+        // then
+        assertThat(published(IncidentAssigned.class)).singleElement().satisfies(event -> {
+            assertThat(event.designatedTechnicianId()).isNull();
+            assertThat(event.designatedTeamId()).isNull();
+        });
+    }
+
+    @Test
+    void assign_fromInProgress_returnsToAssignedClosingTheTechniciansAssignment() {
+        // given (spec 018, criterios 1 y 5): T1 la había empezado en el departamento 2
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        Assignment previous = startedBy(9L);
+
+        // when
+        IncidentResponse response = service.assign(42L, DEPARTMENT_ID, null, null, REASON);
+
+        // then
+        verify(incidentService).changeStatus(42L, IncidentStatus.ASSIGNED);
+        assertThat(previous.isActive()).isFalse();
+        assertThat(previous.getTechnicianId()).isEqualTo(9L);
+        Assignment created = createdAssignment();
+        assertThat(created.isActive()).isTrue();
+        assertThat(created.getDepartmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(created.getTechnicianId()).isNull();
+        assertThat(previous.getEndedAt()).isEqualTo(created.getStartedAt());
+        StatusChange change = savedChange();
+        assertThat(change.getFromStatus()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(change.getToStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(change.getActorId()).isEqualTo(OPERATOR_ID);
+        assertThat(change.getReason()).isEqualTo(REASON);
+        assertThat(response.status()).isEqualTo(IncidentStatus.ASSIGNED);
+    }
+
+    @Test
+    void assign_fromInProgress_publishesStatusChangedAssignedAuditAndWithdrawalInThatOrder() {
+        // given (spec 018, criterios 14 y 19)
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        startedBy(9L);
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
+
+        // then
+        List<Object> events = allPublished();
+        assertThat(events).hasSize(4);
+        assertThat(events.get(0)).isInstanceOfSatisfying(IncidentStatusChanged.class, event -> {
+            assertThat(event.fromStatus()).isEqualTo(IncidentStatus.IN_PROGRESS);
+            assertThat(event.toStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+            assertThat(event.actorId()).isEqualTo(OPERATOR_ID);
+        });
+        assertThat(events.get(1)).isInstanceOfSatisfying(AuditableAction.class, audit -> assertThat(audit.detail())
+                .isEqualTo("IN_PROGRESS → ASSIGNED. Departamento: 3. Técnico anterior: 9. Motivo: " + REASON));
+        IncidentAssigned assigned = (IncidentAssigned) events.get(2);
+        assertThat(assigned.departmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(events.get(3)).isEqualTo(new AssignmentWithdrawn(42L, 9L, assigned.occurredAt()));
+    }
+
+    @Test
+    void assign_fromInProgressToAnotherDesignatedTechnician_withdrawsThePreviousOne() {
+        // given (spec 018, criterio 2)
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        startedBy(9L);
+        when(userDirectory.departmentIdsOf(11L)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, 11L, null, REASON);
+
+        // then
+        assertThat(createdAssignment().getDesignatedTechnicianId()).isEqualTo(11L);
+        assertThat(published(AssignmentWithdrawn.class)).singleElement()
+                .satisfies(event -> assertThat(event.technicianId()).isEqualTo(9L));
+    }
+
+    @Test
+    void assign_fromInProgressDesignatingTheSameTechnician_publishesNoWithdrawal() {
+        // given (spec 018, decisión 8 y criterio 17): T1 es el designado de la nueva
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        startedBy(9L);
+        when(userDirectory.departmentIdsOf(9L)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, 9L, null, REASON);
+
+        // then
+        assertThat(createdAssignment().getDesignatedTechnicianId()).isEqualTo(9L);
+        assertThat(published(IncidentAssigned.class)).singleElement()
+                .satisfies(event -> assertThat(event.designatedTechnicianId()).isEqualTo(9L));
+        assertThat(published(AssignmentWithdrawn.class)).isEmpty();
+        assertThat(published(AuditableAction.class)).singleElement()
+                .satisfies(audit -> assertThat(audit.detail()).contains("Técnico anterior: 9"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"VALIDATED", "REOPENED", "ASSIGNED"})
+    void assign_fromOtherStatus_publishesNoWithdrawalEvenIfTheActiveAssignmentHasATechnician(IncidentStatus status) {
+        // given (spec 018, criterio 14): solo desde IN_PROGRESS se retira a alguien
+        givenIncidentIn(status);
+        startedBy(9L);
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, null, REASON);
+
+        // then
+        assertThat(published(AssignmentWithdrawn.class)).isEmpty();
+        assertThat(published(AuditableAction.class)).singleElement()
+                .satisfies(audit -> assertThat(audit.detail()).doesNotContain("Técnico anterior"));
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = AssignFailure.class, names = {"FORBIDDEN", "INVALID_DEPARTMENT", "NOT_FOUND", "CONFLICT"})
+    void assign_fromInProgressWhenItFails_keepsTheTechniciansAssignmentAndPublishesNothing(AssignFailure failure) {
+        // given (spec 018, criterios 10 y 13)
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        Assignment previous = startedBy(9L);
+        switch (failure) {
+            case FORBIDDEN -> doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.OPERATOR);
+            case INVALID_DEPARTMENT -> when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(false);
+            case NOT_FOUND -> when(incidentService.findByIdForUpdate(42L))
+                    .thenThrow(new IncidentNotFoundException(42L));
+            case CONFLICT -> when(assignmentRepository.saveAndFlush(any(Assignment.class))).thenThrow(
+                    new DataIntegrityViolationException("duplicate", new ConstraintViolationException(
+                            "duplicate key", new SQLException(), AssignmentService.ACTIVE_INDEX)));
+            default -> throw new IllegalArgumentException();
+        }
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, null, null, REASON));
+
+        // then
+        assertThat(thrown).isNotNull();
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+        if (failure != AssignFailure.CONFLICT) {
+            assertThat(previous.isActive()).isTrue();
+        }
+    }
+
+    @Test
+    void assign_fromInProgressWhenSavingTheStatusChangeFails_publishesNothing() {
+        // given (spec 018, criterio 13): la transacción se deshace y la asignación de T1 vuelve a estar activa
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        startedBy(9L);
+        when(statusChangeRepository.save(any(StatusChange.class))).thenThrow(new DataIntegrityViolationException("x"));
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, null, null, REASON));
+
+        // then
+        assertThat(thrown).isInstanceOf(DataIntegrityViolationException.class);
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+    }
+
+    @Test
+    void assign_fromInProgressWhenPublishingTheAuditFails_publishesNeitherAssignedNorWithdrawal() {
+        // given (spec 018, criterio 13): lo publicado antes se descarta al deshacerse la transacción
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        startedBy(9L);
+        doThrow(new IllegalStateException("audit")).when(eventPublisher).publishEvent(any(AuditableAction.class));
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.assign(42L, DEPARTMENT_ID, null, null, REASON));
+
+        // then
+        assertThat(thrown).isInstanceOf(IllegalStateException.class);
+        verify(eventPublisher, never()).publishEvent(any(IncidentAssigned.class));
+        verify(eventPublisher, never()).publishEvent(any(AssignmentWithdrawn.class));
+    }
+
+    @Test
+    void assign_fromInProgressToATeam_storesTheTeamAndWithdrawsThePreviousTechnician() {
+        // given (spec 018, criterio 2): T1 es miembro del equipo, pero no es un técnico designado
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        startedBy(9L);
+        givenTeam(Optional.of(DEPARTMENT_ID), Set.of(9L, 11L));
+
+        // when
+        service.assign(42L, DEPARTMENT_ID, null, TEAM_ID, REASON);
+
+        // then
+        Assignment created = createdAssignment();
+        assertThat(created.getDesignatedTeamId()).isEqualTo(TEAM_ID);
+        assertThat(created.getTechnicianId()).isNull();
+        assertThat(published(AssignmentWithdrawn.class)).singleElement()
+                .satisfies(event -> assertThat(event.technicianId()).isEqualTo(9L));
+    }
+
+    private Assignment startedBy(Long technicianId) {
+        Assignment previous = Assignment.start(42L, 2L, OPERATOR_ID, Instant.parse("2026-10-29T10:00:00Z"));
+        previous.acceptBy(technicianId);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(previous));
+        return previous;
+    }
+
+    private List<Object> allPublished() {
+        ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(eventPublisher, atLeastOnce()).publishEvent(captor.capture());
+        return captor.getAllValues();
+    }
+
+    private void givenTeam(Optional<Long> department, Set<Long> members) {
+        when(userDirectory.departmentOfTeam(TEAM_ID)).thenReturn(department);
+        when(userDirectory.memberIdsOf(TEAM_ID)).thenReturn(members);
     }
 
     private void givenIncidentIn(IncidentStatus status) {

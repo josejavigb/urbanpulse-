@@ -5,6 +5,8 @@ La continuación real de capacidad (#238/#340) ya conecta con el kit #338 correg
 Spec/plan y protocolo: [search/009](../../../docs/specs/search/009-capacidad-picos/spec.md).
 Issue #182. RF08 sigue separado en PR #181.
 
+> **Nota (2026-12-10):** con el reparto vigente (`docs/reparto.md`, Q2), el kit común de k6 es de Nacho (spec [`shared/002`](../../../docs/specs/shared/002-kit-k6-y-linea-base/spec.md), #338): donde aquí dice Fernando para el kit, sus cuentas, sus métricas o sus SLO, léase Nacho. La capacidad sigue siendo de Juanjo y el pico, de Javi. Lo autorizó Juanjo en la revisión de #338.
+
 ## Qué se puede ejecutar ahora
 
 Solo previsualización offline y pruebas de lógica. No se instala k6, no hay HTTP, login, restauración ni mediciones.

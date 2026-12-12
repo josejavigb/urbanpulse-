@@ -6,6 +6,8 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import com.urbanpulse.backend.incidents.metrics.IncidentCreationMetrics;
+import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
@@ -47,27 +49,29 @@ public class IncidentService {
     private final EntityManager entityManager;
     private final Duration lockTimeout;
     private final CatalogService catalogService;
+    private final IncidentCreationMetrics creationMetrics;
 
     public IncidentService(IncidentRepository incidentRepository, CurrentUserService currentUserService,
                            ApplicationEventPublisher eventPublisher, EntityManager entityManager,
                            @Value("${urbanpulse.incidents.lock-timeout}") Duration lockTimeout,
-                           CatalogService catalogService) {
+                           CatalogService catalogService, IncidentCreationMetrics creationMetrics) {
         this.incidentRepository = incidentRepository;
         this.currentUserService = currentUserService;
         this.eventPublisher = eventPublisher;
         this.entityManager = entityManager;
         this.lockTimeout = lockTimeout;
         this.catalogService = catalogService;
+        this.creationMetrics = creationMetrics;
     }
 
     /**
-     * Registra una incidencia del usuario actual y publica IncidentCreated.
+     * Registra una incidencia del ciudadano autenticado, publica sus eventos y programa su recuento tras el commit.
      * @throws InvalidCategoryException si la categoría no existe o está dada de baja
      */
     @Transactional
     public IncidentResponse create(ReportIncidentCommand command) {
 
-        // Sin sesión, 401 antes que cualquier error de los datos
+        currentUserService.requireAnyRole(Role.CITIZEN);
         Long reporterId = currentUserService.currentUserId();
         // La categoría es opcional; si llega, tiene que existir y estar activa en el catálogo (spec 009, decisión 1).
         // Se comprueba antes de guardar y de publicar IncidentCreated
@@ -80,7 +84,13 @@ public class IncidentService {
         Incident savedIncident = incidentRepository.save(incident);
         eventPublisher.publishEvent(new IncidentCreated(
                 savedIncident.getId(), savedIncident.getLatitude(), savedIncident.getLongitude(),
-                savedIncident.getCreatedAt(), savedIncident.getUuid()));
+                savedIncident.getCreatedAt(), savedIncident.getUuid(), savedIncident.getCategoryId()));
+        String category = savedIncident.getCategoryId() == null
+                ? "sin categoría" : "categoryId=" + savedIncident.getCategoryId();
+        eventPublisher.publishEvent(AuditableAction.of(reporterId, "INCIDENT_CREATED", "INCIDENT",
+                savedIncident.getId(), "locationSource=" + savedIncident.getLocationSource() + ", " + category,
+                savedIncident.getCreatedAt()));
+        creationMetrics.countAfterCommit(savedIncident.getLocationSource());
 
         return toResponse(savedIncident);
     }
@@ -124,18 +134,18 @@ public class IncidentService {
      */
     @Transactional(readOnly = true)
     public IncidentResponse findForCurrentUser(Long id) {
-        return toResponse(checkAccess(id, STAFF));
+        return toResponse(checkAccess(id, false));
     }
 
     /**
-     * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 008): la suya o, si es OPERATOR
-     * o TECHNICIAN, cualquiera. Un ADMIN puede verla pero no aportar: 403. Solo la usan AttachmentService y
+     * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 017): un CITIZEN en la suya
+     * y OPERATOR o TECHNICIAN según el ámbito vigente. Solo la usan AttachmentService y
      * CommentService, del mismo paquete, dentro de su transacción: no forma parte de la fachada pública.
      * @throws IncidentNotFoundException si no existe o, para un ciudadano, si es de otra persona
      * @throws ForbiddenException si es personal que solo puede verla
      */
     IncidentResponse findForContribution(Long id) {
-        return toResponse(checkAccess(id, CONTRIBUTORS));
+        return toResponse(checkAccess(id, true));
     }
 
     /**
@@ -347,12 +357,15 @@ public class IncidentService {
                 .toList();
     }
 
-    // Unica regla de acceso (spec 008, decision 3): el dueño entra siempre; el resto, solo con un rol de personal
-    private Incident checkAccess(Long id, Set<Role> staffAllowed) {
+    // La lectura conserva el acceso por propiedad. La contribución exige además un rol de escritura.
+    private Incident checkAccess(Long id, boolean contribution) {
         Long userId = currentUserService.currentUserId();
         Incident incident = incidentRepository.findById(id)
                 .orElseThrow(() -> new IncidentNotFoundException(id));
         if (incident.getReporterId().equals(userId)) {
+            if (contribution) {
+                currentUserService.requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
+            }
             return incident;
         }
         Set<Role> roles = currentUserService.currentUserRoles();
@@ -361,7 +374,7 @@ public class IncidentService {
             log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
             throw new IncidentNotFoundException(id);
         }
-        if (Collections.disjoint(roles, staffAllowed)) {
+        if (contribution && Collections.disjoint(roles, CONTRIBUTORS)) {
             // Personal que solo puede ver (ADMIN al aportar): ya sabe que existe
             throw new ForbiddenException();
         }

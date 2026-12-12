@@ -30,6 +30,21 @@ final class NotificationMessages {
         return "Nueva incidencia asignada a tu departamento: «" + title + "»";
     }
 
+    /** Al técnico designado al asignar (spec lifecycle/015, criterio 19). */
+    static String assignedToYou(String title) {
+        return "Se te ha asignado la incidencia: «" + title + "»";
+    }
+
+    /** A cada miembro del equipo designado al asignar (spec lifecycle/015, parte B). */
+    static String assignedToTeam(String title) {
+        return "Nueva incidencia asignada a tu equipo: «" + title + "»";
+    }
+
+    /** Al técnico que había empezado la incidencia cuando se la reasignan (spec lifecycle/018, decisión 8). */
+    static String withdrawn(String title) {
+        return "Se te ha retirado la incidencia «" + title + "»: ya no la tienes asignada";
+    }
+
     /** Nombre en español del estado, para el texto del aviso. */
     private static String label(IncidentStatus status) {
         return switch (status) {

@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -23,6 +25,8 @@ import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.lifecycle.AssignmentConflictException;
 import com.urbanpulse.backend.lifecycle.AssignmentResponse;
 import com.urbanpulse.backend.lifecycle.AssignmentService;
+import com.urbanpulse.backend.lifecycle.InvalidTeamException;
+import com.urbanpulse.backend.lifecycle.InvalidTechnicianException;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.DomainException;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -58,7 +62,7 @@ class AssignmentControllerTest {
     @Test
     void assign_withValidRequest_returns200WithIncident() throws Exception {
         // given (criterio 1)
-        when(assignments.assign(42L, 3L, REASON)).thenReturn(incident());
+        when(assignments.assign(42L, 3L, null, null, REASON)).thenReturn(incident());
 
         // when / then
         mvc.perform(assign("{\"departmentId\":3,\"reason\":\"" + REASON + "\"}"))
@@ -66,7 +70,7 @@ class AssignmentControllerTest {
                 .andExpect(jsonPath("$.id").value(42))
                 .andExpect(jsonPath("$.status").value("ASSIGNED"));
 
-        verify(assignments).assign(42L, 3L, REASON);
+        verify(assignments).assign(42L, 3L, null, null, REASON);
     }
 
     static Stream<Arguments> invalidBodies() {
@@ -93,7 +97,7 @@ class AssignmentControllerTest {
     void assign_withExactly2000CharsReason_returns200() throws Exception {
         // given
         String reason = "a".repeat(2000);
-        when(assignments.assign(42L, 3L, reason)).thenReturn(incident());
+        when(assignments.assign(42L, 3L, null, null, reason)).thenReturn(incident());
 
         // when / then
         mvc.perform(assign("{\"departmentId\":3,\"reason\":\"" + reason + "\"}")).andExpect(status().isOk());
@@ -104,11 +108,13 @@ class AssignmentControllerTest {
                 Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
                 Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
                 Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"),
-                Arguments.of(new InvalidStatusTransitionException(IncidentStatus.IN_PROGRESS, IncidentStatus.ASSIGNED),
+                Arguments.of(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.ASSIGNED),
                         409, "INVALID_STATUS_TRANSITION"),
                 Arguments.of(new AssignmentConflictException(42L), 409, "ASSIGNMENT_CONFLICT"),
                 Arguments.of(new IncidentLockedException(42L), 409, "INCIDENT_LOCKED"),
-                Arguments.of(new InvalidDepartmentException(), 422, "INVALID_DEPARTMENT"));
+                Arguments.of(new InvalidDepartmentException(), 422, "INVALID_DEPARTMENT"),
+                Arguments.of(new InvalidTechnicianException(), 422, "INVALID_TECHNICIAN"),
+                Arguments.of(new InvalidTeamException(), 422, "INVALID_TEAM"));
     }
 
     @ParameterizedTest(name = "{2}")
@@ -116,12 +122,80 @@ class AssignmentControllerTest {
     void assign_whenServiceFails_returnsItsStatusAndCode(DomainException error, int status, String code)
             throws Exception {
         // given (criterios 5, 7, 8 y 9)
-        when(assignments.assign(anyLong(), anyLong(), anyString())).thenThrow(error);
+        when(assignments.assign(anyLong(), anyLong(), any(), any(), anyString())).thenThrow(error);
 
         // when / then
         mvc.perform(assign("{\"departmentId\":3,\"reason\":\"" + REASON + "\"}"))
                 .andExpect(status().is(status))
                 .andExpect(jsonPath("$.code").value(code));
+    }
+
+    @Test
+    void assign_withTechnician_passesItToTheService() throws Exception {
+        // given (spec 015, criterio 6)
+        when(assignments.assign(42L, 3L, 9L, null, REASON)).thenReturn(incident());
+
+        // when / then
+        mvc.perform(assign("{\"departmentId\":3,\"technicianId\":9,\"reason\":\"" + REASON + "\"}"))
+                .andExpect(status().isOk());
+
+        verify(assignments).assign(42L, 3L, 9L, null, REASON);
+    }
+
+    @Test
+    void assign_withTeam_passesItToTheService() throws Exception {
+        // given (spec 015, parte B)
+        when(assignments.assign(42L, 3L, null, 5L, REASON)).thenReturn(incident());
+
+        // when / then
+        mvc.perform(assign("{\"departmentId\":3,\"teamId\":5,\"reason\":\"" + REASON + "\"}"))
+                .andExpect(status().isOk());
+
+        verify(assignments).assign(42L, 3L, null, 5L, REASON);
+    }
+
+    @Test
+    void assign_withTechnicianAndTeam_returns422ProblemDetailWithoutCallingService() throws Exception {
+        // when / then (spec 015, parte B): técnico o equipo, nunca los dos
+        mvc.perform(assign("{\"departmentId\":3,\"technicianId\":9,\"teamId\":5,\"reason\":\"" + REASON + "\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.requestId").isNotEmpty())
+                .andExpect(jsonPath("$.errors[0].field").value("technicianOrTeam"));
+
+        verifyNoInteractions(assignments);
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"INVALID_TECHNICIAN", "INVALID_TEAM"})
+    void assign_withInvalidDesignee_returns422ProblemDetail(String code) throws Exception {
+        // given (spec 015, criterios 8 y 30)
+        DomainException error = code.equals("INVALID_TEAM") ? new InvalidTeamException() : new InvalidTechnicianException();
+        when(assignments.assign(anyLong(), anyLong(), any(), any(), anyString())).thenThrow(error);
+
+        // when / then
+        mvc.perform(assign("{\"departmentId\":3,\"technicianId\":9,\"reason\":\"" + REASON + "\"}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(content().contentType(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.requestId").isNotEmpty())
+                .andExpect(header().exists("X-Request-ID"));
+    }
+
+    @Test
+    void history_returnsTheDesignatedTechnicianAndTeam() throws Exception {
+        // given (spec 015, criterio 6)
+        when(assignments.history(42L, 20, null)).thenReturn(new CursorPage<>(List.of(
+                new AssignmentResponse(6L, 42L, 3L, null, 7L, NOW, null, 9L, null),
+                new AssignmentResponse(5L, 42L, 3L, null, 7L, NOW, NOW, null, 4L)), null));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42/assignments"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].designatedTechnicianId").value(9))
+                .andExpect(jsonPath("$.items[0].designatedTeamId").doesNotExist())
+                .andExpect(jsonPath("$.items[1].designatedTeamId").value(4));
     }
 
     @Test
@@ -198,6 +272,6 @@ class AssignmentControllerTest {
     }
 
     private static AssignmentResponse assignment() {
-        return new AssignmentResponse(5L, 42L, 3L, 9L, 7L, NOW, null);
+        return new AssignmentResponse(5L, 42L, 3L, 9L, 7L, NOW, null, null, null);
     }
 }

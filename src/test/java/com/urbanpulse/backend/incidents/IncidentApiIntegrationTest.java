@@ -169,6 +169,8 @@ class IncidentApiIntegrationTest {
                         .content(withoutCategory))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.categoryId").value(nullValue()));
+        assertThat(events.stream(IncidentCreated.class).map(IncidentCreated::categoryId).toList())
+                .containsExactly(3L, null);
     }
 
     @Test
