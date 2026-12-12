@@ -34,7 +34,11 @@ public class AssignmentController {
         this.assignments = assignments;
     }
 
-    /** Asigna la incidencia a un departamento, o la reasigna (OPERATOR); el motivo es obligatorio. */
+    /**
+     * Asigna la incidencia a un departamento, o la reasigna (OPERATOR), desde VALIDATED, REOPENED, ASSIGNED o
+     * IN_PROGRESS (spec lifecycle/018); el motivo es obligatorio. Opcionalmente, a un técnico o a un equipo de ese
+     * departamento, nunca a los dos (spec lifecycle/015).
+     */
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "Petición mal formada (id no numérico, o cuerpo que no se puede interpretar o con un departmentId no numérico): MALFORMED_REQUEST", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
@@ -44,13 +48,14 @@ public class AssignmentController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "La incidencia no existe: INCIDENT_NOT_FOUND", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "409", description = "Transición no permitida, asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED", content = @Content(
+    @ApiResponse(responseCode = "409", description = "Transición no permitida (solo se asigna desde VALIDATED, REOPENED, ASSIGNED o IN_PROGRESS), asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "422", description = "Petición no válida o departamento inexistente o inactivo: VALIDATION_ERROR, INVALID_DEPARTMENT", content = @Content(
+    @ApiResponse(responseCode = "422", description = "Petición no válida (también con técnico y equipo a la vez), departamento inexistente o inactivo, técnico que no es del departamento o equipo no disponible en él: VALIDATION_ERROR, INVALID_DEPARTMENT, INVALID_TECHNICIAN, INVALID_TEAM", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping("/{id}:assign")
     public IncidentResponse assign(@PathVariable Long id, @Valid @RequestBody AssignRequest request) {
-        return assignments.assign(id, request.departmentId(), request.reason());
+        return assignments.assign(id, request.departmentId(), request.technicianId(), request.teamId(),
+                request.reason());
     }
 
     /** Historial de asignaciones, de la más reciente a la más antigua, paginado por cursor (criterio 15). */

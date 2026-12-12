@@ -44,6 +44,14 @@ class NotificationControllerAuthenticationTest {
     }
 
     @Test
+    void listMine_withDateFilterButWithoutToken_returns401() throws Exception {
+        // when / then (spec lifecycle/019, criterio 12)
+        mvc.perform(get("/api/v1/notifications?createdFrom=2026-12-06&createdTo=2026-12-06"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
     void listMine_withMalformedToken_returns401() throws Exception {
         // when / then
         mvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer no-es-un-jwt"))

@@ -40,7 +40,7 @@ class UrbanContextAuthenticatedHttpTest {
     }
     @Test void access_realLogin_enforcesOperatorAndPersistsSelection() throws Exception {
         assets.saveAndFlush(new UrbanAsset("BUS_STOPS", "auth-stop", "Activo sintético autenticado", 36.7213, -4.4214));
-        contexts.enrich(new IncidentCreated(930001L, 36.7213, -4.4214, Instant.now(), UUID.randomUUID()));
+        contexts.enrich(new IncidentCreated(930001L, 36.7213, -4.4214, Instant.now(), UUID.randomUUID(), null));
         String citizen = login("ciudadano@urbanpulse.dev");
         mvc.perform(get(URL).header("Authorization", "Bearer " + citizen))
             .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"));
