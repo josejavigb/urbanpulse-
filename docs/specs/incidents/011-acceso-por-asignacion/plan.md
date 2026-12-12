@@ -22,7 +22,7 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - `ModularityTests` en verde.
 - Verificar: `.\mvnw.cmd -B '-Dtest=ClosedTechnicianIncidentAccessTest,TechnicianIncidentAccessFallbackTest,ModularityTests' test`
 - Después: push y PR en borrador para que José implemente `lifecycle` contra la interfaz.
-- [ ] Hecho
+- [x] Hecho. `ClosedTechnicianIncidentAccessTest` (4), `TechnicianIncidentAccessFallbackTest` (3: sin otro bean, y con otro registrado antes y después) y `ModularityTests` (2) en verde; `IncidentMapQueryIntegrationTest` (11) confirma que la aplicación arranca con el bean nuevo.
 
 ### 2. Leer: detalle, listados de comentarios y adjuntos, y descarga (criterios 1, 2, 3 y 8)
 
