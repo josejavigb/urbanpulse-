@@ -38,7 +38,20 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - La interfaz se simula con `@MockitoBean TechnicianIncidentAccess`. Departamentos múltiples o vacíos, equipos y reasignaciones reales los prueba la PR de José. Aquí se prueba que `incidents` obedece la respuesta de cada petición.
 - Tests de otros bloques: con el bean que cierra, cualquier test que actúe como `TECHNICIAN` sobre detalle, comentarios o adjuntos daría 404. Se adaptan simulando `TechnicianIncidentAccess` con acceso, sin quitar aserciones, y se apunta aquí cuáles son.
 - Verificar: `.\mvnw.cmd -B '-Dtest=IncidentServiceTest,IncidentApiIntegrationTest,CommentIntegrationTest,AttachmentIntegrationTest,IncidentListIntegrationTest' test` y después `.\mvnw.cmd -B verify`, para encontrar los tests de otros bloques.
-- [ ] Hecho
+- [x] Hecho.
+  - Tests nuevos:
+    - `IncidentServiceTest`: `technicianOutOfScope_throwsNotFoundAndLogsDenial`, `technicianInScope_returnsIncident`, `technicianAuthorOutOfScope_throwsNotFound`, `accessChangesBetweenRequests_usesLatestAnswer` y `nonTechnicianRoles_neverAskTechnicianAccess` (CITIZEN, OPERATOR, ADMIN y AUDITOR).
+    - `IncidentApiIntegrationTest.getIncident_twoTechnicians_onlyTheOneInScopeSeesIt`.
+    - `CommentIntegrationTest.addAndList_asTechnicianOutOfScope_return404LikeMissingAndSaveNothing`.
+    - `AttachmentIntegrationTest.uploadListAndDownload_asTechnicianOutOfScope_return404LikeMissingAndStoreNothing`.
+  - Los unitarios estuvieron en rojo antes del cambio. Los de integración se escribieron con el cambio ya hecho.
+  - Tests existentes adaptados, todos de `incidents`, sin quitar aserciones:
+    - `IncidentServiceTest` e `IncidentMapFacadeTest`: el constructor recibe la interfaz.
+    - `IncidentServiceTest`: los casos con `TECHNICIAN` (`staffOnOthersIncident` y `operatorOrTechnicianOnOthersIncident`) simulan el ámbito.
+    - `IncidentServiceTest.findForContribution_ownerRequiresWriteRole`: `never().currentUserRoles()` pasa a `verifyNoInteractions(technicianAccess)`. Para que la autoría no cuente para el técnico (decisión del 2026-12-12), el rol se lee antes que la autoría. Se mantiene la comprobación del rol del autor (`requireAnyRole`).
+    - `CommentIntegrationTest`, `AttachmentIntegrationTest` e `IncidentListIntegrationTest`: el helper `as()` da ámbito y permiso al técnico. Los casos fuera de ámbito lo cambian.
+    - `AttachmentUploadIntegrationTest.getUpload_asStaffWhoUploaded_returnsOwnOperationWithoutWriting`: el técnico que sube tiene ámbito y permiso.
+  - Tests de otros bloques: ninguno ha fallado con el bean que cierra (`verify` completo).
 
 ### 3. Aportar (criterios 2, 6 y 8)
 
@@ -57,7 +70,12 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - `AttachmentIntegrationTest.upload_technicianSeesButCannotContribute_returns403AndStoresNothing` (ni filas ni fichero), con y sin clave de idempotencia.
   - Los tests de la 008 y la 017 (ADMIN 403, ciudadano 404, autor con rol de solo lectura 403) siguen sin cambios (criterio 8).
 - Verificar: `.\mvnw.cmd -B '-Dtest=IncidentServiceTest,CommentIntegrationTest,AttachmentIntegrationTest,AttachmentUploadIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho.
+  - Tests nuevos, en rojo antes del cambio (5 casos):
+    - `IncidentServiceTest`: `technicianOutOfScope_throwsNotFoundWithoutAskingContribute`, `technicianSeesButCannotContribute_throwsForbiddenWithoutLog`, `technicianCanContribute_returnsIncident` y `technicianAuthorWhoCannotContribute_throwsForbidden`.
+    - `CommentIntegrationTest.add_asTechnicianWhoSeesButCannotContribute_returns403AndSavesNothing`.
+    - `AttachmentIntegrationTest.upload_asTechnicianWhoSeesButCannotContribute_returns403AndStoresNothing`, con y sin `Idempotency-Key`.
+  - `.\mvnw.cmd -B verify`: 2385 tests, 0 fallos, 0 errores, 0 omitidos.
 
 ### 4. Mapa por lotes: consulta con cursor
 

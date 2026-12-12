@@ -50,11 +50,13 @@ public class IncidentService {
     private final Duration lockTimeout;
     private final CatalogService catalogService;
     private final IncidentCreationMetrics creationMetrics;
+    private final TechnicianIncidentAccess technicianAccess;
 
     public IncidentService(IncidentRepository incidentRepository, CurrentUserService currentUserService,
                            ApplicationEventPublisher eventPublisher, EntityManager entityManager,
                            @Value("${urbanpulse.incidents.lock-timeout}") Duration lockTimeout,
-                           CatalogService catalogService, IncidentCreationMetrics creationMetrics) {
+                           CatalogService catalogService, IncidentCreationMetrics creationMetrics,
+                           TechnicianIncidentAccess technicianAccess) {
         this.incidentRepository = incidentRepository;
         this.currentUserService = currentUserService;
         this.eventPublisher = eventPublisher;
@@ -62,6 +64,7 @@ public class IncidentService {
         this.lockTimeout = lockTimeout;
         this.catalogService = catalogService;
         this.creationMetrics = creationMetrics;
+        this.technicianAccess = technicianAccess;
     }
 
     /**
@@ -128,9 +131,9 @@ public class IncidentService {
     }
 
     /**
-     * Incidencia que el usuario actual puede ver: la suya o, si es personal (OPERATOR, TECHNICIAN o ADMIN), cualquiera
-     * (spec 008). Para un ciudadano sigue siendo solo la suya: 404 igual que si no existiera, para no revelar qué ids
-     * existen, y el acceso denegado queda en el log (spec 004).
+     * Incidencia que el usuario actual puede ver: la suya o, si es OPERATOR o ADMIN, cualquiera (spec 008); el
+     * TECHNICIAN, solo las de su ámbito vigente (spec 011). Fuera de lo que puede ver: 404 igual que si no existiera,
+     * para no revelar qué ids existen, y el acceso denegado queda en el log (spec 004).
      */
     @Transactional(readOnly = true)
     public IncidentResponse findForCurrentUser(Long id) {
@@ -141,8 +144,9 @@ public class IncidentService {
      * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 017): un CITIZEN en la suya
      * y OPERATOR o TECHNICIAN según el ámbito vigente. Solo la usan AttachmentService y
      * CommentService, del mismo paquete, dentro de su transacción: no forma parte de la fachada pública.
-     * @throws IncidentNotFoundException si no existe o, para un ciudadano, si es de otra persona
-     * @throws ForbiddenException si es personal que solo puede verla
+     * @throws IncidentNotFoundException si no existe, si es de otra persona para un ciudadano o si está fuera del ámbito
+     * de un técnico (spec 011)
+     * @throws ForbiddenException si puede verla pero no aportar: ADMIN, o un técnico que no la empezó ni está designado
      */
     IncidentResponse findForContribution(Long id) {
         return toResponse(checkAccess(id, true));
@@ -358,17 +362,30 @@ public class IncidentService {
     }
 
     // La lectura conserva el acceso por propiedad. La contribución exige además un rol de escritura.
+    // Para el técnico decide solo su ámbito, también si reportó la incidencia (spec 011).
     private Incident checkAccess(Long id, boolean contribution) {
         Long userId = currentUserService.currentUserId();
         Incident incident = incidentRepository.findById(id)
                 .orElseThrow(() -> new IncidentNotFoundException(id));
+        Set<Role> roles = currentUserService.currentUserRoles();
+        if (roles.contains(Role.TECHNICIAN)) {
+            if (!technicianAccess.canSee(userId, id)) {
+                // Fuera de su ámbito: 404, igual que si no existiera (criterio 1)
+                log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
+                throw new IncidentNotFoundException(id);
+            }
+            if (contribution && !technicianAccess.canContribute(userId, id)) {
+                // La ve pero no la empezó ni está designado: ya sabe que existe (criterio 6)
+                throw new ForbiddenException();
+            }
+            return incident;
+        }
         if (incident.getReporterId().equals(userId)) {
             if (contribution) {
                 currentUserService.requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
             }
             return incident;
         }
-        Set<Role> roles = currentUserService.currentUserRoles();
         if (Collections.disjoint(roles, STAFF)) {
             // Ciudadano: 404, igual que si no existiera (decision 2)
             log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);

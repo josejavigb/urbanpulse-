@@ -76,6 +76,9 @@ class IncidentServiceTest {
     @Mock
     private IncidentCreationMetrics creationMetrics;
 
+    @Mock
+    private TechnicianIncidentAccess technicianAccess;
+
     // Con stubs encadenados: lockForUpdate llama a createNativeQuery(...).setParameter(...).getSingleResult()
     @Mock(answer = Answers.RETURNS_DEEP_STUBS)
     private EntityManager entityManager;
@@ -83,7 +86,7 @@ class IncidentServiceTest {
     @Test
     void findById_withUnknownId_throwsIncidentNotFound() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         // when
@@ -99,7 +102,7 @@ class IncidentServiceTest {
     @Test
     void findById_withExistingId_returnsResponse() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Instant reportedAt = Instant.parse("2026-10-24T09:30:00Z");
         Incident incident = Incident.report(command(), 7L, reportedAt);
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
@@ -121,7 +124,7 @@ class IncidentServiceTest {
     @Test
     void changeStatus_withUnknownId_throwsIncidentNotFound() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         // when
@@ -136,7 +139,7 @@ class IncidentServiceTest {
     @Test
     void changeStatus_fromReportedToValidated_returnsPreviousStatusAndUpdatedIncident() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Instant reportedAt = Instant.parse("2026-10-24T09:30:00Z");
         Incident incident = Incident.report(command(), 7L, reportedAt);
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
@@ -154,7 +157,7 @@ class IncidentServiceTest {
     @Test
     void changePriority_withNewPriority_returnsPreviousPriorityAndUpdatedIncidentUnderTheRowLock() {
         // given (spec lifecycle/004, decisiones 1 y 7)
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
         incident.changePriority(IncidentPriority.MEDIUM, Instant.parse("2026-10-24T09:30:00Z"));
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
@@ -171,7 +174,7 @@ class IncidentServiceTest {
     @Test
     void changePriority_withUnknownId_throwsIncidentNotFound() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         // when
@@ -186,7 +189,7 @@ class IncidentServiceTest {
     @Test
     void changeStatus_withInvalidTransition_throwsInvalidStatusTransition() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
 
@@ -202,7 +205,7 @@ class IncidentServiceTest {
     @Test
     void changeStatus_locksRowWithConfiguredTimeoutBeforeChecking() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
 
@@ -221,7 +224,7 @@ class IncidentServiceTest {
     @Test
     void changeStatus_whenDeadlocked_throwsIncidentLocked() {
         // given: PostgreSQL detecta un interbloqueo al pedir la fila
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
         doThrow(new PessimisticLockException("deadlock")).when(entityManager).refresh(incident, LockModeType.PESSIMISTIC_WRITE);
@@ -241,7 +244,7 @@ class IncidentServiceTest {
         // given
         // Es la decisión 2 de la spec 007 en unidad: la transición se decide con el estado que trae el refresh,
         // no con el de memoria. Aquí el refresh simula un estado confirmado por otra transacción.
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
         incident.changeStatus(IncidentStatus.VALIDATED, Instant.now());
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
@@ -263,7 +266,7 @@ class IncidentServiceTest {
     @Test
     void changeStatus_whenLockTimesOut_throwsIncidentLocked() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
         doThrow(new LockTimeoutException("timeout")).when(entityManager).refresh(incident, LockModeType.PESSIMISTIC_WRITE);
@@ -281,7 +284,7 @@ class IncidentServiceTest {
     @Test
     void findByIdForUpdate_returnsRefreshedIncident() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
         ReflectionTestUtils.setField(incident, "id", 1L);
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
@@ -298,7 +301,7 @@ class IncidentServiceTest {
     @Test
     void findByIdForUpdate_withUnknownId_throwsIncidentNotFound() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         // when
@@ -314,7 +317,7 @@ class IncidentServiceTest {
     @Test
     void findByIdForUpdate_whenLockTimesOut_throwsIncidentLocked() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = Incident.report(command(), 7L, Instant.parse("2026-10-24T09:30:00Z"));
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
         doThrow(new LockTimeoutException("timeout")).when(entityManager).refresh(incident, LockModeType.PESSIMISTIC_WRITE);
@@ -331,7 +334,7 @@ class IncidentServiceTest {
     @Test
     void create_withValidCommand_savesIncidentWithCurrentUserAsReporter() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
         when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -367,7 +370,7 @@ class IncidentServiceTest {
     @Test
     void create_withValidCommand_publishesIncidentCreatedOnce() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
         when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -403,7 +406,7 @@ class IncidentServiceTest {
     @Test
     void create_withActiveCategory_savesCategoryId() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
         when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
@@ -421,7 +424,7 @@ class IncidentServiceTest {
     @Test
     void create_withoutCategory_savesWithoutAskingCatalog() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
         ReportIncidentCommand command = new ReportIncidentCommand(
@@ -439,7 +442,7 @@ class IncidentServiceTest {
     @Test
     void create_withUnknownOrInactiveCategory_throwsInvalidCategoryAndSavesNothing() {
         // given: el catalogo responde false tanto para una categoria inexistente como para una dada de baja
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(catalogService.categoryExists(999L)).thenReturn(false);
         ReportIncidentCommand command = new ReportIncidentCommand(
                 "Farola apagada", "Calle Larios", 999L, 36.7196, -4.4214, LocationSource.MAP, null);
@@ -458,7 +461,7 @@ class IncidentServiceTest {
     @Test
     void create_withoutSession_throwsUnauthenticatedBeforeAskingCatalog() {
         // given: sin sesión y con una categoría que no existe, el 401 va antes que el 422
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenThrow(new UnauthenticatedException());
         ReportIncidentCommand command = new ReportIncidentCommand(
                 "Farola apagada", "Calle Larios", 999L, 36.7196, -4.4214, LocationSource.MAP, null);
@@ -474,7 +477,7 @@ class IncidentServiceTest {
     @Test
     void findForCurrentUser_withOwnIncident_returnsResponse() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
 
@@ -489,7 +492,7 @@ class IncidentServiceTest {
     @Test
     void findForCurrentUser_withOtherUsersIncident_throwsNotFoundAndLogsDenial(CapturedOutput output) {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
 
@@ -507,7 +510,7 @@ class IncidentServiceTest {
     @Test
     void findForCurrentUser_withUnknownId_throwsNotFound() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
@@ -524,10 +527,12 @@ class IncidentServiceTest {
     @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
     void findForCurrentUser_staffOnOthersIncident_returnsItWithoutLoggingDenial(Role role, CapturedOutput output) {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        // El técnico, solo dentro de su ámbito (spec 011); los demás roles no lo consultan
+        lenient().when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
 
         // when
         IncidentResponse response = service.findForCurrentUser(1L);
@@ -538,9 +543,99 @@ class IncidentServiceTest {
     }
 
     @Test
+    void findForCurrentUser_technicianOutOfScope_throwsNotFoundAndLogsDenial(CapturedOutput output) {
+        // given: la misma respuesta que para una incidencia inexistente (spec 011, criterio 1)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(false);
+
+        // when
+        IncidentNotFoundException exception =
+                catchThrowableOfType(() -> service.findForCurrentUser(1L), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+        assertThat(exception.getMessage()).isEqualTo("No existe la incidencia 1");
+        assertThat(output.getAll()).contains("Acceso denegado a la incidencia 1 para el usuario 8");
+    }
+
+    @Test
+    void findForCurrentUser_technicianInScope_returnsIncident() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
+
+        // when
+        IncidentResponse response = service.findForCurrentUser(1L);
+
+        // then
+        assertThat(response.reporterId()).isEqualTo(7L);
+        verify(technicianAccess, never()).canContribute(any(), any());
+    }
+
+    @Test
+    void findForCurrentUser_technicianAuthorOutOfScope_throwsNotFound() {
+        // given: para el técnico decide solo el ámbito, aunque reportara la incidencia antes de la spec 017
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(8L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(false);
+
+        // when
+        IncidentNotFoundException exception =
+                catchThrowableOfType(() -> service.findForCurrentUser(1L), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+    }
+
+    @Test
+    void findForCurrentUser_accessChangesBetweenRequests_usesLatestAnswer() {
+        // given: una reasignación confirmada cuenta en la siguiente petición, sin caché (spec 011, criterio 3)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(true, false);
+
+        // when
+        IncidentResponse before = service.findForCurrentUser(1L);
+        Throwable after = catchThrowable(() -> service.findForCurrentUser(1L));
+
+        // then
+        assertThat(before.reporterId()).isEqualTo(7L);
+        assertThat(after).isInstanceOf(IncidentNotFoundException.class);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"CITIZEN", "OPERATOR", "ADMIN", "AUDITOR"})
+    void findForCurrentUser_nonTechnicianRoles_neverAskTechnicianAccess(Role role) {
+        // given: la interfaz solo se consulta para TECHNICIAN (spec 011, criterio 8)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        lenient().when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(8L)));
+
+        // when
+        IncidentResponse response = service.findForCurrentUser(1L);
+
+        // then
+        assertThat(response.reporterId()).isEqualTo(8L);
+        verifyNoInteractions(technicianAccess);
+    }
+
+    @Test
     void findForCurrentUser_citizenOnOthersIncident_throwsNotFoundAndLogsDenial(CapturedOutput output) {
         // given: comportamiento que usa P3 en reopen e historial (spec 008, criterio 16)
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
@@ -558,7 +653,7 @@ class IncidentServiceTest {
     @Test
     void findForCurrentUser_withUnknownId_throwsNotFoundBeforeReadingRoles() {
         // given: sin incidencia no hace falta mirar los roles (404 igual para todos)
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
@@ -575,7 +670,7 @@ class IncidentServiceTest {
     @Test
     void findForContribution_ownerRequiresWriteRole() {
         // El autor debe tener uno de los roles de contribución de la spec 017.
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
 
@@ -583,16 +678,16 @@ class IncidentServiceTest {
         IncidentResponse response = service.findForContribution(1L);
         verify(currentUserService).requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
 
-        // then
+        // then: el autor sin rol de técnico no consulta el ámbito (spec 011, criterio 8)
         assertThat(response.reporterId()).isEqualTo(7L);
-        verify(currentUserService, never()).currentUserRoles();
+        verifyNoInteractions(technicianAccess);
     }
 
     @Test
     @org.junit.jupiter.api.Tag("regression")
     void findForContribution_readOnlyOwner_isForbidden() {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager,
-                LOCK_TIMEOUT, catalogService, creationMetrics);
+                LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
         doThrow(new ForbiddenException()).when(currentUserService)
@@ -604,11 +699,13 @@ class IncidentServiceTest {
     @ParameterizedTest
     @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN"})
     void findForContribution_operatorOrTechnicianOnOthersIncident_returnsIt(Role role) {
-        // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        // given: el técnico, con acceso según su ámbito (spec 011)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        lenient().when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
+        lenient().when(technicianAccess.canContribute(8L, 1L)).thenReturn(true);
 
         // when
         IncidentResponse response = service.findForContribution(1L);
@@ -618,9 +715,80 @@ class IncidentServiceTest {
     }
 
     @Test
+    void findForContribution_technicianOutOfScope_throwsNotFoundWithoutAskingContribute() {
+        // given: el 404 va antes que el 403 (spec 011, criterio 2)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(false);
+
+        // when
+        IncidentNotFoundException exception =
+                catchThrowableOfType(() -> service.findForContribution(1L), IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("INCIDENT_NOT_FOUND");
+        verify(technicianAccess, never()).canContribute(any(), any());
+    }
+
+    @Test
+    void findForContribution_technicianSeesButCannotContribute_throwsForbiddenWithoutLog(CapturedOutput output) {
+        // given: la ve, así que no hay nada que ocultar (spec 011, criterio 6)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
+        when(technicianAccess.canContribute(8L, 1L)).thenReturn(false);
+
+        // when
+        ForbiddenException exception =
+                catchThrowableOfType(() -> service.findForContribution(1L), ForbiddenException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("FORBIDDEN");
+        assertThat(output.getAll()).doesNotContain("Acceso denegado");
+    }
+
+    @Test
+    void findForContribution_technicianCanContribute_returnsIncident() {
+        // given
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
+        when(technicianAccess.canContribute(8L, 1L)).thenReturn(true);
+
+        // when
+        IncidentResponse response = service.findForContribution(1L);
+
+        // then
+        assertThat(response.reporterId()).isEqualTo(7L);
+    }
+
+    @Test
+    void findForContribution_technicianAuthorWhoCannotContribute_throwsForbidden() {
+        // given: para el técnico la autoría no da permiso (spec 011 y 017)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(8L);
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(8L)));
+        when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
+        when(technicianAccess.canContribute(8L, 1L)).thenReturn(false);
+
+        // when / then
+        assertThat(catchThrowable(() -> service.findForContribution(1L))).isInstanceOf(ForbiddenException.class);
+        verify(currentUserService, never()).requireAnyRole(any(Role[].class));
+    }
+
+    @Test
     void findForContribution_adminOnOthersIncident_throwsForbiddenWithoutLog(CapturedOutput output) {
         // given: el ADMIN puede ver la incidencia pero no aportar
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.ADMIN));
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
@@ -638,7 +806,7 @@ class IncidentServiceTest {
     @Test
     void findForContribution_citizenOnOthersIncident_throwsNotFound() {
         // given: el 404 va antes que el 403
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
@@ -655,7 +823,7 @@ class IncidentServiceTest {
     @Test
     void findById_withOtherUsersIncident_returnsIt() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
 
         // when
@@ -669,7 +837,7 @@ class IncidentServiceTest {
     @Test
     void uuidOf_withKnownId_returnsUuid() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = incidentOf(7L);
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
 
@@ -683,7 +851,7 @@ class IncidentServiceTest {
     @Test
     void idOf_withKnownUuid_returnsId() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = incidentOf(7L);
         ReflectionTestUtils.setField(incident, "id", 42L);
         when(repository.findByUuid(incident.getUuid())).thenReturn(Optional.of(incident));
@@ -698,7 +866,7 @@ class IncidentServiceTest {
     @Test
     void uuidOf_withUnknownId_throwsIncidentNotFound() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(repository.findById(99L)).thenReturn(Optional.empty());
 
         // when
@@ -714,7 +882,7 @@ class IncidentServiceTest {
     @Test
     void idOf_withUnknownUuid_throwsIncidentNotFound() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         UUID unknown = UUID.randomUUID();
         when(repository.findByUuid(unknown)).thenReturn(Optional.empty());
 
@@ -732,7 +900,7 @@ class IncidentServiceTest {
     @Test
     void uuidOfAndIdOf_withoutSession_doNotTouchCurrentUserService() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Incident incident = incidentOf(7L);
         when(repository.findById(1L)).thenReturn(Optional.of(incident));
         when(repository.findByUuid(incident.getUuid())).thenReturn(Optional.of(incident));
@@ -748,7 +916,7 @@ class IncidentServiceTest {
     @Test
     void findMine_withoutToken_queriesFirstPageWithPageSizePlusOne() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.findByReporterIdOrderByCreatedAtDescIdDesc(7L, Limit.of(3)))
                 .thenReturn(List.of(incidentOf(7L), incidentOf(7L)));
@@ -768,7 +936,7 @@ class IncidentServiceTest {
     @Test
     void findMine_withToken_queriesRowsAfterCursor() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         Instant cursorTime = Instant.parse("2026-10-24T18:11:00Z");
         String token = new PageCursor(cursorTime, 37L).encode();
         when(currentUserService.currentUserId()).thenReturn(7L);
@@ -788,7 +956,7 @@ class IncidentServiceTest {
     @Test
     void findMine_withInvalidToken_throwsInvalidPageToken() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
 
         // when
         PageCursor.InvalidPageTokenException exception = catchThrowableOfType(
@@ -802,7 +970,7 @@ class IncidentServiceTest {
     @Test
     void findOpenWithinDistance_returnsOnlyCandidatesWithinRadius() {
         // given
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         double lat = 36.7196, lon = -4.4214;
         Instant now = Instant.parse("2026-10-30T10:00:00Z");
         // closeIncident: ~14 m al norte — debe aparecer

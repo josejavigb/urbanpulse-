@@ -29,7 +29,8 @@ class IncidentMapFacadeTest {
         var identity = mock(CurrentUserService.class);
         var events = mock(ApplicationEventPublisher.class);
         var service = new IncidentService(repository, identity, events, mock(EntityManager.class),
-                Duration.ofSeconds(3), mock(CatalogService.class), mock(IncidentCreationMetrics.class));
+                Duration.ofSeconds(3), mock(CatalogService.class), mock(IncidentCreationMetrics.class),
+                mock(TechnicianIncidentAccess.class));
         var bounds = new GeoBoundingBox(36.5, 37, -4.5, -4);
         var filters = new IncidentSearchCriteria(EnumSet.allOf(IncidentStatus.class), null, null, null, null);
         var candidates = IntStream.range(0, count).mapToObj(i -> new IncidentMapCandidate((long) i,
