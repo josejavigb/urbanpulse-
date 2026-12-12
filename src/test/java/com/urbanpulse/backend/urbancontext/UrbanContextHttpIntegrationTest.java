@@ -32,7 +32,7 @@ class UrbanContextHttpIntegrationTest {
     @Test void select_thenConsult_persistsCandidateThroughHttp() throws Exception {
         when(users.currentUserId()).thenReturn(1L);
         assets.saveAndFlush(new UrbanAsset("BUS_STOPS", "http-stop", "Parada sintética HTTP", 36.7213, -4.4214));
-        service.enrich(new IncidentCreated(920001L, 36.7213, -4.4214, Instant.now(), UUID.randomUUID()));
+        service.enrich(new IncidentCreated(920001L, 36.7213, -4.4214, Instant.now(), UUID.randomUUID(), null));
         String url = "/api/v1/incidents/920001/urban-context";
         mvc.perform(get(url)).andExpect(status().isOk()).andExpect(jsonPath("$.selectedAsset").doesNotExist());
         mvc.perform(post(url + ":select-asset").contentType("application/json")
