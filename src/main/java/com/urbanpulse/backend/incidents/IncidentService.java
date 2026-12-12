@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -282,6 +283,8 @@ public class IncidentService {
         }
         Long technicianId = currentUserService.currentUserId();
         List<IncidentMapCandidate> visible = new ArrayList<>();
+        // Los lotes no comparten instantánea: si una prioridad cambia entre dos lotes, el punto puede volver a salir
+        Set<Long> seen = new HashSet<>();
         IncidentSearchCursor after = null;
         List<IncidentMapCandidate> batch;
         // ponytail: sin tope de lotes, las lecturas crecen con los candidatos ajenos del área (deuda D-32)
@@ -293,7 +296,8 @@ public class IncidentService {
             Set<Long> allowed = technicianAccess.visibleAmong(technicianId,
                     batch.stream().map(IncidentMapCandidate::id).toList());
             for (IncidentMapCandidate candidate : batch) {
-                if (allowed.contains(candidate.id()) && visible.add(candidate) && visible.size() > limit) {
+                if (allowed.contains(candidate.id()) && seen.add(candidate.id()) && visible.add(candidate)
+                        && visible.size() > limit) {
                     break;
                 }
             }

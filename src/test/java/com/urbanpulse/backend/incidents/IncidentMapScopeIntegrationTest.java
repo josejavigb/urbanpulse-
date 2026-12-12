@@ -32,6 +32,7 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -226,6 +227,31 @@ class IncidentMapScopeIntegrationTest {
         assertThat(all.items()).hasSize(IncidentMapCriteria.MAX_LIMIT);
         assertThat(all.truncated()).isTrue();
         assertThat(batchSizes).containsExactly(1001);
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
+    void findForMap_priorityLoweredBetweenBatches_returnsEachPointOnce() {
+        // given: visibles el primero y el noveno de 10, en lotes de 4. Mientras se filtra el primer lote, el primer
+        // punto baja a prioridad nula y pasa detrás del cursor, así que el último lote lo vuelve a leer
+        List<Long> points = points(10);
+        see(TECHNICIAN, points.get(0), points.get(8));
+        // doAnswer: when(...) ejecutaría la respuesta anterior al registrarla y contaría un lote de más
+        doAnswer(invocation -> {
+            Collection<Long> ids = invocation.getArgument(1);
+            if (batchSizes.isEmpty()) {
+                jdbc.update("update incidents set priority = null where id = ?", points.get(0));
+            }
+            batchSizes.add(ids.size());
+            return ids.stream().filter(scope.get(TECHNICIAN)::contains).collect(Collectors.toSet());
+        }).when(access).visibleAmong(any(), anyCollection());
+
+        // when
+        var result = service.findForMap(criteria(LIMIT));
+
+        // then: cada punto una vez, y el repetido no cuenta para truncated
+        assertThat(ids(result)).containsExactly(points.get(0), points.get(8));
+        assertThat(result.truncated()).isFalse();
     }
 
     @ParameterizedTest

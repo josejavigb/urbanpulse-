@@ -20,7 +20,7 @@ import java.util.Set;
 public interface TechnicianIncidentAccess {
 
     /** Ids que admite como mucho cada llamada a {@link #visibleAmong}: un lote del mapa, {@code limit + 1}. */
-    int MAX_IDS_PER_CALL = 1001;
+    int MAX_IDS_PER_CALL = IncidentMapCriteria.MAX_LIMIT + 1;
 
     /**
      * Indica si el técnico puede ver la incidencia: detalle, comentarios, evidencias y mapa. La ve si la asignación

@@ -196,12 +196,15 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
     - la autoría del paso de `search` en la spec;
     - el aviso de los historiales de `lifecycle` en la spec y en D-22;
     - el recuento del paso 3.
-  - Pendiente: `/code-review` sobre el diff.
+  - `/code-review` (dos ejes) sin violaciones duras ni incumplimientos de la spec. Se corrigió:
+    - un punto podía salir dos veces si su prioridad cambiaba entre dos lotes, porque los lotes no comparten instantánea. Lo reproduce `IncidentMapScopeIntegrationTest.findForMap_priorityLoweredBetweenBatches_returnsEachPointOnce` (`@Tag("regression")`), que falló antes de corregirlo. `findForMap` lleva la cuenta de los ids ya vistos;
+    - `MAX_IDS_PER_CALL` se deriva de `IncidentMapCriteria.MAX_LIMIT + 1`.
+  - Olores menores que no se tocan: el `deny` repetido en `checkAccess`, la regla de visibilidad escrita tres veces en el script de medición y dos nombres de test algo largos.
   - La spec sigue en `borrador` hasta decidir las preguntas abiertas 1 (ADR-0019) y 2 (coste del mapa) y fusionar la PR de `lifecycle`.
 
 ## Verificación final
 
-- [x] `.\mvnw.cmd -B verify` en verde (2399 tests), con la tabla criterio → test de `spec-verifier`. Los criterios 3 y 6 solo los cubre `incidents` con dobles; la regla real la prueba la PR de `lifecycle` (D-33).
+- [x] `.\mvnw.cmd -B verify` en verde (2405 tests, tras el `/code-review`), con la tabla criterio → test de `spec-verifier`. Los criterios 3 y 6 solo los cubre `incidents` con dobles; la regla real la prueba la PR de `lifecycle` (D-33).
 - [x] `ModularityTests` en verde: `incidents` no depende de `lifecycle`.
 - [x] Tests de otros bloques: solo los de `search` del paso 7, que es un paso declarado. Con el bean que cierra no ha fallado ninguno más.
 
