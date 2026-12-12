@@ -12,15 +12,20 @@ import com.urbanpulse.backend.lifecycle.domain.Notification;
 import com.urbanpulse.backend.lifecycle.domain.NotificationPreference;
 import com.urbanpulse.backend.lifecycle.domain.NotificationPreferenceRepository;
 import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
+import com.urbanpulse.backend.lifecycle.domain.StatusChange;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 
 /**
  * Aviso al ciudadano antes del cierre automático (spec lifecycle/017, decisión 8, criterios 15, 16 y 20): el mismo
@@ -35,6 +40,9 @@ class AutoCloseWarningsTest {
     private static final Instant NOW = Instant.parse("2026-12-11T03:00:00Z");
 
     @Mock
+    private StatusChangeRepository statusChangeRepository;
+
+    @Mock
     private NotificationRepository notificationRepository;
 
     @Mock
@@ -47,12 +55,14 @@ class AutoCloseWarningsTest {
 
     @BeforeEach
     void setUp() {
-        warnings = new AutoCloseWarnings(notificationRepository, preferenceRepository, eventPublisher);
+        warnings = new AutoCloseWarnings(statusChangeRepository, notificationRepository, preferenceRepository,
+                eventPublisher);
     }
 
     @Test
     void warn_withoutEmail_storesTheWarningInTheAppWithTheResolutionKey() {
         // given
+        givenLastChange(RESOLVED_CHANGE);
         when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
 
         // when
@@ -73,6 +83,7 @@ class AutoCloseWarningsTest {
     @Test
     void warn_withEmailEnabled_storesPendingAndPublishesNotificationCreated() {
         // given (criterio 20)
+        givenLastChange(RESOLVED_CHANGE);
         NotificationPreference preference = mock(NotificationPreference.class);
         when(preference.isEmailEnabled()).thenReturn(true);
         when(preferenceRepository.findByUserId(REPORTER)).thenReturn(Optional.of(preference));
@@ -93,6 +104,7 @@ class AutoCloseWarningsTest {
     @Test
     void warn_alreadyStored_publishesNothing() {
         // given (criterio 16): la segunda ejecución, u otra instancia, no inserta y no envía otro correo
+        givenLastChange(RESOLVED_CHANGE);
         NotificationPreference preference = mock(NotificationPreference.class);
         when(preference.isEmailEnabled()).thenReturn(true);
         when(preferenceRepository.findByUserId(REPORTER)).thenReturn(Optional.of(preference));
@@ -104,6 +116,27 @@ class AutoCloseWarningsTest {
         // then
         assertThat(inserted).isFalse();
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    @Tag("regression")
+    void warn_whenTheResolutionIsNoLongerTheLastChange_storesNothing() {
+        // given (decisión 8): se reabrió o se confirmó después de que la tarea leyera el RESOLVED
+        givenLastChange(RESOLVED_CHANGE + 1);
+
+        // when
+        boolean inserted = warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 2, NOW);
+
+        // then
+        assertThat(inserted).isFalse();
+        verifyNoInteractions(notificationRepository, eventPublisher);
+    }
+
+    private void givenLastChange(Long changeId) {
+        StatusChange last = mock(StatusChange.class);
+        when(last.getId()).thenReturn(changeId);
+        when(statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(INCIDENT, Limit.of(1)))
+                .thenReturn(List.of(last));
     }
 
     private Notification inserted() {

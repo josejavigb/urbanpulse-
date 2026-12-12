@@ -167,7 +167,7 @@ class AutoCloseTask {
         // Redondeo hacia arriba: -floorDiv(-x, d) es el techo de x / d
         long daysLeft = Math.max(1, -Math.floorDiv(-nanosLeft, NANOS_PER_DAY));
         try {
-            // Solo cuenta si el aviso es nuevo: en las ejecuciones siguientes ya lo tiene
+            // Solo cuenta si el aviso es nuevo: puede tenerlo ya, o la incidencia ya no seguir resuelta
             return warnings.warn(incident.reporterId(), incident.id(), incident.title(), resolved.getId(), daysLeft,
                     now) ? Outcome.WARNED : Outcome.NONE;
         } catch (RuntimeException e) {

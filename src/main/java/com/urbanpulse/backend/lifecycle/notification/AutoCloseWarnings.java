@@ -3,7 +3,9 @@ package com.urbanpulse.backend.lifecycle.notification;
 import com.urbanpulse.backend.lifecycle.domain.Notification;
 import com.urbanpulse.backend.lifecycle.domain.NotificationPreferenceRepository;
 import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,24 +19,37 @@ import java.time.Instant;
 @Component
 public class AutoCloseWarnings {
 
+    private final StatusChangeRepository statusChangeRepository;
     private final NotificationWriter writer;
 
-    AutoCloseWarnings(NotificationRepository notificationRepository,
+    AutoCloseWarnings(StatusChangeRepository statusChangeRepository,
+                      NotificationRepository notificationRepository,
                       NotificationPreferenceRepository preferenceRepository,
                       ApplicationEventPublisher eventPublisher) {
+        this.statusChangeRepository = statusChangeRepository;
         this.writer = new NotificationWriter(notificationRepository, preferenceRepository, eventPublisher);
     }
 
     /**
      * Avisa al dueño de que su incidencia se cerrará dentro de daysLeft días, en su propia transacción: el correo, si lo
      * tiene activo, sale después del commit. resolvedChangeId es el StatusChange a RESOLVED: otra resolución, otro
-     * aviso. Devuelve si lo ha creado: false si ya lo tenía de una ejecución anterior.
+     * aviso. Antes de crearlo vuelve a comprobar, sin bloqueo, que esa resolución sigue siendo el último cambio: el
+     * ciudadano puede haberla reabierto o confirmado mientras corre la tarea. Devuelve si lo ha creado: false si ya no
+     * sigue resuelta o si ya lo tenía de una ejecución anterior.
      */
     @Transactional
     public boolean warn(Long reporterId, Long incidentId, String title, Long resolvedChangeId, long daysLeft,
                      Instant now) {
+        if (!isLastChange(incidentId, resolvedChangeId)) {
+            return false;
+        }
         return writer.insertAndQueueEmail(Notification.create(reporterId, incidentId,
                 NotificationMessages.autoCloseWarning(title, daysLeft), EventKeys.autoCloseWarning(resolvedChangeId),
                 now));
+    }
+
+    private boolean isLastChange(Long incidentId, Long changeId) {
+        return statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, Limit.of(1)).stream()
+                .anyMatch(last -> last.getId().equals(changeId));
     }
 }

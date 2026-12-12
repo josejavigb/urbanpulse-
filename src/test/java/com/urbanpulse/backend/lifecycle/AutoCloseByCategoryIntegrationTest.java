@@ -14,14 +14,19 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
+import com.urbanpulse.backend.lifecycle.notification.AutoCloseWarnings;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -50,6 +55,9 @@ class AutoCloseByCategoryIntegrationTest {
 
     @Autowired
     private AutoCloseTask task;
+
+    @Autowired
+    private AutoCloseWarnings warnings;
 
     @Autowired
     private AutoCloseDeadlineService deadlineService;
@@ -241,6 +249,29 @@ class AutoCloseByCategoryIntegrationTest {
         assertThat(warningsOf(citizen, incidentId)).singleElement()
                 .satisfies(warning -> assertThat(warning.get("email_status")).isNull());
         await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).until(() -> sentTo(citizen).isEmpty());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"REOPENED", "CLOSED"})
+    @Tag("regression")
+    void warn_whenTheCitizenReopensOrConfirmsMeanwhile_createsNoWarning(String newStatus) {
+        // given (decisión 8): la tarea ya ha leído el RESOLVED y el ciudadano la reabre o la confirma justo después
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedAgo(citizen, null, "132 hours");
+        long resolvedChangeId = jdbc.queryForObject(
+                "select id from status_changes where incident_id = ? and to_status = 'RESOLVED'", Long.class, incidentId);
+        Instant taskNow = Instant.now();
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, ?, 'RESOLVED', ?, 'Cambio del ciudadano', now() + interval '1 second')""",
+                incidentId, citizen, newStatus);
+
+        // when
+        boolean created = warnings.warn(citizen, incidentId, "Farola apagada", resolvedChangeId, 2, taskNow);
+
+        // then
+        assertThat(created).isFalse();
+        assertThat(warningsOf(citizen, incidentId)).isEmpty();
     }
 
     // Una categoría activa nueva del catálogo real de identity, con un departamento cualquiera
