@@ -77,7 +77,7 @@ class AttachmentReservations {
             quota.require(incidentId, uploaderId, upload.expected().sizeBytes());
             Attachment reserved = Attachment.reserve(incidentId, uploaderId, UUID.randomUUID().toString(), location,
                     upload.type(), upload.expected(), idempotencyKey, upload.receivedSha256(), now,
-                    now.plus(reservationTtl));
+                    now.plus(reservationTtl), upload.reportId());
             try {
                 return new Reservation(attachmentRepository.saveAndFlush(reserved), false);
             } catch (DataIntegrityViolationException e) {

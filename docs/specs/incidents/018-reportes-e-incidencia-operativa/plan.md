@@ -58,7 +58,14 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `CommentIntegrationTest.add_byReporterStoresReportId_byStaffLeavesItNull`;
   - `AttachmentIntegrationTest.upload_byReporterStoresReportId_byStaffLeavesItNull`.
 - **Verificar:** `./mvnw -Dtest='CommentIntegrationTest,AttachmentIntegrationTest,AttachmentUploadIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho.
+  - `Comment.post` y `Attachment.store` y `reserve` reciben `reportId`. `PreparedUpload` lo lleva por los dos caminos de subida (`forReport`).
+  - `IncidentService.reportOf` da el id de la incidencia si el autor es el reportante, o nulo. Lleva un comentario `ponytail`: la PR 2 lo busca en `reports`.
+  - Fallaron antes del cambio:
+    - `CommentIntegrationTest.add_byReporterStoresReportId_byStaffLeavesItNull`;
+    - `AttachmentIntegrationTest.upload_byReporterStoresReportId_byStaffLeavesItNull`, con clave y sin ella.
+  - Tests existentes adaptados: las llamadas a las factorías en 6 clases de test añaden `null` como reporte, sin cambiar ninguna aserción.
+  - Resultado: 156 tests en verde.
 
 ### 5. Datos de volumen y cierre de la PR 1
 

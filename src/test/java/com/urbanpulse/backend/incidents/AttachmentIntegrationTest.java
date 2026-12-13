@@ -349,6 +349,32 @@ class AttachmentIntegrationTest {
     }
 
     @Test
+    void upload_byReporterStoresReportId_byStaffLeavesItNull() throws Exception {
+        // given: lo que aporta el ciudadano va a su reporte, con y sin clave; lo del personal no (spec 018)
+        long owner = nextUser();
+        long operator = nextUser();
+        long incidentId = createIncidentFor(owner);
+        long ownerPhoto = uploadJpegAndGetId(owner, incidentId);
+        MvcResult withKey = mvc.perform(multipart(UPLOAD_URL, incidentId)
+                .file(new MockMultipartFile("file", "foto.jpg", "image/jpeg", jpeg()))
+                .header("Idempotency-Key", UUID.randomUUID().toString())).andReturn();
+        long ownerPhotoWithKey = JsonPath.<Number>read(withKey.getResponse().getContentAsString(), "$.id").longValue();
+        as(operator, Role.OPERATOR);
+
+        // when
+        long operatorPhoto = uploadJpegAndGetId(operator, incidentId);
+
+        // then
+        assertThat(reportIdOf(ownerPhoto)).isEqualTo(incidentId);
+        assertThat(reportIdOf(ownerPhotoWithKey)).isEqualTo(incidentId);
+        assertThat(reportIdOf(operatorPhoto)).isNull();
+    }
+
+    private Long reportIdOf(long attachmentId) {
+        return jdbc.queryForObject("select report_id from attachments where id = ?", Long.class, attachmentId);
+    }
+
+    @Test
     void upload_asAdminOnOthersIncident_returns403AndStoresNothing() throws Exception {
         // given
         long owner = nextUser();

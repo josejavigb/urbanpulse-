@@ -261,7 +261,7 @@ class CommentServiceTest {
     }
 
     private static Comment commentOf(Long id) {
-        Comment comment = Comment.post(42L, 7L, "texto", Instant.parse("2026-10-25T19:00:00Z"));
+        Comment comment = Comment.post(42L, 7L, "texto", Instant.parse("2026-10-25T19:00:00Z"), null);
         ReflectionTestUtils.setField(comment, "id", id);
         return comment;
     }

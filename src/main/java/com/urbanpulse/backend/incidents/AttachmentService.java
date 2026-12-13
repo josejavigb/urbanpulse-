@@ -160,7 +160,8 @@ public class AttachmentService {
         });
 
         Attachment saved = attachmentRepository.save(Attachment.store(
-                incidentId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant()));
+                incidentId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant(),
+                prepared.reportId()));
         return toResponse(saved);
     }
 
@@ -226,7 +227,8 @@ public class AttachmentService {
                 .filter(detected -> detected.matchesDeclared(declaredContentType))
                 .orElseThrow(() -> new AttachmentTypeNotAllowedException(declaredContentType));
         // La huella del objeto es la de los bytes saneados; la de lo recibido identifica la subida al repetir la clave
-        return PreparedUpload.of(type, received, PhotoMetadataStripper.strip(type, received));
+        return PreparedUpload.of(type, received, PhotoMetadataStripper.strip(type, received))
+                .forReport(IncidentService.reportOf(incident, currentUserService.currentUserId()));
     }
 
     private static byte[] readAll(InputStream content) {

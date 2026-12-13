@@ -153,6 +153,16 @@ public class IncidentService {
     }
 
     /**
+     * Reporte desde el que aporta el usuario a una incidencia (spec 018): el suyo si es quien la reportó, o nulo si
+     * aporta el personal.
+     */
+    // ponytail: con un reporte por incidencia, el del reportante tiene el id de la incidencia; la PR 2 de la spec 018
+    // lo busca en reports cuando unir y separar permitan varios
+    static Long reportOf(IncidentResponse incident, Long userId) {
+        return userId.equals(incident.reporterId()) ? incident.id() : null;
+    }
+
+    /**
      * Incidencias del usuario actual, de la mas reciente a la mas antigua, paginadas por cursor (spec 004).
      * El controlador valida pageSize (1-100).
      */

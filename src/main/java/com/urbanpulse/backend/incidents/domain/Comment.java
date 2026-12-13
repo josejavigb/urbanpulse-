@@ -39,12 +39,18 @@ public class Comment {
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
 
+    // El reporte del ciudadano que lo escribe; nulo si lo escribe el personal (spec incidents/018)
+    @Column(name = "report_id", updatable = false)
+    private Long reportId;
+
     /**
-     * Unica forma de crear un comentario. createdAt se trunca a microsegundos, como en Incident.
+     * Unica forma de crear un comentario. createdAt se trunca a microsegundos, como en Incident. reportId es el
+     * reporte del ciudadano que lo escribe, o nulo si lo escribe el personal.
      */
-    public static Comment post(Long incidentId, Long authorId, String body, Instant createdAt) {
+    public static Comment post(Long incidentId, Long authorId, String body, Instant createdAt, Long reportId) {
         Comment comment = new Comment();
         comment.incidentId = incidentId;
+        comment.reportId = reportId;
         comment.authorId = authorId;
         comment.body = body;
         comment.createdAt = createdAt.truncatedTo(ChronoUnit.MICROS);

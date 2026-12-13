@@ -50,8 +50,9 @@ public class CommentService {
             throw new IncidentNotAcceptingCommentsException(incidentId, incident.status());
         }
 
+        Long authorId = currentUserService.currentUserId();
         Comment saved = commentRepository.save(Comment.post(
-                incidentId, currentUserService.currentUserId(), command.body(), Instant.now()));
+                incidentId, authorId, command.body(), Instant.now(), IncidentService.reportOf(incident, authorId)));
         eventPublisher.publishEvent(
                 new CommentAdded(incidentId, saved.getId(), saved.getAuthorId(), saved.getCreatedAt()));
         return toResponse(saved);
