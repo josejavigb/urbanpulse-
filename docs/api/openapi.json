@@ -211,6 +211,42 @@
         },
         "type": "object"
       },
+      "AutoCloseDeadlineResponse": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "days": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AutoCloseDeadlinesResponse": {
+        "properties": {
+          "deadlines": {
+            "items": {
+              "$ref": "#/components/schemas/AutoCloseDeadlineResponse"
+            },
+            "type": "array"
+          },
+          "defaultDays": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "CategoryResponse": {
         "properties": {
           "active": {
@@ -1097,6 +1133,20 @@
         ],
         "type": "object"
       },
+      "SetAutoCloseDeadlineRequest": {
+        "properties": {
+          "days": {
+            "format": "int32",
+            "maximum": 90,
+            "minimum": 3,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "type": "object"
+      },
       "SetPriorityRequest": {
         "properties": {
           "acceptedSuggestion": {
@@ -1795,6 +1845,199 @@
         ]
       }
     },
+    "/api/v1/auto-close-deadlines": {
+      "get": {
+        "operationId": "list_5",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCloseDeadlinesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          }
+        },
+        "tags": [
+          "auto-close-deadline-controller"
+        ]
+      }
+    },
+    "/api/v1/auto-close-deadlines/{categoryId}": {
+      "delete": {
+        "operationId": "remove_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Quitado"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (categoryId no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La categoría no tiene plazo de cierre propio: AUTO_CLOSE_DEADLINE_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "auto-close-deadline-controller"
+        ]
+      },
+      "put": {
+        "operationId": "set_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAutoCloseDeadlineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCloseDeadlineResponse"
+                }
+              }
+            },
+            "description": "Sustituido, o ya era el mismo"
+          },
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCloseDeadlineResponse"
+                }
+              }
+            },
+            "description": "Creado"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (categoryId no numérico, o cuerpo que no se puede interpretar o con days que no es un número entero): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición no válida (days de 3 a 90), o categoría que no existe o está dada de baja: VALIDATION_ERROR, INVALID_CATEGORY"
+          }
+        },
+        "tags": [
+          "auto-close-deadline-controller"
+        ]
+      }
+    },
     "/api/v1/categories": {
       "get": {
         "operationId": "list_3",
@@ -1818,11 +2061,12 @@
                   "items": {
                     "$ref": "#/components/schemas/CategoryResponse"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Catálogo cerrado (DD-001, Q-3): como mucho 100 categorías"
           }
         },
         "security": [ ],
@@ -2015,11 +2259,12 @@
                   "items": {
                     "$ref": "#/components/schemas/DepartmentResponse"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Catálogo cerrado (DD-001, Q-3): como mucho 50 departamentos"
           }
         },
         "security": [ ],
@@ -2159,11 +2404,12 @@
                   "items": {
                     "$ref": "#/components/schemas/TeamResponse"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Equipos del departamento: como mucho 50 (catálogo cerrado, spec shared/003)"
           }
         },
         "tags": [
@@ -2232,11 +2478,12 @@
                   "items": {
                     "$ref": "#/components/schemas/TechnicianSummary"
                   },
+                  "maxItems": 200,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Técnicos del departamento: como mucho 200 (catálogo cerrado, spec shared/003)"
           }
         },
         "tags": [
@@ -3213,7 +3460,7 @@
                 }
               }
             },
-            "description": "Transición no permitida, asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED"
+            "description": "Transición no permitida (solo se asigna desde VALIDATED, REOPENED, ASSIGNED o IN_PROGRESS), asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED"
           },
           "422": {
             "content": {
@@ -4365,6 +4612,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Día de creación inicial, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Día de creación final, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -4386,7 +4653,7 @@
                 }
               }
             },
-            "description": "Petición mal formada (pageSize no numérico) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN"
+            "description": "Petición mal formada (pageSize no numérico o fecha que no se puede interpretar) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN"
           },
           "401": {
             "content": {
@@ -4406,7 +4673,7 @@
                 }
               }
             },
-            "description": "pageSize fuera de rango: VALIDATION_ERROR"
+            "description": "pageSize fuera de rango, createdFrom posterior a createdTo o fecha fuera de rango: VALIDATION_ERROR"
           }
         },
         "tags": [
@@ -4516,11 +4783,12 @@
                   "items": {
                     "$ref": "#/components/schemas/PrioritySuggestionResponse"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Una sugerencia por categoría como mucho: hasta 100 (catálogo cerrado, spec shared/003)"
           },
           "401": {
             "content": {
@@ -4712,11 +4980,12 @@
                   "items": {
                     "$ref": "#/components/schemas/DistrictOption"
                   },
+                  "maxItems": 20,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Distritos de Málaga: como mucho 20 (catálogo cerrado, DD-001 Q-3)"
           }
         },
         "security": [

@@ -33,10 +33,33 @@ class NotificationMessagesTest {
     }
 
     @Test
+    void autoCloseWarning_withSeveralDays_saysWhenAndThatItCanBeConfirmedOrReopened() {
+        // when / then (spec lifecycle/017, decisión 8 y criterio 15): con :confirm (spec 016) ya se puede confirmar
+        assertThat(NotificationMessages.autoCloseWarning("Farola apagada", 2))
+                .isEqualTo("Tu incidencia «Farola apagada» se cerrará automáticamente dentro de 2 días. "
+                        + "Si quieres, confírmala o reábrela antes.");
+    }
+
+    @Test
+    void autoCloseWarning_withOneDay_usesTheSingular() {
+        // when / then (spec lifecycle/017, decisión 8)
+        assertThat(NotificationMessages.autoCloseWarning("Farola apagada", 1))
+                .isEqualTo("Tu incidencia «Farola apagada» se cerrará automáticamente dentro de 1 día. "
+                        + "Si quieres, confírmala o reábrela antes.");
+    }
+
+    @Test
     void assignedToYou_includesTheTitle() {
         // when / then (spec lifecycle/015, criterio 19)
         assertThat(NotificationMessages.assignedToYou("Farola apagada"))
                 .isEqualTo("Se te ha asignado la incidencia: «Farola apagada»");
+    }
+
+    @Test
+    void withdrawn_includesTheTitle() {
+        // when / then (spec lifecycle/018, decisión 8)
+        assertThat(NotificationMessages.withdrawn("Farola apagada"))
+                .isEqualTo("Se te ha retirado la incidencia «Farola apagada»: ya no la tienes asignada");
     }
 
     @Test

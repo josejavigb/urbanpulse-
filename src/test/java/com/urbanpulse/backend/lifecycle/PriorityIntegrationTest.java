@@ -20,6 +20,7 @@ import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.shared.AuditableAction;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
@@ -224,6 +225,35 @@ class PriorityIntegrationTest {
             assertThat(JsonPath.<List<String>>read(second, "$.items[*].newPriority")).containsExactly("HIGH");
             assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
         }
+    }
+
+    @Test
+    void paginacion_history_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
+        // given: spec shared/003, criterio 2. Tres cambios de prioridad con el mismo createdAt (fijado por SQL)
+        long incidentId = reportedIncident();
+        asUser(Role.OPERATOR);
+        setPriority(incidentId, "HIGH", REASON);
+        setPriority(incidentId, "URGENT", "Peligro en la vía");
+        setPriority(incidentId, "LOW", "Ya no hay peligro");
+        jdbc.update("update priority_changes set created_at = timestamptz '2026-01-01 10:00:00+00' where incident_id = ?",
+                incidentId);
+        List<Long> expected = jdbc.queryForList(
+                "select id from priority_changes where incident_id = ? order by id desc", Long.class, incidentId);
+        assertThat(expected).hasSize(3);
+
+        // when: se recorren todas las páginas de una en una
+        List<Long> walked = new ArrayList<>();
+        String token = null;
+        String page;
+        do {
+            page = history(incidentId, 1, token).getResponse().getContentAsString();
+            JsonPath.<List<Number>>read(page, "$.items[*].id").forEach(id -> walked.add(id.longValue()));
+            token = JsonPath.read(page, "$.nextPageToken");
+        } while (token != null && walked.size() <= expected.size());
+
+        // then: el empate se desempata por id descendente, sin repetir ni perder ninguno, y la última página es nula
+        assertThat(walked).containsExactlyElementsOf(expected);
+        assertThat(JsonPath.<Object>read(page, "$.nextPageToken")).isNull();
     }
 
     @Test

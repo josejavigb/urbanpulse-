@@ -108,7 +108,7 @@ class AssignmentControllerTest {
                 Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
                 Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
                 Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"),
-                Arguments.of(new InvalidStatusTransitionException(IncidentStatus.IN_PROGRESS, IncidentStatus.ASSIGNED),
+                Arguments.of(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.ASSIGNED),
                         409, "INVALID_STATUS_TRANSITION"),
                 Arguments.of(new AssignmentConflictException(42L), 409, "ASSIGNMENT_CONFLICT"),
                 Arguments.of(new IncidentLockedException(42L), 409, "INCIDENT_LOCKED"),

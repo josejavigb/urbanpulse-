@@ -1,5 +1,9 @@
 package com.urbanpulse.backend.identity.web;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import com.urbanpulse.backend.identity.admin.StaffQueryService;
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
 import com.urbanpulse.backend.identity.catalog.DepartmentQueryService;
@@ -43,6 +47,8 @@ class DepartmentController {
 
     // Público y sin paginar, como las categorías. includeInactive=true solo para ADMIN (spec identity/006)
     @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "Catálogo cerrado (DD-001, Q-3): como mucho 50 departamentos", content = @Content(
+            array = @ArraySchema(maxItems = 50, schema = @Schema(implementation = DepartmentResponse.class))))
     @GetMapping
     List<DepartmentResponse> list(
             @Parameter(description = "true: también los inactivos. Solo para ADMIN, con su token")
@@ -57,12 +63,16 @@ class DepartmentController {
     }
 
     // Pide token: solo OPERATOR y ADMIN (spec identity/014, decisión 9)
+    @ApiResponse(responseCode = "200", description = "Técnicos del departamento: como mucho 200 (catálogo cerrado, spec shared/003)", content = @Content(
+            array = @ArraySchema(maxItems = 200, schema = @Schema(implementation = TechnicianSummary.class))))
     @GetMapping("/{id}/technicians")
     List<TechnicianSummary> departmentTechnicians(@PathVariable Long id) {
         return staff.departmentTechnicians(id).stream().map(TechnicianSummary::from).toList();
     }
 
     // Pide token: OPERATOR y ADMIN; includeInactive=true, solo ADMIN (spec identity/014, criterios 13 a 15)
+    @ApiResponse(responseCode = "200", description = "Equipos del departamento: como mucho 50 (catálogo cerrado, spec shared/003)", content = @Content(
+            array = @ArraySchema(maxItems = 50, schema = @Schema(implementation = TeamResponse.class))))
     @GetMapping("/{id}/teams")
     List<TeamResponse> departmentTeams(
             @PathVariable Long id,

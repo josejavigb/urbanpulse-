@@ -30,6 +30,16 @@ final class NotificationMessages {
         return "Nueva incidencia asignada a tu departamento: «" + title + "»";
     }
 
+    /**
+     * Texto del aviso previo al cierre automático (spec lifecycle/017, decisión 8): los días que faltan y las dos
+     * salidas del ciudadano, confirmarla (:confirm, spec 016) o reabrirla.
+     */
+    static String autoCloseWarning(String title, long daysLeft) {
+        String days = daysLeft == 1 ? "1 día" : daysLeft + " días";
+        return "Tu incidencia «" + title + "» se cerrará automáticamente dentro de " + days
+                + ". Si quieres, confírmala o reábrela antes.";
+    }
+
     /** Al técnico designado al asignar (spec lifecycle/015, criterio 19). */
     static String assignedToYou(String title) {
         return "Se te ha asignado la incidencia: «" + title + "»";
@@ -38,6 +48,11 @@ final class NotificationMessages {
     /** A cada miembro del equipo designado al asignar (spec lifecycle/015, parte B). */
     static String assignedToTeam(String title) {
         return "Nueva incidencia asignada a tu equipo: «" + title + "»";
+    }
+
+    /** Al técnico que había empezado la incidencia cuando se la reasignan (spec lifecycle/018, decisión 8). */
+    static String withdrawn(String title) {
+        return "Se te ha retirado la incidencia «" + title + "»: ya no la tienes asignada";
     }
 
     /** Nombre en español del estado, para el texto del aviso. */

@@ -9,17 +9,20 @@ import { assign, fetchActiveDepartments, fetchActiveDepartmentTeams } from './li
 import type { Department, Designee } from './lifecycleApi'
 import { ReasonForm } from './ReasonForm'
 
-type Props = { title: string; incidentId: number; onCancel: () => void; onDone: () => void }
+type Props = { title: string; incidentId: number; inProgress?: boolean; onCancel: () => void; onDone: () => void }
 
 const ANY = 'Cualquiera del departamento'
+
+const IN_PROGRESS_NOTICE = 'La incidencia está en curso. Al reasignarla vuelve a «asignada» y quien la había empezado deja de poder resolverla.'
 
 /**
  * Asignar o reasignar a un departamento (spec frontend/002): un departamento activo y el motivo. Los departamentos se
  * piden al abrir el formulario. Al elegir uno se piden sus técnicos y sus equipos activos, y el operador puede encargarla
  * a un técnico o a un equipo, nunca a los dos (spec lifecycle/015, criterios 24 a 27 y parte B). Si esas listas no
- * cargan o están vacías, se avisa en su sitio y se puede asignar solo al departamento.
+ * cargan o están vacías, se avisa en su sitio y se puede asignar solo al departamento. Si la incidencia está en curso,
+ * avisa de que vuelve a «asignada» (spec lifecycle/018, criterio 22).
  */
-export function AssignForm({ title, incidentId, onCancel, onDone }: Props) {
+export function AssignForm({ title, incidentId, inProgress = false, onCancel, onDone }: Props) {
   const [departments, setDepartments] = useState<Department[] | null>(null)
   const [loadError, setLoadError] = useState<UserMessage | null>(null)
   const [departmentId, setDepartmentId] = useState('')
@@ -134,6 +137,7 @@ export function AssignForm({ title, incidentId, onCancel, onDone }: Props) {
         if (code === 'INVALID_TEAM') setTeamError('Ese equipo ya no está disponible. Elige otro.')
         return code === 'INVALID_TECHNICIAN' || code === 'INVALID_TEAM'
       }}
+      notice={inProgress ? IN_PROGRESS_NOTICE : undefined}
       onSubmit={reason => assign(incidentId, Number(departmentId), reason, designee)}
       onCancel={onCancel}
       onDone={onDone}

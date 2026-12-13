@@ -22,6 +22,8 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [008 · Deuda D-L11, D-L12 y D-L15](008-deuda-d-l11-d-l12-d-l15/spec.md) | Lectura con bloqueo al avisar de una respuesta, reintentos del correo con reserva `SENDING` y planificador de 2 hilos | RF12, RF14 | #153 |
 | [014 · Métrica de cambios de estado](014-metrica-cambios-de-estado/spec.md) | Contador `incident_status_changes_total` por estado de destino, contado después del commit, y su panel de Grafana (DD-007) | — | #311 |
 | [015 · Asignar a un técnico o a un equipo](015-asignar-a-tecnico-o-equipo/spec.md) | Al asignar, un técnico o un equipo del departamento: solo él o sus miembros reciben el aviso y pueden empezarla | RF11, RF14 | #301 |
+| [017 · Plazo de cierre por categoría](017-plazo-de-cierre-por-categoria/spec.md) | Plazo de cierre automático por categoría (`/api/v1/auto-close-deadlines`, solo `ADMIN`, y la pantalla `/admin/auto-close-deadlines`) y aviso al ciudadano antes del cierre | RF12, RF14, RF18 | #227 |
+| [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -73,13 +75,14 @@ Transiciones:
 10. `RESOLVED` → `CLOSED`: el operador la cierra (`:close`) o la cierra el sistema pasado el plazo.
 11. `RESOLVED` → `REOPENED`: el ciudadano (o un operador) la reabre (`:reopen`).
 12. `REOPENED` → `ASSIGNED`: el operador la asigna de nuevo (`:assign`).
+13. `IN_PROGRESS` → `ASSIGNED`: el operador la reasigna en curso (`:assign`); quien la había empezado deja de poder resolverla y el técnico nuevo tiene que empezarla (spec 018).
 
 `REJECTED` y `CLOSED` son estados finales.
 
 - Qué transición es válida lo decide `incidents` (`IncidentStatus.canTransitionTo`); `lifecycle` no repite la tabla. Una transición no permitida responde 409 `INVALID_STATUS_TRANSITION`.
 - "Pedir información" no es un estado: es un `StatusChange` `REPORTED → REPORTED` con su motivo, y la incidencia sigue en `REPORTED`.
 - Reasignar no cambia el estado: deja un `StatusChange` `ASSIGNED → ASSIGNED` con su motivo, y la incidencia sigue en `ASSIGNED`.
-- Una incidencia en `IN_PROGRESS` no se puede reasignar (deuda D-L7).
+- Reasignar una incidencia en `IN_PROGRESS` la devuelve a `ASSIGNED` (spec 018): se cierra la asignación del técnico que la empezó, se le avisa de la retirada y el técnico nuevo la empieza con `:start`.
 
 ## Acciones y rutas
 
@@ -90,7 +93,7 @@ Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la 
 | POST | `:validate` | `OPERATOR` | `reason` | `REPORTED → VALIDATED` | 001 |
 | POST | `:reject` | `OPERATOR` | `reason` | `REPORTED` o `VALIDATED` → `REJECTED` | 001 |
 | POST | `:request-info` | `OPERATOR` | `reason` | `REPORTED → REPORTED`, sin cambiar el estado | 001 |
-| POST | `:assign` | `OPERATOR` | `departmentId`, `reason` y, opcional, `technicianId` o `teamId` del departamento (nunca los dos) | `VALIDATED` o `REOPENED` → `ASSIGNED`; en `ASSIGNED`, reasigna | 002, 015 |
+| POST | `:assign` | `OPERATOR` | `departmentId`, `reason` y, opcional, `technicianId` o `teamId` del departamento (nunca los dos) | `VALIDATED`, `REOPENED` o `IN_PROGRESS` → `ASSIGNED`; en `ASSIGNED`, reasigna | 002, 015, 018 |
 | POST | `:set-priority` | `OPERATOR` | `priority` y `reason` | Fija la prioridad en cualquier estado salvo `REJECTED` y `CLOSED` | 004 |
 | POST | `:start` | `TECHNICIAN` del departamento y, si lo hay, el técnico designado o un miembro actual del equipo designado | — | `ASSIGNED → IN_PROGRESS`; queda como técnico de la asignación activa | 001, 002, 010, 015 |
 | POST | `:resolve` | `TECHNICIAN` que la empezó | `reason` (nota de resolución) | `IN_PROGRESS → RESOLVED` | 001, 002 |

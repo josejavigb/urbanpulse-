@@ -11,6 +11,7 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.lifecycle.AssignmentService;
 import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.MalagaDays;
 import com.urbanpulse.backend.shared.PageCursor;
 import com.urbanpulse.backend.urbancontext.DistrictOption;
 import com.urbanpulse.backend.urbancontext.UrbanContextService;
@@ -20,7 +21,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
@@ -31,7 +31,6 @@ import java.util.Set;
 @Service
 public class StaffIncidentInboxService {
 
-    private static final ZoneId MALAGA_ZONE = ZoneId.of("Europe/Madrid");
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
     /** Lotes de incidents que se leen como mucho para llenar una página (spec search/011, decisión 3). */
@@ -80,7 +79,7 @@ public class StaffIncidentInboxService {
         IncidentSearchCriteria incidentCriteria = new IncidentSearchCriteria(
                 statuses,
                 filters.categoryId(),
-                startOfDay(filters.createdFrom()),
+                MalagaDays.startOf(filters.createdFrom()),
                 startOfFollowingDay(filters.createdTo()),
                 filters.priority());
         StaffInboxOrder order = requestedOrder == null ? StaffInboxOrder.PRIORITY : requestedOrder;
@@ -180,16 +179,9 @@ public class StaffIncidentInboxService {
         return defaults;
     }
 
-    private static java.time.Instant startOfDay(LocalDate date) {
-        return date == null ? null : date.atStartOfDay(MALAGA_ZONE).toInstant();
-    }
-
     private static java.time.Instant startOfFollowingDay(LocalDate date) {
-        if (date == null) {
-            return null;
-        }
         try {
-            return date.plusDays(1).atStartOfDay(MALAGA_ZONE).toInstant();
+            return MalagaDays.startOfFollowingDay(date);
         } catch (DateTimeException exception) {
             throw new InvalidStaffInboxFilterException("createdTo");
         }
