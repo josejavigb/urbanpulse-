@@ -1,5 +1,22 @@
 # Verificación de integración · capacidad · 2026-12-11
 
+## Modelo de reportes v3 · comprobación local aislada · 2026-12-13
+
+**Código revisado:** #353/7e9e7fcf (borrador), junto a la propuesta ADR-0029 de #352. No se integra ese código en develop ni se considera disponible para la campaña. No se ejecutan mediciones de capacidad ni se publican resultados oficiales por estas comprobaciones.
+
+- 196 tests dirigidos: migración (55), Report, alta/eventos, comentarios, adjuntos/subidas, volumen, UrbanContextIntegrationTest, modularidad y OpenAPI; 0 fallos/errores/omitidos. Tests Node de volume-data de esa rama: 94 aprobados. Suite Node de develop (kit/B2/demo/volumen): 282 aprobados.
+- Tras clean en el checkout aislado, la utilidad existente de José generó 1.001 incidencias con sus 1.001 reportes; scriptVersion=3, ocho reglas de verify aprobadas, restauración con misma huella y recuentos. Huella: `e3a53d738292b4ca421b45b80e491ffd7ccab2d6e66c3b8bd79c5b74b1c544ae`.
+- API real local con dev,perf, JWT obtenidos por login de cuentas volume CITIZEN/OPERATOR y almacenamiento temporal independiente: un alta 201; punto GPS de fixture (36.7213, -4.4214), precisión 12,5 m, UUID y contrato de respuesta conservados. No es una muestra representativa de escritura.
+- Un comentario y un PNG válido del ciudadano, y otro comentario/PNG del operador. Repetir la subida del ciudadano con su Idempotency-Key devuelve el mismo adjunto. La descarga coincide con el SHA-256 devuelto por el servidor; no se presupone que el PNG saneado conserve el binario de entrada.
+- Consulta SQL de comprobación: reporte con id/autor/punto/fuente/precisión/fecha iguales a la incidencia original; **1 comentario y 1 adjunto con report_id**, **1 comentario y 1 adjunto del personal con report_id nulo** y **1 sola fotografía de contexto**. La consulta OPERATOR de contexto conserva punto/fecha del alta. El contrato de mapa (items/truncated) sigue siendo compatible; no se exige que una alta aparezca si queda fuera de su selección limitada.
+- Tras el ensayo se paró el backend y se restauró/verificó de nuevo el estado de 1.001 registros, retirando sus escrituras. Se conservaron las bases como `urbanpulse_review_ref_v3_1001` y `urbanpulse_review_work_v3_1001`: nombres de revisión fuera de los que el runner oficial busca por tamaño. La plantilla v2 de 10.000 no se sustituyó. No usar esas bases de revisión como referencia congelada.
+
+### Límites de lo probado
+
+Estas comprobaciones validan la PR 1 (modelo, copia/migración, alta y aportes) y su compatibilidad con los consumidores actuales. **No prueban unir/separar, privacidad entre reportes unidos, semántica de alias históricos ni la implementación real de TechnicianIncidentAccess de José.** No cierran #205/#231 ni D-05. Que el contexto continúe operativo no autoriza a colapsar fotografías históricas mediante idOf(uuid absorbida), ni a escribir la dirección de todos los reportes en la superviviente.
+
+La campaña #238 sigue esperando #234, entorno/baseline y perfiles finales, presupuesto suficiente de cuentas y pool de nuevas escrituras validado. Si v3 entra antes del tag, se regeneran las plantillas y se coordina la regla común del informe; si entra después, no se mezcla con la campaña v2 congelada. No se han inventado tasas finales, SLO ni cuello de botella.
+
 ## Continuación 2026-12-12
 
 ### Orquestación completa verificada
