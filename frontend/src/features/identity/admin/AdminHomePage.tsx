@@ -11,12 +11,13 @@ const sections = [
   { to: '/admin/teams', title: 'Equipos', detail: 'Los técnicos de cada departamento que trabajan juntos.' },
   { to: '/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
   { to: '/admin/priority-suggestions', title: 'Prioridad sugerida', detail: 'La prioridad que se propone para las incidencias de cada categoría.' },
+  { to: '/admin/auto-close-deadlines', title: 'Plazo de cierre', detail: 'Los días que espera una incidencia resuelta antes de cerrarse sola, por categoría.' },
 ]
 
 /**
  * El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, a Cuentas de personal
- * (spec frontend/017), a Técnicos (spec frontend/016), a Equipos (spec frontend/020) y a Prioridad sugerida (spec
- * lifecycle/012).
+ * (spec frontend/017), a Técnicos (spec frontend/016), a Equipos (spec frontend/020) a Prioridad sugerida (spec
+ * lifecycle/012) y a Plazo de cierre (spec lifecycle/017).
  */
 export function AdminHomePage() {
   return (

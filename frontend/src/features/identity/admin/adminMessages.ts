@@ -88,6 +88,8 @@ export const auditActions: Record<string, string> = {
   USER_DEPARTMENTS_CHANGED: 'Departamentos del técnico cambiados',
   PRIORITY_SUGGESTION_SET: 'Prioridad sugerida fijada',
   PRIORITY_SUGGESTION_REMOVED: 'Prioridad sugerida quitada',
+  AUTO_CLOSE_DEADLINE_SET: 'Plazo de cierre fijado',
+  AUTO_CLOSE_DEADLINE_REMOVED: 'Plazo de cierre quitado',
   USER_CREATED: 'Cuenta de personal creada',
   TEAM_CREATED: 'Equipo creado',
   TEAM_UPDATED: 'Equipo renombrado',
