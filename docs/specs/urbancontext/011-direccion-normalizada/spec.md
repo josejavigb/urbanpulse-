@@ -90,6 +90,8 @@ Esto concreta la propiedad de Q-3 para la futura revisión de ADR-0030: escribir
 
 El contexto sigue siendo **operativo** según la propuesta P2. Conservar sus fotografías/selecciones históricas no significa identificarlo por el reporte ni elegir automáticamente la foto de la superviviente. DD-002 sigue pendiente de acordar referencia activa, separación, correlación/recibos y eventos. No se recalculan fotos ni se inventa una fecha de observación al unir/separar.
 
+El alias `idOf(uuid de absorbida) → superviviente` propuesto por ADR-0029 no identifica el origen de una foto histórica ni el reporte al que escribir dirección. No usarlo para colapsar F-A/F-B en backfill; hace falta el contrato público de identidad original acordado con P2, sin repositorios ajenos ni una nueva firma decidida aquí.
+
 Q-6 de esta spec permanece confirmada: search solo muestra la dirección de referencia que entrega incidents; distancia/procedencia siguen en contexto OPERATOR. El ciudadano no gana acceso al contexto operativo ni a ubicaciones/evidencias de otro reporte. La transición del detalle se hará con el contrato aprobado de P2, no modificando sus repositorios.
 
 Q-1 municipal sigue sin evidencia nueva (CONNECT 403 al portal el 2026-12-13). La revisión de ADR-0029 no valida una fuente ni cierra precisión/umbral, spec/plan de implementación o D-05. Antes de código: fuente real, aceptación de ADR-0029, ADR-0030 y contratos de F4 pendientes.
