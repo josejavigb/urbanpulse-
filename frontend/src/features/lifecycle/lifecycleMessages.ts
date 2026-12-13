@@ -17,6 +17,8 @@ export const lifecycleMessages: Record<string, UserMessage> = {
   INVALID_CATEGORY: { title: 'La categoría no existe o está dada de baja.' },
   // Al quitarla, si otro administrador ya lo ha hecho
   PRIORITY_SUGGESTION_NOT_FOUND: { title: 'Esa categoría ya no tiene prioridad sugerida.' },
+  // Al quitar un plazo de cierre que otro administrador ya ha quitado (spec lifecycle/017, criterio 28)
+  AUTO_CLOSE_DEADLINE_NOT_FOUND: { title: 'Esa categoría ya no tiene plazo de cierre propio.' },
 }
 
 /** Al resolver, el 403 es casi siempre que la empezó otro técnico (decisión 1, deuda D-F1). */

@@ -32,6 +32,22 @@ describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Equipos' })).toBeInTheDocument()
   })
 
+  it('lleva a Plazo de cierre (spec lifecycle/017, criterio 29)', async () => {
+    server.use(
+      http.get('*/api/v1/categories', () => HttpResponse.json([])),
+      http.get('*/api/v1/auto-close-deadlines', () => HttpResponse.json({ defaultDays: 7, deadlines: [] })),
+    )
+    const router = renderApp('/admin', 'ADMIN')
+    await screen.findByRole('heading', { level: 1, name: 'Administración' })
+
+    const link = screen.getByRole('link', { name: /^Plazo de cierre/ })
+    expect(link).toHaveAttribute('href', '/admin/auto-close-deadlines')
+
+    await act(() => link.click())
+    expect(router.state.location.pathname).toBe('/admin/auto-close-deadlines')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Plazo de cierre' })).toBeInTheDocument()
+  })
+
   it('lleva a Prioridad sugerida (spec lifecycle/012, criterio 28)', async () => {
     server.use(
       http.get('*/api/v1/categories', () => HttpResponse.json([])),
