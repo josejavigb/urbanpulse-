@@ -71,11 +71,17 @@ node scripts/performance/block2/capacity-config.mjs perfil.json > scripts/perfor
 # Altas, en su ejecución separada:
 node scripts/performance/block2/capacity-config.mjs perfil.json muestras.json > scripts/performance/exp2-capacity/operations.json
 cp muestras.json scripts/performance/exp2-capacity/samples.json
-scripts/performance/run.sh exp2-capacity 3 --size <N>
-node scripts/performance/kit/report.mjs scripts/performance/results/exp2-capacity/base > docs/informe-calidad/resultados/exp2-<condicion>.md
+# Una condición distinta por operación/modelo; nombre de ejemplo, no tasa oficial:
+CONDICION=map-arrival-fixed
+node -e 'const f=require("node:fs"),p=process.argv[1],c=JSON.parse(f.readFileSync(p));c.conditions={[process.argv[2]]:c.conditions.base};f.writeFileSync(p,JSON.stringify(c,null,2))' scripts/performance/exp2-capacity/operations.json "$CONDICION"
+scripts/performance/run.sh exp2-capacity 3 --condition "$CONDICION" --size <N>
+# <grupo> contiene solo las tres repeticiones comparables del mismo perfil/nivel:
+node scripts/performance/kit/report.mjs <grupo> > docs/informe-calidad/resultados/exp2-<condicion>-<nivel>.md
 ```
 
-Las líneas de mapa y altas son alternativas, no dos configuraciones que se sobrescriban dentro de una misma campaña sin conservarlas. El ejemplo usa `<N>`/`<condicion>` como parámetros pendientes, no tamaños elegidos. Configuración de servicios/JWT fuera de resultados según [guía del kit](../../scripts/performance/README.md); nunca escribir tokens o credenciales en el informe. Para varias configuraciones se conserva cada carpeta/manifiesto en el archivo de la campaña, sin juntar ejecuciones incompatibles en `base`.
+Las líneas de mapa y altas son alternativas, no dos configuraciones que se sobrescriban sin conservarlas; para altas se usa otra condición. El ejemplo usa `<N>`/`<condicion>`/`<nivel>` como parámetros pendientes. Configuración de servicios/JWT fuera de resultados según [guía del kit](../../scripts/performance/README.md); nunca escribir tokens o credenciales en el informe.
+
+En llegada fija, la condición identifica operación/modelo/dataset/recursos; la tasa varía como **nivel**, manteniendo el resto constante. Se agrupan los tres directorios de ejecución de cada tasa en un subdirectorio propio antes de llamar a `report.mjs`, conservando runId y meta sin editarlos. No pasar el contenedor de varios niveles al informe común: daría parámetros o repeticiones incompatibles. El índice del adaptador enlaza esos artefactos y permite variar solo `profile.rate` entre niveles; si cambia duración, presupuesto, dataset o máquina, es otra campaña. En rampas, la tabla global de tres perfiles idénticos no sustituye los summaries de sus escenarios estables.
 
 El runner para backend, restaura la referencia, arranca `dev,perf`, escribe `meta.json`, confirma histogramas y espera dos scrapes recientes de reposo antes de ejecutar. Si no puede restaurar, autenticar, validar la configuración o alcanzar reposo, no se usa el ensayo. Se registra código/SHA limpio, versiones, huella, recursos, cuentas, operación y repetición. Los eventos/consumidores, fuentes y SMTP mantienen la misma configuración declarada en todas las repeticiones.
 
