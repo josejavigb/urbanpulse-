@@ -109,6 +109,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/admin/technicians` | Técnicos y sus departamentos (spec `frontend/016`) | `ADMIN` | P1 |
 | `/admin/teams` | Equipos de técnicos de cada departamento (spec `frontend/020`) | `ADMIN` | P1 |
 | `/admin/priority-suggestions` | Prioridad sugerida por categoría (spec `lifecycle/012`) | `ADMIN` | P3 |
+| `/admin/auto-close-deadlines` | Plazo de cierre automático por categoría (spec `lifecycle/017`) | `ADMIN` | P3 |
 | `/admin/staff` | Cuentas de personal: alta y lista (spec `frontend/017`) | `ADMIN` | P1 |
 
 Cada dueño sustituye el componente "En construcción" de su ruta por su pantalla, en `src/features/<su módulo>/`. Si necesita otra ruta, la añade a esta tabla en su spec.

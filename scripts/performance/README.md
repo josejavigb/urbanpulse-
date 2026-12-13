@@ -15,7 +15,7 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 | `exp1-baseline/` | Experimento 1: línea base de las ocho operaciones (Nacho) |
 | `block2/` | Preparación de los experimentos 2 y 3 (Juanjo): escenarios y análisis, sin HTTP |
 | `smoke/` | La prueba de humo del entorno de observabilidad (spec `shared/001`). No usa el kit |
-| `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales |
+| `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales, a `docs/informe-calidad/resultados/` |
 
 ## Medir
 

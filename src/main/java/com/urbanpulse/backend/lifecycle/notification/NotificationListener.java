@@ -9,7 +9,6 @@ import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
 import com.urbanpulse.backend.lifecycle.InformationRequested;
 import com.urbanpulse.backend.lifecycle.domain.Notification;
-import com.urbanpulse.backend.lifecycle.domain.NotificationPreference;
 import com.urbanpulse.backend.lifecycle.domain.NotificationPreferenceRepository;
 import com.urbanpulse.backend.lifecycle.domain.NotificationRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
@@ -33,9 +32,7 @@ class NotificationListener {
 
     private final IncidentService incidentService;
     private final StatusChangeRepository statusChangeRepository;
-    private final NotificationRepository notificationRepository;
-    private final NotificationPreferenceRepository preferenceRepository;
-    private final ApplicationEventPublisher eventPublisher;
+    private final NotificationWriter writer;
     private final UserDirectory userDirectory;
 
     NotificationListener(IncidentService incidentService, StatusChangeRepository statusChangeRepository,
@@ -44,9 +41,7 @@ class NotificationListener {
                          ApplicationEventPublisher eventPublisher, UserDirectory userDirectory) {
         this.incidentService = incidentService;
         this.statusChangeRepository = statusChangeRepository;
-        this.notificationRepository = notificationRepository;
-        this.preferenceRepository = preferenceRepository;
-        this.eventPublisher = eventPublisher;
+        this.writer = new NotificationWriter(notificationRepository, preferenceRepository, eventPublisher);
         this.userDirectory = userDirectory;
     }
 
@@ -57,7 +52,7 @@ class NotificationListener {
         if (Objects.equals(event.actorId(), incident.reporterId())) {
             return;
         }
-        insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
+        writer.insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
                 NotificationMessages.statusChanged(incident.title(), event.toStatus()), EventKeys.of(event),
                 event.occurredAt()));
     }
@@ -69,7 +64,7 @@ class NotificationListener {
         if (Objects.equals(event.actorId(), incident.reporterId())) {
             return;
         }
-        insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
+        writer.insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
                 NotificationMessages.informationRequested(incident.title(), event.reason()), EventKeys.of(event),
                 event.occurredAt()));
     }
@@ -98,7 +93,7 @@ class NotificationListener {
             message = NotificationMessages.assignedToDepartment(incident.title());
         }
         for (Long recipientId : recipients) {
-            insertAndQueueEmail(Notification.create(recipientId, event.incidentId(), message, EventKeys.of(event),
+            writer.insertAndQueueEmail(Notification.create(recipientId, event.incidentId(), message, EventKeys.of(event),
                     event.occurredAt()));
         }
     }
@@ -111,7 +106,7 @@ class NotificationListener {
     @ApplicationModuleListener
     void on(AssignmentWithdrawn event) {
         IncidentResponse incident = incidentService.findById(event.incidentId());
-        insertAndQueueEmail(Notification.create(event.technicianId(), event.incidentId(),
+        writer.insertAndQueueEmail(Notification.create(event.technicianId(), event.incidentId(),
                 NotificationMessages.withdrawn(incident.title()), EventKeys.of(event), event.occurredAt()));
     }
 
@@ -133,30 +128,9 @@ class NotificationListener {
                 .findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(event.incidentId(),
                         event.createdAt())
                 .filter(NotificationListener::isInformationRequest)
-                .ifPresent(request -> insertAndQueueEmail(Notification.create(request.getActorId(),
+                .ifPresent(request -> writer.insertAndQueueEmail(Notification.create(request.getActorId(),
                         event.incidentId(), NotificationMessages.citizenReplied(incident.title()),
                         EventKeys.of(event), event.createdAt())));
-    }
-
-    /**
-     * Inserta el aviso si es nuevo y, si el destinatario recibe correo, lo deja pendiente de envío y publica
-     * NotificationCreated (spec lifecycle/005, decisiones 1, 3 y 4).
-     */
-    private void insertAndQueueEmail(Notification notification) {
-
-        boolean emailEnabled = preferenceRepository.findByUserId(notification.getRecipientId())
-                .map(NotificationPreference::isEmailEnabled)
-                .orElse(false);
-        if (emailEnabled) {
-            notification.requestEmail();
-        }
-        if (notificationRepository.insertIfAbsent(notification) == 1 && emailEnabled) {
-            Long notificationId = notificationRepository
-                    .findByEventKeyAndRecipientId(notification.getEventKey(), notification.getRecipientId())
-                    .orElseThrow()
-                    .getId();
-            eventPublisher.publishEvent(new NotificationCreated(notificationId));
-        }
     }
 
     /** Si el cambio es una solicitud de información: REPORTED -> REPORTED. */
