@@ -222,6 +222,30 @@ class IncidentApiIntegrationTest {
     }
 
     @Test
+    void create_alsoCreatesReportWithSameIdAndAuthor() throws Exception {
+        // given / when: el alta guarda también el reporte del ciudadano (spec incidents/018, criterio 3)
+        MvcResult created = mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long id = JsonPath.<Number>read(created.getResponse().getContentAsString(), "$.id").longValue();
+
+        // then
+        Map<String, Object> report = jdbc.queryForMap("""
+                select incident_id, reporter_id, title, description, latitude, longitude, location_source,
+                       accuracy_meters from reports where id = ?""", id);
+        assertThat(report).containsEntry("incident_id", id)
+                .containsEntry("reporter_id", 1L)
+                .containsEntry("title", "Farola apagada")
+                .containsEntry("description", "Calle Larios")
+                .containsEntry("latitude", 36.7196)
+                .containsEntry("longitude", -4.4214)
+                .containsEntry("location_source", "GPS")
+                .containsEntry("accuracy_meters", 12.5);
+    }
+
+    @Test
     void create_withOldCategoryField_ignoresIt() throws Exception {
         // given: el campo category (texto libre) ya no existe; se ignora y no se pregunta al catalogo
         String body = locationBody("\"category\": \"alumbrado\", \"locationSource\": \"MAP\"");

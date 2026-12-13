@@ -6,6 +6,7 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import com.urbanpulse.backend.incidents.domain.Report;
 import com.urbanpulse.backend.incidents.metrics.IncidentCreationMetrics;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -82,6 +83,9 @@ public class IncidentService {
         Incident incident = Incident.report(command, reporterId, Instant.now());
 
         Incident savedIncident = incidentRepository.save(incident);
+        // El reporte del ciudadano, con el id de su incidencia y en la misma transacción (spec 018, ADR-0029).
+        // persist y no save: con el id asignado, save haría antes un SELECT para decidir entre insertar o fusionar
+        entityManager.persist(Report.of(savedIncident));
         eventPublisher.publishEvent(new IncidentCreated(
                 savedIncident.getId(), savedIncident.getLatitude(), savedIncident.getLongitude(),
                 savedIncident.getCreatedAt(), savedIncident.getUuid(), savedIncident.getCategoryId()));

@@ -41,7 +41,13 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `IncidentApiIntegrationTest.create_alsoCreatesReportWithSameIdAndAuthor`;
   - `IncidentServiceTest.create_savesReportInSameTransaction`: si falla al guardar el reporte, no queda la incidencia ni se publica el evento.
 - **Verificar:** `./mvnw -Dtest='IncidentServiceTest,IncidentApiIntegrationTest,IncidentCreatedEventIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho. `create` guarda el reporte con `entityManager.persist(Report.of(...))`, antes de publicar. Se usa `persist` porque `save`, con el id asignado, hace antes un SELECT. No se toca el constructor de `IncidentService`, para no chocar con #346.
+  - Fallaron antes del cambio:
+    - `IncidentServiceTest.create_withValidCommand_persistsReportWithSameIdAndAuthor`;
+    - `IncidentServiceTest.create_whenReportCannotBeSaved_publishesNothing`;
+    - `IncidentApiIntegrationTest.create_alsoCreatesReportWithSameIdAndAuthor`.
+  - Tests existentes adaptados: los 4 `save` simulados de `IncidentServiceTest` devuelven ahora la incidencia con id, como el repositorio real (`savedWithId`), sin cambiar ninguna aserción.
+  - Resultado: 70 tests en verde, también los del evento y la auditoría del alta.
 
 ### 4. Los aportes del reportante guardan su `report_id`
 
