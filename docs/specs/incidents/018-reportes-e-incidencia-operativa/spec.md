@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: incidents
 rf: [RF03, RF05, RF06, RF16]
 autor: Fernando Pinilla Molina
@@ -162,22 +162,18 @@ Una migración `V<ts>__incidents_create_reports.sql`:
 - `[CONFIRMADO]` La separación crea una incidencia en `REPORTED`, sin técnico, y cualquier reportante vinculado puede confirmar o reabrir (José, PR #212).
 - `[CONFIRMADO]` Los candidatos confirmados existentes no se unen solos (DD-004, §9).
 - `[INFERIDO]` Unir desde `search` en una transacción no crea ninguna dependencia nueva (ADR-0003).
-- `[PENDIENTE]` Lo que plantean las preguntas abiertas.
+- `[CONFIRMADO]` Las siete preguntas abiertas, decididas por Fernando el 2026-12-13 (abajo). Las 4, 6 y 7 se confirman con José, Javi y Juanjo en la revisión de la PR.
 
 ## Preguntas abiertas
 
-1. **Aportes del personal y de otros reportes** (DD-004, Q-2). Propuesta:
-   - el ciudadano ve lo que aporta el personal en su incidencia operativa;
-   - no ve lo de otro reporte, ni siquiera los comentarios.
+Ninguna. Resueltas por Fernando el 2026-12-13, con las propuestas del borrador:
 
-   ¿Vale, o el personal tiene que poder marcar notas como internas?
-2. **Dos entregas.** Propuesta:
-   - PR 1: modelo y migración, sin cambio visible (criterios 1 a 3 y 12);
-   - PR 2: unir, separar y el acceso por reporte (criterios 4 a 11 y 13 a 16).
-
-   ¿Una spec con dos planes, o dos specs?
-3. **Absorbida.** Propuesta: `merged_into_id` sin estado nuevo, para no tocar la máquina de estados de P3. ¿O un estado `MERGED`?
-4. **Significado del id en `/incidents/{id}`.** El id es el reporte para el ciudadano y la incidencia para el personal, como dice el DD-004, con `currentIncidentIdOf` para P3. ¿Lo acepta José para `:confirm` y `:reopen`?
-5. **Quién elige la superviviente.** Propuesta: la elige el operador entre las dos del candidato (cuerpo `survivorIncidentId` en el endpoint de P4), con las reglas del criterio 5. ¿O siempre la más antigua?
-6. **Endpoint de unir.** Propuesta: en `search` (`/search/duplicates/{id}:merge`) y no `/operational-incidents/{id}:merge` como en el DD-004, porque así no hay dependencia de `incidents` hacia `search`. ¿Lo acepta Javi?
-7. **Dirección normalizada.** Propuesta: es del reporte, y la incidencia muestra la del reporte de referencia. ¿Lo aceptan Juanjo y el ADR-0030?
+1. **Visibilidad.** El ciudadano ve lo que aporta el personal en su incidencia operativa y nunca lo de otro reporte, ni siquiera los comentarios. No hay notas internas del personal.
+2. **Entregas.** Una spec y un plan con dos PR:
+   - **PR 1:** modelo, migración y alta (criterios 1 a 3), y los aportes del reportante con `report_id`. No toca el acceso de `IncidentService` y puede empezar ya.
+   - **PR 2:** el resto, después de que #346 y la PR de `lifecycle` de José estén en develop.
+3. **Absorbida.** `merged_into_id`, sin estado nuevo: la máquina de estados de P3 no cambia.
+4. **Id de `/incidents/{id}`.** Para el ciudadano es su reporte y para el personal la incidencia operativa. `lifecycle` resuelve con `currentIncidentIdOf`. Lo confirma José en la revisión.
+5. **Superviviente.** La elige el operador entre las dos del candidato (`survivorIncidentId`), con las reglas del criterio 5.
+6. **Endpoint de unir.** Lo pone `search` en `/api/v1/search/duplicates/{candidateId}:merge`, no `/operational-incidents/{id}:merge` como en el DD-004. Lo confirma Javi en la revisión.
+7. **Dirección normalizada.** Es del reporte, y la incidencia muestra la de su reporte de referencia. Lo confirman Juanjo y el ADR-0030.
