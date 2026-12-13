@@ -19,7 +19,7 @@ Todas las mediciones finales se hacen igual (reparto, sección 5; DD-007, RC-03 
 
 - **Máquina:** una sola máquina de referencia para los cuatro experimentos, con lo demás cerrado. Se describe una vez aquí: —
 - **Código:** la etiqueta congelada `v0.2.0` (#234): —
-- **Datos:** la base de referencia restaurada antes de cada repetición con `scripts/volume-data` (tamaño y huella de `dataset_info`): —
+- **Datos:** la base de referencia restaurada antes de cada repetición con `scripts/volume-data` (tamaño y huella de `dataset_info`): —. La plantilla tiene que ser de la versión 2 del script (`scriptVersion` 2): las anteriores no tienen las cuentas con contraseña que usa k6, y `setup()` falla.
 - **k6:** en contenedor (perfil `loadtest`), en la misma máquina que la aplicación: —. Si es así, con la CPU de cada contenedor limitada, y se vigila la CPU de k6.
 - **Repeticiones:** al menos tres por condición.
 - **SLO:** los de la sección 7.2 del DD-007. Si la línea base obliga a corregir alguno, se corrige en el DD-007 y se dice aquí.
@@ -27,6 +27,7 @@ Todas las mediciones finales se hacen igual (reparto, sección 5; DD-007, RC-03 
 ## Reglas comunes
 
 - **Tablas:** salen de `node scripts/performance/kit/report.mjs <carpeta de la condición>`, no se escriben a mano. Cada tabla se guarda en [`resultados/`](resultados/) como `expN-<condición>.md`.
+- **Una condición, una carpeta con los mismos datos y el mismo código.** Si cambia el tamaño de la base (por ejemplo, de 1.000 a 100.000 incidencias), es otra condición. Si se mezclan en una carpeta, `report.mjs` ve huellas de datos distintas y da la operación como "no verificable".
 - **Percentiles, nunca medias.** Se dan p50, p95 y p99.
 - **Variabilidad:** la mediana de las repeticiones con su mínimo y su máximo. Nunca la media de percentiles: la mediana de tres p95 describe esos tres valores, no el p95 de todas las peticiones.
 - **`dropped_iterations`:** cada experimento con modelo abierto (tasa de llegada) da su valor por repetición y explica qué significa. En un modelo cerrado (usuarios fijos, como el experimento 1) siempre es 0, y se dice.
