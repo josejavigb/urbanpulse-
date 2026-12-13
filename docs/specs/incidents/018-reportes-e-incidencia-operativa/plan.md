@@ -23,7 +23,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - migra a la última;
   - comprueba los reportes (mismo id, autor, texto, punto, dirección y fecha), los `report_id` (llenos o nulos según el autor) y que los recuentos no cambian.
 - **Verificar:** `./mvnw -Dtest=DatabaseMigrationTest test`
-- [ ] Hecho
+- [x] Hecho. `V202612131000__incidents_create_reports.sql`. El test nuevo falló antes de crear la migración (`relation "legacy_rows.reports" does not exist`); `DatabaseMigrationTest`, 55 tests en verde.
 
 ### 2. Entidad `Report` y repositorio
 
@@ -32,7 +32,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - Inmutable salvo `incident_id`, que no se usa hasta la PR 2.
 - **Test:** `ReportTest`, unitario: `of` copia todos los campos y el id. Con `ddl-auto: validate`, cualquier test de contexto falla si la entidad no coincide con la migración.
 - **Verificar:** `./mvnw -Dtest='ReportTest,IncidentUuidIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho. `Report`, inmutable salvo `incidentId` y `normalizedAddress`, con `of(Incident)`; si la incidencia aún no tiene id, falla. `ReportTest` (2) e `IncidentUuidIntegrationTest` (7, que valida el esquema) en verde. `report_id` se mapea en `Attachment` y `Comment` en el paso 4, cuando se usa.
 
 ### 3. El alta crea también el reporte
 
