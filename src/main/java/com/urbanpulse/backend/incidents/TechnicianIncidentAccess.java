@@ -24,13 +24,14 @@ public interface TechnicianIncidentAccess {
 
     /**
      * Indica si el técnico puede ver la incidencia: detalle, comentarios, evidencias y mapa. La ve si la asignación
-     * vigente es de alguno de sus departamentos activos.
+     * vigente es de alguno de sus departamentos activos. Un id que no existe da {@code false}, sin excepción.
      */
     boolean canSee(Long technicianId, Long incidentId);
 
     /**
      * Devuelve las incidencias del lote que el técnico puede ver, con la misma regla que {@link #canSee}. El
-     * resultado es un subconjunto de {@code incidentIds}; el orden lo conserva quien llama.
+     * resultado es un subconjunto de {@code incidentIds}; el orden lo conserva quien llama. Un id que no existe queda
+     * fuera del resultado, sin excepción.
      *
      * @throws IllegalArgumentException si el lote tiene más de {@link #MAX_IDS_PER_CALL} ids
      */
@@ -43,6 +44,7 @@ public interface TechnicianIncidentAccess {
      *   <li>antes, el técnico designado o un miembro actual del equipo designado;</li>
      *   <li>antes, y asignada solo al departamento, nadie.</li>
      * </ul>
+     * Un id que no existe da {@code false}, sin excepción.
      */
     boolean canContribute(Long technicianId, Long incidentId);
 }

@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: incidents
 rf: [RF02, RF06, RF11]
 autor: Fernando Pinilla Molina
@@ -81,6 +81,7 @@ Las rutas y los DTO no cambian. Se conservan la autenticación y los permisos de
   - **Con 100.000:** el peor caso queda por debajo del p50 del mapa (300 ms). La parte de `visibleAmong` es una estimación: la consulta real la escribe `lifecycle`.
   - **Plan del operador:** la primera lectura, con el cursor apagado, no cambia. Sigue siendo un Index Scan de 1,1 ms en plan `custom`, igual que antes de esta spec.
   - **No medido:** el millón, porque su plantilla es de la versión 1 del script. Queda en D-32.
+- **Lecturas por petición (ADR-0016).** Para el técnico son varias lecturas de `limit + 1` candidatos, aunque la respuesta sea la misma: sigue siendo una selección limitada con `truncated`, sin cursor ni COUNT hacia el cliente, y la excepción del mapa a ADR-0008 no cambia.
 - **Fallos.** Si falla la consulta de pertenencias o de asignaciones, la petición falla (5xx). Nunca se interpreta como "sin ámbito" ni como "ámbito global".
 
 ### Despliegue
@@ -103,6 +104,7 @@ P1 es dueño de las pertenencias, y P3 de las asignaciones y del técnico design
 - **`lifecycle` (José):** implementa `TechnicianIncidentAccess` con la asignación vigente, en su propia PR. La regla de aportar usa el técnico que la empezó (`Assignment.acceptBy` en `:start`, columna `technician_id`) y, antes, el técnico designado o los miembros actuales del equipo designado (`designated_technician_id` y `designated_team_id`, #317).
   - **Lecturas de `lifecycle` sin ámbito.** Fuera del alcance de esta spec: el historial de estados (`StatusChangeService.history`), el de asignaciones (`AssignmentService.history`) y el de prioridad (`PriorityService`) leen la incidencia con `IncidentService.findById`. Así, un técnico fuera de su ámbito todavía los ve. Para cerrarlo, `lifecycle` puede usar `findForCurrentUser` en esos endpoints o comprobar `TechnicianIncidentAccess.canSee`. Se avisa a José en la PR y queda en D-22.
 - **`search` (Javi):** `TECHNICIAN` entra en `requireAnyRole` del mapa y se cierra su D-S2. Lo hace esta PR, en el paso 7 del plan, y lo revisa Javi. La prueba HTTP del mapa con dos técnicos es suya, con la pantalla de #304 (`frontend/018`). La bandeja (`search/011`) y el panel ya usan `incidentIdsAssignedTo` (ADR-0019), con la misma regla.
+- **Bandeja del técnico (pendiente de `search`, Javier-Hernando).** La bandeja no sigue hoy la misma regla que el mapa: `search` solo filtra por departamento si recibe `departmentId`. Sin él, un técnico ve en la lista incidencias de otros departamentos que ahora le darán 404 al abrirlas. Se resuelve en `search` (pregunta de josejavigb en #346) y no cambia el contrato de esta spec.
 - **`identity` (Nacho):** `departmentIdsOf`, `technicianIdsIn`, `memberIdsOf` y `departmentOfTeam` ya están en develop (#280, #327). No cambia nada en `identity`.
 - Se mantiene la privacidad por reporte de [DD-004](../../../design-docs/DD-004-incidencias-normalizadas.md) y [DD-005](../../../design-docs/DD-005-imagenes-en-servicio-externo.md).
 
@@ -128,6 +130,10 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
 - [CONFIRMADO] Equipos (P1, #327 en develop): `UserDirectory.memberIdsOf(teamId)` y `departmentOfTeam(teamId)` se leen en cada llamada.
 - [CONFIRMADO] Regla de aportar (Q-4 de `lifecycle/015`, respondida por Fernando en #317): antes de `:start`, el designado o los miembros actuales del equipo; solo al departamento, nadie; después, solo quien la empezó.
 - [CONFIRMADO] José implementa la interfaz en `lifecycle` y las dos PR se fusionan seguidas (#192, 2026-12-12).
+- [CONFIRMADO] Decisiones de José para la implementación en `lifecycle` (#346, 2026-12-12):
+  - un id que no existe da `false` en `canSee` y `canContribute`, y `visibleAmong` lo deja fuera, sin excepción;
+  - "después de `:start`" se mira en la asignación vigente, no en el estado: en una incidencia reabierta que aún no se ha vuelto a asignar, solo aporta quien la empezó;
+  - `canContribute` también comprueba el departamento: si el designado, o quien la empezó, ya no está en él, devuelve `false`.
 
 ## Preguntas abiertas
 
