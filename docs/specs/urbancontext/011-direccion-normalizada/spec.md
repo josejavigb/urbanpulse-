@@ -82,6 +82,18 @@ Vía para cerrar Q-1 sin eludir restricciones: desde una conexión permitida, de
 
 ## Dependencias y estado
 
+### ADR-0029 / modelo de reportes · revisión 2026-12-13
+
+#352 propone, con revisión favorable de Juanjo, que `normalizedAddress` sea del **reporte**, identificado por su id local inmutable, y que la incidencia operativa muestre la dirección de su reporte de referencia. El UUID operativo no es un id de reporte; no se añade un UUID de reporte ni se cambia RF08 por esta nota. ADR-0029 continúa propuesto y necesita dos aprobaciones; #353 continúa borrador. No son contratos integrados.
+
+Esto concreta la propiedad de Q-3 para la futura revisión de ADR-0030: escribir por `reportId`, usando el punto/fecha originales; nunca traducirlo a la superviviente y reescribir las direcciones de los demás. El método `recordNormalizedAddress(incidentId, ...)` mencionado arriba queda como propuesta histórica del 11 de diciembre, **no una firma aprobada**: Fernando redactará el contrato correcto después de ADR-0029 y de validar Q-1.
+
+El contexto sigue siendo **operativo** según la propuesta P2. Conservar sus fotografías/selecciones históricas no significa identificarlo por el reporte ni elegir automáticamente la foto de la superviviente. DD-002 sigue pendiente de acordar referencia activa, separación, correlación/recibos y eventos. No se recalculan fotos ni se inventa una fecha de observación al unir/separar.
+
+Q-6 de esta spec permanece confirmada: search solo muestra la dirección de referencia que entrega incidents; distancia/procedencia siguen en contexto OPERATOR. El ciudadano no gana acceso al contexto operativo ni a ubicaciones/evidencias de otro reporte. La transición del detalle se hará con el contrato aprobado de P2, no modificando sus repositorios.
+
+Q-1 municipal sigue sin evidencia nueva (CONNECT 403 al portal el 2026-12-13). La revisión de ADR-0029 no valida una fuente ni cierra precisión/umbral, spec/plan de implementación o D-05. Antes de código: fuente real, aceptación de ADR-0029, ADR-0030 y contratos de F4 pendientes.
+
 #337 aclara el reparto de RF04 para la entrega final; no añade el contrato ni el parser. #243 sigue condicionado a las decisiones de F4. #324 ya está integrada, pero ADR-0017 sigue proposed y las preguntas compartidas de DD-002 no quedan resueltas por esa aceptación. Este borrador no cierra ninguna de ellas ni autoriza implementar el servicio.
 
 No se ha descargado/verificado la nueva capa, elegido umbral, añadido código, dependencia, esquema, migración ni optimización. Tampoco se cambia un ADR aceptado. El plan condicionado no autoriza comenzar código hasta aprobar esta spec, el plan y los contratos/ADR pendientes.

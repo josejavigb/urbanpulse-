@@ -355,6 +355,16 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 
 ## Checklist de aprobación
 
+### Impacto revisado de ADR-0029 y reportes · 2026-12-13
+
+- **Estado:** propuesta de ADR/spec en #352, revisada favorablemente por Juanjo desde P5; ADR-0029 sigue `proposed` hasta cumplir sus dos aprobaciones y el procedimiento del repositorio. #353 es PR 1 en borrador, no modelo desplegado. Esta nota no acepta por sí sola el ADR ni autoriza F4.
+- **Dos identidades distintas:** el reporte tiene un id local estable (el de la incidencia con la que nació); el UUID entre servicios sigue siendo el de la incidencia **operativa**. No se inventa `reportUuid` ni se exporta la entidad Report. El contexto sigue siendo operativo; una dirección calculada para un reporte no redefine la clave de su fotografía.
+- **Dirección:** pertenece al punto y fecha del reporte, no a la superviviente de una unión. ADR-0030 deberá escribir por `reportId`, por la API pública aprobada de P2. Nunca resolver primero la superviviente para sobrescribir en ella la dirección de todos los reportes. La dirección de referencia operativa conserva su origen explícito.
+- **Privacidad del detalle:** el ciudadano conserva texto, ubicación, dirección y evidencias de su reporte y los aportes comunes del personal; no los de otro ciudadano. El contexto completo mantiene su permiso OPERATOR. No presentar una foto operativa como observación histórica del punto de un reporte distinto.
+- **Q-1 solo queda parcialmente acotada:** conservar F-A/F-B y selecciones históricas, con puntos/horas/procedencia originales. Sigue pendiente acordar referencia activa al unir, fotografía de la nueva operativa al separar, correlación local de recibos y consumo de eventos nuevos (incluso desordenados). No se decide copiar/recalcular ni emitir `IncidentCreated` por nuestra cuenta. Q-2–Q-8 y ADR-0017 tampoco quedan cerrados.
+- **Migración/cargas:** #353 conserva IDs/UUID/IncidentCreated y añade un reporte por alta. Sus tests dirigidos de migración, API/evidencias, contexto, volumen y contrato pasan; no prueban todavía unir/separar ni el microservicio. El dataset v3 solo se usará tras integrar la PR y regenerar/verificar plantillas; no se mezcla con v2 en un ensayo comparable.
+- **RF04 (#335):** esta propiedad por reporte no valida el callejero. El nuevo intento del portal municipal el 13 de diciembre sigue rechazado por CONNECT 403 del proxy, sin datos reales nuevos. Faltan archivo/ficha oficial, geometrías/campos/cobertura y precisión acordada antes de ADR-0030 y de implementar.
+
 - [x] Problema y alcance delimitados.
 - [x] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.
 - [x] Al menos dos alternativas comparadas o justificación de por qué no hay alternativas viables.
