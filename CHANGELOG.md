@@ -17,6 +17,9 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Ejecución de capacidad con el kit común corregido (#238/#340): perfiles y summaries por escenario/nivel, etiquetas de contadores enlazadas al manifiesto, configuración para el runner compartido y validación de cuentas/muestras. Sin campaña oficial ni runner paralelo.
+
+- Adaptador del experimento de capacidad a los JSON del kit común (#238/#338, spec `search/010`): nombres oficiales, percentiles del resumen, ventanas y procedencia, comprobación de tres repeticiones comparables y CLI offline. Sin runner paralelo, tasas/SLO nuevos ni mediciones oficiales.
 - Spec propuesta de RF04 para dirección normalizada desde el callejero municipal de Málaga (#335, F4/DD-002), con fuente, precisión, contrato público y relleno por acordar. N1 distingue este alcance local de un geocodificador externo; sin implementación ni cambio de ADR.
 
 - Plantilla del informe de calidad de la práctica de k6 (issue #240, reparto Q8): `docs/informe-calidad/` con el entorno y las reglas comunes de los cuatro experimentos (percentiles, variabilidad como mediana y rango, `dropped_iterations`, capturas de Grafana) y un fichero por experimento. Las tablas de `report.mjs` se guardan en `docs/informe-calidad/resultados/`.

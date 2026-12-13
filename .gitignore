@@ -15,6 +15,8 @@ target/
 .project
 
 ### Entorno ###
+# Configuración local del experimento 2; se genera desde el perfil registrado en meta.json.
+/scripts/performance/exp2-capacity/
 .env
 *.log
 
