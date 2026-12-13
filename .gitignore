@@ -41,4 +41,7 @@ graphify-out/
 .bloop/
 *.mv.db
 
-.bloop/
+### Local: nunca se sube (configuración personal y secretos) ###
+.codex/
+.env.*
+!.env.example
