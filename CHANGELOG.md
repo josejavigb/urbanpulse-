@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Reporte del ciudadano separado de la incidencia operativa, primera entrega (spec `incidents/018`, issue #197, ADR-0029 propuesto, DD-004). Tabla `reports`: cada alta crea, en la misma transacción, la incidencia y su reporte con el mismo id, y una migración crea el reporte de cada incidencia existente. Los comentarios y adjuntos del reportante guardan su `report_id`; los del personal, nulo. No cambia nada visible: rutas, cursores, UUID, eventos y respuestas siguen igual. Unir, separar y el acceso por reporte llegan en la segunda entrega. La carga de datos por SQL (`scripts/volume-data`) crea los reportes y `verify` los comprueba (regla 8); la versión del script pasa a `3`, así que hay que volver a generar las plantillas.
 - Ejecución de capacidad con el kit común corregido (#238/#340): perfiles y summaries por escenario/nivel, etiquetas de contadores enlazadas al manifiesto, configuración para el runner compartido y validación de cuentas/muestras. Sin campaña oficial ni runner paralelo.
 
 - Adaptador del experimento de capacidad a los JSON del kit común (#238/#338, spec `search/010`): nombres oficiales, percentiles del resumen, ventanas y procedencia, comprobación de tres repeticiones comparables y CLI offline. Sin runner paralelo, tasas/SLO nuevos ni mediciones oficiales.

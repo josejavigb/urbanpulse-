@@ -32,6 +32,7 @@ select i.seed,
        jsonb_build_object(
                'users', (select count(*) from users),
                'incidents', (select count(*) from incidents),
+               'reports', (select count(*) from reports),
                'status_changes', (select count(*) from status_changes),
                'assignments', (select count(*) from assignments),
                'priority_changes', (select count(*) from priority_changes),

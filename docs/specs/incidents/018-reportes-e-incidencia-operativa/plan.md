@@ -78,7 +78,12 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `VolumeDataIntegrationTest` en verde, con la regla nueva;
   - `node --test scripts/volume-data/lib/*.test.mjs scripts/volume-data/*.test.mjs`.
 - **Verificar:** `./mvnw -B verify` (criterio 2: los tests actuales y `OpenApiContractTest` siguen en verde sin cambios).
-- [ ] Hecho
+- [x] Hecho.
+  - `20-incidents.sql` crea los reportes, `90-dataset-info.sql` los cuenta, `verify.sql` añade la regla 8 y la versión del script pasa a `3` (README).
+  - `VolumeDataIntegrationTest` falló antes del cambio: 8 reglas, versión `3` y un caso nuevo con un reporte estropeado. Ahora está en verde (32 tests), y Node también (94).
+  - Las consultas C5 de adjuntos y comentarios leen ahora `report_id`. Su SQL capturado está regenerado: solo cambia la proyección, sin cambios en filtros ni parámetros.
+  - CHANGELOG: entrada en `[Unreleased]` → Added.
+  - `./mvnw -B verify`: 2533 tests, 0 fallos, 0 errores, 0 omitidos.
 
 ## PR 2 · Unir, separar y acceso por reporte
 

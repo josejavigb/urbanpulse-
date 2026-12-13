@@ -129,6 +129,7 @@ select 7, t.name || ': ' || t.actual || ' filas, dataset_info dice ' || coalesce
 from dataset_info d
          cross join lateral (values ('users', (select count(*) from users)),
                                     ('incidents', (select count(*) from incidents)),
+                                    ('reports', (select count(*) from reports)),
                                     ('status_changes', (select count(*) from status_changes)),
                                     ('assignments', (select count(*) from assignments)),
                                     ('priority_changes', (select count(*) from priority_changes)),
@@ -138,6 +139,23 @@ from dataset_info d
                                     ('volume_incident_districts', (select count(*) from volume_incident_districts)))
     as t(name, actual)
 where (d.table_counts ->> t.name)::bigint is distinct from t.actual;
+
+-- 8. Cada incidencia tiene su reporte, con su mismo id, autor, texto, punto y fecha (spec incidents/018)
+insert into vd_violations
+select 8, 'incident ' || i.id
+from incidents i
+         left join reports r on r.id = i.id
+where r.id is null
+   or r.incident_id <> i.id
+   or r.reporter_id <> i.reporter_id
+   or r.title <> i.title
+   or r.description is distinct from i.description
+   or r.category_id is distinct from i.category_id
+   or r.latitude <> i.latitude
+   or r.longitude <> i.longitude
+   or r.location_source <> i.location_source
+   or r.accuracy_meters is distinct from i.accuracy_meters
+   or r.created_at <> i.created_at;
 
 \pset format unaligned
 \pset tuples_only on
@@ -149,7 +167,8 @@ from (values (1, 'El último cambio coincide con el estado y las transiciones so
              (4, 'El departamento de la asignación es el de la categoría'),
              (5, 'Reporta un ciudadano y cada cambio lo hace el rol de su acción'),
              (6, 'Cada aviso es de quien reportó y sale de un cambio hecho por otro'),
-             (7, 'Los recuentos coinciden con dataset_info')) as r(rule, name)
+             (7, 'Los recuentos coinciden con dataset_info'),
+             (8, 'Cada incidencia tiene su reporte con su mismo id, autor, texto, punto y fecha')) as r(rule, name)
          left join (select rule, id, row_number() over (partition by rule order by id) as position
                     from vd_violations) as v on v.rule = r.rule
 group by r.rule, r.name
