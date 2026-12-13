@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Metodología del experimento 2 en el informe común (#238/#240): modelos, presupuesto de cuentas/muestras, versión de dataset, reproducción y análisis por nivel, sin resultados oficiales ni tasas finales inventadas.
+
 - Ejecución de capacidad con el kit común corregido (#238/#340): perfiles y summaries por escenario/nivel, etiquetas de contadores enlazadas al manifiesto, configuración para el runner compartido y validación de cuentas/muestras. Sin campaña oficial ni runner paralelo.
 
 - Adaptador del experimento de capacidad a los JSON del kit común (#238/#338, spec `search/010`): nombres oficiales, percentiles del resumen, ventanas y procedencia, comprobación de tres repeticiones comparables y CLI offline. Sin runner paralelo, tasas/SLO nuevos ni mediciones oficiales.
