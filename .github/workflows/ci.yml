@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: read
-  checks: write # informe de tests en la pestaña Checks del PR
 
 # En un PR, un push nuevo cancela la ejecución anterior, que ya no sirve.
 # En develop y main cada push tiene su propio grupo (run_id): todos los commits integrados
@@ -43,7 +42,7 @@ jobs:
 
       - name: Publicar el informe de tests
         if: always()
-        uses: dorny/test-reporter@v2
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: Resultados de los tests
           path: '**/target/surefire-reports/TEST-*.xml,**/target/failsafe-reports/TEST-*.xml'
