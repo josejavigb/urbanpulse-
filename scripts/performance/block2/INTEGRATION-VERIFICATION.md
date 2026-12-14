@@ -15,7 +15,7 @@
 
 Estas comprobaciones validan la PR 1 (modelo, copia/migración, alta y aportes) y su compatibilidad con los consumidores actuales. **No prueban unir/separar, privacidad entre reportes unidos, semántica de alias históricos ni la implementación real de TechnicianIncidentAccess de José.** No cierran #205/#231 ni D-05. Que el contexto continúe operativo no autoriza a colapsar fotografías históricas mediante idOf(uuid absorbida), ni a escribir la dirección de todos los reportes en la superviviente.
 
-La campaña #238 sigue esperando #234, entorno/baseline y perfiles finales, presupuesto suficiente de cuentas y pool de nuevas escrituras validado. Si v3 entra antes del tag, se regeneran las plantillas y se coordina la regla común del informe; si entra después, no se mezcla con la campaña v2 congelada. No se han inventado tasas finales, SLO ni cuello de botella.
+La campaña #238 sigue esperando #234, entorno/baseline y perfiles finales, presupuesto suficiente de cuentas y pool de nuevas escrituras validado. **La campaña v0.2.0 usará v2; #353 y v3 quedan para después de congelar.** Según #358, cada referencia se genera con el script de la etiqueta medida y registra su scriptVersion y huella. Esta comprobación aislada de v3 no sustituye la referencia oficial. No se han inventado tasas finales, SLO ni cuello de botella.
 
 ## Continuación 2026-12-12
 

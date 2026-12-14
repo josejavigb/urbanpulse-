@@ -34,27 +34,25 @@ Una operación por ejecución; al menos **tres repeticiones por configuración**
 | SLO | Versión del kit acordada tras exp1; no editar durante la campaña | Registrar versión definitiva |
 | Muestras de altas | Archivo aprobado, origen, distribución, huella, particiones y capacidad total | Pendiente de validación con José |
 
-El artefacto operativo es `operations.json`, generado del perfil, con `parameters.profile`, `capacity.levels`, duraciones y huella de muestras. El presupuesto VU se dimensionará con la duración de iteración observada en la línea base y la tasa prevista, dejando margen explícito. No se utiliza solo la latencia HTTP si la iteración incluye pacing. Antes de fijar tasas finales se comprobará que caben cuentas, muestras y recursos del generador; si no, se coordina el cambio o se informa del límite, no se oculta.
+Generar `operations.json` desde el perfil: registra niveles, duraciones y huella de muestras. Dimensionar los VUs con la duración de iteración de exp1, incluido pacing, y la tasa prevista. Comprobar cuentas, muestras y recursos antes de fijar las tasas.
 
 ### Cuentas y datos de escritura
 
-El dataset **v2 disponible en develop** habilita hasta 50 ciudadanos y 10 operadores distintos. El adaptador actual rechaza más de 50 VUs de altas o 10 de mapa; no comparte cuentas silenciosamente. `preAllocatedVUs ≤ maxVUs` y el presupuesto máximo debe caber en el conjunto correspondiente. Estos son límites disponibles, **no capacidad medida del servidor**. Si la campaña necesita superarlos, José/Nacho deberán publicar las cuentas necesarias antes de fijar el perfil; no se generan usuarios fuera del procedimiento de datos.
+El dataset **v2 de la campaña v0.2.0** habilita 50 ciudadanos y 10 operadores distintos. El adaptador rechaza presupuestos superiores y exige `preAllocatedVUs ≤ maxVUs`. Son límites del dataset, **no capacidad del servidor**. Si resultan insuficientes, acordar con José/Nacho el presupuesto antes de congelar el perfil.
 
-El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e identificadores únicos. José/Juanjo contrastarán cobertura municipal, reparto por categorías/zonas y proximidad a las incidencias existentes y entre nuevas altas de la misma categoría en la ventana de duplicados. No basta usar títulos distintos, dibujar una cuadrícula ni reciclar puntos precargados. La proporción de duplicados intencionada se documenta; no se elimina un trabajo real de la aplicación para mejorar resultados.
+El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e identificadores únicos. José/Juanjo validarán cobertura de Málaga, categorías y proximidad entre altas y datos existentes. Títulos distintos o una cuadrícula no evitan duplicados artificiales. Documentar la proporción de duplicados prevista.
 
-`validateSamples` comprueba estructura/unicidad; **no acredita representatividad espacial**. La validación geométrica reutiliza `shared.geo`, sin reimplementar Haversine en JS. Se registran fuente, validación, semilla/orden y SHA-256 del archivo. Cada escenario, incluido calentamiento, recibe una partición disjunta de `samplesPerScenario`; si se agota, se aborta e invalida la repetición. El margen considera también iteraciones durante gracefulStop. Ningún pool está aprobado como definitivo en este informe.
+`validateSamples` comprueba estructura/unicidad, **no representatividad**. Reutilizar `shared.geo` para geometría y registrar origen, validación, semilla/orden y SHA-256. Reservar particiones disjuntas por escenario, incluido calentamiento y margen de gracefulStop. Agotar muestras invalida la repetición. El pool definitivo sigue pendiente.
 
 ### Versión de datos y reportes
 
-#353 propone `reports` y **scriptVersion 3**, pero sigue en borrador y no está integrada. La API de nuestras operaciones no cambia en su PR 1; sí cambia el coste de alta (un reporte persistido más) y la huella/esquema de la referencia. No se compara con v2 como si fuera el mismo sistema.
-
-Si #353 se integra **antes** de congelar, ejecutar `./mvnw clean`, regenerar/verificar las plantillas y coordinar con Nacho la regla del README común que hoy exige v2. Si se integra después, la campaña de v0.2.0 mantiene su código/dataset congelados; una medición de v3 sería otra condición o campaña identificada. Nunca importar una plantilla de la rama borrador como base oficial ni mezclar huellas.
+La campaña **v0.2.0 utilizará scriptVersion 2**. #353 y v3 quedan para después de congelar. Según #358, generar la referencia con `scripts/volume-data` de la misma etiqueta medida y conservar su versión y huella en `meta.json`. Las comprobaciones técnicas de v3 no son datos oficiales ni se mezclan con esta campaña.
 
 ### Fases y suficiencia de evidencia
 
-El adaptador del kit separa calentamiento (por defecto 30 s, 1 VU y pacing de 1 s o el explícito del modelo cerrado), rampas y mesetas; el perfil oficial fijará sus duraciones. `gracefulStop` queda entre escenarios para no mezclar respuestas tardías. Rampas llevan `stable=false`; solo las mesetas son candidatas a capacidad sostenida.
+Separar calentamiento (predeterminado: 30 s, 1 VU), rampas y mesetas, con pacing explícito y gracefulStop entre escenarios. Solo las mesetas (`stable=true`) cuentan como capacidad sostenida.
 
-Ventanas de **10 s**, al menos **100 muestras** y `complete=true`, sin interpolar desde Prometheus. Un nivel bajo puede no alcanzar 100 muestras por ventana: es «no verificable», no incumplimiento ni ausencia de degradación. Alargar una meseta no aumenta las muestras de cada ventana; no se cambia el mínimo a posteriori. Para conclusiones sostenidas se requiere la política K predeclarada y ventanas consecutivas sin huecos. El resumen por nivel se evalúa por separado, con su suficiencia y tres repeticiones comparables; no reemplaza evidencia temporal que falta.
+Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ventanas consecutivas predeclaradas. Si faltan muestras, informar «no verificable»; alargar la meseta no aumenta muestras por ventana. No interpolar desde Prometheus ni sustituir evidencia temporal por un summary global.
 
 ## 3. Cómo reproducirlo
 
@@ -66,24 +64,23 @@ git switch --detach v0.2.0
 node scripts/volume-data/volume.mjs generate --size <N>
 node scripts/volume-data/volume.mjs verify urbanpulse_ref_<N>
 mkdir -p scripts/performance/exp2-capacity
-# Mapa:
-node scripts/performance/block2/capacity-config.mjs perfil.json > scripts/performance/exp2-capacity/operations.json
-# Altas, en su ejecución separada:
-node scripts/performance/block2/capacity-config.mjs perfil.json muestras.json > scripts/performance/exp2-capacity/operations.json
-cp muestras.json scripts/performance/exp2-capacity/samples.json
-# Una condición distinta por operación/modelo; nombre de ejemplo, no tasa oficial:
+# Una condición por operación/modelo; nombre de ejemplo, no tasa oficial:
 CONDICION=map-arrival-fixed
-node -e 'const f=require("node:fs"),p=process.argv[1],c=JSON.parse(f.readFileSync(p));c.conditions={[process.argv[2]]:c.conditions.base};f.writeFileSync(p,JSON.stringify(c,null,2))' scripts/performance/exp2-capacity/operations.json "$CONDICION"
+# Mapa:
+node scripts/performance/block2/capacity-config.mjs perfil.json --condition "$CONDICION" > scripts/performance/exp2-capacity/operations.json
+# Altas, en su ejecución separada:
+node scripts/performance/block2/capacity-config.mjs perfil.json muestras.json --condition "$CONDICION" > scripts/performance/exp2-capacity/operations.json
+cp muestras.json scripts/performance/exp2-capacity/samples.json
 scripts/performance/run.sh exp2-capacity 3 --condition "$CONDICION" --size <N>
 # <grupo> contiene solo las tres repeticiones comparables del mismo perfil/nivel:
 node scripts/performance/kit/report.mjs <grupo> > docs/informe-calidad/resultados/exp2-<condicion>-<nivel>.md
 ```
 
-Las líneas de mapa y altas son alternativas, no dos configuraciones que se sobrescriban sin conservarlas; para altas se usa otra condición. El ejemplo usa `<N>`/`<condicion>`/`<nivel>` como parámetros pendientes. Configuración de servicios/JWT fuera de resultados según [guía del kit](../../scripts/performance/README.md); nunca escribir tokens o credenciales en el informe.
+Elegir mapa **o** altas; para altas, cambiar la condición. `<N>`/`<condicion>`/`<nivel>` siguen pendientes. Configurar servicios/JWT según la [guía del kit](../../scripts/performance/README.md), sin guardar credenciales en resultados.
 
-En llegada fija, la condición identifica operación/modelo/dataset/recursos; la tasa varía como **nivel**, manteniendo el resto constante. Se agrupan los tres directorios de ejecución de cada tasa en un subdirectorio propio antes de llamar a `report.mjs`, conservando runId y meta sin editarlos. No pasar el contenedor de varios niveles al informe común: daría parámetros o repeticiones incompatibles. El índice del adaptador enlaza esos artefactos y permite variar solo `profile.rate` entre niveles; si cambia duración, presupuesto, dataset o máquina, es otra campaña. En rampas, la tabla global de tres perfiles idénticos no sustituye los summaries de sus escenarios estables.
+En llegada fija, agrupar las tres repeticiones de **cada tasa** para `report.mjs`, sin editar runId ni meta. Solo varía `profile.rate`; cambiar duración, presupuesto, dataset o máquina exige otra campaña. En rampas, usar summaries de escenarios estables para comparar niveles.
 
-El runner para backend, restaura la referencia, arranca `dev,perf`, escribe `meta.json`, confirma histogramas y espera dos scrapes recientes de reposo antes de ejecutar. Si no puede restaurar, autenticar, validar la configuración o alcanzar reposo, no se usa el ensayo. Se registra código/SHA limpio, versiones, huella, recursos, cuentas, operación y repetición. Los eventos/consumidores, fuentes y SMTP mantienen la misma configuración declarada en todas las repeticiones.
+El runner restaura la referencia y comprueba configuración, autenticación y reposo. Si falla, invalidar el ensayo. Mantener constantes consumidores, fuentes y SMTP; registrar SHA limpio, versiones, huella, recursos, cuentas y repetición en meta.
 
 Para cada nivel estable se usan el escenario y duración declarados en su meta, nunca el summary global de varias cargas:
 
@@ -91,12 +88,12 @@ Para cada nivel estable se usan el escenario y duración declarados en su meta, 
 node scripts/performance/block2/kit-samples-cli.mjs --samples <run>/<operacion>/samples.json.gz --config <run>/meta.json
 node scripts/performance/block2/kit-results-cli.mjs run --operation <operacion> --scenario <escenario> --meta <run>/meta.json --summary <run>/<operacion>/summary.json
 node scripts/performance/block2/kit-results-cli.mjs capacity --operation <operacion> --input niveles.json
-node scripts/performance/kit/privacy.mjs scripts/performance/results/exp2-capacity/base
+node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDICION"
 ```
 
-`niveles.json` enlaza carga/unidad y los artefactos de cada repetición/escenario según [ANALYSIS.md](../../scripts/performance/block2/ANALYSIS.md). Solo datos existentes: no ejecuta HTTP. Los contadores sin etiquetas propias se enlazan al escenario declarado antes del exportador oficial; no se reconstruyen descartes desde errores HTTP.
+`niveles.json` enlaza carga y artefactos por repetición/escenario según [ANALYSIS.md](../../scripts/performance/block2/ANALYSIS.md). Las CLI solo analizan archivos; no ejecutan HTTP ni reconstruyen descartes desde errores.
 
-**Tabla común y análisis por nivel:** `report.mjs` produce las tablas comunes por operación/condición para `resultados/`. Si una repetición recorre varios niveles, ese resumen global no prueba un nivel: se acompaña con la salida por escenario del adaptador, identificada como tal y sin inventar percentiles. La mediana/rango entre repeticiones se calcula para la misma métrica/nivel, no se fusionan percentiles. Ninguna tabla está generada todavía para esta campaña.
+Publicar la tabla común y el análisis por escenario/nivel como salidas distintas. Comparar mediana/rango de la misma métrica y nivel; no fusionar percentiles. Las tablas oficiales siguen pendientes.
 
 ## 4. Resultados
 
@@ -104,11 +101,11 @@ node scripts/performance/kit/privacy.mjs scripts/performance/results/exp2-capaci
 
 ## 5. Variabilidad y `dropped_iterations`
 
-Por nivel y repetición se guardarán N, tasa ofrecida/atendida, p50/p95/p99 del summary, error HTTP, fallos funcionales, descartes e interrumpidas. Mediana y mínimo–máximo entre al menos tres repeticiones únicas y comparables; sin medias de percentiles ni comparación entre campañas/roles/versiones distintos. Repeticiones incompletas, datos agotados, fallo de setup, SHA sucio o metadatos incompatibles se descartan con su motivo, sin sustituirlas por cero.
+Por nivel: N, tasa ofrecida/atendida, p50/p95/p99, errores HTTP, checks, descartes e interrumpidas. Presentar mediana y mínimo–máximo de tres repeticiones comparables, sin promediar percentiles. Excluir ensayos inválidos con su motivo; nunca sustituirlos por cero.
 
-En modelo abierto, los descartes son iteraciones programadas **no iniciadas**, sin respuesta HTTP; su denominador es iniciadas + descartadas cuando los contadores lo acreditan. La carga teórica se obtiene de tasa×tiempo o integral por etapas, pero la contabilidad usa los contadores reales: márgenes y fronteras pueden producir redondeos. En el cerrado no se atribuye un descenso de throughput automáticamente a descartes; un contador ausente no se rellena con cero.
+En modelo abierto, los descartes son iteraciones **no iniciadas**, sin respuesta HTTP. Usar descartadas / (iniciadas + descartadas) cuando existan ambos contadores; tasa×tiempo es solo la carga teórica. En cerrado, menos throughput no demuestra descartes. Un contador ausente es «no verificable».
 
-Un aumento de descartes puede indicar VUs insuficientes, saturación del generador o del servidor. Se cruzará con tasa atendida, duración de iteración, VUs, CPU k6 y métricas del servidor. Si el límite fue el presupuesto de cuentas/generador, se declara censura del ensayo y no un cuello de botella de la API. Si no se alcanza un incumplimiento dentro del rango válido, se informa solo la carga máxima ensayada que cumple, sin extrapolar.
+Cruzar descartes con throughput, duración de iteración, VUs, CPU k6 y servidor. Un límite de cuentas/generador censura el ensayo: no demuestra un cuello de botella de la API. Si no aparece incumplimiento, informar la carga máxima ensayada que cumple, sin extrapolar.
 
 ## 6. Observabilidad
 
