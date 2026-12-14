@@ -207,6 +207,8 @@ Los números propuestos no son límites del proveedor ni SLO aceptados. El presu
 
 **Ejemplo de unión para revisar Q-1 con DD-004 [Propuesta, no contrato aprobado].** Los identificadores siguientes son etiquetas de un caso sintético, no datos municipales ni observaciones AEMET descargadas. Ana y Luis describen el mismo problema desde puntos y horas distintos:
 
+F-A y F-B son las fotografías de contexto originales de I-A e I-B, respectivamente: incluyen punto, instante, procedencia y selección de observaciones. No son fotografías adjuntas por el ciudadano.
+
 | Antes de unir | Punto WGS84 e instante original (UTC) | Contexto que se conserva |
 |---|---|---|
 | Reporte R-A → incidencia I-A, UUID U-A | 36.7213, -4.4214; 2026-11-30T09:00:00Z | Foto F-A, con territorio/activos y observación O-A elegible para ese punto e instante, o ausencia explícita |
@@ -217,6 +219,17 @@ El operador une I-B en I-A. Según DD-004, ambos reportes siguen existiendo y ap
 Para el **detalle común operativo**, se propone devolver la referencia a F-A de la superviviente e identificar su origen R-A: es contexto de ese reporte, no una observación agregada de todos. La referencia a F-B queda conservada y solo se consulta mediante un recurso autorizado de su reporte. El detalle de un reporte sigue identificando su contexto de origen y el UUID operativo vigente; unir no amplía quién puede leerlo. No se añaden aquí roles, campos JSON ni rutas definitivas.
 
 **Pendiente de acuerdo con Fernando/Nacho/Javi:** confirmar esa referencia del detalle común y la clave lógica/versionado que relacionará foto, reporte y UUID operativo. Hasta resolver Q-1 no se fija el contrato del evento normalizado ni la migración. La regla actual de una foto por incidencia describe el modelo previo a DD-004; no autoriza deduplicar los contextos de R-A y R-B solo por compartir U-A. Ensayo propuesto: migrar, unir y repetir el evento; F-A y F-B permanecen íntegros, el detalle común referencia siempre el origen declarado y ninguna selección ni permiso cambia por la repetición.
+
+### Reportes, dirección e identidad histórica
+
+[ADR-0029](../architecture/adrs/0029-separar-el-reporte-del-ciudadano-de-la-incidencia-operativa.md), integrado mediante #352, conserva el estado `proposed`: falta completar su aceptación formal. Distingue el id local inmutable del reporte del UUID operativo; no introduce un UUID de reporte ni exporta su entidad.
+
+- La dirección corresponde al **punto y fecha originales del reporte**. ADR-0030 escribirá por `reportId` mediante la API pública de incidents; no traducirá primero el reporte a la superviviente. La dirección de referencia operativa conserva su origen explícito.
+- `idOf(uuid absorbida)` identifica la operativa vigente, no el origen de F-A/F-B. El relleno debe conservar ambas fotografías y selecciones mediante un contrato público de identidad original; no deduplicarlas por el alias ni reconstruirlas leyendo tablas de P2.
+- El contexto sigue siendo **operativo**. El ciudadano conserva los datos y evidencias de su reporte y los aportes comunes del personal, sin acceso a los de otros ciudadanos. El contexto completo mantiene el permiso OPERATOR; no se presenta como observación del punto de un reporte distinto.
+- Siguen pendientes la referencia común al unir, el contexto al separar, los recibos y los eventos, incluidos los desordenados. No se presupone recalcular, copiar ni emitir un nuevo `IncidentCreated`.
+
+La dirección se concreta en [RF04](../specs/urbancontext/011-direccion-normalizada/spec.md). Su fuente municipal sigue sin validar (Q-1 de RF04). ADR-0030 requiere esa evidencia y la aceptación formal de ADR-0029; los demás contratos de F4 y ADR-0017 continúan pendientes.
 
 ### 7.4. Fallos, concurrencia y resiliencia
 
@@ -354,17 +367,6 @@ Estas son pruebas **previstas**, no ejecutadas por redactar un DD. Se reutilizan
 - **Trazabilidad adicional:** [#205](https://github.com/josejavigb/urbanpulse-/issues/205) coordina V1-06/detalle; [#180](https://github.com/josejavigb/urbanpulse-/issues/180) conserva RF08. Experimento 2 con Juanjo, experimento 3 con Javi y kit/observabilidad con Nacho. Según #187 integrado, José asume carga SQL y mediciones del experimento 4; Fernando, índices.
 
 ## Checklist de aprobación
-
-### Impacto revisado de ADR-0029 y reportes · 2026-12-13
-
-- **Estado:** propuesta de ADR/spec en #352, revisada favorablemente por Juanjo desde P5; ADR-0029 sigue `proposed` hasta cumplir sus dos aprobaciones y el procedimiento del repositorio. #353 es PR 1 en borrador, no modelo desplegado. Esta nota no acepta por sí sola el ADR ni autoriza F4.
-- **Dos identidades distintas:** el reporte tiene un id local estable (el de la incidencia con la que nació); el UUID entre servicios sigue siendo el de la incidencia **operativa**. No se inventa `reportUuid` ni se exporta la entidad Report. El contexto sigue siendo operativo; una dirección calculada para un reporte no redefine la clave de su fotografía.
-- **Alias frente a origen histórico:** ADR-0029 propone que `idOf(uuid de absorbida)` devuelva la superviviente. Ese resultado no sirve como clave de una foto histórica F-B ni para deduplicarla con F-A. La migración/backfill de F4 debe conservar el origen explícito mediante el contrato público que se acuerde; no resolver todos los UUID históricos a la operativa vigente ni leer tablas P2 para reconstruirlos. La forma de obtener esa identidad original sigue pendiente de Q-1/Q-5.
-- **Dirección:** pertenece al punto y fecha del reporte, no a la superviviente de una unión. ADR-0030 deberá escribir por `reportId`, por la API pública aprobada de P2. Nunca resolver primero la superviviente para sobrescribir en ella la dirección de todos los reportes. La dirección de referencia operativa conserva su origen explícito.
-- **Privacidad del detalle:** el ciudadano conserva texto, ubicación, dirección y evidencias de su reporte y los aportes comunes del personal; no los de otro ciudadano. El contexto completo mantiene su permiso OPERATOR. No presentar una foto operativa como observación histórica del punto de un reporte distinto.
-- **Q-1 solo queda parcialmente acotada:** conservar F-A/F-B y selecciones históricas, con puntos/horas/procedencia originales. Sigue pendiente acordar referencia activa al unir, fotografía de la nueva operativa al separar, correlación local de recibos y consumo de eventos nuevos (incluso desordenados). No se decide copiar/recalcular ni emitir `IncidentCreated` por nuestra cuenta. Q-2–Q-8 y ADR-0017 tampoco quedan cerrados.
-- **Migración/cargas:** #353 conserva IDs/UUID/IncidentCreated y añade un reporte por alta. Sus tests dirigidos de migración, API/evidencias, contexto, volumen y contrato pasan; no prueban todavía unir/separar ni el microservicio. El dataset v3 solo se usará tras integrar la PR y regenerar/verificar plantillas; no se mezcla con v2 en un ensayo comparable.
-- **RF04 (#335):** esta propiedad por reporte no valida el callejero. El nuevo intento del portal municipal el 13 de diciembre sigue rechazado por CONNECT 403 del proxy, sin datos reales nuevos. Faltan archivo/ficha oficial, geometrías/campos/cobertura y precisión acordada antes de ADR-0030 y de implementar.
 
 - [x] Problema y alcance delimitados.
 - [x] Drivers y restricciones documentados, sin atribuir al enunciado requisitos inexistentes.

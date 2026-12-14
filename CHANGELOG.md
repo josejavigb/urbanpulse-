@@ -17,8 +17,6 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
-- Alineación documental de DD-002/RF04 con la propuesta ADR-0029 (#335/#243/#352): dirección por reporte, contexto operativo e identidades/contratos todavía pendientes; sin implementar ni aceptar decisiones compartidas unilateralmente.
-
 - Ejecución de capacidad con el kit común corregido (#238/#340): perfiles y summaries por escenario/nivel, etiquetas de contadores enlazadas al manifiesto, configuración para el runner compartido y validación de cuentas/muestras. Sin campaña oficial ni runner paralelo.
 
 - Adaptador del experimento de capacidad a los JSON del kit común (#238/#338, spec `search/010`): nombres oficiales, percentiles del resumen, ventanas y procedencia, comprobación de tres repeticiones comparables y CLI offline. Sin runner paralelo, tasas/SLO nuevos ni mediciones oficiales.
@@ -73,6 +71,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Subida fiable de adjuntos (spec `incidents/016`, issues #199 y #200, ADR-0028 propuesto): la subida acepta la cabecera opcional `Idempotency-Key`, responde 202 mientras la operación sigue en curso y se consulta con `GET /api/v1/incidents/{id}/attachment-uploads/{idempotencyKey}`. Añade cuotas de 10 adjuntos por incidencia y 200 MiB por usuario en 24 h, admite los vídeos MOV (`video/quicktime`) del iPhone y una conciliación periódica que caduca las reservas vencidas y borra los objetos sin fila.
 
 ### Changed
+
+- La dirección normalizada corresponde al reporte; DD-002 y RF04 distinguen su identidad del contexto operativo (#335/#243).
 
 - Repositorio preparado para hacerse público (issue #356): `SECURITY.md`, README nuevo, `.gitignore` con los ficheros locales que faltaban, sin ficheros de prueba ni rutas personales, y el CI sin `checks: write` y con `dorny/test-reporter` fijado a un commit.
 - La conversión de un día de Málaga en instantes es ahora `shared.MalagaDays` (spec `lifecycle/019`, decisión 2): la usan los avisos, la bandeja del personal y el mapa, que dejan sus copias privadas sin cambiar su comportamiento.
