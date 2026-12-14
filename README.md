@@ -234,3 +234,5 @@ Proyecto sin relación oficial con el Ayuntamiento de Málaga ni con la EMT.
 [MIT](LICENSE) © Equipo UrbanPulse.
 
 El código propio se publica con licencia MIT. Las dependencias de terceros mantienen sus licencias; en particular, React Leaflet usa la Hippocratic License 2.1.
+
+La plantilla de los Design Docs (`docs/design-docs/plantilla.md`) y el enunciado de los requisitos (`docs/rf.md`) son material docente de la asignatura: se incluyen como referencia y no se relicencian bajo MIT.
