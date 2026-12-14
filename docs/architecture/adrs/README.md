@@ -36,6 +36,7 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0026](0026-repetir-operaciones-con-idempotency-key.md) | Cabecera `Idempotency-Key` para repetir sin duplicar las operaciones del usuario que la declaren. Deriva del DD-001; **complementa 0008** | accepted (2026-12-08) | Todos |
 | [0027](0027-observabilidad-y-pruebas-de-carga.md) | Actuator, Micrometer y Prometheus en cada servicio con puerto de gestión interno, logs JSON con el formato de Spring Boot, Prometheus, Grafana y `postgres_exporter` en el perfil `observability`, y k6 en contenedor con *remote write*. Deriva del DD-007 | accepted (2026-12-08) | Todos |
 | [0028](0028-subir-adjuntos-con-reserva-idempotencia-y-conciliacion.md) | Subida de adjuntos con reserva `PENDING`, `Idempotency-Key` por fichero (opcional), 202 y conciliación, cuotas y saneado de EXIF. Deriva del DD-005; **complementa 0010** (añade MOV a sus formatos) y aplica por primera vez 0026 con desviaciones declaradas | accepted (2026-12-08) | P2 (incidents) |
+| [0029](0029-separar-el-reporte-del-ciudadano-de-la-incidencia-operativa.md) | Reporte del ciudadano separado de la incidencia operativa: varios reportes por incidencia, unión del operador desde un candidato y separación reversible. Deriva del DD-004 | proposed | P2, P3, P4, P5 |
 
 0016 está aceptado e integrado. 0017 sigue como propuesta independiente.
 
