@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -226,6 +227,27 @@ class HttpServiceDeliveryClientTest {
         receiver.replyAlways(Reply.status(201));
         assertThat(client.deliver("audit", envelope(null)).delivered()).isTrue();
         assertThat(receiver.received()).hasSize(6);
+    }
+
+    @Test
+    @Tag("regression")
+    void laterDeliveries_retryAgainWithTheirOwnTotalTimeout() throws InterruptedException {
+        // given: el mismo cliente (y sus registros de Resilience4j) para dos entregas separadas más que el plazo total
+        HttpServiceDeliveryClient client = client(properties(destinations(), Duration.ofMillis(500),
+                Duration.ofSeconds(1), Duration.ofMillis(50)));
+        receiver.replyAlways(Reply.status(503));
+        assertThatThrownBy(() -> client.deliver("audit", envelope(null)))
+                .isInstanceOf(DeliveryUnavailableException.class);
+        assertThat(receiver.received()).hasSize(3);
+        Thread.sleep(1_200);
+
+        // when: la segunda entrega, ya fuera del plazo de la primera
+        receiver.reply(Reply.status(503));
+        receiver.replyAlways(Reply.status(201));
+
+        // then: vuelve a reintentar, con su propio plazo, y se entrega en el segundo intento
+        assertThat(client.deliver("audit", envelope(null)).delivered()).isTrue();
+        assertThat(receiver.received()).hasSize(5);
     }
 
     @Test

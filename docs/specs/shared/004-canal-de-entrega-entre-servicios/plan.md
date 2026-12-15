@@ -32,9 +32,9 @@ Spec: [spec.md](spec.md)
 ### 3. Sobre, cliente y clasificación de respuestas
 
 - Ficheros (en `shared/delivery/`; lo público en el paquete raíz de `shared.delivery`, lo demás en subpaquetes internos):
-  - `EventEnvelope` (con `Actor`), `ServiceDeliveryClient`, `DeliveryOutcome` y las excepciones `DeliveryUnavailableException` (transitorio, clave o circuito abierto) y `DeliveryNotConfiguredException`.
+  - `EventEnvelope` (con `Actor`), `ServiceDeliveryClient`, `DeliveryResult` y `DeliveryUnavailableException` (transitorio, clave, circuito abierto o destino sin configurar).
   - `DeliveryProperties`: los destinos (`audit`, `external-data`) con su URL y su clave (`URBANPULSE_DELIVERY_<DESTINO>_URL`, `<DESTINO>_SERVICE_KEY`), los tiempos (2 s, 5 s, 15 s), los reintentos (3; 0,5 s y 1 s; ±25 %) y los umbrales del circuito (10, 5, 50 %, 10 s, 2). Sin destinos configurados, arranca igual.
-  - `HttpServiceDeliveryClient`: `RestClient` sobre el cliente HTTP del JDK con sus tiempos; `X-Service-Key`, `X-Request-ID` nuevo y JSON; *Retry* y *Circuit Breaker* por destino de los registros de Resilience4j; la clasificación de la tabla del criterio 7; el plazo total de 15 s y `Retry-After`; el log sin `incidentUuid`.
+  - `HttpServiceDeliveryClient`: el `HttpClient` del JDK con sus tiempos; `X-Service-Key`, `X-Request-ID` nuevo y JSON; *Retry* y *Circuit Breaker* por destino de los registros de Resilience4j; la clasificación de la tabla del criterio 7; el plazo total de 15 s y `Retry-After`; el log sin `incidentUuid`.
   - tests: `HttpServiceDeliveryClientTest`, sin contexto de Spring y con un receptor simulado del JDK (`FakeReceiver`, sobre `com.sun.net.httpserver.HttpServer`) en un puerto libre; cada código de la tabla es un caso de un test parametrizado.
 - Test que lo demuestra (criterios 6 a 10 y 21):
   - cabeceras y cuerpo que llegan al receptor; 200 y 201 entregados;
@@ -50,7 +50,7 @@ Spec: [spec.md](spec.md)
 
 - Ficheros:
   - nueva migración `V202612151300__shared_create_failed_events.sql` (tabla, clave primaria e índice de la spec).
-  - `shared/delivery/`: la entidad y el repositorio (internos), y `FailedEvents` (API pública de `shared.delivery`): guardar de forma idempotente en su propia transacción (`REQUIRES_NEW`, `on conflict do nothing`), listar con cursor, buscar, borrar y actualizar el código. La limpieza diaria de los de más de 30 días, como tarea con su cron apagable en los tests.
+  - `shared/delivery/`: la entidad y el repositorio (internos), y `FailedEvents` (API pública de `shared.delivery`): guardar de forma idempotente en su propia transacción (`REQUIRES_NEW`; si ya estaba, actualiza el código y la fecha, que es lo que pide el criterio 14), listar con cursor, buscar, borrar y actualizar el código. La limpieza diaria de los de más de 30 días, como tarea con su cron apagable en los tests.
   - `HttpServiceDeliveryClient` usa `FailedEvents` en lugar del almacén simulado, y suma `sli_failed_events_total`.
   - tests: `FailedEventsIntegrationTest`.
 - Test que lo demuestra (criterios 12, 17 y 19, y la parte de guardar del 7):
@@ -140,4 +140,5 @@ Spec: [spec.md](spec.md)
 - **Toca el frontend** (paso 6): una línea con el texto de la acción nueva en la auditoría.
 - No envía nada a ningún servicio real: el primer uso llega con los listeners de José y Juanjo.
 - **Durante el build:** Modulith, al reenviar, solo mira la fecha de publicación, y repetía en cada pasada una entrega reenviada que seguía en marcha. El reenvío cuenta ahora el umbral desde la publicación o desde el último reenvío (criterio 1 de la spec, ampliado), con su test.
+- **En la verificación:** el plazo total de la primera llamada se quedaba guardado en la configuración de reintentos del registro de Resilience4j, y a partir de ahí no se reintentaba nada. Arreglado (el plazo viaja con cada fallo) con su test de regresión, y la alerta de circuito abierto cuenta también `half_open`, con su test.
 - **Durante el build:** los tests de publicaciones en formato antiguo leen la publicación antes del commit y después meten una copia pendiente (`EventPublicationTestSupport`), porque al completarse se borra.

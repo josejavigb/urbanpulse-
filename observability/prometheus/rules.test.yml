@@ -327,3 +327,22 @@ tests:
         window: sostenido 10 min
         denominator: estado del Circuit Breaker de cada destino (Resilience4j)
         threshold: abierto 10 min (DD-003 7.6)
+- interval: 1m
+  input_series:
+  # El receptor sigue caído: el circuito pasa por half_open en cada prueba y vuelve a open
+  - series: resilience4j_circuitbreaker_state{job="backend",name="delivery-audit",state="open"}
+    values: 1 0 1 0 1 0 1 0 1 0 1 0 1
+  - series: resilience4j_circuitbreaker_state{job="backend",name="delivery-audit",state="half_open"}
+    values: 0 1 0 1 0 1 0 1 0 1 0 1 0
+  alert_rule_test:
+  - eval_time: 11m
+    alertname: DeliveryCircuitOpenCritical
+    exp_alerts:
+    - exp_labels:
+        name: delivery-audit
+        severity: critical
+      exp_annotations:
+        summary: "El Circuit Breaker de delivery-audit lleva más de 10 min abierto: sus eventos esperan"
+        window: sostenido 10 min
+        denominator: estado del Circuit Breaker de cada destino (Resilience4j)
+        threshold: abierto 10 min (DD-003 7.6)

@@ -145,7 +145,7 @@ Clave primaria (`event_id`, `destination`) e índice por `failed_at` para la lis
 - `[CONFIRMADO]` H-4: existe `resilience4j-spring-boot4` 2.4.0, construido contra Spring Boot 4.0.0. No hace falta la alternativa de ADR-0025 (`@Retryable` de Spring Framework 7).
 - `[CONFIRMADO]` Cualquier 2xx es "entregado": DD-002 responde 200 a un evento nuevo y DD-003, 201. La clasificación de 409 (fallo definitivo) y 503 (transitorio) completa la de ADR-0023.
 - `[CONFIRMADO]` Una clave de servicio por destino, en la cabecera `X-Service-Key` (ADR-0023 deja el nombre a la implantación). La comparación en tiempo constante es del receptor.
-- `[CONFIRMADO]` El receptor simulado de los tests es el servidor HTTP del JDK (`com.sun.net.httpserver`): sin dependencias nuevas. El cliente usa `RestClient` de Spring, que ya está.
+- `[CONFIRMADO]` El receptor simulado de los tests es el servidor HTTP del JDK (`com.sun.net.httpserver`): sin dependencias nuevas. El cliente usa el `HttpClient` del JDK, que permite fijar el tiempo de cada intento para no pasar del plazo total: sin dependencias nuevas.
 - `[INFERIDO]` Las tablas de `shared` (hoy ninguna) siguen la convención de migraciones con el prefijo `shared`.
 
 ## Preguntas abiertas

@@ -83,7 +83,9 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
         String body = json.writeValueAsString(envelope);
         Instant deadline = clock.instant().plus(properties.totalTimeout());
         CircuitBreaker circuit = circuitBreakers.circuitBreaker("delivery-" + destination, this::circuitConfig);
-        Retry retry = retries.retry("delivery-" + destination, () -> retryConfig(deadline));
+        // La configuración se guarda en el registro y se reutiliza en todas las llamadas al destino: no puede depender
+        // de esta. El plazo de esta llamada viaja en cada TransientFailure
+        Retry retry = retries.retry("delivery-" + destination, this::retryConfig);
         try {
             return retry.executeSupplier(() -> attempt(destination, target, envelope, body, circuit, deadline));
         } catch (TransientFailure e) {
@@ -97,7 +99,7 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
                                    String body, CircuitBreaker circuit, Instant deadline) {
         Duration remaining = Duration.between(clock.instant(), deadline);
         if (remaining.isNegative() || remaining.isZero()) {
-            throw new TransientFailure(0, null, null, false);
+            throw new TransientFailure(0, null, null, deadline, false);
         }
         try {
             circuit.acquirePermission();
@@ -120,7 +122,7 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
             response = http.send(request, HttpResponse.BodyHandlers.discarding());
         } catch (IOException e) {
             circuit.onError(System.nanoTime() - start, TimeUnit.NANOSECONDS, e);
-            throw new TransientFailure(0, null, requestId, true);
+            throw new TransientFailure(0, null, requestId, deadline, true);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             circuit.releasePermission();
@@ -144,7 +146,7 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
         }
         if (isTransient(status)) {
             circuit.onError(elapsed, TimeUnit.NANOSECONDS, new IllegalStateException("" + status));
-            throw new TransientFailure(status, retryAfter(response), requestId, true);
+            throw new TransientFailure(status, retryAfter(response), requestId, deadline, true);
         }
         // Fallo definitivo: no cuenta para el circuito. Se guarda antes de dar la entrega por terminada
         circuit.releasePermission();
@@ -194,23 +196,26 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
                 .build();
     }
 
-    private RetryConfig retryConfig(Instant deadline) {
+    private RetryConfig retryConfig() {
         DeliveryProperties.Retry r = properties.retry();
         IntervalFunction backoff = IntervalFunction.ofExponentialRandomBackoff(r.initialWait(), r.multiplier(),
                 r.jitter());
         IntervalBiFunction<Object> interval = (attempt, either) -> {
             Duration wait = Duration.ofMillis(backoff.apply(attempt));
-            if (either.isLeft() && either.getLeft() instanceof TransientFailure failure && failure.retryAfter != null) {
+            if (!(either.isLeft() && either.getLeft() instanceof TransientFailure failure)) {
+                return wait.toMillis();
+            }
+            if (failure.retryAfter != null) {
                 wait = failure.retryAfter;
             }
-            Duration remaining = Duration.between(clock.instant(), deadline);
+            Duration remaining = Duration.between(clock.instant(), failure.deadline);
             return Math.max(0, min(wait, remaining).toMillis());
         };
         return RetryConfig.custom()
                 .maxAttempts(r.maxAttempts())
                 .intervalBiFunction(interval)
                 .retryOnException(e -> e instanceof TransientFailure failure && failure.retryable
-                        && clock.instant().isBefore(deadline))
+                        && clock.instant().isBefore(failure.deadline))
                 .build();
     }
 
@@ -224,13 +229,15 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
         final int statusCode;
         final transient Duration retryAfter;
         final String requestId;
+        final transient Instant deadline;
         final boolean retryable;
 
-        TransientFailure(int statusCode, Duration retryAfter, String requestId, boolean retryable) {
+        TransientFailure(int statusCode, Duration retryAfter, String requestId, Instant deadline, boolean retryable) {
             super(null, null, false, false);
             this.statusCode = statusCode;
             this.retryAfter = retryAfter;
             this.requestId = requestId;
+            this.deadline = deadline;
             this.retryable = retryable;
         }
     }

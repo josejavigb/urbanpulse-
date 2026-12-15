@@ -132,8 +132,9 @@ groups:
           denominator: "entregas rechazadas por la clave de servicio"
           threshold: "cualquier error (ADR-0023)"
 
+      # Con el receptor caído, el circuito alterna entre open y half_open en cada reenvío: los dos cuentan como abierto
       - alert: DeliveryCircuitOpen
-        expr: max by (name) (resilience4j_circuitbreaker_state{job="backend", state="open", name=~"delivery-.*"}) == 1
+        expr: max by (name) (resilience4j_circuitbreaker_state{job="backend", state=~"open|half_open", name=~"delivery-.*"}) == 1
         for: 1m
         labels:
           severity: warning
@@ -144,7 +145,7 @@ groups:
           threshold: "abierto 1 min (DD-003 7.6)"
 
       - alert: DeliveryCircuitOpenCritical
-        expr: max by (name) (resilience4j_circuitbreaker_state{job="backend", state="open", name=~"delivery-.*"}) == 1
+        expr: max by (name) (resilience4j_circuitbreaker_state{job="backend", state=~"open|half_open", name=~"delivery-.*"}) == 1
         for: 10m
         labels:
           severity: critical
