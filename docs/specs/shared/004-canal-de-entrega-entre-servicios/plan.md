@@ -111,10 +111,10 @@ Spec: [spec.md](spec.md)
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Frontend: `npm run lint && npm run build && npm test` en verde
-- [ ] `promtool test rules` en verde
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 2583, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] Frontend: `npm run lint && npm run build && npm test` en verde (66 ficheros, 821 tests)
+- [x] `promtool test rules` en verde (15 reglas)
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 5 → paso 2
   - Criterios 6 a 10 → `HttpServiceDeliveryClientTest`
   - Criterios 2 y 11 → `DeliveryRecoveryIntegrationTest`
@@ -123,8 +123,8 @@ Spec: [spec.md](spec.md)
   - Criterio 18 → tests de `roleOf`
   - Criterio 20 → `rules.test.yml`
   - Criterio 21 → `Resilience4jStartupTest` y los tests del circuito de `HttpServiceDeliveryClientTest`
-- [ ] `docs/api/openapi.json` regenerado
-- [ ] `workspace.dsl` y ADR: no cambian (el canal ya está en el modelo como `Futuro` con los servicios)
+- [x] `docs/api/openapi.json` regenerado
+- [x] `workspace.dsl` y ADR: no cambian (el canal ya está en el modelo como `Futuro` con los servicios)
 
 ## ¿Qué haría fallar esto?
 
