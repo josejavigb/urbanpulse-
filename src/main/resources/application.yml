@@ -15,6 +15,9 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
+      # ADR-0023 (spec shared/004): cada publicacion se borra al completarse; el rastro de las acciones esta en
+      # audit_logs. Las pendientes se reenvian ademas cada resubmit-interval (urbanpulse.events)
+      completion-mode: delete
   # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext, incidents (conciliacion de
   # adjuntos, spec incidents/016) y las metricas del registro de eventos (shared, cada 15 s): con 2 hilos, una importacion
   # larga no retrasa el cierre automatico (spec lifecycle/008, D-L15). Si las metricas se retrasan, la antiguedad del
@@ -97,6 +100,11 @@ springdoc:
     path: /swagger-ui.html
 
 urbanpulse:
+  events:
+    # Reenvio periodico de las publicaciones pendientes (ADR-0023, spec shared/004): cada intervalo, las que llevan mas
+    # del umbral sin completarse. El umbral es el doble del plazo total de una entrega (15 s, ADR-0025)
+    resubmit-interval: ${URBANPULSE_EVENTS_RESUBMIT_INTERVAL:15s}
+    resubmit-older-than: ${URBANPULSE_EVENTS_RESUBMIT_OLDER_THAN:30s}
   jwt:
     # Secreto de firma del token (ADR-0001). Sin valor por defecto: sin JWT_SECRET la aplicacion no arranca.
     secret: ${JWT_SECRET:}
