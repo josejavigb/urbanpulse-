@@ -15,6 +15,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 
 - Metodología del experimento 2 en el informe común (#238/#240): modelos, presupuesto de cuentas/muestras, versión de dataset, reproducción y análisis por nivel, sin resultados oficiales ni tasas finales inventadas.
@@ -74,6 +76,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Congelación de la `v0.2.0` (issue #234) y decisiones del profesor del 15 de diciembre: la entrega final es como máximo el 10 de enero, y lo que el enunciado marca en rojo (actor analista, modelos, RAG y `KnowledgeDocument`) queda fuera de alcance; RF20 y RF25 se quedan sin modelos. El reparto explica que la `v0.2.0` incluye funcionalidades de la etapa 4 que entraron antes de congelar, y el informe de calidad dice cuáles y que, de lo medido, solo cambia `create_incident`. AGENTS.md, `architecture.md`, `domain.md`, `rf.md` y la plantilla de funcionalidad dejan de dar RF20, RF25 y el RAG como pendientes.
 - Acceso del técnico por asignación (spec `incidents/011`, issue #192, RF02, RF06 y RF11, deuda D-22):
   - **Detalle, comentarios, adjuntos y descarga:** el `TECHNICIAN` solo accede a las incidencias de su ámbito, las asignadas a uno de sus departamentos. Fuera de él recibe el mismo 404 que para una incidencia o un adjunto inexistentes, aunque sea el autor.
   - **Aportar:** solo pueden quien la empezó con `:start` y, antes, el técnico designado o un miembro actual del equipo designado. Otro técnico que la ve recibe 403 `FORBIDDEN`, sin crear filas ni ficheros.
