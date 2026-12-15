@@ -4,6 +4,13 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Pasos
 
+### Verificación de integración con #192/#346
+
+- `search/TechnicianIncidentJourneyIntegrationTest`: PostgreSQL, login/JWT, asignaciones y almacenamiento reales, sin mocks de seguridad.
+- Comprobar dos ámbitos antes de `limit/truncated`, designación individual/equipo, quién inició el trabajo, reasignación y pérdida de pertenencias reutilizando el mismo token.
+- Verificar detalle, comentarios, adjuntos, descarga e historiales por URL directa; 404 fuera de ámbito y 403 sin permiso de aportar, sin filas ni ficheros nuevos.
+- Ejecutar el test específico y `./mvnw -B verify`. Los últimos criterios de #205/#231 solo se cierran tras integrar #346 y volver a comprobar la base conjunta.
+
 ### 0. Confirmar la base de integración
 
 - La rama sale de `develop 829582c`; no incorporar por cuenta propia la rama de #275 ni modificarla para esta funcionalidad.
