@@ -35,7 +35,7 @@ Con la segunda iteración, el monolito avisará a dos servicios nuevos (auditor�
 
 ### Registro de eventos
 
-1. Dado una publicación incompleta con más de 30 s, cuando pasa el reenvío periódico (cada 15 s), entonces se vuelve a entregar a su listener. Los dos valores se configuran con `URBANPULSE_EVENTS_RESUBMIT_INTERVAL` y `URBANPULSE_EVENTS_RESUBMIT_OLDER_THAN`. Sigue el reenvío al arrancar.
+1. Dado una publicación incompleta con más de 30 s desde que se publicó o desde su último reenvío, cuando pasa el reenvío periódico (cada 15 s), entonces se vuelve a entregar a su listener. Contar desde el último reenvío evita repetir en cada pasada una entrega reenviada que todavía está en marcha (Modulith, por sí solo, solo mira la fecha de publicación). Los dos valores se configuran con `URBANPULSE_EVENTS_RESUBMIT_INTERVAL` y `URBANPULSE_EVENTS_RESUBMIT_OLDER_THAN`. Sigue el reenvío al arrancar.
 2. Dado un listener que falla (por ejemplo, el receptor está caído), cuando vuelve a funcionar, entonces el reenvío periódico entrega el mismo evento con el mismo `eventId`, sin reiniciar la aplicación (H-1).
 3. Dado una publicación que se completa, entonces se borra del registro (`spring.modulith.events.completion-mode=delete`).
 4. Dado un listener con publicaciones pendientes que después se completan, entonces `sli_outbox_pending` y `sli_outbox_oldest_age_seconds` de ese listener pasan a 0, no desaparecen. Los tableros y alertas de la spec `shared/001` siguen funcionando.

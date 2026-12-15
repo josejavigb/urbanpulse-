@@ -67,6 +67,23 @@ class IncompletePublicationResubmitterIntegrationTest {
         await().atMost(Duration.ofSeconds(5)).until(() -> publications(probe) == 0);
     }
 
+    @Test
+    void resubmittedPublication_isNotResubmittedAgainUntilTheThresholdPassesSinceTheLastResubmission() {
+        // given: un evento cuyo listener falla siempre
+        ResubmitProbe probe = new ResubmitProbe(UUID.randomUUID());
+        listener.failTimes(probe.id(), Integer.MAX_VALUE);
+
+        // when
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(probe));
+        await().atMost(Duration.ofSeconds(10)).until(() -> listener.attempts(probe.id()) >= 2);
+        long secondAttempt = System.nanoTime();
+
+        // then: con pasadas cada 500 ms, el siguiente reenvío espera otra vez el umbral (2 s) desde el anterior
+        await().atMost(Duration.ofSeconds(10)).until(() -> listener.attempts(probe.id()) >= 3);
+        assertThat(Duration.ofNanos(System.nanoTime() - secondAttempt)).isGreaterThan(Duration.ofMillis(1_500));
+        listener.failTimes(probe.id(), 0);
+    }
+
     private int publications(ResubmitProbe probe) {
         return jdbc.queryForObject("""
                 SELECT count(*) FROM event_publication
