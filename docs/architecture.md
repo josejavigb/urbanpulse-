@@ -86,7 +86,7 @@ flowchart LR
 | `IncidentStatusChanged` | `lifecycle` | `lifecycle` (avisos) | Avisar al ciudadano del cambio de estado |
 | `InformationRequested` | `lifecycle` | `lifecycle` (avisos) | Avisar al ciudadano de que le piden información |
 | `CommentAdded` | `incidents` | `lifecycle` (avisos) | Avisar al operador cuando el ciudadano responde |
-| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18) |
+| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18), con la incidencia y los estados si los trae (spec `shared/005`) |
 
 **Garantías de los eventos:**
 - El registro JDBC de Spring Modulith guarda cada evento con la transacción que lo publica. Si un consumidor falla o la aplicación se para, el evento se reenvía al arrancar.

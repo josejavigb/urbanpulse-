@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- `AuditableAction` con la incidencia y el cambio de estado (spec `shared/005`, issue #241, DD-003): `withIncident(uuid)` y `withStatusChange(origen, destino)` los añaden sin cambiar `of(...)`, e `identity` los guarda en tres columnas nuevas de `audit_logs`. Las publicaciones antiguas se siguen procesando. `UserDirectory.nameOf` da el nombre de un usuario. Cada módulo rellena los campos en sus eventos (en `lifecycle`, #287).
 - Metodología del experimento 2 en el informe común (#238/#240): modelos, presupuesto de cuentas/muestras, versión de dataset, reproducción y análisis por nivel, sin resultados oficiales ni tasas finales inventadas.
 
 - Ejecución de capacidad con el kit común corregido (#238/#340): perfiles y summaries por escenario/nivel, etiquetas de contadores enlazadas al manifiesto, configuración para el runner compartido y validación de cuentas/muestras. Sin campaña oficial ni runner paralelo.

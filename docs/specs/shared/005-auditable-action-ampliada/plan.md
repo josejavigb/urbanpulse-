@@ -14,7 +14,7 @@ Spec: [spec.md](spec.md)
   - `withIncident` y `withStatusChange` devuelven una copia con el mismo `eventId` y el resto igual;
   - se rechazan un solo estado, un estado en minúsculas, uno de 33 caracteres y `withIncident(null)`.
 - Verificar: `./mvnw -Dtest=AuditableActionTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Guardarlos en la auditoría local
 
@@ -28,7 +28,7 @@ Spec: [spec.md](spec.md)
   - uno sin ellos, las columnas vacías;
   - el mismo evento dos veces deja una sola fila.
 - Verificar: `./mvnw -Dtest='AuditLogRepositoryIntegrationTest,AuditLogListenerIntegrationTest,DatabaseMigrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Publicaciones antiguas y API sin cambios
 
@@ -38,7 +38,7 @@ Spec: [spec.md](spec.md)
   - la publicación antigua se guarda con los campos nuevos vacíos y queda completada;
   - `OpenApiContractTest` sigue en verde sin regenerar `openapi.json`.
 - Verificar: `./mvnw -Dtest='AuditableActionLegacyEventIntegrationTest,OpenApiContractTest,AuditLogQueryIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. El nombre en el directorio de usuarios
 
@@ -51,7 +51,7 @@ Spec: [spec.md](spec.md)
   - si el repositorio falla, la excepción sale;
   - se llama sin token y sin petición (desde un test sin contexto de petición).
 - Verificar: `./mvnw -Dtest='DatabaseUserDirectoryTest,DatabaseUserDirectoryIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Documentación
 
@@ -62,8 +62,8 @@ Spec: [spec.md](spec.md)
   - `docs/architecture.md`, si describe las columnas de `audit_logs`;
   - `CHANGELOG.md` (Added) y la spec en `implementada`.
 - Test que lo demuestra: el job `build` comprueba que `.claude/` está sincronizado; revisión de enlaces.
-- Verificar: `.agents/scripts/sync-claude.sh && git status --short .claude`
-- [ ] Hecho
+- Verificar: `bash .agents/scripts/sync-claude.sh && git status --short .claude`
+- [x] Hecho
 
 ## Verificación final
 

@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: shared          # transversal: el evento común de auditoría (ADR-0004, ADR-0023)
 rf: [RF18]
 autor: Ignacio
