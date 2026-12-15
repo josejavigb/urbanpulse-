@@ -94,7 +94,7 @@ Spec: [spec.md](spec.md)
 
 ## Verificación final
 
-- [x] `./mvnw -B verify` en verde: `Tests run: 2535, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] `./mvnw -B verify` en verde: `Tests run: 2536, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
 - [x] `node --test scripts/jwt-keys.test.mjs` (3 de 3) y `node --test 'scripts/volume-data/**/*.test.mjs'` (95 de 95) en verde
 - [x] Arranque manual con un par recién generado: el token de login es RS256; `/users/me` y `/users` con el `ADMIN`, 200; un token HS256 antiguo, 401 `INVALID_TOKEN`; con solo `JWT_SECRET`, no arranca y lo explica
 - [x] Cada criterio de aceptación tiene su test:
