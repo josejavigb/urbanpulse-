@@ -22,7 +22,7 @@ const NO_ID = 0
 const NO_TIMESTAMP = '1970-01-01T00:00:00.000Z'
 
 const STAFF_STATUSES = ['REPORTED', 'VALIDATED', 'ASSIGNED']
-const OPEN_STATUSES = ['REPORTED', 'VALIDATED', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED']
+export const OPEN_STATUSES = ['REPORTED', 'VALIDATED', 'ASSIGNED', 'IN_PROGRESS', 'REOPENED']
 const STAFF_LIMIT = 21
 const MAP_LIMIT = 501
 const PAGE_LIMIT = 21
@@ -35,7 +35,7 @@ const METERS_PER_DEGREE = 111_320
 // ampliado; la de la ciudad cubre todos los distritos generados
 const CENTER = { latitude: 36.7213, longitude: -4.4214 }
 const CENTER_BOX = { latMin: 36.7113, latMax: 36.7313, lonMin: -4.4344, lonMax: -4.4084 }
-const CITY_BOX = { latMin: 36.6, latMax: 36.8, lonMin: -4.6, lonMax: -4.3 }
+export const CITY_BOX = { latMin: 36.6, latMax: 36.8, lonMin: -4.6, lonMax: -4.3 }
 
 const p = (type, value) => ({ type, value })
 
@@ -64,8 +64,11 @@ function staffParams({ category, from, to, priority, cursor }) {
   ]
 }
 
-/** Los 20 parámetros de C2: caja, cinco estados abiertos, cinco filtros opcionales y el límite. */
-function mapParams(box, { category, from, to, priority, excludedId }) {
+/**
+ * Los 24 parámetros de C2: caja, cinco estados abiertos, cinco filtros opcionales, el cursor del lote siguiente
+ * (spec incidents/011; apagado en la primera lectura, la del operador) y el límite (limit + 1 filas: 501 por defecto).
+ */
+export function mapParams(box, { category, from, to, priority, excludedId, cursor, rows = MAP_LIMIT }) {
   return [
     p(DOUBLE, box.latMin), p(DOUBLE, box.latMax), p(DOUBLE, box.lonMin), p(DOUBLE, box.lonMax),
     ...OPEN_STATUSES.map(status => p(VARCHAR, status)),
@@ -74,7 +77,10 @@ function mapParams(box, { category, from, to, priority, excludedId }) {
     p(BOOLEAN, to !== undefined), p(TIMESTAMPTZ, to ?? NO_TIMESTAMP),
     p(BOOLEAN, priority !== undefined), p(VARCHAR, priority ?? 'LOW'),
     p(BOOLEAN, excludedId !== undefined), p(BIGINT, excludedId ?? NO_ID),
-    p(BIGINT, MAP_LIMIT),
+    // Comparación de filas (priority_rank, created_at, id) > (…): un valor de cada
+    p(BOOLEAN, cursor !== undefined),
+    p(INTEGER, cursor?.rank ?? 0), p(TIMESTAMPTZ, cursor?.createdAt ?? NO_TIMESTAMP), p(BIGINT, cursor?.id ?? NO_ID),
+    p(BIGINT, rows),
   ]
 }
 

@@ -391,9 +391,15 @@ class AssignmentIntegrationTest {
         asUser(Role.OPERATOR);
         assign(incidentId, department, REASON);
         assign(incidentId, otherDepartment, "Es de parques");
+        long technician = NEXT_USER.incrementAndGet();
+        technicianOf(technician, otherDepartment);   // la asignación vigente es de otherDepartment (spec incidents/011)
 
         for (Role role : List.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN)) {
-            asUser(role);
+            if (role == Role.TECHNICIAN) {
+                asUser(technician, role);
+            } else {
+                asUser(role);
+            }
 
             // when
             String first = history(incidentId, 1, null).getResponse().getContentAsString();

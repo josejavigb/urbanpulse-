@@ -43,7 +43,7 @@ flowchart LR
 | Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
 | Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
 
-La `v0.1.0` dejó fuera el servicio meteorológico, la dirección normalizada y cualquier predicción o modelo. En la entrega final (`v1.0.0`), la meteorología llega con el servicio de datos externos (DD-002) y la dirección normalizada sale del callejero municipal, sin geocodificador externo (RF04, #335); las predicciones y los modelos (RF20, RF25) están pendientes de decidir con el profesor. En el C4, lo que todavía no existe lleva el tag `Futuro`.
+La `v0.1.0` dejó fuera el servicio meteorológico, la dirección normalizada y cualquier predicción o modelo. En la entrega final (`v1.0.0`), la meteorología llega con el servicio de datos externos (DD-002) y la dirección normalizada sale del callejero municipal, sin geocodificador externo (RF04, #335); las predicciones, los modelos y el RAG quedan fuera de alcance (lo que el enunciado marca en rojo, decisión del profesor del 2026-12-15), y RF20 y RF25 se quedan en lo que ya hay, sin modelos. En el C4, lo que todavía no existe lleva el tag `Futuro`.
 
 ## Backend: módulos por dominio
 
