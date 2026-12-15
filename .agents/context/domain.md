@@ -55,7 +55,7 @@ Toda transición no listada devuelve **409** con `code: INVALID_STATUS_TRANSITIO
 ## Alcance por versión
 
 - **`v0.1.0`** (primera versión, entregada; es la "v1" de las specs y ADR anteriores): según la propuesta v12, 23 de los 26 RF, acotados a lo urbano con datos de Málaga. Sin meteorología (RF23), sin dirección normalizada (RF04, deuda D-05 de `incidents`), sin similitud por texto (RF16) y sin informes (RF19).
-- **`v1.0.0`** (entrega final): los 26 RF de `docs/rf.md`. RF04 sale del callejero municipal, sin geocodificador externo (#335); RF16 suma la similitud por texto (#334); RF19 va en #45; RF23 trae la meteorología de la AEMET con el servicio de datos externos (DD-002). **RF20** (asistencia con un modelo), **RF25** (correlación histórica) y el **RAG** están pendientes de decidir con el profesor: la propuesta v12 los dejaba fuera.
+- **`v1.0.0`** (entrega final): los 26 RF de `docs/rf.md`. RF04 sale del callejero municipal, sin geocodificador externo (#335); RF16 suma la similitud por texto (#334); RF19 va en #45; RF23 trae la meteorología de la AEMET con el servicio de datos externos (DD-002). Lo que el enunciado marca en rojo queda fuera (profesor, 2026-12-15): el actor analista, entrenar y evaluar modelos, el **RAG** y `KnowledgeDocument`. **RF20** (asistencia inteligente) y **RF25** (correlación histórica) se quedan en lo que ya hay, sin modelos. Fecha máxima de entrega: 10 de enero.
 - **RF10:** prioridad manual o asistida por una sugerencia por categoría (spec `lifecycle/012`); la predicción sería el RF20.
 - **RF14:** notificaciones dentro de la app y, si el usuario lo activa, también por correo (ADR-0013, spec `lifecycle/005`).
 
