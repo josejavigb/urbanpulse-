@@ -74,6 +74,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- La dirección normalizada corresponde al reporte; DD-002 y RF04 distinguen su identidad del contexto operativo (#335/#243).
 - La configuración de capacidad admite `--condition` para generar directamente la condición del runner común; metodología ajustada al dataset v2 de v0.2.0 (#238/#354).
 - Repositorio preparado para hacerse público (issue #356): `SECURITY.md`, README nuevo, `.gitignore` con los ficheros locales que faltaban, sin ficheros de prueba ni rutas personales, y el CI sin `checks: write` y con `dorny/test-reporter` fijado a un commit.
 - La conversión de un día de Málaga en instantes es ahora `shared.MalagaDays` (spec `lifecycle/019`, decisión 2): la usan los avisos, la bandeja del personal y el mapa, que dejan sus copias privadas sin cambiar su comportamiento.
