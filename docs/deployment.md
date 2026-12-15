@@ -129,7 +129,7 @@ El CI está en `.github/workflows/ci.yml` (ADR-0011).
   - **`frontend`:** con Node 22, ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test` en `frontend/`.
   - **`observability`:** `promtool` comprueba la configuración de Prometheus y ejecuta los tests de las alertas; además, que ningún panel de Grafana convierte la ausencia de datos en cero (`vector(0)`) y que Prometheus, Grafana y el exportador solo arrancan con `--profile observability`.
   - **`urbancontext-ui`** (`.github/workflows/urbancontext-ui.yml`): las comprobaciones propias del mapa de contexto de P5. Solo se ejecuta cuando cambian sus ficheros.
-- **Resultados:** el informe de tests sale en la pestaña *Checks* del PR. Si falla, los informes se descargan de la ejecución, en *Actions*, como artefacto `test-reports`.
+- **Resultados:** el informe de tests sale en el resumen del job `build`, dentro de la ejecución en *Actions*. Si falla, los informes se descargan de ahí mismo, como artefacto `test-reports`.
 - **Entrega:** cada push a `main` deja el `.jar` como artefacto `urbanpulse-backend-<commit>` durante 30 días. Todavía no hay despliegue automático.
 
 Las ramas, los PR y los commits se describen en [CONTRIBUTING.md](../CONTRIBUTING.md).

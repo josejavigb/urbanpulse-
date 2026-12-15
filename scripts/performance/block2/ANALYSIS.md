@@ -1,8 +1,78 @@
 # Contratos provisionales de adaptación y análisis offline · Bloque 2
 
+## Estado integrado · 2026-12-12
+
+Develop 03f02b3a ya incorpora #338 y #317/#331/#332/#333. #340 se actualiza contra esa base sin copiar módulos del kit. Las cuentas/dataset v2 y SLO del kit están disponibles; no siguen siendo dependencias sin publicar. Repetidos juntos 282 tests Node (kit/B2/demo/volume-data), sin fallos.
+
+- Altas: CITIZEN, con `incidents_creation_total{location_source="MAP"}` después del commit (#333); los demás valores son GPS y MANUAL. Comparar incremento del contador con altas 201 y periodo medido, separando calentamiento/preparación y trabajo asíncrono. No convertir una diferencia en pérdida de altas sin verificar el horizonte, reinicios y etiquetas.
+- Servidor: HTTP/JVM/Hikari, PostgreSQL, tareas y outbox del entorno común. Prometheus consulta cada 15 s: no interpolar sus datos a ventanas k6 de 10 s ni usar ausencia de muestra como cero. El pool y ejecutores siguen siendo hipótesis, no causas demostradas.
+- #331 permite reasignar IN_PROGRESS, #317 designación/equipo y #332 días de Málaga compartidos: no cambian nuestras dos operaciones. El mapa de carga usa OPERATOR. La autorización del técnico sigue pendiente de #346 más la implementación de lifecycle; no se certifica con dobles ni se mezcla su coste D-32 con el operador.
+- #345 conserva ADR-0016 como excepción al cursor; #347 elimina una ruta de duplicados que no consume el ensayo; #343 corrige el picker de alta, sin efecto en la API de carga.
+
+### Datos de escritura y límites de lo validado
+
+La v2 de José precarga distribución por categorías/distritos y habilita 50 ciudadanos/10 operadores. Esas cuentas no prueban por sí solas representatividad espacial de nuevas escrituras. No reutilizar como pool final las coordenadas de incidencias ya existentes: puede aumentar duplicados artificialmente. Antes de campaña, José/Juanjo deben confirmar archivo de muestras, procedencia, versión/huella, cobertura municipal, separación/proximidad deliberada y reparto; `validateSamples` solo comprueba estructura/unicidad y no certifica esos criterios geográficos.
+
+Registrar cuentas por VU, presupuesto disponible y agotamiento del pool; si el nivel requiere más cuentas distintas que las disponibles, coordinar ampliación del dataset, no reciclarlas. Perfiles finales, recursos/reposo, restauración y al menos tres repeticiones quedan condicionados a #234/v0.2.0 congelada. Una ejecución `engineering-check` solo acredita integración, nunca satisface la campaña #238 ni autoriza optimizaciones.
+
+## Integración ejecutable con el kit corregido (#238/#338/#340, 2026-12-11)
+
+`capacity.js` importa directamente auth, operaciones/checks, pacing, SLO y summary del kit. No hay runner paralelo: se usa `scripts/performance/run.sh`. La configuración se genera de un perfil explícito y queda en meta.parameters con niveles, duración, particiones de muestras y huella. No se incluyen tasas finales en el código.
+
+```bash
+mkdir -p scripts/performance/exp2-capacity
+node scripts/performance/block2/capacity-config.mjs perfil.json --condition map-arrival-fixed > scripts/performance/exp2-capacity/operations.json
+# Altas: añadir samples.json acordado con José y pasarlo también al generador (segundo argumento).
+# Tras #338 integrada y #234 congelada, con plantilla v2 verificada y reposo:
+scripts/performance/run.sh exp2-capacity 3 --condition map-arrival-fixed --size 10000
+```
+
+El perfil reutiliza los formatos de examples.json (son ejemplos, no tasas oficiales). `warmupSeconds` vale 30 por defecto, con 1 VU y pacing de 1 s del kit (o el pacing explícito del perfil cerrado), para no calentar con un bucle sin límite; `samplesPerScenario` es obligatorio para altas y reserva particiones disjuntas, también para calentamiento/rampas. No se reciclan muestras. Con volume v2 se permiten como máximo 10 VUs de mapa u 50 de altas; por encima faltan cuentas distintas y se rechaza, no se comparten silenciosamente. Ampliar esas cuentas corresponde al contrato de datos de José/Nacho.
+
+Cada rampa y meseta tiene un escenario, y un margen gracefulStop antes del siguiente. Las rampas llevan phase=ramp/stable=false y no acreditan capacidad sostenida. Las mesetas llevan phase=measure/stable=true y carga/unidad/duración declaradas. El plazo total, incluidos márgenes, debe caber en los 50 minutos del kit; no se renuevan tokens por cuenta propia.
+
+### Ventanas y summaries por nivel
+
+El humo real mostró que `dropped_iterations`/`iterations` del ejecutor pueden traer solo `scenario`, sin etiquetas personalizadas. Para no perderlos ni atribuirlos a otra serie, se enlazan **los puntos originales** con las etiquetas del escenario declarado antes de llamar al lector/estimador oficial del kit. No se infiere carga por fecha/latencia, ni se cambian valores ni percentiles. Escenario desconocido o etiqueta contradictoria: error.
+
+```bash
+node scripts/performance/block2/kit-samples-cli.mjs --samples samples.json.gz --config operations.json > ventanas.json
+node scripts/performance/block2/kit-results-cli.mjs run --operation incident_map --scenario capacity_1_measure --meta meta.json --summary summary.json
+node scripts/performance/block2/kit-results-cli.mjs capacity --operation incident_map --input niveles.json
+```
+
+Cada entrada de runs de niveles.json puede indicar `scenario` además de meta/summary. Se leen submétricas oficiales con operation/phase/scenario; nunca se reparte el summary global entre niveles. Los umbrales de cada escenario se derivan de los mismos SLO del kit. Los contadores se exponen mediante `count>=0`, que no impone un SLO de descartes. Ausencia de contador sigue siendo null; complete=false o menos de 100 muestras nunca prueba una ventana válida.
+
+El índice para capacidad exige al menos tres números de repetición y runIds distintos, misma procedencia/configuración/campaña y nivel declarado. En llegada fija, solo rate puede variar entre niveles de una campaña; presupuesto VU, duración, datos y recursos siguen teniendo que coincidir. Los demás perfiles diferentes no se mezclan automáticamente; una sola repetición es evidencia técnica, no capacidad. Los resultados conservan officialMeasurement=false: congelación/condiciones de campaña se verifican aparte.
+
+### Impacto de integraciones nuevas
+
+#342 aporta scriptVersion=2 y cuentas con contraseña; las plantillas v1 deben regenerarse. #327 añade equipos; #329 añade confirmación ciudadana; ninguna cambia nuestras dos operaciones. #317 sigue abierta: cambia designación/contribución, no concede visibilidad de mapa por técnico. #333 sigue abierta: altas solo CITIZEN, categoryId nullable en IncidentCreated y contador `incidents_creation_total`; el ejecutor ya usa CITIZEN/OPERATOR, y la correlación de ese contador se activará al integrarse. Permisos definitivos siguen en #192. No se cambia frontend ni se atribuye un cuello de botella a estas novedades.
+
 Issue #184 · [Spec/plan](../../../docs/specs/search/010-adaptacion-analisis/spec.md) · [Plantilla](../../../docs/specs/search/010-adaptacion-analisis/informe-template.md).
 
-Sin kit ejecutable publicado. Estos son formatos internos de B2, no contratos impuestos a Nacho/José. El DD-007 (#220) orienta la integración: kit, autenticación, métricas y SLO de Nacho; dataset/restauración de José; capacidad de Juanjo y pico de Javi. Las funciones compartidas de pico son una entrega reutilizable para Javi, no un experimento adicional de Juanjo. No hay runner, HTTP, autenticación, instalación de k6, exportador ni restauración propios, mediciones reales ni SLO por defecto.
+Kit real publicado en #338 (Nacho), pendiente de revisión. `kit-results.mjs` y su CLI conectan las salidas existentes con B2; el descriptor anterior se conserva como preparación histórica. El DD-007 orienta la integración: kit, autenticación, métricas y SLO de Nacho; dataset/restauración de José; capacidad de Juanjo y pico de Javi. No hay runner, HTTP, autenticación, instalación de k6, exportador ni restauración propios, campaña oficial ni SLO por defecto.
+
+## Adaptador de resultados reales · #238/#338
+
+`normalizeKitWindows`: nombres oficiales → create/map, etiquetas y tiempos UTC conservados. Solo ventanas completas de 10 s, `verifiable=true` y ≥100 muestras acreditan latencias/rates para análisis. Las parciales conservan conteos y `reportedMetrics`, pero sus métricas de decisión son nulas; los drops ausentes nunca se inventan como cero. No se recuperan datos que el exportador haya descartado.
+
+`normalizeKitRun`: lee percentiles oficiales y veredictos del resumen de la operación en phase=measure. Se requieren los tres percentiles, error HTTP, checks y sus thresholds. Un fallo funcional no se suma al error HTTP. Throughput usa la duración acreditada en `meta.parameters.measure` (formato del kit) o `measureSeconds`; sin ella es nulo. Un `--measure-seconds` que contradice el manifiesto se rechaza, no sustituye el denominador. Sin métrica propia de drops, drops nulos (no se atribuyen los globales a una operación por suposición).
+
+`evaluateCapacityLevels`: tres repeticiones únicas y comparables por nivel, con `meta.parameters.capacity = {load, loadUnit, singleLevel: true}`. Una ejecución que atraviesa varios niveles no aporta un resumen independiente para cada uno. La capacidad observada es el último nivel ensayado que cumple todos los thresholds oficiales en todas las repeticiones; se informa por separado el primer incumplimiento y la variabilidad. Datos/campañas incompatibles devuelven notVerifiable y no un punto de capacidad. Esto no es una búsqueda del máximo físico ni certifica una campaña oficial.
+
+Uso sin red ni escritura de resultados oficiales:
+
+```bash
+node scripts/performance/kit/windows.mjs ruta/samples.json.gz > /tmp/windows.json
+node scripts/performance/block2/kit-results-cli.mjs windows --input /tmp/windows.json --operation incident_map
+node scripts/performance/block2/kit-results-cli.mjs run --meta ruta/meta.json --summary ruta/incident_map/summary.json --operation incident_map --measure-seconds 120
+node scripts/performance/block2/kit-results-cli.mjs capacity --input ruta/index.json --operation incident_map
+```
+
+La primera orden requiere #338 disponible; no está copiada aquí. El índice es una lista de `{load, loadUnit, runs:[{meta, summary, measureSeconds}]}`; rutas relativas al índice. Todas las rutas apuntan a artefactos ya recogidos por el kit. No son un comando de carga ni configuran las tasas finales. SHA, dataset, kit/SLO, recursos, cuentas y parámetros deben coincidir entre repeticiones; diferencias entre niveles se limitan a `parameters.capacity`.
+
+Fixture `fixtures/kit-338-windows.json`: datos **sintéticos de contrato**, generados con computeWindows de #338/deecba58 (101 puntos a 100 ms, una carga constante), no resultados de Málaga ni de una medición. La revisión de #338 conserva pendientes los problemas reproducidos de mezcla de niveles, drops sin respuestas/al final y validación del informe común.
 
 ## Adaptación al kit
 
@@ -35,7 +105,7 @@ Salida: options.scenarios, thresholds solo si existen, referencias, windows/adap
 
 ## Procedencia y normalización
 
-El futuro normalizador leerá las salidas reales de Nacho y convertirá unidades/campos al formato de estas utilidades. No se escribe ahora un parser de una exportación desconocida.
+El normalizador concreto de arriba lee las salidas publicadas de Nacho. Las utilidades anteriores no se convierten en recolectores ni cambian el formato del kit.
 
 Separar create/map y fase, conservar petición iniciada/completada, errores HTTP/semánticos sin doble conteo y convenio temporal. Identificar cada entrada por tag/SHA, snapshot, hardware, kit, perfil, operación, fase y repetición. measurementId identifica versión de normalizador, criterio de fallo, estimador y asignación temporal; no comparar entradas con convenios diferentes.
 
@@ -124,4 +194,4 @@ El kit debe aportar relojes UTC sincronizados y desfase conocido antes de correl
 node --test 'scripts/performance/block2/**/*.test.mjs' 'scripts/demo-data/**/*.test.mjs'
 ```
 
-No hay comando de carga o recogida de resultados. La plantilla del informe sigue vacía; gráficos y resultados reales los exportarán las herramientas comunes cuando existan.
+No hay comando de carga o recogida propios. La CLI solo analiza artefactos existentes. La plantilla del informe sigue sin resultados oficiales; no se ejecuta la campaña antes de la etiqueta congelada.

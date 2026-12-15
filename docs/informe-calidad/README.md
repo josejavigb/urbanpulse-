@@ -1,0 +1,54 @@
+# Informe de calidad · práctica de k6
+
+Informe común de los cuatro experimentos de la etapa 3 (reparto, Q8; issue #240). Cada responsable escribe su experimento a partir de la [plantilla](plantilla-experimento.md); este fichero reúne el entorno común, las reglas y las conclusiones.
+
+> **Estado:** plantilla, sin resultados. Se rellena cuando se mida sobre la `v0.2.0` congelada (#234).
+
+## Experimentos
+
+| # | Experimento | Pregunta | Responsable | Issue | Informe |
+|---|---|---|---|---|---|
+| 1 | Línea base | ¿Cuánto tarda cada operación sin carga y cumple su SLO? | Nacho | #237 | [exp1-linea-base.md](exp1-linea-base.md) |
+| 2 | Capacidad | ¿Con cuántos usuarios o qué tasa de llegada deja el sistema de cumplir sus SLO? | Juanjo | #182, #184 | [exp2-capacidad.md](exp2-capacidad.md) |
+| 3 | Pico de altas | ¿Cómo afecta un pico de altas a quien consulta el mapa, y cuánto tarda en recuperarse? | Javi | #239 | [exp3-pico.md](exp3-pico.md) |
+| 4 | Volumen de datos | ¿Cómo cambian las operaciones de 1.000 a 1.000.000 de incidencias, y qué aportan los índices? | José y Fernando | #195, #229 | [exp4-volumen.md](exp4-volumen.md) |
+
+## Entorno común
+
+Todas las mediciones finales se hacen igual (reparto, sección 5; DD-007, RC-03 y R-1):
+
+- **Máquina:** una sola máquina de referencia para los cuatro experimentos, con lo demás cerrado. Se describe una vez aquí: —
+- **Código:** la etiqueta congelada `v0.2.0` (#234): —
+- **Datos:** la base de referencia restaurada antes de cada repetición con `scripts/volume-data` (tamaño y huella de `dataset_info`): —. La plantilla se genera con el `scripts/volume-data` de la misma etiqueta que se mide, y su `scriptVersion` queda en el `meta.json` de cada repetición. Las plantillas anteriores a la versión 2 no tienen las cuentas con contraseña que usa k6, y `setup()` falla.
+- **k6:** en contenedor (perfil `loadtest`), en la misma máquina que la aplicación: —. Si es así, con la CPU de cada contenedor limitada, y se vigila la CPU de k6.
+- **Repeticiones:** al menos tres por condición.
+- **SLO:** los de la sección 7.2 del DD-007. Si la línea base obliga a corregir alguno, se corrige en el DD-007 y se dice aquí.
+
+## Reglas comunes
+
+- **Tablas:** salen de `node scripts/performance/kit/report.mjs <carpeta de la condición>`, no se escriben a mano. Cada tabla se guarda en [`resultados/`](resultados/) como `expN-<condición>.md`.
+- **Una condición, una carpeta con los mismos datos y el mismo código.** Si cambia el tamaño de la base (por ejemplo, de 1.000 a 100.000 incidencias), es otra condición. Si se mezclan en una carpeta, `report.mjs` ve huellas de datos distintas y da la operación como "no verificable".
+- **Percentiles, nunca medias.** Se dan p50, p95 y p99.
+- **Variabilidad:** la mediana de las repeticiones con su mínimo y su máximo. Nunca la media de percentiles: la mediana de tres p95 describe esos tres valores, no el p95 de todas las peticiones.
+- **`dropped_iterations`:** cada experimento con modelo abierto (tasa de llegada) da su valor por repetición y explica qué significa. En un modelo cerrado (usuarios fijos, como el experimento 1) siempre es 0, y se dice.
+- **Errores:** se separan los errores HTTP (5xx y red, `http_req_failed`) de los fallos funcionales (*checks*), sin contar dos veces una petición.
+- **Sin datos no hay conclusión.** Un valor que falta se escribe "no verificable", nunca 0.
+- **Lo que no se sube:** las muestras crudas (`scripts/performance/results/`, ignorada por git), los tokens y los ids. Solo las tablas, las capturas y el `meta.json` resumido.
+
+## Capturas de Grafana
+
+Las gráficas son capturas de los paneles de Grafana (perfil `observability`), sin código propio:
+
+- **Paneles:** los de los tableros *Monolito*, *Base de datos del monolito* y, con los servicios nuevos, *Resiliencia*. Cada experimento dice cuáles usa.
+- **Rango:** la fase de medida de la repetición, en UTC, con el calentamiento fuera. Se anota el rango exacto debajo de la captura.
+- **Qué repetición:** la que tiene el p95 mediano de la operación principal. Las demás se ven en la tabla de variabilidad.
+- **Fichero:** `capturas/expN-<condición>-<panel>.png`, en esta carpeta.
+- **Pie de cada captura:** el tablero, el panel, el rango UTC, la condición y la repetición.
+
+## Conclusiones generales
+
+Se escriben al final, con los cuatro experimentos medidos:
+
+- qué SLO se cumplen y cuáles no, y si alguno se corrigió tras la línea base;
+- el primer cuello de botella observado y la métrica que lo muestra;
+- límites de validez: una sola máquina, k6 junto a la aplicación y sin red real (la disponibilidad y la latencia de red solo se validan en la nube).

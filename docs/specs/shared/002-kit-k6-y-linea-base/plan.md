@@ -233,7 +233,7 @@ Necesita la PR de José (cuentas generadas que pueden iniciar sesión) integrada
 Después de congelar la `v0.2.0` (#234).
 
 - Ficheros:
-  - `docs/specs/shared/002-kit-k6-y-linea-base/resultados/`: `base.md` y `sin-histogramas.md`, generados con `report.mjs`, con el `meta.json` de cada repetición resumido;
+  - `docs/informe-calidad/resultados/`: `exp1-base.md` y `exp1-sin-histogramas.md`, generados con `report.mjs`, con el `meta.json` de cada repetición resumido;
   - DD-007, sección 12, "SLI y SLO tras la línea base": por cada SLO, el valor propuesto, el resultado de las tres repeticiones y si se confirma o se corrige, y lo que no se pudo verificar;
   - si se corrige algún SLO: la tabla 7.2 del DD-007 y `kit/slo.mjs` (con su `SLO_VERSION`);
   - la spec a `estado: implementada`.
