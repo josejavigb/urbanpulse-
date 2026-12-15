@@ -181,6 +181,7 @@ public IncidentResponse changePriority(Long incidentId, Priority priority, Strin
         return ...;                                        // no cambia nada: no se audita
     }
     ...                                                    // el cambio y su guardado
+    UUID incidentUuid = incidentService.uuidOf(incidentId); // ADR-0018: el UUID estable de la incidencia
     events.publishEvent(AuditableAction.of(actorId, "INCIDENT_PRIORITY_CHANGED", "INCIDENT", incidentId,
             previous + " → " + priority + ". Motivo: " + reason, Instant.now())
             .withIncident(incidentUuid));                  // si la acción es sobre una incidencia (spec shared/005)

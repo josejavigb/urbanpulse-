@@ -12,7 +12,7 @@ Issue: #241 (segunda parte) · ADR: [0023](../../../architecture/adrs/0023-comun
 
 ## Objetivo
 
-El servicio de auditoría (DD-003) identifica cada incidencia por su UUID, guarda el estado de origen y el de destino como datos propios y muestra el nombre de quien actuó. Hoy `AuditableAction` solo lleva el id numérico del recurso y los estados van como texto dentro de `detail`. Esta spec añade esos datos al evento común y a la auditoría local, para que cada módulo los pueda rellenar y el envío al servicio (spec `shared/004`) los tenga.
+El servicio de auditoría (DD-003) identifica cada incidencia por su UUID, guarda el estado de origen y el de destino como datos propios y muestra el nombre de quien actuó. Hoy `AuditableAction` solo lleva el id numérico del recurso y los estados van como texto dentro de `detail`. Esta spec añade esos datos al evento común y a la auditoría local, para que cada módulo los pueda rellenar y el envío al servicio (spec `shared/004`, por escribir) los tenga.
 
 ## Alcance
 
@@ -23,7 +23,7 @@ El servicio de auditoría (DD-003) identifica cada incidencia por su UUID, guard
   - Que las publicaciones antiguas, guardadas sin estos campos en el registro de eventos, se sigan procesando.
 - **Fuera de alcance:**
   - **Rellenar los campos en cada módulo:** lo hace su dueño, porque cada uno publica sus propios eventos. `lifecycle` (cambios de estado, asignación y prioridad) en la #287 de José; el alta (`INCIDENT_CREATED`) en `incidents`, de Fernando; la selección de activo (`URBAN_CONTEXT_ASSET_SELECTED`) en `urbancontext`, de Juanjo. Los eventos de `identity` (catálogo, equipos y cuentas) no son de una incidencia: no cambian.
-  - El rol y el nombre del actor en el envío: los añade el emisor al construir el sobre (spec `shared/004`), a partir de `actorId`.
+  - El rol y el nombre del actor en el envío: los añade el emisor al construir el sobre (spec `shared/004`, por escribir), a partir de `actorId`.
   - Mostrar los campos nuevos en `GET /api/v1/audit-logs`: la API no cambia.
   - Los datos de unir y separar reportes (`absorbedUuid`, `newUuid`): llegan con el DD-004.
 
@@ -94,7 +94,7 @@ Las filas que ya existen quedan con las columnas vacías. `audit_logs` es de sol
 
 ## Supuestos
 
-- `[CONFIRMADO]` El rol y el nombre del actor no van en `AuditableAction`: los pone el emisor al construir el sobre (spec `shared/004`), con `actorId`. Así ningún módulo tiene que buscarlos al publicar. El nombre sale de `UserDirectory.nameOf` y el rol de `identity`.
+- `[CONFIRMADO]` El rol y el nombre del actor no van en `AuditableAction`: los pone el emisor al construir el sobre (spec `shared/004`, por escribir), con `actorId`. Así ningún módulo tiene que buscarlos al publicar. El nombre sale de `UserDirectory.nameOf` y el rol de `identity`.
 - `[CONFIRMADO]` Los estados son texto en MAYUSCULAS_SNAKE (por ejemplo `REPORTED`), no el enum de `incidents`: `shared` no puede depender de otro módulo. 32 caracteres cubren de sobra los estados actuales.
 - `[INFERIDO]` "Con" en lugar de un constructor nuevo con diez parámetros: evita tocar los 13 sitios que publican hoy y deja claro qué se añade. Se concreta en el plan.
 
