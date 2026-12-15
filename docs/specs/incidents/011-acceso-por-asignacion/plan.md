@@ -217,14 +217,20 @@ Paso de la segunda PR, que va encima de la rama de la primera y se fusiona justo
   - `AssignmentTechnicianIncidentAccessTest` (unitario): nulos, tope de 1.001 ids, fallos de las consultas que suben y orden de las comprobaciones.
   - `TechnicianIncidentAccessIntegrationTest` (Testcontainers): reasignación con la sesión abierta, técnico que sale del departamento, del equipo o que entra en él, designado, equipo, solo departamento, empezada, reabierta sin reasignar, reasignada en curso, ids inexistentes, sin N+1 y la bandeja (`incidentIdsAssignedTo`) frente a `visibleAmong` con los mismos datos.
   - `TechnicianHistoryScopeIntegrationTest` (HTTP): las cuatro lecturas dan 404 al técnico fuera de ámbito o sin asignación y 200 dentro, y al operador y al administrador siempre.
-  - `TechnicianIncidentAccessWiringTest` (contexto completo): el bean inyectado no es `ClosedTechnicianIncidentAccess`.
+  - `TechnicianIncidentAccessWiringTest` (contexto completo): el bean inyectado es el de `lifecycle` y no el que cierra por defecto.
+  - `TechnicianIncidentAccessHttpIntegrationTest` (HTTP, sin doble de la interfaz): detalle, listado y alta de comentarios con un técnico fuera de ámbito (404), uno que la ve sin ser el designado (200 al leer, 403 al aportar, sin filas) y el designado (201); y una reasignación con las sesiones abiertas.
   - `StatusChangeServiceTest`: el caso parametrizado del historial de estados con `TECHNICIAN` pedía que el técnico leyera sin ámbito, que es justo lo que cambia. Se separa en `history_asOperatorOrAdmin_…`, con las mismas aserciones, y dos casos del técnico (en y fuera de su ámbito).
 - Verificar: `.\mvnw.cmd -B '-Dtest=AssignmentTechnicianIncidentAccessTest,TechnicianIncidentAccessIntegrationTest,TechnicianHistoryScopeIntegrationTest,TechnicianIncidentAccessWiringTest,StatusChangeServiceTest,ModularityTests' test` y después `.\mvnw.cmd -B verify`.
-- D-22 y D-33 pasan a `Cerrada`.
+- D-22 y D-33 pasan a `Cerrada`, con el matiz de que el mapa, los adjuntos y la descarga siguen probados con un doble de la interfaz.
+- [x] Hecho.
+  - Resultado: `.\mvnw.cmd -B verify`, 2597 tests, 0 fallos, 0 errores, 0 omitidos, con `ModularityTests` y `OpenApiContractTest`. El contrato no cambia.
+  - Primera pasada de `verify`: fallaron tres tests existentes de `lifecycle` (`AssignmentIntegrationTest`, `PriorityIntegrationTest` y `PrioritySuggestionIntegrationTest`) que leían como `TECHNICIAN` sin ámbito. Se les da al técnico un departamento con la incidencia asignada, sin quitar aserciones.
+  - `spec-verifier`: sin hallazgos críticos. Se corrigió después el test HTTP de extremo a extremo con el bean real, el texto de D-22 y los párrafos de la spec que describían los historiales como pendientes.
+  - Sin cubrir de extremo a extremo con el bean real: el mapa, los adjuntos y la descarga.
 
 ## Verificación final
 
-- [x] `.\mvnw.cmd -B verify` en verde (2405 tests, tras el `/code-review`), con la tabla criterio → test de `spec-verifier`. Los criterios 3 y 6 solo los cubre `incidents` con dobles; la regla real la prueba la PR de `lifecycle` (D-33).
+- [x] `.\mvnw.cmd -B verify` en verde (2405 tests, tras el `/code-review`), con la tabla criterio → test de `spec-verifier`. Los criterios 3 y 6 los cubría aquí `incidents` con dobles; la regla real la prueba la PR de `lifecycle` (paso 10, D-33), con asignaciones, departamentos y equipos reales.
 - [x] `ModularityTests` en verde: `incidents` no depende de `lifecycle`.
 - [x] Tests de otros bloques: solo los de `search` del paso 7, que es un paso declarado. Con el bean que cierra no ha fallado ninguno más.
 
