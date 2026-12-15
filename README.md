@@ -144,7 +144,7 @@ Necesitas Java 17, Docker y Node 22.22 o superior.
 
 ```bash
 docker compose up -d                                      # PostgreSQL y Mailpit
-export JWT_SECRET="$(openssl rand -base64 48)"            # secreto de los tokens
+set -a; eval "$(node scripts/jwt-keys.mjs)"; set +a       # claves de los tokens (RS256)
 export URBANPULSE_CONTEXT_IMPORT_ENABLED=true             # descarga barrios, distritos y paradas
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev     # backend, con usuarios de ejemplo
 cd frontend && npm ci && npm run dev                      # aplicación web, en otra terminal
@@ -154,7 +154,7 @@ Abre http://localhost:5173. El perfil `dev` crea un usuario de ejemplo por rol (
 
 Sin `URBANPULSE_CONTEXT_IMPORT_ENABLED=true` no hay barrios, distritos ni paradas: la descarga está desactivada por defecto. El contexto se calcula al crear cada incidencia, así que espera a que termine la importación (alrededor de un minuto) antes de crear la primera.
 
-También puedes levantar la aplicación entera en Docker, sin Java ni Node, con `JWT_SECRET` en un fichero `.env`:
+También puedes levantar la aplicación entera en Docker, sin Java, con las claves de los tokens en un fichero `.env` (`node scripts/jwt-keys.mjs >> .env`, o con `openssl` como explica [docs/development.md](docs/development.md#2-claves-de-los-tokens)):
 
 ```bash
 docker compose --profile app up -d --build
