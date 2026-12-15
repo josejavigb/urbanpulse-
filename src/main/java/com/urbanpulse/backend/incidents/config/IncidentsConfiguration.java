@@ -1,7 +1,10 @@
 package com.urbanpulse.backend.incidents.config;
 
+import com.urbanpulse.backend.incidents.TechnicianIncidentAccess;
+import com.urbanpulse.backend.incidents.domain.ClosedTechnicianIncidentAccess;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Fallback;
 import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.time.Clock;
@@ -19,5 +22,16 @@ public class IncidentsConfiguration {
     @Bean(name = "incidentsClock", defaultCandidate = false)
     public Clock incidentsClock() {
         return Clock.systemUTC();
+    }
+
+    /**
+     * Ámbito del técnico mientras lifecycle no lo implemente (spec incidents/011, criterio 7): cierra. Con
+     * {@code @Fallback}, cualquier otra implementación lo sustituye sea cual sea el orden de registro;
+     * {@code @ConditionalOnMissingBean} solo es fiable en una autoconfiguración.
+     */
+    @Bean
+    @Fallback
+    public TechnicianIncidentAccess closedTechnicianIncidentAccess() {
+        return new ClosedTechnicianIncidentAccess();
     }
 }

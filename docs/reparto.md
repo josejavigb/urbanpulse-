@@ -1,6 +1,6 @@
 # UrbanPulse · Segunda iteración: reparto del trabajo
 
-Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Sustituye al reparto del 2026-11-15 · Última revisión: 2026-12-08
+Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Sustituye al reparto del 2026-11-15 · Última revisión: 2026-12-15
 
 ## Qué cambia respecto al reparto anterior
 
@@ -74,7 +74,7 @@ Los RF que quedaron fuera, las mejoras que salieron al probar la aplicación y l
 | V1-17 | `incidentIdsAssignedTo` sin paginar (D-L8) | Deuda y R1 | José | Media |
 | V1-18 | Tests del frontend que se cuelgan en "Cargando" (issue #157) | Bug | Nacho (base del frontend) | Baja |
 
-Los RF que quedaron fuera de la `v0.1.0` entran en la entrega final (actualizado el 2026-12-08): la prioridad asistida ya está hecha (spec `lifecycle/012`), y los informes exportables (RF19, #45, Nacho), la similitud por texto (RF16, #334, Javi) y la dirección normalizada (RF04, #335, Juanjo, dentro de F4) van en la etapa 4. La asistencia inteligente (RF20), la correlación histórica (RF25) y el RAG están pendientes de decidir con el profesor.
+Los RF que quedaron fuera de la `v0.1.0` entran en la entrega final (actualizado el 2026-12-08): la prioridad asistida ya está hecha (spec `lifecycle/012`), y los informes exportables (RF19, #45, Nacho), la similitud por texto (RF16, #334, Javi) y la dirección normalizada (RF04, #335, Juanjo, dentro de F4) van en la etapa 4. Lo que el enunciado marca en rojo queda fuera de alcance (profesor, 2026-12-15; sección 6): el actor analista, entrenar y evaluar modelos, el RAG y `KnowledgeDocument`. La asistencia inteligente (RF20) y la correlación histórica (RF25) se quedan en lo que ya hay, sin modelos.
 
 ## 2. Reparto por persona
 
@@ -115,7 +115,7 @@ El trabajo se hace en este orden de prioridad. Una etapa puede empezar antes de 
 
 **Etiquetas y milestones.** Cada issue lleva la etiqueta de su etapa (`etapa: 1` a `etapa: 4`). El milestone dice en qué versión sale: `v0.2.0` para la etapa 2 y `v1.0.0` para la entrega final (etapa 4). Los documentos (etapa 1) y los experimentos (etapa 3) no llevan milestone, como el resto de tareas que no son funcionalidad del producto (`AGENTS.md`, "Issues y Project").
 
-**La línea base se mide sobre la primera versión terminada (etapa 2), antes de las funcionalidades nuevas (etapa 4).** Así la práctica de k6 mide una aplicación completa y estable, y en la entrega final se puede comparar con lo que cambie la arquitectura nueva.
+**La línea base se mide sobre la primera versión terminada (etapa 2), antes de las funcionalidades nuevas (etapa 4).** Así la práctica de k6 mide una aplicación completa y estable, y en la entrega final se puede comparar con lo que cambie la arquitectura nueva. La etapa 2 tardó más de lo previsto y algunas funcionalidades de la etapa 4 entraron en `develop` antes de congelar, así que la `v0.2.0` las incluye; el informe de calidad dice cuáles y a qué operaciones medidas afectan. Desde que se decidió (2026-12-15), nada más de la etapa 4 entra en `develop` hasta que existe la etiqueta.
 
 **Lo que cada uno hace primero, según estas prioridades:**
 
@@ -136,7 +136,7 @@ El trabajo se hace en este orden de prioridad. Una etapa puede empezar antes de 
 | **Domingo 23 y lunes 24** | Revisión cruzada de las PR y ajustes |
 | **Desde el 25** | Etapas 2 y 3: terminar la primera versión (el mapa primero), congelarla y medir. Cada uno empieza su parte de la etapa 4 en cuanto su DD tenga sus ADR (la validación del profesor ya está hecha) |
 | **Lunes 30 y martes 1 de diciembre** | Entrega de la versión preliminar de los siete DD en el Campus Virtual y sesión de validación con el profesor |
-| **Principios de enero** | Entrega final, con la aplicación desplegada en AWS. No hay entregas intermedias (confirmado por el profesor) |
+| **10 de enero, como máximo** | Entrega final, con la aplicación desplegada en AWS. No hay entregas intermedias (confirmado por el profesor; fecha fijada el 15 de diciembre) |
 
 Las fechas hasta el 1 de diciembre ya se han cumplido.
 
@@ -160,3 +160,8 @@ Resueltas con el profesor el 1 de diciembre:
 
 1. **El experimento 4:** sobre todo volumen de datos, aunque los dos enfoques le valen. Se mantiene como volumen.
 2. **La entrega final** es a principios de enero, sin entregas intermedias.
+
+Resueltas con el profesor el 15 de diciembre:
+
+3. **La fecha máxima de la entrega final** es el 10 de enero.
+4. **Lo que el enunciado marca en rojo queda fuera de alcance:** el actor analista, el caso de uso de entrenar y evaluar modelos (clasificación, priorización y *hotspots*), el de consultar procedimientos con RAG y la entidad `KnowledgeDocument`. RF20 y RF25 no se revisan en detalle: se quedan como están, sin modelos (la sugerencia de prioridad por categoría, spec `lifecycle/012`, y la similitud por texto de los duplicados, RF16). RF02 queda cubierto con los roles actuales, sin analista.

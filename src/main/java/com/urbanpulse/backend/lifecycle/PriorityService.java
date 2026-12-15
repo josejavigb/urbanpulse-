@@ -103,7 +103,7 @@ public class PriorityService {
 
         currentUserService.requireAnyRole(HistoryRoles.staff());
         PageCursor cursor = CursorPages.decode(pageToken);
-        incidentService.findById(incidentId);
+        HistoryRoles.readIncident(currentUserService, incidentService, incidentId);
         return CursorPages.fetch(cursor, pageSize,
                 limit -> priorityChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
                 (after, limit) -> priorityChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),

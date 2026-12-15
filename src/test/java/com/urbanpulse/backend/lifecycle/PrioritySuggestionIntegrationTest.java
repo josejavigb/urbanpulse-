@@ -198,9 +198,14 @@ class PrioritySuggestionIntegrationTest {
         asUser(Role.ADMIN);
         set(categoryId, "HIGH");
         long incidentId = incidentIn(categoryId);
+        long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);   // spec incidents/011
 
         for (Role role : List.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN)) {
-            asUser(role);
+            if (role == Role.TECHNICIAN) {
+                LifecycleTestUsers.asUser(currentUserService, technician, role);
+            } else {
+                asUser(role);
+            }
 
             // when
             MvcResult result = forIncident(incidentId);
@@ -212,6 +217,7 @@ class PrioritySuggestionIntegrationTest {
             assertThat(JsonPath.<Number>read(body, "$.categoryId").longValue()).isEqualTo(categoryId);
             assertThat(JsonPath.<String>read(body, "$.suggestedPriority")).isEqualTo("HIGH");
         }
+        LifecycleTestUsers.removeTechnician(jdbc, technician);
     }
 
     @Test
