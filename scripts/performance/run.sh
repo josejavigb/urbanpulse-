@@ -8,7 +8,7 @@
 # urbanpulse_bench con dev,perf y la configuración de la condición, y escribe meta.json. Antes de cada operación, espera
 # al reposo. Resultados en scripts/performance/results/<experimento>/<condición>/<UTC>-r<n>/<operación>/.
 #
-# Necesita: docker compose --profile app --profile observability up -d, JWT_SECRET exportado (el mismo del backend) y la
+# Necesita: docker compose --profile app --profile observability up -d, JWT_PRIVATE_KEY y JWT_PUBLIC_KEY exportadas (las mismas del backend) y la
 # plantilla urbanpulse_ref_<size> generada y verificada (node scripts/volume-data/volume.mjs generate --size <size>).
 #
 # ACCOUNTS=volume (por defecto) entra con una cuenta generada por VU (las de la carga por SQL que tienen contraseña);
@@ -67,7 +67,8 @@ SCRIPT="${CFG[0]}"; OPERATIONS="${CFG[1]}"; PARAMS="${CFG[2]}"; HISTOGRAMS="${CF
 [[ -n "$OPERATIONS" ]] || fail "ninguna operación que medir"
 
 # Comprobaciones previas: sin ellas no se mide (criterio 8)
-[[ -n "${JWT_SECRET:-}" ]] || fail "exporta JWT_SECRET (el mismo con el que arrancaste el backend)"
+[[ -n "${JWT_PRIVATE_KEY:-}" && -n "${JWT_PUBLIC_KEY:-}" ]] \
+  || fail "exporta JWT_PRIVATE_KEY y JWT_PUBLIC_KEY (las mismas con las que arrancaste el backend; se generan con node scripts/jwt-keys.mjs)"
 curl -fsS "$PROMETHEUS_URL/-/ready" >/dev/null 2>&1 \
   || fail "Prometheus no responde en $PROMETHEUS_URL: levanta el perfil observability (docker compose --profile observability up -d)"
 docker compose ps --status running --services 2>/dev/null | grep -qx postgres \

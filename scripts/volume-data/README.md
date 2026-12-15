@@ -48,7 +48,7 @@ Todas son opcionales. No hay ninguna contraseña en el repositorio: `psql` se ej
 | `VOLUME_WORK_DB` | `urbanpulse_bench` | Base de las mediciones que reemplaza `restore` (y que comprueba `verify` sin base). La de desarrollo (`urbanpulse`) nunca se reemplaza: se rechaza igual que una plantilla |
 | `VOLUME_DB_JDBC` | `jdbc:postgresql://localhost:5432/` | Dirección de PostgreSQL para el backend que crea el esquema |
 | `DB_PASSWORD` | (la de `application.yml`) | Contraseña que recibe ese backend |
-| `JWT_SECRET` | (una aleatoria de un solo uso) | Secreto de ese backend, que no atiende a nadie |
+| `JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY` | (un par aleatorio de un solo uso) | Par de claves de ese backend, que no atiende a nadie. Se usan solo si están las dos |
 | `VOLUME_BACKEND_PORT` | `18080` | Puerto de ese backend |
 | `VOLUME_BACKEND_TIMEOUT` | `600` | Segundos que se espera a que responda |
 
