@@ -4,10 +4,11 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 
-import java.util.Arrays;
-import java.util.concurrent.atomic.AtomicLong;
 import org.springframework.jdbc.core.JdbcTemplate;
+
+import java.util.Arrays;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import static org.mockito.ArgumentMatchers.any;

@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.incidents.TechnicianIncidentAccess;
-import com.urbanpulse.backend.incidents.domain.ClosedTechnicianIncidentAccess;
 import org.junit.jupiter.api.Test;
 import org.springframework.aop.support.AopUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -28,8 +27,7 @@ class TechnicianIncidentAccessWiringTest {
         // when
         Class<?> registered = AopUtils.getTargetClass(access);
 
-        // then
-        assertThat(access).isNotInstanceOf(ClosedTechnicianIncidentAccess.class);
+        // then: es el de lifecycle, y por tanto no el que cierra por defecto (ClosedTechnicianIncidentAccess, interno de incidents)
         assertThat(registered).isEqualTo(AssignmentTechnicianIncidentAccess.class);
     }
 }
