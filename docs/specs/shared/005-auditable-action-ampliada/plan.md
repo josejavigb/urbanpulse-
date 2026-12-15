@@ -67,15 +67,15 @@ Spec: [spec.md](spec.md)
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 2538, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 4 → `AuditableActionTest`
   - Criterios 5 y 6 → `AuditLogRepositoryIntegrationTest`, `AuditLogListenerIntegrationTest`
   - Criterio 7 → `AuditableActionLegacyEventIntegrationTest`
   - Criterio 8 → `OpenApiContractTest`, `AuditLogQueryIntegrationTest`
   - Criterios 9 y 10 → `DatabaseUserDirectoryTest`, `DatabaseUserDirectoryIntegrationTest`
-- [ ] `docs/api/openapi.json`: no cambia
-- [ ] `workspace.dsl` y ADR: no cambian
+- [x] `docs/api/openapi.json`: no cambia
+- [x] `workspace.dsl` y ADR: no cambian
 
 ## ¿Qué haría fallar esto?
 
