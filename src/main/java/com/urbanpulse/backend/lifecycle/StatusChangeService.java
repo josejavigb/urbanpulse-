@@ -247,7 +247,7 @@ public class StatusChangeService {
         if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
             incidentService.findForCurrentUser(incidentId);
         } else {
-            incidentService.findById(incidentId);
+            HistoryRoles.readIncident(currentUserService, incidentService, incidentId);
         }
         return CursorPages.fetch(cursor, pageSize,
                 limit -> statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
