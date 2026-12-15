@@ -1,7 +1,7 @@
 {
   "uid": "urbanpulse-resilience",
   "title": "Resiliencia",
-  "description": "Lectura de métricas y registro de eventos por destino (DD-007, 7.4 y 7.6). Los eventos fallidos, los errores de clave de servicio y Resilience4j llegan con la base común del DD-001 (#241).",
+  "description": "Lectura de métricas, registro de eventos y canal de entrega a los servicios por destino (DD-007, 7.4 y 7.6; spec shared/004).",
   "tags": [
     "urbanpulse"
   ],
@@ -151,6 +151,110 @@
       },
       "options": {},
       "description": "SLO propuesto: menos de 60 s con los servicios en pie"
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Eventos rechazados por destino (failed_events)",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (destination, type) (increase(sli_failed_events_total{job=\"backend\"}[5m]))",
+          "legendFormat": "{{destination}} · {{type}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Eventos que el receptor rechazó de forma definitiva (400, 409, 422…) en 5 min. Están en failed_events: el ADMIN los reenvía con POST /api/v1/failed-events/{destino}/{eventId}:resend"
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Errores de clave de servicio por destino",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "sum by (destination) (increase(sli_outbox_auth_errors_total{job=\"backend\"}[5m]))",
+          "legendFormat": "{{destination}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos",
+          "decimals": 0
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Entregas con 401 o 403 en 5 min: la clave de servicio del destino está mal configurada. Sus eventos esperan en el registro"
+    },
+    {
+      "id": 6,
+      "type": "state-timeline",
+      "title": "Circuit Breaker de cada destino",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 14,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "prometheus",
+            "uid": "prometheus"
+          },
+          "expr": "max by (name, state) (resilience4j_circuitbreaker_state{job=\"backend\", name=~\"delivery-.*\"}) == 1",
+          "legendFormat": "{{name}}: {{state}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "noValue": "Sin datos"
+        },
+        "overrides": []
+      },
+      "options": {},
+      "description": "Estado del Circuit Breaker de cada destino (closed, open, half_open). Abierto: no se llama al destino durante 10 s y sus eventos esperan"
     }
   ]
 }

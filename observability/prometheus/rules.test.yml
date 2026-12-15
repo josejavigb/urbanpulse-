@@ -239,3 +239,91 @@ tests:
   - eval_time: 7m
     alertname: PostgresConnectionsHigh
     exp_alerts: []
+# Canal de entrega a los servicios (spec shared/004, criterio 20)
+- interval: 1m
+  input_series:
+  # La serie aparece con el primer evento fallido (Micrometer no la crea antes)
+  - series: sli_failed_events_total{job="backend",destination="audit",type="INCIDENT_VALIDATED"}
+    values: _ _ 1 1 1 1 1 1 1 1 1 1 1 1 2 2
+  alert_rule_test:
+  - eval_time: 3m
+    alertname: FailedEventsAppeared
+    exp_alerts:
+    - exp_labels:
+        destination: audit
+        type: INCIDENT_VALIDATED
+        severity: critical
+      exp_annotations:
+        summary: "El destino audit ha rechazado un evento INCIDENT_VALIDATED: está en failed_events"
+        window: últimos 5 min
+        denominator: eventos rechazados de forma definitiva por el receptor (400, 409, 422…)
+        threshold: cualquier evento nuevo (DD-003 7.6)
+  - eval_time: 11m
+    alertname: FailedEventsAppeared
+    exp_alerts: []
+  - eval_time: 15m
+    alertname: FailedEventsAppeared
+    exp_alerts:
+    - exp_labels:
+        destination: audit
+        type: INCIDENT_VALIDATED
+        severity: critical
+      exp_annotations:
+        summary: "El destino audit ha rechazado un evento INCIDENT_VALIDATED: está en failed_events"
+        window: últimos 5 min
+        denominator: eventos rechazados de forma definitiva por el receptor (400, 409, 422…)
+        threshold: cualquier evento nuevo (DD-003 7.6)
+- interval: 1m
+  input_series:
+  - series: sli_outbox_auth_errors_total{job="backend",destination="external-data"}
+    values: _ 1 1 1 1 1 1 1 1 1
+  alert_rule_test:
+  - eval_time: 2m
+    alertname: OutboxAuthErrors
+    exp_alerts:
+    - exp_labels:
+        destination: external-data
+        severity: critical
+      exp_annotations:
+        summary: "El destino external-data rechaza la clave de servicio (401/403): revisa su variable"
+        window: últimos 5 min
+        denominator: entregas rechazadas por la clave de servicio
+        threshold: cualquier error (ADR-0023)
+  - eval_time: 9m
+    alertname: OutboxAuthErrors
+    exp_alerts: []
+- interval: 1m
+  input_series:
+  - series: resilience4j_circuitbreaker_state{job="backend",name="delivery-audit",state="open"}
+    values: 1x12
+  - series: resilience4j_circuitbreaker_state{job="backend",name="delivery-external-data",state="open"}
+    values: 0x12
+  alert_rule_test:
+  - eval_time: 30s
+    alertname: DeliveryCircuitOpen
+    exp_alerts: []
+  - eval_time: 2m
+    alertname: DeliveryCircuitOpen
+    exp_alerts:
+    - exp_labels:
+        name: delivery-audit
+        severity: warning
+      exp_annotations:
+        summary: "El Circuit Breaker de delivery-audit lleva más de 1 min abierto: sus eventos esperan"
+        window: sostenido 1 min
+        denominator: estado del Circuit Breaker de cada destino (Resilience4j)
+        threshold: abierto 1 min (DD-003 7.6)
+  - eval_time: 5m
+    alertname: DeliveryCircuitOpenCritical
+    exp_alerts: []
+  - eval_time: 11m
+    alertname: DeliveryCircuitOpenCritical
+    exp_alerts:
+    - exp_labels:
+        name: delivery-audit
+        severity: critical
+      exp_annotations:
+        summary: "El Circuit Breaker de delivery-audit lleva más de 10 min abierto: sus eventos esperan"
+        window: sostenido 10 min
+        denominator: estado del Circuit Breaker de cada destino (Resilience4j)
+        threshold: abierto 10 min (DD-003 7.6)
