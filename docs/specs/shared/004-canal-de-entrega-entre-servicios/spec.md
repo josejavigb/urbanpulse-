@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: shared          # transversal: la base común del emisor (DD-001, paso 1 de la sección 9)
 rf: [RF18]
 autor: Ignacio
