@@ -2,6 +2,7 @@ package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -23,7 +24,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -32,6 +35,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
 /**
@@ -49,6 +53,10 @@ class AssignmentConcurrencyIntegrationTest {
     @MockitoBean
     private CurrentUserService currentUserService;
 
+    // Solo empieza un técnico de los departamentos de la asignación (spec 010)
+    @MockitoBean
+    private UserDirectory userDirectory;
+
     @Autowired
     private AssignmentService assignmentService;
 
@@ -64,6 +72,10 @@ class AssignmentConcurrencyIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
+    // Departamentos de cada técnico simulado. Los tests solo apuntan aquí: NotificationListener consulta
+    // userDirectory en otro hilo después de cada assign, y simular un mock mientras otro hilo lo usa no es seguro
+    private final Map<Long, Set<Long>> technicianDepartments = new ConcurrentHashMap<>();
+
     private ExecutorService pool;
     private long department;
     private long otherDepartment;
@@ -75,6 +87,12 @@ class AssignmentConcurrencyIntegrationTest {
         List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
         department = active.get(0);
         otherDepartment = active.get(1);
+        technicianDepartments.clear();
+        technicianDepartments.put(USER_ID, Set.of(department, otherDepartment));
+        when(userDirectory.departmentIdsOf(any())).thenAnswer(invocation -> {
+            Long userId = invocation.getArgument(0);
+            return userId == null ? Set.of() : technicianDepartments.getOrDefault(userId, Set.of());
+        });
     }
 
     @AfterEach
@@ -89,7 +107,7 @@ class AssignmentConcurrencyIntegrationTest {
         CountDownLatch aLocked = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         Future<IncidentResponse> a = inTransaction(() -> {
-            IncidentResponse result = assignmentService.assign(id, department, "Primera");
+            IncidentResponse result = assignmentService.assign(id, department, null, null, "Primera");
             aLocked.countDown();
             await(releaseA);
             return result;
@@ -97,7 +115,7 @@ class AssignmentConcurrencyIntegrationTest {
         await(aLocked);
 
         // when: B asigna a la vez, espera el bloqueo y A confirma
-        Future<IncidentResponse> b = inTransaction(() -> assignmentService.assign(id, otherDepartment, "Segunda"));
+        Future<IncidentResponse> b = inTransaction(() -> assignmentService.assign(id, otherDepartment, null, null, "Segunda"));
         awaitAnotherTransactionWaitingForLock();
         releaseA.countDown();
 
@@ -110,10 +128,10 @@ class AssignmentConcurrencyIntegrationTest {
     }
 
     @Test
-    void reassign_whileStartHoldsTheLock_waitsAndGets409() throws Exception {
+    void reassign_whileStartHoldsTheLock_waitsAndReassignsFromInProgress() throws Exception {
         // given: la incidencia asignada y un técnico que la acepta y retiene el bloqueo
         long id = incidentIn(IncidentStatus.VALIDATED);
-        assignmentService.assign(id, department, "Primera");
+        assignmentService.assign(id, department, null, null, "Primera");
         CountDownLatch aLocked = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         Future<IncidentResponse> start = inTransaction(() -> {
@@ -125,28 +143,97 @@ class AssignmentConcurrencyIntegrationTest {
         await(aLocked);
 
         // when: el operador reasigna a la vez
-        Future<IncidentResponse> reassign = inTransaction(() -> assignmentService.assign(id, otherDepartment, "Otra"));
+        Future<IncidentResponse> reassign = inTransaction(() -> assignmentService.assign(id, otherDepartment, null, null, "Otra"));
         awaitAnotherTransactionWaitingForLock();
         releaseA.countDown();
 
-        // then: la reasignación ve IN_PROGRESS y no deja una asignación nueva sin técnico
+        // then: la reasignación ve IN_PROGRESS ya confirmado y la devuelve a ASSIGNED (spec 018): una sola activa,
+        // la nueva y sin técnico
         assertThat(start.get(20, TimeUnit.SECONDS).status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(reassign.get(20, TimeUnit.SECONDS).status()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(activeAssignmentsOf(id)).singleElement().satisfies(row -> {
+            assertThat(row).containsEntry("department_id", otherDepartment);
+            assertThat(row).containsEntry("technician_id", null);
+        });
+        assertThat(changesOf(id)).containsExactly("VALIDATED->ASSIGNED", "ASSIGNED->IN_PROGRESS",
+                "IN_PROGRESS->ASSIGNED");
+    }
+
+    @Test
+    void reassignInProgress_whileResolveHoldsTheLock_waitsAndGets409() throws Exception {
+        // given (spec 018, criterio 8): empezada por el técnico, que resuelve y retiene el bloqueo
+        long id = startedIncident();
+        CountDownLatch aLocked = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        Future<IncidentResponse> resolve = inTransaction(() -> {
+            IncidentResponse result = statusChangeService.resolve(id, "Farola cambiada");
+            aLocked.countDown();
+            await(releaseA);
+            return result;
+        });
+        await(aLocked);
+
+        // when: el operador la reasigna a la vez
+        Future<IncidentResponse> reassign = inTransaction(() -> assignmentService.assign(id, otherDepartment, null, null, "Otra"));
+        awaitAnotherTransactionWaitingForLock();
+        releaseA.countDown();
+
+        // then: queda RESOLVED con la asignación del técnico activa, nunca a medias
+        assertThat(resolve.get(20, TimeUnit.SECONDS).status()).isEqualTo(IncidentStatus.RESOLVED);
         assertThat(failureOf(reassign)).isInstanceOf(InvalidStatusTransitionException.class);
         assertThat(activeAssignmentsOf(id)).singleElement().satisfies(row -> {
             assertThat(row).containsEntry("department_id", department);
             assertThat(row).containsEntry("technician_id", USER_ID);
         });
+        assertThat(changesOf(id)).endsWith("IN_PROGRESS->RESOLVED");
+    }
+
+    @Test
+    void resolve_whileReassignInProgressHoldsTheLock_waitsAndGets409() throws Exception {
+        // given (spec 018, criterio 8): el operador reasigna la incidencia empezada y retiene el bloqueo
+        long id = startedIncident();
+        CountDownLatch aLocked = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        Future<IncidentResponse> reassign = inTransaction(() -> {
+            IncidentResponse result = assignmentService.assign(id, otherDepartment, null, null, "Otra");
+            aLocked.countDown();
+            await(releaseA);
+            return result;
+        });
+        await(aLocked);
+
+        // when: el técnico resuelve a la vez
+        Future<IncidentResponse> resolve = inTransaction(() -> statusChangeService.resolve(id, "Farola cambiada"));
+        awaitAnotherTransactionWaitingForLock();
+        releaseA.countDown();
+
+        // then: queda ASSIGNED con la asignación nueva, y el técnico recibe el 409
+        assertThat(reassign.get(20, TimeUnit.SECONDS).status()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(failureOf(resolve)).isInstanceOf(InvalidStatusTransitionException.class);
+        assertThat(activeAssignmentsOf(id)).singleElement().satisfies(row -> {
+            assertThat(row).containsEntry("department_id", otherDepartment);
+            assertThat(row).containsEntry("technician_id", null);
+        });
+        assertThat(changesOf(id)).endsWith("IN_PROGRESS->ASSIGNED");
+    }
+
+    // Incidencia asignada a department y empezada por USER_ID
+    private long startedIncident() {
+        long id = incidentIn(IncidentStatus.VALIDATED);
+        assignmentService.assign(id, department, null, null, "Primera");
+        statusChangeService.start(id);
+        return id;
     }
 
     @Test
     void start_whileReassignHoldsTheLock_waitsAndAcceptsTheNewAssignment() throws Exception {
         // given: el operador reasigna y retiene el bloqueo
         long id = incidentIn(IncidentStatus.VALIDATED);
-        assignmentService.assign(id, department, "Primera");
+        assignmentService.assign(id, department, null, null, "Primera");
         CountDownLatch aLocked = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         Future<IncidentResponse> reassign = inTransaction(() -> {
-            IncidentResponse result = assignmentService.assign(id, otherDepartment, "Otra");
+            IncidentResponse result = assignmentService.assign(id, otherDepartment, null, null, "Otra");
             aLocked.countDown();
             await(releaseA);
             return result;
@@ -165,6 +252,43 @@ class AssignmentConcurrencyIntegrationTest {
             assertThat(row).containsEntry("department_id", otherDepartment);
             assertThat(row).containsEntry("technician_id", USER_ID);
         });
+    }
+
+    @Test
+    void start_twoTechniciansOfTheSameDepartment_oneGets200AndTheOther409() throws Exception {
+        // given (spec 010, criterio 8): dos técnicos del departamento; el primero empieza y retiene el bloqueo
+        long id = incidentIn(IncidentStatus.VALIDATED);
+        assignmentService.assign(id, department, null, null, "Primera");
+        long first = 7301L;
+        long second = 7302L;
+        ThreadLocal<Long> technician = new ThreadLocal<>();
+        when(currentUserService.currentUserId()).thenAnswer(invocation -> technician.get());
+        technicianDepartments.put(first, Set.of(department));
+        technicianDepartments.put(second, Set.of(department));
+        CountDownLatch aLocked = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        Future<IncidentResponse> a = inTransaction(() -> {
+            technician.set(first);
+            IncidentResponse result = statusChangeService.start(id);
+            aLocked.countDown();
+            await(releaseA);
+            return result;
+        });
+        await(aLocked);
+
+        // when: el segundo técnico empieza a la vez, espera el bloqueo y el primero confirma
+        Future<IncidentResponse> b = inTransaction(() -> {
+            technician.set(second);
+            return statusChangeService.start(id);
+        });
+        awaitAnotherTransactionWaitingForLock();
+        releaseA.countDown();
+
+        // then: el primero la empieza y el segundo, que ya la ve IN_PROGRESS, recibe el 409
+        assertThat(a.get(20, TimeUnit.SECONDS).status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(failureOf(b)).isInstanceOf(InvalidStatusTransitionException.class);
+        assertThat(activeAssignmentsOf(id)).singleElement()
+                .satisfies(row -> assertThat(row).containsEntry("technician_id", first));
     }
 
     private long incidentIn(IncidentStatus status) {

@@ -10,6 +10,8 @@ fecha: 2026-11-05
 
 Issue: [#158](https://github.com/josejavigb/urbanpulse-/issues/158).
 
+La [spec frontend/012](../012-navegacion-superior-y-temas/spec.md) actualiza la posición de la navegación, la cabecera y los temas. Aquí se conserva el alcance de la primera unificación.
+
 Aprobación de la spec y del plan: confirmada por el usuario en esta conversación el 2026-11-05. Implementación verificada en `feature/frontend-unified-shell`, pendiente de revisión del equipo e integración en develop.
 
 ## Objetivo
@@ -35,6 +37,7 @@ Incluye:
 - Identidad UrbanPulse discreta y constante, título de pantalla claro y rol del personal visible.
 - Barra inferior en móvil y navegación lateral en escritorio desde 1024px. Contenido de lectura/formulario con ancho controlado; zona principal de escritorio de hasta 1120px, sin estirar los campos de formulario a todo el ancho disponible.
 - Acceso Nueva para todos los roles ya autorizados, sin cambiar permisos. Ciudadano: Mis incidencias, Nueva, Avisos y Perfil. Personal: Bandeja, Nueva, Mapa, Avisos y Perfil.
+  > **Nota (2026-12-12):** la spec [`incidents/017`](../../incidents/017-alta-auditada-y-medida/spec.md) deja el alta de incidencias solo al ciudadano: el personal ya no ve «Nueva» en la navegación, y `/incidents/new` es solo de `CITIZEN`. Lo de aquí es la decisión original.
 - Mapa se identifica como «En preparación» y no se ofrece como enlace activo mientras su ruta continúe siendo un placeholder. Se conserva la ruta y la propiedad P4; no se construye RF08 bajo este issue.
 - Enlace para saltar al contenido y foco de teclado visible. Estado de sección activa claro; Nueva no activa simultáneamente Mis incidencias. Dentro de un detalle no se inventa una procedencia: el botón Volver mantiene el comportamiento existente.
 - Jerarquía y espaciados comunes con los tokens de la guía, manteniendo mensajes por code y regiones de aviso de los componentes existentes.

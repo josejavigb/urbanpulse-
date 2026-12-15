@@ -1,9 +1,9 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
-import { server, startApiServer, users } from '../../../test/server'
+import { PASSWORD, server, startApiServer, users } from '../../../test/server'
 import type { AuditEntry } from './adminApi'
 
 startApiServer()
@@ -29,12 +29,23 @@ function auditRespond(pages: (params: URLSearchParams) => { items: AuditEntry[];
 
 const entries = () => within(screen.getByRole('list', { name: 'Entradas de la auditoría' })).getAllByRole('listitem')
 
-async function open() {
-  renderApp('/admin/audit-logs', 'ADMIN')
+async function open(path = '/admin/audit-logs', role: 'ADMIN' | 'AUDITOR' = 'ADMIN') {
+  const router = renderApp(path, role)
   await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+  return router
 }
 
 describe('Auditoría (spec frontend/008)', () => {
+  it('muestra Incidencia creada para el alta auditada', async () => {
+    auditRespond(() => ({ items: [entry(8, {
+      action: 'INCIDENT_CREATED', resourceType: 'INCIDENT', resourceId: 120,
+      detail: 'locationSource=MAP, sin categoría',
+    })] }))
+    await open('/audit-logs', 'AUDITOR')
+    expect(entries()[0]).toHaveTextContent('Incidencia creada')
+    expect(entries()[0]).toHaveTextContent('locationSource=MAP, sin categoría')
+  })
+
   it('muestra cada entrada con su acción, recurso, quién y detalle (criterio 10)', async () => {
     const requests = auditRespond(() => ({ items: [CREATED, VALIDATED, CLOSED, UNKNOWN] }))
     await open()
@@ -51,6 +62,61 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(unknown).toHaveTextContent('SOMETHING_NEW')
     expect(unknown).toHaveTextContent('OTHER 5 · Usuario 99')
     expect(within(created).getByText(/5 nov 2026/)).toBeInTheDocument()
+  })
+
+  it('muestra en texto las acciones del plazo de cierre en /audit-logs (spec lifecycle/017, criterio 30)', async () => {
+    const set = entry(7, { action: 'AUTO_CLOSE_DEADLINE_SET', actorId: 7, actorName: 'Ana Admin', detail: 'plazo general → 15 días' })
+    const removed = entry(8, { action: 'AUTO_CLOSE_DEADLINE_REMOVED', actorId: 7, actorName: 'Ana Admin', detail: '15 días → plazo general' })
+    auditRespond(() => ({ items: [set, removed] }))
+    await open('/audit-logs')
+
+    const [first, second] = entries()
+    expect(first).toHaveTextContent('Plazo de cierre fijado')
+    expect(first).toHaveTextContent('Categoría 3 · Ana Admin')
+    expect(first).toHaveTextContent('plazo general → 15 días')
+    expect(second).toHaveTextContent('Plazo de cierre quitado')
+    expect(screen.queryByText('AUTO_CLOSE_DEADLINE_SET')).not.toBeInTheDocument()
+    expect(screen.queryByText('AUTO_CLOSE_DEADLINE_REMOVED')).not.toBeInTheDocument()
+  })
+
+  it('muestra en texto las acciones de la prioridad sugerida (spec lifecycle/012, criterio 29)', async () => {
+    const set = entry(5, { action: 'PRIORITY_SUGGESTION_SET', actorId: 7, actorName: 'Ana Admin', detail: 'sin sugerencia → HIGH' })
+    const removed = entry(6, { action: 'PRIORITY_SUGGESTION_REMOVED', actorId: 7, actorName: 'Ana Admin', detail: 'HIGH → sin sugerencia' })
+    auditRespond(() => ({ items: [set, removed] }))
+    await open()
+
+    const [first, second] = entries()
+    expect(first).toHaveTextContent('Prioridad sugerida fijada')
+    expect(first).toHaveTextContent('Categoría 3 · Ana Admin')
+    expect(second).toHaveTextContent('Prioridad sugerida quitada')
+    expect(screen.queryByText('PRIORITY_SUGGESTION_SET')).not.toBeInTheDocument()
+    expect(screen.queryByText('PRIORITY_SUGGESTION_REMOVED')).not.toBeInTheDocument()
+  })
+
+  it('muestra en texto las acciones y el recurso de los equipos (spec frontend/020, criterio 14)', async () => {
+    const actions = ['TEAM_CREATED', 'TEAM_UPDATED', 'TEAM_DEACTIVATED', 'TEAM_ACTIVATED', 'TEAM_MEMBERS_CHANGED']
+    auditRespond(() => ({ items: actions.map((action, index) => entry(10 + index, { action, resourceType: 'TEAM', resourceId: 40, actorId: 7, actorName: 'Ana Admin' })) }))
+    await open()
+
+    const texts = ['Equipo creado', 'Equipo renombrado', 'Equipo dado de baja', 'Equipo reactivado', 'Miembros del equipo cambiados']
+    entries().forEach((item, index) => {
+      expect(item).toHaveTextContent(texts[index])
+      expect(item).toHaveTextContent('Equipo 40 · Ana Admin')
+    })
+    for (const action of actions) expect(screen.queryByText(action)).not.toBeInTheDocument()
+  })
+
+  it.each(['ADMIN', 'AUDITOR'] as const)('%s filtra por "Equipo" y se envía resourceType=TEAM (spec frontend/020, criterio 14)', async role => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    await open(role === 'ADMIN' ? '/admin/audit-logs' : '/audit-logs', role)
+    const user = userEvent.setup()
+
+    await user.selectOptions(screen.getByLabelText('Tipo de recurso'), 'Equipo')
+    await user.type(screen.getByLabelText('Id del recurso'), '40')
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(Object.fromEntries(requests[1])).toEqual({ pageSize: '20', resourceType: 'TEAM', resourceId: '40' })
   })
 
   it('"Cargar más" pide la página siguiente y desaparece al final (criterio 10)', async () => {
@@ -129,5 +195,158 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Reintentar' }))
     expect(await screen.findByRole('list', { name: 'Entradas de la auditoría' })).toBeInTheDocument()
+  })
+})
+
+describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
+  it('el auditor la abre como su área de solo lectura, sin enlaces a las incidencias ni botón atrás (criterios 1 y 3)', async () => {
+    auditRespond(() => ({ items: [CREATED, VALIDATED] }))
+    await open('/audit-logs', 'AUDITOR')
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Auditoría' })).toBeInTheDocument()
+    expect(screen.getByText('Solo lectura')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Volver' })).not.toBeInTheDocument()
+    const validated = entries()[1]
+    expect(validated).toHaveTextContent('Incidencia 120')
+    expect(within(validated).queryByRole('link')).not.toBeInTheDocument()
+  })
+
+  it('el ADMIN conserva el enlace a la incidencia y el botón atrás, sin la etiqueta (criterio 3)', async () => {
+    auditRespond(() => ({ items: [VALIDATED] }))
+    await open('/audit-logs')
+
+    expect(within(entries()[0]).getByRole('link', { name: 'Incidencia 120' })).toHaveAttribute('href', '/incidents/120')
+    expect(screen.getByRole('button', { name: 'Volver' })).toBeInTheDocument()
+    expect(screen.queryByText('Solo lectura')).not.toBeInTheDocument()
+  })
+
+  it('el ADMIN entra desde Administración y "Volver" le devuelve allí (criterio 4)', async () => {
+    auditRespond(() => ({ items: [VALIDATED] }))
+    const router = renderApp('/admin', 'ADMIN')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('link', { name: /^Auditoría/ }))
+    await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    await user.click(screen.getByRole('button', { name: 'Volver' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Administración' })).toBeInTheDocument()
+  })
+
+  it('/admin/audit-logs lleva a /audit-logs conservando la consulta (criterio 4)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    const router = await open('/admin/audit-logs?resourceType=INCIDENT&resourceId=120')
+
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    expect(router.state.location.search).toBe('?resourceType=INCIDENT&resourceId=120')
+    expect(requests[0].get('resourceId')).toBe('120')
+  })
+
+  it('los filtros aplicados van en la URL, sin añadir entradas al historial, y la misma URL da la misma consulta (criterio 5)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    const router = await open('/audit-logs', 'AUDITOR')
+    const user = userEvent.setup()
+
+    await user.selectOptions(screen.getByLabelText('Tipo de recurso'), 'Incidencia')
+    await user.type(screen.getByLabelText('Id del recurso'), '120')
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } })
+    fireEvent.change(screen.getByLabelText('Hasta'), { target: { value: '2026-11-05' } })
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(router.state.location.search).toBe('?resourceType=INCIDENT&resourceId=120&from=2026-11-01&to=2026-11-05')
+    expect(router.state.historyAction).toBe('REPLACE')
+    const applied = Object.fromEntries(requests[1])
+    cleanup()
+
+    // and: otra pestaña con la misma dirección
+    const again = auditRespond(() => ({ items: [VALIDATED] }))
+    await open('/audit-logs?resourceType=INCIDENT&resourceId=120&from=2026-11-01&to=2026-11-05', 'AUDITOR')
+    expect(Object.fromEntries(again[0])).toEqual(applied)
+    expect(screen.getByLabelText('Tipo de recurso')).toHaveValue('INCIDENT')
+    expect(screen.getByLabelText('Id del recurso')).toHaveValue('120')
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-11-01')
+  })
+
+  it('"Ver solo sus acciones" también va en la URL y se recupera con el nombre de la persona (criterio 5)', async () => {
+    const requests = auditRespond(() => ({ items: [CREATED] }))
+    const router = await open('/audit-logs', 'AUDITOR')
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ver solo las acciones de Ana Admin' }))
+    await waitFor(() => expect(router.state.location.search).toBe('?actorId=7'))
+    cleanup()
+
+    const again = auditRespond(() => ({ items: [CREATED] }))
+    await open('/audit-logs?actorId=7', 'AUDITOR')
+    expect(requests.at(-1)?.get('actorId')).toBe('7')
+    expect(again[0].get('actorId')).toBe('7')
+    expect(await screen.findByText('Acciones de Ana Admin')).toBeInTheDocument()
+  })
+
+  it('con la sesión caducada a mitad de consulta, al volver a entrar regresa a la misma consulta (criterio 6)', async () => {
+    let expired = false
+    const requests = auditRespond(params => params.get('pageToken')
+      ? { items: [CLOSED], nextPageToken: null }
+      : { items: [VALIDATED], nextPageToken: 'cursor-1' })
+    server.use(http.get('*/api/v1/audit-logs', () => expired
+      ? HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })
+      : undefined))
+    const router = await open('/audit-logs?resourceType=INCIDENT&resourceId=120', 'AUDITOR')
+    const user = userEvent.setup()
+
+    // when: la siguiente página responde 401
+    expired = true
+    await user.click(screen.getByRole('button', { name: 'Cargar más' }))
+    expect(await screen.findByRole('status')).toHaveTextContent('Tu sesión ha caducado. Vuelve a entrar.')
+    expect(router.state.location.pathname).toBe('/login')
+
+    // and: vuelve a entrar
+    expired = false
+    await user.type(screen.getByLabelText('Correo electrónico'), users.AUDITOR.email)
+    await user.type(screen.getByLabelText('Contraseña'), PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    // then: la misma ruta, con los mismos filtros y la misma consulta a la API
+    await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    expect(router.state.location.search).toBe('?resourceType=INCIDENT&resourceId=120')
+    expect(Object.fromEntries(requests.at(-1)!)).toEqual(Object.fromEntries(requests[0]))
+    expect(screen.getByLabelText('Id del recurso')).toHaveValue('120')
+  })
+
+  it('ignora en la URL las fechas y los ids mal formados, sin romper la pantalla (criterio 5)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    await open('/audit-logs?resourceType=INCIDENT&resourceId=12a&from=2026-13-45&to=abc&actorId=-3', 'AUDITOR')
+
+    expect(Object.fromEntries(requests[0])).toEqual({ pageSize: '20', resourceType: 'INCIDENT' })
+    expect(screen.getByLabelText('Desde')).toHaveValue('')
+  })
+
+  it('"Aplicar filtros" sin cambios vuelve a pedir la lista (criterio 5)', async () => {
+    const requests = auditRespond(() => ({ items: [VALIDATED] }))
+    await open('/audit-logs?resourceType=INCIDENT', 'AUDITOR')
+
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(Object.fromEntries(requests[1])).toEqual(Object.fromEntries(requests[0]))
+  })
+
+  it('"Ver solo sus acciones" no borra lo escrito sin aplicar en el formulario (criterio 5)', async () => {
+    auditRespond(() => ({ items: [CREATED] }))
+    await open('/audit-logs', 'AUDITOR')
+
+    fireEvent.change(screen.getByLabelText('Desde'), { target: { value: '2026-11-01' } })
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Ver solo las acciones de Ana Admin' }))
+
+    expect(await screen.findByText('Acciones de Ana Admin')).toBeInTheDocument()
+    expect(screen.getByLabelText('Desde')).toHaveValue('2026-11-01')
+  })
+
+  it('/admin/audit-logs conserva también el hash (criterio 4)', async () => {
+    auditRespond(() => ({ items: [VALIDATED] }))
+    const router = await open('/admin/audit-logs?resourceType=INCIDENT#lista')
+
+    expect(router.state.location.hash).toBe('#lista')
   })
 })

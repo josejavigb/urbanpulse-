@@ -17,11 +17,13 @@ beforeEach(() => {
 describe('Montaje de los componentes reales de P3 en P5', () => {
   it.each([
     ['OPERATOR', 'REPORTED', 'Validar', 'validate', 'VALIDATED', 'Validada', 'Incidencia validada.'],
-    ['TECHNICIAN', 'IN_PROGRESS', 'Resolver', 'resolve', 'RESOLVED', 'Resuelta', 'Incidencia resuelta.'],
+    ['TECHNICIAN', 'IN_PROGRESS', 'Registrar resolución', 'resolve', 'RESOLVED', 'Resuelta', 'Incidencia resuelta.'],
   ] as const)('%s actualiza detalle e historial y conserva la confirmación', async (role, initial, button, action, next, badge, confirmation) => {
     let changed = false
     let queries = 0
-    server.use(http.get('*/api/v1/incidents/42', async () => {
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 3, departmentId: 7, endedAt: null }] })),
+      http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Departamento de prueba' })),
+      http.get('*/api/v1/incidents/42', async () => {
       queries++; if (changed) await delay(50)
       return HttpResponse.json({ ...incident, status: changed ? next : initial, priority: null })
     }), http.get('*/api/v1/incidents/42/status-changes', () => HttpResponse.json({ items: changed ? [
@@ -34,9 +36,11 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
       return HttpResponse.json({ ...incident, status: next })
     }))
     renderApp('/incidents/42', role)
-    await userEvent.click(await screen.findByRole('button', { name: button }))
-    await userEvent.type(screen.getByLabelText('Motivo'), 'Motivo de integración')
-    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    const actionButton = await screen.findByRole('button', { name: button })
+    await waitFor(() => expect(actionButton).toBeEnabled())
+    await userEvent.click(actionButton)
+    await userEvent.type(screen.getByLabelText(action === 'resolve' ? 'Nota de resolución' : 'Motivo'), 'Motivo de integración')
+    await userEvent.click(screen.getByRole('button', { name: action === 'resolve' ? 'Confirmar resolución' : 'Confirmar' }))
     expect(await screen.findByText(confirmation)).toBeInTheDocument()
     expect(await screen.findByText(badge, { selector: '.up-badge' })).toBeInTheDocument()
     expect(await screen.findByText('Motivo de integración', { selector: '.id-prose' })).toBeInTheDocument()
@@ -79,5 +83,22 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     renderApp('/incidents/42', 'CITIZEN')
     await screen.findByRole('heading', { name: incident.title })
     expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument()
+  })
+  it('el ciudadano dueño de una RESOLVED ve "Sí, está resuelta" junto a "Reabrir incidencia" (spec lifecycle/016)', async () => {
+    renderApp('/incidents/42', 'CITIZEN')
+    expect(await screen.findByRole('button', { name: 'Sí, está resuelta' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reabrir incidencia' })).toBeInTheDocument()
+  })
+  it.each([
+    ['CITIZEN', 'IN_PROGRESS', 1],
+    ['CITIZEN', 'CLOSED', 1],
+    ['CITIZEN', 'RESOLVED', 99],
+    ['OPERATOR', 'RESOLVED', 1],
+    ['ADMIN', 'RESOLVED', 1],
+  ] as const)('%s no ve confirmar en una %s del usuario %i (spec lifecycle/016, criterio 15)', async (role, status, reporterId) => {
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status, reporterId })))
+    renderApp('/incidents/42', role)
+    await screen.findByRole('heading', { name: incident.title })
+    expect(screen.queryByRole('button', { name: 'Sí, está resuelta' })).not.toBeInTheDocument()
   })
 })

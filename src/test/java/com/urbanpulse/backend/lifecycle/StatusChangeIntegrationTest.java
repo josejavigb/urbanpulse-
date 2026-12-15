@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -13,11 +14,15 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -169,6 +174,35 @@ class StatusChangeIntegrationTest {
         assertThat(JsonPath.<List<String>>read(first, "$.items[*].toStatus")).containsExactly("REJECTED", "VALIDATED");
         assertThat(JsonPath.<List<String>>read(second, "$.items[*].toStatus")).containsExactly("REPORTED");
         assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void paginacion_history_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
+        // given: spec shared/003, criterio 2. Tres cambios de estado con el mismo createdAt (fijado por SQL)
+        long incidentId = reportedIncident();
+        asUser(Role.OPERATOR);
+        action(incidentId, "request-info", "Falta una foto");
+        action(incidentId, "validate", REASON);
+        action(incidentId, "reject", "Duplicada");
+        jdbc.update("update status_changes set created_at = timestamptz '2026-01-01 10:00:00+00' where incident_id = ?",
+                incidentId);
+        List<Long> expected = jdbc.queryForList(
+                "select id from status_changes where incident_id = ? order by id desc", Long.class, incidentId);
+        assertThat(expected).hasSize(3);
+
+        // when: se recorren todas las páginas de dos en dos
+        List<Long> walked = new ArrayList<>();
+        String token = null;
+        String page;
+        do {
+            page = history(incidentId, 2, token).getResponse().getContentAsString();
+            JsonPath.<List<Number>>read(page, "$.items[*].id").forEach(id -> walked.add(id.longValue()));
+            token = JsonPath.read(page, "$.nextPageToken");
+        } while (token != null && walked.size() <= expected.size());
+
+        // then: el empate se desempata por id descendente, sin repetir ni perder ninguno, y la última página es nula
+        assertThat(walked).containsExactlyElementsOf(expected);
+        assertThat(JsonPath.<Object>read(page, "$.nextPageToken")).isNull();
     }
 
     @Test
@@ -350,6 +384,160 @@ class StatusChangeIntegrationTest {
         assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.REPORTED);
     }
 
+    @Test
+    void confirm_asOwnerCitizen_closesAndRecordsChange() throws Exception {
+        // given (spec 016, criterio 1)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedIncidentOf(citizen);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        MvcResult result = action(incidentId, "confirm", null);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.status")).isEqualTo("CLOSED");
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(changesOf(incidentId)).singleElement()
+                .satisfies(change -> {
+                    assertThat(((Number) change.get("actor_id")).longValue()).isEqualTo(citizen);
+                    assertThat(change).containsEntry("from_status", "RESOLVED")
+                            .containsEntry("to_status", "CLOSED")
+                            .containsEntry("reason", "Resolución confirmada por el ciudadano");
+                });
+        assertThat(events.stream(IncidentStatusChanged.class).filter(event -> event.incidentId() == incidentId))
+                .singleElement()
+                .satisfies(event -> {
+                    assertThat(event.fromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+                    assertThat(event.toStatus()).isEqualTo(IncidentStatus.CLOSED);
+                    assertThat(event.actorId()).isEqualTo(citizen);
+                });
+    }
+
+    @Test
+    void confirm_asOwnerCitizen_auditsIncidentConfirmed() throws Exception {
+        // given (spec 016, criterio 2)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedIncidentOf(citizen);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        action(incidentId, "confirm", null);
+
+        // then: identity guarda la auditoría al recibir el evento, en otro hilo
+        await().atMost(Duration.ofSeconds(10)).until(() -> confirmedAuditsOf(incidentId).size() == 1);
+        assertThat(((Number) confirmedAuditsOf(incidentId).get(0).get("actor_id")).longValue()).isEqualTo(citizen);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"IN_PROGRESS", "CLOSED"})
+    void confirm_outsideResolved_returns409AndChangesNothing(IncidentStatus status) throws Exception {
+        // given (spec 016, criterio 5)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = reportedIncidentOf(citizen);
+        jdbc.update("update incidents set status = ? where id = ?", status.name(), incidentId);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        MvcResult result = action(incidentId, "confirm", null);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("INVALID_STATUS_TRANSITION");
+        assertThat(statusOf(incidentId)).isEqualTo(status);
+        assertThat(changesOf(incidentId)).isEmpty();
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN", "AUDITOR"})
+    void confirm_asStaffOrAuditor_returns403AndChangesNothing(Role role) throws Exception {
+        // given (spec 016, criterio 6): el AUDITOR no hereda permisos (ADR-0021)
+        long incidentId = incidentIn(IncidentStatus.RESOLVED);
+        asUser(role);
+
+        // when
+        MvcResult result = action(incidentId, "confirm", null);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(403);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code")).isEqualTo("FORBIDDEN");
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(changesOf(incidentId)).isEmpty();
+    }
+
+    @Test
+    void confirm_onOthersOrMissingIncident_returns404AndChangesNothing() throws Exception {
+        // given (spec 016, criterio 7)
+        long othersIncident = incidentIn(IncidentStatus.RESOLVED);
+        asUser(Role.CITIZEN);
+
+        // when
+        MvcResult others = action(othersIncident, "confirm", null);
+        MvcResult missing = action(Long.MAX_VALUE, "confirm", null);
+
+        // then
+        assertThat(others.getResponse().getStatus()).isEqualTo(404);
+        assertThat(JsonPath.<String>read(others.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("INCIDENT_NOT_FOUND");
+        assertThat(missing.getResponse().getStatus()).isEqualTo(404);
+        assertThat(statusOf(othersIncident)).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(changesOf(othersIncident)).isEmpty();
+    }
+
+    @Test
+    void reopen_asOwnerCitizenFromResolved_requiresReason() throws Exception {
+        // given (spec 016, criterio 9): "No está resuelta" es el :reopen de la spec 001
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedIncidentOf(citizen);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        MvcResult withoutReason = action(incidentId, "reopen", null);
+        IncidentStatus afterWithoutReason = statusOf(incidentId);
+        MvcResult withReason = action(incidentId, "reopen", "Sigue apagada");
+
+        // then
+        assertThat(withoutReason.getResponse().getStatus()).isEqualTo(422);
+        assertThat(JsonPath.<String>read(withoutReason.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("VALIDATION_ERROR");
+        assertThat(afterWithoutReason).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(withReason.getResponse().getStatus()).isEqualTo(200);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.REOPENED);
+    }
+
+    @Test
+    void confirm_afterTheOperatorCloses_returns409() throws Exception {
+        // given (spec 016, criterio 11): el operador cierra con :close, que sigue funcionando desde RESOLVED
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedIncidentOf(citizen);
+        asUser(Role.OPERATOR);
+        MvcResult close = action(incidentId, "close", null);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        MvcResult confirm = action(incidentId, "confirm", null);
+
+        // then
+        assertThat(close.getResponse().getStatus()).isEqualTo(200);
+        assertThat(confirm.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(confirm.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("INVALID_STATUS_TRANSITION");
+        assertThat(changesOf(incidentId)).singleElement()
+                .satisfies(change -> assertThat(change).containsEntry("to_status", "CLOSED").containsEntry("reason", null));
+    }
+
+    private long resolvedIncidentOf(long reporterId) {
+        long incidentId = reportedIncidentOf(reporterId);
+        jdbc.update("update incidents set status = 'RESOLVED' where id = ?", incidentId);
+        return incidentId;
+    }
+
+    private List<Map<String, Object>> confirmedAuditsOf(long incidentId) {
+        return jdbc.queryForList("select actor_id from audit_logs where action = 'INCIDENT_CONFIRMED'"
+                + " and resource_type = 'INCIDENT' and resource_id = ?", incidentId);
+    }
+
     private long asUser(Role role) {
         long userId = NEXT_USER.incrementAndGet();
         asUser(userId, role);
@@ -385,9 +573,9 @@ class StatusChangeIntegrationTest {
                 values (?, 1, ?, 1, now())""", incidentId, technicianId);
     }
 
-    // :start y :close no llevan motivo; el resto de acciones, sí
+    // :start, :close y :confirm no llevan motivo; el resto de acciones, sí
     private static String reasonFor(String action) {
-        if (List.of("start", "close").contains(action)) {
+        if (List.of("start", "close", "confirm").contains(action)) {
             return null;
         }
         return REASON;
@@ -395,7 +583,7 @@ class StatusChangeIntegrationTest {
 
     private MvcResult action(long incidentId, String action, String reason) throws Exception {
         var request = post("/api/v1/incidents/" + incidentId + ":" + action);
-        if (!List.of("start", "close").contains(action)) {
+        if (!List.of("start", "close", "confirm").contains(action)) {
             String body = "{}";
             if (reason != null) {
                 body = "{\"reason\":\"" + reason + "\"}";

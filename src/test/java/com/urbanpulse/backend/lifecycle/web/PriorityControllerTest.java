@@ -19,13 +19,18 @@ import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.PriorityUnchangedException;
+import com.urbanpulse.backend.lifecycle.IncidentPrioritySuggestionResponse;
 import com.urbanpulse.backend.lifecycle.PriorityChangeResponse;
 import com.urbanpulse.backend.lifecycle.PriorityService;
+import com.urbanpulse.backend.lifecycle.PrioritySuggestionMismatchException;
+import com.urbanpulse.backend.lifecycle.PrioritySuggestionService;
+import com.urbanpulse.backend.lifecycle.PrioritySuggestionUnavailableException;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.DomainException;
 import com.urbanpulse.backend.shared.PageCursor;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -52,10 +57,13 @@ class PriorityControllerTest {
     @MockitoBean
     private PriorityService priorities;
 
+    @MockitoBean
+    private PrioritySuggestionService suggestions;
+
     @Test
     void setPriority_withValidRequest_returns200WithIncident() throws Exception {
         // given (criterio 1)
-        when(priorities.setPriority(42L, IncidentPriority.HIGH, REASON)).thenReturn(incident());
+        when(priorities.setPriority(42L, IncidentPriority.HIGH, REASON, null)).thenReturn(incident());
 
         // when / then
         mvc.perform(setPriority("{\"priority\":\"HIGH\",\"reason\":\"" + REASON + "\"}"))
@@ -63,7 +71,7 @@ class PriorityControllerTest {
                 .andExpect(jsonPath("$.id").value(42))
                 .andExpect(jsonPath("$.priority").value("HIGH"));
 
-        verify(priorities).setPriority(42L, IncidentPriority.HIGH, REASON);
+        verify(priorities).setPriority(42L, IncidentPriority.HIGH, REASON, null);
     }
 
     @Test
@@ -116,12 +124,111 @@ class PriorityControllerTest {
     void setPriority_whenServiceFails_returnsItsStatusAndCode(DomainException error, int status, String code)
             throws Exception {
         // given (criterios 4, 5 y 6)
-        when(priorities.setPriority(any(), any(), any())).thenThrow(error);
+        when(priorities.setPriority(any(), any(), any(), any())).thenThrow(error);
 
         // when / then
         mvc.perform(setPriority("{\"priority\":\"HIGH\",\"reason\":\"" + REASON + "\"}"))
                 .andExpect(status().is(status))
                 .andExpect(jsonPath("$.code").value(code));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"true", "false"})
+    void setPriority_withAcceptedSuggestion_passesItToTheService(String accepted) throws Exception {
+        // given (spec lifecycle/012, criterios 11 y 14)
+        Boolean acceptedSuggestion = Boolean.valueOf(accepted);
+        when(priorities.setPriority(42L, IncidentPriority.HIGH, REASON, acceptedSuggestion)).thenReturn(incident());
+
+        // when / then
+        mvc.perform(setPriority("{\"priority\":\"HIGH\",\"reason\":\"" + REASON + "\",\"acceptedSuggestion\":"
+                        + accepted + "}"))
+                .andExpect(status().isOk());
+
+        verify(priorities).setPriority(42L, IncidentPriority.HIGH, REASON, acceptedSuggestion);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", ",\"reason\":\"   \""})
+    void setPriority_acceptingWithoutReason_returns422WithoutCallingService(String reason) throws Exception {
+        // when / then (spec lifecycle/012, criterio 15): la justificación sigue siendo obligatoria
+        expectValidationError("{\"priority\":\"HIGH\",\"acceptedSuggestion\":true" + reason + "}", "reason");
+    }
+
+    static Stream<Arguments> suggestionErrors() {
+        return Stream.of(
+                Arguments.of(new PrioritySuggestionMismatchException(), "PRIORITY_SUGGESTION_MISMATCH"),
+                Arguments.of(new PrioritySuggestionUnavailableException(), "PRIORITY_SUGGESTION_UNAVAILABLE"));
+    }
+
+    @ParameterizedTest(name = "{1}")
+    @MethodSource("suggestionErrors")
+    void setPriority_whenTheSuggestionDoesNotFit_returns422ProblemDetail(DomainException error, String code)
+            throws Exception {
+        // given (spec lifecycle/012, criterios 12 y 13)
+        when(priorities.setPriority(any(), any(), any(), any())).thenThrow(error);
+
+        // when / then
+        mvc.perform(setPriority("{\"priority\":\"URGENT\",\"reason\":\"" + REASON + "\",\"acceptedSuggestion\":true}"))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value(code))
+                .andExpect(jsonPath("$.requestId").exists());
+    }
+
+    @Test
+    void prioritySuggestion_ofIncident_returns200WithTheSuggestion() throws Exception {
+        // given (spec lifecycle/012, criterio 8)
+        when(suggestions.forIncident(42L)).thenReturn(new IncidentPrioritySuggestionResponse(42L, 3L,
+                IncidentPriority.HIGH));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42/priority-suggestion"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.incidentId").value(42))
+                .andExpect(jsonPath("$.categoryId").value(3))
+                .andExpect(jsonPath("$.suggestedPriority").value("HIGH"));
+    }
+
+    static Stream<Arguments> prioritySuggestionErrors() {
+        return Stream.of(
+                Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
+                Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
+                Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"));
+    }
+
+    @ParameterizedTest(name = "{2}")
+    @MethodSource("prioritySuggestionErrors")
+    void prioritySuggestion_whenServiceFails_returnsItsStatusAndCode(DomainException error, int status, String code)
+            throws Exception {
+        // given (spec lifecycle/012, criterio 10)
+        when(suggestions.forIncident(any())).thenThrow(error);
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42/priority-suggestion"))
+                .andExpect(status().is(status))
+                .andExpect(jsonPath("$.code").value(code));
+    }
+
+    @Test
+    void prioritySuggestion_withNonNumericId_returns400WithoutCallingService() throws Exception {
+        // when / then (spec lifecycle/012, criterio 10)
+        mvc.perform(get("/api/v1/incidents/abc/priority-suggestion"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(suggestions);
+    }
+
+    @Test
+    void history_withAssistedChange_returnsAssisted() throws Exception {
+        // given (spec lifecycle/012, criterio 17)
+        when(priorities.history(42L, 20, null)).thenReturn(new CursorPage<>(List.of(
+                new PriorityChangeResponse(6L, 42L, 7L, null, IncidentPriority.HIGH, REASON, true, NOW), change()), null));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42/priority-changes"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].assisted").value(true))
+                .andExpect(jsonPath("$.items[1].assisted").value(false));
     }
 
     @Test
@@ -188,11 +295,11 @@ class PriorityControllerTest {
     }
 
     private static IncidentResponse incident() {
-        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
+        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, IncidentStatus.REPORTED, IncidentPriority.HIGH, NOW, NOW);
     }
 
     private static PriorityChangeResponse change() {
-        return new PriorityChangeResponse(5L, 42L, 7L, IncidentPriority.MEDIUM, IncidentPriority.URGENT, REASON, NOW);
+        return new PriorityChangeResponse(5L, 42L, 7L, IncidentPriority.MEDIUM, IncidentPriority.URGENT, REASON, false, NOW);
     }
 }

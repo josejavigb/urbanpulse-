@@ -64,6 +64,16 @@
             "maxLength": 2000,
             "minLength": 0,
             "type": "string"
+          },
+          "teamId": {
+            "description": "Equipo del departamento a quien se encarga. Opcional; no se puede enviar con technicianId",
+            "format": "int64",
+            "type": "integer"
+          },
+          "technicianId": {
+            "description": "Técnico del departamento a quien se encarga. Opcional; no se puede enviar con teamId",
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
@@ -79,6 +89,14 @@
             "type": "integer"
           },
           "departmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "designatedTeamId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "designatedTechnicianId": {
             "format": "int64",
             "type": "integer"
           },
@@ -136,6 +154,30 @@
         },
         "type": "object"
       },
+      "AttachmentUploadResponse": {
+        "properties": {
+          "attachment": {
+            "$ref": "#/components/schemas/AttachmentResponse"
+          },
+          "code": {
+            "type": "string"
+          },
+          "idempotencyKey": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "PENDING",
+              "AVAILABLE",
+              "FAILED",
+              "EXPIRED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AuditLogEntryResponse": {
         "properties": {
           "action": {
@@ -165,6 +207,42 @@
           },
           "resourceType": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "AutoCloseDeadlineResponse": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "days": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AutoCloseDeadlinesResponse": {
+        "properties": {
+          "deadlines": {
+            "items": {
+              "$ref": "#/components/schemas/AutoCloseDeadlineResponse"
+            },
+            "type": "array"
+          },
+          "defaultDays": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -244,6 +322,64 @@
         "type": "object"
       },
       "CreateDepartmentRequest": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "CreateStaffUserRequest": {
+        "properties": {
+          "departmentIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "minItems": 0,
+            "type": "array"
+          },
+          "email": {
+            "format": "email",
+            "maxLength": 254,
+            "minLength": 0,
+            "type": "string"
+          },
+          "fullName": {
+            "maxLength": 100,
+            "minLength": 0,
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 2147483647,
+            "minLength": 8,
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "OPERATOR",
+              "TECHNICIAN",
+              "AUDITOR"
+            ],
+            "pattern": "OPERATOR|TECHNICIAN|AUDITOR",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "fullName",
+          "password",
+          "role"
+        ],
+        "type": "object"
+      },
+      "CreateTeamRequest": {
         "properties": {
           "name": {
             "maxLength": 100,
@@ -382,6 +518,20 @@
         },
         "type": "object"
       },
+      "CursorPageStaffUserResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StaffUserResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CursorPageStatusChangeResponse": {
         "properties": {
           "items": {
@@ -401,6 +551,18 @@
           "active": {
             "type": "boolean"
           },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DepartmentSummary": {
+        "properties": {
           "id": {
             "format": "int64",
             "type": "integer"
@@ -534,6 +696,117 @@
         ],
         "type": "object"
       },
+      "IncidentMapPoint": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "normalizedAddress": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "REPORTED",
+              "VALIDATED",
+              "REJECTED",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "REOPENED",
+              "CLOSED"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "categoryId",
+          "createdAt",
+          "id",
+          "latitude",
+          "longitude",
+          "normalizedAddress",
+          "priority",
+          "status",
+          "title"
+        ],
+        "type": "object"
+      },
+      "IncidentMapResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentMapPoint"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "Hay más coincidencias: acercar el mapa o filtrar; no hay continuación por cursor.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "truncated"
+        ],
+        "type": "object"
+      },
+      "IncidentPrioritySuggestionResponse": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "incidentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "suggestedPriority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "IncidentResponse": {
         "properties": {
           "accuracyMeters": {
@@ -606,6 +879,10 @@
           "updatedAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
+            "type": "string"
           }
         },
         "type": "object"
@@ -642,6 +919,10 @@
           },
           "updatedAt": {
             "format": "date-time",
+            "type": "string"
+          },
+          "uuid": {
+            "format": "uuid",
             "type": "string"
           }
         },
@@ -712,6 +993,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "assisted": {
+            "type": "boolean"
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -744,6 +1028,32 @@
           },
           "reason": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PrioritySuggestionResponse": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedBy": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -823,8 +1133,25 @@
         ],
         "type": "object"
       },
+      "SetAutoCloseDeadlineRequest": {
+        "properties": {
+          "days": {
+            "format": "int32",
+            "maximum": 90,
+            "minimum": 3,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "days"
+        ],
+        "type": "object"
+      },
       "SetPriorityRequest": {
         "properties": {
+          "acceptedSuggestion": {
+            "type": "boolean"
+          },
           "priority": {
             "enum": [
               "LOW",
@@ -843,6 +1170,23 @@
         "required": [
           "priority",
           "reason"
+        ],
+        "type": "object"
+      },
+      "SetPrioritySuggestionRequest": {
+        "properties": {
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "priority"
         ],
         "type": "object"
       },
@@ -948,6 +1292,30 @@
         },
         "type": "object"
       },
+      "StaffUserResponse": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
+            },
+            "type": "array"
+          },
+          "email": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "StatusChangeRequest": {
         "properties": {
           "reason": {
@@ -991,6 +1359,60 @@
         },
         "type": "object"
       },
+      "TeamMembersRequest": {
+        "properties": {
+          "memberIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "memberIds"
+        ],
+        "type": "object"
+      },
+      "TeamResponse": {
+        "properties": {
+          "active": {
+            "type": "boolean"
+          },
+          "departmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/TechnicianSummary"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "TechnicianSummary": {
+        "properties": {
+          "fullName": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "TerritoryMatch": {
         "properties": {
           "externalId": {
@@ -1030,6 +1452,15 @@
         },
         "type": "object"
       },
+      "UnreadNotificationCountResponse": {
+        "properties": {
+          "unreadCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "UpdateCategoryRequest": {
         "properties": {
           "departmentId": {
@@ -1045,6 +1476,16 @@
         "type": "object"
       },
       "UpdateDepartmentRequest": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "UpdateTeamRequest": {
         "properties": {
           "name": {
             "maxLength": 100,
@@ -1132,11 +1573,49 @@
         ],
         "type": "object"
       },
+      "UserDepartmentsRequest": {
+        "properties": {
+          "departmentIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 20,
+            "minItems": 0,
+            "type": "array"
+          }
+        },
+        "required": [
+          "departmentIds"
+        ],
+        "type": "object"
+      },
+      "UserDepartmentsResponse": {
+        "properties": {
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
+            },
+            "type": "array"
+          },
+          "userId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "UserResponse": {
         "properties": {
           "createdAt": {
             "format": "date-time",
             "type": "string"
+          },
+          "departments": {
+            "items": {
+              "$ref": "#/components/schemas/DepartmentSummary"
+            },
+            "type": "array"
           },
           "email": {
             "type": "string"
@@ -1150,6 +1629,13 @@
           },
           "role": {
             "type": "string"
+          },
+          "teamIds": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -1194,6 +1680,16 @@
               }
             },
             "description": "OK"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "El almacen de adjuntos no esta disponible: ATTACHMENT_STORAGE_UNAVAILABLE"
           }
         },
         "tags": [
@@ -1349,6 +1845,199 @@
         ]
       }
     },
+    "/api/v1/auto-close-deadlines": {
+      "get": {
+        "operationId": "list_5",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCloseDeadlinesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          }
+        },
+        "tags": [
+          "auto-close-deadline-controller"
+        ]
+      }
+    },
+    "/api/v1/auto-close-deadlines/{categoryId}": {
+      "delete": {
+        "operationId": "remove_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Quitado"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (categoryId no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La categoría no tiene plazo de cierre propio: AUTO_CLOSE_DEADLINE_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "auto-close-deadline-controller"
+        ]
+      },
+      "put": {
+        "operationId": "set_1",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetAutoCloseDeadlineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCloseDeadlineResponse"
+                }
+              }
+            },
+            "description": "Sustituido, o ya era el mismo"
+          },
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AutoCloseDeadlineResponse"
+                }
+              }
+            },
+            "description": "Creado"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (categoryId no numérico, o cuerpo que no se puede interpretar o con days que no es un número entero): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición no válida (days de 3 a 90), o categoría que no existe o está dada de baja: VALIDATION_ERROR, INVALID_CATEGORY"
+          }
+        },
+        "tags": [
+          "auto-close-deadline-controller"
+        ]
+      }
+    },
     "/api/v1/categories": {
       "get": {
         "operationId": "list_3",
@@ -1372,11 +2061,12 @@
                   "items": {
                     "$ref": "#/components/schemas/CategoryResponse"
                   },
+                  "maxItems": 100,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Catálogo cerrado (DD-001, Q-3): como mucho 100 categorías"
           }
         },
         "security": [ ],
@@ -1569,11 +2259,12 @@
                   "items": {
                     "$ref": "#/components/schemas/DepartmentResponse"
                   },
+                  "maxItems": 50,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Catálogo cerrado (DD-001, Q-3): como mucho 50 departamentos"
           }
         },
         "security": [ ],
@@ -1681,6 +2372,125 @@
         ]
       }
     },
+    "/api/v1/departments/{id}/teams": {
+      "get": {
+        "operationId": "departmentTeams",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "true: también los equipos de baja, y aunque el departamento esté de baja. Solo para ADMIN",
+            "in": "query",
+            "name": "includeInactive",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TeamResponse"
+                  },
+                  "maxItems": 50,
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Equipos del departamento: como mucho 50 (catálogo cerrado, spec shared/003)"
+          }
+        },
+        "tags": [
+          "department-controller"
+        ]
+      },
+      "post": {
+        "operationId": "createTeam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateTeamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "department-controller"
+        ]
+      }
+    },
+    "/api/v1/departments/{id}/technicians": {
+      "get": {
+        "operationId": "departmentTechnicians",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TechnicianSummary"
+                  },
+                  "maxItems": 200,
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Técnicos del departamento: como mucho 200 (catálogo cerrado, spec shared/003)"
+          }
+        },
+        "tags": [
+          "department-controller"
+        ]
+      }
+    },
     "/api/v1/departments/{id}:activate": {
       "post": {
         "operationId": "activate",
@@ -1775,6 +2585,48 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "enum": [
+                "REPORTED",
+                "VALIDATED",
+                "REJECTED",
+                "ASSIGNED",
+                "IN_PROGRESS",
+                "RESOLVED",
+                "REOPENED",
+                "CLOSED"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "createdAtDesc",
+              "enum": [
+                "createdAtDesc",
+                "createdAtAsc"
+              ],
+              "pattern": "createdAtDesc|createdAtAsc",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1815,6 +2667,16 @@
               }
             },
             "description": "Created"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "El alta requiere el rol CITIZEN"
           }
         },
         "tags": [
@@ -1954,6 +2816,56 @@
         ]
       }
     },
+    "/api/v1/incidents/{id}/attachment-uploads/{idempotencyKey}": {
+      "get": {
+        "operationId": "getUpload",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "idempotencyKey",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentUploadResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La clave no existe en la incidencia o es de otra persona: ATTACHMENT_UPLOAD_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "attachment-controller"
+        ]
+      }
+    },
     "/api/v1/incidents/{id}/attachments": {
       "get": {
         "operationId": "list_1",
@@ -2015,6 +2927,16 @@
               "format": "int64",
               "type": "integer"
             }
+          },
+          {
+            "description": "UUID que identifica esta subida: repetirla con el mismo fichero devuelve el mismo resultado sin duplicar el adjunto",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2045,6 +2967,56 @@
               }
             },
             "description": "Created"
+          },
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AttachmentUploadResponse"
+                }
+              }
+            },
+            "description": "Con Idempotency-Key, el resultado de la escritura es incierto: la subida queda PENDING y su Location apunta a la consulta de la operacion"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (id no numérico, falta el fichero o Idempotency-Key no es un UUID): MALFORMED_REQUEST"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "IDEMPOTENCY_KEY_REUSED (la clave ya se uso con otro fichero), IDEMPOTENCY_KEY_IN_PROGRESS (otra peticion con la clave sigue en curso), ATTACHMENT_UPLOAD_EXPIRED (la reserva de la clave caduco) o INCIDENT_NOT_ACCEPTING_ATTACHMENTS"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "ATTACHMENT_TYPE_NOT_ALLOWED (no es JPEG, PNG, MP4 ni MOV, o no coincide con el Content-Type declarado) o ATTACHMENT_QUOTA_EXCEEDED (se supera el maximo de adjuntos de la incidencia o de bytes diarios del usuario)"
+          },
+          "503": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "El almacen de adjuntos no esta disponible: ATTACHMENT_STORAGE_UNAVAILABLE"
           }
         },
         "tags": [
@@ -2243,6 +3215,77 @@
         ]
       }
     },
+    "/api/v1/incidents/{id}/priority-suggestion": {
+      "get": {
+        "operationId": "prioritySuggestion",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentPrioritySuggestionResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (id no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "priority-controller"
+        ]
+      }
+    },
     "/api/v1/incidents/{id}/status-changes": {
       "get": {
         "operationId": "history",
@@ -2417,7 +3460,7 @@
                 }
               }
             },
-            "description": "Transición no permitida, asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED"
+            "description": "Transición no permitida (solo se asigna desde VALIDATED, REOPENED, ASSIGNED o IN_PROGRESS), asignación simultánea o incidencia bloqueada: INVALID_STATUS_TRANSITION, ASSIGNMENT_CONFLICT, INCIDENT_LOCKED"
           },
           "422": {
             "content": {
@@ -2427,7 +3470,7 @@
                 }
               }
             },
-            "description": "Petición no válida o departamento inexistente o inactivo: VALIDATION_ERROR, INVALID_DEPARTMENT"
+            "description": "Petición no válida (también con técnico y equipo a la vez), departamento inexistente o inactivo, técnico que no es del departamento o equipo no disponible en él: VALIDATION_ERROR, INVALID_DEPARTMENT, INVALID_TECHNICIAN, INVALID_TEAM"
           }
         },
         "tags": [
@@ -2509,6 +3552,87 @@
               }
             },
             "description": "Transición no permitida o incidencia bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED"
+          }
+        },
+        "tags": [
+          "incident-lifecycle-controller"
+        ]
+      }
+    },
+    "/api/v1/incidents/{id}:confirm": {
+      "post": {
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (id no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido (solo CITIZEN): FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La incidencia no existe o es de otro ciudadano: INCIDENT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "No está en RESOLVED o está bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED"
           }
         },
         "tags": [
@@ -3013,7 +4137,7 @@
                 }
               }
             },
-            "description": "Petición no válida: VALIDATION_ERROR"
+            "description": "Petición no válida, o sugerencia aceptada que la incidencia no tiene o que no coincide: VALIDATION_ERROR, PRIORITY_SUGGESTION_UNAVAILABLE, PRIORITY_SUGGESTION_MISMATCH"
           }
         },
         "tags": [
@@ -3074,7 +4198,7 @@
                 }
               }
             },
-            "description": "Rol no permitido: FORBIDDEN"
+            "description": "Rol no permitido, la incidencia no es de uno de sus departamentos o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN"
           },
           "404": {
             "content": {
@@ -3488,6 +4612,26 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "Día de creación inicial, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Día de creación final, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3509,7 +4653,7 @@
                 }
               }
             },
-            "description": "Petición mal formada (pageSize no numérico) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN"
+            "description": "Petición mal formada (pageSize no numérico o fecha que no se puede interpretar) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN"
           },
           "401": {
             "content": {
@@ -3529,7 +4673,37 @@
                 }
               }
             },
-            "description": "pageSize fuera de rango: VALIDATION_ERROR"
+            "description": "pageSize fuera de rango, createdFrom posterior a createdTo o fecha fuera de rango: VALIDATION_ERROR"
+          }
+        },
+        "tags": [
+          "notification-controller"
+        ]
+      }
+    },
+    "/api/v1/notifications/unread-count": {
+      "get": {
+        "operationId": "countMyUnread",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UnreadNotificationCountResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
           }
         },
         "tags": [
@@ -3598,6 +4772,203 @@
         ]
       }
     },
+    "/api/v1/priority-suggestions": {
+      "get": {
+        "operationId": "list_4",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PrioritySuggestionResponse"
+                  },
+                  "maxItems": 100,
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Una sugerencia por categoría como mucho: hasta 100 (catálogo cerrado, spec shared/003)"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          }
+        },
+        "tags": [
+          "priority-suggestion-controller"
+        ]
+      }
+    },
+    "/api/v1/priority-suggestions/{categoryId}": {
+      "delete": {
+        "operationId": "remove",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Quitada"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (categoryId no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La categoría no tiene prioridad sugerida: PRIORITY_SUGGESTION_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "priority-suggestion-controller"
+        ]
+      },
+      "put": {
+        "operationId": "set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "categoryId",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPrioritySuggestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrioritySuggestionResponse"
+                }
+              }
+            },
+            "description": "Sustituida, o ya era la misma"
+          },
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrioritySuggestionResponse"
+                }
+              }
+            },
+            "description": "Creada"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (categoryId no numérico, o cuerpo que no se puede interpretar o con una prioridad desconocida): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido: FORBIDDEN"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición no válida, o categoría que no existe o está dada de baja: VALIDATION_ERROR, INVALID_CATEGORY"
+          }
+        },
+        "tags": [
+          "priority-suggestion-controller"
+        ]
+      }
+    },
     "/api/v1/search/districts": {
       "get": {
         "operationId": "listDistricts",
@@ -3609,11 +4980,12 @@
                   "items": {
                     "$ref": "#/components/schemas/DistrictOption"
                   },
+                  "maxItems": 20,
                   "type": "array"
                 }
               }
             },
-            "description": "OK"
+            "description": "Distritos de Málaga: como mucho 20 (catálogo cerrado, DD-001 Q-3)"
           }
         },
         "security": [
@@ -3903,6 +5275,19 @@
           },
           {
             "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "enum": [
+                "PRIORITY",
+                "NEWEST",
+                "OLDEST"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "pageSize",
             "required": false,
             "schema": {
@@ -3944,6 +5329,470 @@
         ]
       }
     },
+    "/api/v1/search/map-incidents": {
+      "get": {
+        "description": "OPERATOR o ADMIN; TECHNICIAN, solo las de su ámbito (asignadas a uno de sus departamentos). Máximo 0.5 grados por eje; bordes inclusivos. Orden por prioridad URGENT a LOW, nula al final, creación ASC e ID ASC. Respuesta acotada sin cursor (excepción RF08 de ADR-0016); si truncated es true, acercar el mapa o filtrar. Sin continuación automática ni COUNT.",
+        "operationId": "searchMapIncidents",
+        "parameters": [
+          {
+            "description": "Latitud mínima WGS84, inclusiva; debe ser menor que maxLatitude.",
+            "in": "query",
+            "name": "minLatitude",
+            "required": true,
+            "schema": {
+              "description": "Latitud mínima WGS84, inclusiva; debe ser menor que maxLatitude.",
+              "format": "double",
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Latitud máxima inclusiva; maxLatitude - minLatitude <= 0.5 grados.",
+            "in": "query",
+            "name": "maxLatitude",
+            "required": true,
+            "schema": {
+              "description": "Latitud máxima inclusiva; maxLatitude - minLatitude <= 0.5 grados.",
+              "format": "double",
+              "maximum": 90.0,
+              "minimum": -90.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Longitud mínima WGS84, inclusiva; debe ser menor que maxLongitude.",
+            "in": "query",
+            "name": "minLongitude",
+            "required": true,
+            "schema": {
+              "description": "Longitud mínima WGS84, inclusiva; debe ser menor que maxLongitude.",
+              "format": "double",
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Longitud máxima inclusiva; maxLongitude - minLongitude <= 0.5 grados.",
+            "in": "query",
+            "name": "maxLongitude",
+            "required": true,
+            "schema": {
+              "description": "Longitud máxima inclusiva; maxLongitude - minLongitude <= 0.5 grados.",
+              "format": "double",
+              "maximum": 180.0,
+              "minimum": -180.0,
+              "type": "number"
+            }
+          },
+          {
+            "description": "Estados combinados con OR; omitido incluye todos, sin colas por rol.",
+            "in": "query",
+            "name": "statuses",
+            "required": false,
+            "schema": {
+              "description": "Estados combinados con OR; omitido incluye todos, sin colas por rol.",
+              "items": {
+                "description": "Estados combinados con OR; omitido incluye todos, sin colas por rol.",
+                "enum": [
+                  "REPORTED",
+                  "VALIDATED",
+                  "REJECTED",
+                  "ASSIGNED",
+                  "IN_PROGRESS",
+                  "RESOLVED",
+                  "REOPENED",
+                  "CLOSED"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            }
+          },
+          {
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "enum": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "URGENT"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "description": "Día de creación inicial, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdFrom",
+            "required": false,
+            "schema": {
+              "description": "Día de creación inicial, incluido, en Europe/Madrid.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Día de creación final, incluido, en Europe/Madrid.",
+            "in": "query",
+            "name": "createdTo",
+            "required": false,
+            "schema": {
+              "description": "Día de creación final, incluido, en Europe/Madrid.",
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Máximo de puntos; sin cursor ni peticiones encadenadas.",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 500,
+              "description": "Máximo de puntos; sin cursor ni peticiones encadenadas.",
+              "format": "int32",
+              "maximum": 1000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentMapResponse"
+                }
+              }
+            },
+            "description": "Selección de puntos y truncado explícito"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "MALFORMED_REQUEST: parámetros no interpretables"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED o INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "FORBIDDEN: falta un rol del personal"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR: límites ausentes, no finitos, rango, orden o extensión mayor de 0.5 grados; limit fuera de 1–1000; filtros inválidos"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "summary": "Consultar puntos de incidencias en la zona visible",
+        "tags": [
+          "incident-map-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/{id}": {
+      "get": {
+        "operationId": "getTeam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      },
+      "patch": {
+        "operationId": "updateTeam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateTeamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/{id}/members": {
+      "put": {
+        "operationId": "setTeamMembers",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TeamMembersRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/{id}:activate": {
+      "post": {
+        "operationId": "activateTeam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/teams/{id}:deactivate": {
+      "post": {
+        "operationId": "deactivateTeam",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "team-controller"
+        ]
+      }
+    },
+    "/api/v1/users": {
+      "get": {
+        "operationId": "findStaff",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "role",
+            "required": false,
+            "schema": {
+              "enum": [
+                "OPERATOR",
+                "TECHNICIAN",
+                "ADMIN",
+                "AUDITOR"
+              ],
+              "pattern": "OPERATOR|TECHNICIAN|ADMIN|AUDITOR",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageStaffUserResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      },
+      "post": {
+        "operationId": "createStaffUser",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffUserRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
     "/api/v1/users/me": {
       "get": {
         "operationId": "me",
@@ -3953,6 +5802,107 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/UserResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/v1/users/{id}": {
+      "get": {
+        "operationId": "findStaffUser",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffUserResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      }
+    },
+    "/api/v1/users/{id}/departments": {
+      "get": {
+        "operationId": "technicianDepartments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDepartmentsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "user-controller"
+        ]
+      },
+      "put": {
+        "operationId": "setDepartments",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserDepartmentsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserDepartmentsResponse"
                 }
               }
             },

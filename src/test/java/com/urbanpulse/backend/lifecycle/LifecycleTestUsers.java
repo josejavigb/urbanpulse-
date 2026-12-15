@@ -4,8 +4,11 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+
 import java.util.Arrays;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -17,7 +20,35 @@ import static org.mockito.Mockito.when;
  */
 final class LifecycleTestUsers {
 
+    private static final AtomicLong NEXT_NAME = new AtomicLong();
+
     private LifecycleTestUsers() {
+    }
+
+    /**
+     * Crea un técnico de un departamento activo del catálogo y deja la incidencia asignada a ese departamento, sin
+     * :start: con el ámbito de la spec incidents/011, el técnico la ve. Para los tests que leen como personal. Quien
+     * llama lo borra con {@link #removeTechnician}. La asignación se queda: las incidencias de prueba tampoco se borran.
+     */
+    static long technicianInScopeOf(JdbcTemplate jdbc, long incidentId) {
+        long departmentId = jdbc.queryForObject("select id from departments where active order by id limit 1",
+                Long.class);
+        long technicianId = jdbc.queryForObject("""
+                insert into users (email, password_hash, full_name, role, created_at)
+                values (?, ?, 'Técnico de prueba', 'TECHNICIAN', now()) returning id""", Long.class,
+                "tecnico-scope-" + System.nanoTime() + "-" + NEXT_NAME.incrementAndGet() + "@test.urbanpulse.dev",
+                "x".repeat(60));
+        jdbc.update("insert into user_departments (user_id, department_id) values (?, ?)", technicianId, departmentId);
+        jdbc.update("""
+                insert into assignments (incident_id, department_id, assigned_by, started_at)
+                values (?, ?, 1, now() - interval '1 hour')""", incidentId, departmentId);
+        return technicianId;
+    }
+
+    /** Borra el técnico de {@link #technicianInScopeOf}. */
+    static void removeTechnician(JdbcTemplate jdbc, long technicianId) {
+        jdbc.update("delete from user_departments where user_id = ?", technicianId);
+        jdbc.update("delete from users where id = ?", technicianId);
     }
 
     /**

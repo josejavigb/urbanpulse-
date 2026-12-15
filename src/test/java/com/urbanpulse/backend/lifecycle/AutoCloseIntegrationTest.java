@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mockingDetails;
-import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.jayway.jsonpath.JsonPath;
@@ -20,6 +19,8 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -88,6 +89,9 @@ class AutoCloseIntegrationTest {
     @Autowired
     private ApplicationEvents events;
 
+    @Autowired
+    private MeterRegistry registry;
+
     @MockitoBean
     private CurrentUserService currentUserService;
 
@@ -148,6 +152,23 @@ class AutoCloseIntegrationTest {
     }
 
     @Test
+    void closeExpired_confirmedByTheCitizen_leavesItAlone() {
+        // given (spec lifecycle/016, criterio 10): el ciudadano confirma antes de que pase la tarea
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedDaysAgo(citizen, 8);
+        asUser(citizen, Role.CITIZEN);
+        statusChangeService.confirm(incidentId);
+
+        // when
+        task.closeExpired();
+
+        // then: un solo cierre, el del ciudadano
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(changesTo(incidentId, IncidentStatus.CLOSED)).singleElement()
+                .satisfies(change -> assertThat(((Number) change.get("actor_id")).longValue()).isEqualTo(citizen));
+    }
+
+    @Test
     void closeExpired_withCitizenCommentAfterResolving_closesAnyway() {
         // given (criterio 4): el comentario no reinicia el plazo
         long citizen = NEXT_USER.incrementAndGet();
@@ -167,9 +188,9 @@ class AutoCloseIntegrationTest {
         // given (criterio 5): la selección la devuelve, pero un operador la cierra antes de que la tarea llegue a ella.
         // La comprobación dentro de la transacción ve que su último cambio ya es CLOSED y no llega a changeStatus
         long closedByOperator = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long operator = asUser(Role.OPERATOR);
         statusChangeService.close(closedByOperator);
-        long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         doReturn(List.of(closedByOperator, other)).when(statusChangeRepository)
                 .findIncidentIdsWhoseLastChangeIs(any(), any());
 
@@ -357,6 +378,50 @@ class AutoCloseIntegrationTest {
                 .until(() -> closedAuditsOf(incidentId).isEmpty());
     }
 
+    @Test
+    void closeExpired_resolvedLongerThanTheDeadline_countsOneClosed() {
+        // given (spec 014, criterio 4): solo esta candidata, para que no cuenten las que dejan otros tests
+        long incidentId = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
+        doReturn(List.of(incidentId)).when(statusChangeRepository).findIncidentIdsWhoseLastChangeIs(any(), any());
+        double closedBefore = statusChangesCount("CLOSED");
+        double totalBefore = statusChangesCount(null);
+
+        // when
+        task.closeExpired();
+
+        // then
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(statusChangesCount("CLOSED") - closedBefore).isEqualTo(1.0);
+        assertThat(statusChangesCount(null) - totalBefore).isEqualTo(1.0);
+    }
+
+    @Test
+    void closeExpired_whenItDiscardsTheCandidates_countsNothing() {
+        // given (spec 014, criterio 4): una resuelta dentro del plazo y otra reabierta después de resolverse
+        long withinDeadline = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 6);
+        long citizen = NEXT_USER.incrementAndGet();
+        long reopened = resolvedDaysAgo(citizen, 8);
+        asUser(citizen, Role.CITIZEN);
+        statusChangeService.reopen(reopened, "Sigue apagada");
+        doReturn(List.of(withinDeadline, reopened)).when(statusChangeRepository)
+                .findIncidentIdsWhoseLastChangeIs(any(), any());
+        double totalBefore = statusChangesCount(null);
+
+        // when
+        int closed = task.closeExpired();
+
+        // then
+        assertThat(closed).isZero();
+        assertThat(statusChangesCount(null) - totalBefore).isZero();
+    }
+
+    // Valor del contador incident.status.changes de ese estado de destino, o la suma de todos si es null (spec 014)
+    private double statusChangesCount(String toStatus) {
+        return registry.find("incident.status.changes").counters().stream()
+                .filter(counter -> toStatus == null || toStatus.equals(counter.getId().getTag("to_status")))
+                .mapToDouble(Counter::count).sum();
+    }
+
     private long asUser(Role role) {
         long userId = NEXT_USER.incrementAndGet();
         asUser(userId, role);
@@ -378,7 +443,7 @@ class AutoCloseIntegrationTest {
 
     // Incidencia del ciudadano en RESOLVED, con su StatusChange IN_PROGRESS -> RESOLVED de hace days días
     private long resolvedDaysAgo(long reporterId, int days) {
-        when(currentUserService.currentUserId()).thenReturn(reporterId);
+        asUser(reporterId, Role.CITIZEN);
         long incidentId = incidentService.create(new ReportIncidentCommand(
                 "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
         jdbc.update("update incidents set status = 'RESOLVED' where id = ?", incidentId);

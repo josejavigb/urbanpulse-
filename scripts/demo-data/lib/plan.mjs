@@ -46,9 +46,10 @@ export function finalStatusQuotas(total) {
 
 /**
  * Un plan por incidencia. `categories` son las activas de GET /api/v1/categories ({ id, name, departmentId });
- * `operators` y `technicians`, cuántas personas de cada rol hay para repartir el trabajo.
+ * `operators`, cuántos operadores hay para repartir el trabajo, y `technicianDepartments`, los ids de los departamentos
+ * de cada técnico, por su índice (spec lifecycle/010): solo empieza una incidencia un técnico de su departamento.
  */
-export function buildPlan({ incidents, citizens, seed, categories, operators, technicians }) {
+export function buildPlan({ incidents, citizens, seed, categories, operators, technicianDepartments }) {
   if (categories.length === 0) throw new Error('No hay categorías activas para crear incidencias')
   const random = createRandom(seed)
   const statuses = random.shuffle(
@@ -74,12 +75,19 @@ export function buildPlan({ incidents, citizens, seed, categories, operators, te
       photo: random.chance(PHOTO_SHARE),
       duplicateOf: original ? original.index : null,
       finalStatus: statuses[index],
-      steps: steps(random, statuses[index], owner, random.int(0, operators - 1), random.int(0, technicians - 1),
-        category.departmentId),
+      steps: steps(random, statuses[index], owner, random.int(0, operators - 1),
+        technicianOf(random, technicianDepartments, category.departmentId), category.departmentId),
     })
     if (!original) originals.push(plans[index])
   }
   return plans
+}
+
+// Un técnico al azar entre los del departamento (spec lifecycle/010); sin ninguno, :start daría siempre 403
+function technicianOf(random, technicianDepartments, departmentId) {
+  const candidates = technicianDepartments.flatMap((departments, index) => departments.includes(departmentId) ? [index] : [])
+  if (candidates.length === 0) throw new Error(`El departamento ${departmentId} no tiene técnicos que puedan empezar sus incidencias`)
+  return random.pick(candidates)
 }
 
 // Los pasos hasta el estado final, en el orden que permite el ciclo de vida (spec lifecycle/001 y 002)

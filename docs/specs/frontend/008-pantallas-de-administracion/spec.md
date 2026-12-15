@@ -22,7 +22,7 @@ Sustituye el punto "Administración" que la spec `frontend/001` dejaba fuera de 
   - **Inicio de administración** (`/admin`): accesos a las tres pantallas.
   - **Departamentos** (`/admin/departments`): lista con los inactivos, crear, renombrar, dar de baja y reactivar.
   - **Categorías** (`/admin/categories`): lista con las inactivas y su departamento, crear, cambiar el nombre o el departamento, dar de baja y reactivar.
-  - **Auditoría** (`/admin/audit-logs`): las entradas de la más reciente a la más antigua, con "Cargar más" por cursor y filtros por tipo de recurso, id del recurso y fechas.
+  - **Auditoría** (`/admin/audit-logs`; desde la spec `frontend/019`, `/audit-logs`, compartida con el auditor): las entradas de la más reciente a la más antigua, con "Cargar más" por cursor y filtros por tipo de recurso, id del recurso y fechas.
   - Las cuatro rutas, solo para `ADMIN`, en `app/access.ts` y `app/routes.tsx`, y un menú propio del `ADMIN`: Administración, Bandeja, Mapa, Avisos y Perfil. Su inicio pasa a ser `/admin`.
   - **Un cambio pequeño en el backend, dentro de `identity`:** cada entrada de `GET /api/v1/audit-logs` trae también `actorName`, el nombre de quien hizo la acción. Los usuarios y la auditoría son del mismo módulo, así que no cruza ninguna frontera.
 - Fuera de alcance:
@@ -36,7 +36,7 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 ### Acceso
 
 1. Dado un `ADMIN`, cuando entra, entonces llega a `/admin` y su navegación muestra, en este orden, Administración, Bandeja, Mapa ("En preparación", como para el resto del personal, spec `frontend/007`), Avisos y Perfil. Desde `/admin` llega a "Departamentos", "Categorías" y "Auditoría".
-2. Dado un `CITIZEN`, `OPERATOR` o `TECHNICIAN`, cuando abre cualquier ruta `/admin…`, entonces no la ve: el guardia de rutas lo lleva a su inicio, como con cualquier ruta que no puede abrir (spec `frontend/001`). Su navegación no muestra "Administración".
+2. Dado un `CITIZEN`, `OPERATOR` o `TECHNICIAN`, cuando abre cualquier ruta `/admin…`, entonces no la ve: el guardia de rutas le muestra el aviso de acceso denegado, como con cualquier ruta que no puede abrir (spec `frontend/019`; antes lo llevaba a su inicio). Su navegación no muestra "Administración".
 
 ### Departamentos
 
@@ -53,7 +53,7 @@ Cada criterio se convierte en al menos un test (Vitest + Testing Library, con la
 
 ### Auditoría
 
-10. Dado un `ADMIN` en `/admin/audit-logs`, cuando carga, entonces ve las 20 entradas más recientes (`GET /api/v1/audit-logs?pageSize=20`), cada una con:
+10. Dado un `ADMIN` en `/admin/audit-logs` (desde la spec `frontend/019`, `/audit-logs`), cuando carga, entonces ve las 20 entradas más recientes (`GET /api/v1/audit-logs?pageSize=20`), cada una con:
     - la acción en texto ("Categoría creada", "Incidencia validada"…, con el código tal cual si no se conoce);
     - el recurso ("Categoría 3", "Incidencia 120"), con enlace al detalle si es una incidencia;
     - quién la hizo: su nombre (`actorName`), "Tú" si es el propio administrador, o "Sistema" si el actor es nulo, como el cierre automático. Si el usuario ya no existe, "Usuario 5";

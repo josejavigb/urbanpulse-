@@ -4,6 +4,7 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
@@ -13,8 +14,10 @@ import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
+import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -23,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -37,6 +41,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowable;
@@ -75,6 +80,12 @@ class StatusChangeServiceTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private UserDirectory userDirectory;
+
+    @Mock
+    private StatusChangeMetrics statusChangeMetrics;
+
     private StatusChangeService service;
 
     // La asignación activa de la incidencia 42, aceptada por el usuario actual (7) salvo que el test diga otra cosa
@@ -83,12 +94,336 @@ class StatusChangeServiceTest {
     @BeforeEach
     void setUp() {
         service = new StatusChangeService(incidentService, currentUserService, repository, assignmentRepository,
-                eventPublisher);
+                eventPublisher, userDirectory, statusChangeMetrics);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         activeAssignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
         activeAssignment.acceptBy(7L);
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(activeAssignment));
+        // :start lee la incidencia con bloqueo y solo deja empezar a un técnico del departamento (spec 010): la
+        // incidencia 42 está en ASSIGNED y el usuario actual es técnico del departamento 3, el de la asignación
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(3L));
+    }
+
+    @Test
+    void start_technicianOfTheAssignedDepartment_startsAndAcceptsIt() {
+        // given (spec 010, criterio 1): asignación activa del departamento 3, todavía sin técnico
+        Assignment withoutTechnician = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(withoutTechnician));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        IncidentResponse response = service.start(42L);
+
+        // then
+        assertThat(withoutTechnician.getTechnicianId()).isEqualTo(7L);
+        assertThat(response.status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        verify(incidentService).changeStatus(42L, IncidentStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void start_technicianOfAnotherDepartment_throwsForbiddenAndChangesNothing() {
+        // given (spec 010, criterio 2): la asignación es del 3 y el técnico solo es del 4
+        Assignment withoutTechnician = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(withoutTechnician));
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L));
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertThat(((ForbiddenException) thrown).code()).isEqualTo("FORBIDDEN");
+        assertThat(withoutTechnician.getTechnicianId()).isNull();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    // --- Técnico designado (spec lifecycle/015, criterios 13 a 17) ---
+
+    @Test
+    void start_byDesignatedTechnician_movesToInProgressAndAccepts() {
+        // given (criterio 13): designado el usuario actual (7), técnico del departamento 3
+        Assignment designated = givenActiveAssignmentDesignating(7L, null);
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        IncidentResponse response = service.start(42L);
+
+        // then
+        assertThat(response.status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(designated.getTechnicianId()).isEqualTo(7L);
+    }
+
+    @Test
+    void start_byOtherTechnicianOfDepartment_throwsForbiddenAndChangesNothing() {
+        // given (criterio 14): designado el 8; el 7 es del departamento, pero no es el designado
+        Assignment designated = givenActiveAssignmentDesignating(8L, null);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_byDesignatedTechnicianNoLongerInDepartment_throwsForbidden() {
+        // given (criterio 15): sigue designado, pero ya no es del departamento (o el departamento está de baja)
+        Assignment designated = givenActiveAssignmentDesignating(7L, null);
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of());
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_withoutDesignation_anyTechnicianOfDepartment() {
+        // given (criterio 16)
+        Assignment withoutDesignation = givenActiveAssignmentDesignating(null, null);
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        service.start(42L);
+
+        // then
+        assertThat(withoutDesignation.getTechnicianId()).isEqualTo(7L);
+        verify(userDirectory, never()).memberIdsOf(any());
+    }
+
+    @Test
+    void start_errorOrder_roleNotFoundConflictThenForbidden() {
+        // given (criterio 17): designado otro, pero la incidencia ya no está en ASSIGNED: 409, no 403
+        givenActiveAssignmentDesignating(8L, null);
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        when(incidentService.changeStatus(42L, IncidentStatus.IN_PROGRESS))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.IN_PROGRESS));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(InvalidStatusTransitionException.class);
+        verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void start_afterReassignment_usesCurrentAssignmentNotPrevious() {
+        // given (Q-4): designado el 7, y se reasigna al 8 antes de la siguiente petición del 7
+        givenActiveAssignmentDesignating(7L, null);
+        givenActiveAssignmentDesignating(8L, null);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then: manda la asignación vigente al leerla en la petición, no la que había
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).changeStatus(any(), any());
+    }
+
+    // --- Equipo designado (spec lifecycle/015, parte B) ---
+
+    @Test
+    void start_byTeamMember_succeeds() {
+        // given: equipo 6 designado; el 7 es miembro y del departamento
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of(7L, 8L));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        service.start(42L);
+
+        // then
+        assertThat(designated.getTechnicianId()).isEqualTo(7L);
+    }
+
+    @Test
+    void start_byNonMemberOfDepartment_throwsForbidden() {
+        // given: el 7 es del departamento, pero no del equipo
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of(8L));
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_withInactiveOrEmptyTeam_throwsForbiddenForEveryone() {
+        // given: equipo de baja o sin miembros (memberIdsOf vacío), como un departamento de baja
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of());
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_byTechnicianWhoLeftTeam_throwsForbidden() {
+        // given (Q-4): era miembro al asignar y ya no lo es; cuentan los miembros actuales
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of(8L));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    @Test
+    void start_byTechnicianWhoJoinedTeam_succeeds() {
+        // given (Q-4): entró en el equipo después de asignar
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        when(userDirectory.memberIdsOf(6L)).thenReturn(Set.of(8L)).thenReturn(Set.of(8L, 7L));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+
+        // when
+        service.start(42L);
+
+        // then
+        assertThat(designated.getTechnicianId()).isEqualTo(7L);
+    }
+
+    @Test
+    void start_whenMembersLookupFails_propagatesAndChangesNothing() {
+        // given: un fallo no es "miembro" ni "no miembro"
+        Assignment designated = givenActiveAssignmentDesignating(null, 6L);
+        IllegalStateException failure = new IllegalStateException("identity no responde");
+        when(userDirectory.memberIdsOf(6L)).thenThrow(failure);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isSameAs(failure);
+        assertForbiddenChangedNothing(designated);
+    }
+
+    private Assignment givenActiveAssignmentDesignating(Long technicianId, Long teamId) {
+        Assignment assignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"), technicianId,
+                teamId);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(assignment));
+        return assignment;
+    }
+
+    private void assertForbiddenChangedNothing(Assignment active) {
+        assertThat(active.getTechnicianId()).isNull();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+    }
+
+    @Test
+    void start_technicianOfTwoDepartments_startsTheOneOfTheSecond() {
+        // given (spec 010, criterio 3)
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L, 3L));
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        IncidentResponse response = service.start(42L);
+
+        // then
+        assertThat(response.status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+    }
+
+    @Test
+    void start_technicianWithoutDepartments_throwsForbidden() {
+        // given (spec 010, criterio 4)
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of());
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void start_departmentOutOfService_throwsForbidden() {
+        // given (spec 010, criterio 5): el técnico es del 3, pero el 3 está de baja e identity no lo cuenta
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).changeStatus(any(), any());
+    }
+
+    @Test
+    void start_withoutTheRole_throws403BeforeReadingTheIncident() {
+        // given (spec 010, criterio 6)
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.TECHNICIAN);
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).findByIdForUpdate(any());
+        verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void start_onMissingIncident_propagates404WithoutCheckingTheDepartment() {
+        // given (spec 010, criterio 6)
+        when(incidentService.findByIdForUpdate(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(IncidentNotFoundException.class);
+        verifyNoInteractions(userDirectory);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void start_outsideAssigned_propagatesThe409WithoutCheckingTheDepartment() {
+        // given (spec 010, criterio 6): técnico de otro departamento, pero la incidencia no está en ASSIGNED
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        when(incidentService.changeStatus(42L, IncidentStatus.IN_PROGRESS))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.IN_PROGRESS));
+
+        // when / then
+        assertThat(catchThrowable(() -> service.start(42L))).isInstanceOf(InvalidStatusTransitionException.class);
+        verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void start_whenDirectoryFails_propagatesAndChangesNothing() {
+        // given (spec 010, criterio 7): un fallo no es "sin departamentos" ni "todos"
+        IllegalStateException failure = new IllegalStateException("identity no responde");
+        when(userDirectory.departmentIdsOf(7L)).thenThrow(failure);
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.start(42L));
+
+        // then
+        assertThat(thrown).isSameAs(failure);
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void start_readsTheIncidentWithLockBeforeCheckingTheDepartment() {
+        // given (spec 010, criterio 8)
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS);
+
+        // when
+        service.start(42L);
+
+        // then
+        InOrder order = inOrder(currentUserService, incidentService, userDirectory);
+        order.verify(currentUserService).requireAnyRole(Role.TECHNICIAN);
+        order.verify(incidentService).findByIdForUpdate(42L);
+        order.verify(userDirectory).departmentIdsOf(7L);
+        order.verify(incidentService).changeStatus(42L, IncidentStatus.IN_PROGRESS);
     }
 
     @Test
@@ -465,9 +800,85 @@ class StatusChangeServiceTest {
         verify(incidentService).changeStatus(42L, IncidentStatus.REOPENED);
     }
 
+    @Test
+    void confirm_asOwner_checksTheRoleThenOwnershipThenClosesWithTheFixedReason() {
+        // given (spec 016, criterio 1 y decisiones 4 y 6)
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        IncidentResponse result = service.confirm(42L);
+
+        // then
+        assertThat(result.status()).isEqualTo(IncidentStatus.CLOSED);
+        InOrder order = inOrder(currentUserService, incidentService);
+        order.verify(currentUserService).requireAnyRole(Role.CITIZEN);
+        order.verify(incidentService).findForCurrentUser(42L);
+        order.verify(incidentService).changeStatus(42L, IncidentStatus.CLOSED);
+        StatusChange saved = savedChange();
+        assertThat(saved.getActorId()).isEqualTo(7L);
+        assertThat(saved.getFromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(saved.getReason()).isEqualTo("Resolución confirmada por el ciudadano");
+        IncidentStatusChanged event = publishedEvent();
+        assertThat(event.actorId()).isEqualTo(7L);
+        assertThat(event.fromStatus()).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(event.toStatus()).isEqualTo(IncidentStatus.CLOSED);
+    }
+
+    @Test
+    void confirm_asOwner_auditsIncidentConfirmedWithTheCitizen() {
+        // given (spec 016, decisión 7)
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.confirm(42L);
+
+        // then
+        AuditableAction audit = published(AuditableAction.class);
+        assertThat(audit.action()).isEqualTo("INCIDENT_CONFIRMED");
+        assertThat(audit.actorId()).isEqualTo(7L);
+        assertThat(audit.resourceId()).isEqualTo(42L);
+        assertThat(audit.detail()).isEqualTo("RESOLVED → CLOSED. Motivo: Resolución confirmada por el ciudadano");
+    }
+
+    @Test
+    void confirm_onOthersOrMissingIncident_propagates404AndChangesNothing() {
+        // given (spec 016, criterio 7): findForCurrentUser da 404 si no existe o es de otro ciudadano
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(() -> service.confirm(42L),
+                IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verify(incidentService, never()).changeStatus(any(), any());
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+    }
+
+    @Test
+    void confirm_outsideResolved_propagates409AndSavesNothing() {
+        // given (spec 016, criterio 5): changeStatus rechaza IN_PROGRESS -> CLOSED
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
+        when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.IN_PROGRESS, IncidentStatus.CLOSED));
+
+        // when
+        InvalidStatusTransitionException exception = catchThrowableOfType(() -> service.confirm(42L),
+                InvalidStatusTransitionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+    }
+
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
-    void history_asStaff_returnsFirstPageWithoutCheckingOwnership(Role role) {
+    @EnumSource(value = Role.class, names = {"OPERATOR", "ADMIN"})
+    void history_asOperatorOrAdmin_returnsFirstPageWithoutCheckingOwnership(Role role) {
         // given (criterio 6)
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
         when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
@@ -484,6 +895,37 @@ class StatusChangeServiceTest {
         assertThat(page.items().get(0).fromStatus()).isEqualTo("REPORTED");
         assertThat(page.items().get(0).toStatus()).isEqualTo("VALIDATED");
         assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    void history_asTechnicianInScope_readsTheIncidentWithItsScopeAndReturnsThePage() {
+        // given (spec incidents/011): el técnico lee por la lectura que aplica su ámbito, no por findById
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
+        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
+                .thenReturn(List.of(changeOf(2L), changeOf(1L)));
+
+        // when
+        CursorPage<StatusChangeResponse> page = service.history(42L, 2, null);
+
+        // then
+        verify(incidentService, never()).findById(any());
+        assertThat(page.items()).extracting(StatusChangeResponse::id).containsExactly(2L, 1L);
+    }
+
+    @Test
+    void history_asTechnicianOutOfScope_throwsNotFoundAndReadsNothing() {
+        // given: fuera de su ámbito, igual que una incidencia inexistente
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(() -> service.history(42L, 2, null),
+                IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(repository);
     }
 
     @Test
@@ -672,6 +1114,207 @@ class StatusChangeServiceTest {
         verifyNoInteractions(eventPublisher, currentUserService);
     }
 
+    // Métrica de cambios de estado (spec 014)
+
+    @ParameterizedTest
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    void action_withTheRole_countsItsTargetStatusAfterSavingTheChange(LifecycleAction action) {
+        // given (criterios 1 y 3): requestInfo guarda REPORTED -> REPORTED y cuenta REPORTED
+        givenAnyTransitionAndIncident();
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+
+        // when
+        perform(action);
+
+        // then
+        InOrder order = inOrder(repository, statusChangeMetrics);
+        order.verify(repository).save(any(StatusChange.class));
+        order.verify(statusChangeMetrics).countAfterCommit(action.targetStatus());
+        verifyNoMoreInteractions(statusChangeMetrics);
+        assertThat(savedChange().getToStatus()).isEqualTo(action.targetStatus());
+    }
+
+    @Test
+    void closeResolvedByDeadline_countsClosedAfterSavingTheChange() {
+        // given (criterio 4)
+        givenStillResolvedBeforeTheCutoff();
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+
+        // when
+        service.closeResolvedByDeadline(42L, CUTOFF, 7);
+
+        // then
+        InOrder order = inOrder(repository, statusChangeMetrics);
+        order.verify(repository).save(any(StatusChange.class));
+        order.verify(statusChangeMetrics).countAfterCommit(IncidentStatus.CLOSED);
+        verifyNoMoreInteractions(statusChangeMetrics);
+    }
+
+    @Test
+    void closeResolvedByDeadline_whenItNoLongerMeetsTheDeadline_countsNothing() {
+        // given (criterio 4)
+        when(repository.isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF)).thenReturn(false);
+
+        // when
+        service.closeResolvedByDeadline(42L, CUTOFF, 7);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    @Test
+    void transition_notAllowed_countsNothing() {
+        // given (criterio 5, 409)
+        when(incidentService.changeStatus(42L, IncidentStatus.VALIDATED))
+                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.CLOSED, IncidentStatus.VALIDATED));
+
+        // when
+        catchThrowableOfType(() -> service.validate(42L, "motivo"), InvalidStatusTransitionException.class);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    @Test
+    void requestInfo_outsideReported_countsNothing() {
+        // given (criterio 5, 409)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
+
+        // when
+        catchThrowableOfType(() -> service.requestInfo(42L, "Falta una foto"), InvalidStatusTransitionException.class);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    void action_withoutTheRole_countsNothing(LifecycleAction action) {
+        // given (criterio 5, 403)
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
+
+        // when
+        catchThrowableOfType(() -> perform(action), ForbiddenException.class);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    @Test
+    void resolve_onMissingIncident_countsNothing() {
+        // given (criterio 5, 404)
+        when(incidentService.findByIdForUpdate(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        catchThrowableOfType(() -> service.resolve(42L, "Farola cambiada"), IncidentNotFoundException.class);
+
+        // then
+        verifyNoInteractions(statusChangeMetrics);
+    }
+
+    // Fechas del relleno del panel (spec 013)
+
+    @ParameterizedTest
+    @ValueSource(ints = {0, 1001})
+    void resolutionDates_withPageSizeOutOfRange_throwsWithoutQuerying(int pageSize) {
+        // when (criterio 7)
+        Throwable thrown = catchThrowable(() -> service.resolutionDates(pageSize, null));
+
+        // then
+        assertThat(thrown).isInstanceOf(IllegalArgumentException.class);
+        verifyNoInteractions(repository);
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {1, 1000})
+    void resolutionDates_withPageSizeAtTheLimits_queriesPageSizePlusOne(int pageSize) {
+        // given
+        when(repository.findResolutionDatesAfter(any(), any())).thenReturn(List.of());
+
+        // when
+        service.resolutionDates(pageSize, null);
+
+        // then
+        verify(repository).findResolutionDatesAfter(0L, Limit.of(pageSize + 1));
+    }
+
+    @Test
+    void resolutionDates_withUndecodableToken_throwsWithoutQuerying() {
+        // when (criterio 7)
+        Throwable thrown = catchThrowable(() -> service.resolutionDates(2, "no es un token"));
+
+        // then
+        assertThat(thrown).isInstanceOf(PageCursor.InvalidPageTokenException.class);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void resolutionDates_withoutCurrentUser_doesNotReadCurrentUserService() {
+        // given (criterio 8): tarea sin petición
+        when(repository.findResolutionDatesAfter(any(), any())).thenReturn(List.of(row(1L)));
+
+        // when
+        service.resolutionDates(2, null);
+
+        // then
+        verifyNoInteractions(currentUserService);
+    }
+
+    @Test
+    void resolutionDates_withMoreRowsThanPageSize_returnsPageSizeAndTokenOfTheLastReturned() {
+        // given (criterio 3): se leen pageSize + 1 filas
+        when(repository.findResolutionDatesAfter(0L, Limit.of(3))).thenReturn(List.of(row(4L), row(9L), row(12L)));
+
+        // when
+        CursorPage<IncidentResolutionDates> page = service.resolutionDates(2, null);
+
+        // then
+        assertThat(page.items()).extracting(IncidentResolutionDates::incidentId).containsExactly(4L, 9L);
+        assertThat(page.nextPageToken()).isEqualTo(IncidentIdPageToken.encode(9L));
+    }
+
+    @Test
+    void resolutionDates_withPageSizeRowsOrFewer_returnsNoNextToken() {
+        // given
+        when(repository.findResolutionDatesAfter(0L, Limit.of(3))).thenReturn(List.of(row(4L), row(9L)));
+
+        // when
+        CursorPage<IncidentResolutionDates> page = service.resolutionDates(2, null);
+
+        // then
+        assertThat(page.items()).hasSize(2);
+        assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    void resolutionDates_withToken_queriesAfterItsIncidentId() {
+        // given
+        when(repository.findResolutionDatesAfter(9L, Limit.of(3))).thenReturn(List.of(row(12L)));
+
+        // when
+        CursorPage<IncidentResolutionDates> page = service.resolutionDates(2, IncidentIdPageToken.encode(9L));
+
+        // then
+        assertThat(page.items()).extracting(IncidentResolutionDates::incidentId).containsExactly(12L);
+        assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    void resolutionDates_eachRow_becomesItsDtoWithTheSameValues() {
+        // given
+        Instant resolvedAt = Instant.parse("2026-10-05T10:00:00.123456Z");
+        Instant closedAt = Instant.parse("2026-10-06T10:00:00Z");
+        when(repository.findResolutionDatesAfter(0L, Limit.of(3))).thenReturn(List.of(
+                new ResolutionDatesRow(4L, resolvedAt, closedAt, 3L), new ResolutionDatesRow(9L, null, null, null)));
+
+        // when
+        CursorPage<IncidentResolutionDates> page = service.resolutionDates(2, null);
+
+        // then
+        assertThat(page.items()).containsExactly(new IncidentResolutionDates(4L, resolvedAt, closedAt, 3L),
+                new IncidentResolutionDates(9L, null, null, null));
+    }
+
     private void perform(LifecycleAction action) {
         switch (action) {
             case VALIDATE -> service.validate(42L, "motivo");
@@ -681,6 +1324,7 @@ class StatusChangeServiceTest {
             case RESOLVE -> service.resolve(42L, "nota");
             case CLOSE -> service.close(42L);
             case REOPEN -> service.reopen(42L, "motivo");
+            case CONFIRM -> service.confirm(42L);
         }
     }
 
@@ -721,6 +1365,10 @@ class StatusChangeServiceTest {
         return ofType.get(0);
     }
 
+    private static ResolutionDatesRow row(Long incidentId) {
+        return new ResolutionDatesRow(incidentId, null, null, null);
+    }
+
     private static StatusChange changeOf(Long id) {
         StatusChange change = StatusChange.record(42L, 7L, IncidentStatus.REPORTED, IncidentStatus.VALIDATED,
                 "Datos completos", Instant.parse("2026-10-28T10:00:00Z"));
@@ -730,7 +1378,7 @@ class StatusChangeServiceTest {
 
     private static IncidentResponse incident(IncidentStatus status) {
         Instant now = Instant.parse("2026-10-28T09:30:00Z");
-        return new IncidentResponse(42L, 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
+        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), 8L, "Farola apagada", "Calle Larios", null, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, status, null, now, now);
     }
 }

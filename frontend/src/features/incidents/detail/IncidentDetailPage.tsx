@@ -16,6 +16,10 @@ import { IncidentComments } from './IncidentComments'
 import { IncidentHistory } from './IncidentHistory'
 import { IncidentLocation } from './IncidentLocation'
 import { IncidentActions } from './IncidentActions'
+import { IncidentDepartment } from './IncidentDepartment'
+import { IncidentPriorityHistory } from './IncidentPriorityHistory'
+import { IncidentIntervention } from './IncidentIntervention'
+import { useTechnicianAssignment } from './useTechnicianAssignment'
 import './incident-detail.css'
 
 /** Contrato de montaje; por defecto usa los componentes de P3 integrados en #131. */
@@ -31,7 +35,7 @@ export function IncidentDetailPage({ renderActions = lifecycleActions }: { rende
     return <Page title="Detalle de incidencia" back><Alert message={{ title: 'Identificador de incidencia no válido.' }} /></Page>
   }
   if (!user) return null
-  return <DetailQuery key={`${numericId}:${user.id}`} incidentId={numericId} user={user} renderActions={renderActions} />
+  return <DetailQuery key={`${numericId}:${user.id}:${user.role}`} incidentId={numericId} user={user} renderActions={renderActions} />
 }
 
 function DetailQuery({ incidentId, user, renderActions }: { incidentId: number; user: User; renderActions?: DetailActions }) {
@@ -56,12 +60,13 @@ function DetailQuery({ incidentId, user, renderActions }: { incidentId: number; 
     {!incident && !error && <p role="status">Cargando incidencia…</p>}
     {incident && refreshing && <p role="status">Actualizando incidencia…</p>}
     {error ? <Alert message={errorMessage(error)}><Button variant="secondary" onClick={reload}>Reintentar incidencia</Button></Alert> : null}
-    {incident && <DetailContent incident={incident} user={user} reload={reload} revision={revision} refreshing={refreshing} renderActions={renderActions} />}
+    {incident && <DetailContent incident={incident} user={user} reload={reload} revision={revision} refreshing={refreshing}
+      staffReady={!refreshing && !error} renderActions={renderActions} />}
   </div></Page>
 }
 
-function DetailContent({ incident, user, reload, revision, refreshing, renderActions }: {
-  incident: Incident; user: User; reload: () => void; revision: number; refreshing: boolean; renderActions?: DetailActions
+function DetailContent({ incident, user, reload, revision, refreshing, staffReady, renderActions }: {
+  incident: Incident; user: User; reload: () => void; revision: number; refreshing: boolean; staffReady: boolean; renderActions?: DetailActions
 }) {
   const [category, setCategory] = useState<string>()
   const [categoryFailed, setCategoryFailed] = useState(false)
@@ -74,7 +79,12 @@ function DetailContent({ incident, user, reload, revision, refreshing, renderAct
     return () => request.abort()
   }, [incident.categoryId])
   const canContribute = incident.status !== 'CLOSED' && incident.status !== 'REJECTED'
-    && (user.id === incident.reporterId || user.role === 'OPERATOR' || user.role === 'TECHNICIAN')
+    && ((user.role === 'CITIZEN' && user.id === incident.reporterId)
+      || user.role === 'OPERATOR' || user.role === 'TECHNICIAN')
+  const technicalWork = user.role === 'TECHNICIAN' && incident.status === 'IN_PROGRESS'
+  const assignment = useTechnicianAssignment(incident.id, user.id, staffReady && technicalWork, revision)
+  const interventionOwnsForms = technicalWork && assignment.status === 'own'
+  const canUseContributionForms = canContribute && !interventionOwnsForms && (!technicalWork || staffReady)
   return <>
     <Card aria-labelledby="incident-title"><h1 id="incident-title">{incident.title}</h1>
       <div className="id-badges"><StatusBadge status={incident.status} />
@@ -84,11 +94,16 @@ function DetailContent({ incident, user, reload, revision, refreshing, renderAct
       <p className="id-muted">{incident.categoryId == null ? 'Sin categoría' : category ?? `Categoría ${incident.categoryId}`} · <time dateTime={incident.createdAt}>{relativeTime(incident.createdAt)}</time></p>
       {categoryFailed && <p className="id-muted" role="status">No se ha podido consultar el nombre de la categoría.</p>}
     </Card>
-    {renderActions?.(incident, reload)}
-    <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={canContribute} onChanged={reload} />
+    {!technicalWork && renderActions?.(incident, reload)}
+    {user.role === 'TECHNICIAN' && <IncidentIntervention incident={incident} userId={user.id} ready={staffReady} assignment={assignment} onChanged={reload} />}
+    {staffReady && ['OPERATOR', 'TECHNICIAN', 'ADMIN'].includes(user.role) && <>
+      <IncidentDepartment key={`department-${revision}`} incidentId={incident.id} />
+      <IncidentPriorityHistory key={`priority-${revision}`} incident={incident} currentUserId={user.id} />
+    </>}
+    <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={canUseContributionForms} onChanged={reload} />
     {user.role === 'OPERATOR' ? <SessionUrbanContext incidentId={incident.id} /> : <IncidentLocation incident={incident} />}
     <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} />
-    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} canContribute={canContribute} onChanged={reload} />
+    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} canContribute={canUseContributionForms} onChanged={reload} />
     <Button variant="secondary" disabled={refreshing} onClick={reload}>Actualizar incidencia</Button>
   </>
 }

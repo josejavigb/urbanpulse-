@@ -18,9 +18,12 @@ import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import java.net.URI;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -53,6 +56,10 @@ class IncidentApiIntegrationTest {
     // El catalogo es de identity: aqui se simula si la categoria existe y esta activa (spec incidents/009)
     @MockitoBean
     private CatalogService catalogService;
+
+    // El ámbito del técnico es de lifecycle: aquí se simula (spec incidents/011)
+    @MockitoBean
+    private TechnicianIncidentAccess technicianAccess;
 
     @BeforeEach
     void simulateCurrentUser() {
@@ -96,9 +103,12 @@ class IncidentApiIntegrationTest {
         assertThat(location).matches(".*/api/v1/incidents/\\d+$");
         Number id = JsonPath.read(postBody, "$.id");
         assertThat(location).endsWith("/" + id);
+        String uuid = JsonPath.read(postBody, "$.uuid");
+        assertThat(UUID.fromString(uuid)).isNotNull();
 
         mvc.perform(get(URI.create(location)))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.uuid").value(uuid))
                 .andExpect(content().json(postBody, JsonCompareMode.STRICT));
     }
 
@@ -165,6 +175,8 @@ class IncidentApiIntegrationTest {
                         .content(withoutCategory))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.categoryId").value(nullValue()));
+        assertThat(events.stream(IncidentCreated.class).map(IncidentCreated::categoryId).toList())
+                .containsExactly(3L, null);
     }
 
     @Test
@@ -213,6 +225,39 @@ class IncidentApiIntegrationTest {
         mvc.perform(get("/api/v1/incidents/{id}", id))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.categoryId").value(3));
+    }
+
+    @Test
+    void getIncident_twoTechnicians_onlyTheOneInScopeSeesIt() throws Exception {
+        // given: una incidencia del ciudadano 1, en el ámbito del técnico 21 y fuera del del 22 (spec 011, criterio 1)
+        MvcResult created = mvc.perform(post("/api/v1/incidents")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(VALID_BODY))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long id = JsonPath.<Number>read(created.getResponse().getContentAsString(), "$.id").longValue();
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(technicianAccess.canSee(21L, id)).thenReturn(true);
+        when(technicianAccess.canSee(22L, id)).thenReturn(false);
+
+        // when / then: el primero recibe el detalle
+        when(currentUserService.currentUserId()).thenReturn(21L);
+        mvc.perform(get("/api/v1/incidents/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id));
+
+        // y el segundo, la misma respuesta que para una incidencia inexistente
+        when(currentUserService.currentUserId()).thenReturn(22L);
+        String outOfScope = mvc.perform(get("/api/v1/incidents/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"))
+                .andReturn().getResponse().getContentAsString();
+        String missing = mvc.perform(get("/api/v1/incidents/{id}", Long.MAX_VALUE))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(JsonPath.<String>read(outOfScope, "$.detail")).isEqualTo("No existe la incidencia " + id);
+        assertThat(JsonPath.<String>read(missing, "$.detail")).isEqualTo("No existe la incidencia " + Long.MAX_VALUE);
     }
 
     @Test

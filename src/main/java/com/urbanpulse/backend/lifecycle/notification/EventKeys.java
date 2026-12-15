@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import com.urbanpulse.backend.incidents.CommentAdded;
+import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
 import com.urbanpulse.backend.lifecycle.InformationRequested;
 
@@ -25,8 +26,29 @@ final class EventKeys {
         return "InformationRequested:" + event.incidentId() + ":" + event.occurredAt();
     }
 
+    /** Clave única de los avisos de una asignación a un departamento (spec lifecycle/010). */
+    static String of(IncidentAssigned event) {
+        return "IncidentAssigned:" + event.incidentId() + ":" + event.departmentId() + ":" + event.occurredAt();
+    }
+
+    /**
+     * Clave única del aviso de retirada (spec lifecycle/018, decisión 8): distinta de la de la asignación, para que el
+     * técnico que también recibe el aviso de la asignación nueva tenga los dos.
+     */
+    static String of(AssignmentWithdrawn event) {
+        return "AssignmentWithdrawn:" + event.incidentId() + ":" + event.occurredAt();
+    }
+
     /** Clave única del aviso de un comentario. */
     static String of(CommentAdded event) {
         return "CommentAdded:" + event.commentId();
+    }
+
+    /**
+     * Clave única del aviso previo al cierre automático (spec lifecycle/017, decisión 8): el id del StatusChange a
+     * RESOLVED, uno por resolución.
+     */
+    static String autoCloseWarning(Long resolvedChangeId) {
+        return "AutoCloseWarning:" + resolvedChangeId;
     }
 }

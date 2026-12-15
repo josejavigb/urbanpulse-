@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../../api/client'
 import { saveSession } from '../../../session/storage'
 import { server, startApiServer, tokenOf, users } from '../../../test/server'
-import { fetchEmailPreference, fetchNotifications, markNotificationRead, updateEmailPreference } from './notificationsApi'
+import { fetchEmailPreference, fetchNotifications, fetchUnreadCount, markNotificationRead, updateEmailPreference } from './notificationsApi'
 
 startApiServer()
 
@@ -22,6 +22,24 @@ describe('llamadas de la pantalla de avisos (spec frontend/003)', () => {
     expect(seen).toEqual([
       { search: '', authorization: 'Bearer token-1' },
       { search: '?pageToken=cursor%2F2%2B', authorization: 'Bearer token-1' },
+    ])
+  })
+
+  it('el filtro por días manda createdFrom y createdTo, solo los que tienen valor, también con el cursor (spec lifecycle/019)', async () => {
+    const seen: string[] = []
+    server.use(http.get('*/api/v1/notifications', ({ request }) => {
+      seen.push(new URL(request.url).search)
+      return HttpResponse.json({ items: [], nextPageToken: null })
+    }))
+
+    await fetchNotifications(undefined, { createdFrom: '2026-12-06', createdTo: '2026-12-07' })
+    await fetchNotifications('cursor-2', { createdFrom: '', createdTo: '2026-12-07' })
+    await fetchNotifications(undefined, { createdFrom: '', createdTo: '' })
+
+    expect(seen).toEqual([
+      '?createdFrom=2026-12-06&createdTo=2026-12-07',
+      '?createdTo=2026-12-07&pageToken=cursor-2',
+      '',
     ])
   })
 
@@ -51,6 +69,18 @@ describe('llamadas de la pantalla de avisos (spec frontend/003)', () => {
     expect(await fetchEmailPreference()).toEqual({ emailEnabled: false })
     expect(await updateEmailPreference(true)).toEqual({ emailEnabled: true })
     expect(putBody).toEqual({ emailEnabled: true })
+  })
+
+  it('el número de avisos sin leer es un GET a unread-count y devuelve unreadCount (spec frontend/010)', async () => {
+    saveSession(tokenOf(users.CITIZEN), 3600)
+    const seen: { path: string; authorization: string | null }[] = []
+    server.use(http.get('*/api/v1/notifications/unread-count', ({ request }) => {
+      seen.push({ path: new URL(request.url).pathname, authorization: request.headers.get('Authorization') })
+      return HttpResponse.json({ unreadCount: 3 })
+    }))
+
+    expect(await fetchUnreadCount()).toBe(3)
+    expect(seen).toEqual([{ path: '/api/v1/notifications/unread-count', authorization: 'Bearer token-1' }])
   })
 
   it('un ProblemDetail llega como ApiError con su code', async () => {

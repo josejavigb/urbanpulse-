@@ -9,6 +9,8 @@
  *   - Sin tag "Futuro"  -> entra en la versión preliminar (v0.1, web mobile-first).
  *   - Tag "Futuro"      -> previsto por el enunciado, aún no implementado.
  *     Se dibuja con borde discontinuo y semitransparente.
+ *   - Tag "Operación"   -> herramienta de operación (métricas, paneles y pruebas de carga), no parte de la
+ *     aplicación (ADR-0027). Solo sale en la vista "Operacion".
  */
 workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbanas (Málaga)." {
 
@@ -27,6 +29,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         tecnico = person "Técnico" "Acepta trabajos, actualiza el progreso y documenta la resolución."
         administrador = person "Administrador" "Gestiona usuarios, roles, categorías, departamentos y fuentes."
         analista = person "Analista" "Explora indicadores, patrones espaciales y resultados de modelos." "Futuro"
+        auditor = person "Auditor" "Consulta la auditoría de las incidencias; solo lee (ADR-0021, spec identity/013). El panel de análisis llega con el servicio de auditoría (DD-003)."
 
         # ------------------------------------------------------------------
         # Sistema en alcance
@@ -49,6 +52,19 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             db = container "Base de datos" "Incidencias, usuarios, historial de estados, activos urbanos y contexto." "PostgreSQL 16" "Database"
 
             adjuntos = container "Almacén de adjuntos" "Fotos y vídeos de las incidencias, fuera de la base relacional (RF05)." "Sistema de ficheros (volumen Docker)" "Storage"
+
+            // Segunda iteración (DD-001, ADR-0022): dos servicios con su base de datos, cada una en su
+            // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.
+            auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir y sirve el panel de auditoría (DD-003)." "Spring Boot (Java 17)" "Futuro"
+            auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y tablas resumen del panel." "PostgreSQL 16" "Database,Futuro"
+            externalDataService = container "Servicio de datos externos" "Importa catálogos urbanos y meteorología, y calcula el contexto de cada incidencia (DD-002)." "Spring Boot (Java 17)" "Futuro"
+            externalDataDb = container "Base de datos de datos externos" "Catálogos urbanos, observaciones meteorológicas y contextos calculados." "PostgreSQL 16" "Database,Futuro"
+
+            // Operación (ADR-0027, spec shared/001): perfiles observability y loadtest de Docker Compose
+            prometheus = container "Prometheus" "Lee y guarda las métricas del backend y de PostgreSQL, y evalúa las alertas." "Prometheus" "Operación"
+            grafana = container "Grafana" "Paneles del servicio, de la base de datos y de la resiliencia." "Grafana" "Operación"
+            postgresExporter = container "Exportador de PostgreSQL" "Traduce las estadísticas de PostgreSQL a métricas de Prometheus." "postgres_exporter" "Operación"
+            k6 = container "k6" "Genera carga contra la API y envía sus métricas de cliente a Prometheus." "k6" "Operación"
         }
 
         # ------------------------------------------------------------------
@@ -56,7 +72,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         # ------------------------------------------------------------------
         datosAbiertos = softwareSystem "Datos Abiertos del Ayuntamiento de Málaga" "Distritos, barrios y capas de activos urbanos (paradas EMT, contenedores, semáforos...)." "Externo"
 
-        meteo = softwareSystem "Servicio meteorológico" "Observaciones y avisos meteorológicos (p. ej. AEMET OpenData)." "Externo,Futuro"
+        meteo = softwareSystem "AEMET OpenData" "Observaciones meteorológicas con estación, instante y unidades verificadas para el contexto (DD-002, ADR-0017 propuesto)." "Externo,Futuro"
 
         geocodificador = softwareSystem "Servicio de geocodificación" "Convierte coordenadas en dirección normalizada (RF04)." "Externo,Futuro"
 
@@ -84,6 +100,24 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP"
         correo -> ciudadano "Entrega avisos de cambio de estado" "Email"
 
+        # Segunda iteración (DD-001; ADR-0022 y ADR-0023)
+        auditor -> urbanPulse.app "Consulta el registro de auditoría (solo lectura) y, con el DD-003, su panel"
+        urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, repartido por nginx)" "HTTPS/JSON (REST)" "Futuro"
+        urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
+        urbanPulse.api -> urbanPulse.externalDataService "Pide el contexto de cada incidencia nueva desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
+        urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro y los resúmenes" "JDBC" "Futuro"
+        urbanPulse.externalDataService -> urbanPulse.externalDataDb "Guarda catálogos, observaciones y contextos" "JDBC" "Futuro"
+        urbanPulse.externalDataService -> datosAbiertos "Refresca distritos, barrios y activos urbanos" "HTTPS (CSV/GeoJSON)" "Futuro"
+        urbanPulse.externalDataService -> meteo "Obtiene observaciones meteorológicas" "HTTPS/JSON" "Futuro"
+
+        # Operación (ADR-0027)
+        urbanPulse.prometheus -> urbanPulse.api "Lee las métricas cada 15 s (/actuator/prometheus, puerto de gestión)" "HTTP"
+        urbanPulse.prometheus -> urbanPulse.postgresExporter "Lee las métricas de PostgreSQL cada 15 s" "HTTP"
+        urbanPulse.postgresExporter -> urbanPulse.db "Consulta las estadísticas" "SQL"
+        urbanPulse.grafana -> urbanPulse.prometheus "Consulta las series de los paneles" "HTTP (PromQL)"
+        urbanPulse.k6 -> urbanPulse.api "Envía peticiones de prueba" "HTTP/JSON (REST)"
+        urbanPulse.k6 -> urbanPulse.prometheus "Envía sus métricas de cliente" "HTTP (remote write)"
+
         # Relaciones entre bloques del backend (propiedad por bloque en AGENTS.md; eventos en ADR-0004).
         # Se declaran DESPUÉS de las de contenedor para que el diagrama de contenedores
         # conserve las descripciones de arriba en lugar de deducirlas de aquí.
@@ -95,9 +129,11 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
         urbanPulse.api.incidentsModule -> urbanPulse.api.identityModule "Obtiene el usuario actual y las categorías" "Llamada Java"
         urbanPulse.api.lifecycleModule -> urbanPulse.api.incidentsModule "Consulta y cambia el estado de incidencias" "Llamada Java"
+        urbanPulse.api.lifecycleModule -> urbanPulse.api.incidentsModule "Implementa TechnicianIncidentAccess (ámbito del técnico, spec incidents/011)" "Llamada Java"
         urbanPulse.api.lifecycleModule -> urbanPulse.api.identityModule "Obtiene el usuario actual, comprueba departamentos y lee correos" "Llamada Java"
         urbanPulse.api.searchModule -> urbanPulse.api.incidentsModule "Escucha IncidentCreated y lee incidencias" "Evento en proceso"
-        urbanPulse.api.searchModule -> urbanPulse.api.lifecycleModule "Filtra por departamento (solo AssignmentService.incidentIdsAssignedTo, ADR-0014)" "Llamada Java"
+        urbanPulse.api.searchModule -> urbanPulse.api.incidentsModule "Une incidencias desde un candidato de duplicado (ADR-0029)" "Llamada Java" "Futuro"
+        urbanPulse.api.searchModule -> urbanPulse.api.lifecycleModule "Filtra por departamento con AssignmentService.incidentIdsAssignedTo, escucha los eventos de estado, prioridad y asignación y rellena el panel con el método paginado (ADR-0019)" "Llamada Java y evento en proceso"
         urbanPulse.api.searchModule -> urbanPulse.api.urbanContextModule "Lista distritos y filtra lotes acotados por distrito (ADR-0015)" "Llamada Java"
         urbanPulse.api.urbanContextModule -> urbanPulse.api.incidentsModule "Escucha IncidentCreated para enriquecerla" "Evento en proceso"
 
@@ -112,6 +148,8 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api.urbanContextModule -> meteo "Obtiene contexto meteorológico" "HTTPS/JSON" "Futuro"
         urbanPulse.api.incidentsModule -> geocodificador "Normaliza la dirección de la incidencia" "HTTPS/JSON" "Futuro"
         urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
+        urbanPulse.api.identityModule -> urbanPulse.auditService "Envía las AuditableAction con el sobre común (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
+        urbanPulse.api.urbanContextModule -> urbanPulse.externalDataService "Pide el contexto y guarda su foto (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
     }
 
     views {
@@ -126,6 +164,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         container urbanPulse "Contenedores" "Contenedores de UrbanPulse." {
             title "[Contenedores] UrbanPulse - visión objetivo"
             include *
+            exclude "element.tag==Operación"
             autoLayout lr
         }
 
@@ -144,12 +183,21 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             include *
             exclude "element.tag==Futuro"
             exclude "relationship.tag==Futuro"
+            exclude "element.tag==Operación"
+            autoLayout lr
+        }
+
+        container urbanPulse "Operacion" "Herramientas de operación del monolito (ADR-0027)." {
+            title "[Contenedores] UrbanPulse - observabilidad y pruebas de carga"
+            include "element.tag==Operación"
+            include urbanPulse.api urbanPulse.db
             autoLayout lr
         }
 
         component urbanPulse.api "Componentes" "Bloques funcionales del backend (P1–P5)." {
             title "[Componentes] Backend API - bloques funcionales"
             include *
+            exclude "element.tag==Operación"
             autoLayout lr
         }
 
@@ -186,6 +234,9 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             element "Futuro" {
                 border dashed
                 opacity 50
+            }
+            element "Operación" {
+                background #6b4f9e
             }
             relationship "Futuro" {
                 style dashed

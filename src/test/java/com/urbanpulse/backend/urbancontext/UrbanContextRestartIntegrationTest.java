@@ -16,6 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
@@ -34,7 +35,7 @@ class UrbanContextRestartIntegrationTest {
                 var incident = first.getBean(IncidentService.class).create(new ReportIncidentCommand(
                         "Reinicio P5", null, null, 36.72, -4.42, LocationSource.MANUAL, null));
                 incidentId = incident.id();
-                event = new IncidentCreated(incidentId, incident.latitude(), incident.longitude(), incident.createdAt());
+                event = new IncidentCreated(incidentId, incident.latitude(), incident.longitude(), incident.createdAt(), UUID.randomUUID(), null);
                 var jdbc = first.getBean(JdbcTemplate.class);
                 await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
                         assertThat(status(jdbc, incidentId)).isEqualTo("FAILED"));

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { act, render, screen, waitFor, within } from '@testing-library/react'
 import { useState } from 'react'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import userEvent from '@testing-library/user-event'
@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
 import { server, startApiServer, users } from '../../../test/server'
 import { SessionProvider } from '../../../session/SessionProvider'
+import { SessionContext, type Session, type User } from '../../../session/context'
 import { saveSession } from '../../../session/storage'
 import { IncidentDetailPage } from './IncidentDetailPage'
 import { incident, installDetail, problem } from './testFixtures'
@@ -24,6 +25,148 @@ function ActionConfirmation({ onChanged }: { onChanged: () => void }) {
 }
 
 describe('Detalle integrado', () => {
+  it.each([403, 404, 500, 200])('regression: refresco %s espera al detalle antes de consultar bloques del personal', async status => {
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    let refreshing = false
+    const detailRefresh = vi.fn()
+    const assignments = vi.fn(() => HttpResponse.json({ items: [] }))
+    const priority = vi.fn(() => HttpResponse.json({ items: [] }))
+    server.use(http.get('*/api/v1/incidents/42', async () => {
+      if (!refreshing) return HttpResponse.json(incident)
+      detailRefresh(); await pending
+      return status === 200 ? HttpResponse.json(incident) : problem(status,
+        status === 403 ? 'FORBIDDEN' : status === 404 ? 'INCIDENT_NOT_FOUND' : 'INTERNAL_ERROR')
+    }), http.get('*/api/v1/incidents/42/assignments', assignments),
+    http.get('*/api/v1/incidents/42/priority-changes', priority))
+    renderApp('/incidents/42', 'TECHNICIAN')
+    await screen.findByText('Sin departamento asignado')
+    await screen.findByText('Sin cambios de prioridad')
+    expect(assignments).toHaveBeenCalledTimes(1)
+    expect(priority).toHaveBeenCalledTimes(1)
+    refreshing = true
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
+    await waitFor(() => expect(detailRefresh).toHaveBeenCalledTimes(1))
+    expect(assignments).toHaveBeenCalledTimes(1)
+    expect(priority).toHaveBeenCalledTimes(1)
+    await act(async () => { release(); await pending })
+    if (status === 200) {
+      await waitFor(() => expect(assignments).toHaveBeenCalledTimes(2))
+      await waitFor(() => expect(priority).toHaveBeenCalledTimes(2))
+    } else {
+      await screen.findByRole('button', { name: 'Reintentar incidencia' })
+      expect(assignments).toHaveBeenCalledTimes(1)
+      expect(priority).toHaveBeenCalledTimes(1)
+      if (status !== 500) expect(screen.queryByRole('heading', { name: incident.title })).not.toBeInTheDocument()
+      else expect(screen.getByRole('heading', { name: incident.title })).toBeInTheDocument()
+    }
+  })
+  it.each(['assignments', 'priority-changes'])('401 de %s cierra la sesión común', async section => {
+    server.use(http.get(`*/api/v1/incidents/42/${section}`, () => problem(401, 'UNAUTHENTICATED')))
+    const router = renderApp('/incidents/42', 'TECHNICIAN')
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/login')
+    expect(screen.queryByRole('heading', { name: 'Historial de prioridad' })).not.toBeInTheDocument()
+  })
+  it.each(['OPERATOR', 'TECHNICIAN', 'ADMIN'] as const)('%s ve departamento e historial de prioridad con token común', async role => {
+    server.use(http.get('*/api/v1/incidents/42/urban-context', () => problem(404, 'URBAN_CONTEXT_NOT_FOUND')),
+      http.get('*/api/v1/incidents/42/assignments', ({ request }) => {
+        expect(request.headers.get('Authorization')).toBe(`Bearer token-${users[role].id}`)
+        return HttpResponse.json({ items: [{ id: 8, departmentId: 7, endedAt: null }] })
+      }), http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Departamento del aviso', active: true })),
+      http.get('*/api/v1/incidents/42/priority-changes', () => HttpResponse.json({ items: [
+        { id: 2, oldPriority: 'HIGH', newPriority: 'URGENT', reason: 'Riesgo mayor', actorId: 3, createdAt: incident.updatedAt },
+        { id: 1, oldPriority: null, newPriority: 'HIGH', reason: 'Evaluación inicial', actorId: 2, createdAt: incident.createdAt },
+      ] })))
+    renderApp('/incidents/42', role)
+    expect(await screen.findByText('Departamento del aviso')).toBeInTheDocument()
+    expect(await screen.findByText('Riesgo mayor')).toBeInTheDocument()
+    expect(screen.getByText('Evaluación inicial')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Comentarios' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Historial' })).toBeInTheDocument()
+  })
+  it.each(['CITIZEN', 'denegado', 'no-encontrado'] as const)('%s no llama a historiales protegidos', async condition => {
+    const assignments = vi.fn(() => HttpResponse.json({ items: [] }))
+    const priority = vi.fn(() => HttpResponse.json({ items: [] }))
+    server.use(http.get('*/api/v1/incidents/42/assignments', assignments),
+      http.get('*/api/v1/incidents/42/priority-changes', priority))
+    if (condition !== 'CITIZEN') server.use(http.get('*/api/v1/incidents/42', () =>
+      condition === 'denegado' ? problem(403, 'FORBIDDEN') : problem(404, 'INCIDENT_NOT_FOUND')))
+    renderApp('/incidents/42', condition === 'CITIZEN' ? 'CITIZEN' : 'TECHNICIAN')
+    await screen.findByText(condition === 'CITIZEN' ? incident.title : condition === 'denegado' ? 'No tienes permiso.' : 'No se ha encontrado la incidencia.')
+    expect(assignments).not.toHaveBeenCalled()
+    expect(priority).not.toHaveBeenCalled()
+  })
+  it('un fallo de bloques no oculta reporte, comentarios, adjuntos ni contexto', async () => {
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => problem(500, 'INTERNAL_ERROR')),
+      http.get('*/api/v1/incidents/42/priority-changes', () => problem(403, 'FORBIDDEN')),
+      http.get('*/api/v1/incidents/42/urban-context', () => problem(404, 'URBAN_CONTEXT_NOT_FOUND')))
+    renderApp('/incidents/42', 'OPERATOR')
+    await screen.findByRole('button', { name: 'Reintentar departamento' })
+    await screen.findByRole('button', { name: 'Reintentar cambios de prioridad' })
+    expect(screen.getByRole('heading', { name: incident.title })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Comentarios' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Contexto urbano' })).toBeInTheDocument()
+    expect(screen.getByLabelText('Añadir foto o vídeo')).toBeInTheDocument()
+  })
+  it('onChanged recarga asignación y reinicia páginas de prioridad', async () => {
+    let updated = false
+    const tokens: (string | null)[] = []
+    const assignments = vi.fn(() => HttpResponse.json({ items: updated ? [{ id: 8, departmentId: 7, endedAt: null }] : [] }))
+    server.use(http.get('*/api/v1/incidents/42/assignments', assignments),
+      http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Nuevo departamento' })),
+      http.get('*/api/v1/incidents/42/priority-changes', ({ request }) => {
+        const token = new URL(request.url).searchParams.get('pageToken'); tokens.push(token)
+        return HttpResponse.json({ items: [{ id: token ? 1 : 2, oldPriority: 'LOW', newPriority: 'HIGH',
+          reason: updated ? 'Prioridad actualizada' : token ? 'Página anterior' : 'Prioridad anterior', createdAt: incident.updatedAt }],
+          nextPageToken: !updated && !token ? 'anterior' : undefined })
+      }))
+    saveSession('token-3', 3600)
+    const router = createMemoryRouter([{ path: '/incidents/:id', element: <IncidentDetailPage renderActions={(_, reload) =>
+      <button onClick={() => { updated = true; reload() }}>Acción completada</button>} /> }], { initialEntries: ['/incidents/42'] })
+    render(<SessionProvider><RouterProvider router={router} /></SessionProvider>)
+    await screen.findByText('Sin departamento asignado')
+    await userEvent.click(await screen.findByRole('button', { name: 'Cargar más cambios de prioridad' }))
+    await screen.findByText('Página anterior')
+    await userEvent.click(screen.getByRole('button', { name: 'Acción completada' }))
+    await screen.findByText('Nuevo departamento')
+    await screen.findByText('Prioridad actualizada')
+    expect(screen.queryByText('Página anterior')).not.toBeInTheDocument()
+    expect(tokens).toEqual([null, 'anterior', null])
+    expect(assignments).toHaveBeenCalledTimes(2)
+  })
+  it.each(['id', 'usuario', 'rol'] as const)('cambio de %s cancela peticiones pendientes y retira datos anteriores', async change => {
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    const aborted = vi.fn()
+    const started = vi.fn()
+    let newer = false
+    server.use(http.get('*/api/v1/incidents/:id', ({ params }) => HttpResponse.json({ ...incident, id: Number(params.id) })),
+      ...['comments', 'attachments', 'status-changes'].map(section => http.get(`*/api/v1/incidents/:id/${section}`, () => HttpResponse.json({ items: [] }))),
+      http.get('*/api/v1/incidents/:id/assignments', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/incidents/:id/priority-changes', async ({ request }) => {
+        if (!newer) {
+          request.signal.addEventListener('abort', aborted)
+          started(); await pending
+          return HttpResponse.json({ items: [{ id: 1, newPriority: 'HIGH', reason: 'Dato protegido anterior' }] })
+        }
+        return HttpResponse.json({ items: [] })
+      }))
+    const router = createMemoryRouter([{ path: '/incidents/:id', element: <IncidentDetailPage renderActions={() => null} /> }], { initialEntries: ['/incidents/42'] })
+    const session = (user: User): Session => ({ status: 'authenticated', user, notice: null, loggedOut: false,
+      login: vi.fn(), register: vi.fn(), logout: vi.fn() })
+    const view = render(<SessionContext value={session(users.TECHNICIAN)}><RouterProvider router={router} /></SessionContext>)
+    await waitFor(() => expect(started).toHaveBeenCalled())
+    newer = true
+    if (change === 'id') await router.navigate('/incidents/43')
+    else view.rerender(<SessionContext value={session(change === 'rol' ? { ...users.TECHNICIAN, role: 'CITIZEN' } : users.ADMIN)}>
+      <RouterProvider router={router} /></SessionContext>)
+    await waitFor(() => expect(aborted).toHaveBeenCalled())
+    await act(async () => { release(); await pending })
+    expect(screen.queryByText('Dato protegido anterior')).not.toBeInTheDocument()
+    if (change === 'rol') expect(screen.queryByRole('heading', { name: 'Historial de prioridad' })).not.toBeInTheDocument()
+    else expect(await screen.findByText('Sin cambios de prioridad')).toBeInTheDocument()
+  })
   it('muestra datos, categoría, historial Sistema y alta, sin pedir contexto como ciudadano', async () => {
     const context = vi.fn(() => HttpResponse.json({}))
     server.use(http.get('*/api/v1/incidents/42/urban-context', context))
@@ -47,7 +190,7 @@ describe('Detalle integrado', () => {
     } else expect(screen.getByLabelText('Nuevo comentario')).toBeEnabled()
     expect(context).not.toHaveBeenCalled()
   })
-  it.each(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN'] as const)('regression: el dueño %s puede comentar y añadir archivos', async role => {
+  it.each(['CITIZEN', 'OPERATOR', 'TECHNICIAN'] as const)('el dueño %s puede comentar y añadir archivos', async role => {
     const owner = users[role]
     const post = vi.fn(async ({ request }: { request: Request }) => {
       expect(request.headers.get('Authorization')).toBe(`Bearer token-${owner.id}`)
@@ -64,7 +207,7 @@ describe('Detalle integrado', () => {
     expect(await screen.findByText('Comentario enviado.')).toBeInTheDocument()
     expect(post).toHaveBeenCalledTimes(1)
   })
-  it.each(['CLOSED', 'REJECTED'])('ADMIN dueño tampoco contribuye en %s', async status => {
+  it.each(['REPORTED', 'CLOSED', 'REJECTED'])('el administrador que fue autor tampoco contribuye en %s', async status => {
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, reporterId: users.ADMIN.id, status })))
     renderApp('/incidents/42', 'ADMIN')
     await screen.findByRole('heading', { name: incident.title })

@@ -25,18 +25,30 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: dev
+      # dev por defecto; para medir, SPRING_PROFILES_ACTIVE=dev,perf en .env (ADR-0027, spec shared/001)
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       JWT_SECRET: ${JWT_SECRET:-}
-      DB_URL: jdbc:postgresql://postgres:5432/${DB_NAME:-urbanpulse}
+      # Las mediciones apuntan el backend a la base restaurada (urbanpulse_bench) sin tocar la de PostgreSQL (spec shared/002)
+      DB_URL: jdbc:postgresql://postgres:5432/${BACKEND_DB_NAME:-${DB_NAME:-urbanpulse}}
       DB_USER: ${DB_USER:-urbanpulse}
       DB_PASSWORD: ${DB_PASSWORD:-urbanpulse}
       SPRING_MAIL_HOST: mailpit
       URBANPULSE_STORAGE_PATH: /data/attachments
       URBANPULSE_CONTEXT_IMPORT_ENABLED: ${URBANPULSE_CONTEXT_IMPORT_ENABLED:-false}
+      # Logs en JSON en Docker (ADR-0027, spec shared/001)
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      # Configuración de una condición de medición, p. ej. sin histogramas (spec shared/002, decisión 13); vacía por defecto
+      SPRING_APPLICATION_JSON: ${SPRING_APPLICATION_JSON:-}
     volumes:
       - urbanpulse_attachments:/data/attachments
+    # Solo la API. El puerto de gestión (8081, métricas y salud) no se publica: Prometheus lo lee por la red interna
     ports:
       - "8080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
 
   # Frontend en http://localhost:5173; reenvia /api al backend
   frontend:
@@ -60,6 +72,75 @@ services:
       - "1025:1025"
       - "8025:8025"
 
+  # ------------------------------------------------------------------
+  # Observabilidad (ADR-0027, spec shared/001): solo con --profile observability, junto a --profile app.
+  # Prometheus en http://127.0.0.1:9090 y Grafana en http://127.0.0.1:3000, solo en esta máquina.
+  # ------------------------------------------------------------------
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.5.0
+    container_name: urbanpulse-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      # k6 escribe aquí sus métricas (remote write)
+      - --web.enable-remote-write-receiver
+    volumes:
+      - ./observability/prometheus:/etc/prometheus:ro
+      - urbanpulse_prometheus:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  # La contraseña del administrador va en GRAFANA_ADMIN_PASSWORD (.env), sin valor por defecto: si falta, no arranca
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.1.1
+    container_name: urbanpulse-grafana
+    depends_on:
+      - prometheus
+    entrypoint: ["/bin/sh", "-c", "[ -n \"$$GF_SECURITY_ADMIN_PASSWORD\" ] || { echo 'Falta GRAFANA_ADMIN_PASSWORD (.env)' >&2; exit 1; }; exec /run.sh"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - urbanpulse_grafana:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  # Lee las vistas pg_stat_* de la base de datos del monolito. Sin puertos publicados: lo lee Prometheus
+  postgres-exporter:
+    profiles: [observability]
+    image: prometheuscommunity/postgres-exporter:v0.17.1
+    container_name: urbanpulse-postgres-exporter
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${DB_NAME:-urbanpulse}?sslmode=disable
+      DATA_SOURCE_USER: ${DB_USER:-urbanpulse}
+      DATA_SOURCE_PASS: ${DB_PASSWORD:-urbanpulse}
+
+  # k6 a versión fija (ADR-0027), solo con --profile loadtest. Llega al backend por la red de Docker y escribe sus
+  # métricas en Prometheus (K6_OUT). Ejemplo: docker compose --profile loadtest run --rm k6 run /scripts/smoke/smoke.js
+  k6:
+    profiles: [loadtest]
+    image: grafana/k6:1.2.2
+    container_name: urbanpulse-k6
+    environment:
+      BASE_URL: http://backend:8080
+      K6_OUT: experimental-prometheus-rw
+      K6_PROMETHEUS_RW_SERVER_URL: http://prometheus:9090/api/v1/write
+      K6_PROMETHEUS_RW_TREND_STATS: p(50),p(95),p(99)
+    volumes:
+      - ./scripts/performance:/scripts:ro
+      # Resultados de cada repetición (summary.json y muestras), ignorados por git (spec shared/002, decisión 8)
+      - ./scripts/performance/results:/results
+
 volumes:
   urbanpulse_pgdata:
   urbanpulse_attachments:
+  urbanpulse_prometheus:
+  urbanpulse_grafana:

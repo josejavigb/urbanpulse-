@@ -1,5 +1,9 @@
 package com.urbanpulse.backend.search.web;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import com.urbanpulse.backend.search.StaffIncidentInboxService;
 import com.urbanpulse.backend.search.StaffIncidentSummary;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -28,9 +32,11 @@ public class StaffIncidentInboxController {
     @GetMapping("/incidents")
     public CursorPage<StaffIncidentSummary> search(
             @Valid @ModelAttribute @ParameterObject StaffIncidentInboxQuery query) {
-        return service.search(query.filters(), query.pageSize(), query.pageToken());
+        return service.search(query.filters(), query.order(), query.pageSize(), query.pageToken());
     }
 
+    @ApiResponse(responseCode = "200", description = "Distritos de Málaga: como mucho 20 (catálogo cerrado, DD-001 Q-3)", content = @Content(
+            array = @ArraySchema(maxItems = 20, schema = @Schema(implementation = DistrictOption.class))))
     @GetMapping("/districts")
     public List<DistrictOption> listDistricts() {
         return service.listDistricts();

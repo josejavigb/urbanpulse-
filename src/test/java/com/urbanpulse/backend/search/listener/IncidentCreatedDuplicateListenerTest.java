@@ -9,6 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.mockito.Mockito.verify;
 
@@ -24,7 +25,7 @@ class IncidentCreatedDuplicateListenerTest {
     @Test
     void on_incidentCreated_delegatesToDetectionService() {
         IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214,
-                Instant.parse("2026-10-30T10:00:00Z"));
+                Instant.parse("2026-10-30T10:00:00Z"), UUID.randomUUID(), null);
 
         listener.on(event);
 

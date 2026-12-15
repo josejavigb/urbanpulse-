@@ -35,7 +35,7 @@ Gestionar las transiciones del ciclo de vida de una `Incident` (validar, rechaza
 6. **Validar lleva motivo, como rechazar y solicitar información:** RF09 pide "dejando motivo" en las tres acciones.
 7. **Resolver lleva una nota de resolución obligatoria:** es el dato asociado de esa transición (RF12) y documenta la actuación. Se guarda en `reason`, sin columna nueva. Cierra la D-19 de `incidents`.
 8a. **El progreso del técnico se documenta con comentarios (RF13, de P2):** entre `:start` y `:resolve` no hay estados ni acciones intermedias.
-8b. **Reasignar solo desde `ASSIGNED`:** el `OPERATOR` puede hacer `:assign` sobre una incidencia en `ASSIGNED`. Queda un `StatusChange` `ASSIGNED → ASSIGNED`, que no pasa por `changeStatus`, igual que "solicitar información". Crear una asignación cierra la que estaba activa. Una incidencia en `IN_PROGRESS` no se puede reasignar (deuda D-L7). El detalle va en la spec 002.
+8b. **Reasignar solo desde `ASSIGNED`:** el `OPERATOR` puede hacer `:assign` sobre una incidencia en `ASSIGNED`. Queda un `StatusChange` `ASSIGNED → ASSIGNED`, que no pasa por `changeStatus`, igual que "solicitar información". Crear una asignación cierra la que estaba activa. Una incidencia en `IN_PROGRESS` no se puede reasignar (deuda D-L7). El detalle va en la spec 002. *Actualizado por la spec 018: `IN_PROGRESS` también se reasigna y vuelve a `ASSIGNED` por `changeStatus`; D-L7 cerrada.*
 
 ## Transiciones permitidas
 

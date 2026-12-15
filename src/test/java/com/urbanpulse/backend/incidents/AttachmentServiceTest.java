@@ -6,7 +6,10 @@ import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
+import com.urbanpulse.backend.incidents.domain.StorageLocation;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
+import com.urbanpulse.backend.incidents.storage.AttachmentStorageSelector;
+import com.urbanpulse.backend.incidents.storage.AttachmentStorageUnavailableException;
 import com.urbanpulse.backend.incidents.storage.StoredContent;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -16,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
@@ -30,6 +34,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -41,6 +46,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -61,14 +68,34 @@ class AttachmentServiceTest {
     private AttachmentStorage storage;
 
     @Mock
+    private AttachmentStorage objectStorage;
+
+    @Mock
     private CurrentUserService currentUserService;
+
+    @Mock
+    private AttachmentReservations reservations;
+
+    @Mock
+    private AttachmentQuota quota;
 
     private AttachmentService service;
 
     @BeforeEach
     void setUp() {
         TransactionSynchronizationManager.initSynchronization();
-        service = new AttachmentService(incidentService, attachmentRepository, storage, currentUserService);
+        when(storage.location()).thenReturn(StorageLocation.LOCAL);
+        when(objectStorage.location()).thenReturn(StorageLocation.OBJECT);
+        service = serviceWithActive(StorageLocation.LOCAL);
+    }
+
+    /** El selector pregunta la ubicacion a cada adaptador al construirse; esa llamada no cuenta en los verify. */
+    private AttachmentService serviceWithActive(StorageLocation active) {
+        AttachmentService created = new AttachmentService(incidentService, attachmentRepository,
+                new AttachmentStorageSelector(List.of(storage, objectStorage), active), currentUserService,
+                reservations, quota, Clock.systemUTC());
+        clearInvocations(storage, objectStorage);
+        return created;
     }
 
     @AfterEach
@@ -136,6 +163,25 @@ class AttachmentServiceTest {
         verifyNoInteractions(storage, attachmentRepository);
     }
 
+    @Test
+    void upload_whenQuotaExceeded_throws422BeforeContactingStorage() {
+        // given
+        byte[] jpeg = jpegBytes();
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        doThrow(new AttachmentQuotaExceededException("cuota")).when(quota).require(42L, 7L, jpeg.length);
+
+        // when
+        AttachmentQuotaExceededException exception = catchThrowableOfType(
+                () -> service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpeg)),
+                AttachmentQuotaExceededException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("ATTACHMENT_QUOTA_EXCEEDED");
+        verifyNoInteractions(storage, attachmentRepository);
+    }
+
     @ParameterizedTest
     @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
     void upload_inFinalStatus_throws409AndStoresNothing(IncidentStatus status) {
@@ -198,6 +244,59 @@ class AttachmentServiceTest {
 
         // then
         verify(storage).delete(keyCaptor.getValue());
+        verifyNoInteractions(objectStorage);
+    }
+
+    @Test
+    void upload_withActiveObject_storesInObjectAndSavesObjectLocation() {
+        // given
+        service = serviceWithActive(StorageLocation.OBJECT);
+        givenValidUpload(objectStorage);
+
+        // when
+        service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpegBytes()));
+
+        // then
+        verify(objectStorage).store(anyString(), any(InputStream.class));
+        verifyNoInteractions(storage);
+        ArgumentCaptor<Attachment> attachmentCaptor = ArgumentCaptor.forClass(Attachment.class);
+        verify(attachmentRepository).save(attachmentCaptor.capture());
+        assertThat(attachmentCaptor.getValue().getStorageLocation()).isEqualTo(StorageLocation.OBJECT);
+    }
+
+    @Test
+    void upload_withActiveObject_whenRollsBack_deletesFromObjectNotLocal() {
+        // given
+        service = serviceWithActive(StorageLocation.OBJECT);
+        givenValidUpload(objectStorage);
+        service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpegBytes()));
+        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(objectStorage).store(keyCaptor.capture(), any(InputStream.class));
+
+        // when
+        completeTransaction(TransactionSynchronization.STATUS_ROLLED_BACK);
+
+        // then
+        verify(objectStorage).delete(keyCaptor.getValue());
+        verifyNoInteractions(storage);
+    }
+
+    @Test
+    void upload_whenStoreFails_propagates503AndSavesNothing() {
+        // given
+        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(storage.store(anyString(), any(InputStream.class))).thenThrow(new AttachmentStorageUnavailableException());
+
+        // when
+        AttachmentStorageUnavailableException exception = catchThrowableOfType(
+                () -> service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpegBytes())),
+                AttachmentStorageUnavailableException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("ATTACHMENT_STORAGE_UNAVAILABLE");
+        verify(attachmentRepository, never()).save(any());
+        assertThat(TransactionSynchronizationManager.getSynchronizations()).isEmpty();
     }
 
     @Test
@@ -211,6 +310,7 @@ class AttachmentServiceTest {
 
         // then
         verify(storage, never()).delete(anyString());
+        verifyNoInteractions(objectStorage);
     }
 
     @Test
@@ -324,7 +424,47 @@ class AttachmentServiceTest {
         assertThat(exception).isNotNull();
         assertThat(exception.code()).isEqualTo("ATTACHMENT_NOT_FOUND");
         assertThat(exception.getMessage()).isEqualTo("No existe el adjunto 5");
-        verifyNoInteractions(storage);
+        verifyNoInteractions(storage, objectStorage);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"LOCAL, OBJECT", "OBJECT, LOCAL"})
+    void loadContent_readsFromTheRowLocation(StorageLocation active, StorageLocation rowLocation) {
+        // given
+        service = serviceWithActive(active);
+        AttachmentStorage rowStorage = rowLocation == StorageLocation.LOCAL ? storage : objectStorage;
+        AttachmentStorage otherStorage = rowLocation == StorageLocation.LOCAL ? objectStorage : storage;
+        Attachment attachment = attachmentOf(rowLocation);
+        Resource resource = new ByteArrayResource(new byte[]{1, 2, 3, 4});
+        when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachment));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(rowStorage.load(attachment.getStorageKey())).thenReturn(resource);
+
+        // when
+        AttachmentContent content = service.loadContent(5L);
+
+        // then
+        assertThat(content.content()).isSameAs(resource);
+        verifyNoInteractions(otherStorage);
+    }
+
+    @Test
+    void loadContent_whenLocationHasNoAdapter_throwsStorageUnavailable() {
+        // given: en produccion solo hay disco, y la fila apunta a OBJECT
+        service = new AttachmentService(incidentService, attachmentRepository,
+                new AttachmentStorageSelector(List.of(storage), StorageLocation.LOCAL), currentUserService,
+                reservations, quota, Clock.systemUTC());
+        when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachmentOf(StorageLocation.OBJECT)));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+
+        // when
+        AttachmentStorageUnavailableException exception =
+                catchThrowableOfType(() -> service.loadContent(5L), AttachmentStorageUnavailableException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        assertThat(exception.code()).isEqualTo("ATTACHMENT_STORAGE_UNAVAILABLE");
+        verify(storage, never()).load(anyString());
     }
 
     @Test
@@ -340,7 +480,7 @@ class AttachmentServiceTest {
         assertThat(exception).isNotNull();
         assertThat(exception.code()).isEqualTo("ATTACHMENT_NOT_FOUND");
         assertThat(exception.getMessage()).isEqualTo("No existe el adjunto 5");
-        verifyNoInteractions(incidentService, storage);
+        verifyNoInteractions(incidentService, storage, objectStorage);
     }
 
     @Test
@@ -354,13 +494,17 @@ class AttachmentServiceTest {
 
         // then
         assertThat(exception).isNotNull();
-        verifyNoInteractions(attachmentRepository, incidentService, storage);
+        verifyNoInteractions(attachmentRepository, incidentService, storage, objectStorage);
     }
 
     private void givenValidUpload() {
+        givenValidUpload(storage);
+    }
+
+    private void givenValidUpload(AttachmentStorage activeStorage) {
         when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
-        when(storage.store(anyString(), any(InputStream.class))).thenAnswer(invocation -> {
+        when(activeStorage.store(anyString(), any(InputStream.class))).thenAnswer(invocation -> {
             invocation.getArgument(1, InputStream.class).readAllBytes();
             return new StoredContent(jpegBytes().length, SHA256);
         });
@@ -394,13 +538,17 @@ class AttachmentServiceTest {
     }
 
     private static Attachment attachmentOf() {
-        return Attachment.store(42L, 7L, UUID.randomUUID().toString(), AttachmentType.JPEG,
+        return attachmentOf(StorageLocation.LOCAL);
+    }
+
+    private static Attachment attachmentOf(StorageLocation location) {
+        return Attachment.store(42L, 7L, UUID.randomUUID().toString(), location, AttachmentType.JPEG,
                 new StoredContent(4L, SHA256), Instant.parse("2026-10-25T13:40:00Z"));
     }
 
     private static IncidentResponse incidentResponse(Long reporterId, IncidentStatus status) {
         Instant now = Instant.parse("2026-10-24T09:30:00Z");
-        return new IncidentResponse(42L, reporterId, "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214,
+        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), reporterId, "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, status, null, now, now);
     }
 }

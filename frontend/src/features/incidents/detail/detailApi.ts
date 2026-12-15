@@ -9,6 +9,10 @@ export type Comment = Required<components['schemas']['CommentResponse']>
 export type Attachment = Required<components['schemas']['AttachmentResponse']>
 export type StatusChange = Required<components['schemas']['StatusChangeResponse']>
 export type Category = components['schemas']['CategoryResponse']
+export type Assignment = components['schemas']['AssignmentResponse']
+export type Department = components['schemas']['DepartmentResponse']
+export type PriorityChange = Required<Omit<components['schemas']['PriorityChangeResponse'], 'oldPriority'>>
+  & { oldPriority?: components['schemas']['PriorityChangeResponse']['oldPriority'] | null }
 export type CursorResult<T> = Omit<components['schemas']['CursorPageCommentResponse'], 'items'> & { items?: T[] }
 
 // Tipos que admite el backend (JPEG, PNG, MP4); los comparten el detalle y el alta (spec frontend/006).
@@ -18,6 +22,7 @@ export function errorMessage(error: unknown) {
   return messageForError(error, {
     INCIDENT_NOT_FOUND: { title: 'No se ha encontrado la incidencia.', detail: 'Puede que no exista o que no puedas verla.' },
     ATTACHMENT_NOT_FOUND: { title: 'No se ha encontrado el archivo.' },
+    ATTACHMENT_STORAGE_UNAVAILABLE: { title: 'El almacén de archivos no está disponible.', detail: 'Vuelve a intentarlo más tarde.' },
     INCIDENT_NOT_ACCEPTING_COMMENTS: { title: 'Esta incidencia ya no admite comentarios.', detail: 'Actualiza para ver su estado.' },
     INCIDENT_NOT_ACCEPTING_ATTACHMENTS: { title: 'Esta incidencia ya no admite archivos.', detail: 'Actualiza para ver su estado.' },
     PAYLOAD_TOO_LARGE: { title: 'El archivo supera los 20 MB.' },
@@ -29,6 +34,8 @@ export function errorMessage(error: unknown) {
 export const detailApi = {
   find: (id: number, signal?: AbortSignal) => apiFetch<Incident>(`/api/v1/incidents/${id}`, { signal }),
   categories: (signal?: AbortSignal) => apiFetch<Category[]>('/api/v1/categories', { signal }),
+  assignments: (id: number, signal?: AbortSignal) => apiFetch<CursorResult<Assignment>>(`/api/v1/incidents/${id}/assignments?pageSize=1`, { signal }),
+  department: (id: number, signal?: AbortSignal) => apiFetch<Department>(`/api/v1/departments/${id}`, { signal }),
   comment: (id: number, body: string) => apiFetch<Comment>(`/api/v1/incidents/${id}/comments`, {
     method: 'POST', body: { body } satisfies components['schemas']['CommentCreateRequest'],
   }),

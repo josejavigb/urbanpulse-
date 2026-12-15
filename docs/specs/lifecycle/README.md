@@ -2,7 +2,7 @@
 
 Ciclo de vida de una incidencia después de crearla: validarla o rechazarla, asignarla a un departamento, fijar su prioridad, que un técnico la resuelva, cerrarla (a mano o por plazo) y avisar a las personas afectadas, en la app y por correo. Cubre RF09, RF10, RF11, RF12 y RF14.
 
-- Código: `src/main/java/com/urbanpulse/backend/lifecycle/`. La API pública es el paquete raíz; `domain`, `notification`, `web` y `config` son internos (ADR-0003).
+- Código: `src/main/java/com/urbanpulse/backend/lifecycle/`. La API pública es el paquete raíz; `domain`, `metrics`, `notification`, `web` y `config` son internos (ADR-0003).
 - Tests: `src/test/java/com/urbanpulse/backend/lifecycle/`.
 - Cliente web: `frontend/src/features/lifecycle/`.
 
@@ -20,6 +20,10 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [006 · Cierre por plazo](006-cierre-por-plazo/spec.md) | Cierre automático de las incidencias resueltas | RF12 | #104 |
 | [007 · Errores en el contrato](007-errores-en-el-contrato/spec.md) | Respuestas de error de `lifecycle` en el contrato OpenAPI (ADR-0008) | RF09–RF12, RF14 | #150 |
 | [008 · Deuda D-L11, D-L12 y D-L15](008-deuda-d-l11-d-l12-d-l15/spec.md) | Lectura con bloqueo al avisar de una respuesta, reintentos del correo con reserva `SENDING` y planificador de 2 hilos | RF12, RF14 | #153 |
+| [014 · Métrica de cambios de estado](014-metrica-cambios-de-estado/spec.md) | Contador `incident_status_changes_total` por estado de destino, contado después del commit, y su panel de Grafana (DD-007) | — | #311 |
+| [015 · Asignar a un técnico o a un equipo](015-asignar-a-tecnico-o-equipo/spec.md) | Al asignar, un técnico o un equipo del departamento: solo él o sus miembros reciben el aviso y pueden empezarla | RF11, RF14 | #301 |
+| [017 · Plazo de cierre por categoría](017-plazo-de-cierre-por-categoria/spec.md) | Plazo de cierre automático por categoría (`/api/v1/auto-close-deadlines`, solo `ADMIN`, y la pantalla `/admin/auto-close-deadlines`) y aviso al ciudadano antes del cierre | RF12, RF14, RF18 | #227 |
+| [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -33,7 +37,7 @@ Cada spec tiene su `plan.md` en la misma carpeta; su «Verificación final» enl
 |---|---|---|---|---|
 | RF09 | Validar, rechazar y pedir información, siempre con motivo | [001](001-cambios-de-estado/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106; contrato de errores (spec 007) #156; cliente #131 | `StatusChangeService`, `LifecycleAction`, `IncidentLifecycleController`; `StaffActionPanel` |
 | RF10 | Prioridad manual con su motivo | [004](004-prioridad/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #120; contrato de errores (spec 007) #156; cliente #131 | `PriorityService`, `PriorityController`, `PriorityChange`; `PriorityForm` |
-| RF11 | Asignar y reasignar a un departamento | [002](002-asignacion/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #119; contrato de errores (spec 007) #156; cliente #131 | `AssignmentService`, `AssignmentController`, `Assignment`; `AssignForm` |
+| RF11 | Asignar y reasignar a un departamento, a un técnico o a un equipo | [002](002-asignacion/spec.md), [015](015-asignar-a-tecnico-o-equipo/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #119; contrato de errores (spec 007) #156; cliente #131; técnico o equipo #317 | `AssignmentService`, `AssignmentController`, `Assignment`; `AssignForm`, `StaffActionPanel` |
 | RF12 | Empezar, resolver, cerrar (a mano o por plazo) y reabrir, con historial | [001](001-cambios-de-estado/spec.md), [006](006-cierre-por-plazo/spec.md), [frontend/002](../frontend/002-acciones-del-personal/spec.md) | #97, #98, #106, #124; contrato de errores (spec 007) #156; cliente #131 | `StatusChangeService`, `AutoCloseTask`; `StaffActionPanel`, `ReopenAction` |
 | RF14 | Avisos en la app y, si el usuario lo activa, por correo | [003](003-notificaciones/spec.md), [005](005-correo/spec.md), [frontend/003](../frontend/003-pantalla-de-avisos/spec.md) | #107, #127, #154 (spec 008); contrato de errores (spec 007) #156; cliente #133 | `NotificationListener`, `NotificationService`, `NotificationPreferenceService`, `EmailNotificationListener`; `NotificationsPage` |
 
@@ -71,13 +75,14 @@ Transiciones:
 10. `RESOLVED` → `CLOSED`: el operador la cierra (`:close`) o la cierra el sistema pasado el plazo.
 11. `RESOLVED` → `REOPENED`: el ciudadano (o un operador) la reabre (`:reopen`).
 12. `REOPENED` → `ASSIGNED`: el operador la asigna de nuevo (`:assign`).
+13. `IN_PROGRESS` → `ASSIGNED`: el operador la reasigna en curso (`:assign`); quien la había empezado deja de poder resolverla y el técnico nuevo tiene que empezarla (spec 018).
 
 `REJECTED` y `CLOSED` son estados finales.
 
 - Qué transición es válida lo decide `incidents` (`IncidentStatus.canTransitionTo`); `lifecycle` no repite la tabla. Una transición no permitida responde 409 `INVALID_STATUS_TRANSITION`.
 - "Pedir información" no es un estado: es un `StatusChange` `REPORTED → REPORTED` con su motivo, y la incidencia sigue en `REPORTED`.
 - Reasignar no cambia el estado: deja un `StatusChange` `ASSIGNED → ASSIGNED` con su motivo, y la incidencia sigue en `ASSIGNED`.
-- Una incidencia en `IN_PROGRESS` no se puede reasignar (deuda D-L7).
+- Reasignar una incidencia en `IN_PROGRESS` la devuelve a `ASSIGNED` (spec 018): se cierra la asignación del técnico que la empezó, se le avisa de la retirada y el técnico nuevo la empieza con `:start`.
 
 ## Acciones y rutas
 
@@ -88,9 +93,9 @@ Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la 
 | POST | `:validate` | `OPERATOR` | `reason` | `REPORTED → VALIDATED` | 001 |
 | POST | `:reject` | `OPERATOR` | `reason` | `REPORTED` o `VALIDATED` → `REJECTED` | 001 |
 | POST | `:request-info` | `OPERATOR` | `reason` | `REPORTED → REPORTED`, sin cambiar el estado | 001 |
-| POST | `:assign` | `OPERATOR` | `departmentId` y `reason` | `VALIDATED` o `REOPENED` → `ASSIGNED`; en `ASSIGNED`, reasigna | 002 |
+| POST | `:assign` | `OPERATOR` | `departmentId`, `reason` y, opcional, `technicianId` o `teamId` del departamento (nunca los dos) | `VALIDATED`, `REOPENED` o `IN_PROGRESS` → `ASSIGNED`; en `ASSIGNED`, reasigna | 002, 015, 018 |
 | POST | `:set-priority` | `OPERATOR` | `priority` y `reason` | Fija la prioridad en cualquier estado salvo `REJECTED` y `CLOSED` | 004 |
-| POST | `:start` | `TECHNICIAN` | — | `ASSIGNED → IN_PROGRESS`; queda como técnico de la asignación activa | 001, 002 |
+| POST | `:start` | `TECHNICIAN` del departamento y, si lo hay, el técnico designado o un miembro actual del equipo designado | — | `ASSIGNED → IN_PROGRESS`; queda como técnico de la asignación activa | 001, 002, 010, 015 |
 | POST | `:resolve` | `TECHNICIAN` que la empezó | `reason` (nota de resolución) | `IN_PROGRESS → RESOLVED` | 001, 002 |
 | POST | `:close` | `OPERATOR` | — | `RESOLVED → CLOSED` | 001 |
 | POST | `:reopen` | `CITIZEN` (solo las suyas) u `OPERATOR` | `reason` | `RESOLVED → REOPENED` | 001 |
@@ -151,7 +156,9 @@ Los avisos van después del commit para que un fallo al avisar o al enviar el co
 
 - **Usa `incidents` (P2):** `IncidentService.changeStatus`, `findById`, `findByIdForUpdate`, `findForCurrentUser` y `changePriority`, y escucha su evento `CommentAdded`.
 - **Usa `identity` (P1):** `CurrentUserService` (usuario actual y roles), `CatalogService.departmentExists` y `UserDirectory.emailOf`.
-- **Lo usa `search` (P4):** solo `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, para filtrar por departamento (RF07, ADR-0014). Devuelve los ids, en orden ascendente, de las incidencias cuya asignación activa es de ese departamento, incluidas las cerradas o rechazadas. No pagina (deuda D-L8), no tiene endpoint ni exige rol, y con `null` devuelve una lista vacía.
+- **Lo usa `search` (P4)**, solo con estos dos métodos y los eventos de estado, prioridad y asignación (ADR-0019):
+  - `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, para filtrar por departamento (RF07) y para el ámbito del técnico en el panel. Devuelve los ids, en orden ascendente, de las incidencias cuya asignación activa es de ese departamento, incluidas las cerradas o rechazadas. No pagina (deuda D-L8), no tiene endpoint ni exige rol, y con `null` devuelve una lista vacía.
+  - `StatusChangeService.resolutionDates(int pageSize, String pageToken)`, solo para el relleno del panel (DD-006 7.3, spec `013`). Por incidencia con algún cambio de estado, en orden de `incidentId`: la fecha del primer `RESOLVED`, la del `CLOSED` y el departamento de la asignación activa. Paginado por `incidentId` (de 1 a 1.000 por página), sin endpoint ni rol; medido con 100.000 y 1.000.000 de incidencias (`013-fechas-para-el-relleno-del-panel/medicion.md`).
 
 ### Eventos (ADR-0004)
 
@@ -161,6 +168,8 @@ Los módulos se comunican con eventos en proceso (ADR-0004): así los avisos no 
 |---|---|---|
 | `IncidentStatusChanged` | Cada cambio real de estado (no "pedir información" ni la reasignación). Con `actorId` nulo en el cierre automático | `NotificationListener` |
 | `InformationRequested` | "Pedir información" | `NotificationListener` |
+| `IncidentAssigned` | Cada asignación y reasignación, con el departamento y el técnico o el equipo designado, si los hay (specs 010 y 015) | `NotificationListener` |
+| `IncidentPriorityChanged` | Cada cambio real de prioridad (`PriorityService.setPriority`), con los datos e instante del `PriorityChange` guardado (spec 011) | Ninguno todavía: lo consumirá `search` en la tabla de resumen del panel (DD-006, ADR-0019) |
 | `incidents.CommentAdded` | `incidents`, al comentar | `NotificationListener` |
 | `NotificationCreated` (interno) | `NotificationListener`, si el destinatario quiere correo | `EmailNotificationListener` |
 | `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría) |
@@ -178,14 +187,19 @@ Hasta aquí cada acción empieza con una petición. Estas cosas ocurren por su c
 | Cambia el estado de una incidencia | Al ciudadano que la reportó, salvo si el cambio lo hizo él |
 | Un operador pide información | Al ciudadano que la reportó |
 | El ciudadano comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
+| Se asigna o reasigna una incidencia | Al técnico designado; si no hay, a cada miembro actual del equipo designado; si no hay ninguno de los dos, a cada técnico del departamento (specs 010 y 015) |
 
-Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008; si la aplicación cae durante el envío, queda en `SENDING`, deuda D-L20).
+Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008). Si la aplicación cae durante el envío, una tarea periódica lo pasa a `FAILED` cuando lleva en `SENDING` más de `urbanpulse.mail.sending-timeout` (10 min), sin reenviarlo (#260).
 
 ### Cierre automático
 
 `AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "Sistema" (`actorLabel`, `frontend/src/lib/actor.ts`).
 
 El plazo, el horario de la tarea y el correo se configuran con variables de entorno: ver la tabla de configuración de [`docs/deployment.md`](../../deployment.md).
+
+### Métrica de cambios de estado
+
+`metrics.StatusChangeMetrics` cuenta en `incident_status_changes_total` (etiqueta `to_status`) cada `StatusChange` guardado, en el `afterCommit` de su transacción: un *rollback* no cuenta (spec 014). Hoy se guardan en tres sitios, y los tres lo llaman justo después del `save`: `StatusChangeService.applyTransition` (también el cierre automático), `StatusChangeService.requestInfo` y `AssignmentService.recordAssignment`. **Un guardado nuevo de `StatusChange` debe llamar también a `countAfterCommit`**, o no se contará. Se ve en el panel "Cambios de estado por minuto" de Grafana.
 
 ## Datos (ADR-0005)
 

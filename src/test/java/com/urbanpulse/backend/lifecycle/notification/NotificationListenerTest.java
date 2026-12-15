@@ -1,11 +1,13 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.CommentAdded;
 import com.urbanpulse.backend.incidents.IncidentLockedException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
 import com.urbanpulse.backend.lifecycle.InformationRequested;
 import com.urbanpulse.backend.lifecycle.domain.EmailStatus;
@@ -28,6 +30,8 @@ import org.springframework.context.ApplicationEventPublisher;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -65,12 +69,15 @@ class NotificationListenerTest {
     @Mock
     private ApplicationEventPublisher eventPublisher;
 
+    @Mock
+    private UserDirectory userDirectory;
+
     private NotificationListener listener;
 
     @BeforeEach
     void setUp() {
         listener = new NotificationListener(incidentService, statusChangeRepository, notificationRepository,
-                preferenceRepository, eventPublisher);
+                preferenceRepository, eventPublisher, userDirectory);
     }
 
     @Test
@@ -333,6 +340,241 @@ class NotificationListenerTest {
         verify(eventPublisher).publishEvent(new NotificationCreated(56L));
     }
 
+    @Test
+    void onIncidentAssigned_notifiesEachTechnicianOfTheDepartmentAndNobodyElse() {
+        // given (spec 010, criterio 12): el departamento 3 tiene tres técnicos
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of(21L, 22L, 23L));
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
+
+        // then
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(3)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId)
+                .containsExactlyInAnyOrder(21L, 22L, 23L);
+        assertThat(captor.getAllValues()).allSatisfy(notification -> {
+            assertThat(notification.getIncidentId()).isEqualTo(42L);
+            assertThat(notification.getMessage())
+                    .isEqualTo("Nueva incidencia asignada a tu departamento: «Farola apagada»");
+            assertThat(notification.getEventKey()).isEqualTo("IncidentAssigned:42:3:2026-10-29T10:00:00.123456Z");
+            assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
+        });
+    }
+
+    @Test
+    void onIncidentAssigned_technicianWithEmail_queuesTheEmail() {
+        // given (spec 010, criterio 14)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of(21L));
+        givenEmailPreference(21L, true);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
+        Notification stored = mock(Notification.class);
+        when(stored.getId()).thenReturn(57L);
+        when(notificationRepository.findByEventKeyAndRecipientId("IncidentAssigned:42:3:2026-10-29T10:00:00.123456Z",
+                21L)).thenReturn(Optional.of(stored));
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
+
+        // then
+        assertThat(createdNotification().getEmailStatus()).isEqualTo(EmailStatus.PENDING);
+        verify(eventPublisher).publishEvent(new NotificationCreated(57L));
+    }
+
+    @Test
+    void onIncidentAssigned_technicianWithoutEmail_onlyInApp() {
+        // given (spec 010, criterio 14)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of(21L));
+        givenEmailPreference(21L, false);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
+
+        // then
+        assertThat(createdNotification().getEmailStatus()).isNull();
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void onIncidentAssigned_departmentWithoutTechnicians_createsNothing() {
+        // given (spec 010, criterio 15): sin técnicos, o de baja (identity da un conjunto vacío)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of());
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
+
+        // then
+        verify(notificationRepository, never()).insertIfAbsent(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void onIncidentAssigned_whenDirectoryFails_throwsAndCreatesNothing() {
+        // given (spec 010, criterio 17)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        IllegalStateException failure = new IllegalStateException("identity no responde");
+        when(userDirectory.technicianIdsIn(3L)).thenThrow(failure);
+
+        // when / then
+        assertThatThrownBy(() -> listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null))).isSameAs(failure);
+        verify(notificationRepository, never()).insertIfAbsent(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    // --- Técnico o equipo designado (spec lifecycle/015) ---
+
+    @Test
+    void onAssigned_withTechnician_notifiesOnlyHimWithoutQueryingDepartment() {
+        // given (criterio 19)
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, 21L, null));
+
+        // then
+        Notification created = createdNotification();
+        assertThat(created.getRecipientId()).isEqualTo(21L);
+        assertThat(created.getMessage()).isEqualTo("Se te ha asignado la incidencia: «Farola apagada»");
+        assertThat(created.getEventKey()).isEqualTo("IncidentAssigned:42:3:2026-10-29T10:00:00.123456Z");
+        verify(userDirectory, never()).technicianIdsIn(any());
+        verify(userDirectory, never()).memberIdsOf(any());
+    }
+
+    @Test
+    void onAssigned_withoutDesignation_notifiesDepartment() {
+        // given (criterio 20)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of(21L, 22L));
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, null));
+
+        // then
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId).containsExactlyInAnyOrder(21L, 22L);
+        verify(userDirectory, never()).memberIdsOf(any());
+    }
+
+    @Test
+    void onAssigned_withTeam_notifiesEachMember() {
+        // given (parte B)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.memberIdsOf(5L)).thenReturn(Set.of(21L, 22L));
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, 5L));
+
+        // then
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId).containsExactlyInAnyOrder(21L, 22L);
+        assertThat(captor.getAllValues()).allSatisfy(notification -> {
+            assertThat(notification.getMessage()).isEqualTo("Nueva incidencia asignada a tu equipo: «Farola apagada»");
+            assertThat(notification.getEventKey()).isEqualTo("IncidentAssigned:42:3:2026-10-29T10:00:00.123456Z");
+        });
+        verify(userDirectory, never()).technicianIdsIn(any());
+    }
+
+    @Test
+    void onAssigned_withInactiveOrEmptyTeam_notifiesNobody() {
+        // given (parte B): identity da vacío si el equipo está de baja o no tiene miembros
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.memberIdsOf(5L)).thenReturn(Set.of());
+
+        // when
+        listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, 5L));
+
+        // then: el evento se da por procesado, sin avisos
+        verify(notificationRepository, never()).insertIfAbsent(any());
+        verify(userDirectory, never()).technicianIdsIn(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void onAssigned_whenMembersLookupFails_throws() {
+        // given (parte B): sin aviso parcial, para que se reintente
+        when(incidentService.findById(42L)).thenReturn(incident());
+        IllegalStateException failure = new IllegalStateException("identity no responde");
+        when(userDirectory.memberIdsOf(5L)).thenThrow(failure);
+
+        // when / then
+        assertThatThrownBy(() -> listener.on(new IncidentAssigned(42L, 3L, OCCURRED_AT, null, 5L))).isSameAs(failure);
+        verify(notificationRepository, never()).insertIfAbsent(any());
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void onIncidentAssigned_reassignedFromAToB_asksOnlyForTheTechniciansOfB() {
+        // given (spec 010, criterio 16): el evento de la reasignación solo lleva el departamento nuevo, el 4
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.technicianIdsIn(4L)).thenReturn(Set.of(24L));
+
+        // when
+        listener.on(new IncidentAssigned(42L, 4L, OCCURRED_AT, null, null));
+
+        // then
+        assertThat(createdNotification().getRecipientId()).isEqualTo(24L);
+        verify(userDirectory, never()).technicianIdsIn(3L);
+    }
+
+    @Test
+    void onAssignmentWithdrawn_notifiesThePreviousTechnicianWithItsOwnKey() {
+        // given (spec 018, criterio 15)
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new AssignmentWithdrawn(42L, 9L, OCCURRED_AT));
+
+        // then
+        Notification notification = createdNotification();
+        assertThat(notification.getRecipientId()).isEqualTo(9L);
+        assertThat(notification.getIncidentId()).isEqualTo(42L);
+        assertThat(notification.getMessage())
+                .isEqualTo("Se te ha retirado la incidencia «Farola apagada»: ya no la tienes asignada");
+        assertThat(notification.getEventKey()).isEqualTo("AssignmentWithdrawn:42:2026-10-29T10:00:00.123456Z");
+        assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
+        verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void onAssignmentWithdrawn_withEmail_queuesTheEmail() {
+        // given (spec 018, criterio 15)
+        when(incidentService.findById(42L)).thenReturn(incident());
+        givenEmailPreference(9L, true);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
+        Notification stored = mock(Notification.class);
+        when(stored.getId()).thenReturn(58L);
+        when(notificationRepository.findByEventKeyAndRecipientId("AssignmentWithdrawn:42:2026-10-29T10:00:00.123456Z",
+                9L)).thenReturn(Optional.of(stored));
+
+        // when
+        listener.on(new AssignmentWithdrawn(42L, 9L, OCCURRED_AT));
+
+        // then
+        assertThat(createdNotification().getEmailStatus()).isEqualTo(EmailStatus.PENDING);
+        verify(eventPublisher).publishEvent(new NotificationCreated(58L));
+    }
+
+    @Test
+    void onAssignmentWithdrawn_alreadyStored_publishesNothing() {
+        // given (spec 018, criterio 16): el evento llega por segunda vez
+        when(incidentService.findById(42L)).thenReturn(incident());
+        givenEmailPreference(9L, true);
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(0);
+
+        // when
+        listener.on(new AssignmentWithdrawn(42L, 9L, OCCURRED_AT));
+
+        // then
+        verifyNoInteractions(eventPublisher);
+    }
+
     private void givenEmailPreference(long userId, boolean emailEnabled) {
         NotificationPreference preference = mock(NotificationPreference.class);
         when(preference.isEmailEnabled()).thenReturn(emailEnabled);
@@ -351,7 +593,7 @@ class NotificationListenerTest {
 
     private static IncidentResponse incident() {
         Instant now = Instant.parse("2026-10-29T09:00:00Z");
-        return new IncidentResponse(42L, CITIZEN, "Farola apagada", null, null, 36.7196, -4.4214,
+        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), CITIZEN, "Farola apagada", null, null, 36.7196, -4.4214,
                 LocationSource.MAP, null, null, IncidentStatus.VALIDATED, null, now, now);
     }
 }

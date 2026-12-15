@@ -1,0 +1,1 @@
+select a1_0.id,a1_0.attempted_at,a1_0.content_type,a1_0.created_at,a1_0.expires_at,a1_0.idempotency_key,a1_0.incident_id,a1_0.received_sha256,a1_0.sha256,a1_0.size_bytes,a1_0.status,a1_0.storage_key,a1_0.storage_location,a1_0.uploader_id from attachments a1_0 where a1_0.incident_id=$1 and a1_0.status='AVAILABLE' order by a1_0.created_at desc,a1_0.id desc fetch first $2 rows only

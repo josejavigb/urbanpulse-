@@ -12,6 +12,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanpulse.backend.incidents.CitizenReportCriteria;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
@@ -22,6 +23,7 @@ import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -37,7 +39,10 @@ import org.springframework.test.web.servlet.MockMvc;
 @WebMvcTest(IncidentController.class)
 class IncidentControllerTest {
 
+    private static final CitizenReportCriteria DEFAULT_CRITERIA =
+            new CitizenReportCriteria(null, null, CitizenReportCriteria.Order.CREATED_AT_DESC);
     private static final Instant NOW = Instant.parse("2026-10-24T09:30:00Z");
+    private static final UUID INCIDENT_UUID = UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42");
 
     private static final String VALID_BODY = """
             {"title": "Farola rota", "description": "No funciona", "categoryId": 3,
@@ -61,6 +66,7 @@ class IncidentControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", endsWith("/api/v1/incidents/42")))
                 .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.uuid").value(INCIDENT_UUID.toString()))
                 .andExpect(jsonPath("$.status").value("REPORTED"))
                 .andExpect(jsonPath("$.createdAt").value("2026-10-24T09:30:00Z"));
     }
@@ -73,7 +79,8 @@ class IncidentControllerTest {
         // when / then
         mvc.perform(get("/api/v1/incidents/42"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(42));
+                .andExpect(jsonPath("$.id").value(42))
+                .andExpect(jsonPath("$.uuid").value(INCIDENT_UUID.toString()));
     }
 
     @Test
@@ -93,33 +100,51 @@ class IncidentControllerTest {
     void findMine_withDefaults_returns200WithPage() throws Exception {
         // given
         IncidentSummary summary = new IncidentSummary(
-                42L, "Farola apagada", IncidentStatus.VALIDATED, 3L, NOW, NOW);
-        when(incidentService.findMine(20, null)).thenReturn(new CursorPage<>(List.of(summary), "tok"));
+                42L, INCIDENT_UUID, "Farola apagada", IncidentStatus.VALIDATED, 3L, NOW, NOW);
+        when(incidentService.findMine(20, null, DEFAULT_CRITERIA)).thenReturn(new CursorPage<>(List.of(summary), "tok"));
 
         // when / then
         mvc.perform(get("/api/v1/incidents").param("reporter", "me"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(42))
+                .andExpect(jsonPath("$.items[0].uuid").value(INCIDENT_UUID.toString()))
                 .andExpect(jsonPath("$.items[0].status").value("VALIDATED"))
                 .andExpect(jsonPath("$.nextPageToken").value("tok"));
 
-        verify(incidentService).findMine(20, null);
+        verify(incidentService).findMine(20, null, DEFAULT_CRITERIA);
     }
 
     @Test
     void findMine_withPageSizeAndToken_passesThem() throws Exception {
         // given
-        when(incidentService.findMine(5, "abc")).thenReturn(new CursorPage<>(List.of(), null));
+        when(incidentService.findMine(5, "abc", DEFAULT_CRITERIA)).thenReturn(new CursorPage<>(List.of(), null));
 
         // when / then
         mvc.perform(get("/api/v1/incidents?reporter=me&pageSize=5&pageToken=abc"))
                 .andExpect(status().isOk());
 
-        verify(incidentService).findMine(5, "abc");
+        verify(incidentService).findMine(5, "abc", DEFAULT_CRITERIA);
+    }
+
+    @Test
+    void findMine_withFilters_passesTypedCriteriaAndOpaqueCursor() throws Exception {
+        var criteria = new CitizenReportCriteria(IncidentStatus.IN_PROGRESS, 7L,
+                CitizenReportCriteria.Order.CREATED_AT_ASC);
+        when(incidentService.findMine(20, "opaque", criteria)).thenReturn(new CursorPage<>(List.of(), null));
+
+        mvc.perform(get("/api/v1/incidents").param("reporter", "me")
+                        .param("status", "IN_PROGRESS").param("categoryId", "7")
+                        .param("sort", "createdAtAsc").param("pageToken", "opaque"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items").isEmpty());
+
+        verify(incidentService).findMine(20, "opaque", criteria);
     }
 
     @ParameterizedTest
-    @CsvSource({"reporter=me&pageSize=0, pageSize", "reporter=me&pageSize=101, pageSize", "reporter=other, reporter"})
+    @CsvSource({"reporter=me&pageSize=0, pageSize", "reporter=me&pageSize=101, pageSize", "reporter=other, reporter",
+            "reporter=me&categoryId=0, categoryId", "reporter=me&categoryId=-1, categoryId",
+            "reporter=me&sort=updatedAtAsc, sort"})
     void findMine_withInvalidParams_returns422WithoutCallingService(String query, String field) throws Exception {
         // when / then
         mvc.perform(get("/api/v1/incidents?" + query))
@@ -132,7 +157,7 @@ class IncidentControllerTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"", "reporter=me&pageSize=abc"})
+    @ValueSource(strings = {"", "reporter=me&pageSize=abc", "reporter=me&categoryId=abc", "reporter=me&status=UNKNOWN"})
     void findMine_withMissingReporterOrWrongType_returns400WithoutCallingService(String query) throws Exception {
         // when / then
         mvc.perform(get("/api/v1/incidents?" + query))
@@ -145,7 +170,7 @@ class IncidentControllerTest {
     @Test
     void findMine_withInvalidToken_returns400() throws Exception {
         // given
-        when(incidentService.findMine(20, "bad")).thenThrow(new PageCursor.InvalidPageTokenException("bad"));
+        when(incidentService.findMine(20, "bad", DEFAULT_CRITERIA)).thenThrow(new PageCursor.InvalidPageTokenException("bad"));
 
         // when / then
         mvc.perform(get("/api/v1/incidents?reporter=me&pageToken=bad"))
@@ -259,7 +284,7 @@ class IncidentControllerTest {
     }
 
     private static IncidentResponse response() {
-        return new IncidentResponse(42L, 1L, "Farola rota", "No funciona", 3L,
+        return new IncidentResponse(42L, INCIDENT_UUID, 1L, "Farola rota", "No funciona", 3L,
                 36.72, -4.42, LocationSource.MAP, null, null, IncidentStatus.REPORTED, null, NOW, NOW);
     }
 }

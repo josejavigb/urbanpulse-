@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.incidents;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -21,6 +23,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
@@ -78,6 +81,9 @@ class AttachmentIntegrationTest {
 
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    @MockitoBean
+    private TechnicianIncidentAccess technicianAccess;
 
     @Value("${urbanpulse.storage.path}")
     private Path configuredStorageRoot;
@@ -197,6 +203,34 @@ class AttachmentIntegrationTest {
         assertThat(pageToken).isNotNull();
         assertThat(idsOf(page2)).containsExactly(first);
         assertThat(JsonPath.<Object>read(page2, "$.nextPageToken")).isNull();
+    }
+
+    @Test
+    void paginacion_list_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
+        // given: spec shared/003, criterio 2. Tres adjuntos con la misma fecha (fijada por SQL) y uno anterior
+        long user = nextUser();
+        long incidentId = createIncidentFor(user);
+        long oldest = uploadJpegAndGetId(user, incidentId);
+        long tiedA = uploadJpegAndGetId(user, incidentId);
+        long tiedB = uploadJpegAndGetId(user, incidentId);
+        long tiedC = uploadJpegAndGetId(user, incidentId);
+        jdbc.update("update attachments set created_at = timestamptz '2026-01-01 10:00:00+00' where id in (?, ?, ?)",
+                tiedA, tiedB, tiedC);
+        jdbc.update("update attachments set created_at = timestamptz '2026-01-01 09:00:00+00' where id = ?", oldest);
+
+        // when: se recorren todas las páginas de una en una
+        List<Long> walked = new ArrayList<>();
+        String pageToken = null;
+        String page;
+        do {
+            page = list(user, incidentId, 1, pageToken).getResponse().getContentAsString();
+            walked.addAll(idsOf(page));
+            pageToken = JsonPath.read(page, "$.nextPageToken");
+        } while (pageToken != null && walked.size() <= 4);
+
+        // then: el empate se desempata por id descendente, sin repetir ni perder ninguno, y la última página es nula
+        assertThat(walked).containsExactly(tiedC, tiedB, tiedA, oldest);
+        assertThat(JsonPath.<Object>read(page, "$.nextPageToken")).isNull();
     }
 
     @Test
@@ -392,6 +426,63 @@ class AttachmentIntegrationTest {
     }
 
     @Test
+    void uploadListAndDownload_asTechnicianOutOfScope_return404LikeMissingAndStoreNothing(CapturedOutput output)
+            throws Exception {
+        // given: la incidencia no está en su ámbito (spec incidents/011, criterios 1 y 2)
+        long owner = nextUser();
+        long technician = nextUser();
+        long incidentId = createIncidentFor(owner);
+        long attachmentId = uploadJpegAndGetId(owner, incidentId);
+        as(technician, Role.TECHNICIAN);
+        when(technicianAccess.canSee(technician, incidentId)).thenReturn(false);
+        int rowsBefore = countRows();
+        int filesBefore = filesInStorage();
+
+        // when
+        MvcResult upload = upload(technician, incidentId,
+                new MockMultipartFile("file", "foto.jpg", "image/jpeg", jpeg()));
+        MvcResult list = list(technician, incidentId, null, null);
+        MvcResult download = mvc.perform(get("/api/v1/attachments/{id}/content", attachmentId)).andReturn();
+
+        // then: igual que una incidencia o un adjunto inexistentes, sin filas ni ficheros nuevos
+        assertIncidentNotFound(upload, incidentId);
+        assertIncidentNotFound(list, incidentId);
+        assertAttachmentNotFound(download, attachmentId);
+        assertThat(countRows()).isEqualTo(rowsBefore);
+        assertThat(filesInStorage()).isEqualTo(filesBefore);
+        assertThat(output.getAll())
+                .contains("Acceso denegado a la incidencia " + incidentId + " para el usuario " + technician);
+    }
+
+    @Test
+    void upload_asTechnicianWhoSeesButCannotContribute_returns403AndStoresNothing() throws Exception {
+        // given: la ve, pero no la empezó ni es el designado (spec incidents/011, criterio 6)
+        long owner = nextUser();
+        long technician = nextUser();
+        long incidentId = createIncidentFor(owner);
+        as(technician, Role.TECHNICIAN);
+        when(technicianAccess.canContribute(technician, incidentId)).thenReturn(false);
+        int rowsBefore = countRows();
+        int filesBefore = filesInStorage();
+        MockMultipartFile file = new MockMultipartFile("file", "foto.jpg", "image/jpeg", jpeg());
+
+        // when: sin clave y con clave de idempotencia (la reserva tampoco se crea)
+        MvcResult withoutKey = upload(technician, incidentId, file);
+        MvcResult withKey = mvc.perform(multipart(UPLOAD_URL, incidentId).file(file)
+                .header("Idempotency-Key", UUID.randomUUID().toString())).andReturn();
+
+        // then
+        for (MvcResult result : List.of(withoutKey, withKey)) {
+            assertThat(result.getResponse().getStatus()).isEqualTo(403);
+            assertThat(result.getResolvedException()).isInstanceOf(ForbiddenException.class);
+            assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                    .isEqualTo("FORBIDDEN");
+        }
+        assertThat(countRows()).isEqualTo(rowsBefore);
+        assertThat(filesInStorage()).isEqualTo(filesBefore);
+    }
+
+    @Test
     void download_asCitizenOnOthersAttachment_returns404LikeMissing(CapturedOutput output) throws Exception {
         // given
         long owner = nextUser();
@@ -499,6 +590,10 @@ class AttachmentIntegrationTest {
     private void as(long userId, Role role) {
         when(currentUserService.currentUserId()).thenReturn(userId);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        // El técnico, con la incidencia en su ámbito y permiso para aportar (spec 011); los casos fuera de ámbito lo
+        // cambian después. Los demás roles no consultan la interfaz.
+        when(technicianAccess.canSee(eq(userId), any())).thenReturn(true);
+        when(technicianAccess.canContribute(eq(userId), any())).thenReturn(true);
     }
 
     private MvcResult upload(long userId, long incidentId, MockMultipartFile file) throws Exception {

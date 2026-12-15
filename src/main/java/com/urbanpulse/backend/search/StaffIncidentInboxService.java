@@ -11,6 +11,7 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.lifecycle.AssignmentService;
 import com.urbanpulse.backend.shared.CursorPage;
+import com.urbanpulse.backend.shared.MalagaDays;
 import com.urbanpulse.backend.shared.PageCursor;
 import com.urbanpulse.backend.urbancontext.DistrictOption;
 import com.urbanpulse.backend.urbancontext.UrbanContextService;
@@ -20,7 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.time.DateTimeException;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -30,9 +31,10 @@ import java.util.Set;
 @Service
 public class StaffIncidentInboxService {
 
-    private static final ZoneId MALAGA_ZONE = ZoneId.of("Europe/Madrid");
     private static final int DEFAULT_PAGE_SIZE = 20;
     private static final int MAX_PAGE_SIZE = 100;
+    /** Lotes de incidents que se leen como mucho para llenar una página (spec search/011, decisión 3). */
+    static final int MAX_BATCHES = 5;
 
     private final CurrentUserService currentUserService;
     private final CatalogService catalogService;
@@ -54,6 +56,18 @@ public class StaffIncidentInboxService {
     public CursorPage<StaffIncidentSummary> search(StaffIncidentInboxFilters filters,
                                                     Integer requestedPageSize,
                                                     String pageToken) {
+        return search(filters, StaffInboxOrder.PRIORITY, requestedPageSize, pageToken);
+    }
+
+    /**
+     * La bandeja en el orden pedido. Con filtros de distrito o departamento, que se aplican después de leer cada lote,
+     * sigue leyendo lotes hasta llenar la página o llegar a MAX_BATCHES (spec search/011).
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<StaffIncidentSummary> search(StaffIncidentInboxFilters filters,
+                                                    StaffInboxOrder requestedOrder,
+                                                    Integer requestedPageSize,
+                                                    String pageToken) {
         currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
         int pageSize = requestedPageSize == null ? DEFAULT_PAGE_SIZE : requestedPageSize;
         if (pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
@@ -65,10 +79,11 @@ public class StaffIncidentInboxService {
         IncidentSearchCriteria incidentCriteria = new IncidentSearchCriteria(
                 statuses,
                 filters.categoryId(),
-                startOfDay(filters.createdFrom()),
+                MalagaDays.startOf(filters.createdFrom()),
                 startOfFollowingDay(filters.createdTo()),
                 filters.priority());
-        IncidentSearchCursor cursor = pageToken == null || pageToken.isBlank() ? null : decodeCursor(pageToken);
+        StaffInboxOrder order = requestedOrder == null ? StaffInboxOrder.PRIORITY : requestedOrder;
+        IncidentSearchCursor cursor = pageToken == null || pageToken.isBlank() ? null : decodeCursor(pageToken, order);
 
         Set<Long> assignedIncidentIds = filters.departmentId() == null
                 ? null
@@ -77,24 +92,44 @@ public class StaffIncidentInboxService {
             return new CursorPage<>(List.of(), null);
         }
 
-        IncidentSearchCandidatePage candidates = incidentService.searchForStaff(
-                incidentCriteria, cursor, pageSize);
-        List<IncidentSearchCandidate> matched = candidates.items();
-        if (assignedIncidentIds != null) {
-            matched = matched.stream().filter(candidate -> assignedIncidentIds.contains(candidate.id())).toList();
-        }
-        if (filters.districtId() != null) {
-            List<Long> candidateIds = matched.stream().map(IncidentSearchCandidate::id).toList();
-            Set<Long> districtMatches = new HashSet<>(
-                    urbanContextService.filterIncidentIdsByDistrict(candidateIds, filters.districtId()));
-            matched = matched.stream().filter(candidate -> districtMatches.contains(candidate.id())).toList();
+        List<IncidentSearchCandidate> matched = new ArrayList<>();
+        IncidentSearchCursor position = cursor;
+        boolean more = true;
+        for (int batch = 0; batch < MAX_BATCHES && more && matched.size() < pageSize; batch++) {
+            IncidentSearchCandidatePage candidates = incidentService.searchForStaff(
+                    incidentCriteria, order.incidentOrder(), position, pageSize);
+            Set<Long> accepted = acceptedIds(candidates.items(), assignedIncidentIds, filters.districtId());
+            more = candidates.hasMore();
+            List<IncidentSearchCandidate> items = candidates.items();
+            for (int index = 0; index < items.size(); index++) {
+                IncidentSearchCandidate candidate = items.get(index);
+                position = candidate.cursor();
+                if (accepted.contains(candidate.id())) {
+                    matched.add(candidate);
+                }
+                if (matched.size() == pageSize) {
+                    // La página se corta aquí: lo que queda del lote se vuelve a leer en la siguiente
+                    more = more || index < items.size() - 1;
+                    break;
+                }
+            }
         }
 
-        String nextPageToken = null;
-        if (candidates.hasMore() && !candidates.items().isEmpty()) {
-            nextPageToken = encodeCursor(candidates.items().get(candidates.items().size() - 1).cursor());
-        }
+        String nextPageToken = more && position != null ? encodeCursor(position, order) : null;
         return new CursorPage<>(matched.stream().map(StaffIncidentInboxService::toSummary).toList(), nextPageToken);
+    }
+
+    /** Los ids de un lote que pasan los filtros de departamento y distrito, que no aplica incidents. */
+    private Set<Long> acceptedIds(List<IncidentSearchCandidate> items, Set<Long> assignedIncidentIds,
+                                  String districtId) {
+        List<Long> ids = items.stream()
+                .map(IncidentSearchCandidate::id)
+                .filter(id -> assignedIncidentIds == null || assignedIncidentIds.contains(id))
+                .toList();
+        if (districtId == null || ids.isEmpty()) {
+            return new HashSet<>(ids);
+        }
+        return new HashSet<>(urbanContextService.filterIncidentIdsByDistrict(ids, districtId));
     }
 
     @Transactional(readOnly = true)
@@ -144,16 +179,9 @@ public class StaffIncidentInboxService {
         return defaults;
     }
 
-    private static java.time.Instant startOfDay(LocalDate date) {
-        return date == null ? null : date.atStartOfDay(MALAGA_ZONE).toInstant();
-    }
-
     private static java.time.Instant startOfFollowingDay(LocalDate date) {
-        if (date == null) {
-            return null;
-        }
         try {
-            return date.plusDays(1).atStartOfDay(MALAGA_ZONE).toInstant();
+            return MalagaDays.startOfFollowingDay(date);
         } catch (DateTimeException exception) {
             throw new InvalidStaffInboxFilterException("createdTo");
         }
@@ -164,23 +192,27 @@ public class StaffIncidentInboxService {
                 candidate.priority(), candidate.createdAt(), candidate.updatedAt());
     }
 
-    private static String encodeCursor(IncidentSearchCursor cursor) {
+    // El token lleva el orden; uno sin orden es de antes de la spec search/011 y vale como PRIORITY (decisión 2)
+    private static String encodeCursor(IncidentSearchCursor cursor, StaffInboxOrder order) {
         String priority = cursor.priority() == null ? "-" : cursor.priority().name();
-        String payload = priority + "|" + cursor.createdAt() + "|" + cursor.id();
+        String payload = order.name() + "|" + priority + "|" + cursor.createdAt() + "|" + cursor.id();
         return Base64.getUrlEncoder().withoutPadding()
                 .encodeToString(payload.getBytes(StandardCharsets.UTF_8));
     }
 
-    private static IncidentSearchCursor decodeCursor(String token) {
+    private static IncidentSearchCursor decodeCursor(String token, StaffInboxOrder order) {
         try {
             String payload = new String(Base64.getUrlDecoder().decode(token), StandardCharsets.UTF_8);
             String[] parts = payload.split("\\|", -1);
-            if (parts.length != 3) {
+            if (parts.length == 3) {
+                parts = new String[] {StaffInboxOrder.PRIORITY.name(), parts[0], parts[1], parts[2]};
+            }
+            if (parts.length != 4 || StaffInboxOrder.valueOf(parts[0]) != order) {
                 throw new IllegalArgumentException("Invalid cursor");
             }
-            var priority = "-".equals(parts[0]) ? null
-                    : com.urbanpulse.backend.incidents.IncidentPriority.valueOf(parts[0]);
-            return new IncidentSearchCursor(priority, java.time.Instant.parse(parts[1]), Long.valueOf(parts[2]));
+            var priority = "-".equals(parts[1]) ? null
+                    : com.urbanpulse.backend.incidents.IncidentPriority.valueOf(parts[1]);
+            return new IncidentSearchCursor(priority, java.time.Instant.parse(parts[2]), Long.valueOf(parts[3]));
         } catch (IllegalArgumentException | java.time.DateTimeException exception) {
             throw new PageCursor.InvalidPageTokenException(token);
         }

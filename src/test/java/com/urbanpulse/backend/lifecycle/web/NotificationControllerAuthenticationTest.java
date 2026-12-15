@@ -3,6 +3,7 @@ package com.urbanpulse.backend.lifecycle.web;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -15,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -42,10 +44,36 @@ class NotificationControllerAuthenticationTest {
     }
 
     @Test
+    void listMine_withDateFilterButWithoutToken_returns401() throws Exception {
+        // when / then (spec lifecycle/019, criterio 12)
+        mvc.perform(get("/api/v1/notifications?createdFrom=2026-12-06&createdTo=2026-12-06"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
     void listMine_withMalformedToken_returns401() throws Exception {
         // when / then
         mvc.perform(get("/api/v1/notifications").header("Authorization", "Bearer no-es-un-jwt"))
                 .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
+    }
+
+    @Test
+    void countMyUnread_withoutToken_returns401ProblemDetail() throws Exception {
+        // when / then (spec lifecycle/009, criterio 5)
+        mvc.perform(get("/api/v1/notifications/unread-count"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
+    }
+
+    @Test
+    void countMyUnread_withMalformedToken_returns401ProblemDetail() throws Exception {
+        // when / then (criterio 5)
+        mvc.perform(get("/api/v1/notifications/unread-count").header("Authorization", "Bearer no-es-un-jwt"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(jsonPath("$.code").value("INVALID_TOKEN"));
     }
 

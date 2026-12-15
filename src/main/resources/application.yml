@@ -15,8 +15,10 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
-  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle y urbancontext: con 2 hilos, una
-  # importacion larga no retrasa el cierre automatico (spec lifecycle/008, D-L15)
+  # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext, incidents (conciliacion de
+  # adjuntos, spec incidents/016) y las metricas del registro de eventos (shared, cada 15 s): con 2 hilos, una importacion
+  # larga no retrasa el cierre automatico (spec lifecycle/008, D-L15). Si las metricas se retrasan, la antiguedad del
+  # pendiente mas antiguo sigue creciendo (spec shared/001)
   task:
     scheduling:
       pool:
@@ -37,7 +39,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate # el esquema lo crea Flyway (ADR-0005); Hibernate solo comprueba que coincide
-    show-sql: true
+    show-sql: false # solo en dev (spec shared/001): escribir cada consulta cuesta en las mediciones
     properties:
       hibernate:
         format_sql: true
@@ -57,10 +59,38 @@ server:
     # Tomcat solo descarta 2 MB de cuerpo sobrante por defecto: con subidas mayores cortaria la conexion antes de
     # responder 413. Con 100 MB, una subida de hasta ~120 MB recibe el 413; por encima, se corta (sin leer sin limite).
     max-swallow-size: 100MB
+    # Métricas de hilos y sesiones de Tomcat para Micrometer (ADR-0027, spec shared/001)
+    mbeanregistry:
+      enabled: true
+
+# Observabilidad (ADR-0027, spec shared/001): Actuator solo en el puerto de gestión, que no se publica fuera de la red
+# interna de Docker, y solo health y prometheus. Las etiquetas usan la ruta como plantilla, nunca ids.
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  # La salud dice si la API puede atender (base de datos incluida). El correo es un canal secundario (ADR-0013): un SMTP
+  # caído no debe marcar el backend como caído en Docker Compose (spec shared/001)
+  health:
+    mail:
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        hikaricp.connections.acquire: true
 
 logging:
   pattern:
     level: "%5p [%X{requestId:-}]" # cada linea de log lleva el X-Request-ID de su peticion (spec identity/002)
+  # Texto por defecto (desarrollo y tests). JSON con el perfil perf y en Docker, con LOGGING_STRUCTURED_FORMAT_CONSOLE=ecs
+  # (ADR-0027, spec shared/001); el requestId va entonces como campo del MDC
+  structured:
+    format:
+      console: ${LOGGING_STRUCTURED_FORMAT_CONSOLE:}
 
 springdoc:
   swagger-ui:
@@ -73,12 +103,34 @@ urbanpulse:
   storage:
     # Directorio de los ficheros de los adjuntos (ADR-0010). Se crea al arrancar si no existe.
     path: ${URBANPULSE_STORAGE_PATH:./data/attachments}
+    # Almacen donde se escriben los adjuntos nuevos (spec incidents/013): LOCAL (disco) u OBJECT. Cada adjunto se lee del suyo.
+    active-location: LOCAL
   incidents:
     # Espera maxima del bloqueo de fila en los cambios de estado (spec incidents/007, decision 3). Al agotarse: 409 INCIDENT_LOCKED.
     lock-timeout: 3s
+    # Subida de adjuntos con Idempotency-Key (spec incidents/016, T13)
+    attachments:
+      # Tiempo desde el inicio de un intento durante el que se considera en curso: repetir la clave da 409
+      # IDEMPOTENCY_KEY_IN_PROGRESS. Es el plazo de una peticion de subida (DD-005)
+      upload-in-progress-timeout: 2m
+      # Vida de una reserva: pasado este plazo sin completarse, la conciliacion la caduca (EXPIRED)
+      reservation-ttl: 24h
+      # Cuotas de subida (spec incidents/016, criterio 8): adjuntos AVAILABLE o PENDING por incidencia y bytes por
+      # usuario en las ultimas 24 h. Superarlas da 422 ATTACHMENT_QUOTA_EXCEEDED
+      max-per-incident: 10
+      max-bytes-per-user-per-day: 200MB
+      # Conciliacion (spec incidents/016, T11): resuelve las reservas PENDING cuyo intento empezo hace mas de
+      # reconcile-after, que debe ser mayor que upload-in-progress-timeout (se comprueba al arrancar), y borra los
+      # objetos sin fila viva mas antiguos que orphan-grace
+      reconcile-after: 15m
+      orphan-grace: 24h
+      # Cuando corre la conciliacion: cron de Spring; "-" la desactiva
+      reconcile-cron: ${URBANPULSE_ATTACHMENTS_RECONCILE_CRON:0 */10 * * * *}
   lifecycle:
     # Cierre automatico de las incidencias resueltas (spec lifecycle/006): dias en RESOLVED sin reabrir antes de cerrarlas
     auto-close-days: ${URBANPULSE_AUTO_CLOSE_DAYS:7}
+    # Dias antes del cierre automatico en que se avisa al ciudadano (spec lifecycle/017); 0 desactiva el aviso
+    auto-close-warning-days: ${URBANPULSE_AUTO_CLOSE_WARNING_DAYS:2}
     # Cuando corre la tarea: cron de Spring (segundo minuto hora dia mes dia-semana) en la zona horaria del servidor; "-" la desactiva
     auto-close-cron: ${URBANPULSE_AUTO_CLOSE_CRON:0 0 3 * * *}
   mail:
@@ -87,3 +139,9 @@ urbanpulse:
     # Intentos por correo y espera entre ellos; solo se reintenta si no se pudo conectar con el servidor (spec lifecycle/008)
     max-attempts: ${URBANPULSE_MAIL_MAX_ATTEMPTS:3}
     retry-delay: ${URBANPULSE_MAIL_RETRY_DELAY:2s}
+    # Tiempo en SENDING tras el que un correo pasa a FAILED, sin reenviarlo (issue #260, D-L20). Un envio tarda como
+    # mucho ~3 min (conexiones a la base de datos, intentos, esperas y tiempos de espera del SMTP): 10 min deja margen.
+    # Si se suben max-attempts, retry-delay o los tiempos de espera de spring.mail, revisa este valor.
+    sending-timeout: ${URBANPULSE_MAIL_SENDING_TIMEOUT:10m}
+    # Cuando busca la tarea los correos atascados: cron de Spring; "-" la desactiva
+    sending-timeout-cron: ${URBANPULSE_MAIL_SENDING_TIMEOUT_CRON:0 */5 * * * *}

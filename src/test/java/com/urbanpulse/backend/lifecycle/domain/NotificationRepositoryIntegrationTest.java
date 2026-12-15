@@ -127,6 +127,49 @@ class NotificationRepositoryIntegrationTest {
     }
 
     @Test
+    void findInRange_includesFromExcludesToAndKeepsTheOrderAndTheRecipient() {
+        // given (spec lifecycle/019, criterios 1 y 6): el rango [from, to) de un día
+        long recipient = NEXT_RECIPIENT.incrementAndGet();
+        save(recipient, "before", "2026-12-05T22:59:59Z");
+        Notification atFrom = save(recipient, "atFrom", "2026-12-05T23:00:00Z");
+        Notification inside = save(recipient, "inside", "2026-12-06T12:00:00Z");
+        save(recipient, "atTo", "2026-12-06T23:00:00Z");
+        save(NEXT_RECIPIENT.incrementAndGet(), "other", "2026-12-06T12:00:00Z");
+        Instant from = Instant.parse("2026-12-05T23:00:00Z");
+        Instant to = Instant.parse("2026-12-06T23:00:00Z");
+
+        // when
+        List<Notification> page = repository.findByRecipientIdInRange(recipient, from, to, Limit.of(10));
+
+        // then
+        assertThat(page).extracting(Notification::getId).containsExactly(inside.getId(), atFrom.getId());
+    }
+
+    @Test
+    void findInRangeAfter_pagesWithinTheRangeAndBreaksTiesById() {
+        // given (spec lifecycle/019, criterios 4 y 5)
+        long recipient = NEXT_RECIPIENT.incrementAndGet();
+        save(recipient, "outside", "2026-12-01T10:00:00Z");
+        Notification older = save(recipient, "k1", "2026-12-06T10:00:00Z");
+        Notification tieOlder = save(recipient, "k2", "2026-12-06T11:00:00Z");
+        Notification tieNewer = save(recipient, "k3", "2026-12-06T11:00:00Z");
+        Instant from = Instant.parse("2026-12-05T23:00:00Z");
+        Instant to = Instant.parse("2026-12-06T23:00:00Z");
+
+        // when
+        List<Notification> first = repository.findByRecipientIdInRange(recipient, from, to, Limit.of(1));
+        List<Notification> second = repository.findByRecipientIdInRangeAfter(recipient, from, to,
+                tieNewer.getCreatedAt(), tieNewer.getId(), Limit.of(1));
+        List<Notification> third = repository.findByRecipientIdInRangeAfter(recipient, from, to,
+                tieOlder.getCreatedAt(), tieOlder.getId(), Limit.of(5));
+
+        // then
+        assertThat(first).extracting(Notification::getId).containsExactly(tieNewer.getId());
+        assertThat(second).extracting(Notification::getId).containsExactly(tieOlder.getId());
+        assertThat(third).extracting(Notification::getId).containsExactly(older.getId());
+    }
+
+    @Test
     void findByIdAndRecipientId_onlyFindsOwnNotification() {
         // given (criterio 7: la de otra persona no se encuentra)
         long recipient = NEXT_RECIPIENT.incrementAndGet();
@@ -183,6 +226,39 @@ class NotificationRepositoryIntegrationTest {
                     "select id from notifications where recipient_id = ?", Long.class, recipient));
         });
         assertThat(repository.findByEventKeyAndRecipientId("CommentAdded:otra", recipient)).isEmpty();
+    }
+
+    @Test
+    void countByRecipientIdAndReadFalse_countsOnlyOwnUnread() {
+        // given (spec lifecycle/009, criterio 1): 3 sin leer y 2 leídos, y uno sin leer de otro usuario
+        long recipient = NEXT_RECIPIENT.incrementAndGet();
+        save(recipient, "k1", "2026-10-29T10:00:00Z");
+        save(recipient, "k2", "2026-10-29T11:00:00Z");
+        save(recipient, "k3", "2026-10-29T12:00:00Z");
+        saveRead(recipient, "k4", "2026-10-29T13:00:00Z");
+        saveRead(recipient, "k5", "2026-10-29T14:00:00Z");
+        save(NEXT_RECIPIENT.incrementAndGet(), "k6", "2026-10-29T15:00:00Z");
+
+        // when / then
+        assertThat(repository.countByRecipientIdAndReadFalse(recipient)).isEqualTo(3);
+    }
+
+    @Test
+    void countByRecipientIdAndReadFalse_withoutUnread_returnsZero() {
+        // given (criterio 2): uno sin avisos y otro con todos leídos
+        long withoutNotifications = NEXT_RECIPIENT.incrementAndGet();
+        long allRead = NEXT_RECIPIENT.incrementAndGet();
+        saveRead(allRead, "k1", "2026-10-29T10:00:00Z");
+
+        // when / then
+        assertThat(repository.countByRecipientIdAndReadFalse(withoutNotifications)).isZero();
+        assertThat(repository.countByRecipientIdAndReadFalse(allRead)).isZero();
+    }
+
+    private Notification saveRead(long recipient, String eventKey, String createdAt) {
+        Notification notification = Notification.create(recipient, 42L, "Mensaje", eventKey, Instant.parse(createdAt));
+        notification.markRead();
+        return repository.save(notification);
     }
 
     private Notification save(long recipient, String eventKey, String createdAt) {

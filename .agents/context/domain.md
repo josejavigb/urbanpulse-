@@ -15,7 +15,7 @@ Fuente: enunciado del proyecto y propuesta de reparto v12. **La lista oficial de
 | Activo urbano | `UrbanAsset` | Parada EMT, contenedor, semáforo…, con distancia y confianza |
 | Contexto urbano | `UrbanContext` | Fotografía reproducible del contexto en el instante del reporte |
 | Observación externa | `ExternalObservation` | Fuente, `observedAt`, `ingestedAt`, `expiresAt`, unidad y calidad |
-| Usuario | `User` | Roles: `CITIZEN`, `OPERATOR`, `TECHNICIAN`, `ADMIN` (`ANALYST` más adelante) |
+| Usuario | `User` | Roles: `CITIZEN`, `OPERATOR`, `TECHNICIAN`, `ADMIN` y `AUDITOR` (solo lee la auditoría, spec `identity/013`; `ANALYST` más adelante) |
 | Categoría / Departamento | `Category` / `Department` | Catálogos que gestiona el administrador |
 | Registro de auditoría | `AuditLog` | Acciones administrativas y decisiones asistidas |
 
@@ -32,6 +32,7 @@ stateDiagram-v2
     ASSIGNED --> ASSIGNED: reasignar a otro departamento
     ASSIGNED --> IN_PROGRESS: el técnico empieza
     IN_PROGRESS --> RESOLVED: el técnico resuelve
+    IN_PROGRESS --> ASSIGNED: reasignar en curso
     RESOLVED --> CLOSED: cerrar, o pasa el plazo
     RESOLVED --> REOPENED: reabrir
     REOPENED --> ASSIGNED: reasignar
@@ -47,24 +48,22 @@ Transiciones que define el enunciado: REPORTED→VALIDATED, REPORTED→REJECTED,
 2. "Solicitar información" no es un estado: es un `StatusChange` de `REPORTED` a `REPORTED`, con motivo.
 3. Se puede rechazar tras VALIDATED (VALIDATED→REJECTED), como dice `docs/rf.md`.
 4. El cierre por plazo va en su propia spec (`lifecycle/006`). El operador también cierra a mano (`:close`).
-5. ASSIGNED→ASSIGNED: reasignar a otro departamento no es un estado nuevo, es un `StatusChange` de `ASSIGNED` a `ASSIGNED` con motivo. Una incidencia en `IN_PROGRESS` no se reasigna (deuda D-L7).
+5. ASSIGNED→ASSIGNED: reasignar a otro departamento no es un estado nuevo, es un `StatusChange` de `ASSIGNED` a `ASSIGNED` con motivo. Una incidencia en `IN_PROGRESS` sí se reasigna y vuelve a `ASSIGNED` (IN_PROGRESS→ASSIGNED): el técnico que la había empezado deja de poder resolverla y el nuevo la empieza con `:start` (spec [`lifecycle/018`](../../docs/specs/lifecycle/018-reasignar-en-curso/spec.md), cierra la D-L7).
 
 Toda transición no listada devuelve **409** con `code: INVALID_STATUS_TRANSITION`.
 
-## Requisitos de la v1 (propuesta v12)
+## Alcance por versión
 
-Según la propuesta v12 se cubren 23 de los 26, y quedan fuera **RF20** (asistencia con un modelo entrenado), **RF25** (correlación histórica) y **RAG**. Además, el equipo acotó la v1 a lo urbano con datos de Málaga:
-
-- **RF10:** solo prioridad manual; la asistida es predicción.
+- **`v0.1.0`** (primera versión, entregada; es la "v1" de las specs y ADR anteriores): según la propuesta v12, 23 de los 26 RF, acotados a lo urbano con datos de Málaga. Sin meteorología (RF23), sin dirección normalizada (RF04, deuda D-05 de `incidents`), sin similitud por texto (RF16) y sin informes (RF19).
+- **`v1.0.0`** (entrega final): los 26 RF de `docs/rf.md`. RF04 sale del callejero municipal, sin geocodificador externo (#335); RF16 suma la similitud por texto (#334); RF19 va en #45; RF23 trae la meteorología de la AEMET con el servicio de datos externos (DD-002). Lo que el enunciado marca en rojo queda fuera (profesor, 2026-12-15): el actor analista, entrenar y evaluar modelos, el **RAG** y `KnowledgeDocument`. **RF20** (asistencia inteligente) y **RF25** (correlación histórica) se quedan en lo que ya hay, sin modelos. Fecha máxima de entrega: 10 de enero.
+- **RF10:** prioridad manual o asistida por una sugerencia por categoría (spec `lifecycle/012`); la predicción sería el RF20.
 - **RF14:** notificaciones dentro de la app y, si el usuario lo activa, también por correo (ADR-0013, spec `lifecycle/005`).
-- **RF23:** solo fuentes de Málaga, sin meteorología.
-- **RF04:** sin geocodificador externo.
 
 Requisitos con trampa:
 
 - **RF04:** coordenadas + dirección normalizada + **precisión** de la localización (`accuracyMeters`).
 - **RF05:** validar tipo y tamaño de los adjuntos.
 - **RF10:** prioridad manual o asistida, **guardando siempre la justificación**.
-- **RF16:** proximidad + tiempo (+ semántica, que no entra en la v1). Se sugiere; no se bloquea.
+- **RF16:** proximidad + tiempo + semántica (la similitud por texto llega en la `v1.0.0`, #334). Se sugiere; no se bloquea.
 - **RF22:** si hay varios activos cercanos, se **presentan opciones**; no se asume uno.
 - **RF26:** una fuente externa caída nunca impide crear la incidencia (ADR-0004).

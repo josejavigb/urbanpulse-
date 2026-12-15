@@ -73,9 +73,20 @@ describe('LocationPicker', () => {
     expect(latitude()).toHaveValue('36.720100')
     expect(longitude()).toHaveValue('-4.420300')
     expect(screen.getByText(/Origen:/)).toHaveTextContent('Origen: GPS (± 12 m).')
-    expect(leaflet.setView).toHaveBeenCalledWith([36.7201, -4.4203], 16)
+    expect(leaflet.setView).toHaveBeenCalledWith([36.7201, -4.4203], 16, { animate: false })
     expect(screen.getByTestId('marker')).toHaveAttribute('data-center', '36.7201,-4.4203')
     expect(last()).toMatchObject({ source: 'GPS', accuracyMeters: 12.4 })
+  })
+
+  // #325: setView animado seguía en marcha si se enviaba la incidencia y el mapa se desmontaba, y Leaflet lanzaba
+  // "Cannot read properties of undefined (reading '_leaflet_pos')". El mapa salta al punto sin animación.
+  it('regression: el mapa se centra en el punto del GPS sin animación, para que salir de la pantalla no deje una animación en marcha (#325)', async () => {
+    setGeolocation(true, granted())
+    render(<Harness />)
+
+    await userEvent.click(gpsButton())
+
+    expect(leaflet.setView).toHaveBeenCalledWith([36.7201, -4.4203], 16, { animate: false })
   })
 
   it('criterio 4: tras el GPS, un clic en el mapa pasa a Mapa y descarta la precisión', async () => {
@@ -145,7 +156,7 @@ describe('LocationPicker', () => {
     expect(last()).toMatchObject({ latitude: '36,72', longitude: '-4,42', source: 'MANUAL' })
     expect(last().accuracyMeters).toBeUndefined()
     expect(screen.getByTestId('marker')).toHaveAttribute('data-center', '36.72,-4.42')
-    expect(leaflet.setView).toHaveBeenLastCalledWith([36.72, -4.42], 16)
+    expect(leaflet.setView).toHaveBeenLastCalledWith([36.72, -4.42], 16, { animate: false })
     expect(screen.getByText(/Origen:/)).toHaveTextContent('Origen: Coordenadas.')
   })
 

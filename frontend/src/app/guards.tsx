@@ -1,14 +1,16 @@
 import type { ReactNode } from 'react'
 import { Navigate, Outlet, useLocation } from 'react-router'
+import { UnreadCountProvider } from '../features/lifecycle/notifications/UnreadCountProvider'
 import type { Role } from '../lib/labels'
+import { AccessDenied } from './AccessDenied'
 import { useSession } from '../session/context'
 import { canAccess, homeOf } from './access'
-import { BottomNav } from './BottomNav'
+import { TopNav } from './TopNav'
 import './app.css'
 
 /**
  * Rutas con sesión: sin ella, a /login recordando a dónde iba (salvo después de "Salir"). Con ella, la pantalla y la
- * barra inferior.
+ * cabecera, con el número de avisos sin leer (spec frontend/010).
  */
 export function RequireSession() {
   const { status, user, loggedOut } = useSession()
@@ -17,18 +19,21 @@ export function RequireSession() {
   const from = `${location.pathname}${location.search}${location.hash}`
   if (!user) return <Navigate to="/login" replace state={loggedOut ? null : { from }} />
   return (
-    <div className="up-shell">
-      <Outlet />
-      <BottomNav role={user.role} />
-    </div>
+    <UnreadCountProvider>
+      <div className="up-shell">
+        <a className="up-skip-link" href="#main-content">Saltar al contenido</a>
+        <TopNav user={user} />
+        <Outlet />
+      </div>
+    </UnreadCountProvider>
   )
 }
 
-/** Una ruta que su rol no puede ver lleva a su inicio. */
+/** Una ruta que su rol no puede ver muestra el aviso de acceso denegado, sin cerrar la sesión (spec frontend/019). */
 export function RequireRole({ roles, children }: { roles: readonly Role[]; children: ReactNode }) {
   const { user } = useSession()
   if (!user) return null
-  return roles.includes(user.role) ? children : <Navigate to={homeOf(user.role)} replace />
+  return roles.includes(user.role) ? children : <AccessDenied role={user.role} />
 }
 
 /**
