@@ -1,0 +1,2 @@
+# Par de claves del token para los tests, generado en memoria (spec identity/015)
+org.springframework.boot.EnvironmentPostProcessor=com.urbanpulse.backend.TestJwtKeys
