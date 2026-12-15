@@ -75,6 +75,18 @@ export function median(values) {
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
 }
 
+/**
+ * El percentil p (1 a 100) por el método del rango más cercano: se ordenan los valores de menor a mayor y se toma el que
+ * está en la posición ceil(p / 100 * n), contando desde 1. Con 30 valores, el p95 es el 29.º. Es siempre una medida
+ * real, no una interpolación.
+ */
+export function percentile(values, p) {
+  if (values.length === 0) throw new ExplainError('No hay ejecuciones medidas')
+  if (!(p > 0 && p <= 100)) throw new ExplainError(`Percentil no válido: ${p}`)
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.ceil(p / 100 * sorted.length) - 1]
+}
+
 function nodes(plan) {
   return [plan, ...(plan.Plans ?? []).flatMap(nodes)]
 }

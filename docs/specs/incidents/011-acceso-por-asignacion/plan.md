@@ -227,6 +227,7 @@ Paso de la segunda PR, que va encima de la rama de la primera y se fusiona justo
   - Primera pasada de `verify`: fallaron tres tests existentes de `lifecycle` (`AssignmentIntegrationTest`, `PriorityIntegrationTest` y `PrioritySuggestionIntegrationTest`) que leían como `TECHNICIAN` sin ámbito. Se les da al técnico un departamento con la incidencia asignada, sin quitar aserciones.
   - `spec-verifier`: sin hallazgos críticos. Se corrigió después el test HTTP de extremo a extremo con el bean real, el texto de D-22 y los párrafos de la spec que describían los historiales como pendientes.
   - Sin cubrir de extremo a extremo con el bean real: el mapa, los adjuntos y la descarga.
+  - Medición de `visibleAmong` con 1.001 ids (2026-12-15): `scripts/volume-data/visible-among-cost.mjs`, con su test y el SQL capturado por `AssignmentQuerySqlCaptureTest`. Usa índice, de 5,6 a 6,7 ms por llamada. Resultado en la spec ("Coste") y en D-32.
 
 ## Verificación final
 

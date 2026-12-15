@@ -78,7 +78,20 @@ Las rutas y los DTO no cambian. Se conservan la autenticación y los permisos de
     - cada lote recorría el índice desde el principio y el coste crecía de forma cuadrática;
     - con 100.000 y `limit = 500`, C2 tardaba 858 ms y el total, 953 ms, por encima del p95 del mapa del DD-007 (800 ms);
     - el lote 41 descartaba 20.040 filas y tardaba 37 ms. Con la comparación de filas, 0 filas y 1 ms.
-  - **Con 100.000:** el peor caso queda por debajo del p50 del mapa (300 ms). La parte de `visibleAmong` es una estimación: la consulta real la escribe `lifecycle`.
+  - **Con 100.000:** el peor caso queda por debajo del p50 del mapa (300 ms). La columna `visibleAmong` de la tabla es una estimación con otra consulta; la medida con la consulta real de `lifecycle` está justo debajo.
+  - **`visibleAmong` real, con 1.001 ids (2026-12-15).** Con el SQL que genera Hibernate para `findActiveIncidentIdsIn` y para `departmentIdsOf` (`scripts/volume-data/sql/visible-among/`, que `AssignmentQuerySqlCaptureTest` compara con la aplicación) y con 100.000 incidencias: 80.600 asignaciones, 80.000 vigentes, 42 pertenencias y 6 departamentos. Técnico 15, el que más incidencias asignadas tiene, con los departamentos 3 y 5. `node scripts/volume-data/visible-among-cost.mjs --size 100000 --raw`, con las medidas en [`resultados/visible-among-100000.md`](resultados/visible-among-100000.md). Cada caso: 2 ejecuciones de calentamiento descartadas y 30 medidas con `EXPLAIN (ANALYZE, BUFFERS)`, en ms de ejecución más planificación, sin los viajes de ida y vuelta. La mediana es la media de la 15.ª y la 16.ª medida ordenadas, y el p95, la 29.ª (rango más cercano, `ceil(0,95 × 30)`).
+
+    | Caso | Plan | Lectura | `findActiveIncidentIdsIn` mediana / p95 | `visibleAmong` entero mediana / p95 |
+    |---|---|---|---:|---:|
+    | 1.001 ids, todos del técnico (1.001 filas) | custom | Index Scan (`assignments_incident_active_idx`) | 6,237 / 7,406 | 6,708 / 7,880 |
+    | 1.001 ids, 5 del técnico (5 filas) | custom | Index Scan (`assignments_incident_active_idx`) | 5,979 / 6,815 | 6,417 / 7,255 |
+    | 1.001 ids, todos del técnico | generic | Index Scan (`assignments_incident_active_idx`) | 5,462 / 6,020 | 5,574 / 6,131 |
+    | 1.001 ids, 5 del técnico | generic | Index Scan (`assignments_incident_active_idx`) | 5,476 / 8,512 | 5,603 / 8,637 |
+
+    - **Plan:** usa el índice parcial único `assignments_incident_active_idx` en los cuatro casos, sin recorrido secuencial. `departmentIdsOf` lee `user_departments` (42 filas) y `departments` (6) en secuencial y `users` por clave: 0,441 / 0,616 ms en `custom` y 0,116 / 0,161 en `generic`, que a este tamaño no importa.
+    - **Coste:** con 5 filas visibles cuesta lo mismo que con 1.001, porque lo que se paga es leer los 1.001 ids. Casi la mitad es planificar la lista de 1.001 parámetros: 2,7 ms de 6,2 en `custom` y 1,8 en `generic`.
+    - **La estimación se quedaba corta:** la de la tabla de arriba, unos 3 ms por lote, usaba `= any($1)` con un solo parámetro. Con la consulta real son de 5,6 a 6,7 ms por lote. Por cuenta, no medida, con `limit = 1000` y 27 lotes serían de 151 a 181 ms de `visibleAmong`, no 84, y con la C2 (73,8 ms), de 225 a 255 ms de servidor, sin los viajes de ida y vuelta. Sigue por debajo del p50 del mapa (300 ms), con menos margen. Con `limit = 500`, lotes de 501 ids, no se ha medido.
+    - **Sin cambiar el diseño:** `departmentIdsOf` se repite en cada lote y podría leerse una vez por petición; cuesta de 0,1 a 0,4 ms por lote y no se toca. Queda como riesgo en D-32.
   - **Plan del operador:** la primera lectura, con el cursor apagado, no cambia. Sigue siendo un Index Scan de 1,1 ms en plan `custom`, igual que antes de esta spec.
   - **No medido:** el millón, porque su plantilla es de la versión 1 del script. Queda en D-32.
 - **Lecturas por petición (ADR-0016).** Para el técnico son varias lecturas de `limit + 1` candidatos, aunque la respuesta sea la misma: sigue siendo una selección limitada con `truncated`, sin cursor ni COUNT hacia el cliente, y la excepción del mapa a ADR-0008 no cambia.
@@ -147,6 +160,8 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
 2. **Coste sin tope.** Sin tope, una petición lee todos los candidatos del área hasta reunir `limit + 1` visibles, con una llamada a la interfaz por lote de como mucho 1.001 ids. El peor caso es un técnico con pocas visibles en un área grande. Medido el 2026-12-12 (tabla en "Coste"). Con 100.000 incidencias, el peor caso del técnico con `limit = 500` tarda unos 950 ms de servidor y supera el p95 del mapa del DD-007 (800 ms). Dentro del diseño actual, la causa es que el cursor no usa el índice.
 
    **Decisión de Fernando (2026-12-12):** reescribir el cursor como comparación de filas, sin cambiar el diseño. Medido de nuevo: 152 ms en el mismo caso (tabla en "Coste"). D-32 sigue abierta hasta medir el millón o el volumen real.
+
+   **Medido con la consulta real de `lifecycle` (2026-12-15):** 5,6 a 6,7 ms por llamada con 1.001 ids y con índice, que por cuenta dan de 225 a 255 ms de servidor en el peor caso con `limit = 1000` (tabla en "Coste"). No cambia el diseño.
 
 Resueltas tras la revisión de la #313:
 

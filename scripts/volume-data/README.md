@@ -61,6 +61,16 @@ node scripts/volume-data/explain.mjs --size 100000 --phase despues --writes
 
 Restaura `urbanpulse_ref_<N>` en la base de trabajo (con las mismas comprobaciones que `restore`, así que termina con 1 si la plantilla no está verificada) y ejecuta las consultas C1 a C5 con `EXPLAIN (ANALYZE, BUFFERS)`: una ejecución de calentamiento y la mediana de tres. El SQL es el que genera Hibernate, capturado en `sql/explain/` por `IncidentQuerySqlCaptureTest`. C1 y C2 se miden también con el plan genérico. Con `--phase despues` aplica antes la migración de índices; con `--writes` mide además insertar 10.000 incidencias (se deshace) y el tamaño de cada índice; con `--all`, las 16 formas de C4. Guarda `<N>-<fase>.json` y `.md` en `docs/specs/incidents/014-indices-de-consultas/resultados/`.
 
+### Coste de `visibleAmong` (spec `incidents/011`)
+
+```bash
+node scripts/volume-data/visible-among-cost.mjs --size 100000 --raw
+```
+
+Restaura `urbanpulse_ref_<N>` como `restore` y mide las dos lecturas de `TechnicianIncidentAccess.visibleAmong` con un lote de 1.001 ids: `findActiveIncidentIdsIn` y `departmentIdsOf`. Usa el SQL que genera Hibernate de verdad (`sql/visible-among/`, que `AssignmentQuerySqlCaptureTest` compara con la aplicación) con la lista de ids expandida a 1.001 parámetros. Elige el técnico con más incidencias asignadas y mide dos lotes: uno con todos los ids suyos y otro con solo 5. Cada caso va con plan `custom` y `generic`, con 2 ejecuciones de calentamiento descartadas y 30 medidas con `EXPLAIN (ANALYZE, BUFFERS)`. La salida es una tabla en Markdown con el plan, la mediana y el p95 de ejecución más planificación. La mediana es la media de las dos medidas centrales una vez ordenadas, y el p95, la medida que ocupa la posición `ceil(0,95 × 30)` = 29 (rango más cercano, sin interpolar). Con `--raw`, añade las medidas ordenadas para repetir el cálculo a mano. No incluye los viajes de ida y vuelta.
+
+Si Hibernate genera otro SQL, regenera los ficheros con `./mvnw -Dtest=AssignmentQuerySqlCaptureTest -DupdateSnapshot=true test`. Desde un `git worktree`, `docker compose` calcula otro nombre de proyecto y no ve el contenedor: ejecuta con `COMPOSE_PROJECT_NAME` igual al de tu `docker compose up -d` (el nombre de la carpeta del repositorio).
+
 ## Qué datos genera
 
 Usuarios, incidencias, historial de estados, asignaciones, prioridades, avisos, candidatos a duplicado y auditoría: las tablas que leen las consultas que se miden. Las categorías y los departamentos son los de Flyway, y los usuarios del perfil `dev` se conservan para iniciar sesión.
