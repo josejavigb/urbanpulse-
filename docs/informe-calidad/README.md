@@ -19,7 +19,7 @@ Todas las mediciones finales se hacen igual (reparto, sección 5; DD-007, RC-03 
 
 - **Máquina:** una sola máquina de referencia para los cuatro experimentos, con lo demás cerrado. Se describe una vez aquí: —
 - **Código:** la etiqueta congelada `v0.2.0` (#234): —
-- **Datos:** la base de referencia restaurada antes de cada repetición con `scripts/volume-data` (tamaño y huella de `dataset_info`): —. La plantilla tiene que ser de la versión 2 del script (`scriptVersion` 2): las anteriores no tienen las cuentas con contraseña que usa k6, y `setup()` falla.
+- **Datos:** la base de referencia restaurada antes de cada repetición con `scripts/volume-data` (tamaño y huella de `dataset_info`): —. La plantilla se genera con el `scripts/volume-data` de la misma etiqueta que se mide, y su `scriptVersion` queda en el `meta.json` de cada repetición. Las plantillas anteriores a la versión 2 no tienen las cuentas con contraseña que usa k6, y `setup()` falla.
 - **k6:** en contenedor (perfil `loadtest`), en la misma máquina que la aplicación: —. Si es así, con la CPU de cada contenedor limitada, y se vigila la CPU de k6.
 - **Repeticiones:** al menos tres por condición.
 - **SLO:** los de la sección 7.2 del DD-007. Si la línea base obliga a corregir alguno, se corrige en el DD-007 y se dice aquí.

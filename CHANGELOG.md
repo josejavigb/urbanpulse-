@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Metodología del experimento 2 en el informe común (#238/#240): modelos, presupuesto de cuentas/muestras, versión de dataset, reproducción y análisis por nivel, sin resultados oficiales ni tasas finales inventadas.
+
 - Ejecución de capacidad con el kit común corregido (#238/#340): perfiles y summaries por escenario/nivel, etiquetas de contadores enlazadas al manifiesto, configuración para el runner compartido y validación de cuentas/muestras. Sin campaña oficial ni runner paralelo.
 
 - Adaptador del experimento de capacidad a los JSON del kit común (#238/#338, spec `search/010`): nombres oficiales, percentiles del resumen, ventanas y procedencia, comprobación de tres repeticiones comparables y CLI offline. Sin runner paralelo, tasas/SLO nuevos ni mediciones oficiales.
@@ -73,7 +75,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Changed
 
 - La dirección normalizada corresponde al reporte; DD-002 y RF04 distinguen su identidad del contexto operativo (#335/#243).
-
+- La configuración de capacidad admite `--condition` para generar directamente la condición del runner común; metodología ajustada al dataset v2 de v0.2.0 (#238/#354).
 - Repositorio preparado para hacerse público (issue #356): `SECURITY.md`, README nuevo, `.gitignore` con los ficheros locales que faltaban, sin ficheros de prueba ni rutas personales, y el CI sin `checks: write` y con `dorny/test-reporter` fijado a un commit.
 - La conversión de un día de Málaga en instantes es ahora `shared.MalagaDays` (spec `lifecycle/019`, decisión 2): la usan los avisos, la bandeja del personal y el mapa, que dejan sus copias privadas sin cambiar su comportamiento.
 - Organización de los issues por etapas y alcance de la entrega final: labels `etapa: 1` a `etapa: 4` y milestone `v1.0.0` (etapa 4), además del `v0.2.0` (etapa 2), documentados en `AGENTS.md` ("Issues y Project"), `CONTRIBUTING.md`, las plantillas de issue y la sección 4 del reparto. La "v1" que dejaba fuera la meteorología, la dirección normalizada, la similitud por texto y los informes era la `v0.1.0`: la entrega final cubre los 26 RF (RF04 en #335, RF16 en #334, RF19 en #45), y RF20, RF25 y el RAG quedan pendientes de decidir con el profesor. Actualizados `AGENTS.md`, `README.md`, `docs/architecture.md`, `.agents/context/domain.md`, el reparto y el DD-003.
