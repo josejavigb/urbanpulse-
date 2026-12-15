@@ -145,6 +145,9 @@ class AuditableActionTest {
         assertThat(event.withStatusChange("A".repeat(32), "B").fromStatus()).hasSize(32);
         assertThatThrownBy(() -> event.withStatusChange("A".repeat(33), "B"))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("fromStatus");
+        assertThat(event.withStatusChange("A", "B".repeat(32)).toStatus()).hasSize(32);
+        assertThatThrownBy(() -> event.withStatusChange("A", "B".repeat(33)))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("toStatus");
     }
 
     @Test

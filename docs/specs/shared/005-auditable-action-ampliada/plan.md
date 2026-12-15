@@ -22,7 +22,7 @@ Spec: [spec.md](spec.md)
   - nueva migración `V202612151200__identity_add_incident_fields_to_audit_logs.sql`: las tres columnas, nulables (`uuid`, `varchar(32)`, `varchar(32)`). Posterior a la última de `develop` (`V202612111215`).
   - `identity/audit/AuditLog.java`: los tres campos con sus `@Column`, y `from(event)` los copia.
   - `identity/audit/AuditLogRepository.insertIfAbsent`: las tres columnas nuevas, con su `cast` para los nulos.
-  - `AuditLogRepositoryIntegrationTest` y `AuditLogListenerIntegrationTest`: los casos nuevos.
+  - `AuditLogListenerIntegrationTest`: los casos nuevos (`AuditLogRepositoryIntegrationTest` no cambia: el `on conflict` del duplicado tampoco).
 - Test que lo demuestra (criterios 5 y 6):
   - un evento con los tres campos deja la fila con ellos;
   - uno sin ellos, las columnas vacías;
@@ -70,7 +70,7 @@ Spec: [spec.md](spec.md)
 - [x] `./mvnw -B verify` en verde: `Tests run: 2538, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
 - [x] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 4 → `AuditableActionTest`
-  - Criterios 5 y 6 → `AuditLogRepositoryIntegrationTest`, `AuditLogListenerIntegrationTest`
+  - Criterios 5 y 6 → `AuditLogListenerIntegrationTest` (el 6, con sus tests de duplicado de siempre)
   - Criterio 7 → `AuditableActionLegacyEventIntegrationTest`
   - Criterio 8 → `OpenApiContractTest`, `AuditLogQueryIntegrationTest`
   - Criterios 9 y 10 → `DatabaseUserDirectoryTest`, `DatabaseUserDirectoryIntegrationTest`
