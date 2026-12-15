@@ -3,7 +3,8 @@ import { describe, it } from 'node:test'
 import { main, measure, MIGRATED_SQL, readExplainArgs } from '../explain.mjs'
 import { ArgsError, readConfig } from './args.mjs'
 import {
-  describePlan, markdown, measureSql, median, parseIndexSizes, parseRuns, RUNS, summarize, WARMUP_RUNS, writesSql,
+  describePlan, markdown, measureSql, median, parseIndexSizes, parseRuns, percentile, RUNS, summarize, WARMUP_RUNS,
+  writesSql,
 } from './explain.mjs'
 import { RestoreError } from './restore.mjs'
 
@@ -137,5 +138,36 @@ describe('ejecuciones y resumen', () => {
       results: [{ id: 'c1-staff-first', mode: 'custom', executionMs: 12.5, planningMs: 0.4, scans: ['Seq Scan'], sort: true, rows: 21 }],
     })
     assert.match(text, /\| c1-staff-first \| custom \| 12\.5 \| 0\.4 \| Seq Scan \| sí \| 21 \|/)
+  })
+})
+
+describe('percentil por rango más cercano (spec incidents/011, D-32)', () => {
+  it('con 30 valores, el p95 es el 29.º de los ordenados y la mediana, la media del 15.º y el 16.º', () => {
+    const values = Array.from({ length: 30 }, (_, index) => index + 1).reverse()
+    assert.equal(percentile(values, 95), 29)
+    assert.equal(percentile(values, 100), 30)
+    assert.equal(median(values), 15.5)
+  })
+
+  it('redondea el rango hacia arriba: con 10 valores, el p95 es el 10.º', () => {
+    assert.equal(percentile([5, 1, 9, 3, 7, 2, 8, 4, 6, 10], 95), 10)
+    assert.equal(percentile([5, 1, 9, 3, 7, 2, 8, 4, 6, 10], 50), 5)
+  })
+
+  it('devuelve siempre una de las medidas, no una interpolación', () => {
+    assert.equal(percentile([1, 100], 95), 100)
+    assert.equal(percentile([7], 1), 7)
+  })
+
+  it('no ordena la lista que recibe', () => {
+    const values = [3, 1, 2]
+    percentile(values, 50)
+    assert.deepEqual(values, [3, 1, 2])
+  })
+
+  it('rechaza una lista vacía o un percentil fuera de (0, 100]', () => {
+    assert.throws(() => percentile([], 95))
+    assert.throws(() => percentile([1], 0))
+    assert.throws(() => percentile([1], 101))
   })
 })

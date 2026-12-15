@@ -1,15 +1,21 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
+import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
 import org.hibernate.resource.jdbc.spi.StatementInspector;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.sql.Timestamp;
@@ -20,6 +26,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(properties = {
         "spring.jpa.show-sql=false",
@@ -33,6 +40,14 @@ class IncidentMapQueryIntegrationTest {
     private final GeoBoundingBox bounds = new GeoBoundingBox(36.5, 37, -4.5, -4);
     @Autowired private IncidentService service;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private IncidentRepository repository;
+    // findForMap lee el rol de la sesión (spec 011): estas consultas son las del personal que ve todo el mapa
+    @MockitoBean private CurrentUserService currentUserService;
+
+    @BeforeEach
+    void asOperator() {
+        when(currentUserService.currentUserRoles()).thenReturn(java.util.Set.of(Role.OPERATOR));
+    }
 
     @Test
     void findForMap_boundsAndCombinedFilters_applyBeforeLimit() {
@@ -121,6 +136,46 @@ class IncidentMapQueryIntegrationTest {
         } finally {
             SqlCapture.QUERIES.remove();
         }
+    }
+
+    @Test
+    void findMapCandidates_cursor_continuesInMapOrderWithoutGapsOrRepeats() {
+        // given: empates de prioridad y de fecha que caen en el borde de los lotes, y prioridad nula al final
+        insert(36.7, -4.4, null, "REPORTED", TIME.minusSeconds(100));
+        insert(36.7, -4.4, null, "REPORTED", TIME.minusSeconds(100));
+        insert(36.7, -4.4, "LOW", "REPORTED", TIME);
+        insert(36.7, -4.4, "HIGH", "REPORTED", TIME);
+        insert(36.7, -4.4, "HIGH", "REPORTED", TIME);
+        insert(36.7, -4.4, "HIGH", "REPORTED", TIME.plusSeconds(1));
+        insert(36.7, -4.4, "URGENT", "REPORTED", TIME.plusSeconds(1));
+        insert(36.7, -4.4, "URGENT", "REPORTED", TIME);
+        insert(36.7, -4.4, "URGENT", "REPORTED", TIME);
+        List<Long> inOneRead = service.findForMap(criteria(1000)).items().stream().map(IncidentMapCandidate::id).toList();
+
+        // when: lotes de 2 con el cursor del último de cada lote
+        List<Long> paged = new ArrayList<>();
+        IncidentMapCandidate after = null;
+        List<IncidentMapCandidate> batch;
+        do {
+            batch = candidatesAfter(after, 2);
+            batch.forEach(candidate -> paged.add(candidate.id()));
+            after = batch.isEmpty() ? after : batch.get(batch.size() - 1);
+        } while (batch.size() == 2);
+
+        // then: el mismo orden que una sola lectura, sin huecos ni repetidos
+        assertThat(inOneRead).hasSize(9);
+        assertThat(paged).containsExactlyElementsOf(inOneRead);
+    }
+
+    private List<IncidentMapCandidate> candidatesAfter(IncidentMapCandidate after, int size) {
+        IncidentSearchCursor cursor = after == null ? null
+                : new IncidentSearchCursor(after.priority(), after.createdAt(), after.id());
+        return repository.findMapCandidates(bounds, EnumSet.allOf(IncidentStatus.class),
+                true, category, false, Instant.EPOCH, false, Instant.EPOCH, false, IncidentPriority.LOW,
+                false, java.util.Set.of(0L),
+                cursor != null, cursor == null ? 0 : cursor.priorityRank(),
+                cursor == null ? Instant.EPOCH : cursor.createdAt(), cursor == null ? 0L : cursor.id(),
+                Limit.of(size));
     }
 
     private IncidentMapCriteria criteria(int limit) {

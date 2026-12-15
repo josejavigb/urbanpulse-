@@ -41,7 +41,8 @@ public class IncidentMapService {
 
     @Transactional(readOnly = true)
     public IncidentMapResponse search(IncidentMapFilters filters, Integer requestedLimit) {
-        currentUserService.requireAnyRole(Role.OPERATOR, Role.ADMIN);
+        // El técnico ve solo su ámbito: lo aplica findForMap antes del límite (spec incidents/011, cierra D-S2)
+        currentUserService.requireAnyRole(Role.OPERATOR, Role.ADMIN, Role.TECHNICIAN);
         if (filters == null) throw new InvalidIncidentMapFilterException("filters");
         validateAxis(filters.minLatitude(), filters.maxLatitude(), 90, "minLatitude", "maxLatitude");
         validateAxis(filters.minLongitude(), filters.maxLongitude(), 180, "minLongitude", "maxLongitude");

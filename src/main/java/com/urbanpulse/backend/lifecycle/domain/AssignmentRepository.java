@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -45,4 +46,14 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             where a.departmentId = :departmentId and a.endedAt is null
             order by a.incidentId""")
     List<Long> findActiveIncidentIdsByDepartmentId(@Param("departmentId") Long departmentId);
+
+    /**
+     * De un lote de incidencias, las que tienen la asignación activa en alguno de esos departamentos: la misma regla
+     * que la anterior, pero por lotes y para varios departamentos (spec incidents/011). Una sola consulta.
+     */
+    @Query("""
+            select a.incidentId from Assignment a
+            where a.incidentId in :incidentIds and a.departmentId in :departmentIds and a.endedAt is null""")
+    List<Long> findActiveIncidentIdsIn(@Param("incidentIds") Collection<Long> incidentIds,
+                                       @Param("departmentIds") Collection<Long> departmentIds);
 }

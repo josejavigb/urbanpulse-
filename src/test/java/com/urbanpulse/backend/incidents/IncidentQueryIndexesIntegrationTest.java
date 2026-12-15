@@ -335,6 +335,7 @@ class IncidentQueryIndexesIntegrationTest {
                         filtered, filtered ? filters.toExclusive() : Instant.EPOCH,
                         filtered, filtered ? filters.priority() : IncidentPriority.LOW,
                         !excluded.isEmpty(), excluded.isEmpty() ? Set.of(0L) : excluded,
+                        false, 0, Instant.EPOCH, 0L,
                         Limit.of(limit))
                 .stream().map(IncidentMapCandidate::id).toList();
     }

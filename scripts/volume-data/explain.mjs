@@ -61,7 +61,7 @@ export function readExplainArgs(argv) {
   }
 }
 
-function machine() {
+export function machine() {
   const cores = cpus()
   return `${cores[0]?.model?.trim() ?? 'CPU desconocida'}, ${cores.length} hilos, ${Math.round(totalmem() / 1073741824)} GB de RAM`
 }

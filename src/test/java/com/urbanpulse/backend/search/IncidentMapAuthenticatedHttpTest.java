@@ -48,12 +48,20 @@ class IncidentMapAuthenticatedHttpTest {
         }
     }
 
-    @ParameterizedTest @ValueSource(strings = {"CITIZEN", "TECHNICIAN"})
+    @ParameterizedTest @ValueSource(strings = {"CITIZEN", "AUDITOR"})
     void search_roleWithoutMapAccess_isForbidden(String role) throws Exception {
         insert("VALIDATED", "HIGH");
         mvc.perform(request().header("Authorization", "Bearer " + token(role, Instant.now())))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(jsonPath("$.items").doesNotExist());
+    }
+
+    @Test void search_technician_returns200WithoutPointsOutsideItsScope() throws Exception {
+        // Un punto sin asignación no lo ve ningún técnico (spec incidents/011); el ámbito lo aplica findForMap
+        insert("VALIDATED", "HIGH");
+        mvc.perform(request().header("Authorization", "Bearer " + token("TECHNICIAN", Instant.now())))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.truncated").value(false));
     }
 
     @Test void search_combinedFilters_returnsTruncationWithoutCursor() throws Exception {
