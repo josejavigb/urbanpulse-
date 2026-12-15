@@ -202,6 +202,26 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
   - Olores menores que no se tocan: el `deny` repetido en `checkAccess`, la regla de visibilidad escrita tres veces en el script de medición y dos nombres de test algo largos.
   - La spec sigue en `borrador` hasta decidir las preguntas abiertas 1 (ADR-0019) y 2 (coste del mapa) y fusionar la PR de `lifecycle`.
 
+### 10. `lifecycle`: implementar la interfaz (PR de José, Refs #192)
+
+Paso de la segunda PR, que va encima de la rama de la primera y se fusiona justo después. Toca `lifecycle`, que es de José, y lo declara para que lo revise:
+
+- Ficheros nuevos en `lifecycle`:
+  - `AssignmentTechnicianIncidentAccess.java`: el bean que implementa `TechnicianIncidentAccess`, privado del paquete, con `@Component` (sustituye al `@Fallback` de `incidents`). `canSee` es `visibleAmong` con un id. `visibleAmong` lee los departamentos del técnico (`UserDirectory.departmentIdsOf`) y, en una sola consulta, las asignaciones vigentes del lote. `canContribute` lee la asignación vigente, exige el departamento y aplica la regla del criterio 6, con `UserDirectory.memberIdsOf` para los equipos.
+- Ficheros que cambian en `lifecycle`:
+  - `domain/AssignmentRepository.java`: `findActiveIncidentIdsIn(incidentIds, departmentIds)`, la misma regla que `findActiveIncidentIdsByDepartmentId`, por lotes.
+  - `HistoryRoles.java`: `readIncident`, que lee la incidencia por `findForCurrentUser` si el actor es `TECHNICIAN` y por `findById` si no.
+  - `StatusChangeService.history`, `AssignmentService.history`, `PriorityService.history` y `PrioritySuggestionService.forIncident`: leen con `HistoryRoles.readIncident`. Operador, administrador y ciudadano no cambian.
+- Sin cambios: rutas, DTO, esquema, `OpenApiContractTest`, `identity`, `search` y `incidents`.
+- Tests (primero en rojo cuando el cambio era de comportamiento):
+  - `AssignmentTechnicianIncidentAccessTest` (unitario): nulos, tope de 1.001 ids, fallos de las consultas que suben y orden de las comprobaciones.
+  - `TechnicianIncidentAccessIntegrationTest` (Testcontainers): reasignación con la sesión abierta, técnico que sale del departamento, del equipo o que entra en él, designado, equipo, solo departamento, empezada, reabierta sin reasignar, reasignada en curso, ids inexistentes, sin N+1 y la bandeja (`incidentIdsAssignedTo`) frente a `visibleAmong` con los mismos datos.
+  - `TechnicianHistoryScopeIntegrationTest` (HTTP): las cuatro lecturas dan 404 al técnico fuera de ámbito o sin asignación y 200 dentro, y al operador y al administrador siempre.
+  - `TechnicianIncidentAccessWiringTest` (contexto completo): el bean inyectado no es `ClosedTechnicianIncidentAccess`.
+  - `StatusChangeServiceTest`: el caso parametrizado del historial de estados con `TECHNICIAN` pedía que el técnico leyera sin ámbito, que es justo lo que cambia. Se separa en `history_asOperatorOrAdmin_…`, con las mismas aserciones, y dos casos del técnico (en y fuera de su ámbito).
+- Verificar: `.\mvnw.cmd -B '-Dtest=AssignmentTechnicianIncidentAccessTest,TechnicianIncidentAccessIntegrationTest,TechnicianHistoryScopeIntegrationTest,TechnicianIncidentAccessWiringTest,StatusChangeServiceTest,ModularityTests' test` y después `.\mvnw.cmd -B verify`.
+- D-22 y D-33 pasan a `Cerrada`.
+
 ## Verificación final
 
 - [x] `.\mvnw.cmd -B verify` en verde (2405 tests, tras el `/code-review`), con la tabla criterio → test de `spec-verifier`. Los criterios 3 y 6 solo los cubre `incidents` con dobles; la regla real la prueba la PR de `lifecycle` (D-33).
