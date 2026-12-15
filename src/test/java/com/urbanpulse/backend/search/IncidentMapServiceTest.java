@@ -47,8 +47,15 @@ class IncidentMapServiceTest {
     private BigDecimal decimal(String value) { return value == null ? null : new BigDecimal(value); }
     private IncidentMapFilters valid() { return filters("36.5", "37", "-4.5", "-4"); }
 
+    @Test void search_requiresOperatorAdminOrTechnician() {
+        when(incidents.findForMap(any())).thenReturn(new IncidentMapResult(List.of(), false));
+        service.search(valid(), 500);
+        verify(identity).requireAnyRole(Role.OPERATOR, Role.ADMIN, Role.TECHNICIAN);
+        verify(incidents).findForMap(any());
+    }
+
     @Test void search_unauthorized_checksRoleBeforeP2OrCatalog() {
-        doThrow(new ForbiddenException()).when(identity).requireAnyRole(Role.OPERATOR, Role.ADMIN);
+        doThrow(new ForbiddenException()).when(identity).requireAnyRole(Role.OPERATOR, Role.ADMIN, Role.TECHNICIAN);
         assertThatThrownBy(() -> service.search(valid(), 500)).isInstanceOf(ForbiddenException.class);
         verifyNoInteractions(incidents, catalogs);
     }

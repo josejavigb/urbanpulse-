@@ -877,8 +877,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
-    void history_asStaff_returnsFirstPageWithoutCheckingOwnership(Role role) {
+    @EnumSource(value = Role.class, names = {"OPERATOR", "ADMIN"})
+    void history_asOperatorOrAdmin_returnsFirstPageWithoutCheckingOwnership(Role role) {
         // given (criterio 6)
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
         when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
@@ -895,6 +895,37 @@ class StatusChangeServiceTest {
         assertThat(page.items().get(0).fromStatus()).isEqualTo("REPORTED");
         assertThat(page.items().get(0).toStatus()).isEqualTo("VALIDATED");
         assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    void history_asTechnicianInScope_readsTheIncidentWithItsScopeAndReturnsThePage() {
+        // given (spec incidents/011): el técnico lee por la lectura que aplica su ámbito, no por findById
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
+        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
+                .thenReturn(List.of(changeOf(2L), changeOf(1L)));
+
+        // when
+        CursorPage<StatusChangeResponse> page = service.history(42L, 2, null);
+
+        // then
+        verify(incidentService, never()).findById(any());
+        assertThat(page.items()).extracting(StatusChangeResponse::id).containsExactly(2L, 1L);
+    }
+
+    @Test
+    void history_asTechnicianOutOfScope_throwsNotFoundAndReadsNothing() {
+        // given: fuera de su ámbito, igual que una incidencia inexistente
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        IncidentNotFoundException exception = catchThrowableOfType(() -> service.history(42L, 2, null),
+                IncidentNotFoundException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        verifyNoInteractions(repository);
     }
 
     @Test

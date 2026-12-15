@@ -1,0 +1,1 @@
+select ud1_0.department_id from user_departments ud1_0,departments d1_0,users u1_0 where d1_0.id=ud1_0.department_id and u1_0.id=ud1_0.user_id and ud1_0.user_id=$1 and d1_0.active=true and u1_0.role=$2 order by ud1_0.department_id

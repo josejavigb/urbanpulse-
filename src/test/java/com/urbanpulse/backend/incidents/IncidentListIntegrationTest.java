@@ -3,6 +3,8 @@ package com.urbanpulse.backend.incidents;
 import static com.urbanpulse.backend.incidents.CitizenReportCriteria.Order.CREATED_AT_ASC;
 import static com.urbanpulse.backend.incidents.CitizenReportCriteria.Order.CREATED_AT_DESC;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -62,6 +64,9 @@ class IncidentListIntegrationTest {
 
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    @MockitoBean
+    private TechnicianIncidentAccess technicianAccess;
 
     @Test
     void findMine_with25Incidents_returnsNewest20AndThenRemaining5() throws Exception {
@@ -455,6 +460,8 @@ class IncidentListIntegrationTest {
     private void as(long userId, Role role) {
         when(currentUserService.currentUserId()).thenReturn(userId);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        // El técnico, con la incidencia en su ámbito (spec 011). Los demás roles no consultan la interfaz.
+        when(technicianAccess.canSee(eq(userId), any())).thenReturn(true);
     }
 
     private static void assertNotFound(MvcResult result, long requestedId) {

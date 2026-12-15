@@ -107,6 +107,9 @@ class AttachmentUploadIntegrationTest {
     @MockitoBean
     private CurrentUserService currentUserService;
 
+    @MockitoBean
+    private TechnicianIncidentAccess technicianAccess;
+
     @BeforeEach
     void objectStoreStartsHealthy() {
         // El doble se comparte entre los tests del contexto: ninguno hereda un fallo del anterior.
@@ -410,6 +413,9 @@ class AttachmentUploadIntegrationTest {
         long incidentId = createIncidentFor(citizen);
         UUID key = UUID.randomUUID();
         when(currentUserService.currentUserRoles()).thenReturn(java.util.Set.of(role));
+        // El técnico, con la incidencia en su ámbito y permiso para aportar (spec incidents/011)
+        when(technicianAccess.canSee(staff, incidentId)).thenReturn(true);
+        when(technicianAccess.canContribute(staff, incidentId)).thenReturn(true);
         byte[] file = jpeg("foto del personal");
         int writes = objectStorage.calls(Operation.STORE);
 
