@@ -16,30 +16,30 @@ import java.util.concurrent.Executors;
  * Receptor simulado para los tests del canal de entrega (spec shared/004): el servidor HTTP del JDK en un puerto libre.
  * Cada petición recibe la siguiente respuesta de la cola (o la de por defecto) y queda apuntada.
  */
-final class FakeReceiver implements AutoCloseable {
+public final class FakeReceiver implements AutoCloseable {
 
     /** Una respuesta del receptor: su código, cuánto tarda, sus cabeceras y si corta la conexión sin responder. */
-    record Reply(int status, Duration delay, Map<String, String> headers, boolean dropConnection) {
+    public record Reply(int status, Duration delay, Map<String, String> headers, boolean dropConnection) {
 
-        static Reply status(int status) {
+        public static Reply status(int status) {
             return new Reply(status, Duration.ZERO, Map.of(), false);
         }
 
-        static Reply slow(int status, Duration delay) {
+        public static Reply slow(int status, Duration delay) {
             return new Reply(status, delay, Map.of(), false);
         }
 
-        static Reply withHeader(int status, String name, String value) {
+        public static Reply withHeader(int status, String name, String value) {
             return new Reply(status, Duration.ZERO, Map.of(name, value), false);
         }
 
-        static Reply drop() {
+        public static Reply drop() {
             return new Reply(0, Duration.ZERO, Map.of(), true);
         }
     }
 
     /** Lo que llegó en una petición. */
-    record Received(String serviceKey, String requestId, String contentType, String body, long atNanos) {
+    public record Received(String serviceKey, String requestId, String contentType, String body, long atNanos) {
     }
 
     private final HttpServer server;
@@ -47,26 +47,26 @@ final class FakeReceiver implements AutoCloseable {
     private final List<Received> received = new CopyOnWriteArrayList<>();
     private volatile Reply fallback = Reply.status(201);
 
-    FakeReceiver() throws IOException {
+    public FakeReceiver() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.setExecutor(Executors.newCachedThreadPool());
         server.createContext("/", this::handle);
         server.start();
     }
 
-    String url() {
+    public String url() {
         return "http://127.0.0.1:" + server.getAddress().getPort() + "/internal/v1/events";
     }
 
-    void reply(Reply... next) {
+    public void reply(Reply... next) {
         replies.addAll(List.of(next));
     }
 
-    void replyAlways(Reply reply) {
+    public void replyAlways(Reply reply) {
         fallback = reply;
     }
 
-    List<Received> received() {
+    public List<Received> received() {
         return received;
     }
 

@@ -77,6 +77,19 @@ class DatabaseUserDirectoryIntegrationTest {
     }
 
     @Test
+    void roleOf_registeredUser_returnsItsRoleAndUnknownOrNullIsEmpty() {
+        // given: spec shared/004, criterio 18
+        Long id = users.saveAndFlush(User.register("rol@ejemplo.es", "hash", "Rol", Role.TECHNICIAN,
+                Instant.now())).getId();
+        RequestContextHolder.resetRequestAttributes();
+
+        // when / then: sin petición en curso, como desde un listener
+        assertThat(directory.roleOf(id)).contains(Role.TECHNICIAN);
+        assertThat(directory.roleOf(Long.MAX_VALUE)).isEmpty();
+        assertThat(directory.roleOf(null)).isEmpty();
+    }
+
+    @Test
     void nameOf_unknownIdOrNull_isEmpty() {
         // when / then: criterio 9
         assertThat(directory.nameOf(Long.MAX_VALUE)).isEmpty();
