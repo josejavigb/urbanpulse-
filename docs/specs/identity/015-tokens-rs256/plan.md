@@ -15,7 +15,7 @@ Spec: [spec.md](spec.md)
   - rechaza una privada y una pública de pares distintos;
   - ningún mensaje contiene el valor de la clave.
 - Verificar: `./mvnw -Dtest=JwtKeysTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Firmar con RS256
 
@@ -27,7 +27,7 @@ Spec: [spec.md](spec.md)
   - un token firmado con otra clave RSA, uno HS256 y uno sin firma dan `InvalidTokenException`;
   - el caducado también, y el de 1 s antes de caducar se acepta (los casos de hoy).
 - Verificar: `./mvnw -Dtest='JwtKeysTest,JwtTokenServiceTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Variables y arranque
 
@@ -42,7 +42,7 @@ Spec: [spec.md](spec.md)
   - con un par válido, arranca;
   - en ningún caso aparece el valor de una clave en el mensaje.
 - Verificar: `./mvnw -Dtest='JwtKeysStartupTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Par de prueba en memoria
 
@@ -56,7 +56,7 @@ Spec: [spec.md](spec.md)
   - los tests anteriores siguen pasando con las mismas aserciones;
   - `git grep -n "jwt.secret\|JWT_SECRET" src/` no devuelve nada salvo el mensaje de `JwtTokenService` (criterio 8) y su test.
 - Verificar: `./mvnw -Dtest='AuthenticatedRequestIntegrationTest,CategoryApiIntegrationTest,IncidentMapAuthenticatedHttpTest,JwtCurrentUserServiceTest,AuthControllerTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Generador del par
 
@@ -67,7 +67,7 @@ Spec: [spec.md](spec.md)
   - `jwt-keys.test.mjs` ejecuta el script, comprueba las dos líneas, que las claves son RSA de 2048 bits y que firman y verifican;
   - en Java, `JwtKeysTest` ya acepta ese mismo formato (Base64 de PKCS#8 y SPKI).
 - Verificar: `node --test scripts/jwt-keys.test.mjs`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Configuración y scripts
 
@@ -83,21 +83,21 @@ Spec: [spec.md](spec.md)
   - `docker compose config` con un `.env` de prueba;
   - el job `performance-smoke` en verde en el CI de la PR.
 - Verificar: los tres comandos anteriores.
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Documentación
 
 - Ficheros: `README.md` ("Arrancar en local"), `AGENTS.md` ("Arranque local"), `docs/development.md`, `docs/deployment.md`, `scripts/performance/README.md`, `scripts/volume-data/README.md`, una nota en la spec `identity/003` (la firma la sustituye esta spec), `CHANGELOG.md` (Changed, con el aviso de que cada uno genere su par) y la spec en `implementada`.
 - Test que lo demuestra (criterio 17): `git grep -n "JWT_SECRET"` fuera de `CHANGELOG.md`, los ADR, los DD y las specs y planes antiguos solo devuelve lo del criterio 8. Las instrucciones dan el comando de Node y el de `openssl`, también para Windows.
 - Verificar: el `git grep` anterior y la revisión de enlaces.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] `node --test scripts/jwt-keys.test.mjs` y `node --test 'scripts/volume-data/**/*.test.mjs'` en verde
-- [ ] Arranque manual con un par recién generado: login, una petición protegida y una con un token HS256 antiguo (401)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: `Tests run: 2535, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] `node --test scripts/jwt-keys.test.mjs` (3 de 3) y `node --test 'scripts/volume-data/**/*.test.mjs'` (95 de 95) en verde
+- [x] Arranque manual con un par recién generado: el token de login es RS256; `/users/me` y `/users` con el `ADMIN`, 200; un token HS256 antiguo, 401 `INVALID_TOKEN`; con solo `JWT_SECRET`, no arranca y lo explica
+- [x] Cada criterio de aceptación tiene su test:
   - Criterios 1, 3, 4 y 5 → `JwtTokenServiceTest`
   - Criterio 2 → `AuthenticatedRequestIntegrationTest`, `CategoryApiIntegrationTest`, `IncidentMapAuthenticatedHttpTest`
   - Criterios 6, 9, 10 y 11 → `JwtKeysTest`
@@ -106,8 +106,8 @@ Spec: [spec.md](spec.md)
   - Criterios 14 y 15 → paso 4 (`git grep` y los tests adaptados)
   - Criterio 16 → tests de `scripts/volume-data`, `bash -n` y el job `performance-smoke`
   - Criterio 17 → `git grep` del paso 7
-- [ ] `docs/api/openapi.json`: no cambia (`OpenApiContractTest` en verde)
-- [ ] `workspace.dsl` y ADR: no cambian
+- [x] `docs/api/openapi.json`: no cambia (`OpenApiContractTest` en verde)
+- [x] `workspace.dsl` y ADR: no cambian
 
 ## ¿Qué haría fallar esto?
 
