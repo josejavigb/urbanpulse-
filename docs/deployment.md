@@ -108,6 +108,25 @@ El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, dist
 - **Si una fuente falla**, se conserva la última versión válida y las incidencias se crean igual (RF26).
 - **Detalles y propiedades configurables:** [docs/specs/urbancontext/fuentes-municipales.md](specs/urbancontext/fuentes-municipales.md).
 
+### Entrega a los servicios
+
+El monolito entregará eventos a los servicios de auditoría y de datos externos por HTTP desde el registro de eventos (ADR-0023, ADR-0025, spec `shared/004`). Mientras esos servicios no existan, no hace falta configurar nada: sin URL o sin clave de un destino, la aplicación arranca igual.
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `URBANPULSE_DELIVERY_AUDIT_URL` | (vacía) | URL del receptor del servicio de auditoría (`/internal/v1/...`) |
+| `AUDIT_SERVICE_KEY` | (vacía) | Clave de servicio de la auditoría, en la cabecera `X-Service-Key`. **Secreto** |
+| `URBANPULSE_DELIVERY_EXTERNAL_DATA_URL` | (vacía) | URL del receptor del servicio de datos externos |
+| `EXTERNAL_DATA_SERVICE_KEY` | (vacía) | Clave de servicio de datos externos. **Secreto** |
+| `URBANPULSE_DELIVERY_CONNECT_TIMEOUT` y `URBANPULSE_DELIVERY_READ_TIMEOUT` | `2s` y `5s` | Tiempo para conectar y para recibir la respuesta en cada intento |
+| `URBANPULSE_DELIVERY_TOTAL_TIMEOUT` | `15s` | Plazo de una entrega entera, con sus reintentos y esperas |
+| `URBANPULSE_DELIVERY_RETRY_MAX_ATTEMPTS` y `URBANPULSE_DELIVERY_RETRY_INITIAL_WAIT` | `3` y `500ms` | Intentos ante un fallo transitorio (red, 408, 429, 5xx) y primera espera; la segunda dobla la primera, con un ±25 % al azar |
+| `URBANPULSE_DELIVERY_CB_WINDOW`, `_CB_MIN_CALLS`, `_CB_FAILURE_RATE`, `_CB_OPEN_WAIT` y `_CB_HALF_OPEN_CALLS` | `10`, `5`, `50`, `10s` y `2` | *Circuit Breaker* de cada destino: se abre con un 50 % de fallos entre sus últimas 10 llamadas (a partir de 5), no llama durante 10 s y prueba con 2 |
+| `URBANPULSE_EVENTS_RESUBMIT_INTERVAL` y `URBANPULSE_EVENTS_RESUBMIT_OLDER_THAN` | `15s` y `30s` | Reenvío periódico de las publicaciones pendientes del registro de eventos: cada intervalo, las que llevan más del umbral desde que se publicaron o desde su último reenvío |
+| `URBANPULSE_DELIVERY_FAILED_EVENTS_CLEANUP_CRON` | `0 40 3 * * *` | Limpieza diaria de los eventos fallidos de más de 30 días |
+
+Qué hace con cada respuesta del receptor: un 2xx es entregado; 400, 409, 422 y los demás 4xx van a la tabla `failed_events`, que el `ADMIN` consulta y reenvía en `/api/v1/failed-events`; 401 y 403 significan que la clave está mal y la publicación espera; un fallo transitorio se reintenta y, si no se consigue, la publicación espera al reenvío periódico. Cada publicación se borra al completarse (`completion-mode: delete`). Las alertas y los paneles están en el tablero *Resiliencia*.
+
 ### Antes de desplegar fuera de local
 
 - **`JWT_SECRET`:** uno propio y fuerte, guardado como secreto del entorno.
@@ -118,6 +137,7 @@ El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, dist
 - **Mapas:** las teselas públicas de OpenStreetMap valen para la v1 y las demos, no para tráfico real (ADR-0012).
 - **Perfil:** nunca el perfil `dev`.
 - **Observabilidad:** el puerto de gestión, Prometheus y Grafana nunca abiertos a internet, y `GRAFANA_ADMIN_PASSWORD` como secreto del entorno.
+- **Entrega a los servicios:** `AUDIT_SERVICE_KEY` y `EXTERNAL_DATA_SERVICE_KEY` como secretos del entorno, distintas en cada entorno.
 
 ## Integración y entrega continuas
 

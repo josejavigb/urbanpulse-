@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md)
   - nuevo `shared/delivery/Resilience4jStartupTest`.
 - Test que lo demuestra (criterio 21, primera parte): la aplicación arranca con la dependencia, y `RetryRegistry` y `CircuitBreakerRegistry` están en el contexto; sus métricas aparecen en el registro de Micrometer.
 - Verificar: `./mvnw -Dtest='Resilience4jStartupTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Registro de eventos: reenvío periódico y borrado al completar
 
@@ -27,7 +27,7 @@ Spec: [spec.md](spec.md)
   - `OutboxMetricsIntegrationTest` (adaptado): el gauge de un listener pasa a 0 cuando sus pendientes se completan y se borran;
   - los seis tests adaptados siguen en verde.
 - Verificar: `./mvnw -Dtest='IncompletePublicationResubmitterIntegrationTest,OutboxMetricsIntegrationTest,IncidentCreatedLegacyEventIntegrationTest,IncidentCreationAuditIntegrationTest,IncidentAssignedLegacyEventIntegrationTest,PriorityChangedEventIntegrationTest,UrbanContextRestartIntegrationTest,UrbanContextEventRecoveryTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Sobre, cliente y clasificación de respuestas
 
@@ -35,7 +35,7 @@ Spec: [spec.md](spec.md)
   - `EventEnvelope` (con `Actor`), `ServiceDeliveryClient`, `DeliveryOutcome` y las excepciones `DeliveryUnavailableException` (transitorio, clave o circuito abierto) y `DeliveryNotConfiguredException`.
   - `DeliveryProperties`: los destinos (`audit`, `external-data`) con su URL y su clave (`URBANPULSE_DELIVERY_<DESTINO>_URL`, `<DESTINO>_SERVICE_KEY`), los tiempos (2 s, 5 s, 15 s), los reintentos (3; 0,5 s y 1 s; ±25 %) y los umbrales del circuito (10, 5, 50 %, 10 s, 2). Sin destinos configurados, arranca igual.
   - `HttpServiceDeliveryClient`: `RestClient` sobre el cliente HTTP del JDK con sus tiempos; `X-Service-Key`, `X-Request-ID` nuevo y JSON; *Retry* y *Circuit Breaker* por destino de los registros de Resilience4j; la clasificación de la tabla del criterio 7; el plazo total de 15 s y `Retry-After`; el log sin `incidentUuid`.
-  - tests: `DeliveryClassifierTest` (cada código de la tabla) y `HttpServiceDeliveryClientIntegrationTest`, con un receptor simulado del JDK (`com.sun.net.httpserver.HttpServer`) en un puerto libre.
+  - tests: `HttpServiceDeliveryClientTest`, sin contexto de Spring y con un receptor simulado del JDK (`FakeReceiver`, sobre `com.sun.net.httpserver.HttpServer`) en un puerto libre; cada código de la tabla es un caso de un test parametrizado.
 - Test que lo demuestra (criterios 6 a 10 y 21):
   - cabeceras y cuerpo que llegan al receptor; 200 y 201 entregados;
   - 400, 409 y 422 van a eventos fallidos (con un almacén simulado en este paso); 401 y 403 lanzan y suman la métrica;
@@ -43,8 +43,8 @@ Spec: [spec.md](spec.md)
   - cinco fallos transitorios abren el circuito y la siguiente llamada no llega al receptor; cinco 422 no lo abren; el circuito de un destino no afecta al otro;
   - sin URL o sin clave, la excepción nombra la variable y ningún valor;
   - el log capturado no contiene el `incidentUuid` ni la clave.
-- Verificar: `./mvnw -Dtest='DeliveryClassifierTest,HttpServiceDeliveryClientIntegrationTest' test`
-- [ ] Hecho
+- Verificar: `./mvnw -Dtest=HttpServiceDeliveryClientTest test`
+- [x] Hecho
 
 ### 4. Tabla de eventos fallidos
 
@@ -58,8 +58,8 @@ Spec: [spec.md](spec.md)
   - si guardar falla, el cliente lanza y la publicación queda pendiente;
   - la limpieza borra solo los de más de 30 días;
   - la métrica sube con cada fallido nuevo y no lleva ids.
-- Verificar: `./mvnw -Dtest='FailedEventsIntegrationTest,HttpServiceDeliveryClientIntegrationTest,DatabaseMigrationTest' test`
-- [ ] Hecho
+- Verificar: `./mvnw -Dtest='FailedEventsIntegrationTest,HttpServiceDeliveryClientTest,DatabaseMigrationTest' test`
+- [x] Hecho
 
 ### 5. Ensayo H-1 de punta a punta
 
@@ -68,7 +68,7 @@ Spec: [spec.md](spec.md)
   - con el receptor caído, la publicación queda pendiente; al levantarlo, el reenvío periódico la entrega con el mismo `eventId`;
   - el receptor guarda y corta la conexión antes de responder: el reenvío vuelve a enviar el mismo `eventId` y el receptor acaba con una sola acción.
 - Verificar: `./mvnw -Dtest=DeliveryRecoveryIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Rol en el directorio y endpoints del `ADMIN`
 
@@ -85,7 +85,7 @@ Spec: [spec.md](spec.md)
   - 404 si no existe; sin token, 401; `OPERATOR`, `AUDITOR` y el resto, 403;
   - `roleOf` con usuario, inexistente, `null` y fallo de la consulta.
 - Verificar: `./mvnw -Dtest='FailedEventControllerTest,FailedEventAdminIntegrationTest,DatabaseUserDirectoryTest,DatabaseUserDirectoryIntegrationTest,OpenApiContractTest' test` y `cd frontend && npm run lint && npm run build && npm test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Alertas y tablero
 
@@ -95,7 +95,7 @@ Spec: [spec.md](spec.md)
   - `observability/grafana/dashboards/resilience.json`: paneles de fallidos, errores de clave y estado del circuito por destino, sin `vector(0)`; la descripción al día.
 - Test que lo demuestra (criterio 20): el job `observability` del CI (`promtool test rules` y la comprobación de `vector(0)`), que se ejecuta también en local.
 - Verificar: `docker run --rm -v "$PWD/observability/prometheus:/p" --entrypoint promtool prom/prometheus:v3.5.0 test rules /p/rules.test.yml`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Documentación
 
@@ -107,7 +107,7 @@ Spec: [spec.md](spec.md)
   - `CHANGELOG.md` (Added) y la spec en `implementada`.
 - Test que lo demuestra: el job `build` comprueba `.claude/`; revisión de enlaces.
 - Verificar: `bash .agents/scripts/sync-claude.sh && git status --short .claude`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
@@ -116,13 +116,13 @@ Spec: [spec.md](spec.md)
 - [ ] `promtool test rules` en verde
 - [ ] Cada criterio de aceptación tiene su test:
   - Criterios 1 a 5 → paso 2
-  - Criterios 6 a 10 → paso 3
+  - Criterios 6 a 10 → `HttpServiceDeliveryClientTest`
   - Criterios 2 y 11 → `DeliveryRecoveryIntegrationTest`
   - Criterios 12, 17 y 19 → `FailedEventsIntegrationTest`
   - Criterios 13 a 16 → `FailedEventControllerTest`, `FailedEventAdminIntegrationTest`
   - Criterio 18 → tests de `roleOf`
   - Criterio 20 → `rules.test.yml`
-  - Criterio 21 → `Resilience4jStartupTest` y los tests del circuito del paso 3
+  - Criterio 21 → `Resilience4jStartupTest` y los tests del circuito de `HttpServiceDeliveryClientTest`
 - [ ] `docs/api/openapi.json` regenerado
 - [ ] `workspace.dsl` y ADR: no cambian (el canal ya está en el modelo como `Futuro` con los servicios)
 
@@ -139,3 +139,5 @@ Spec: [spec.md](spec.md)
 - **Toca tests de otros bloques** (paso 2): `incidents` (Fernando), `lifecycle` (José) y `urbancontext` (Juanjo). Solo se adapta cómo comprueban que el evento se procesó; se les pide la revisión.
 - **Toca el frontend** (paso 6): una línea con el texto de la acción nueva en la auditoría.
 - No envía nada a ningún servicio real: el primer uso llega con los listeners de José y Juanjo.
+- **Durante el build:** Modulith, al reenviar, solo mira la fecha de publicación, y repetía en cada pasada una entrega reenviada que seguía en marcha. El reenvío cuenta ahora el umbral desde la publicación o desde el último reenvío (criterio 1 de la spec, ampliado), con su test.
+- **Durante el build:** los tests de publicaciones en formato antiguo leen la publicación antes del commit y después meten una copia pendiente (`EventPublicationTestSupport`), porque al completarse se borra.

@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: shared          # transversal: la base común del emisor (DD-001, paso 1 de la sección 9)
 rf: [RF18]
 autor: Ignacio
@@ -93,11 +93,12 @@ record EventEnvelope(UUID eventId, String type, int version, Instant occurredAt,
 
 // shared.delivery: lo que usa el listener de cada dueño
 public interface ServiceDeliveryClient {
-    void deliver(String destination, EventEnvelope envelope);   // termina bien o lanza (criterio 7)
+    DeliveryResult deliver(String destination, EventEnvelope envelope);   // entregado o rechazado; si no, lanza (criterio 7)
 }
+record DeliveryResult(boolean delivered, int statusCode) {}
 
 // identity: API pública del directorio
-Optional<String> roleOf(Long userId);
+Optional<Role> roleOf(Long userId);
 ```
 
 Configuración de cada destino (`<DESTINO>` es `AUDIT` o `EXTERNAL_DATA`):
