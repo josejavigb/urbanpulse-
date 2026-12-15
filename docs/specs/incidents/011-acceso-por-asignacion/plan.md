@@ -200,11 +200,11 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
     - un punto podía salir dos veces si su prioridad cambiaba entre dos lotes, porque los lotes no comparten instantánea. Lo reproduce `IncidentMapScopeIntegrationTest.findForMap_priorityLoweredBetweenBatches_returnsEachPointOnce` (`@Tag("regression")`), que falló antes de corregirlo. `findForMap` lleva la cuenta de los ids ya vistos;
     - `MAX_IDS_PER_CALL` se deriva de `IncidentMapCriteria.MAX_LIMIT + 1`.
   - Olores menores que no se tocan: el `deny` repetido en `checkAccess`, la regla de visibilidad escrita tres veces en el script de medición y dos nombres de test algo largos.
-  - La spec sigue en `borrador` hasta decidir las preguntas abiertas 1 (ADR-0019) y 2 (coste del mapa) y fusionar la PR de `lifecycle`.
+  - La spec está `aprobada` y pasa a `implementada` al fusionar la PR.
 
-### 10. `lifecycle`: implementar la interfaz (PR de José, Refs #192)
+### 10. `lifecycle`: implementar la interfaz (paso de José, dentro de la misma PR, Refs #192)
 
-Paso de la segunda PR, que va encima de la rama de la primera y se fusiona justo después. Toca `lifecycle`, que es de José, y lo declara para que lo revise:
+Paso de `lifecycle`. Empezó como una segunda PR encima de la rama de la primera y, a petición de José (#346 y #192, 2026-12-15), va dentro de la misma PR. Toca `lifecycle`, que es de José, y lo declara para que lo revise:
 
 - Ficheros nuevos en `lifecycle`:
   - `AssignmentTechnicianIncidentAccess.java`: el bean que implementa `TechnicianIncidentAccess`, privado del paquete, con `@Component` (sustituye al `@Fallback` de `incidents`). `canSee` es `visibleAmong` con un id. `visibleAmong` lee los departamentos del técnico (`UserDirectory.departmentIdsOf`) y, en una sola consulta, las asignaciones vigentes del lote. `canContribute` lee la asignación vigente, exige el departamento y aplica la regla del criterio 6, con `UserDirectory.memberIdsOf` para los equipos.
@@ -227,7 +227,7 @@ Paso de la segunda PR, que va encima de la rama de la primera y se fusiona justo
   - Primera pasada de `verify`: fallaron tres tests existentes de `lifecycle` (`AssignmentIntegrationTest`, `PriorityIntegrationTest` y `PrioritySuggestionIntegrationTest`) que leían como `TECHNICIAN` sin ámbito. Se les da al técnico un departamento con la incidencia asignada, sin quitar aserciones.
   - `spec-verifier`: sin hallazgos críticos. Se corrigió después el test HTTP de extremo a extremo con el bean real, el texto de D-22 y los párrafos de la spec que describían los historiales como pendientes.
   - Sin cubrir de extremo a extremo con el bean real: el mapa, los adjuntos y la descarga.
-  - Medición de `visibleAmong` con 1.001 ids (2026-12-15): `scripts/volume-data/visible-among-cost.mjs`, con su test y el SQL capturado por `AssignmentQuerySqlCaptureTest`. Usa índice, de 5,6 a 6,7 ms por llamada. Resultado en la spec ("Coste") y en D-32.
+  - Medición de `visibleAmong` con 1.001 ids (2026-12-15): `scripts/volume-data/visible-among-cost.mjs`, con su test y el SQL capturado por `AssignmentQuerySqlCaptureTest`. Usa índice, de 5,2 a 6,4 ms por llamada con 1.001 ids y de 3,2 a 4,4 con 501 (`--batch 501`). Resultado en la spec ("Coste") y en D-32.
 
 ## Verificación final
 
@@ -245,8 +245,8 @@ Paso de la segunda PR, que va encima de la rama de la primera y se fusiona justo
 
 ## Riesgos y notas
 
-- **No se fusiona sin la PR de José.** Con solo el bean que cierra, los técnicos dejan de ver incidencias. Las dos se fusionan seguidas (#192).
+- **No se fusiona sin el paso 10.** Con solo el bean que cierra, los técnicos dejan de ver incidencias. Desde 2026-12-15 todo va en la misma PR.
 - La pregunta abierta 1 (ADR-0019, IgnacioUMA) sigue abierta y no bloquea el paso 1.
 - Técnico autor y estado de una subida: resueltos el 2026-12-12 (ver la spec). El estado de una subida no cambia.
-- Mientras falte la PR de José, los datos de la demo con aportes de técnicos fallarían. Se comprueba al terminar las dos.
+- Los datos de la demo con aportes de técnicos dependen del ámbito del técnico. Pendiente de comprobar con la demo antes de fusionar.
 - La pantalla del mapa para el técnico (`frontend/018`) es de Javi y queda fuera de esta spec.

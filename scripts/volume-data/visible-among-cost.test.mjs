@@ -118,13 +118,20 @@ describe('parámetros', () => {
     assert.equal(await main(['--size', '5'], quiet), 2)
     assert.equal(await main(['--size', '2000', '--nope'], quiet), 2)
   })
+
+  it('el lote tiene que ir de FEW_VISIBLE + 1 a BATCH ids', async () => {
+    const quiet = { log: () => {}, out: () => {} }
+    assert.equal(await main(['--size', '2000', '--batch', '5'], quiet), 2)
+    assert.equal(await main(['--size', '2000', '--batch', '1002'], quiet), 2)
+    assert.equal(await main(['--size', '2000', '--batch', 'muchos'], quiet), 2)
+  })
 })
 
 describe('informe', () => {
   const visible = summarizeRuns(runs())
   const departments = summarizeRuns(runs({ plan: { 'Node Type': 'Seq Scan', 'Actual Rows': 2 } }))
   const report = {
-    size: 100000, measuredAt: '2026-12-15T10:00:00.000Z', technicianId: 15, departments: [3, 5], machine: 'CPU de prueba',
+    size: 100000, batch: BATCH, measuredAt: '2026-12-15T10:00:00.000Z', technicianId: 15, departments: [3, 5], machine: 'CPU de prueba',
     environment: { seed: 42, referenceDate: '2026-11-01', fingerprint: 'abc', postgres: '16', shared_buffers: '128MB', work_mem: '4MB', random_page_cost: '4' },
     results: [{ case: 'todos-visibles', title: '1001 ids, todos del técnico', mode: 'custom', visible, departments, whole: combine(visible, departments) }],
   }
@@ -138,5 +145,12 @@ describe('informe', () => {
     assert.match(text, /\| 1001 ids, todos del técnico \| custom \| Index Scan \(assignments_incident_active_idx\) \| 7 \| 15\.500 \| 29\.000 \|/)
     assert.match(text, /## Medidas ordenadas/)
     assert.doesNotMatch(markdown(report), /## Medidas ordenadas/)
+  })
+
+  it('con otro tamaño de lote lo dice en el título y en el comando', () => {
+    const text = markdown({ ...report, batch: 501 })
+    assert.match(text, /# Coste de visibleAmong con 501 ids/)
+    assert.match(text, /--size 100000 --batch 501 --raw/)
+    assert.match(markdown({ ...report, batch: BATCH }), /--size 100000 --raw/)
   })
 })

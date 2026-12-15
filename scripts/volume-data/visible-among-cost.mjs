@@ -7,7 +7,8 @@
 // técnico con más incidencias asignadas: uno con todos los ids visibles y otro con solo FEW_VISIBLE. Cada caso se ejecuta
 // con EXPLAIN (ANALYZE, BUFFERS), con plan personalizado y con plan genérico: WARMUP descartadas y MEASURED medidas.
 // Escribe una tabla en Markdown en la salida estándar.
-// Uso: node scripts/volume-data/visible-among-cost.mjs --size <N> [--raw]
+// Uso: node scripts/volume-data/visible-among-cost.mjs --size <N> [--batch <ids>] [--raw]
+// --batch es el tamaño del lote: 1001 (limit = 1000, el máximo) por defecto, o 501 para el limit = 500 por defecto del mapa.
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import { machine } from './explain.mjs'
@@ -142,7 +143,7 @@ export function combine(visible, departments) {
 }
 
 /** Restaura, elige el técnico y los lotes, y mide cada caso en cada modo de plan. */
-export async function measure(size, { config, psql, log, sqlDir = SQL_FILES_DIR, now = Date.now }) {
+export async function measure(size, { config, psql, log, batch = BATCH, sqlDir = SQL_FILES_DIR, now = Date.now }) {
   const db = config.workDatabase
   await restore(size, { config, psql, log })
   await psql.run(db, 'analyze;\n')
@@ -151,19 +152,19 @@ export async function measure(size, { config, psql, log, sqlDir = SQL_FILES_DIR,
   const departments = (await psql.run(db, departmentsSql(technicianId), { tuplesOnly: true })).split('\n').filter(Boolean).map(Number)
   const ids = async (limit, inside) => (await psql.run(db, assignedIdsSql(departments, { inside, limit }), { tuplesOnly: true }))
     .split('\n').filter(Boolean).map(Number)
-  const allVisible = await ids(BATCH, true)
-  if (allVisible.length < BATCH) {
-    throw new VisibleAmongError(`El técnico ${technicianId} solo tiene ${allVisible.length} incidencias asignadas y hacen falta ${BATCH}: usa un tamaño mayor`)
+  const allVisible = await ids(batch, true)
+  if (allVisible.length < batch) {
+    throw new VisibleAmongError(`El técnico ${technicianId} solo tiene ${allVisible.length} incidencias asignadas y hacen falta ${batch}: usa un tamaño mayor`)
   }
-  const fewVisible = [...(await ids(FEW_VISIBLE, true)), ...(await ids(BATCH - FEW_VISIBLE, false))]
-  if (fewVisible.length !== BATCH) throw new VisibleAmongError(`No hay ${BATCH - FEW_VISIBLE} incidencias asignadas a otros departamentos`)
+  const fewVisible = [...(await ids(FEW_VISIBLE, true)), ...(await ids(batch - FEW_VISIBLE, false))]
+  if (fewVisible.length !== batch) throw new VisibleAmongError(`No hay ${batch - FEW_VISIBLE} incidencias asignadas a otros departamentos`)
 
   const visibleSql = await loadQuerySql('v1-visible-among-assignments.sql', sqlDir)
   const departmentsQuery = await loadQuerySql('v2-department-ids-of.sql', sqlDir)
   const environment = JSON.parse((await psql.run(db, ENVIRONMENT_SQL, { tuplesOnly: true })).trim())
   const cases = [
-    { id: 'todos-visibles', title: `${BATCH} ids, todos del técnico`, ids: allVisible },
-    { id: 'pocos-visibles', title: `${BATCH} ids, ${FEW_VISIBLE} del técnico`, ids: fewVisible },
+    { id: 'todos-visibles', title: `${batch} ids, todos del técnico`, ids: allVisible },
+    { id: 'pocos-visibles', title: `${batch} ids, ${FEW_VISIBLE} del técnico`, ids: fewVisible },
   ]
   const results = []
   for (const mode of Object.keys(PLAN_MODES)) {
@@ -175,18 +176,18 @@ export async function measure(size, { config, psql, log, sqlDir = SQL_FILES_DIR,
       results.push({ case: item.id, title: item.title, mode, visible, departments: departmentsRun, whole: combine(visible, departmentsRun) })
     }
   }
-  return { size, measuredAt: new Date(now()).toISOString(), technicianId, departments, environment, machine: machine(), results }
+  return { size, batch, measuredAt: new Date(now()).toISOString(), technicianId, departments, environment, machine: machine(), results }
 }
 
 const ms = value => value.toFixed(3)
 
 /** La tabla Markdown. Con raw, añade las medidas ordenadas de cada serie para poder repetir los cálculos a mano. */
 export function markdown(report, { raw = false } = {}) {
-  const { size, technicianId, departments, environment, results } = report
+  const { size, batch, technicianId, departments, environment, results } = report
   const lines = [
-    `# Coste de visibleAmong con ${BATCH} ids: ${size} incidencias`,
+    `# Coste de visibleAmong con ${batch} ids: ${size} incidencias`,
     '',
-    `- Medido el ${report.measuredAt} con \`node scripts/volume-data/visible-among-cost.mjs --size ${size} --raw\`.`,
+    `- Medido el ${report.measuredAt} con \`node scripts/volume-data/visible-among-cost.mjs --size ${size}${batch === BATCH ? '' : ` --batch ${batch}`} --raw\`.`,
     `- Datos: semilla ${environment.seed}, fecha de referencia ${environment.referenceDate}, huella \`${environment.fingerprint}\`.`,
     `- PostgreSQL ${environment.postgres}: \`shared_buffers\` ${environment.shared_buffers}, \`work_mem\` ${environment.work_mem}, \`random_page_cost\` ${environment.random_page_cost}.`,
     `- Equipo: ${report.machine}.`,
@@ -226,11 +227,13 @@ export function markdown(report, { raw = false } = {}) {
 
 export async function main(argv, { env = process.env, log = message => console.error(message), out = console.log } = {}) {
   let size
+  let batch
   let config
   let raw
   try {
-    const { values } = parse(argv, { size: { type: 'string' }, raw: { type: 'boolean' } })
+    const { values } = parse(argv, { size: { type: 'string' }, batch: { type: 'string' }, raw: { type: 'boolean' } })
     size = integer('--size', values.size, MIN_SIZE, MAX_SIZE)
+    batch = values.batch === undefined ? BATCH : integer('--batch', values.batch, FEW_VISIBLE + 1, BATCH)
     raw = values.raw === true
     config = readConfig(env)
   } catch (failure) {
@@ -241,7 +244,7 @@ export async function main(argv, { env = process.env, log = message => console.e
     throw failure
   }
   try {
-    const report = await measure(size, { config, psql: createPsql(config), log })
+    const report = await measure(size, { config, psql: createPsql(config), log, batch })
     out(markdown(report, { raw }))
     return 0
   } catch (failure) {

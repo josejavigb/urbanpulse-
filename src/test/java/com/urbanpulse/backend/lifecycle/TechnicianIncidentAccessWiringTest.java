@@ -23,7 +23,7 @@ class TechnicianIncidentAccessWiringTest {
     private TechnicianIncidentAccess access;
 
     @Test
-    void theInjectedTechnicianAccess_isTheLifecycleOne_notTheClosedFallback() {
+    void injectedTechnicianAccess_fullContext_isTheLifecycleBeanNotTheClosedFallback() {
         // when
         Class<?> registered = AopUtils.getTargetClass(access);
 

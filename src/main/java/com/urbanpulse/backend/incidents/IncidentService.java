@@ -287,7 +287,7 @@ public class IncidentService {
         Set<Long> seen = new HashSet<>();
         IncidentSearchCursor after = null;
         List<IncidentMapCandidate> batch;
-        // ponytail: sin tope de lotes, las lecturas crecen con los candidatos ajenos del área (deuda D-32)
+        // Sin tope de lotes: las lecturas crecen con los candidatos ajenos del área (deuda D-32)
         do {
             batch = mapCandidates(criteria, after);
             if (batch.isEmpty()) {

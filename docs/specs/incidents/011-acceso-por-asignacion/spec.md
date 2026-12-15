@@ -17,7 +17,7 @@ Aplicar en el servidor el ámbito vigente del técnico, incluso si abre directam
 ## Alcance
 
 - **P2 (esta spec):** protege el detalle, la lectura y la aportación de comentarios y adjuntos, y la descarga. Aplica el ámbito dentro de `IncidentService.findForMap`.
-- **P3 (José):** las transiciones, los avisos y la designación de técnico o equipo ([#225](https://github.com/josejavigb/urbanpulse-/issues/225), [#317](https://github.com/josejavigb/urbanpulse-/pull/317), spec [`lifecycle/015`](../../lifecycle/015-asignar-a-tecnico-o-equipo/spec.md), ya en develop). Implementa la interfaz de acceso que define esta spec, en una PR propia que se fusiona justo detrás de la de esta spec (ver "Despliegue").
+- **P3 (José):** las transiciones, los avisos y la designación de técnico o equipo ([#225](https://github.com/josejavigb/urbanpulse-/issues/225), [#317](https://github.com/josejavigb/urbanpulse-/pull/317), spec [`lifecycle/015`](../../lifecycle/015-asignar-a-tecnico-o-equipo/spec.md), ya en develop). Implementa la interfaz de acceso que define esta spec. Empezó en una PR propia y, a petición de José (#346 y #192, 2026-12-15), va dentro de la misma PR (ver "Despliegue").
 - **P4 (Javi):** la ruta y la pantalla del mapa ([#304](https://github.com/josejavigb/urbanpulse-/pull/304), spec `frontend/018`). Hoy el técnico recibe 403 en el mapa (deuda D-S2 de `search`), y se cierra con esta spec: `search` sigue llamando a la misma firma de `findForMap` y solo añade `TECHNICIAN` a su `requireAnyRole`. Ese cambio va en la PR de esta spec como paso declarado (paso 7 del plan) y lo revisa Javi.
 
 ## Criterios de aceptación
@@ -78,20 +78,25 @@ Las rutas y los DTO no cambian. Se conservan la autenticación y los permisos de
     - cada lote recorría el índice desde el principio y el coste crecía de forma cuadrática;
     - con 100.000 y `limit = 500`, C2 tardaba 858 ms y el total, 953 ms, por encima del p95 del mapa del DD-007 (800 ms);
     - el lote 41 descartaba 20.040 filas y tardaba 37 ms. Con la comparación de filas, 0 filas y 1 ms.
-  - **Con 100.000:** el peor caso queda por debajo del p50 del mapa (300 ms). La columna `visibleAmong` de la tabla es una estimación con otra consulta; la medida con la consulta real de `lifecycle` está justo debajo.
-  - **`visibleAmong` real, con 1.001 ids (2026-12-15).** Con el SQL que genera Hibernate para `findActiveIncidentIdsIn` y para `departmentIdsOf` (`scripts/volume-data/sql/visible-among/`, que `AssignmentQuerySqlCaptureTest` compara con la aplicación) y con 100.000 incidencias: 80.600 asignaciones, 80.000 vigentes, 42 pertenencias y 6 departamentos. Técnico 15, el que más incidencias asignadas tiene, con los departamentos 3 y 5. `node scripts/volume-data/visible-among-cost.mjs --size 100000 --raw`, con las medidas en [`resultados/visible-among-100000.md`](resultados/visible-among-100000.md). Cada caso: 2 ejecuciones de calentamiento descartadas y 30 medidas con `EXPLAIN (ANALYZE, BUFFERS)`, en ms de ejecución más planificación, sin los viajes de ida y vuelta. La mediana es la media de la 15.ª y la 16.ª medida ordenadas, y el p95, la 29.ª (rango más cercano, `ceil(0,95 × 30)`).
+  - **Con 100.000:** con esa estimación, el peor caso queda por debajo del p50 del mapa (300 ms). La columna `visibleAmong` de la tabla es una estimación con otra consulta; con la medida real de `lifecycle`, justo debajo, sigue por debajo, pero con menos margen.
+  - **`visibleAmong` real, con 1.001 y 501 ids (2026-12-15).** Con el SQL que genera Hibernate para `findActiveIncidentIdsIn` y para `departmentIdsOf` (`scripts/volume-data/sql/visible-among/`, que `AssignmentQuerySqlCaptureTest` compara con la aplicación) y con 100.000 incidencias: 80.600 asignaciones, 80.000 vigentes, 42 pertenencias y 6 departamentos. Técnico 15, el que más incidencias asignadas tiene, con los departamentos 3 y 5. `node scripts/volume-data/visible-among-cost.mjs --size 100000 [--batch 501] --raw`, con las medidas en [`resultados/visible-among-100000.md`](resultados/visible-among-100000.md) y [`resultados/visible-among-100000-501.md`](resultados/visible-among-100000-501.md). Cada caso: 2 ejecuciones de calentamiento descartadas y 30 medidas con `EXPLAIN (ANALYZE, BUFFERS)`, en ms de ejecución más planificación, sin los viajes de ida y vuelta. La mediana es la media de la 15.ª y la 16.ª medida ordenadas, y el p95, la 29.ª (rango más cercano, `ceil(0,95 × 30)`). 1.001 ids es un lote de `limit = 1000` y 501, uno de `limit = 500`, el valor por defecto del mapa.
 
-    | Caso | Plan | Lectura | `findActiveIncidentIdsIn` mediana / p95 | `visibleAmong` entero mediana / p95 |
+    | Lote | Caso | Plan | `findActiveIncidentIdsIn` mediana / p95 | `visibleAmong` entero mediana / p95 |
     |---|---|---|---:|---:|
-    | 1.001 ids, todos del técnico (1.001 filas) | custom | Index Scan (`assignments_incident_active_idx`) | 6,237 / 7,406 | 6,708 / 7,880 |
-    | 1.001 ids, 5 del técnico (5 filas) | custom | Index Scan (`assignments_incident_active_idx`) | 5,979 / 6,815 | 6,417 / 7,255 |
-    | 1.001 ids, todos del técnico | generic | Index Scan (`assignments_incident_active_idx`) | 5,462 / 6,020 | 5,574 / 6,131 |
-    | 1.001 ids, 5 del técnico | generic | Index Scan (`assignments_incident_active_idx`) | 5,476 / 8,512 | 5,603 / 8,637 |
+    | 1.001 | todos del técnico (1.001 filas) | custom | 6,024 / 6,911 | 6,370 / 7,427 |
+    | 1.001 | 5 del técnico (5 filas) | custom | 5,452 / 5,989 | 5,884 / 6,491 |
+    | 1.001 | todos del técnico | generic | 5,867 / 9,736 | 6,023 / 9,932 |
+    | 1.001 | 5 del técnico | generic | 5,077 / 5,754 | 5,216 / 5,997 |
+    | 501 | todos del técnico (501 filas) | custom | 3,447 / 4,135 | 3,883 / 4,459 |
+    | 501 | 5 del técnico (5 filas) | custom | 3,958 / 4,768 | 4,400 / 5,255 |
+    | 501 | todos del técnico | generic | 3,723 / 5,787 | 4,020 / 5,970 |
+    | 501 | 5 del técnico | generic | 2,956 / 3,470 | 3,178 / 3,964 |
 
-    - **Plan:** usa el índice parcial único `assignments_incident_active_idx` en los cuatro casos, sin recorrido secuencial. `departmentIdsOf` lee `user_departments` (42 filas) y `departments` (6) en secuencial y `users` por clave: 0,441 / 0,616 ms en `custom` y 0,116 / 0,161 en `generic`, que a este tamaño no importa.
-    - **Coste:** con 5 filas visibles cuesta lo mismo que con 1.001, porque lo que se paga es leer los 1.001 ids. Casi la mitad es planificar la lista de 1.001 parámetros: 2,7 ms de 6,2 en `custom` y 1,8 en `generic`.
-    - **La estimación se quedaba corta:** la de la tabla de arriba, unos 3 ms por lote, usaba `= any($1)` con un solo parámetro. Con la consulta real son de 5,6 a 6,7 ms por lote. Por cuenta, no medida, con `limit = 1000` y 27 lotes serían de 151 a 181 ms de `visibleAmong`, no 84, y con la C2 (73,8 ms), de 225 a 255 ms de servidor, sin los viajes de ida y vuelta. Sigue por debajo del p50 del mapa (300 ms), con menos margen. Con `limit = 500`, lotes de 501 ids, no se ha medido.
-    - **Sin cambiar el diseño:** `departmentIdsOf` se repite en cada lote y podría leerse una vez por petición; cuesta de 0,1 a 0,4 ms por lote y no se toca. Queda como riesgo en D-32.
+    - **Plan:** los ocho casos usan el índice parcial único `assignments_incident_active_idx` (Index Scan), sin recorrido secuencial. `departmentIdsOf` lee `user_departments` (42 filas) y `departments` (6) en secuencial y `users` por clave: de 0,4 a 0,5 ms en `custom` y de 0,1 a 0,2 en `generic`, que a este tamaño no importa.
+    - **Coste:** con 5 filas visibles cuesta lo mismo que con todas, porque lo que se paga es leer los ids del lote. Entre un tercio y casi la mitad es planificar la lista de parámetros: con 1.001 ids, 2,7 ms de 6,0 en `custom` (45 %) y 2,0 de 5,9 en `generic` (34 %).
+    - **Variación:** entre tres tandas con 1.001 ids, las medianas se movieron alrededor de un 10 %, y el p95 más que eso (hasta 9,9 ms). Son órdenes de magnitud, no cifras exactas.
+    - **La estimación se quedaba corta:** la de la tabla de arriba, unos 3 ms por lote, usaba `= any($1)` con un solo parámetro. Con la consulta real, la mediana de `visibleAmong` es de 5,2 a 6,4 ms por lote con 1.001 ids y de 3,2 a 4,4 con 501. Por cuenta, no medida, el peor caso sería: con `limit = 1000` y 27 lotes, de 141 a 172 ms de `visibleAmong` y, con la C2 (73,8 ms), de 215 a 246 ms de servidor; con `limit = 500` y 43 lotes, de 137 a 189 ms y, con la C2 (65,5 ms), de 202 a 255 ms. Los dos casos siguen por debajo del p50 del mapa (300 ms), con menos margen que el que decía la estimación. Sumar medianas no es medir el p95, y no incluye los viajes de ida y vuelta.
+    - **Sin cambiar el diseño:** `departmentIdsOf` se repite en cada lote y podría leerse una vez por petición; cuesta de 0,1 a 0,5 ms por lote y no se toca. Queda como riesgo en D-32.
   - **Plan del operador:** la primera lectura, con el cursor apagado, no cambia. Sigue siendo un Index Scan de 1,1 ms en plan `custom`, igual que antes de esta spec.
   - **No medido:** el millón, porque su plantilla es de la versión 1 del script. Queda en D-32.
 - **Lecturas por petición (ADR-0016).** Para el técnico son varias lecturas de `limit + 1` candidatos, aunque la respuesta sea la misma: sigue siendo una selección limitada con `truncated`, sin cursor ni COUNT hacia el cliente, y la excepción del mapa a ADR-0008 no cambia.
@@ -101,8 +106,8 @@ Las rutas y los DTO no cambian. Se conservan la autenticación y los permisos de
 
 El bean por defecto cierra el acceso, así que si esta spec entra sin la implementación de `lifecycle`, los técnicos dejan de ver incidencias (hoy ven todas, D-22). Por eso:
 
-1. La PR de esta spec sube primero la interfaz y el bean por defecto y se abre en borrador, para que José implemente `lifecycle` contra la interfaz real.
-2. Las dos PR se fusionan seguidas: primero esta y justo después la de José (acuerdo en #192, 2026-12-12).
+1. La primera versión de la PR de esta spec subió la interfaz y el bean por defecto en borrador, para que José implementara `lifecycle` contra la interfaz real.
+2. Desde 2026-12-15, a petición de José, la implementación de `lifecycle` va dentro de la misma PR (#346): no hay que fusionar dos PR seguidas. El bean por defecto queda como red de seguridad, y `TechnicianIncidentAccessWiringTest` comprueba que no es el que se registra.
 
 ## Eventos (ADR-0004)
 
@@ -115,7 +120,7 @@ P1 es dueño de las pertenencias, y P3 de las asignaciones y del técnico design
 ## Impacto en otros módulos
 
 - **`lifecycle` (José):** implementa `TechnicianIncidentAccess` con la asignación vigente, en su propia PR. La regla de aportar usa el técnico que la empezó (`Assignment.acceptBy` en `:start`, columna `technician_id`) y, antes, el técnico designado o los miembros actuales del equipo designado (`designated_technician_id` y `designated_team_id`, #317).
-  - **Lecturas de `lifecycle` sin ámbito.** Fuera del alcance de esta spec: el historial de estados (`StatusChangeService.history`), el de asignaciones (`AssignmentService.history`) y el de prioridad (`PriorityService`) leen la incidencia con `IncidentService.findById`. Así, un técnico fuera de su ámbito los veía, y lo mismo `PrioritySuggestionService.forIncident`. Lo cierra la PR de `lifecycle` (paso 10 del plan): para el técnico leen con `findForCurrentUser`, que aplica el ámbito, y dan el mismo 404 que el detalle.
+  - **Lecturas de `lifecycle` con ámbito.** Sin criterio numerado, pero dentro del paso 10 del plan: el historial de estados (`StatusChangeService.history`), el de asignaciones (`AssignmentService.history`) y el de prioridad (`PriorityService`) leían la incidencia con `IncidentService.findById`. Así, un técnico fuera de su ámbito los veía, y lo mismo `PrioritySuggestionService.forIncident`. Lo cierra la PR de `lifecycle` (paso 10 del plan): para el técnico leen con `findForCurrentUser`, que aplica el ámbito, y dan el mismo 404 que el detalle.
 - **`search` (Javi):** `TECHNICIAN` entra en `requireAnyRole` del mapa y se cierra su D-S2. Lo hace esta PR, en el paso 7 del plan, y lo revisa Javi. La prueba HTTP del mapa con dos técnicos es suya, con la pantalla de #304 (`frontend/018`). La bandeja (`search/011`) y el panel ya usan `incidentIdsAssignedTo` (ADR-0019), con la misma regla.
 - **Bandeja del técnico (pendiente de `search`, Javier-Hernando).** La bandeja no sigue hoy la misma regla que el mapa: `search` solo filtra por departamento si recibe `departmentId`. Sin él, un técnico ve en la lista incidencias de otros departamentos que ahora le darán 404 al abrirlas. Se resuelve en `search` (pregunta de josejavigb en #346) y no cambia el contrato de esta spec.
 - **`identity` (Nacho):** `departmentIdsOf`, `technicianIdsIn`, `memberIdsOf` y `departmentOfTeam` ya están en develop (#280, #327). No cambia nada en `identity`.
@@ -123,7 +128,7 @@ P1 es dueño de las pertenencias, y P3 de las asignaciones y del técnico design
 
 ## Integración que se puede preparar ya
 
-Las pertenencias ya están en develop (#280). La interfaz de acceso la define `incidents` y la implementa `lifecycle` (José), así que no hay llamada de P2 a P3 ni ciclo. Las pruebas de P2 usan un doble de la interfaz con asignaciones sintéticas: reasignación, sin asignación, pertenencia múltiple, vacía y revocada, empezada, designada a técnico y designada a equipo. Las pruebas con asignaciones reales son de la PR de José (paso 10 del plan): la interfaz, los historiales y, por HTTP, el detalle y los comentarios. Con ella se cierran D-22 y D-33. El mapa, los adjuntos y la descarga siguen probados con un doble de la interfaz: comparten `checkAccess` con el detalle y no tienen todavía un test HTTP con el bean real.
+Las pertenencias ya están en develop (#280). La interfaz de acceso la define `incidents` y la implementa `lifecycle` (José), así que no hay llamada de P2 a P3 ni ciclo. Las pruebas de P2 usan un doble de la interfaz con asignaciones sintéticas: reasignación, sin asignación, pertenencia múltiple, vacía y revocada, empezada, designada a técnico y designada a equipo. Las pruebas con asignaciones reales son del paso 10 del plan (`lifecycle`): la interfaz, los historiales y, por HTTP, el detalle y los comentarios. Con él se cierran D-22 y D-33. El mapa, los adjuntos y la descarga siguen probados con un doble de la interfaz (D-34): comparten `checkAccess` con el detalle y no tienen todavía un test HTTP con el bean real.
 
 ## Supuestos
 
@@ -142,7 +147,7 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
 - [CONFIRMADO] Designación (P3, #317 en develop): `assignments.designated_technician_id` o `assignments.designated_team_id`, nunca los dos (restricción `check`). Quien empieza la incidencia queda en `assignments.technician_id` (`Assignment.acceptBy`).
 - [CONFIRMADO] Equipos (P1, #327 en develop): `UserDirectory.memberIdsOf(teamId)` y `departmentOfTeam(teamId)` se leen en cada llamada.
 - [CONFIRMADO] Regla de aportar (Q-4 de `lifecycle/015`, respondida por Fernando en #317): antes de `:start`, el designado o los miembros actuales del equipo; solo al departamento, nadie; después, solo quien la empezó.
-- [CONFIRMADO] José implementa la interfaz en `lifecycle` y las dos PR se fusionan seguidas (#192, 2026-12-12).
+- [CONFIRMADO] José implementa la interfaz en `lifecycle`. Primero iba en una PR aparte fusionada justo después (#192, 2026-12-12) y, a petición suya, va dentro de la misma PR (#346 y #192, 2026-12-15).
 - [CONFIRMADO] Decisiones de José para la implementación en `lifecycle` (#346, 2026-12-12):
   - un id que no existe da `false` en `canSee` y `canContribute`, y `visibleAmong` lo deja fuera, sin excepción;
   - "después de `:start`" se mira en la asignación vigente, no en el estado: en una incidencia reabierta que aún no se ha vuelto a asignar, solo aporta quien la empezó;
@@ -161,7 +166,7 @@ Las pertenencias ya están en develop (#280). La interfaz de acceso la define `i
 
    **Decisión de Fernando (2026-12-12):** reescribir el cursor como comparación de filas, sin cambiar el diseño. Medido de nuevo: 152 ms en el mismo caso (tabla en "Coste"). D-32 sigue abierta hasta medir el millón o el volumen real.
 
-   **Medido con la consulta real de `lifecycle` (2026-12-15):** 5,6 a 6,7 ms por llamada con 1.001 ids y con índice, que por cuenta dan de 225 a 255 ms de servidor en el peor caso con `limit = 1000` (tabla en "Coste"). No cambia el diseño.
+   **Medido con la consulta real de `lifecycle` (2026-12-15):** de 5,2 a 6,4 ms por llamada con 1.001 ids y de 3,2 a 4,4 con 501, con índice, que por cuenta dan de 215 a 246 ms de servidor en el peor caso con `limit = 1000` y de 202 a 255 con `limit = 500` (tabla en "Coste"). No cambia el diseño.
 
 Resueltas tras la revisión de la #313:
 

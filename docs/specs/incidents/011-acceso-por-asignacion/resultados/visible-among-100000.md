@@ -1,6 +1,6 @@
 # Coste de visibleAmong con 1001 ids: 100000 incidencias
 
-- Medido el 2026-12-15T11:14:09.142Z con `node scripts/volume-data/visible-among-cost.mjs --size 100000 --raw`.
+- Medido el 2026-12-15T11:29:06.247Z con `node scripts/volume-data/visible-among-cost.mjs --size 100000 --raw`.
 - Datos: semilla 42, fecha de referencia 2026-11-01, huella `3c9f92d4a1aa9252e85b7bb2327074dfb4d7a8e2baf3b4cee8d3a7f253695a4f`.
 - PostgreSQL 16.15 (Debian 16.15-1.pgdg13+2): `shared_buffers` 128MB, `work_mem` 4MB, `random_page_cost` 4.
 - Equipo: AMD Ryzen 7 5825U with Radeon Graphics, 16 hilos, 31 GB de RAM.
@@ -11,39 +11,39 @@
 
 | Caso | Plan | Lectura | Filas | Ejecución med. | Ejecución p95 | Planificación med. | Planificación p95 | Total med. | Total p95 |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| 1001 ids, todos del técnico | custom | Index Scan (assignments_incident_active_idx) | 1001 | 3.532 | 4.547 | 2.712 | 3.393 | 6.237 | 7.406 |
-| 1001 ids, 5 del técnico | custom | Index Scan (assignments_incident_active_idx) | 5 | 3.309 | 3.751 | 2.678 | 3.003 | 5.979 | 6.815 |
-| 1001 ids, todos del técnico | generic | Index Scan (assignments_incident_active_idx) | 1001 | 3.673 | 4.132 | 1.788 | 2.070 | 5.462 | 6.020 |
-| 1001 ids, 5 del técnico | generic | Index Scan (assignments_incident_active_idx) | 5 | 3.571 | 5.808 | 1.916 | 2.785 | 5.476 | 8.512 |
+| 1001 ids, todos del técnico | custom | Index Scan (assignments_incident_active_idx) | 1001 | 3.267 | 3.804 | 2.727 | 3.161 | 6.024 | 6.911 |
+| 1001 ids, 5 del técnico | custom | Index Scan (assignments_incident_active_idx) | 5 | 2.942 | 3.247 | 2.516 | 2.804 | 5.452 | 5.989 |
+| 1001 ids, todos del técnico | generic | Index Scan (assignments_incident_active_idx) | 1001 | 3.875 | 5.903 | 1.976 | 3.321 | 5.867 | 9.736 |
+| 1001 ids, 5 del técnico | generic | Index Scan (assignments_incident_active_idx) | 5 | 3.265 | 3.728 | 1.791 | 2.080 | 5.077 | 5.754 |
 
 ## departmentIdsOf (los departamentos del técnico)
 
 | Plan | Lectura | Filas | Total med. | Total p95 |
 |---|---|---:|---:|---:|
-| custom | Seq Scan, Seq Scan, Index Scan (users_pkey) | 2 | 0.441 | 0.616 |
-| generic | Seq Scan, Seq Scan, Index Scan (users_pkey) | 2 | 0.116 | 0.161 |
+| custom | Seq Scan, Seq Scan, Index Scan (users_pkey) | 2 | 0.424 | 0.603 |
+| generic | Seq Scan, Seq Scan, Index Scan (users_pkey) | 2 | 0.133 | 0.287 |
 
 ## visibleAmong entero (las dos lecturas, sumadas ejecución a ejecución)
 
 | Caso | Plan | Total med. | Total p95 |
 |---|---|---:|---:|
-| 1001 ids, todos del técnico | custom | 6.708 | 7.880 |
-| 1001 ids, 5 del técnico | custom | 6.417 | 7.255 |
-| 1001 ids, todos del técnico | generic | 5.574 | 6.131 |
-| 1001 ids, 5 del técnico | generic | 5.603 | 8.637 |
+| 1001 ids, todos del técnico | custom | 6.370 | 7.427 |
+| 1001 ids, 5 del técnico | custom | 5.884 | 6.491 |
+| 1001 ids, todos del técnico | generic | 6.023 | 9.932 |
+| 1001 ids, 5 del técnico | generic | 5.216 | 5.997 |
 
 ## Medidas ordenadas (ms, ejecución más planificación)
 
-- todos-visibles (custom), findActiveIncidentIdsIn: 5.701 5.781 5.906 5.983 5.987 5.994 6.003 6.016 6.042 6.121 6.122 6.122 6.168 6.23 6.232 6.242 6.294 6.319 6.327 6.337 6.434 6.562 6.594 6.635 6.662 6.676 6.87 7.2 7.406 8.414
-- todos-visibles (custom), departmentIdsOf: 0.328 0.335 0.349 0.353 0.36 0.386 0.393 0.394 0.408 0.419 0.428 0.431 0.434 0.44 0.441 0.441 0.442 0.456 0.473 0.474 0.479 0.481 0.489 0.491 0.545 0.555 0.577 0.613 0.616 0.731
-- todos-visibles (custom), visibleAmong entero: 6.175 6.182 6.255 6.369 6.409 6.434 6.492 6.521 6.53 6.532 6.55 6.577 6.592 6.599 6.647 6.769 6.775 6.807 6.852 6.892 6.907 6.996 7.035 7.167 7.198 7.251 7.275 7.641 7.88 8.833
-- pocos-visibles (custom), findActiveIncidentIdsIn: 5.51 5.631 5.663 5.712 5.728 5.741 5.775 5.777 5.779 5.837 5.907 5.909 5.913 5.95 5.971 5.986 6.006 6.009 6.061 6.075 6.132 6.142 6.206 6.208 6.212 6.277 6.447 6.463 6.815 6.89
-- pocos-visibles (custom), departmentIdsOf: 0.328 0.335 0.349 0.353 0.36 0.386 0.393 0.394 0.408 0.419 0.428 0.431 0.434 0.44 0.441 0.441 0.442 0.456 0.473 0.474 0.479 0.481 0.489 0.491 0.545 0.555 0.577 0.613 0.616 0.731
-- pocos-visibles (custom), visibleAmong entero: 6.063 6.094 6.12 6.131 6.135 6.186 6.241 6.256 6.27 6.296 6.299 6.324 6.379 6.382 6.391 6.443 6.484 6.489 6.526 6.536 6.619 6.623 6.647 6.668 6.685 6.691 6.889 7.008 7.255 7.364
-- todos-visibles (generic), findActiveIncidentIdsIn: 5.042 5.062 5.143 5.218 5.223 5.251 5.27 5.27 5.289 5.302 5.355 5.356 5.384 5.421 5.446 5.478 5.516 5.557 5.635 5.653 5.666 5.688 5.726 5.774 5.787 5.872 5.965 5.981 6.02 6.182
-- todos-visibles (generic), departmentIdsOf: 0.087 0.089 0.093 0.097 0.099 0.099 0.099 0.1 0.103 0.103 0.105 0.108 0.111 0.113 0.115 0.117 0.125 0.129 0.132 0.134 0.136 0.137 0.139 0.143 0.144 0.144 0.145 0.147 0.161 0.189
-- todos-visibles (generic), visibleAmong entero: 5.162 5.231 5.287 5.321 5.356 5.367 5.37 5.376 5.413 5.415 5.472 5.488 5.492 5.524 5.535 5.612 5.677 5.696 5.765 5.779 5.789 5.833 5.841 5.911 5.916 5.965 6.08 6.09 6.131 6.281
-- pocos-visibles (generic), findActiveIncidentIdsIn: 5.188 5.206 5.25 5.265 5.277 5.281 5.341 5.346 5.363 5.37 5.37 5.413 5.441 5.449 5.45 5.502 5.518 5.576 5.594 5.634 5.659 6 6.001 6.017 6.18 6.49 6.557 7.341 8.512 8.593
-- pocos-visibles (generic), departmentIdsOf: 0.087 0.089 0.093 0.097 0.099 0.099 0.099 0.1 0.103 0.103 0.105 0.108 0.111 0.113 0.115 0.117 0.125 0.129 0.132 0.134 0.136 0.137 0.139 0.143 0.144 0.144 0.145 0.147 0.161 0.189
-- pocos-visibles (generic), visibleAmong entero: 5.305 5.335 5.358 5.364 5.378 5.392 5.476 5.478 5.48 5.499 5.53 5.531 5.555 5.585 5.594 5.611 5.638 5.687 5.733 5.783 5.793 6.088 6.089 6.12 6.317 6.633 6.701 7.441 8.637 8.696
+- todos-visibles (custom), findActiveIncidentIdsIn: 5.389 5.403 5.416 5.468 5.475 5.723 5.751 5.793 5.801 5.804 5.814 5.851 5.956 5.963 6.023 6.025 6.033 6.052 6.057 6.078 6.216 6.261 6.376 6.386 6.441 6.494 6.545 6.581 6.911 7.19
+- todos-visibles (custom), departmentIdsOf: 0.315 0.327 0.339 0.348 0.353 0.362 0.367 0.368 0.385 0.387 0.397 0.41 0.41 0.41 0.412 0.435 0.444 0.455 0.471 0.473 0.475 0.502 0.511 0.516 0.551 0.552 0.561 0.57 0.603 0.823
+- todos-visibles (custom), visibleAmong entero: 5.799 5.891 5.923 5.948 5.955 6.091 6.161 6.186 6.211 6.238 6.283 6.295 6.311 6.315 6.362 6.378 6.464 6.492 6.531 6.636 6.648 6.753 6.786 6.822 6.938 6.943 6.992 7.368 7.427 7.661
+- pocos-visibles (custom), findActiveIncidentIdsIn: 5.085 5.165 5.176 5.244 5.255 5.26 5.274 5.291 5.311 5.338 5.345 5.385 5.412 5.414 5.447 5.456 5.465 5.515 5.515 5.529 5.571 5.649 5.666 5.713 5.74 5.806 5.831 5.865 5.989 6.113
+- pocos-visibles (custom), departmentIdsOf: 0.315 0.327 0.339 0.348 0.353 0.362 0.367 0.368 0.385 0.387 0.397 0.41 0.41 0.41 0.412 0.435 0.444 0.455 0.471 0.473 0.475 0.502 0.511 0.516 0.551 0.552 0.561 0.57 0.603 0.823
+- pocos-visibles (custom), visibleAmong entero: 5.552 5.558 5.571 5.575 5.627 5.65 5.665 5.692 5.757 5.776 5.78 5.813 5.832 5.843 5.86 5.908 5.911 5.912 6.033 6.066 6.09 6.184 6.241 6.25 6.251 6.252 6.275 6.394 6.491 6.548
+- todos-visibles (generic), findActiveIncidentIdsIn: 4.72 5.356 5.445 5.468 5.518 5.572 5.623 5.628 5.659 5.693 5.719 5.742 5.849 5.853 5.856 5.877 5.894 5.936 6.012 6.073 6.258 6.495 6.887 6.899 6.902 7.012 7.042 8.187 9.736 11.09
+- todos-visibles (generic), departmentIdsOf: 0.119 0.12 0.121 0.123 0.123 0.123 0.125 0.125 0.125 0.128 0.128 0.13 0.13 0.131 0.131 0.135 0.135 0.137 0.137 0.138 0.139 0.14 0.142 0.142 0.148 0.196 0.229 0.271 0.287 0.356
+- todos-visibles (generic), visibleAmong entero: 4.843 5.495 5.58 5.589 5.653 5.702 5.758 5.76 5.818 5.861 5.867 5.888 5.979 6.001 6.015 6.031 6.067 6.12 6.135 6.198 6.398 6.623 7.03 7.143 7.161 7.174 7.255 8.329 9.932 11.21
+- pocos-visibles (generic), findActiveIncidentIdsIn: 4.34 4.397 4.411 4.465 4.585 4.594 4.613 4.689 4.721 4.847 4.918 4.951 5.016 5.066 5.075 5.078 5.099 5.147 5.183 5.253 5.26 5.281 5.44 5.488 5.518 5.563 5.637 5.71 5.754 5.83
+- pocos-visibles (generic), departmentIdsOf: 0.119 0.12 0.121 0.123 0.123 0.123 0.125 0.125 0.125 0.128 0.128 0.13 0.13 0.131 0.131 0.135 0.135 0.137 0.137 0.138 0.139 0.14 0.142 0.142 0.148 0.196 0.229 0.271 0.287 0.356
+- pocos-visibles (generic), visibleAmong entero: 4.471 4.534 4.59 4.64 4.727 4.733 4.741 4.826 4.851 4.978 5.06 5.086 5.151 5.189 5.213 5.218 5.247 5.277 5.378 5.385 5.409 5.454 5.563 5.611 5.683 5.714 5.758 5.949 5.997 6.11
 

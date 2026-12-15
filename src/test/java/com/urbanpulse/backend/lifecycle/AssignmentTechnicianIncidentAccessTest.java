@@ -102,7 +102,7 @@ class AssignmentTechnicianIncidentAccessTest {
     }
 
     @Test
-    void failures_ofTheMembershipQuery_propagateInsteadOfMeaningNoScope() {
+    void canSeeVisibleAmongAndCanContribute_membershipQueryFails_throwInsteadOfMeaningNoScope() {
         // given: identity lanza si la consulta falla, nunca devuelve vacío
         when(userDirectory.departmentIdsOf(TECHNICIAN)).thenThrow(new IllegalStateException("db caída"));
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(INCIDENT))
@@ -116,7 +116,7 @@ class AssignmentTechnicianIncidentAccessTest {
     }
 
     @Test
-    void failures_ofTheAssignmentQuery_propagate() {
+    void visibleAmong_assignmentQueryFails_throws() {
         // given
         when(userDirectory.departmentIdsOf(TECHNICIAN)).thenReturn(Set.of(DEPARTMENT));
         when(assignmentRepository.findActiveIncidentIdsIn(any(), any())).thenThrow(new IllegalStateException("db caída"));
@@ -127,7 +127,7 @@ class AssignmentTechnicianIncidentAccessTest {
     }
 
     @Test
-    void canContribute_failureOfTheTeamQuery_propagates() {
+    void canContribute_teamQueryFails_throws() {
         // given
         Assignment toTeam = Assignment.start(INCIDENT, DEPARTMENT, 1L, Instant.now(), null, 9L);
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(INCIDENT)).thenReturn(Optional.of(toTeam));
