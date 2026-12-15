@@ -12,4 +12,5 @@ create table failed_events (
     primary key (event_id, destination)
 );
 
-create index failed_events_failed_at_idx on failed_events (failed_at desc, event_id, destination);
+-- En el mismo orden que la lista paginada (failed_at, event_id y destination descendentes)
+create index failed_events_failed_at_idx on failed_events (failed_at desc, event_id desc, destination desc);

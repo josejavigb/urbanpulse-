@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.shared.delivery;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -26,7 +28,8 @@ public record EventEnvelope(UUID eventId, String type, int version, Instant occu
         if (version < 1) {
             throw new IllegalArgumentException("version empieza en 1");
         }
-        data = data == null ? Map.of() : Map.copyOf(data);
+        // Copia que admite valores null: los datos de un receptor tienen campos opcionales (Map.copyOf no los admite)
+        data = data == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(data));
     }
 
     /**

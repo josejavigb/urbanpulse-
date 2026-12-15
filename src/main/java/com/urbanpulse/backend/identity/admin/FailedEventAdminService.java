@@ -14,7 +14,8 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Consulta y reenvío de los eventos que un servicio rechazó (spec shared/004, criterios 13 a 16), solo para el ADMIN.
@@ -29,13 +30,16 @@ public class FailedEventAdminService {
     private final FailedEvents failedEvents;
     private final ServiceDeliveryClient client;
     private final ApplicationEventPublisher events;
+    private final TransactionTemplate transaction;
 
     FailedEventAdminService(CurrentUserService currentUserService, FailedEvents failedEvents,
-                            ServiceDeliveryClient client, ApplicationEventPublisher events) {
+                            ServiceDeliveryClient client, ApplicationEventPublisher events,
+                            PlatformTransactionManager transactions) {
         this.currentUserService = currentUserService;
         this.failedEvents = failedEvents;
         this.client = client;
         this.events = events;
+        this.transaction = new TransactionTemplate(transactions);
     }
 
     public CursorPage<FailedEvent> page(String pageToken, int pageSize) {
@@ -46,22 +50,25 @@ public class FailedEventAdminService {
     /**
      * Vuelve a enviar el evento. Si el receptor lo acepta, se borra; si lo vuelve a rechazar, el cliente actualiza su
      * código y su fecha. Las dos cosas cambian algo y se auditan, sin el sobre. Si la entrega no se puede hacer ahora,
-     * lanza DeliveryUnavailableException (503) y nada cambia.
+     * lanza DeliveryUnavailableException (503) y nada cambia. La entrega (hasta 15 s) va fuera de cualquier
+     * transacción, para no tener una conexión a la base de datos esperando; el borrado y la auditoría van después en
+     * una corta, porque AuditableAction solo se guarda si se publica dentro de una.
      */
-    @Transactional
     public DeliveryResult resend(String destination, UUID eventId) {
         Long actorId = currentUserService.currentUserId();
         currentUserService.requireAnyRole(Role.ADMIN);
         EventEnvelope envelope = failedEvents.envelopeOf(destination, eventId)
                 .orElseThrow(FailedEventNotFoundException::new);
         DeliveryResult result = client.deliver(destination, envelope);
-        if (result.delivered()) {
-            failedEvents.delete(destination, eventId);
-        }
-        events.publishEvent(AuditableAction.of(actorId, RESENT, "FAILED_EVENT", null,
-                "destino=" + destination + ", eventId=" + eventId + ", type=" + envelope.type() + ", resultado="
-                        + (result.delivered() ? "entregado" : "rechazado de nuevo") + " (" + result.statusCode() + ")",
-                Instant.now()));
+        transaction.executeWithoutResult(status -> {
+            if (result.delivered()) {
+                failedEvents.delete(destination, eventId);
+            }
+            events.publishEvent(AuditableAction.of(actorId, RESENT, "FAILED_EVENT", null,
+                    "destino=" + destination + ", eventId=" + eventId + ", type=" + envelope.type() + ", resultado="
+                            + (result.delivered() ? "entregado" : "rechazado de nuevo") + " (" + result.statusCode()
+                            + ")", Instant.now()));
+        });
         return result;
     }
 }

@@ -250,6 +250,43 @@ class HttpServiceDeliveryClientTest {
         assertThat(receiver.received()).hasSize(5);
     }
 
+    @ParameterizedTest
+    @ValueSource(ints = {301, 302, 307})
+    @Tag("regression")
+    void redirect_isAConfigurationErrorAndKeepsThePublicationPending(int status) {
+        // given: una URL que redirige (por ejemplo, de http a https); el cliente no sigue redirecciones
+        receiver.replyAlways(Reply.status(status));
+
+        // when / then: no es un rechazo definitivo del receptor, así que nada va a failed_events
+        assertThatThrownBy(() -> client(fast()).deliver("audit", envelope(null)))
+                .isInstanceOf(DeliveryUnavailableException.class)
+                .hasMessageContaining("URBANPULSE_DELIVERY_AUDIT_URL");
+        verify(failedEvents, never()).record(any(), any(), anyInt());
+    }
+
+    @Test
+    @Tag("regression")
+    void malformedUrlOrKey_throwsUnavailableNamingTheVariableAndReleasesTheCircuit() {
+        // given: una URL sin esquema y una clave con un salto de línea
+        HttpServiceDeliveryClient badUrl = client(properties(Map.of("audit",
+                new DeliveryProperties.Destination("audit-service:8080/internal", KEY)),
+                Duration.ofSeconds(2), Duration.ofSeconds(15), Duration.ofMillis(50)));
+        HttpServiceDeliveryClient badKey = client(properties(Map.of("audit",
+                new DeliveryProperties.Destination(receiver.url(), "clave\ncon-salto")),
+                Duration.ofSeconds(2), Duration.ofSeconds(15), Duration.ofMillis(50)));
+
+        // when / then: 503 en vez de un error sin controlar, nombrando la variable y nunca la clave
+        for (int i = 0; i < 6; i++) {
+            assertThatThrownBy(() -> badUrl.deliver("audit", envelope(null)))
+                    .isInstanceOf(DeliveryUnavailableException.class)
+                    .hasMessageContaining("URBANPULSE_DELIVERY_AUDIT_URL");
+        }
+        assertThatThrownBy(() -> badKey.deliver("audit", envelope(null)))
+                .isInstanceOf(DeliveryUnavailableException.class)
+                .hasMessageContaining("AUDIT_SERVICE_KEY").hasMessageNotContaining("con-salto");
+        assertThat(receiver.received()).isEmpty();
+    }
+
     @Test
     void destinationWithoutUrlOrKey_throwsNamingTheVariable() {
         // given: criterio 10

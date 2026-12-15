@@ -42,7 +42,9 @@ import tools.jackson.databind.json.JsonMapper;
  *   <li>error de red, tiempo agotado, 408, 429 o 5xx: transitorio; reintenta con espera creciente (o la de
  *   Retry-After) dentro del plazo total y, si no lo consigue, lanza;</li>
  *   <li>cualquier otro 4xx: definitivo; lo guarda en los eventos fallidos, suma sli_failed_events_total y termina
- *   bien.</li>
+ *   bien;</li>
+ *   <li>1xx o 3xx (una redirección, que el cliente no sigue) y una URL o una clave que no se pueden usar: configuración;
+ *   lanza sin reintentar, nombrando la variable que hay que revisar.</li>
  * </ul>
  * Cada destino tiene su Circuit Breaker: cuentan como fallo los transitorios y los de clave, no los definitivos. El
  * log lleva el eventId, el type, el destino, el código y el requestId; nunca el incidentUuid, la clave ni el cuerpo.
@@ -109,17 +111,39 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
             throw new DeliveryUnavailableException("El circuito del destino " + destination + " está abierto");
         }
         String requestId = UUID.randomUUID().toString();
-        long start = System.nanoTime();
-        HttpResponse<Void> response;
+        HttpRequest request;
         try {
-            HttpRequest request = HttpRequest.newBuilder(URI.create(target.url()))
+            request = HttpRequest.newBuilder(URI.create(target.url()))
                     .timeout(min(properties.readTimeout(), remaining))
                     .header("Content-Type", "application/json")
-                    .header(SERVICE_KEY_HEADER, target.serviceKey())
                     .header(REQUEST_ID_HEADER, requestId)
                     .POST(HttpRequest.BodyPublishers.ofString(body))
                     .build();
+        } catch (IllegalArgumentException e) {
+            // URL mal escrita (sin esquema, con espacios…): es configuración, no un fallo del destino
+            circuit.releasePermission();
+            throw new DeliveryUnavailableException("La URL del destino " + destination + " no es válida: revisa "
+                    + DeliveryProperties.urlVariable(destination));
+        }
+        try {
+            request = HttpRequest.newBuilder(request, (name, value) -> true)
+                    .header(SERVICE_KEY_HEADER, target.serviceKey())
+                    .build();
+        } catch (IllegalArgumentException e) {
+            // Sin la causa ni el valor: el mensaje podría llevar la clave
+            circuit.releasePermission();
+            throw new DeliveryUnavailableException("La clave del destino " + destination + " no es válida: revisa "
+                    + DeliveryProperties.keyVariable(destination));
+        }
+        long start = System.nanoTime();
+        HttpResponse<Void> response;
+        try {
             response = http.send(request, HttpResponse.BodyHandlers.discarding());
+        } catch (IllegalArgumentException e) {
+            // Por ejemplo, un esquema que el cliente no admite (ftp://…)
+            circuit.releasePermission();
+            throw new DeliveryUnavailableException("La URL del destino " + destination + " no es válida: revisa "
+                    + DeliveryProperties.urlVariable(destination));
         } catch (IOException e) {
             circuit.onError(System.nanoTime() - start, TimeUnit.NANOSECONDS, e);
             throw new TransientFailure(0, null, requestId, deadline, true);
@@ -143,6 +167,15 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
                     envelope.eventId(), envelope.type(), destination, status, requestId,
                     DeliveryProperties.keyVariable(destination));
             throw new DeliveryUnavailableException("El destino " + destination + " rechaza la clave de servicio");
+        }
+        if (status < 200 || (status >= 300 && status < 400)) {
+            // Una redirección (o un 1xx) no es una respuesta del receptor: el cliente no las sigue, así que la URL
+            // apunta a otro sitio. Es configuración: la publicación espera, nada va a failed_events
+            circuit.onError(elapsed, TimeUnit.NANOSECONDS, new IllegalStateException("" + status));
+            log.error("El destino {} responde {} (redirección) eventId={} requestId={}: revisa {}", destination,
+                    status, envelope.eventId(), requestId, DeliveryProperties.urlVariable(destination));
+            throw new DeliveryUnavailableException("El destino " + destination + " redirige la petición: revisa "
+                    + DeliveryProperties.urlVariable(destination));
         }
         if (isTransient(status)) {
             circuit.onError(elapsed, TimeUnit.NANOSECONDS, new IllegalStateException("" + status));
