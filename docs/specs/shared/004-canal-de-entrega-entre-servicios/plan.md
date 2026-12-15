@@ -111,7 +111,7 @@ Spec: [spec.md](spec.md)
 
 ## Verificación final
 
-- [x] `./mvnw -B verify` en verde: `Tests run: 2583, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
+- [x] `./mvnw -B verify` en verde: `Tests run: 2591, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`
 - [x] Frontend: `npm run lint && npm run build && npm test` en verde (66 ficheros, 821 tests)
 - [x] `promtool test rules` en verde (15 reglas)
 - [x] Cada criterio de aceptación tiene su test:
