@@ -14,8 +14,9 @@ import org.springframework.core.env.MapPropertySource;
 /**
  * El par de claves del token en los tests (ADR-0024, spec identity/015, criterio 14): se genera en memoria una sola
  * vez por JVM, así que no hay ninguna clave en el repositorio. Como EnvironmentPostProcessor (registrado en
- * src/test/resources/META-INF/spring.factories) se lo pasa a cada aplicación que arranca un test, si no trae ya
- * sus propias claves. Los tests que firman un token a mano usan {@link #privateKey()}.
+ * src/test/resources/META-INF/spring.factories) se lo pasa a cada aplicación que arranca un test, con prioridad
+ * sobre JWT_PRIVATE_KEY y JWT_PUBLIC_KEY: así los tests no dependen de si quien los ejecuta tiene su propio par
+ * exportado. Los tests que firman un token a mano usan {@link #privateKey()}.
  */
 public final class TestJwtKeys implements EnvironmentPostProcessor {
 
@@ -38,12 +39,8 @@ public final class TestJwtKeys implements EnvironmentPostProcessor {
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
-        String privateKey = environment.getProperty(PRIVATE_KEY_PROPERTY);
-        String publicKey = environment.getProperty(PUBLIC_KEY_PROPERTY);
-        if ((privateKey == null || privateKey.isBlank()) && (publicKey == null || publicKey.isBlank())) {
-            environment.getPropertySources().addFirst(new MapPropertySource("testJwtKeys",
-                    Map.of(PRIVATE_KEY_PROPERTY, privateKeyBase64(), PUBLIC_KEY_PROPERTY, publicKeyBase64())));
-        }
+        environment.getPropertySources().addFirst(new MapPropertySource("testJwtKeys",
+                Map.of(PRIVATE_KEY_PROPERTY, privateKeyBase64(), PUBLIC_KEY_PROPERTY, publicKeyBase64())));
     }
 
     private static KeyPair generate() {

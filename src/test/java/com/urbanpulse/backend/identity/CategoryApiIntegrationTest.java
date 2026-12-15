@@ -38,7 +38,6 @@ class CategoryApiIntegrationTest {
     @Autowired
     private MockMvc mvc;
 
-
     @Test
     void list_withoutToken_returnsInitialListInOrder() throws Exception {
         // when / then

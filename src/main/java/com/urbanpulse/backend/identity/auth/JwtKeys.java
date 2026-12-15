@@ -67,14 +67,15 @@ record JwtKeys(RSAPrivateKey privateKey, RSAPublicKey publicKey) {
     }
 
     /**
-     * Admite el PEM tal cual (quita las líneas -----BEGIN/END …-----) o solo su contenido en Base64.
+     * Admite el PEM tal cual (quita las líneas -----BEGIN/END …-----), también con los saltos escritos como \\n
+     * (como se suele pegar en .env), o solo su contenido en Base64.
      */
     private static byte[] decode(String text, String variable) {
         if (text == null || text.isBlank()) {
             throw new IllegalStateException("Falta la variable de entorno " + variable + "; " + HOW_TO_GENERATE);
         }
         StringBuilder base64 = new StringBuilder();
-        for (String line : text.strip().split("\\R")) {
+        for (String line : text.strip().replace("\\n", "\n").split("\\R")) {
             if (!line.strip().startsWith("-----")) {
                 base64.append(line.strip());
             }

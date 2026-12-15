@@ -41,7 +41,6 @@ class AuthenticatedRequestIntegrationTest {
     @Autowired
     private JdbcTemplate jdbc;
 
-
     @Test
     void me_withTokenFromLogin_returnsThatUser() throws Exception {
         // given

@@ -52,6 +52,19 @@ class JwtKeysTest {
     }
 
     @Test
+    void pemWithEscapedLineBreaks_isRead() {
+        // given: el PEM en una línea de .env, con los saltos escritos como \n
+        String privateKey = pem("PRIVATE KEY", pair.getPrivate().getEncoded()).replace("\n", "\\n");
+        String publicKey = pem("PUBLIC KEY", pair.getPublic().getEncoded()).replace("\n", "\\n");
+
+        // when
+        JwtKeys keys = JwtKeys.from(privateKey, publicKey);
+
+        // then
+        assertThat(keys.privateKey()).isEqualTo(pair.getPrivate());
+    }
+
+    @Test
     void missingKey_namesTheVariable() {
         String publicKey = base64(pair.getPublic().getEncoded());
         String privateKey = base64(pair.getPrivate().getEncoded());
