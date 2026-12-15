@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -85,11 +86,73 @@ class AuditableActionTest {
     @Test
     void constructor_withoutEventIdOrOccurredAt_throws() {
         // when / then
-        assertThatThrownBy(() -> new AuditableAction(null, 7L, "CATEGORY_UPDATED", "CATEGORY", 3L, null, NOW))
+        assertThatThrownBy(() -> new AuditableAction(null, 7L, "CATEGORY_UPDATED", "CATEGORY", 3L, null, NOW,
+                null, null, null))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("eventId");
         assertThatThrownBy(() -> new AuditableAction(UUID.randomUUID(), 7L, "CATEGORY_UPDATED", "CATEGORY", 3L, null,
-                null)).isInstanceOf(IllegalArgumentException.class)
+                null, null, null, null)).isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("occurredAt");
+    }
+
+    @Test
+    void of_leavesIncidentAndStatusesEmpty() {
+        // when
+        AuditableAction event = AuditableAction.of(7L, "CATEGORY_UPDATED", "CATEGORY", 3L, null, NOW);
+
+        // then: criterio 1 de la spec shared/005
+        assertThat(event.incidentUuid()).isNull();
+        assertThat(event.fromStatus()).isNull();
+        assertThat(event.toStatus()).isNull();
+    }
+
+    @Test
+    void withIncidentAndStatusChange_returnCopiesWithTheSameEventId() {
+        // given
+        AuditableAction event = AuditableAction.of(7L, "INCIDENT_VALIDATED", "INCIDENT", 3L, "Validada", NOW);
+        UUID incident = UUID.randomUUID();
+
+        // when
+        AuditableAction enriched = event.withIncident(incident).withStatusChange("REPORTED", "VALIDATED");
+
+        // then: criterio 2
+        assertThat(enriched.eventId()).isEqualTo(event.eventId());
+        assertThat(enriched.incidentUuid()).isEqualTo(incident);
+        assertThat(enriched.fromStatus()).isEqualTo("REPORTED");
+        assertThat(enriched.toStatus()).isEqualTo("VALIDATED");
+        assertThat(enriched).usingRecursiveComparison()
+                .ignoringFields("incidentUuid", "fromStatus", "toStatus").isEqualTo(event);
+        assertThat(event.incidentUuid()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"REPORTED,NULL", "NULL,VALIDATED", "reported,VALIDATED", "REPORTED,in-progress"},
+            nullValues = "NULL")
+    void withStatusChange_withOnlyOneOrInvalidStatus_throws(String from, String to) {
+        // given
+        AuditableAction event = AuditableAction.of(7L, "INCIDENT_VALIDATED", "INCIDENT", 3L, null, NOW);
+
+        // when / then: criterio 3
+        assertThatThrownBy(() -> event.withStatusChange(from, to)).isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void withStatusChange_withStatusOfMaxLength_isValidAndOneMoreThrows() {
+        // given
+        AuditableAction event = AuditableAction.of(7L, "INCIDENT_VALIDATED", "INCIDENT", 3L, null, NOW);
+
+        // when / then: 32 caracteres valen, 33 no
+        assertThat(event.withStatusChange("A".repeat(32), "B").fromStatus()).hasSize(32);
+        assertThatThrownBy(() -> event.withStatusChange("A".repeat(33), "B"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("fromStatus");
+    }
+
+    @Test
+    void withIncident_withNull_throws() {
+        // given
+        AuditableAction event = AuditableAction.of(7L, "INCIDENT_VALIDATED", "INCIDENT", 3L, null, NOW);
+
+        // when / then: criterio 4
+        assertThatThrownBy(() -> event.withIncident(null)).isInstanceOf(IllegalArgumentException.class);
     }
 }
