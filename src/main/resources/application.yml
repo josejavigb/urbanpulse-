@@ -132,8 +132,10 @@ urbanpulse:
       wait-in-open-state: ${URBANPULSE_DELIVERY_CB_OPEN_WAIT:10s}
       permitted-calls-in-half-open-state: ${URBANPULSE_DELIVERY_CB_HALF_OPEN_CALLS:2}
   jwt:
-    # Secreto de firma del token (ADR-0001). Sin valor por defecto: sin JWT_SECRET la aplicacion no arranca.
-    secret: ${JWT_SECRET:}
+    # Par de claves RSA del token (ADR-0024, spec identity/015): la privada firma y la publica verifica.
+    # Sin valor por defecto: sin las dos la aplicacion no arranca. Se generan con: node scripts/jwt-keys.mjs
+    private-key: ${JWT_PRIVATE_KEY:}
+    public-key: ${JWT_PUBLIC_KEY:}
   storage:
     # Directorio de los ficheros de los adjuntos (ADR-0010). Se crea al arrancar si no existe.
     path: ${URBANPULSE_STORAGE_PATH:./data/attachments}

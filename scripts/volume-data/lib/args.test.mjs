@@ -75,7 +75,8 @@ describe('configuración (criterio 11)', () => {
       workDatabase: 'urbanpulse_bench',
       jdbcBase: 'jdbc:postgresql://localhost:5432/',
       dbPassword: undefined,
-      jwtSecret: undefined,
+      jwtPrivateKey: undefined,
+      jwtPublicKey: undefined,
       backendPort: DEFAULTS.backendPort,
       backendTimeoutSeconds: DEFAULTS.backendTimeoutSeconds,
     })
@@ -83,10 +84,10 @@ describe('configuración (criterio 11)', () => {
 
   it('lee las variables de entorno', () => {
     assert.deepEqual(readConfig({
-      VOLUME_DB_SERVICE: 'db', DB_USER: 'yo', VOLUME_WORK_DB: 'trabajo', VOLUME_DB_JDBC: 'jdbc:postgresql://db:5432/', DB_PASSWORD: 'p', JWT_SECRET: 's',
+      VOLUME_DB_SERVICE: 'db', DB_USER: 'yo', VOLUME_WORK_DB: 'trabajo', VOLUME_DB_JDBC: 'jdbc:postgresql://db:5432/', DB_PASSWORD: 'p', JWT_PRIVATE_KEY: 'k', JWT_PUBLIC_KEY: 'K',
       VOLUME_BACKEND_PORT: '19090', VOLUME_BACKEND_TIMEOUT: '60',
     }), {
-      service: 'db', dbUser: 'yo', workDatabase: 'trabajo', jdbcBase: 'jdbc:postgresql://db:5432/', dbPassword: 'p', jwtSecret: 's',
+      service: 'db', dbUser: 'yo', workDatabase: 'trabajo', jdbcBase: 'jdbc:postgresql://db:5432/', dbPassword: 'p', jwtPrivateKey: 'k', jwtPublicKey: 'K',
       backendPort: 19090, backendTimeoutSeconds: 60,
     })
   })
