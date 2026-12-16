@@ -5,7 +5,7 @@ description: "Convenciones para escribir código backend en UrbanPulse (Spring B
 
 # Backend: cómo escribir código en un bloque
 
-Antes de empezar, mira "Decisiones" y "Estado de implantación" en `AGENTS.md`. **Vigentes:** ADR-0001 (seguridad), 0003 (módulos), 0004 (eventos), 0005 (Flyway), 0006 (geo), 0008 (API) y 0010 (adjuntos). **Rechazada:** 0007 (Spring Security), así que no se aplica.
+Antes de empezar, mira "Decisiones" y "Estado de implantación" en `AGENTS.md`. **Vigentes:** los `accepted` de esa lista; los que más se usan aquí son ADR-0001 (seguridad), 0003 (módulos), 0004 (eventos), 0005 (Flyway), 0006 (geo), 0008 (API) y 0010 y 0028 (adjuntos). **Rechazada:** 0007 (Spring Security), así que no se aplica.
 
 Flyway, Spring Modulith y Testcontainers ya están implantados (`AGENTS.md`, "Estado de implantación"): cada cambio de esquema va en una migración y `ModularityTests` verifica las fronteras entre módulos en el CI.
 

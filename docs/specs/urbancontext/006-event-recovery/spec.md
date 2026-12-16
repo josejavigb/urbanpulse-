@@ -45,7 +45,7 @@ Se conserva `@ApplicationModuleListener`, el evento de P2 y la idempotencia prop
 - Tests nuevos P5, documentación y entrada propia en CHANGELOG.md.
 
 La infraestructura afecta a los listeners transaccionales de todo el backend;
-por eso su activación fue autorizada por el usuario y debe revisarla el equipo.
+por eso su activación debe revisarla el equipo.
 No se modifica el estado proposed del ADR. Sin endpoints, DTO HTTP ni cambios C4:
 se implanta infraestructura ya representada en los ADR.
 

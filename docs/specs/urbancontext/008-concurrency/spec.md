@@ -9,7 +9,6 @@ fecha: 2026-10-27
 # 008 · Concurrencia de contexto y selección de activos
 
 Issue #84; rama `fix/urban-context-concurrency`, encadenada sobre #83.
-Revisión final y decisiones rutinarias delegadas por el usuario, sin merges.
 
 ## Problema
 

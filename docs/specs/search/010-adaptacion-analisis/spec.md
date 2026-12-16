@@ -16,7 +16,7 @@ Actualización autorizada 2026-12-11 (#238/#340): enlazar los perfiles existente
 
 El script ejecutable solo pertenece a capacidad (Juanjo); no implementa el pico de Javi. Las altas requieren pool externo validado por José, particiones disjuntas, huella y aborto al agotarse. Mapas usan operador; altas ciudadano, compatibles con #333. La prueba corta valida integración, nunca capacidad oficial antes de #234. #338 no integrada aún: se verifica contra su SHA en árbol separado y se mantiene la dependencia explícita para ejecutar desde develop.
 
-Preparar contratos puros para el kit y utilidades de análisis/informe de B2, sin implementar recogida de datos o ejecución. Juanjo autoriza expresamente spec, plan y preparación verificable sin aprobación intermedia. El diseño sigue provisional hasta acordar las interfaces externas.
+Preparar contratos puros para el kit y utilidades de análisis/informe de B2, sin implementar recogida de datos o ejecución. El diseño sigue provisional hasta acordar las interfaces externas.
 
 ## Alcance
 

@@ -22,6 +22,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Changed
 
 - **Los tokens se firman con RS256** (spec `identity/015`, issue #241, ADR-0024): la clave privada de `JWT_PRIVATE_KEY` firma y la pública de `JWT_PUBLIC_KEY` verifica; sustituyen a `JWT_SECRET`, que ya no se usa. **Cada persona tiene que generar su par una vez** con `node scripts/jwt-keys.mjs >> .env` (o con `openssl`, `docs/development.md`); los tokens anteriores dejan de valer. Los tests generan el par en memoria y ya no hay ningún secreto del token en el repositorio. Compose, el job `performance-smoke`, `scripts/performance/run.sh` y `scripts/volume-data` usan las variables nuevas.
+- Limpieza de la documentación tras publicar el repositorio (issue #367): las specs pierden las notas de conversaciones con IA; las skills dejan de enseñar Spring Security y de dar por propuestos ADR ya aceptados; `AGENTS.md` suma el ADR-0002 y el arranque con las claves RS256; `architecture.md` se pone al día con el código (API de `search`, eventos, tareas programadas, transiciones, tablas y ADR hasta el 0029); el modelo C4 quita el analista y el geocodificador, fuera de alcance, y la AEMET solo entra por el servicio de datos externos; y cinco specs ya integradas pasan a `implementada`.
 
 ## [0.2.0] - 2026-12-15
 

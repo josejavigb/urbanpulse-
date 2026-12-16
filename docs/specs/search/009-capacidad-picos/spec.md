@@ -16,7 +16,7 @@ Issue: [#182](https://github.com/josejavigb/urbanpulse-/issues/182).
 
 Preparar Exp2/Exp3 del Bloque 2 sin esperar al merge de RF08 ni duplicar el kit del Bloque 1. El hito es diseño, utilidades puras, ejemplos sintéticos y pruebas locales; no es una medición de capacidad.
 
-Juanjo autoriza expresamente preparar spec, plan y módulos provisionales sin pausas intermedias. Esta spec permanece en borrador para la adaptación al kit y los acuerdos de medida; las dependencias pendientes no impiden preparar estas utilidades.
+Esta spec permanece en borrador para la adaptación al kit y los acuerdos de medida; las dependencias pendientes no impiden preparar estas utilidades.
 
 ## Alcance
 
