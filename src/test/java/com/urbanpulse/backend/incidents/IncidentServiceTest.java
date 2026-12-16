@@ -7,6 +7,7 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import com.urbanpulse.backend.incidents.domain.Report;
 import com.urbanpulse.backend.incidents.metrics.IncidentCreationMetrics;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
@@ -337,7 +338,7 @@ class IncidentServiceTest {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
-        when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
         ReportIncidentCommand command = new ReportIncidentCommand(
                 "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214, LocationSource.GPS, 12.5);
 
@@ -368,12 +369,50 @@ class IncidentServiceTest {
     }
 
     @Test
+    void create_withValidCommand_persistsReportWithSameIdAndAuthor() {
+        // given: el alta crea también el reporte del ciudadano (spec incidents/018, criterio 3)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        when(catalogService.categoryExists(3L)).thenReturn(true);
+        when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
+
+        // when
+        IncidentResponse response = service.create(command());
+
+        // then
+        ArgumentCaptor<Report> captor = ArgumentCaptor.forClass(Report.class);
+        verify(entityManager).persist(captor.capture());
+        Report report = captor.getValue();
+        assertThat(report.getId()).isEqualTo(response.id());
+        assertThat(report.getIncidentId()).isEqualTo(response.id());
+        assertThat(report.getReporterId()).isEqualTo(7L);
+        assertThat(report.getTitle()).isEqualTo(response.title());
+    }
+
+    @Test
+    void create_whenReportCannotBeSaved_publishesNothing() {
+        // given: si falla el reporte, falla el alta entera (misma transacción) y no sale ningún evento
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        when(catalogService.categoryExists(3L)).thenReturn(true);
+        when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
+        doThrow(new jakarta.persistence.PersistenceException("sin reporte")).when(entityManager).persist(any(Report.class));
+
+        // when
+        Throwable thrown = catchThrowable(() -> service.create(command()));
+
+        // then
+        assertThat(thrown).isInstanceOf(jakarta.persistence.PersistenceException.class);
+        verifyNoInteractions(eventPublisher, creationMetrics);
+    }
+
+    @Test
     void create_withValidCommand_publishesIncidentCreatedOnce() {
         // given
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
-        when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
 
         // when
         service.create(command());
@@ -409,7 +448,7 @@ class IncidentServiceTest {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
-        when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
 
         // when
         IncidentResponse response = service.create(command());
@@ -426,7 +465,7 @@ class IncidentServiceTest {
         // given
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
-        when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
         ReportIncidentCommand command = new ReportIncidentCommand(
                 "Farola apagada", "Calle Larios", null, 36.7196, -4.4214, LocationSource.MAP, null);
 
@@ -1041,5 +1080,12 @@ class IncidentServiceTest {
     private static ReportIncidentCommand command() {
         return new ReportIncidentCommand(
                 "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214, LocationSource.MAP, null);
+    }
+
+    // Lo que hace el repositorio real al guardar: la incidencia vuelve con su id
+    private static Incident savedWithId(org.mockito.invocation.InvocationOnMock invocation) {
+        Incident incident = invocation.getArgument(0);
+        ReflectionTestUtils.setField(incident, "id", 1L);
+        return incident;
     }
 }

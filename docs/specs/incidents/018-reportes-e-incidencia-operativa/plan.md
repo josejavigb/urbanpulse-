@@ -23,7 +23,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - migra a la última;
   - comprueba los reportes (mismo id, autor, texto, punto, dirección y fecha), los `report_id` (llenos o nulos según el autor) y que los recuentos no cambian.
 - **Verificar:** `./mvnw -Dtest=DatabaseMigrationTest test`
-- [ ] Hecho
+- [x] Hecho. `V202612131000__incidents_create_reports.sql`. El test nuevo falló antes de crear la migración (`relation "legacy_rows.reports" does not exist`); `DatabaseMigrationTest`, 55 tests en verde.
 
 ### 2. Entidad `Report` y repositorio
 
@@ -32,7 +32,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - Inmutable salvo `incident_id`, que no se usa hasta la PR 2.
 - **Test:** `ReportTest`, unitario: `of` copia todos los campos y el id. Con `ddl-auto: validate`, cualquier test de contexto falla si la entidad no coincide con la migración.
 - **Verificar:** `./mvnw -Dtest='ReportTest,IncidentUuidIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho. `Report`, inmutable salvo `incidentId` y `normalizedAddress`, con `of(Incident)`; si la incidencia aún no tiene id, falla. `ReportTest` (2) e `IncidentUuidIntegrationTest` (7, que valida el esquema) en verde. `report_id` se mapea en `Attachment` y `Comment` en el paso 4, cuando se usa.
 
 ### 3. El alta crea también el reporte
 
@@ -41,7 +41,13 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `IncidentApiIntegrationTest.create_alsoCreatesReportWithSameIdAndAuthor`;
   - `IncidentServiceTest.create_savesReportInSameTransaction`: si falla al guardar el reporte, no queda la incidencia ni se publica el evento.
 - **Verificar:** `./mvnw -Dtest='IncidentServiceTest,IncidentApiIntegrationTest,IncidentCreatedEventIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho. `create` guarda el reporte con `entityManager.persist(Report.of(...))`, antes de publicar. Se usa `persist` porque `save`, con el id asignado, hace antes un SELECT. No se toca el constructor de `IncidentService`, para no chocar con #346.
+  - Fallaron antes del cambio:
+    - `IncidentServiceTest.create_withValidCommand_persistsReportWithSameIdAndAuthor`;
+    - `IncidentServiceTest.create_whenReportCannotBeSaved_publishesNothing`;
+    - `IncidentApiIntegrationTest.create_alsoCreatesReportWithSameIdAndAuthor`.
+  - Tests existentes adaptados: los 4 `save` simulados de `IncidentServiceTest` devuelven ahora la incidencia con id, como el repositorio real (`savedWithId`), sin cambiar ninguna aserción.
+  - Resultado: 70 tests en verde, también los del evento y la auditoría del alta.
 
 ### 4. Los aportes del reportante guardan su `report_id`
 
@@ -52,7 +58,14 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `CommentIntegrationTest.add_byReporterStoresReportId_byStaffLeavesItNull`;
   - `AttachmentIntegrationTest.upload_byReporterStoresReportId_byStaffLeavesItNull`.
 - **Verificar:** `./mvnw -Dtest='CommentIntegrationTest,AttachmentIntegrationTest,AttachmentUploadIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho.
+  - `Comment.post` y `Attachment.store` y `reserve` reciben `reportId`. `PreparedUpload` lo lleva por los dos caminos de subida (`forReport`).
+  - `IncidentService.reportOf` da el id de la incidencia si el autor es el reportante, o nulo. Lleva un comentario `ponytail`: la PR 2 lo busca en `reports`.
+  - Fallaron antes del cambio:
+    - `CommentIntegrationTest.add_byReporterStoresReportId_byStaffLeavesItNull`;
+    - `AttachmentIntegrationTest.upload_byReporterStoresReportId_byStaffLeavesItNull`, con clave y sin ella.
+  - Tests existentes adaptados: las llamadas a las factorías en 6 clases de test añaden `null` como reporte, sin cambiar ninguna aserción.
+  - Resultado: 156 tests en verde.
 
 ### 5. Datos de volumen y cierre de la PR 1
 
@@ -65,7 +78,12 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `VolumeDataIntegrationTest` en verde, con la regla nueva;
   - `node --test scripts/volume-data/lib/*.test.mjs scripts/volume-data/*.test.mjs`.
 - **Verificar:** `./mvnw -B verify` (criterio 2: los tests actuales y `OpenApiContractTest` siguen en verde sin cambios).
-- [ ] Hecho
+- [x] Hecho.
+  - `20-incidents.sql` crea los reportes, `90-dataset-info.sql` los cuenta, `verify.sql` añade la regla 8 y la versión del script pasa a `3` (README).
+  - `VolumeDataIntegrationTest` falló antes del cambio: 8 reglas, versión `3` y un caso nuevo con un reporte estropeado. Ahora está en verde (32 tests), y Node también (94).
+  - Las consultas C5 de adjuntos y comentarios leen ahora `report_id`. Su SQL capturado está regenerado: solo cambia la proyección, sin cambios en filtros ni parámetros.
+  - CHANGELOG: entrada en `[Unreleased]` → Added.
+  - `./mvnw -B verify`: 2533 tests, 0 fallos, 0 errores, 0 omitidos.
 
 ## PR 2 · Unir, separar y acceso por reporte
 

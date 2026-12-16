@@ -930,6 +930,80 @@ class DatabaseMigrationTest {
                 .hasMessageContaining("priority_suggestions_priority_check");
     }
 
+    @Test
+    void migrateToReports_withIncidentsAttachmentsAndComments_createsOneReportPerIncident() {
+        // given: una base de datos anterior a la spec incidents/018 (criterio 1), con dos incidencias de dos
+        // ciudadanos y aportes del reportante y del personal. Va en un esquema aparte.
+        String schema = "legacy_rows";
+        Flyway beforeReports = flywayFor(schema).target("202612111215").load();
+        try {
+            beforeReports.migrate();
+            long full = jdbc.queryForObject("""
+                    INSERT INTO legacy_rows.incidents (reporter_id, title, description, category_id, latitude,
+                        longitude, location_source, accuracy_meters, normalized_address, status, created_at)
+                    VALUES (7, 'Farola apagada', 'Calle Larios', 3, 36.7196, -4.4214, 'GPS', 12.5,
+                        'Calle Larios 1', 'VALIDATED', '2026-11-10T09:30:00Z')
+                    RETURNING id""", Long.class);
+            long minimal = jdbc.queryForObject("""
+                    INSERT INTO legacy_rows.incidents
+                        (reporter_id, title, latitude, longitude, location_source, status, created_at)
+                    VALUES (8, 'Bache', 36.72, -4.42, 'MAP', 'REPORTED', '2026-11-11T10:00:00Z')
+                    RETURNING id""", Long.class);
+            long reporterPhoto = attachment(full, 7, "a");
+            long staffPhoto = attachment(full, 50, "b");
+            long reporterComment = comment(full, 7);
+            long staffComment = comment(full, 50);
+            long otherReporterComment = comment(minimal, 8);
+
+            // when
+            flywayFor(schema).load().migrate();
+
+            // then: un reporte por incidencia, con su mismo id y una copia exacta de lo que era del ciudadano
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM legacy_rows.reports", Long.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("""
+                    SELECT count(*) FROM legacy_rows.reports r JOIN legacy_rows.incidents i ON r.id = i.id
+                    WHERE r.incident_id = i.id AND r.reporter_id = i.reporter_id AND r.title = i.title
+                      AND r.description IS NOT DISTINCT FROM i.description
+                      AND r.category_id IS NOT DISTINCT FROM i.category_id
+                      AND r.latitude = i.latitude AND r.longitude = i.longitude
+                      AND r.location_source = i.location_source
+                      AND r.accuracy_meters IS NOT DISTINCT FROM i.accuracy_meters
+                      AND r.normalized_address IS NOT DISTINCT FROM i.normalized_address
+                      AND r.created_at = i.created_at""", Long.class)).isEqualTo(2);
+            // y lo aportado por el reportante queda en su reporte; lo del personal, sin reporte
+            assertThat(reportIdOf("attachments", reporterPhoto)).isEqualTo(full);
+            assertThat(reportIdOf("attachments", staffPhoto)).isNull();
+            assertThat(reportIdOf("comments", reporterComment)).isEqualTo(full);
+            assertThat(reportIdOf("comments", staffComment)).isNull();
+            assertThat(reportIdOf("comments", otherReporterComment)).isEqualTo(minimal);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM legacy_rows.incidents", Long.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM legacy_rows.attachments", Long.class)).isEqualTo(2);
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM legacy_rows.comments", Long.class)).isEqualTo(3);
+        } finally {
+            jdbc.execute("DROP SCHEMA IF EXISTS legacy_rows CASCADE");
+        }
+    }
+
+    private long attachment(long incidentId, long uploaderId, String keySuffix) {
+        return jdbc.queryForObject("""
+                INSERT INTO legacy_rows.attachments
+                    (incident_id, uploader_id, storage_key, content_type, size_bytes, sha256, created_at)
+                VALUES (?, ?, ?, 'image/jpeg', 10, ?, now())
+                RETURNING id""", Long.class, incidentId, uploaderId,
+                UUID.nameUUIDFromBytes(keySuffix.getBytes()).toString(), "0".repeat(64));
+    }
+
+    private long comment(long incidentId, long authorId) {
+        return jdbc.queryForObject("""
+                INSERT INTO legacy_rows.comments (incident_id, author_id, body, created_at)
+                VALUES (?, ?, 'Comentario', now())
+                RETURNING id""", Long.class, incidentId, authorId);
+    }
+
+    private Long reportIdOf(String table, long id) {
+        return jdbc.queryForObject("SELECT report_id FROM legacy_rows." + table + " WHERE id = ?", Long.class, id);
+    }
+
     private FluentConfiguration flywayFor(String schema) {
         return Flyway.configure().dataSource(dataSource).schemas(schema).locations("classpath:db/migration");
     }

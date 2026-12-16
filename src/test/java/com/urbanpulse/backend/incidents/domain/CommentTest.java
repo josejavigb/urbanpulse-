@@ -17,7 +17,7 @@ class CommentTest {
         Instant createdAt = Instant.parse("2026-10-25T19:05:00Z");
 
         // when
-        Comment comment = Comment.post(42L, 7L, "Adjunto la foto que me pidieron", createdAt);
+        Comment comment = Comment.post(42L, 7L, "Adjunto la foto que me pidieron", createdAt, null);
 
         // then
         assertThat(comment.getId()).isNull();
@@ -33,7 +33,7 @@ class CommentTest {
         Instant withNanos = Instant.parse("2026-10-25T19:05:00.123456789Z");
 
         // when
-        Comment comment = Comment.post(42L, 7L, "Hola", withNanos);
+        Comment comment = Comment.post(42L, 7L, "Hola", withNanos, null);
 
         // then
         assertThat(comment.getCreatedAt()).isEqualTo(Instant.parse("2026-10-25T19:05:00.123456Z"));

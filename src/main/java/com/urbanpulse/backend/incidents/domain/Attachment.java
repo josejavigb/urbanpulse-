@@ -78,6 +78,10 @@ public class Attachment {
 
     private Instant expiresAt;
 
+    // El reporte del ciudadano que lo sube; nulo si lo sube el personal (spec incidents/018)
+    @Column(name = "report_id", updatable = false)
+    private Long reportId;
+
     /**
      * Forma de crear un adjunto sin reserva: guarda el tipo detectado por el contenido (no el declarado) y los datos
      * calculados al escribir el fichero. storageLocation es el almacen donde quedo el fichero. createdAt se trunca
@@ -85,9 +89,10 @@ public class Attachment {
      */
     public static Attachment store(Long incidentId, Long uploaderId, String storageKey,
                                    StorageLocation storageLocation, AttachmentType type, StoredContent stored,
-                                   Instant createdAt) {
+                                   Instant createdAt, Long reportId) {
         Attachment attachment = new Attachment();
         attachment.incidentId = incidentId;
+        attachment.reportId = reportId;
         attachment.uploaderId = uploaderId;
         attachment.storageKey = storageKey;
         attachment.storageLocation = storageLocation;
@@ -107,8 +112,10 @@ public class Attachment {
      */
     public static Attachment reserve(Long incidentId, Long uploaderId, String storageKey,
                                      StorageLocation storageLocation, AttachmentType type, StoredContent expected,
-                                     UUID idempotencyKey, String receivedSha256, Instant now, Instant expiresAt) {
-        Attachment attachment = store(incidentId, uploaderId, storageKey, storageLocation, type, expected, now);
+                                     UUID idempotencyKey, String receivedSha256, Instant now, Instant expiresAt,
+                                     Long reportId) {
+        Attachment attachment = store(incidentId, uploaderId, storageKey, storageLocation, type, expected, now,
+                reportId);
         attachment.status = AttachmentStatus.PENDING;
         attachment.idempotencyKey = idempotencyKey;
         attachment.receivedSha256 = receivedSha256;

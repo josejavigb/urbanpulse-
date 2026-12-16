@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Reporte del ciudadano separado de la incidencia operativa, primera entrega (spec `incidents/018`, issue #197, ADR-0029 propuesto, DD-004). Tabla `reports`: cada alta crea, en la misma transacción, la incidencia y su reporte con el mismo id, y una migración crea el reporte de cada incidencia existente. Los comentarios y adjuntos del reportante guardan su `report_id`; los del personal, nulo. No cambia nada visible: rutas, cursores, UUID, eventos y respuestas siguen igual. Unir, separar y el acceso por reporte llegan en la segunda entrega. La carga de datos por SQL (`scripts/volume-data`) crea los reportes y `verify` los comprueba (regla 8); la versión del script pasa a `3`, así que hay que volver a generar las plantillas.
 - `AuditableAction` con la incidencia y el cambio de estado (spec `shared/005`, issue #241, DD-003): `withIncident(uuid)` y `withStatusChange(origen, destino)` los añaden sin cambiar `of(...)`, e `identity` los guarda en tres columnas nuevas de `audit_logs`. Las publicaciones antiguas se siguen procesando. `UserDirectory.nameOf` da el nombre de un usuario. Cada módulo rellena los campos en sus eventos (en `lifecycle`, #287).
 
 ### Changed
