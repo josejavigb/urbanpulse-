@@ -20,7 +20,7 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 ## Medir
 
 ```bash
-export JWT_SECRET="$(openssl rand -base64 48)"           # el mismo para todo el ensayo
+set -a; eval "$(node scripts/jwt-keys.mjs)"; set +a      # el mismo par para todo el ensayo
 docker compose --profile app --profile observability up -d --build
 node scripts/volume-data/volume.mjs generate --size 10000 # una vez: la base de referencia (José)
 scripts/performance/run.sh exp1-baseline 3                # condición base, tres repeticiones (~70 min)
@@ -41,7 +41,7 @@ En cada repetición:
 4. por cada operación, espera al reposo (`kit/idle.mjs`) y ejecuta k6. En la primera espera comprueba también que la condición se ha aplicado (histogramas activos o apagados).
 
 Si algo falla, no mide y dice por qué:
-- falta `JWT_SECRET`;
+- faltan `JWT_PRIVATE_KEY` o `JWT_PUBLIC_KEY`;
 - Prometheus no responde;
 - la plantilla no existe o no está verificada;
 - el backend no arranca;

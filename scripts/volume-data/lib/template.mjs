@@ -1,5 +1,4 @@
 import { spawn } from 'node:child_process'
-import { randomBytes } from 'node:crypto'
 import { readdir, readFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
@@ -7,6 +6,7 @@ import { fileURLToPath } from 'node:url'
 import { templateName } from './args.mjs'
 import { DISTRIBUTION } from './distribution.mjs'
 import { setVariablesSql } from './psql.mjs'
+import { generateJwtKeys } from '../../jwt-keys.mjs'
 
 // Base plantilla con el esquema de la aplicación (spec incidents/010, decisión 8): la crea vacía, arranca el backend
 // contra ella con el perfil dev para que Flyway aplique las migraciones y cree los usuarios de ejemplo, y lo para.
@@ -29,8 +29,10 @@ export function backendEnv(config, database, baseEnv = process.env) {
     SPRING_PROFILES_ACTIVE: 'dev',
     DB_URL: `${config.jdbcBase}${database}`,
     DB_USER: config.dbUser,
-    // Secreto de un solo uso si no hay JWT_SECRET: este backend no atiende a nadie y se para enseguida
-    JWT_SECRET: config.jwtSecret ?? randomBytes(48).toString('base64'),
+    // Par de claves de un solo uso si no vienen las dos: este backend no atiende a nadie y se para enseguida
+    ...(config.jwtPrivateKey && config.jwtPublicKey
+      ? { JWT_PRIVATE_KEY: config.jwtPrivateKey, JWT_PUBLIC_KEY: config.jwtPublicKey }
+      : generateJwtKeys()),
     SERVER_PORT: String(config.backendPort),
     URBANPULSE_AUTO_CLOSE_CRON: '-',
     URBANPULSE_CONTEXT_IMPORT_ENABLED: 'false',

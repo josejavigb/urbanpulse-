@@ -4,14 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.urbanpulse.backend.TestJwtKeys;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.InvalidTokenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.identity.domain.User;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Date;
@@ -27,9 +26,8 @@ import org.springframework.web.context.request.ServletRequestAttributes;
 
 class JwtCurrentUserServiceTest {
 
-    private static final String SECRET = "secreto-de-prueba-solo-para-los-tests-0123456789";
-
-    private final JwtTokenService tokenService = new JwtTokenService(SECRET, Clock.systemUTC());
+    private final JwtTokenService tokenService = new JwtTokenService(
+            JwtKeys.from(TestJwtKeys.privateKeyBase64(), TestJwtKeys.publicKeyBase64()), Clock.systemUTC());
     private final JwtCurrentUserService service = new JwtCurrentUserService(tokenService);
 
     @AfterEach
@@ -75,12 +73,12 @@ class JwtCurrentUserServiceTest {
 
     @Test
     void currentUserRoles_withUnknownRoleInToken_throwsInvalidToken() {
-        // given: firmado con nuestro secreto, pero con un rol que no existe
+        // given: firmado con nuestra clave, pero con un rol que no existe
         String token = Jwts.builder()
                 .subject("42")
                 .claim("roles", List.of("SUPERUSER"))
                 .expiration(Date.from(Instant.now().plusSeconds(60)))
-                .signWith(Keys.hmacShaKeyFor(SECRET.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .signWith(TestJwtKeys.privateKey(), Jwts.SIG.RS256)
                 .compact();
         withAuthorization("Bearer " + token);
 

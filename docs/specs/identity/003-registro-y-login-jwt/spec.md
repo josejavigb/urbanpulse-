@@ -10,6 +10,8 @@ fecha: 2026-10-26
 
 Issue: #41
 
+> **Nota (2026-12-15):** la firma HS256 con `JWT_SECRET` de esta spec la sustituye la spec [`identity/015`](../015-tokens-rs256/spec.md): RS256 con `JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY` (ADR-0024). El resto (registro, login, duración y datos del token) no cambia.
+
 ## Objetivo
 
 RF01 pide el registro y el acceso de la ciudadanía y la autenticación del personal autorizado. Hoy no hay usuarios: todas las peticiones se atribuyen al usuario 1 mediante `DevCurrentUserService`, una implementación provisional (deudas D-06 y D-08 de P2).
