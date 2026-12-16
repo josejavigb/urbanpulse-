@@ -44,6 +44,14 @@ class DatabaseUserDirectory implements UserDirectory {
     }
 
     @Override
+    public Optional<String> nameOf(Long userId) {
+        if (userId == null) {
+            return Optional.empty();
+        }
+        return userRepository.findById(userId).map(User::getFullName);
+    }
+
+    @Override
     public Set<Long> departmentIdsOf(Long userId) {
         if (userId == null) {
             return Set.of();

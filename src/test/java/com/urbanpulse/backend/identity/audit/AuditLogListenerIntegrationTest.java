@@ -59,6 +59,27 @@ class AuditLogListenerIntegrationTest {
         assertThat(entry.getResourceId()).isEqualTo(4L);
         assertThat(entry.getDetail()).isEqualTo("Nombre: 'Movilidad' → 'Tráfico'");
         assertThat(entry.getOccurredAt()).isEqualTo(Instant.parse("2026-10-28T10:00:00Z"));
+        assertThat(entry.getIncidentUuid()).isNull();
+        assertThat(entry.getFromStatus()).isNull();
+        assertThat(entry.getToStatus()).isNull();
+    }
+
+    @Test
+    void publish_withIncidentAndStatusChange_storesThem() {
+        // given: spec shared/005, criterio 5
+        UUID incident = UUID.randomUUID();
+        AuditableAction event = AuditableAction.of(7L, "INCIDENT_VALIDATED", "INCIDENT", 12L, "Validada",
+                Instant.parse("2026-12-15T10:00:00Z")).withIncident(incident).withStatusChange("REPORTED", "VALIDATED");
+
+        // when
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(event));
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> findByEventId(event.eventId()).isPresent());
+        AuditLog entry = findByEventId(event.eventId()).orElseThrow();
+        assertThat(entry.getIncidentUuid()).isEqualTo(incident);
+        assertThat(entry.getFromStatus()).isEqualTo("REPORTED");
+        assertThat(entry.getToStatus()).isEqualTo("VALIDATED");
     }
 
     @Test

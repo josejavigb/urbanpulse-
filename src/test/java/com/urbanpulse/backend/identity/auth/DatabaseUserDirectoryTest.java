@@ -23,8 +23,18 @@ class DatabaseUserDirectoryTest {
     private final UserDepartmentRepository memberships = mock(UserDepartmentRepository.class);
     private final TeamRepository teams = mock(TeamRepository.class);
     private final TeamMemberRepository teamMembers = mock(TeamMemberRepository.class);
+    private final UserRepository users = mock(UserRepository.class);
     private final DatabaseUserDirectory directory =
-            new DatabaseUserDirectory(mock(UserRepository.class), memberships, teams, teamMembers);
+            new DatabaseUserDirectory(users, memberships, teams, teamMembers);
+
+    @Test
+    void nameOf_whenTheQueryFails_propagatesTheException() {
+        // given: spec shared/005, criterio 9
+        when(users.findById(anyLong())).thenThrow(new DataAccessResourceFailureException("base de datos caída"));
+
+        // when / then
+        assertThatThrownBy(() -> directory.nameOf(1L)).isInstanceOf(DataAccessResourceFailureException.class);
+    }
 
     @Test
     void departmentIdsOf_whenTheQueryFails_propagatesTheException() {
