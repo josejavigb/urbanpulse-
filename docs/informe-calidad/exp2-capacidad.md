@@ -1,9 +1,126 @@
 # Experimento 2 · Capacidad
 
-**Responsable:** Juanjo · **Issue:** #182 y #184 · **Estado:** sin ejecutar
+**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** metodología preparada; campaña oficial sin ejecutar.
 
-Usa la plantilla detallada de [`search/010`](../specs/search/010-adaptacion-analisis/informe-template.md), que cubre todas las secciones de la [plantilla común](plantilla-experimento.md). Además, cumple las reglas comunes del [README](README.md): las tablas de `report.mjs` en `resultados/`, la variabilidad como mediana y rango, `dropped_iterations` por repetición y las capturas de Grafana con su pie.
+Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
 
-## Pregunta
+## 1. Pregunta
 
-¿Con cuántos usuarios, o con qué tasa de llegada fija y creciente, deja el sistema de cumplir sus SLO?
+¿Con cuántos usuarios, o con qué tasa de llegada fija y creciente, deja la API de cumplir sus SLO? Se distinguirán carga ofrecida, carga realmente atendida y limitación del generador. No se buscará un máximo físico por extrapolación.
+
+Operaciones independientes: `incident_map` (`GET /api/v1/search/map-incidents`, OPERATOR) y `create_incident` (`POST /api/v1/incidents`, CITIZEN). No se mezclan las latencias de ambas ni se consulta el detalle por cada punto. El pico mixto corresponde al experimento 3 de Javier.
+
+Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión actual `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. Antes de medir se registrará la versión efectiva acordada tras exp1. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
+
+## 2. Diseño
+
+| Modelo | Variable de carga | Qué permite observar |
+|---|---|---|
+| Cerrado, `ramping-vus` | VUs crecientes y pacing registrado | Throughput y latencia mientras los propios tiempos de respuesta limitan el ritmo |
+| Abierto, `constant-arrival-rate` | Una tasa fija por configuración | Si se sostiene la tasa ofrecida y cuántas iteraciones no pueden iniciarse |
+| Abierto, `ramping-arrival-rate` | Tasas crecientes con mesetas | Evolución de las métricas por nivel sin confundir rampas con régimen estable |
+
+Una operación por ejecución; al menos **tres repeticiones por configuración**, con la misma referencia restaurada, máquina, recursos, cuentas, kit y SLO. No se cambian índices, pool, ejecutores, histogramas ni consumidores para hacer pasar la prueba. El volumen de datos se mantiene fijo dentro de cada comparación.
+
+### Configuración que se debe cerrar antes de medir
+
+| Parámetro | Regla y procedencia | Valor oficial |
+|---|---|---|
+| Código y entorno | Tag/SHA de #234, máquina común y límites efectivos | No disponible: v0.2.0 sin congelar |
+| Dataset | Tamaño, semilla, fecha, versión, Flyway, huella y `verified_at` de José | Pendiente de la referencia congelada |
+| Carga | Secuencia creciente de VUs o tasas; cada rampa seguida de su meseta | Pendiente del presupuesto y línea base congelados |
+| Duraciones y pacing | En JSON del perfil, idénticos entre repeticiones; ≤50 min con márgenes | Pendientes; no usar ejemplos sintéticos como valores oficiales |
+| Análisis de degradación | Baseline comparable, métrica, tolerancia y K ventanas consecutivas antes de ver resultados | No acordado; sin ello no se declara un punto de degradación |
+| SLO | Versión del kit acordada tras exp1; no editar durante la campaña | Registrar versión definitiva |
+| Muestras de altas | Archivo aprobado, origen, distribución, huella, particiones y capacidad total | Pendiente de validación con José |
+
+Generar `operations.json` desde el perfil: registra niveles, duraciones y huella de muestras. Dimensionar los VUs con la duración de iteración de exp1, incluido pacing, y la tasa prevista. Comprobar cuentas, muestras y recursos antes de fijar las tasas.
+
+### Cuentas y datos de escritura
+
+El dataset **v2 de la campaña v0.2.0** habilita 50 ciudadanos y 10 operadores distintos. El adaptador rechaza presupuestos superiores y exige `preAllocatedVUs ≤ maxVUs`. Son límites del dataset, **no capacidad del servidor**. Si resultan insuficientes, acordar con José/Nacho el presupuesto antes de congelar el perfil.
+
+El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e identificadores únicos. José/Juanjo validarán cobertura de Málaga, categorías y proximidad entre altas y datos existentes. Títulos distintos o una cuadrícula no evitan duplicados artificiales. Documentar la proporción de duplicados prevista.
+
+`validateSamples` comprueba estructura/unicidad, **no representatividad**. Reutilizar `shared.geo` para geometría y registrar origen, validación, semilla/orden y SHA-256. Reservar particiones disjuntas por escenario, incluido calentamiento y margen de gracefulStop. Agotar muestras invalida la repetición. El pool definitivo sigue pendiente.
+
+### Versión de datos y reportes
+
+La campaña **v0.2.0 utilizará scriptVersion 2**. #353 y v3 quedan para después de congelar. Según #358, generar la referencia con `scripts/volume-data` de la misma etiqueta medida y conservar su versión y huella en `meta.json`. Las comprobaciones técnicas de v3 no son datos oficiales ni se mezclan con esta campaña.
+
+### Fases y suficiencia de evidencia
+
+Separar calentamiento (predeterminado: 30 s, 1 VU), rampas y mesetas, con pacing explícito y gracefulStop entre escenarios. Solo las mesetas (`stable=true`) cuentan como capacidad sostenida.
+
+Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ventanas consecutivas predeclaradas. Si faltan muestras, informar «no verificable»; alargar la meseta no aumenta muestras por ventana. No interpolar desde Prometheus ni sustituir evidencia temporal por un summary global.
+
+## 3. Cómo reproducirlo
+
+Solo después de #234 y con el manifiesto acordado. Comandos desde la raíz; `perfil.json` y, para altas, `muestras.json` son entradas aprobadas con huella, no archivos ya publicados aquí:
+
+```bash
+git switch --detach v0.2.0
+./mvnw clean
+node scripts/volume-data/volume.mjs generate --size <N>
+node scripts/volume-data/volume.mjs verify urbanpulse_ref_<N>
+mkdir -p scripts/performance/exp2-capacity
+# Una condición por operación/modelo; nombre de ejemplo, no tasa oficial:
+CONDICION=map-arrival-fixed
+# Mapa:
+node scripts/performance/block2/capacity-config.mjs perfil.json --condition "$CONDICION" > scripts/performance/exp2-capacity/operations.json
+# Altas, en su ejecución separada:
+node scripts/performance/block2/capacity-config.mjs perfil.json muestras.json --condition "$CONDICION" > scripts/performance/exp2-capacity/operations.json
+cp muestras.json scripts/performance/exp2-capacity/samples.json
+scripts/performance/run.sh exp2-capacity 3 --condition "$CONDICION" --size <N>
+# <grupo> contiene solo las tres repeticiones comparables del mismo perfil/nivel:
+node scripts/performance/kit/report.mjs <grupo> > docs/informe-calidad/resultados/exp2-<condicion>-<nivel>.md
+```
+
+Elegir mapa **o** altas; para altas, cambiar la condición. `<N>`/`<condicion>`/`<nivel>` siguen pendientes. Configurar servicios/JWT según la [guía del kit](../../scripts/performance/README.md), sin guardar credenciales en resultados.
+
+En llegada fija, agrupar las tres repeticiones de **cada tasa** para `report.mjs`, sin editar runId ni meta. Solo varía `profile.rate`; cambiar duración, presupuesto, dataset o máquina exige otra campaña. En rampas, usar summaries de escenarios estables para comparar niveles.
+
+El runner restaura la referencia y comprueba configuración, autenticación y reposo. Si falla, invalidar el ensayo. Mantener constantes consumidores, fuentes y SMTP; registrar SHA limpio, versiones, huella, recursos, cuentas y repetición en meta.
+
+Para cada nivel estable se usan el escenario y duración declarados en su meta, nunca el summary global de varias cargas:
+
+```bash
+node scripts/performance/block2/kit-samples-cli.mjs --samples <run>/<operacion>/samples.json.gz --config <run>/meta.json
+node scripts/performance/block2/kit-results-cli.mjs run --operation <operacion> --scenario <escenario> --meta <run>/meta.json --summary <run>/<operacion>/summary.json
+node scripts/performance/block2/kit-results-cli.mjs capacity --operation <operacion> --input niveles.json
+node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDICION"
+```
+
+`niveles.json` enlaza carga y artefactos por repetición/escenario según [ANALYSIS.md](../../scripts/performance/block2/ANALYSIS.md). Las CLI solo analizan archivos; no ejecutan HTTP ni reconstruyen descartes desde errores.
+
+Publicar la tabla común y el análisis por escenario/nivel como salidas distintas. Comparar mediana/rango de la misma métrica y nivel; no fusionar percentiles. Las tablas oficiales siguen pendientes.
+
+## 4. Resultados
+
+**Sin resultados oficiales.** Tag/SHA, tamaños, perfiles, tres repeticiones y sus tablas: pendientes. No se sustituyen por números de fixtures ni de los humos de integración. No hay un punto de capacidad ni un incumplimiento declarado.
+
+## 5. Variabilidad y `dropped_iterations`
+
+Por nivel: N, tasa ofrecida/atendida, p50/p95/p99, errores HTTP, checks, descartes e interrumpidas. Presentar mediana y mínimo–máximo de tres repeticiones comparables, sin promediar percentiles. Excluir ensayos inválidos con su motivo; nunca sustituirlos por cero.
+
+En modelo abierto, los descartes son iteraciones **no iniciadas**, sin respuesta HTTP. Usar descartadas / (iniciadas + descartadas) cuando existan ambos contadores; tasa×tiempo es solo la carga teórica. En cerrado, menos throughput no demuestra descartes. Un contador ausente es «no verificable».
+
+Cruzar descartes con throughput, duración de iteración, VUs, CPU k6 y servidor. Un límite de cuentas/generador censura el ensayo: no demuestra un cuello de botella de la API. Si no aparece incumplimiento, informar la carga máxima ensayada que cumple, sin extrapolar.
+
+## 6. Observabilidad
+
+Datos de k6: latencias oficiales, throughput, errores/checks y descartes. Datos del servidor: exclusivamente observabilidad común. Correlacionar por rango UTC, operación/ruta plantilla e instancia, con reinicios y desfase identificados. Scrapes de 15 s no justifican valores dentro de cada ventana k6 de 10 s; huecos no son cero.
+
+Capturas previstas en *Monolito* y *Base de datos del monolito*: latencia HTTP frente a k6, peticiones, CPU/memoria/GC, Hikari activo/pendiente/adquisición, conexiones/esperas PostgreSQL, bloqueos/consultas y colas/outbox por listener. Registrar trabajo de contexto urbano y duplicados donde haya métricas; si falta instrumentación específica, declararlo, no inventar una serie ni atribuir causalidad a un agregado.
+
+`incidents_creation_total{location_source="MAP"}` contrasta altas confirmadas durante el horizonte, separando calentamiento y SQL precargado; un incremento no es una latencia. Vigilar reinicios de contadores. El vaciado posterior del trabajo asíncrono se registra antes de la siguiente restauración, sin convertirlo en la métrica de recuperación del experimento 3.
+
+Las gráficas serán capturas de Grafana, sin código propio, de la repetición con p95 mediano de cada operación/condición. Pie obligatorio: tablero/panel, UTC exacto, operación/nivel, condición y repetición. Capturas y tablas permanecen pendientes.
+
+## 7. Conclusiones
+
+**Pendientes de campaña.** Se responderá con el primer nivel que incumple sostenidamente la política acordada, el máximo ensayado que cumple todos los SLO en tres repeticiones comparables y su variabilidad. Inicio de degradación respecto a baseline e incumplimiento absoluto de SLO son conclusiones distintas; si faltan políticas/muestras, se dirá «no verificable».
+
+Hipótesis a contrastar, no conclusiones: pool Hikari, PostgreSQL, CPU/GC, generador y trabajo asíncrono de contexto/duplicados. Correlación temporal no demuestra causa. No se propone optimización antes de obtener evidencia.
+
+Límites: una máquina compartida por generador/aplicación, presupuestos de cuentas/muestras, dataset/distribución concretos, coste distinto según rol, estado de consumidores y versión del modelo. No se generaliza a AWS ni a una base de mayor volumen. La versión congelada y los cambios de v2 a v3 se identifican explícitamente.

@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.incidents;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -66,6 +68,9 @@ class CommentIntegrationTest {
 
     @MockitoBean
     private CurrentUserService currentUserService;
+
+    @MockitoBean
+    private TechnicianIncidentAccess technicianAccess;
 
     @Test
     void add_onOwnIncident_returns201WithLocationAndSavesComment() throws Exception {
@@ -329,6 +334,52 @@ class CommentIntegrationTest {
     }
 
     @Test
+    void addAndList_asTechnicianOutOfScope_return404LikeMissingAndSaveNothing() throws Exception {
+        // given: la incidencia no está en su ámbito (spec incidents/011, criterios 1 y 2)
+        long owner = nextUser();
+        long technician = nextUser();
+        long incidentId = createIncidentFor(owner);
+        as(technician, Role.TECHNICIAN);
+        when(technicianAccess.canSee(technician, incidentId)).thenReturn(false);
+        int rowsBefore = countRows();
+        long eventsBefore = events.stream(CommentAdded.class).count();
+
+        // when
+        MvcResult add = comment(technician, incidentId, json("Fuera de ámbito"));
+        MvcResult list = list(technician, incidentId, null, null);
+
+        // then: igual que una incidencia inexistente, sin registros ni eventos
+        assertIncidentNotFound(add, incidentId);
+        assertIncidentNotFound(list, incidentId);
+        assertThat(countRows()).isEqualTo(rowsBefore);
+        assertThat(events.stream(CommentAdded.class).count()).isEqualTo(eventsBefore);
+    }
+
+    @Test
+    void add_asTechnicianWhoSeesButCannotContribute_returns403AndSavesNothing() throws Exception {
+        // given: la ve, pero no la empezó ni es el designado (spec incidents/011, criterio 6)
+        long owner = nextUser();
+        long technician = nextUser();
+        long incidentId = createIncidentFor(owner);
+        as(technician, Role.TECHNICIAN);
+        when(technicianAccess.canContribute(technician, incidentId)).thenReturn(false);
+        int rowsBefore = countRows();
+        long eventsBefore = events.stream(CommentAdded.class).count();
+
+        // when
+        MvcResult add = comment(technician, incidentId, json("Sin permiso para aportar"));
+        MvcResult list = list(technician, incidentId, null, null);
+
+        // then: 403 al aportar, pero sigue pudiendo leer
+        assertThat(add.getResponse().getStatus()).isEqualTo(403);
+        assertThat(add.getResolvedException()).isInstanceOf(ForbiddenException.class);
+        assertThat(JsonPath.<String>read(add.getResponse().getContentAsString(), "$.code")).isEqualTo("FORBIDDEN");
+        assertThat(list.getResponse().getStatus()).isEqualTo(200);
+        assertThat(countRows()).isEqualTo(rowsBefore);
+        assertThat(events.stream(CommentAdded.class).count()).isEqualTo(eventsBefore);
+    }
+
+    @Test
     void add_asAdminOnOthersIncident_returns403AndSavesNothing() throws Exception {
         // given
         long owner = nextUser();
@@ -455,6 +506,10 @@ class CommentIntegrationTest {
     private void as(long userId, Role role) {
         when(currentUserService.currentUserId()).thenReturn(userId);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        // El técnico, con la incidencia en su ámbito y permiso para aportar (spec 011); los casos fuera de ámbito lo
+        // cambian después. Los demás roles no consultan la interfaz.
+        when(technicianAccess.canSee(eq(userId), any())).thenReturn(true);
+        when(technicianAccess.canContribute(eq(userId), any())).thenReturn(true);
     }
 
     private MvcResult comment(long userId, long incidentId, String jsonBody) throws Exception {

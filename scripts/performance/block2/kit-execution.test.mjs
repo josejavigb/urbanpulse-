@@ -1,9 +1,34 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { capacityExecution, bindKitPoints } from './kit-execution.mjs';
 import { capacityConfig } from './capacity-config.mjs';
 const examples = JSON.parse(readFileSync(new URL('./examples.json', import.meta.url))).profiles;
+test('named conditions are generated directly and unsafe output paths are rejected', () => {
+  const c = capacityConfig(examples.capacityConstant, null, 'map-arrival-fixed');
+  assert.deepEqual(Object.keys(c.conditions), ['map-arrival-fixed']);
+  assert.deepEqual(c.conditions['map-arrival-fixed'].operations, ['incident_map']);
+  for (const name of ['', '../outside', '/absolute', 'two words', '__proto__']) {
+    assert.throws(() => capacityConfig(examples.capacityConstant, null, name), /condition/);
+  }
+});
+test('CLI accepts an explicit condition without requiring a write pool for map', () => {
+  const cli = fileURLToPath(new URL('./capacity-config.mjs', import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), 'capacity-condition-'));
+  try {
+    const profile = join(dir, 'profile.json');
+    writeFileSync(profile, JSON.stringify(examples.capacityConstant));
+    const result = spawnSync(process.execPath, [cli, profile, '--condition', 'map-fixed'], { encoding: 'utf8' });
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(Object.keys(JSON.parse(result.stdout).conditions), ['map-fixed']);
+    const invalid = spawnSync(process.execPath, [cli, profile, '--condition'], { encoding: 'utf8' });
+    assert.equal(invalid.status, 2);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
 test('regression: real k6 executor counters inherit declared scenario tags without requiring any HTTP response', () => {
   const { scenarios } = capacityExecution(examples.capacityConstant);
   const point = { metric: 'dropped_iterations', time: 10000, value: 3, tags: { scenario: 'capacity_0_measure' } };

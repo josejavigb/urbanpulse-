@@ -12,7 +12,6 @@ on:
 
 permissions:
   contents: read
-  checks: write # informe de tests en la pestaña Checks del PR
 
 # En un PR, un push nuevo cancela la ejecución anterior, que ya no sirve.
 # En develop y main cada push tiene su propio grupo (run_id): todos los commits integrados
@@ -43,7 +42,7 @@ jobs:
 
       - name: Publicar el informe de tests
         if: always()
-        uses: dorny/test-reporter@v2
+        uses: dorny/test-reporter@df6247429542221bc30d46a036ee47af1102c451 # v2.7.0
         with:
           name: Resultados de los tests
           path: '**/target/surefire-reports/TEST-*.xml,**/target/failsafe-reports/TEST-*.xml'
@@ -167,9 +166,9 @@ jobs:
         if: steps.changes.outputs.run == 'true'
         run: |
           docker compose up -d --wait postgres
-          # Secreto de usar y tirar, solo para este job
-          JWT_SECRET="$(openssl rand -base64 48)" SPRING_PROFILES_ACTIVE=dev \
-            nohup java -jar target/*.jar > backend.log 2>&1 &
+          # Par de claves de usar y tirar, solo para este job (spec identity/015)
+          set -a; eval "$(node scripts/jwt-keys.mjs)"; set +a
+          SPRING_PROFILES_ACTIVE=dev nohup java -jar target/*.jar > backend.log 2>&1 &
           for i in $(seq 1 90); do curl -fs http://localhost:8080/api/v1/categories > /dev/null && exit 0; sleep 2; done
           cat backend.log; exit 1
 

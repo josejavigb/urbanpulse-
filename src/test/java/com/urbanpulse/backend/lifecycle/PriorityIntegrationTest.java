@@ -210,9 +210,14 @@ class PriorityIntegrationTest {
         asUser(Role.OPERATOR);
         setPriority(incidentId, "HIGH", REASON);
         setPriority(incidentId, "URGENT", "Peligro en la vía");
+        long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);   // spec incidents/011
 
         for (Role role : List.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN)) {
-            asUser(role);
+            if (role == Role.TECHNICIAN) {
+                asUser(technician, role);
+            } else {
+                asUser(role);
+            }
 
             // when
             String first = history(incidentId, 1, null).getResponse().getContentAsString();
@@ -225,6 +230,7 @@ class PriorityIntegrationTest {
             assertThat(JsonPath.<List<String>>read(second, "$.items[*].newPriority")).containsExactly("HIGH");
             assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
         }
+        LifecycleTestUsers.removeTechnician(jdbc, technician);
     }
 
     @Test

@@ -10,6 +10,9 @@ import java.util.regex.Pattern;
  * cambia algo; identity lo guarda después del commit. Está en shared para que identity no dependa de los demás
  * módulos. Se publica siempre dentro de una transacción: el listener va después del commit, y un evento publicado
  * fuera de una transacción se descarta sin avisar.
+ * <p>
+ * La incidencia y los estados los usa el servicio de auditoría (DD-003, spec shared/005). Una publicación guardada
+ * antes de que existieran se lee con ellos vacíos.
  *
  * @param eventId      identifica el evento: si llega dos veces, se guarda una sola
  * @param actorId      quién hace la acción; null en una acción del sistema
@@ -18,13 +21,20 @@ import java.util.regex.Pattern;
  * @param resourceId   el id del recurso, o null si no tiene
  * @param detail       qué ha cambiado, para que lo lea una persona (hasta 2000 caracteres)
  * @param occurredAt   cuándo pasó la acción
+ * @param incidentUuid el UUID de la incidencia (ADR-0018), o null si la acción no es sobre una; se añade con
+ *                     {@link #withIncident(UUID)}
+ * @param fromStatus   el estado de origen de un cambio de estado, en MAYUSCULAS_SNAKE, o null; con
+ *                     {@link #withStatusChange(String, String)}
+ * @param toStatus     el estado de destino, con fromStatus: los dos o ninguno
  */
 public record AuditableAction(UUID eventId, Long actorId, String action, String resourceType, Long resourceId,
-                              String detail, Instant occurredAt) {
+                              String detail, Instant occurredAt,
+                              UUID incidentUuid, String fromStatus, String toStatus) {
 
     private static final Pattern CODE = Pattern.compile("[A-Z][A-Z0-9_]*");
     private static final int MAX_CODE_LENGTH = 64;
     private static final int MAX_DETAIL_LENGTH = 2000;
+    private static final int MAX_STATUS_LENGTH = 32;
 
     // Un evento mal formado es un error de programación del módulo que lo publica: se rechaza al construirlo
     public AuditableAction {
@@ -36,6 +46,13 @@ public record AuditableAction(UUID eventId, Long actorId, String action, String 
         if (detail != null && detail.length() > MAX_DETAIL_LENGTH) {
             throw new IllegalArgumentException("detail supera " + MAX_DETAIL_LENGTH + " caracteres");
         }
+        if ((fromStatus == null) != (toStatus == null)) {
+            throw new IllegalArgumentException("fromStatus y toStatus van juntos: los dos o ninguno");
+        }
+        if (fromStatus != null) {
+            requireCode("fromStatus", fromStatus, MAX_STATUS_LENGTH);
+            requireCode("toStatus", toStatus, MAX_STATUS_LENGTH);
+        }
     }
 
     /**
@@ -43,13 +60,37 @@ public record AuditableAction(UUID eventId, Long actorId, String action, String 
      */
     public static AuditableAction of(Long actorId, String action, String resourceType, Long resourceId,
                                      String detail, Instant occurredAt) {
-        return new AuditableAction(UUID.randomUUID(), actorId, action, resourceType, resourceId, detail, occurredAt);
+        return new AuditableAction(UUID.randomUUID(), actorId, action, resourceType, resourceId, detail, occurredAt,
+                null, null, null);
+    }
+
+    /**
+     * Una copia del evento, con el mismo eventId, que dice sobre qué incidencia es la acción.
+     */
+    public AuditableAction withIncident(UUID incidentUuid) {
+        if (incidentUuid == null) {
+            throw new IllegalArgumentException("incidentUuid es obligatorio en withIncident");
+        }
+        return new AuditableAction(eventId, actorId, action, resourceType, resourceId, detail, occurredAt,
+                incidentUuid, fromStatus, toStatus);
+    }
+
+    /**
+     * Una copia del evento, con el mismo eventId, con el estado de origen y el de destino de un cambio de estado.
+     */
+    public AuditableAction withStatusChange(String fromStatus, String toStatus) {
+        return new AuditableAction(eventId, actorId, action, resourceType, resourceId, detail, occurredAt,
+                incidentUuid, fromStatus, toStatus);
     }
 
     private static void requireCode(String field, String value) {
-        if (value == null || value.length() > MAX_CODE_LENGTH || !CODE.matcher(value).matches()) {
+        requireCode(field, value, MAX_CODE_LENGTH);
+    }
+
+    private static void requireCode(String field, String value, int maxLength) {
+        if (value == null || value.length() > maxLength || !CODE.matcher(value).matches()) {
             throw new IllegalArgumentException(field + " tiene que estar en MAYUSCULAS_SNAKE, con "
-                    + MAX_CODE_LENGTH + " caracteres como mucho: " + value);
+                    + maxLength + " caracteres como mucho: " + value);
         }
     }
 }

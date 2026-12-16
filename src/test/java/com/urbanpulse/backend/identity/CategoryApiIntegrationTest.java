@@ -4,16 +4,14 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanpulse.backend.TestJwtKeys;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -40,9 +38,6 @@ class CategoryApiIntegrationTest {
     @Autowired
     private MockMvc mvc;
 
-    @Value("${urbanpulse.jwt.secret}")
-    private String secret;
-
     @Test
     void list_withoutToken_returnsInitialListInOrder() throws Exception {
         // when / then
@@ -68,7 +63,7 @@ class CategoryApiIntegrationTest {
                 .subject("1")
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(issuedAt.plusSeconds(3600)))
-                .signWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .signWith(TestJwtKeys.privateKey(), Jwts.SIG.RS256)
                 .compact();
 
         // when / then

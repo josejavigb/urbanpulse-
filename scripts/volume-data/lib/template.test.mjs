@@ -114,13 +114,22 @@ describe('plantilla con el esquema de la aplicación (decisión 8)', () => {
     assert.equal(env.URBANPULSE_AUTO_CLOSE_CRON, '-')
     assert.equal(env.URBANPULSE_CONTEXT_IMPORT_ENABLED, 'false')
     assert.equal('DB_PASSWORD' in env, false)
-    assert.ok(env.JWT_SECRET.length >= 32)
+    assert.match(env.JWT_PRIVATE_KEY, /^[A-Za-z0-9+/]+=*$/)
+    assert.match(env.JWT_PUBLIC_KEY, /^[A-Za-z0-9+/]+=*$/)
+    assert.equal('JWT_SECRET' in env, false)
   })
 
-  it('pasa DB_PASSWORD y JWT_SECRET solo si están en el entorno', () => {
-    const env = backendEnv({ ...config, dbPassword: 'p', jwtSecret: 's' }, 'x', {})
+  it('pasa DB_PASSWORD y el par de claves solo si están en el entorno', () => {
+    const env = backendEnv({ ...config, dbPassword: 'p', jwtPrivateKey: 'k', jwtPublicKey: 'K' }, 'x', {})
     assert.equal(env.DB_PASSWORD, 'p')
-    assert.equal(env.JWT_SECRET, 's')
+    assert.equal(env.JWT_PRIVATE_KEY, 'k')
+    assert.equal(env.JWT_PUBLIC_KEY, 'K')
+  })
+
+  it('con solo una de las dos claves, genera un par de un solo uso', () => {
+    const env = backendEnv({ ...config, jwtPrivateKey: 'k' }, 'x', {})
+    assert.notEqual(env.JWT_PRIVATE_KEY, 'k')
+    assert.ok(env.JWT_PUBLIC_KEY.length > 100)
   })
 })
 

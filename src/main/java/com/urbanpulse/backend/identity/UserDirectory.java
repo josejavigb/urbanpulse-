@@ -17,6 +17,12 @@ public interface UserDirectory {
     Optional<String> emailOf(Long userId);
 
     /**
+     * El nombre completo del usuario, tal como está guardado (spec shared/005, DD-003): lo usa el envío de la
+     * auditoría para el actor. Vacío si el usuario no existe o el id es null. Si la consulta falla, lanza la excepción.
+     */
+    Optional<String> nameOf(Long userId);
+
+    /**
      * Los ids de los departamentos activos a los que pertenece el técnico (spec identity/011). Vacío si no tiene
      * ninguno, no es técnico, no existe o el id es null. Si la consulta falla, lanza la excepción: nunca devuelve
      * vacío por un error, para que nadie confunda un fallo con "sin departamentos".

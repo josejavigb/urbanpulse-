@@ -46,7 +46,8 @@ Variables de entorno (todas opcionales):
                              nunca puede ser la de desarrollo (${DEV_DATABASE}) ni una plantilla
   VOLUME_DB_JDBC             Dirección JDBC de PostgreSQL sin la base, para el backend (por defecto ${DEFAULTS.jdbcBase})
   DB_PASSWORD                Contraseña que recibe el backend al crear el esquema; sin valor, la de application.yml
-  JWT_SECRET                 Secreto del backend al crear el esquema; sin valor, uno aleatorio de un solo uso
+  JWT_PRIVATE_KEY            Par de claves del backend al crear el esquema (las dos, de node scripts/jwt-keys.mjs);
+  JWT_PUBLIC_KEY             sin ellas, un par aleatorio de un solo uso
   VOLUME_BACKEND_PORT        Puerto del backend al crear el esquema (por defecto ${DEFAULTS.backendPort})
   VOLUME_BACKEND_TIMEOUT     Segundos que se espera al backend (por defecto ${DEFAULTS.backendTimeoutSeconds})
 `
@@ -85,8 +86,8 @@ export function templateName(size) {
 }
 
 /**
- * Configuración que sale del entorno, con sus valores por defecto. DB_PASSWORD y JWT_SECRET no tienen valor por
- * defecto: si no están, quedan sin definir.
+ * Configuración que sale del entorno, con sus valores por defecto. DB_PASSWORD, JWT_PRIVATE_KEY y JWT_PUBLIC_KEY no
+ * tienen valor por defecto: si no están, quedan sin definir.
  */
 export function readConfig(env) {
   const workDatabase = databaseName('VOLUME_WORK_DB', env.VOLUME_WORK_DB || DEFAULTS.workDatabase)
@@ -102,7 +103,8 @@ export function readConfig(env) {
     workDatabase,
     jdbcBase: env.VOLUME_DB_JDBC || DEFAULTS.jdbcBase,
     dbPassword: env.DB_PASSWORD || undefined,
-    jwtSecret: env.JWT_SECRET || undefined,
+    jwtPrivateKey: env.JWT_PRIVATE_KEY || undefined,
+    jwtPublicKey: env.JWT_PUBLIC_KEY || undefined,
     backendPort: env.VOLUME_BACKEND_PORT
       ? integer('VOLUME_BACKEND_PORT', env.VOLUME_BACKEND_PORT, 1024, 65535)
       : DEFAULTS.backendPort,

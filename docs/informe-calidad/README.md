@@ -18,8 +18,9 @@ Informe común de los cuatro experimentos de la etapa 3 (reparto, Q8; issue #240
 Todas las mediciones finales se hacen igual (reparto, sección 5; DD-007, RC-03 y R-1):
 
 - **Máquina:** una sola máquina de referencia para los cuatro experimentos, con lo demás cerrado. Se describe una vez aquí: —
-- **Código:** la etiqueta congelada `v0.2.0` (#234): —
-- **Datos:** la base de referencia restaurada antes de cada repetición con `scripts/volume-data` (tamaño y huella de `dataset_info`): —. La plantilla tiene que ser de la versión 2 del script (`scriptVersion` 2): las anteriores no tienen las cuentas con contraseña que usa k6, y `setup()` falla.
+- **Código:** la etiqueta congelada `v0.2.0` (#234), creada con el CI en verde en su commit: —. Incluye algunas funcionalidades de la etapa 4 que entraron en `develop` antes de congelar (reparto, sección 4): equipos de técnicos (#327), confirmación de la resolución por el ciudadano (#329), asignación a un técnico o equipo (#317), plazo de cierre por categoría (#330), reasignación en curso (#331), filtro de notificaciones por fecha (#332) y auditoría y métrica del alta de incidencias (#333), además del `uuid` de la incidencia (#292, ADR-0018) y la subida de adjuntos con reserva (#313, ADR-0028). De las operaciones medidas, la que cambia es `create_incident`, que con #333 escribe también la auditoría. La firma RS256 y el canal de entrega entre servicios no están en la etiqueta.
+- **Deuda abierta que afecta a lo medido:** `incidentIdsAssignedTo` sigue sin paginar (D-L8 de `lifecycle`); se mide en el experimento 4 (#229).
+- **Datos:** la base de referencia restaurada antes de cada repetición con `scripts/volume-data` (tamaño y huella de `dataset_info`): —. La plantilla se genera con el `scripts/volume-data` de la misma etiqueta que se mide, y su `scriptVersion` queda en el `meta.json` de cada repetición. Las plantillas anteriores a la versión 2 no tienen las cuentas con contraseña que usa k6, y `setup()` falla.
 - **k6:** en contenedor (perfil `loadtest`), en la misma máquina que la aplicación: —. Si es así, con la CPU de cada contenedor limitada, y se vigila la CPU de k6.
 - **Repeticiones:** al menos tres por condición.
 - **SLO:** los de la sección 7.2 del DD-007. Si la línea base obliga a corregir alguno, se corrige en el DD-007 y se dice aquí.
