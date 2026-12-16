@@ -371,7 +371,7 @@ class IncidentServiceTest {
     @Test
     void create_withValidCommand_persistsReportWithSameIdAndAuthor() {
         // given: el alta crea también el reporte del ciudadano (spec incidents/018, criterio 3)
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
         when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
@@ -392,7 +392,7 @@ class IncidentServiceTest {
     @Test
     void create_whenReportCannotBeSaved_publishesNothing() {
         // given: si falla el reporte, falla el alta entera (misma transacción) y no sale ningún evento
-        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics);
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
         when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
