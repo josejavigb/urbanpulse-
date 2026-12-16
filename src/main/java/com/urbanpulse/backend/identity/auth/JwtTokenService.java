@@ -5,13 +5,10 @@ import com.urbanpulse.backend.identity.domain.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import javax.crypto.SecretKey;
-import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -19,36 +16,38 @@ import java.util.Date;
 import java.util.List;
 
 /**
- * Emite y valida el token de acceso (ADR-0001, spec identity/003): JWT HS256 de 1 h con sub (id del usuario)
- * y roles, firmado con el secreto de JWT_SECRET.
+ * Emite y valida el token de acceso (ADR-0001, spec identity/003): JWT de 1 h con sub (id del usuario) y roles.
+ * Se firma con RS256 y la clave privada de JWT_PRIVATE_KEY, y se valida con la pública de JWT_PUBLIC_KEY
+ * (ADR-0024, spec identity/015): quien solo tiene la pública puede verificar un token, pero no emitirlo.
  */
 @Service
 public class JwtTokenService {
 
     public static final Duration EXPIRATION = Duration.ofHours(1);
 
-    // JJWT exige al menos 256 bits para HS256
-    private static final int MIN_SECRET_BYTES = 32;
-
-    private final SecretKey key;
+    private final JwtKeys keys;
     private final Clock clock;
 
     @Autowired
-    JwtTokenService(@Value("${urbanpulse.jwt.secret:}") String secret) {
-        this(secret, Clock.systemUTC());
+    JwtTokenService(@Value("${urbanpulse.jwt.private-key:}") String privateKey,
+                    @Value("${urbanpulse.jwt.public-key:}") String publicKey,
+                    @Value("${JWT_SECRET:}") String legacySecret) {
+        this(keysFrom(privateKey, publicKey, legacySecret), Clock.systemUTC());
     }
 
-    // Los mensajes nombran JWT_SECRET, nunca su valor: acaban en el log del arranque
-    JwtTokenService(String secret, Clock clock) {
-        if (secret == null || secret.isBlank()) {
-            throw new IllegalStateException("Falta la variable de entorno JWT_SECRET (al menos 32 bytes)");
-        }
-        byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
-        if (bytes.length < MIN_SECRET_BYTES) {
-            throw new IllegalStateException("JWT_SECRET es demasiado corto: necesita al menos 32 bytes");
-        }
-        this.key = Keys.hmacShaKeyFor(bytes);
+    JwtTokenService(JwtKeys keys, Clock clock) {
+        this.keys = keys;
         this.clock = clock;
+    }
+
+    // Quien venga de la versión con HS256 tendrá aún JWT_SECRET: se le dice qué hacer, sin mostrar su valor
+    private static JwtKeys keysFrom(String privateKey, String publicKey, String legacySecret) {
+        boolean noKeys = (privateKey == null || privateKey.isBlank()) && (publicKey == null || publicKey.isBlank());
+        if (noKeys && legacySecret != null && !legacySecret.isBlank()) {
+            throw new IllegalStateException("JWT_SECRET ya no se usa: los tokens se firman con RS256 (ADR-0024). "
+                    + "Define JWT_PRIVATE_KEY y JWT_PUBLIC_KEY; genera el par con: node scripts/jwt-keys.mjs");
+        }
+        return JwtKeys.from(privateKey, publicKey);
     }
 
     public String issue(User user) {
@@ -58,7 +57,7 @@ public class JwtTokenService {
                 .claim("roles", List.of(user.getRole().name()))
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(now.plus(EXPIRATION)))
-                .signWith(key, Jwts.SIG.HS256)
+                .signWith(keys.privateKey(), Jwts.SIG.RS256)
                 .compact();
     }
 
@@ -68,7 +67,7 @@ public class JwtTokenService {
     public TokenClaims parse(String token) {
         try {
             Claims claims = Jwts.parser()
-                    .verifyWith(key)
+                    .verifyWith(keys.publicKey())
                     .clock(() -> Date.from(clock.instant()))
                     .build()
                     .parseSignedClaims(token)

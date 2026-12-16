@@ -1,13 +1,12 @@
 package com.urbanpulse.backend.search;
 
+import com.urbanpulse.backend.TestJwtKeys;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -16,7 +15,6 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.nio.charset.StandardCharsets;
 import java.util.Date;
 import java.time.Instant;
 import java.util.List;
@@ -31,7 +29,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class IncidentMapAuthenticatedHttpTest {
     @Autowired private MockMvc mvc;
     @Autowired private JdbcTemplate jdbc;
-    @Value("${urbanpulse.jwt.secret}") private String secret;
 
     @ParameterizedTest @ValueSource(strings = {"OPERATOR", "ADMIN"})
     void search_eachStaffRole_canReadPointWithoutUrbanContext(String role) throws Exception {
@@ -134,6 +131,6 @@ class IncidentMapAuthenticatedHttpTest {
     private String token(String role, Instant issuedAt) {
         return Jwts.builder().subject("980002").claim("roles", List.of(role)).issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(issuedAt.plusSeconds(3600)))
-                .signWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256).compact();
+                .signWith(TestJwtKeys.privateKey(), Jwts.SIG.RS256).compact();
     }
 }
