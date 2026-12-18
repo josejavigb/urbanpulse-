@@ -19,9 +19,9 @@ final class LifecycleAudit {
     }
 
     /**
-     * Crea el evento de auditoría de una acción del ciclo de vida, con el UUID de la incidencia y el cambio de
-     * estado como campos propios (spec shared/005) y, en el detalle, de estado de origen y destino y,
-     * si los hay, el departamento y el motivo.
+     * Crea el evento de auditoría de una acción del ciclo de vida, con el UUID de la incidencia y, solo si el estado
+     * cambia, el cambio de estado como campos propios (spec shared/005). El detalle lleva siempre el estado de origen
+     * y destino y, si los hay, el departamento y el motivo.
      *
      * @param departmentId solo en :assign; nulo en el resto
      * @param reason       nulo en las acciones sin motivo (:start y :close)
@@ -57,8 +57,9 @@ final class LifecycleAudit {
         if (reason != null) {
             detail.append(". Motivo: ").append(reason);
         }
-        return AuditableAction.of(actorId, action.auditAction(), RESOURCE_TYPE, incidentId, truncate(detail),
-                occurredAt).withIncident(incidentUuid).withStatusChange(from.name(), to.name());
+        AuditableAction audit = AuditableAction.of(actorId, action.auditAction(), RESOURCE_TYPE, incidentId,
+                truncate(detail), occurredAt).withIncident(incidentUuid);
+        return from == to ? audit : audit.withStatusChange(from.name(), to.name());
     }
 
     /** Recorta el detalle al máximo que admite la auditoría (MAX_DETAIL), terminando en puntos suspensivos. */

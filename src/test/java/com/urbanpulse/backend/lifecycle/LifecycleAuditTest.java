@@ -97,6 +97,30 @@ class LifecycleAuditTest {
     }
 
     @Test
+    void of_requestingInformation_keepsTheUuidWithoutStatusChange() {
+        // when: REPORTED → REPORTED
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.REQUEST_INFO, 7L, 42L, UUID_42,
+                IncidentStatus.REPORTED, IncidentStatus.REPORTED, null, "Falta una foto", NOW);
+
+        // then
+        assertThat(audit.incidentUuid()).isEqualTo(UUID_42);
+        assertThat(audit.fromStatus()).isNull();
+        assertThat(audit.toStatus()).isNull();
+    }
+
+    @Test
+    void of_reassigningFromAssigned_keepsTheUuidWithoutStatusChange() {
+        // when: ASSIGNED → ASSIGNED
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, UUID_42, IncidentStatus.ASSIGNED,
+                IncidentStatus.ASSIGNED, 3L, "Es de parques", NOW);
+
+        // then
+        assertThat(audit.incidentUuid()).isEqualTo(UUID_42);
+        assertThat(audit.fromStatus()).isNull();
+        assertThat(audit.toStatus()).isNull();
+    }
+
+    @Test
     void of_withLongestReason_truncatesDetailToTheLimitInsteadOfThrowing() {
         // given: un motivo de 2000 caracteres, el máximo de la API, más el prefijo no cabe en AuditableAction
         String reason = "x".repeat(2000);
