@@ -5,17 +5,19 @@ import com.urbanpulse.backend.shared.AuditableAction;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 class LifecycleAuditTest {
 
     private static final Instant NOW = Instant.parse("2026-10-30T10:00:00Z");
+    private static final UUID UUID_42 = UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42");
 
     @Test
     void of_withReason_keepsCodeResourceActorAndDetail() {
         // when
-        AuditableAction audit = LifecycleAudit.of(LifecycleAction.VALIDATE, 7L, 42L, IncidentStatus.REPORTED,
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.VALIDATE, 7L, 42L, UUID_42, IncidentStatus.REPORTED,
                 IncidentStatus.VALIDATED, null, "Datos completos", NOW);
 
         // then
@@ -25,12 +27,15 @@ class LifecycleAuditTest {
         assertThat(audit.actorId()).isEqualTo(7L);
         assertThat(audit.occurredAt()).isEqualTo(NOW);
         assertThat(audit.detail()).isEqualTo("REPORTED → VALIDATED. Motivo: Datos completos");
+        assertThat(audit.incidentUuid()).isEqualTo(UUID_42);
+        assertThat(audit.fromStatus()).isEqualTo("REPORTED");
+        assertThat(audit.toStatus()).isEqualTo("VALIDATED");
     }
 
     @Test
     void of_withoutReason_leavesOnlyTheTransition() {
         // when: :start y :close no llevan motivo
-        AuditableAction audit = LifecycleAudit.of(LifecycleAction.START, 9L, 42L, IncidentStatus.ASSIGNED,
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.START, 9L, 42L, UUID_42, IncidentStatus.ASSIGNED,
                 IncidentStatus.IN_PROGRESS, null, null, NOW);
 
         // then
@@ -41,7 +46,7 @@ class LifecycleAuditTest {
     @Test
     void of_withDepartment_includesItBeforeTheReason() {
         // when
-        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.ASSIGNED,
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, UUID_42, IncidentStatus.ASSIGNED,
                 IncidentStatus.ASSIGNED, 3L, "Es de parques", NOW);
 
         // then
@@ -52,7 +57,7 @@ class LifecycleAuditTest {
     @Test
     void assigned_withTechnician_includesTechnician() {
         // when (spec 015, criterio 23): después del departamento
-        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, UUID_42, IncidentStatus.VALIDATED,
                 IncidentStatus.ASSIGNED, 3L, 9L, null, null, "Es de parques", NOW);
 
         // then
@@ -62,7 +67,7 @@ class LifecycleAuditTest {
     @Test
     void assigned_withTeam_includesTeam() {
         // when (spec 015, parte B)
-        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, UUID_42, IncidentStatus.VALIDATED,
                 IncidentStatus.ASSIGNED, 3L, null, 5L, null, "Es de parques", NOW);
 
         // then
@@ -72,7 +77,7 @@ class LifecycleAuditTest {
     @Test
     void assigned_withoutDesignation_unchanged() {
         // when (spec 015, criterio 23): sin técnico ni equipo, el detalle no cambia
-        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, UUID_42, IncidentStatus.VALIDATED,
                 IncidentStatus.ASSIGNED, 3L, null, null, null, "Es de parques", NOW);
 
         // then
@@ -82,7 +87,7 @@ class LifecycleAuditTest {
     @Test
     void assigned_fromInProgress_includesPreviousTechnicianAfterTheDesignation() {
         // when (spec 018, decisión 9 y criterio 19)
-        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.IN_PROGRESS,
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, UUID_42, IncidentStatus.IN_PROGRESS,
                 IncidentStatus.ASSIGNED, 3L, 11L, null, 9L, "Está de baja", NOW);
 
         // then
@@ -92,12 +97,36 @@ class LifecycleAuditTest {
     }
 
     @Test
+    void of_requestingInformation_keepsTheUuidWithoutStatusChange() {
+        // when: REPORTED → REPORTED
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.REQUEST_INFO, 7L, 42L, UUID_42,
+                IncidentStatus.REPORTED, IncidentStatus.REPORTED, null, "Falta una foto", NOW);
+
+        // then
+        assertThat(audit.incidentUuid()).isEqualTo(UUID_42);
+        assertThat(audit.fromStatus()).isNull();
+        assertThat(audit.toStatus()).isNull();
+    }
+
+    @Test
+    void of_reassigningFromAssigned_keepsTheUuidWithoutStatusChange() {
+        // when: ASSIGNED → ASSIGNED
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, UUID_42, IncidentStatus.ASSIGNED,
+                IncidentStatus.ASSIGNED, 3L, "Es de parques", NOW);
+
+        // then
+        assertThat(audit.incidentUuid()).isEqualTo(UUID_42);
+        assertThat(audit.fromStatus()).isNull();
+        assertThat(audit.toStatus()).isNull();
+    }
+
+    @Test
     void of_withLongestReason_truncatesDetailToTheLimitInsteadOfThrowing() {
         // given: un motivo de 2000 caracteres, el máximo de la API, más el prefijo no cabe en AuditableAction
         String reason = "x".repeat(2000);
 
         // when
-        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, IncidentStatus.VALIDATED,
+        AuditableAction audit = LifecycleAudit.of(LifecycleAction.ASSIGN, 7L, 42L, UUID_42, IncidentStatus.VALIDATED,
                 IncidentStatus.ASSIGNED, 3L, reason, NOW);
 
         // then

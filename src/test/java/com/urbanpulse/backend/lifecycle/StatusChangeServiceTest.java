@@ -618,6 +618,11 @@ class StatusChangeServiceTest {
         verify(eventPublisher, times(2)).publishEvent(published.capture());
         verifyNoMoreInteractions(eventPublisher);
         assertThat(published.getAllValues()).noneMatch(IncidentStatusChanged.class::isInstance);
+        AuditableAction infoAudit = (AuditableAction) published.getAllValues().stream()
+                .filter(AuditableAction.class::isInstance).findFirst().orElseThrow();
+        assertThat(infoAudit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
+        assertThat(infoAudit.fromStatus()).isNull();
+        assertThat(infoAudit.toStatus()).isNull();
         assertThat(published.getAllValues().get(0)).isInstanceOfSatisfying(InformationRequested.class, event -> {
             assertThat(event.incidentId()).isEqualTo(42L);
             assertThat(event.actorId()).isEqualTo(7L);
@@ -665,6 +670,9 @@ class StatusChangeServiceTest {
         assertThat(audit.actorId()).isEqualTo(7L);
         assertThat(audit.occurredAt()).isEqualTo(saved.getCreatedAt());
         assertThat(audit.detail()).startsWith("REPORTED → " + action.targetStatus());
+        assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
+        assertThat(audit.fromStatus()).isEqualTo("REPORTED");
+        assertThat(audit.toStatus()).isEqualTo(action.targetStatus().name());
     }
 
     @Test
@@ -1062,6 +1070,9 @@ class StatusChangeServiceTest {
         assertThat(audit.resourceType()).isEqualTo("INCIDENT");
         assertThat(audit.resourceId()).isEqualTo(42L);
         assertThat(audit.actorId()).isNull();
+        assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
+        assertThat(audit.fromStatus()).isEqualTo("RESOLVED");
+        assertThat(audit.toStatus()).isEqualTo("CLOSED");
         assertThat(audit.detail())
                 .isEqualTo("RESOLVED → CLOSED. Motivo: Cierre automático por plazo: 3 días resuelta sin reabrir");
     }
