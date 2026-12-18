@@ -40,8 +40,11 @@ public class UrbanContextOperatorService {
         var confirmed = contexts.selectAsset(incidentId, selection);
         if (!Objects.equals(previous, confirmed.selectedAsset())) {
             var chosen = confirmed.selectedAsset();
-            events.publishEvent(AuditableAction.of(actorId, "URBAN_CONTEXT_ASSET_SELECTED", "INCIDENT",
-                    incidentId, "Activo asociado: " + chosen.source() + " / " + chosen.externalId(), clock.instant()));
+            var audit = AuditableAction.of(actorId, "URBAN_CONTEXT_ASSET_SELECTED", "INCIDENT",
+                    incidentId, "Activo asociado: " + chosen.source() + " / " + chosen.externalId(), clock.instant());
+            var incidentUuid = contexts.incidentUuidForAudit(incidentId);
+            if (incidentUuid != null) audit = audit.withIncident(incidentUuid);
+            events.publishEvent(audit);
         }
         return confirmed;
     }

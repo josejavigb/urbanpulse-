@@ -1,5 +1,14 @@
 # Plan · 009 · Adaptación del mapa a develop
 
+## Ampliación de auditoría · etapa 4
+
+Acuerdo de #360: columna UUID nullable, sin backfill ni lectura de P2. Pasos:
+
+1. Migración nueva de P5 y propiedad inmutable en `UrbanContext`; incorporar el UUID al insert idempotente desde `IncidentCreated`.
+2. Lectura interna desde `UrbanContextService` y `withIncident` condicional al publicar la selección cambiada, en su transacción.
+3. Tests unitarios/integración: UUID correcto, legado null, reenvíos sin sobrescritura, repetición sin auditoría nueva, rollback/concurrencia y recuperación con el registro actualizado por #363.
+4. Verificar `UrbanContext*Test`, modularidad, OpenAPI sin regenerar y suite completa. Sin cambios en identity/incidents/lifecycle ni el contrato de un servicio futuro.
+
 Issue #78. Preparación inicial desde 7338e41 y actualización contra develop
 38b45fc tras integrar #82/#85 y atender la revisión. No crear PR exclusivamente documentales.
 

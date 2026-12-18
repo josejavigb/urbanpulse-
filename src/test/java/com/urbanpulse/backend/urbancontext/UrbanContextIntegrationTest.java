@@ -38,8 +38,37 @@ class UrbanContextIntegrationTest {
     @Autowired UrbanAssetRepository assets;
     @Autowired MockMvc mvc;
     @Autowired IncidentService incidents;
+    @Autowired UrbanContextOperatorService operators;
+    @Autowired org.springframework.jdbc.core.JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
     @MockitoBean UrbanSourceClient client;
+
+    @Test
+    void selectedAssetAudit_keepsTheUuidReceivedByEvent() {
+        long id = 935001L;
+        UUID uuid = UUID.randomUUID();
+        assets.saveAndFlush(new UrbanAsset("BUS_STOPS", "uuid-audit", "Activo de prueba", 36.72, -4.42));
+        context.enrich(new IncidentCreated(id, 36.72, -4.42, Instant.now(), uuid, null));
+        operators.selectAsset(id, new UrbanContextResponse.AssetSelection("uuid-audit", UrbanSource.BUS_STOPS));
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("select incident_uuid from audit_logs where action = 'URBAN_CONTEXT_ASSET_SELECTED' and resource_id = ?",
+                        UUID.class, id)).isEqualTo(uuid));
+    }
+
+    @Test
+    void selectedAssetAudit_legacyContextDoesNotInventUuid() {
+        long id = 935002L;
+        assets.saveAndFlush(new UrbanAsset("BUS_STOPS", "legacy-uuid-audit", "Activo de prueba", 36.72, -4.42));
+        context.enrich(new IncidentCreated(id, 36.72, -4.42, Instant.now(), null, null));
+        assertThat(contexts.findById(id).orElseThrow().getIncidentUuid()).isNull();
+        operators.selectAsset(id, new UrbanContextResponse.AssetSelection("legacy-uuid-audit", UrbanSource.BUS_STOPS));
+        await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            assertThat(jdbc.queryForObject("select count(*) from audit_logs where action = 'URBAN_CONTEXT_ASSET_SELECTED' and resource_id = ?",
+                    Long.class, id)).isEqualTo(1);
+            assertThat(jdbc.queryForObject("select incident_uuid from audit_logs where action = 'URBAN_CONTEXT_ASSET_SELECTED' and resource_id = ?",
+                    UUID.class, id)).isNull();
+        });
+    }
 
     @Test
     void enrich_duplicateEvent_keepsOriginalSnapshotAndObservations() {
@@ -48,6 +77,8 @@ class UrbanContextIntegrationTest {
         var original = context.findByIncidentId(event.incidentId());
         context.enrich(event);
         assertThat(context.findByIncidentId(event.incidentId())).isEqualTo(original);
+        context.enrich(new IncidentCreated(event.incidentId(), 36.72, -4.42, event.createdAt(), UUID.randomUUID(), null));
+        assertThat(contexts.findById(event.incidentId()).orElseThrow().getIncidentUuid()).isEqualTo(event.incidentUuid());
         assertThat(observations.findByIncidentId(event.incidentId())).hasSize(3);
         verifyNoInteractions(client);
     }
@@ -121,6 +152,6 @@ class UrbanContextIntegrationTest {
         var snapshot = new UrbanContextResponse(incidentId, new com.urbanpulse.backend.shared.geo.GeoPoint(36.72, -4.42),
                 now, now, ContextQuality.UNAVAILABLE, List.of(), List.of(district), List.of(), List.of(), null, 100);
         var mapper = tools.jackson.databind.json.JsonMapper.builder().build();
-        assertThat(contexts.insertIfAbsent(incidentId, mapper.writeValueAsString(snapshot))).isEqualTo(1);
+        assertThat(contexts.insertIfAbsent(incidentId, mapper.writeValueAsString(snapshot), null)).isEqualTo(1);
     }
 }
