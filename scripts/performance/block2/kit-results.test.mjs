@@ -49,7 +49,7 @@ test('scenario summaries prove each declared level, use its duration and retain 
   delete f.measureSeconds;
   f.meta.parameters.capacity = { levels: [{ scenario: f.scenario, load: 20, loadUnit: 'vus', measureSeconds: 60 }] };
   f.summary.metrics = Object.fromEntries(Object.entries(f.summary.metrics).map(([k, v]) =>
-    [k.replace('}', `,scenario:${f.scenario}}`), v]));
+    [k.slice(0, -1) + `,scenario:${f.scenario}}`, v]));
   f.summary.metrics[`dropped_iterations{scenario:${f.scenario}}`] = { values: { count: 7 } };
   f.summary.metrics[`iterations{scenario:${f.scenario}}`] = { values: { count: 300 } };
   const row = normalizeKitRun(f);
