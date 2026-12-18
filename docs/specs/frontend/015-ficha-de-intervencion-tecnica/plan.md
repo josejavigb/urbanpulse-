@@ -9,7 +9,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - `search/TechnicianIncidentJourneyIntegrationTest`: PostgreSQL, login/JWT, asignaciones y almacenamiento reales, sin mocks de seguridad.
 - Comprobar dos ámbitos antes de `limit/truncated`, designación individual/equipo, quién inició el trabajo, reasignación y pérdida de pertenencias reutilizando el mismo token.
 - Verificar detalle, comentarios, adjuntos, descarga e historiales por URL directa; 404 fuera de ámbito y 403 sin permiso de aportar, sin filas ni ficheros nuevos.
-- Ejecutar el test específico y `./mvnw -B verify`. Los últimos criterios de #205/#231 solo se cierran tras integrar #346 y volver a comprobar la base conjunta.
+- Ejecutar el test específico y `./mvnw -B verify`. #346 ya está integrada; la cobertura se verifica sobre develop y el cierre de #205/#231 se vincula a esta entrega.
 
 ### 0. Confirmar la base de integración
 

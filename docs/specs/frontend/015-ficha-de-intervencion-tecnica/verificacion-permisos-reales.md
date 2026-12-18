@@ -1,8 +1,9 @@
 # Verificación de permisos reales · RF08 y ficha
 
-Base: #346, commit `103299b5`, con `AssignmentTechnicianIncidentAccess` de lifecycle.
-Relacionada con #205 y #231. La implementación todavía debe integrarse en `develop`;
-estas comprobaciones no cierran sus últimos criterios antes de esa integración.
+Base actualizada: `develop 60b04683`, con #346, RS256 y el canal de entrega
+integrados. Relacionada con #205 y #231. La implementación de permisos ya está
+disponible; esta entrega incorpora su cobertura permanente y permite cerrar
+los criterios propios de la ficha al integrarse.
 
 ## Prueba reproducible
 
@@ -44,8 +45,8 @@ No modifica DTO ni requiere cambios funcionales en la ficha. La comprobación de
 la base conjunta incluirá 401/403/404 y retirada del permiso durante refrescos
 en la interfaz.
 
-Después de integrar #346 y estas pruebas, comprobar la base conjunta antes de
-cerrar #205/#231. La navegación del técnico al mapa y el filtrado de la bandeja
+Las pruebas se han ejecutado con la base conjunta de develop. El cierre de
+#205/#231 se vincula a la integración de esta cobertura. La navegación del técnico al mapa y el filtrado de la bandeja
 sin `departmentId` corresponden a Javier; esta evidencia no los da por resueltos.
 El contexto urbano completo conserva el rol OPERATOR. La campaña #238 sigue
 esperando la congelación #234 y usa dataset v2.
