@@ -7,9 +7,13 @@ import java.io.ByteArrayOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +22,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -43,6 +48,41 @@ class TechnicianIncidentJourneyIntegrationTest {
     @Autowired JdbcTemplate jdbc;
     private long departmentA, departmentB, category, technicianA, technicianB;
     private String operator, citizen, tokenA, tokenB;
+    private final List<Long> users = new ArrayList<>();
+    private final List<Long> departments = new ArrayList<>();
+    private final List<Long> incidents = new ArrayList<>();
+    private final List<Long> teams = new ArrayList<>();
+
+    @AfterEach
+    void removeOwnFixtures() throws java.io.IOException {
+        // Este contexto tiene BD y almacenamiento propios; esperar los consumidores antes de retirar sus filas.
+        org.awaitility.Awaitility.await().atMost(java.time.Duration.ofSeconds(15)).untilAsserted(() ->
+                assertThat(jdbc.queryForObject("select count(*) from event_publication", Long.class)).isZero());
+        var sql = new NamedParameterJdbcTemplate(jdbc);
+        if (!incidents.isEmpty()) {
+            var ids = Map.of("ids", incidents);
+            sql.update("delete from duplicate_candidates where original_incident_id in (:ids) or duplicate_incident_id in (:ids)", ids);
+            for (String table : List.of("notifications", "status_changes", "priority_changes", "assignments",
+                    "comments", "attachments", "external_observations", "urban_contexts")) {
+                sql.update("delete from " + table + " where incident_id in (:ids)", ids);
+            }
+            // audit_logs es append-only: conservar sus registros y sus triggers también en los tests.
+            sql.update("delete from incidents where id in (:ids)", ids);
+        }
+        if (!teams.isEmpty()) {
+            sql.update("delete from team_members where team_id in (:ids)", Map.of("ids", teams));
+            sql.update("delete from teams where id in (:ids)", Map.of("ids", teams));
+        }
+        if (!users.isEmpty()) {
+            sql.update("delete from user_departments where user_id in (:ids)", Map.of("ids", users));
+            sql.update("delete from users where id in (:ids)", Map.of("ids", users));
+        }
+        if (category != 0) jdbc.update("delete from categories where id = ?", category);
+        if (!departments.isEmpty()) sql.update("delete from departments where id in (:ids)", Map.of("ids", departments));
+        try (var paths = Files.walk(STORAGE)) {
+            for (Path path : paths.filter(p -> !p.equals(STORAGE)).sorted(java.util.Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
+        }
+    }
 
     @DynamicPropertySource
     static void storage(DynamicPropertyRegistry registry) {
@@ -122,6 +162,7 @@ class TechnicianIncidentJourneyIntegrationTest {
         jdbc.update("insert into user_departments(user_id, department_id) values (?, ?)", technicianB, departmentA);
         long team = jdbc.queryForObject("insert into teams(department_id, name) values (?, ?) returning id",
                 Long.class, departmentA, "Brigada " + UUID.randomUUID());
+        teams.add(team);
         jdbc.update("insert into team_members(team_id, user_id) values (?, ?), (?, ?)", team, technicianA, team, technicianB);
         long id = incident();
         assign(id, departmentA, null, team);
@@ -143,13 +184,17 @@ class TechnicianIncidentJourneyIntegrationTest {
     }
 
     private long department() {
-        return jdbc.queryForObject("insert into departments(name) values (?) returning id", Long.class,
+        long id = jdbc.queryForObject("insert into departments(name) values (?) returning id", Long.class,
                 "Ámbito " + UUID.randomUUID());
+        departments.add(id);
+        return id;
     }
 
     private long user(String role) {
-        return jdbc.queryForObject("insert into users(email, password_hash, full_name, role, created_at) values (?, ?, ?, ?, now()) returning id",
+        long id = jdbc.queryForObject("insert into users(email, password_hash, full_name, role, created_at) values (?, ?, ?, ?, now()) returning id",
                 Long.class, UUID.randomUUID() + "@test.urbanpulse.dev", HASH, "Persona de prueba", role);
+        users.add(id);
+        return id;
     }
 
     private String login(long user) throws Exception {
@@ -166,6 +211,7 @@ class TechnicianIncidentJourneyIntegrationTest {
                         + ",\"latitude\":36.7213,\"longitude\":-4.4214,\"locationSource\":\"MAP\"}"), citizen)
                 .andExpect(status().isCreated()).andReturn();
         Number id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
+        incidents.add(id.longValue());
         request(jsonPost("/api/v1/incidents/" + id + ":validate", "{\"reason\":\"Comprobada\"}"), operator)
                 .andExpect(status().isOk());
         return id.longValue();
