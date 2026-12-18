@@ -13,6 +13,7 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 | `kit/` | Lo común. Los `.mjs` son lógica pura (los importan k6 y Node, y tienen tests `node:test`); los `.js`, solo k6 |
 | `run.sh` | Ejecuta una condición de un experimento: restaura, arranca el backend, espera al reposo y mide |
 | `exp1-baseline/` | Experimento 1: línea base de las ocho operaciones (Nacho) |
+| `exp3-spike/` | Experimento 3: pico de altas mientras se consulta el mapa, y recuperación (Javi). Diseño y análisis en `block2/spike-*.mjs` y en `docs/informe-calidad/exp3-pico.md` |
 | `block2/` | Preparación de los experimentos 2 y 3 (Juanjo): escenarios y análisis, sin HTTP |
 | `smoke/` | La prueba de humo del entorno de observabilidad (spec `shared/001`). No usa el kit |
 | `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales, a `docs/informe-calidad/resultados/` |
