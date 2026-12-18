@@ -43,7 +43,7 @@ flowchart LR
 | Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
 | Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
 
-La `v0.1.0` dejó fuera el servicio meteorológico, la dirección normalizada y cualquier predicción o modelo. En la entrega final (`v1.0.0`), la meteorología llega con el servicio de datos externos (DD-002) y la dirección normalizada sale del callejero municipal, sin geocodificador externo (RF04, #335); las predicciones y los modelos (RF20, RF25) están pendientes de decidir con el profesor. En el C4, lo que todavía no existe lleva el tag `Futuro`.
+La `v0.1.0` dejó fuera el servicio meteorológico, la dirección normalizada y cualquier predicción o modelo. En la entrega final (`v1.0.0`), la meteorología llega con el servicio de datos externos (DD-002) y la dirección normalizada sale del callejero municipal, sin geocodificador externo (RF04, #335); las predicciones, los modelos y el RAG quedan fuera de alcance (lo que el enunciado marca en rojo, decisión del profesor del 2026-12-15), y RF20 y RF25 se quedan en lo que ya hay, sin modelos. En el C4, lo que todavía no existe lleva el tag `Futuro`.
 
 ## Backend: módulos por dominio
 
@@ -56,7 +56,7 @@ El código del backend se organiza por dominio, no por capas (ADR-0003). Cada m�
 | `lifecycle` | P3 | Cambios de estado, asignación, prioridad, avisos en la app y por correo, y cierre automático por plazo ([mapa del módulo](specs/lifecycle/README.md)) | RF09–RF12, RF14 | `StatusChangeService`, `AssignmentService`, `PriorityService`, `NotificationService`; eventos `IncidentStatusChanged` e `InformationRequested` |
 | `search` | P4 | Búsqueda y filtros del personal, mapa, duplicados, estadísticas y análisis zonal | RF07, RF08, RF15–RF17 | En desarrollo |
 | `urbancontext` | P5 | Barrio, distrito y activos cercanos de cada incidencia, a partir de los datos abiertos, con degradación controlada | RF21–RF24, RF26 | `UrbanContextService`, `UrbanContextOperatorService` |
-| `shared` | P1 | Lo común: errores (`DomainException` y ProblemDetail), paginación por cursor, utilidades geo y el evento `AuditableAction` | — | — |
+| `shared` | P1 | Lo común: errores (`DomainException` y ProblemDetail), paginación por cursor, utilidades geo, el evento `AuditableAction` y el canal de entrega a los servicios (`shared.delivery`, spec `shared/004`) | — | — |
 
 **Reglas de las fronteras:**
 - **API pública:** la de un módulo es su paquete raíz. Los subpaquetes (`web/`, `domain/`…) son internos.
@@ -86,7 +86,7 @@ flowchart LR
 | `IncidentStatusChanged` | `lifecycle` | `lifecycle` (avisos) | Avisar al ciudadano del cambio de estado |
 | `InformationRequested` | `lifecycle` | `lifecycle` (avisos) | Avisar al ciudadano de que le piden información |
 | `CommentAdded` | `incidents` | `lifecycle` (avisos) | Avisar al operador cuando el ciudadano responde |
-| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18) |
+| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18), con la incidencia y los estados si los trae (spec `shared/005`) |
 
 **Garantías de los eventos:**
 - El registro JDBC de Spring Modulith guarda cada evento con la transacción que lo publica. Si un consumidor falla o la aplicación se para, el evento se reenvía al arrancar.
@@ -129,7 +129,7 @@ stateDiagram-v2
   - `incidents`: `incidents`, `attachments`, `comments`;
   - `lifecycle`: `status_changes`, `assignments`, `priority_changes`, `notifications`, `notification_preferences`;
   - `urbancontext`: `urban_areas`, `urban_assets`, `urban_source_states`, `urban_contexts`, `external_observations`;
-  - comunes: `event_publication`, el registro de eventos.
+  - comunes: `event_publication`, el registro de eventos (cada publicación se borra al completarse), y `failed_events`, los eventos que un servicio rechazó (spec `shared/004`).
 - **Sin claves ajenas entre módulos:** cada módulo guarda el id del otro como un número.
 - **`audit_logs` solo admite añadir filas:** un trigger rechaza `UPDATE` y `DELETE`.
 - **Geometría en la aplicación** (ADR-0006): Haversine y punto en polígono en Java (`shared.geo`), sin PostGIS. Con los volúmenes de Málaga basta.

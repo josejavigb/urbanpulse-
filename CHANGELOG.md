@@ -18,6 +18,18 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Added
 
 - Pruebas de RF08 y de la ficha con JWT y autorización real por asignación: mapa antes de `limit/truncated`, comentarios, adjuntos, descargas e historiales tras reasignar o perder pertenencias (#205/#231, depende de #346).
+
+- Canal común de entrega a los servicios (spec `shared/004`, issue #241, ADR-0023 y ADR-0025): sobre común y `ServiceDeliveryClient` con clave de servicio, tiempos de espera, reintentos y *Circuit Breaker* por destino (Resilience4j 2.4.0 para Spring Boot 4); reenvío periódico de las publicaciones pendientes y borrado al completarse; tabla `failed_events` con su consulta y reenvío para el `ADMIN` (`/api/v1/failed-events`); `UserDirectory.roleOf`; alertas y paneles de eventos fallidos, errores de clave y circuito abierto. Todavía no hay destinos reales. Se adaptan los tests de otros módulos que contaban publicaciones completadas.
+- `AuditableAction` con la incidencia y el cambio de estado (spec `shared/005`, issue #241, DD-003): `withIncident(uuid)` y `withStatusChange(origen, destino)` los añaden sin cambiar `of(...)`, e `identity` los guarda en tres columnas nuevas de `audit_logs`. Las publicaciones antiguas se siguen procesando. `UserDirectory.nameOf` da el nombre de un usuario. Cada módulo rellena los campos en sus eventos (en `lifecycle`, #287).
+
+### Changed
+
+- **Los tokens se firman con RS256** (spec `identity/015`, issue #241, ADR-0024): la clave privada de `JWT_PRIVATE_KEY` firma y la pública de `JWT_PUBLIC_KEY` verifica; sustituyen a `JWT_SECRET`, que ya no se usa. **Cada persona tiene que generar su par una vez** con `node scripts/jwt-keys.mjs >> .env` (o con `openssl`, `docs/development.md`); los tokens anteriores dejan de valer. Los tests generan el par en memoria y ya no hay ningún secreto del token en el repositorio. Compose, el job `performance-smoke`, `scripts/performance/run.sh` y `scripts/volume-data` usan las variables nuevas.
+
+## [0.2.0] - 2026-12-15
+
+### Added
+
 - Metodología del experimento 2 en el informe común (#238/#240): modelos, presupuesto de cuentas/muestras, versión de dataset, reproducción y análisis por nivel, sin resultados oficiales ni tasas finales inventadas.
 
 - Ejecución de capacidad con el kit común corregido (#238/#340): perfiles y summaries por escenario/nivel, etiquetas de contadores enlazadas al manifiesto, configuración para el runner compartido y validación de cuentas/muestras. Sin campaña oficial ni runner paralelo.
@@ -75,6 +87,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Congelación de la `v0.2.0` (issue #234) y decisiones del profesor del 15 de diciembre: la entrega final es como máximo el 10 de enero, y lo que el enunciado marca en rojo (actor analista, modelos, RAG y `KnowledgeDocument`) queda fuera de alcance; RF20 y RF25 se quedan sin modelos. El reparto explica que la `v0.2.0` incluye funcionalidades de la etapa 4 que entraron antes de congelar, y el informe de calidad dice cuáles y que, de lo medido, solo cambia `create_incident`. AGENTS.md, `architecture.md`, `domain.md`, `rf.md` y la plantilla de funcionalidad dejan de dar RF20, RF25 y el RAG como pendientes.
 - Acceso del técnico por asignación (spec `incidents/011`, issue #192, RF02, RF06 y RF11, deuda D-22):
   - **Detalle, comentarios, adjuntos y descarga:** el `TECHNICIAN` solo accede a las incidencias de su ámbito, las asignadas a uno de sus departamentos. Fuera de él recibe el mismo 404 que para una incidencia o un adjunto inexistentes, aunque sea el autor.
   - **Aportar:** solo pueden quien la empezó con `:start` y, antes, el técnico designado o un miembro actual del equipo designado. Otro técnico que la ve recibe 403 `FORBIDDEN`, sin crear filas ni ficheros.

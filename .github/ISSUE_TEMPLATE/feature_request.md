@@ -27,7 +27,7 @@ labels: enhancement
 
 ## Requisito funcional relacionado
 
-<!-- RF de docs/rf.md, si aplica. RF20, RF25 y el RAG están pendientes de decidir con el profesor (AGENTS.md, "Alcance"). -->
+<!-- RF de docs/rf.md, si aplica. Los modelos y el RAG están fuera de alcance, y RF20 y RF25 se quedan sin modelos (AGENTS.md, "Alcance"). -->
 
 ## Alternativas consideradas
 

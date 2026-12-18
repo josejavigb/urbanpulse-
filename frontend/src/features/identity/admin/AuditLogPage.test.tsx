@@ -64,6 +64,17 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(within(created).getByText(/5 nov 2026/)).toBeInTheDocument()
   })
 
+  it('muestra en texto el reenvío de un evento fallido (spec shared/004, criterio 15)', async () => {
+    const resent = entry(9, { action: 'FAILED_EVENT_RESENT', resourceType: 'FAILED_EVENT', resourceId: undefined, actorId: 7, actorName: 'Ana Admin', detail: 'destino=audit, resultado=entregado (201)' })
+    auditRespond(() => ({ items: [resent] }))
+    await open('/audit-logs')
+
+    const [first] = entries()
+    expect(first).toHaveTextContent('Evento fallido reenviado')
+    expect(first).toHaveTextContent('destino=audit, resultado=entregado (201)')
+    expect(screen.queryByText('FAILED_EVENT_RESENT')).not.toBeInTheDocument()
+  })
+
   it('muestra en texto las acciones del plazo de cierre en /audit-logs (spec lifecycle/017, criterio 30)', async () => {
     const set = entry(7, { action: 'AUTO_CLOSE_DEADLINE_SET', actorId: 7, actorName: 'Ana Admin', detail: 'plazo general → 15 días' })
     const removed = entry(8, { action: 'AUTO_CLOSE_DEADLINE_REMOVED', actorId: 7, actorName: 'Ana Admin', detail: '15 días → plazo general' })

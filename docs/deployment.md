@@ -50,7 +50,8 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `DB_PASSWORD` | `urbanpulse` | Contraseña de PostgreSQL (backend y contenedor). Es un secreto fuera de local |
 | `DB_NAME` | `urbanpulse` | Nombre de la base de datos del contenedor. Si lo cambias, cambia también `DB_URL` |
 | `SERVER_PORT` | `8080` | Puerto HTTP del backend |
-| `JWT_SECRET` | **ninguno: obligatorio** | Secreto de firma de los tokens, de al menos 32 bytes. Sin él, el backend no arranca. Los tests usan su propio valor, así que el CI no lo necesita |
+| `JWT_PRIVATE_KEY` | **ninguno: obligatorio** | Clave privada RSA de 2048 bits o más que firma los tokens (ADR-0024), en PEM o en Base64 en una línea. Solo la tiene el monolito. Se genera con `node scripts/jwt-keys.mjs`. Sin ella, el backend no arranca |
+| `JWT_PUBLIC_KEY` | **ninguno: obligatorio** | Clave pública del mismo par, que verifica los tokens. La tienen el monolito y cada servicio que verifique tokens. Si no es pareja de la privada, el backend no arranca. Los tests generan su propio par en memoria, así que el CI no necesita ninguna de las dos |
 | `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos (se crea al arrancar). Fuera de local, en un volumen persistente (deuda D-13) |
 | `URBANPULSE_AUTO_CLOSE_DAYS` | `7` | Días que una incidencia sigue en `RESOLVED` sin reabrir antes de cerrarse sola (spec `lifecycle/006`). Es el plazo general: el `ADMIN` puede fijar otro por categoría (spec `lifecycle/017`) |
 | `URBANPULSE_AUTO_CLOSE_WARNING_DAYS` | `2` | Días antes del cierre automático en que se avisa al ciudadano, en la app y, si lo tiene activo, por correo (spec `lifecycle/017`); `0` desactiva el aviso. Con un valor negativo el backend no arranca. Con 3 o más, una categoría con el plazo mínimo (3 días) recibe el aviso en la primera ejecución después de resolverse, sin el día de margen de la decisión 2 de la spec |
@@ -70,7 +71,7 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `GRAFANA_ADMIN_PASSWORD` | **ninguno: obligatorio con `--profile observability`** | Contraseña del usuario `admin` de Grafana. Sin ella, Grafana no arranca. Es un secreto: solo en `.env` |
 | `URBANPULSE_ATTACHMENTS_RECONCILE_CRON` | `0 */10 * * * *` | Cuándo corre la conciliación de adjuntos (spec `incidents/016`): cron de Spring; `-` la desactiva. Las demás propiedades de `urbanpulse.incidents.attachments.*` (`upload-in-progress-timeout` 2m, `reservation-ttl` 24h, `max-per-incident` 10, `max-bytes-per-user-per-day` 200MB, `reconcile-after` 15m, `orphan-grace` 24h) solo se cambian en `application.yml` |
 
-Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_SECRET`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le pone el perfil `dev`, salvo que `.env` traiga otro en `SPRING_PROFILES_ACTIVE` (por ejemplo, `dev,perf` para medir). Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
+Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le pone el perfil `dev`, salvo que `.env` traiga otro en `SPRING_PROFILES_ACTIVE` (por ejemplo, `dev,perf` para medir). Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
 
 ### Perfiles
 
@@ -108,9 +109,28 @@ El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, dist
 - **Si una fuente falla**, se conserva la última versión válida y las incidencias se crean igual (RF26).
 - **Detalles y propiedades configurables:** [docs/specs/urbancontext/fuentes-municipales.md](specs/urbancontext/fuentes-municipales.md).
 
+### Entrega a los servicios
+
+El monolito entregará eventos a los servicios de auditoría y de datos externos por HTTP desde el registro de eventos (ADR-0023, ADR-0025, spec `shared/004`). Mientras esos servicios no existan, no hace falta configurar nada: sin URL o sin clave de un destino, la aplicación arranca igual.
+
+| Variable | Por defecto | Uso |
+|---|---|---|
+| `URBANPULSE_DELIVERY_AUDIT_URL` | (vacía) | URL del receptor del servicio de auditoría (`/internal/v1/...`) |
+| `AUDIT_SERVICE_KEY` | (vacía) | Clave de servicio de la auditoría, en la cabecera `X-Service-Key`. **Secreto** |
+| `URBANPULSE_DELIVERY_EXTERNAL_DATA_URL` | (vacía) | URL del receptor del servicio de datos externos |
+| `EXTERNAL_DATA_SERVICE_KEY` | (vacía) | Clave de servicio de datos externos. **Secreto** |
+| `URBANPULSE_DELIVERY_CONNECT_TIMEOUT` y `URBANPULSE_DELIVERY_READ_TIMEOUT` | `2s` y `5s` | Tiempo para conectar y para recibir la respuesta en cada intento |
+| `URBANPULSE_DELIVERY_TOTAL_TIMEOUT` | `15s` | Plazo de una entrega entera, con sus reintentos y esperas |
+| `URBANPULSE_DELIVERY_RETRY_MAX_ATTEMPTS` y `URBANPULSE_DELIVERY_RETRY_INITIAL_WAIT` | `3` y `500ms` | Intentos ante un fallo transitorio (red, 408, 429, 5xx) y primera espera; la segunda dobla la primera, con un ±25 % al azar |
+| `URBANPULSE_DELIVERY_CB_WINDOW`, `_CB_MIN_CALLS`, `_CB_FAILURE_RATE`, `_CB_OPEN_WAIT` y `_CB_HALF_OPEN_CALLS` | `10`, `5`, `50`, `10s` y `2` | *Circuit Breaker* de cada destino: se abre con un 50 % de fallos entre sus últimas 10 llamadas (a partir de 5), no llama durante 10 s y prueba con 2 |
+| `URBANPULSE_EVENTS_RESUBMIT_INTERVAL` y `URBANPULSE_EVENTS_RESUBMIT_OLDER_THAN` | `15s` y `30s` | Reenvío periódico de las publicaciones pendientes del registro de eventos: cada intervalo, las que llevan más del umbral desde que se publicaron o desde su último reenvío |
+| `URBANPULSE_DELIVERY_FAILED_EVENTS_CLEANUP_CRON` | `0 40 3 * * *` | Limpieza diaria de los eventos fallidos de más de 30 días |
+
+Qué hace con cada respuesta del receptor: un 2xx es entregado; 400, 409, 422 y los demás 4xx van a la tabla `failed_events`, que el `ADMIN` consulta y reenvía en `/api/v1/failed-events`; 401 y 403 significan que la clave está mal y la publicación espera; un fallo transitorio se reintenta y, si no se consigue, la publicación espera al reenvío periódico. Cada publicación se borra al completarse (`completion-mode: delete`). Las alertas y los paneles están en el tablero *Resiliencia*.
+
 ### Antes de desplegar fuera de local
 
-- **`JWT_SECRET`:** uno propio y fuerte, guardado como secreto del entorno.
+- **`JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY`:** un par propio, generado para ese entorno y guardado como secreto. La privada solo en el monolito. Cambiar el par cierra todas las sesiones (ADR-0024).
 - **Base de datos:** credenciales propias, y backups de PostgreSQL.
 - **Adjuntos:** `URBANPULSE_STORAGE_PATH` en un volumen que sobreviva a los reinicios.
 - **Correo:** las variables `SPRING_MAIL_*` de un SMTP real, o asumir que no se envía correo.
@@ -118,6 +138,7 @@ El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, dist
 - **Mapas:** las teselas públicas de OpenStreetMap valen para la v1 y las demos, no para tráfico real (ADR-0012).
 - **Perfil:** nunca el perfil `dev`.
 - **Observabilidad:** el puerto de gestión, Prometheus y Grafana nunca abiertos a internet, y `GRAFANA_ADMIN_PASSWORD` como secreto del entorno.
+- **Entrega a los servicios:** `AUDIT_SERVICE_KEY` y `EXTERNAL_DATA_SERVICE_KEY` como secretos del entorno, distintas en cada entorno.
 
 ## Integración y entrega continuas
 
