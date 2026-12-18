@@ -4,6 +4,7 @@ import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.shared.AuditableAction;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * Entrada del registro de auditoría de una acción del ciclo de vida (RF18, spec lifecycle/002, decisión 14). El
@@ -18,15 +19,17 @@ final class LifecycleAudit {
     }
 
     /**
-     * Crea el evento de auditoría de una acción del ciclo de vida, con el detalle de estado de origen y destino y,
+     * Crea el evento de auditoría de una acción del ciclo de vida, con el UUID de la incidencia y el cambio de
+     * estado como campos propios (spec shared/005) y, en el detalle, de estado de origen y destino y,
      * si los hay, el departamento y el motivo.
      *
      * @param departmentId solo en :assign; nulo en el resto
      * @param reason       nulo en las acciones sin motivo (:start y :close)
      */
-    static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, IncidentStatus from,
-                              IncidentStatus to, Long departmentId, String reason, Instant occurredAt) {
-        return of(action, actorId, incidentId, from, to, departmentId, null, null, null, reason, occurredAt);
+    static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, UUID incidentUuid,
+                              IncidentStatus from, IncidentStatus to, Long departmentId, String reason,
+                              Instant occurredAt) {
+        return of(action, actorId, incidentId, incidentUuid, from, to, departmentId, null, null, null, reason, occurredAt);
     }
 
     /**
@@ -34,9 +37,10 @@ final class LifecycleAudit {
      * lifecycle/015, criterio 23), y después el técnico que la había empezado si se reasigna desde IN_PROGRESS (spec
      * lifecycle/018, decisión 9).
      */
-    static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, IncidentStatus from,
-                              IncidentStatus to, Long departmentId, Long designatedTechnicianId,
-                              Long designatedTeamId, Long previousTechnicianId, String reason, Instant occurredAt) {
+    static AuditableAction of(LifecycleAction action, Long actorId, Long incidentId, UUID incidentUuid,
+                              IncidentStatus from, IncidentStatus to, Long departmentId,
+                              Long designatedTechnicianId, Long designatedTeamId, Long previousTechnicianId,
+                              String reason, Instant occurredAt) {
         StringBuilder detail = new StringBuilder().append(from).append(" → ").append(to);
         if (departmentId != null) {
             detail.append(". Departamento: ").append(departmentId);
@@ -54,7 +58,7 @@ final class LifecycleAudit {
             detail.append(". Motivo: ").append(reason);
         }
         return AuditableAction.of(actorId, action.auditAction(), RESOURCE_TYPE, incidentId, truncate(detail),
-                occurredAt);
+                occurredAt).withIncident(incidentUuid).withStatusChange(from.name(), to.name());
     }
 
     /** Recorta el detalle al máximo que admite la auditoría (MAX_DETAIL), terminando en puntos suspensivos. */
