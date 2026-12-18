@@ -15,6 +15,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ## [Unreleased]
 
+### Added
+
+- Script del experimento 3, pico de altas mientras se consulta el mapa (issue #239, spec `search/009`): `scripts/performance/exp3-spike/` con las condiciones `control` y `mixed`, que se lanzan con `run.sh`, y `block2/spike-execution.mjs`, `spike-analysis.mjs` y `spike-report.mjs` para los escenarios, el análisis por fases, la vuelta a los SLO y la recuperación HTTP. Solo scripts y documentación: no cambia la aplicación medida.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

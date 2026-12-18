@@ -1,0 +1,33 @@
+{
+  "comment": "Experimento 3 (#239; search/009 y DD-007, 7.2). run.sh ejecuta spike.js una vez por repetición, con las dos operaciones a la vez. control: solo las altas tienen pico; mixed: también el mapa. Tasas provisionales: se ajustan con el ensayo y el experimento 2 antes de medir, y quedan en meta.json.",
+  "script": "spike.js",
+  "order": ["spike"],
+  "parameters": {
+    "profile": {
+      "gracefulStopSeconds": 10,
+      "warmupSeconds": 30,
+      "phases": {
+        "baselineSeconds": 90,
+        "rampUpSeconds": 30,
+        "spikeSeconds": 90,
+        "rampDownSeconds": 30,
+        "recoverySeconds": 240
+      },
+      "create": { "baseRate": 12, "spikeRate": 40, "preAllocatedVUs": 20, "maxVUs": 100 },
+      "map": { "baseRate": 15, "spikeRate": 40, "preAllocatedVUs": 20, "maxVUs": 100 }
+    },
+    "analysis": {
+      "windowSeconds": 10,
+      "minSamples": 100,
+      "consecutiveWindows": 3,
+      "latencyMetric": "p95Ms",
+      "maxLatencyRatio": 1.2,
+      "maxErrorRateIncrease": 0.01,
+      "throughputRelativeTolerance": 0.15
+    }
+  },
+  "conditions": {
+    "control": { "operations": ["spike"], "springApplicationJson": "", "histograms": true },
+    "mixed": { "operations": ["spike"], "springApplicationJson": "", "histograms": true }
+  }
+}
