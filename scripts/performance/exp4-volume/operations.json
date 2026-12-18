@@ -1,0 +1,49 @@
+{
+  "comment": "Experimento 4: volumen de datos e índices (issues #195 y #229; spec incidents/014). Las variantes de C1, C2, C4 y C5 y el alta, con la base de cada tamaño, con los índices de la 014 (base) y sin ellos (sin-indices). C3 solo se analiza con explain.mjs: su listener es asíncrono y no hay petición que medir. Lo que la condición cambia en la base queda en meta.json (databaseChanges).",
+  "script": "volume.js",
+  "order": [
+    "inbox_default",
+    "inbox_filtered",
+    "inbox_cursor",
+    "inbox_department",
+    "map_center",
+    "map_city",
+    "mine_filtered_desc",
+    "mine_filtered_asc",
+    "mine_deep",
+    "attachments_first",
+    "attachments_cursor",
+    "comments_first",
+    "comments_cursor",
+    "create_incident"
+  ],
+  "parameters": {
+    "vus": 10,
+    "warmup": "30s",
+    "measure": "2m",
+    "pacingSeconds": 1
+  },
+  "conditions": {
+    "base": {
+      "operations": [
+        "inbox_default", "inbox_filtered", "inbox_cursor", "inbox_department", "map_center", "map_city",
+        "mine_filtered_desc", "mine_filtered_asc", "mine_deep", "attachments_first", "attachments_cursor",
+        "comments_first", "comments_cursor", "create_incident"
+      ],
+      "springApplicationJson": "",
+      "histograms": true,
+      "seedC5": true
+    },
+    "sin-indices": {
+      "operations": [
+        "inbox_default", "inbox_filtered", "inbox_cursor", "inbox_department", "map_center", "map_city",
+        "mine_filtered_desc", "mine_filtered_asc", "mine_deep", "attachments_first", "attachments_cursor",
+        "comments_first", "comments_cursor", "create_incident"
+      ],
+      "springApplicationJson": "",
+      "histograms": true,
+      "dropQueryIndexes": true,
+      "seedC5": true
+    }
+  }
+}

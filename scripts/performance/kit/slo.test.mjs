@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { OPERATIONS, SLO_VERSION, sloFor, submetric, thresholdsFor } from './slo.mjs';
+import { LATENCY_SLO, OPERATIONS, SLO_VERSION, sloFor, submetric, thresholdsFor, VOLUME_OPERATIONS } from './slo.mjs';
 
 const thresholdsOf = (all, key) => all[key].map(t => t.threshold);
 
@@ -43,4 +43,12 @@ test('una operación desconocida no tiene SLO', () => {
 
 test('la versión de los SLO es una fecha', () => {
   assert.match(SLO_VERSION, /^\d{4}-\d{2}-\d{2}$/);
+});
+
+test('las variantes del experimento 4 tienen el SLO de su grupo y no entran entre las ocho del DD-007', () => {
+  assert.equal(sloFor('inbox_department').group, 'read');
+  assert.equal(sloFor('map_city').latency.p95, LATENCY_SLO.map.p95);
+  assert.equal(sloFor('attachments_cursor').group, 'read');
+  for (const name of Object.keys(VOLUME_OPERATIONS)) assert.ok(!(name in OPERATIONS));
+  assert.equal(Object.keys(thresholdsFor(Object.keys(VOLUME_OPERATIONS))).length, Object.keys(VOLUME_OPERATIONS).length * 3);
 });
