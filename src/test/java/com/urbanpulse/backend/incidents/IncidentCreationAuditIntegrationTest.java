@@ -77,12 +77,21 @@ class IncidentCreationAuditIntegrationTest {
                 .andExpect(jsonPath("$.items[0].detail").value("locationSource=MAP, sin categoría"));
         verify(currentUser).requireAnyRole(Role.ADMIN, Role.AUDITOR);
 
-        tx.executeWithoutResult(status -> publisher.publishEvent(audit));
+        // La segunda entrega del mismo evento: su publicación existe antes del commit y, como las completadas se borran
+        // (spec shared/004), que no quede ninguna pendiente demuestra que el listener la procesó sin duplicar
+        int redelivered = tx.execute(status -> {
+            publisher.publishEvent(audit);
+            return count("""
+                    select count(*) from event_publication where event_type = ?
+                    and serialized_event::jsonb ->> 'eventId' = ?
+                    """, AuditableAction.class.getName(), audit.eventId().toString());
+        });
+        assertThat(redelivered).isEqualTo(1);
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
             assertThat(count("""
                     select count(*) from event_publication where event_type = ?
-                    and serialized_event::jsonb ->> 'eventId' = ? and completion_date is not null
-                    """, AuditableAction.class.getName(), audit.eventId().toString())).isEqualTo(2);
+                    and serialized_event::jsonb ->> 'eventId' = ?
+                    """, AuditableAction.class.getName(), audit.eventId().toString())).isZero();
             assertThat(countAudit(audit.eventId().toString())).isEqualTo(1);
         });
         assertThat(countMap()).isEqualTo(before + 1);

@@ -462,6 +462,20 @@
         },
         "type": "object"
       },
+      "CursorPageFailedEventResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/FailedEventResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CursorPageIncidentSummary": {
         "properties": {
           "items": {
@@ -626,6 +640,33 @@
             "maxLength": 500,
             "minLength": 0,
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FailedEventResponse": {
+        "properties": {
+          "destination": {
+            "type": "string"
+          },
+          "eventId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "failedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "statusCode": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1109,6 +1150,18 @@
           "fullName",
           "password"
         ],
+        "type": "object"
+      },
+      "ResendResponse": {
+        "properties": {
+          "delivered": {
+            "type": "boolean"
+          },
+          "statusCode": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "SelectUrbanAssetRequest": {
@@ -1847,7 +1900,7 @@
     },
     "/api/v1/auto-close-deadlines": {
       "get": {
-        "operationId": "list_5",
+        "operationId": "list_6",
         "responses": {
           "200": {
             "content": {
@@ -2550,6 +2603,87 @@
         },
         "tags": [
           "department-controller"
+        ]
+      }
+    },
+    "/api/v1/failed-events": {
+      "get": {
+        "operationId": "list_5",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageFailedEventResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "failed-event-controller"
+        ]
+      }
+    },
+    "/api/v1/failed-events/{destination}/{eventId}:resend": {
+      "post": {
+        "operationId": "resend",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "destination",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "eventId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResendResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "tags": [
+          "failed-event-controller"
         ]
       }
     },
@@ -5331,7 +5465,7 @@
     },
     "/api/v1/search/map-incidents": {
       "get": {
-        "description": "OPERATOR o ADMIN. Máximo 0.5 grados por eje; bordes inclusivos. Orden por prioridad URGENT a LOW, nula al final, creación ASC e ID ASC. Respuesta acotada sin cursor (excepción RF08 de ADR-0016); si truncated es true, acercar el mapa o filtrar. Sin continuación automática ni COUNT.",
+        "description": "OPERATOR o ADMIN; TECHNICIAN, solo las de su ámbito (asignadas a uno de sus departamentos). Máximo 0.5 grados por eje; bordes inclusivos. Orden por prioridad URGENT a LOW, nula al final, creación ASC e ID ASC. Respuesta acotada sin cursor (excepción RF08 de ADR-0016); si truncated es true, acercar el mapa o filtrar. Sin continuación automática ni COUNT.",
         "operationId": "searchMapIncidents",
         "parameters": [
           {

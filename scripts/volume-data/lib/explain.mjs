@@ -10,7 +10,7 @@ export class ExplainError extends Error {}
 export const WARMUP_RUNS = 1
 export const RUNS = 3
 export const WRITE_ROWS = 10_000
-const MARKER = '--explain-run--'
+export const MARKER = '--explain-run--'
 
 const SCAN_NODES = ['Seq Scan', 'Index Scan', 'Index Only Scan', 'Bitmap Heap Scan']
 const SORT_NODES = ['Sort', 'Incremental Sort']
@@ -73,6 +73,18 @@ export function median(values) {
   const sorted = [...values].sort((a, b) => a - b)
   const middle = Math.floor(sorted.length / 2)
   return sorted.length % 2 ? sorted[middle] : (sorted[middle - 1] + sorted[middle]) / 2
+}
+
+/**
+ * El percentil p (1 a 100) por el método del rango más cercano: se ordenan los valores de menor a mayor y se toma el que
+ * está en la posición ceil(p / 100 * n), contando desde 1. Con 30 valores, el p95 es el 29.º. Es siempre una medida
+ * real, no una interpolación.
+ */
+export function percentile(values, p) {
+  if (values.length === 0) throw new ExplainError('No hay ejecuciones medidas')
+  if (!(p > 0 && p <= 100)) throw new ExplainError(`Percentil no válido: ${p}`)
+  const sorted = [...values].sort((a, b) => a - b)
+  return sorted[Math.ceil(p / 100 * sorted.length) - 1]
 }
 
 function nodes(plan) {

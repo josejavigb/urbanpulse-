@@ -108,7 +108,7 @@ public class PrioritySuggestionService {
     public IncidentPrioritySuggestionResponse forIncident(Long incidentId) {
 
         currentUserService.requireAnyRole(HistoryRoles.staff());
-        Long categoryId = incidentService.findById(incidentId).categoryId();
+        Long categoryId = HistoryRoles.readIncident(currentUserService, incidentService, incidentId).categoryId();
         if (categoryId == null) {
             return new IncidentPrioritySuggestionResponse(incidentId, null, null);
         }
