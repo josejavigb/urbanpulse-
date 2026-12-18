@@ -96,6 +96,7 @@ export const auditActions: Record<string, string> = {
   TEAM_DEACTIVATED: 'Equipo dado de baja',
   TEAM_ACTIVATED: 'Equipo reactivado',
   TEAM_MEMBERS_CHANGED: 'Miembros del equipo cambiados',
+  FAILED_EVENT_RESENT: 'Evento fallido reenviado',
 }
 
 export const resourceTypes: Record<string, string> = {
@@ -104,4 +105,5 @@ export const resourceTypes: Record<string, string> = {
   DEPARTMENT: 'Departamento',
   USER: 'Usuario',
   TEAM: 'Equipo',
+  FAILED_EVENT: 'Evento fallido',
 }

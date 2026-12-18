@@ -1,6 +1,6 @@
 # Alertas del DD-007 (7.2) cuyas métricas ya existen (spec shared/001, criterio 10). Son propuestas hasta que la línea
-# base del experimento 1 las confirme. Se ven en Grafana; no avisan a nadie (N3). Las de eventos fallidos, clave de
-# servicio y Circuit Breaker llegan con sus métricas (#241).
+# base del experimento 1 las confirme. Se ven en Grafana; no avisan a nadie (N3). Las del canal de entrega a los
+# servicios (eventos fallidos, clave de servicio y Circuit Breaker) son de la spec shared/004.
 groups:
   - name: urbanpulse-slo
     rules:
@@ -101,6 +101,59 @@ groups:
           window: "al momento"
           denominator: "publicaciones sin completar del registro de eventos, por listener"
           threshold: "600 s (propuesto, DD-007 7.2)"
+
+      # Canal de entrega a los servicios (spec shared/004, criterio 20; DD-003 7.6). Micrometer crea la serie de un
+      # contador la primera vez que suma: increase() no ve ese primer evento, así que salta también si la serie es nueva
+      - alert: FailedEventsAppeared
+        expr: |
+          (sum by (destination, type) (increase(sli_failed_events_total{job="backend"}[5m])) > 0)
+          or
+          (sum by (destination, type) (sli_failed_events_total{job="backend"})
+            unless sum by (destination, type) (sli_failed_events_total{job="backend"} offset 5m))
+        labels:
+          severity: critical
+        annotations:
+          summary: "El destino {{ $labels.destination }} ha rechazado un evento {{ $labels.type }}: está en failed_events"
+          window: "últimos 5 min"
+          denominator: "eventos rechazados de forma definitiva por el receptor (400, 409, 422…)"
+          threshold: "cualquier evento nuevo (DD-003 7.6)"
+
+      - alert: OutboxAuthErrors
+        expr: |
+          (sum by (destination) (increase(sli_outbox_auth_errors_total{job="backend"}[5m])) > 0)
+          or
+          (sum by (destination) (sli_outbox_auth_errors_total{job="backend"})
+            unless sum by (destination) (sli_outbox_auth_errors_total{job="backend"} offset 5m))
+        labels:
+          severity: critical
+        annotations:
+          summary: "El destino {{ $labels.destination }} rechaza la clave de servicio (401/403): revisa su variable"
+          window: "últimos 5 min"
+          denominator: "entregas rechazadas por la clave de servicio"
+          threshold: "cualquier error (ADR-0023)"
+
+      # Con el receptor caído, el circuito alterna entre open y half_open en cada reenvío: los dos cuentan como abierto
+      - alert: DeliveryCircuitOpen
+        expr: max by (name) (resilience4j_circuitbreaker_state{job="backend", state=~"open|half_open", name=~"delivery-.*"}) == 1
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "El Circuit Breaker de {{ $labels.name }} lleva más de 1 min abierto: sus eventos esperan"
+          window: "sostenido 1 min"
+          denominator: "estado del Circuit Breaker de cada destino (Resilience4j)"
+          threshold: "abierto 1 min (DD-003 7.6)"
+
+      - alert: DeliveryCircuitOpenCritical
+        expr: max by (name) (resilience4j_circuitbreaker_state{job="backend", state=~"open|half_open", name=~"delivery-.*"}) == 1
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "El Circuit Breaker de {{ $labels.name }} lleva más de 10 min abierto: sus eventos esperan"
+          window: "sostenido 10 min"
+          denominator: "estado del Circuit Breaker de cada destino (Resilience4j)"
+          threshold: "abierto 10 min (DD-003 7.6)"
 
       - alert: PostgresConnectionsHigh
         expr: sum(pg_stat_activity_count{job="postgres"}) / max(pg_settings_max_connections{job="postgres"}) > 0.8

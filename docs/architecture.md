@@ -56,7 +56,7 @@ El código del backend se organiza por dominio, no por capas (ADR-0003). Cada m�
 | `lifecycle` | P3 | Cambios de estado, asignación, prioridad, avisos en la app y por correo, y cierre automático por plazo ([mapa del módulo](specs/lifecycle/README.md)) | RF09–RF12, RF14 | `StatusChangeService`, `AssignmentService`, `PriorityService`, `NotificationService`; eventos `IncidentStatusChanged` e `InformationRequested` |
 | `search` | P4 | Búsqueda y filtros del personal, mapa, duplicados, estadísticas y análisis zonal | RF07, RF08, RF15–RF17 | En desarrollo |
 | `urbancontext` | P5 | Barrio, distrito y activos cercanos de cada incidencia, a partir de los datos abiertos, con degradación controlada | RF21–RF24, RF26 | `UrbanContextService`, `UrbanContextOperatorService` |
-| `shared` | P1 | Lo común: errores (`DomainException` y ProblemDetail), paginación por cursor, utilidades geo y el evento `AuditableAction` | — | — |
+| `shared` | P1 | Lo común: errores (`DomainException` y ProblemDetail), paginación por cursor, utilidades geo, el evento `AuditableAction` y el canal de entrega a los servicios (`shared.delivery`, spec `shared/004`) | — | — |
 
 **Reglas de las fronteras:**
 - **API pública:** la de un módulo es su paquete raíz. Los subpaquetes (`web/`, `domain/`…) son internos.
@@ -129,7 +129,7 @@ stateDiagram-v2
   - `incidents`: `incidents`, `attachments`, `comments`;
   - `lifecycle`: `status_changes`, `assignments`, `priority_changes`, `notifications`, `notification_preferences`;
   - `urbancontext`: `urban_areas`, `urban_assets`, `urban_source_states`, `urban_contexts`, `external_observations`;
-  - comunes: `event_publication`, el registro de eventos.
+  - comunes: `event_publication`, el registro de eventos (cada publicación se borra al completarse), y `failed_events`, los eventos que un servicio rechazó (spec `shared/004`).
 - **Sin claves ajenas entre módulos:** cada módulo guarda el id del otro como un número.
 - **`audit_logs` solo admite añadir filas:** un trigger rechaza `UPDATE` y `DELETE`.
 - **Geometría en la aplicación** (ADR-0006): Haversine y punto en polígono en Java (`shared.geo`), sin PostGIS. Con los volúmenes de Málaga basta.
