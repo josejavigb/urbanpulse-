@@ -1,5 +1,7 @@
 # Bloque 2 · Preparación provisional de capacidad y pico
 
+La continuación real de capacidad (#238/#340) ya conecta con el kit #338 corregido: `capacity-config.mjs` genera operations.json para el runner común, `capacity.js` consume sus operaciones/autenticación/SLO, y `kit-samples-cli.mjs`/`kit-results-cli.mjs` analizan por escenario/nivel sin perder descartes. Instrucciones y límites en [ANALYSIS.md](ANALYSIS.md#integración-ejecutable-con-el-kit-corregido-238338340-2026-12-11). Kit de Nacho, capacidad de Juanjo y pico de Javi; no se implementa aquí un ejecutor del pico.
+
 Spec/plan y protocolo: [search/009](../../../docs/specs/search/009-capacidad-picos/spec.md).
 Issue #182. RF08 sigue separado en PR #181.
 

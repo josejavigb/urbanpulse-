@@ -37,4 +37,4 @@ Los 26 oficiales, tal como los define el documento del proyecto. No se añade ni
 
 ## Entidades principales del dominio
 
-`Incident` (central), `User`, `UrbanAsset`, `UrbanContext`, `Attachment`, `Assignment`, `StatusChange`, `ExternalObservation`, `Notification`, `KnowledgeDocument` (RAG, aplazada).
+`Incident` (central), `User`, `UrbanAsset`, `UrbanContext`, `Attachment`, `Assignment`, `StatusChange`, `ExternalObservation`, `Notification`, `KnowledgeDocument` (RAG, fuera de alcance: en rojo en el enunciado, `reparto.md`, sección 6).

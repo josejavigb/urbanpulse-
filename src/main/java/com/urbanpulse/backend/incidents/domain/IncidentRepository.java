@@ -40,7 +40,12 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
               and (:hasCreatedTo = false or i.createdAt < :createdToExclusive)
               and (:hasPriority = false or i.priority = :priority)
               and (:hasExcluded = false or i.id not in :excludedIds)
+              and (:hasCursor = false or
+                   (i.priorityRank, i.createdAt, i.id) > (:afterPriorityRank, :afterCreatedAt, :afterId))
             order by i.priorityRank, i.createdAt asc, i.id asc""")
+    // El cursor sigue el orden del mapa para leer por lotes el ámbito del técnico (spec 011). Va como comparación de
+    // filas para que PostgreSQL lo use como condición del índice (priority_rank, created_at, id) y cada lote empiece
+    // donde acabó el anterior, en vez de recorrer otra vez el índice desde el principio (medición de la spec, D-32)
     List<IncidentMapCandidate> findMapCandidates(
             @Param("bounds") GeoBoundingBox bounds,
             @Param("statuses") Set<IncidentStatus> statuses,
@@ -51,6 +56,8 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
             @Param("createdToExclusive") Instant createdToExclusive,
             @Param("hasPriority") boolean hasPriority, @Param("priority") IncidentPriority priority,
             @Param("hasExcluded") boolean hasExcluded, @Param("excludedIds") Set<Long> excludedIds,
+            @Param("hasCursor") boolean hasCursor, @Param("afterPriorityRank") Integer afterPriorityRank,
+            @Param("afterCreatedAt") Instant afterCreatedAt, @Param("afterId") Long afterId,
             Limit limit);
 
     Optional<Incident> findByUuid(UUID uuid);

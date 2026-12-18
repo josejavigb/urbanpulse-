@@ -22,6 +22,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [008 · Deuda D-L11, D-L12 y D-L15](008-deuda-d-l11-d-l12-d-l15/spec.md) | Lectura con bloqueo al avisar de una respuesta, reintentos del correo con reserva `SENDING` y planificador de 2 hilos | RF12, RF14 | #153 |
 | [014 · Métrica de cambios de estado](014-metrica-cambios-de-estado/spec.md) | Contador `incident_status_changes_total` por estado de destino, contado después del commit, y su panel de Grafana (DD-007) | — | #311 |
 | [015 · Asignar a un técnico o a un equipo](015-asignar-a-tecnico-o-equipo/spec.md) | Al asignar, un técnico o un equipo del departamento: solo él o sus miembros reciben el aviso y pueden empezarla | RF11, RF14 | #301 |
+| [017 · Plazo de cierre por categoría](017-plazo-de-cierre-por-categoria/spec.md) | Plazo de cierre automático por categoría (`/api/v1/auto-close-deadlines`, solo `ADMIN`, y la pantalla `/admin/auto-close-deadlines`) y aviso al ciudadano antes del cierre | RF12, RF14, RF18 | #227 |
 | [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |

@@ -50,6 +50,14 @@ public class AuditLog {
     @Column(nullable = false)
     private Instant occurredAt;
 
+    private UUID incidentUuid;
+
+    @Column(length = 32)
+    private String fromStatus;
+
+    @Column(length = 32)
+    private String toStatus;
+
     /**
      * occurredAt se trunca a microsegundos, la precisión de la columna.
      */
@@ -62,6 +70,9 @@ public class AuditLog {
         entry.resourceId = event.resourceId();
         entry.detail = event.detail();
         entry.occurredAt = event.occurredAt().truncatedTo(ChronoUnit.MICROS);
+        entry.incidentUuid = event.incidentUuid();
+        entry.fromStatus = event.fromStatus();
+        entry.toStatus = event.toStatus();
         return entry;
     }
 }

@@ -34,7 +34,8 @@ public class IncidentMapController {
 
     @GetMapping(value = "/map-incidents", produces = MediaType.APPLICATION_JSON_VALUE)
     @Operation(operationId = "searchMapIncidents", summary = "Consultar puntos de incidencias en la zona visible",
-            description = "OPERATOR o ADMIN. Máximo 0.5 grados por eje; bordes inclusivos. "
+            description = "OPERATOR o ADMIN; TECHNICIAN, solo las de su ámbito (asignadas a uno de sus departamentos). "
+                    + "Máximo 0.5 grados por eje; bordes inclusivos. "
                     + "Orden por prioridad URGENT a LOW, nula al final, creación ASC e ID ASC. "
                     + "Respuesta acotada sin cursor (excepción RF08 de ADR-0016); si truncated es true, "
                     + "acercar el mapa o filtrar. Sin continuación automática ni COUNT.")

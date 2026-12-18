@@ -105,4 +105,12 @@ class EventKeysTest {
         // when / then: event_key es varchar(120)
         assertThat(EventKeys.of(worst)).hasSizeLessThanOrEqualTo(120);
     }
+
+    @Test
+    void autoCloseWarning_isTheResolutionChange_soAnotherResolutionGetsAnotherKey() {
+        // when / then (spec lifecycle/017, decisión 8): una clave por StatusChange a RESOLVED
+        assertThat(EventKeys.autoCloseWarning(41L)).isEqualTo("AutoCloseWarning:41");
+        assertThat(EventKeys.autoCloseWarning(42L)).isNotEqualTo(EventKeys.autoCloseWarning(41L));
+        assertThat(EventKeys.autoCloseWarning(Long.MAX_VALUE)).hasSizeLessThanOrEqualTo(120);
+    }
 }

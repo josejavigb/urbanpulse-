@@ -67,6 +67,47 @@ class DatabaseUserDirectoryIntegrationTest {
     }
 
     @Test
+    void nameOf_registeredUser_returnsFullName() {
+        // given
+        Long id = users.saveAndFlush(User.register("nombre@ejemplo.es", "hash", "Ana Pérez", Role.OPERATOR,
+                Instant.now())).getId();
+
+        // when / then: spec shared/005, criterio 9
+        assertThat(directory.nameOf(id)).contains("Ana Pérez");
+    }
+
+    @Test
+    void roleOf_registeredUser_returnsItsRoleAndUnknownOrNullIsEmpty() {
+        // given: spec shared/004, criterio 18
+        Long id = users.saveAndFlush(User.register("rol@ejemplo.es", "hash", "Rol", Role.TECHNICIAN,
+                Instant.now())).getId();
+        RequestContextHolder.resetRequestAttributes();
+
+        // when / then: sin petición en curso, como desde un listener
+        assertThat(directory.roleOf(id)).contains(Role.TECHNICIAN);
+        assertThat(directory.roleOf(Long.MAX_VALUE)).isEmpty();
+        assertThat(directory.roleOf(null)).isEmpty();
+    }
+
+    @Test
+    void nameOf_unknownIdOrNull_isEmpty() {
+        // when / then: criterio 9
+        assertThat(directory.nameOf(Long.MAX_VALUE)).isEmpty();
+        assertThat(directory.nameOf(null)).isEmpty();
+    }
+
+    @Test
+    void nameOf_outsideAnHttpRequest_works() {
+        // given: como desde un listener, sin petición en curso (criterio 10)
+        Long id = users.saveAndFlush(User.register("listener-nombre@ejemplo.es", "hash", "Listener", Role.TECHNICIAN,
+                Instant.now())).getId();
+        RequestContextHolder.resetRequestAttributes();
+
+        // when / then
+        assertThat(directory.nameOf(id)).contains("Listener");
+    }
+
+    @Test
     void emailOf_unknownIdOrNull_isEmpty() {
         // when / then: criterio 2
         assertThat(directory.emailOf(Long.MAX_VALUE)).isEmpty();

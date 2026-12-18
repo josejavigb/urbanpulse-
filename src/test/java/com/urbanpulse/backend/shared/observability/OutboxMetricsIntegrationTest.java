@@ -57,8 +57,9 @@ class OutboxMetricsIntegrationTest {
         Thread.sleep(1_100);
         assertThat(gauge("sli_outbox_oldest_age")).isGreaterThan(age);
 
-        // and: al completarla, los dos vuelven a 0 para ese destino
-        jdbc.update("update event_publication set completion_date = now() where id = ?", id);
+        // and: al completarla se borra (spec shared/004, criterio 4) y los dos vuelven a 0 para ese destino, sin
+        // desaparecer
+        jdbc.update("delete from event_publication where id = ?", id);
         metrics.refresh();
         assertThat(gauge("sli_outbox_pending")).isZero();
         assertThat(gauge("sli_outbox_oldest_age")).isZero();

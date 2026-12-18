@@ -23,25 +23,36 @@ Desde la raíz del repositorio:
 docker compose up -d
 ```
 
-Levanta PostgreSQL 16 (`localhost:5432`, base de datos, usuario y contraseña `urbanpulse`) y Mailpit, que recibe el correo de las notificaciones sin enviar nada real. Este comando no necesita `JWT_SECRET`.
+Levanta PostgreSQL 16 (`localhost:5432`, base de datos, usuario y contraseña `urbanpulse`) y Mailpit, que recibe el correo de las notificaciones sin enviar nada real. Este comando no necesita las claves de los tokens.
 
 Para pararlo: `docker compose down`. Con `-v` también se borran los datos.
 
-### 2. Secreto de los tokens
+### 2. Claves de los tokens
 
-El backend firma los tokens con `JWT_SECRET` y **no arranca sin él**. Genera uno en la terminal desde la que lo vas a arrancar. No lo subas nunca al repositorio.
+El backend firma los tokens con RS256 (ADR-0024, spec `identity/015`): la clave privada de `JWT_PRIVATE_KEY` firma y la pública de `JWT_PUBLIC_KEY` verifica. **No arranca sin las dos.** Genera tu par una vez, en la terminal desde la que lo vas a arrancar. No lo subas nunca al repositorio.
 
 ```bash
 # Linux, macOS o Git Bash
-export JWT_SECRET="$(openssl rand -base64 48)"
+set -a; eval "$(node scripts/jwt-keys.mjs)"; set +a
 ```
 
 ```powershell
 # PowerShell (5 o 7); dura lo que dure esa ventana
-$b = New-Object byte[] 48; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $env:JWT_SECRET = [Convert]::ToBase64String($b)
+node scripts/jwt-keys.mjs | ForEach-Object { $k, $v = $_ -split '=', 2; Set-Item "env:$k" $v }
 ```
 
-También lo puedes poner en la configuración de ejecución de tu IDE.
+El script escribe dos líneas, `JWT_PRIVATE_KEY=…` y `JWT_PUBLIC_KEY=…`, con cada clave en Base64 en una sola línea. Para no generarlas cada vez, guárdalas en tu `.env` con `node scripts/jwt-keys.mjs >> .env` o en la configuración de ejecución de tu IDE.
+
+Sin Node, con `openssl` (Linux, macOS o Git Bash):
+
+```bash
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt.pem
+echo "JWT_PRIVATE_KEY=$(openssl pkcs8 -topk8 -nocrypt -in jwt.pem -outform DER | base64 | tr -d '\n')" >> .env
+echo "JWT_PUBLIC_KEY=$(openssl pkey -in jwt.pem -pubout -outform DER | base64 | tr -d '\n')" >> .env
+rm jwt.pem
+```
+
+El backend también acepta cada clave en PEM tal cual. Si cambias el par, los tokens anteriores dejan de valer y hay que volver a iniciar sesión.
 
 ### 3. Backend
 
@@ -84,17 +95,17 @@ El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no h
 
 ### Toda la aplicación con Docker
 
-Para probar la aplicación sin instalar Java ni Node (por ejemplo, en una demo), Docker Compose puede levantar también el backend y el frontend. Necesita el secreto de los tokens en un `.env` en la raíz (Compose lo lee automáticamente y está en `.gitignore`). Si lo has copiado de `.env.example`, pon el valor en su línea `JWT_SECRET=`; si no, añádelo con:
+Para probar la aplicación sin instalar Java ni Node (por ejemplo, en una demo), Docker Compose puede levantar también el backend y el frontend. Necesita las claves de los tokens en un `.env` en la raíz (Compose lo lee automáticamente y está en `.gitignore`). Si lo has copiado de `.env.example`, borra sus líneas vacías `JWT_PRIVATE_KEY=` y `JWT_PUBLIC_KEY=`; después añade tu par con:
 
 ```bash
-# Linux, macOS o Git Bash
-echo "JWT_SECRET=$(openssl rand -base64 48)" >> .env
+node scripts/jwt-keys.mjs >> .env
 ```
 
 ```powershell
-# PowerShell: genera $env:JWT_SECRET como en el paso 2 y después
-Add-Content -Encoding ascii .env "JWT_SECRET=$env:JWT_SECRET"
+node scripts/jwt-keys.mjs | Add-Content -Encoding ascii .env
 ```
+
+Sin Node, usa los comandos de `openssl` del [paso 2](#2-claves-de-los-tokens).
 
 ```bash
 docker compose --profile app up -d --build
@@ -140,7 +151,7 @@ Métricas del backend y de PostgreSQL, alertas y paneles (ADR-0027, spec `shared
 Los experimentos se ejecutan con el kit común (spec `shared/002`). La guía completa, con la API del kit para tu experimento, está en [scripts/performance/README.md](../scripts/performance/README.md). Resumen:
 
 ```bash
-export JWT_SECRET="$(openssl rand -base64 48)"           # el mismo durante todo el ensayo
+set -a; eval "$(node scripts/jwt-keys.mjs)"; set +a      # el mismo par durante todo el ensayo
 docker compose --profile app --profile observability up -d --build
 node scripts/volume-data/volume.mjs generate --size 10000 # una vez: la base de referencia
 scripts/performance/run.sh exp1-baseline 3                # tres repeticiones de la línea base
@@ -321,7 +332,7 @@ Cada módulo expone su API pública en su paquete raíz; los subpaquetes (`web/`
 | Síntoma | Causa y solución |
 |---|---|
 | Los tests fallan con `Could not find a valid Docker environment` | Docker no está arrancado. Arráncalo y repite. |
-| El backend no arranca: falta el secreto del JWT | No has definido `JWT_SECRET` en esa terminal (paso 2). Con `--profile app`, falta en `.env` ([Toda la aplicación con Docker](#toda-la-aplicación-con-docker)). |
+| El backend no arranca: faltan las claves del JWT | No has definido `JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY` en esa terminal ([paso 2](#2-claves-de-los-tokens)). Con `--profile app`, faltan en `.env` ([Toda la aplicación con Docker](#toda-la-aplicación-con-docker)). Si el error dice que `JWT_SECRET` ya no se usa, genera el par como en el paso 2. |
 | Flyway: `Detected applied migration not resolved locally` o un esquema que no creó él | Tu base de datos local es de una versión anterior. Recréala con `docker compose down -v` y `docker compose up -d`, y haz `./mvnw clean`. |
 | Un test falla por un fichero que ya no existe en el código | Quedan recursos viejos en `target/`. Ejecuta `./mvnw clean`. |
 | Grafana no arranca: `Falta GRAFANA_ADMIN_PASSWORD` | Añade la contraseña a `.env` ([Observabilidad](#observabilidad-prometheus-grafana-y-k6), paso 1). |
