@@ -72,7 +72,8 @@ public class PriorityService {
         // El motivo no va en el detalle: ya está en priority_changes (decisión 9)
         String detail = priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority();
         eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
-                assisted ? detail + ASSISTED_SUFFIX : detail, saved.getCreatedAt()));
+                assisted ? detail + ASSISTED_SUFFIX : detail, saved.getCreatedAt())
+                .withIncident(change.incident().uuid()));
         // Mismos datos e instante que el cambio guardado (spec 011, decisión 2)
         eventPublisher.publishEvent(new IncidentPriorityChanged(incidentId, saved.getOldPriority(),
                 saved.getNewPriority(), actorId, saved.getCreatedAt()));
