@@ -19,14 +19,17 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 /**
  * El proyector real contra la base de datos (spec search/012, criterio 17). Se le pasan los eventos directamente, sin
- * publicarlos: publicados, también los escucharían los demás módulos con incidencias que no existen.
+ * publicarlos: publicados, también los escucharían los demás módulos con incidencias que no existen. Cada llamada se
+ * ejecuta en su propio hilo y transacción, así que el orden de llegada tampoco está garantizado, como en producción.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
@@ -67,7 +70,9 @@ class IncidentFactsProjectorIntegrationTest {
     }
 
     private void awaitFact(long id, Consumer<IncidentFact> assertions) {
-        assertThat(repository.findById(id)).hasValueSatisfying(assertions);
+        // Los métodos del proyector son @ApplicationModuleListener, es decir, asíncronos también al llamarlos directamente
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() ->
+                assertThat(repository.findById(id)).hasValueSatisfying(assertions));
     }
 
     private static void assertResolvedRow(IncidentFact fact) {
