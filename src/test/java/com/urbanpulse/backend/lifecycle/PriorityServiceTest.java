@@ -113,6 +113,9 @@ class PriorityServiceTest {
         assertThat(audit.resourceType()).isEqualTo("INCIDENT");
         assertThat(audit.resourceId()).isEqualTo(42L);
         assertThat(audit.actorId()).isEqualTo(OPERATOR_ID);
+        assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
+        assertThat(audit.fromStatus()).isNull();
+        assertThat(audit.toStatus()).isNull();
         assertThat(audit.detail()).isEqualTo("sin prioridad → HIGH");
         assertThat(audit.occurredAt()).isEqualTo(saved.getCreatedAt());
         assertThat(response.priority()).isEqualTo(IncidentPriority.HIGH);
