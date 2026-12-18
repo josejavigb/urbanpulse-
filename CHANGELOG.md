@@ -26,6 +26,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - **Los tokens se firman con RS256** (spec `identity/015`, issue #241, ADR-0024): la clave privada de `JWT_PRIVATE_KEY` firma y la pública de `JWT_PUBLIC_KEY` verifica; sustituyen a `JWT_SECRET`, que ya no se usa. **Cada persona tiene que generar su par una vez** con `node scripts/jwt-keys.mjs >> .env` (o con `openssl`, `docs/development.md`); los tokens anteriores dejan de valer. Los tests generan el par en memoria y ya no hay ningún secreto del token en el repositorio. Compose, el job `performance-smoke`, `scripts/performance/run.sh` y `scripts/volume-data` usan las variables nuevas.
 - Mediciones de la práctica de k6 (issue #240): cada experimento se mide entero en la máquina de su responsable, en lugar de una sola máquina para los cuatro, y cada informe describe la suya. Lo recogen el reparto (sección 5), el README y la plantilla del informe de calidad y el riesgo R-1 del DD-007.
 
+### Removed
+
+- `GET /api/v1/search/duplicates/{incidentId}` (spec `search/013`, issue #344): devolvía sin paginar los candidatos de una incidencia original y no lo usaba nadie. Los pendientes se siguen listando paginados en `GET /api/v1/search/duplicate-candidates/{incidentId}`; `:confirm` y `:reject` no cambian. Sale también su excepción temporal de `PaginationRule`.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
