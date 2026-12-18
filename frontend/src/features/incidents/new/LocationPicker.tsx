@@ -34,14 +34,15 @@ function ClickToMark({ onChange }: { onChange: Props['onChange'] }) {
   return null
 }
 
-// El mapa sigue al punto cuando viene del GPS o de las coordenadas escritas
+// El mapa sigue al punto cuando viene del GPS o de las coordenadas escritas. Sin animación: si el usuario envía la
+// incidencia mientras el mapa aún se mueve, la pantalla se desmonta y Leaflet fallaría en la animación pendiente (#325)
 function FollowPoint({ value }: { value: LocationValue }) {
   const map = useMap()
   const point = pointOf(value)
   const latitude = point?.[0]
   const longitude = point?.[1]
   useEffect(() => {
-    if (latitude !== undefined && longitude !== undefined && value.source !== 'MAP') map.setView([latitude, longitude], 16)
+    if (latitude !== undefined && longitude !== undefined && value.source !== 'MAP') map.setView([latitude, longitude], 16, { animate: false })
   }, [map, latitude, longitude, value.source])
   return null
 }

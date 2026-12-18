@@ -7,17 +7,15 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import com.urbanpulse.backend.TestJwtKeys;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
-import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.Date;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
@@ -42,9 +40,6 @@ class AuthenticatedRequestIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
-
-    @Value("${urbanpulse.jwt.secret}")
-    private String secret;
 
     @Test
     void me_withTokenFromLogin_returnsThatUser() throws Exception {
@@ -123,7 +118,7 @@ class AuthenticatedRequestIntegrationTest {
                 .claim("roles", List.of("CITIZEN"))
                 .issuedAt(Date.from(issuedAt))
                 .expiration(Date.from(issuedAt.plusSeconds(3600)))
-                .signWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)), Jwts.SIG.HS256)
+                .signWith(TestJwtKeys.privateKey(), Jwts.SIG.RS256)
                 .compact();
     }
 

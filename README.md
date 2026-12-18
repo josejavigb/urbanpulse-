@@ -1,100 +1,238 @@
-# UrbanPulse
+<p align="center">
+  <img src="frontend/src/ui/brand-mark.svg" width="88" alt="Logo de UrbanPulse">
+</p>
 
-[![CI](https://github.com/josejavigb/urbanpulse-/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/josejavigb/urbanpulse-/actions/workflows/ci.yml)
+<h1 align="center">UrbanPulse</h1>
 
-**Plataforma de gestión de incidencias urbanas de Málaga.** La ciudadanía comunica desde el móvil los problemas que ve en la calle (una farola apagada, un bache, un contenedor desbordado), con su ubicación y fotos, y sigue cómo se resuelven. El personal municipal las valida, las prioriza, las asigna al departamento que toca y documenta la resolución. Cada incidencia se enriquece con el contexto urbano de los datos abiertos del Ayuntamiento: el barrio, el distrito y los activos urbanos cercanos.
+<p align="center">
+  <b>Las incidencias de la calle en Málaga, desde que un vecino las ve hasta que se resuelven.</b>
+</p>
 
-Proyecto de la asignatura en la Universidad de Málaga, desarrollado por un equipo de 5 personas. Esta descripción parte de la **primera versión (`v0.1.0`)**: preliminar, móvil primero y centrada en el nivel urbano de Málaga. La segunda iteración, en curso, termina con la entrega final (`v1.0.0`).
+<p align="center">
+  <a href="https://github.com/josejavigb/urbanpulse-/actions/workflows/ci.yml"><img src="https://github.com/josejavigb/urbanpulse-/actions/workflows/ci.yml/badge.svg?branch=develop" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licencia-MIT-blue" alt="Licencia MIT"></a>
+</p>
 
-## Características principales
+La ciudadanía comunica desde el móvil lo que ve en la calle (una farola apagada, un bache, un contenedor desbordado), con su ubicación y fotos, y sigue cómo se resuelve. El personal municipal valida cada aviso, lo prioriza, lo asigna a quien toca y documenta la solución, con el contexto del barrio que dan los datos abiertos del Ayuntamiento.
 
-| Para quién | Qué puede hacer | RF |
-|---|---|---|
-| Ciudadanía | Crear una cuenta y entrar | RF01 |
-| | Comunicar una incidencia con título, descripción, categoría y posición (GPS o marcada en el mapa) | RF03, RF04 |
-| | Adjuntar fotos o vídeos (JPG, PNG o MP4, hasta 20 MB) | RF05 |
-| | Consultar sus incidencias, su estado y su historial, comentar y reabrir una resuelta que sigue igual | RF06, RF12, RF13 |
-| | Recibir avisos en la app y, si lo activa, también por correo | RF14 |
-| Operador | Validar, rechazar o pedir más información, siempre con motivo | RF09 |
-| | Fijar la prioridad con su justificación | RF10 |
-| | Asignar la incidencia a un departamento | RF11 |
-| | Ver el contexto urbano de una incidencia: barrio, distrito y activos cercanos | RF21, RF22, RF24 |
-| Personal | Buscar y filtrar en su bandeja por estado, categoría, fecha, prioridad, distrito y departamento | RF07 |
-| Técnico | Empezar y resolver las incidencias asignadas, con comentarios y evidencias | RF12, RF13 |
-| Administración | Gestionar categorías y departamentos, y consultar el registro de auditoría con quién hizo cada cambio, desde sus propias pantallas | RF02, RF18 |
-| Todos | Permisos según el rol (ciudadano, operador, técnico y administrador) | RF02 |
+Proyecto académico de la asignatura *Desarrollo Software en Plataforma en la Nube* (Universidad de Málaga), hecho por un equipo de cinco personas.
 
-**Además:**
-- **Ciclo de vida controlado:** solo se permiten las transiciones válidas, cada cambio queda en el historial y en la auditoría, y las incidencias resueltas se cierran solas si nadie las reabre en un plazo (RF12, RF18).
-- **Posibles duplicados:** al crear una incidencia, el sistema propone las incidencias abiertas de la misma categoría a menos de 100 m y de los últimos 30 días. El operador las confirma o las descarta desde la API (RF16).
-- **Degradación controlada:** si los datos abiertos no responden, la incidencia se crea igual y el contexto se calcula después (RF26).
-- **Datos externos:** solo los catálogos municipales de Málaga, sin otros servicios (RF23).
+## Qué hace
 
-**Para la siguiente versión:** el mapa de incidencias (RF08), las estadísticas (RF15), la pantalla de duplicados y la similitud por texto (RF16) y el análisis por zona (RF17).
+| Rol | Qué puede hacer |
+|---|---|
+| **Ciudadano** | Comunicar una incidencia con GPS o marcándola en el mapa, con fotos JPEG o PNG y vídeos MP4. Seguir su estado, comentar y reabrirla, o confirmar que está resuelta. Recibir avisos en la app y, si quiere, por correo. |
+| **Operador** | Trabajar desde una bandeja con filtros o desde el mapa. Validar, rechazar o pedir más información; fijar la prioridad (con una sugerencia por categoría); asignar a un departamento, a un técnico o a un equipo, y reasignar aunque esté en curso. Revisar posibles duplicados. |
+| **Técnico** | Empezar y resolver lo que tiene asignado, con comentarios y evidencias. |
+| **Administrador** | Gestionar categorías, departamentos, equipos y cuentas del personal; fijar por categoría el plazo de cierre automático y la prioridad sugerida; consultar la auditoría. |
+| **Auditor** | Consultar el registro de auditoría, solo lectura. |
 
-**Fuera de la `v0.1.0`:** la meteorología, la dirección normalizada, la similitud por texto, los informes exportables y cualquier predicción o modelo. La entrega final (`v1.0.0`) cubre los 26 RF: RF04, RF16, RF19 y la meteorología entran en ella, y RF20, RF25 y el RAG están pendientes de decidir con el profesor (`docs/reparto.md`).
+**Por debajo:**
+- **Ciclo de vida controlado:** solo se permiten las transiciones válidas, y cada cambio queda en el historial y en la auditoría. Las resueltas se cierran solas tras su plazo, con un aviso antes.
+- **Contexto urbano:** barrio, distrito y activos cercanos (paradas de la EMT) de cada incidencia. La incidencia nunca espera al contexto; si faltan los catálogos, queda marcado como degradado o no disponible.
+- **Nada se pierde:** los módulos se avisan con eventos guardados en la base de datos: si algo falla, quedan pendientes y se reenvían al reiniciar. Los consumidores de eventos y los avisos toleran el reenvío sin duplicar.
+- **Privacidad:** las fotos JPEG y PNG se guardan sin metadatos de ubicación.
+- **Medido:** métricas en Prometheus y Grafana, un kit de pruebas de carga con k6 y datos de volumen de hasta un millón de incidencias para medir las consultas.
+
+## Estado
+
+- **`v0.1.0` (noviembre de 2026):** la primera versión, preliminar y pensada para el móvil, con el ciclo completo de una incidencia.
+- **`v1.0.0`:** la entrega final, en desarrollo en la rama `develop`. Añade los dos servicios, la meteorología y los [requisitos](docs/rf.md) que faltan, según el [reparto del trabajo](docs/reparto.md).
+- **Despliegue en AWS:** previsto para la entrega final; todavía no está hecho.
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    U(["Ciudadanía y personal<br/>móvil o escritorio"]) --> WEB["Aplicación web<br/>(React)"]
+    WEB --> B
+    U -.-> NG["nginx<br/>web + reparto por ruta"]
+    NG -.-> WEB
+    NG -.-> B
+    NG -.-> AU
+    subgraph B["Monolito modular · Spring Boot"]
+        direction TB
+        I["identity<br/>usuarios, roles, auditoría"]
+        N["incidents<br/>incidencias y adjuntos"]
+        L["lifecycle<br/>estados, asignación, avisos"]
+        S["search<br/>bandeja, mapa, duplicados"]
+        C["urbancontext<br/>contexto urbano"]
+    end
+    B --> DB[("PostgreSQL")]
+    B --> MAIL["Correo (SMTP)"]
+    C --> OD["Datos abiertos<br/>Ayuntamiento de Málaga"]
+    OBS["Prometheus + Grafana"] --> B
+    B -. "eventos por HTTP<br/>(outbox)" .-> AU["Servicio de auditoría"]
+    AU -.-> ADB[("PostgreSQL<br/>auditoría")]
+    B -. HTTP .-> EX["Servicio de datos externos"]
+    EX -.-> EDB[("PostgreSQL<br/>datos externos")]
+    EX -.-> OD
+    EX -.-> AEMET["AEMET<br/>meteorología"]
+    classDef futuro stroke-dasharray: 6 4
+    class NG,AU,ADB,EX,EDB,AEMET futuro
+```
+
+<sub>En línea discontinua, lo que se está construyendo para la entrega final.</sub>
+
+El núcleo es un **monolito modular**: cada módulo es dueño de sus datos y solo habla con los demás a través de su servicio público o de eventos, y [Spring Modulith](https://spring.io/projects/spring-modulith) comprueba esas fronteras en cada build ([ADR-0003](docs/architecture/adrs/README.md)). Para la entrega final se separarán **dos servicios independientes**, auditoría y datos externos, cada uno con su propia base de datos. El monolito les mandará los eventos por HTTP con el patrón *Transactional Outbox*: si un servicio cae, los eventos quedarán guardados y se enviarán cuando vuelva, sin parar a los usuarios ([ADR-0022 y ADR-0023](docs/architecture/adrs/README.md)). Más detalle en [docs/architecture.md](docs/architecture.md).
 
 ## Tecnologías
 
-| Tecnología | Para qué |
-|---|---|
-| **Java 17 + Spring Boot 4** | Backend: API REST, reglas de negocio, máquina de estados y tareas programadas |
-| **Spring Modulith** | Separar el backend en módulos por dominio (uno por bloque del equipo), comprobar sus fronteras en cada build y comunicarlos con eventos que no se pierden |
-| **PostgreSQL 16 + Flyway** | Base de datos, con el esquema versionado en migraciones |
-| **JWT (`jjwt`) + BCrypt** | Autenticación sin estado y contraseñas cifradas, sin el framework completo de Spring Security |
-| **Spring Mail + Mailpit** | Notificaciones por correo, con un servidor de pruebas en local que no envía nada real |
-| **springdoc-openapi** | Documentación de la API (Swagger UI) y el contrato que comprueban los tests y del que el frontend genera sus tipos |
-| **React 19 + TypeScript + Vite** | Aplicación web mobile-first para todos los roles |
-| **React Router** | Navegación entre pantallas según el rol |
-| **Leaflet + OpenStreetMap** | Mapas para marcar la posición de una incidencia y ver su contexto |
-| **JUnit 5, Testcontainers, Vitest, Testing Library y MSW** | Tests del backend contra un PostgreSQL real, y del frontend con la API simulada |
-| **Docker Compose** | PostgreSQL y Mailpit en local, y opcionalmente toda la aplicación |
-| **GitHub Actions** | Integración continua: tests del backend y lint, build y tests del frontend en cada PR |
-| **Structurizr (C4) y ADR** | Arquitectura como código y registro de las decisiones |
+<table>
+  <tr>
+    <td><b>Backend</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/Java_17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white" alt="Java 17">
+      <img src="https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=springboot&logoColor=white" alt="Spring Boot 4">
+      <img src="https://img.shields.io/badge/Spring_Modulith-6DB33F?style=for-the-badge&logo=spring&logoColor=white" alt="Spring Modulith">
+      <img src="https://img.shields.io/badge/JWT-000000?style=for-the-badge&logo=jsonwebtokens&logoColor=white" alt="JWT">
+      <img src="https://img.shields.io/badge/Spring_Mail-6DB33F?style=for-the-badge&logo=spring&logoColor=white" alt="Spring Mail">
+    </td>
+  </tr>
+  <tr>
+    <td><b>Datos</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/PostgreSQL_16-4169E1?style=for-the-badge&logo=postgresql&logoColor=white" alt="PostgreSQL 16">
+      <img src="https://img.shields.io/badge/Flyway-CC0200?style=for-the-badge&logo=flyway&logoColor=white" alt="Flyway">
+    </td>
+  </tr>
+  <tr>
+    <td><b>Frontend</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/React_19-20232A?style=for-the-badge&logo=react&logoColor=61DAFB" alt="React 19">
+      <img src="https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript">
+      <img src="https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite">
+      <img src="https://img.shields.io/badge/React_Router-CA4245?style=for-the-badge&logo=reactrouter&logoColor=white" alt="React Router">
+      <img src="https://img.shields.io/badge/Leaflet-199900?style=for-the-badge&logo=leaflet&logoColor=white" alt="Leaflet">
+    </td>
+  </tr>
+  <tr>
+    <td><b>API</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/OpenAPI-6BA539?style=for-the-badge&logo=openapiinitiative&logoColor=white" alt="OpenAPI">
+      <img src="https://img.shields.io/badge/Swagger_UI-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" alt="Swagger UI">
+    </td>
+  </tr>
+  <tr>
+    <td><b>Pruebas</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/JUnit_6-25A162?style=for-the-badge&logo=junit5&logoColor=white" alt="JUnit 6">
+      <img src="https://img.shields.io/badge/Testcontainers-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Testcontainers">
+      <img src="https://img.shields.io/badge/Vitest-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Vitest">
+      <img src="https://img.shields.io/badge/Testing_Library-E33332?style=for-the-badge&logo=testinglibrary&logoColor=white" alt="Testing Library">
+      <img src="https://img.shields.io/badge/MSW-FF6A33?style=for-the-badge&logo=mockserviceworker&logoColor=white" alt="MSW">
+      <img src="https://img.shields.io/badge/oxlint-30363D?style=for-the-badge&logo=oxc&logoColor=white" alt="oxlint">
+      <img src="https://img.shields.io/badge/k6-7D64FF?style=for-the-badge&logo=k6&logoColor=white" alt="k6">
+    </td>
+  </tr>
+  <tr>
+    <td><b>Operación</b></td>
+    <td>
+      <img src="https://img.shields.io/badge/Docker_Compose-2496ED?style=for-the-badge&logo=docker&logoColor=white" alt="Docker Compose">
+      <img src="https://img.shields.io/badge/Mailpit-00A37A?style=for-the-badge" alt="Mailpit">
+      <img src="https://img.shields.io/badge/GitHub_Actions-2088FF?style=for-the-badge&logo=githubactions&logoColor=white" alt="GitHub Actions">
+      <img src="https://img.shields.io/badge/Micrometer-1B6E8C?style=for-the-badge" alt="Micrometer">
+      <img src="https://img.shields.io/badge/Prometheus-E6522C?style=for-the-badge&logo=prometheus&logoColor=white" alt="Prometheus">
+      <img src="https://img.shields.io/badge/Grafana-F46800?style=for-the-badge&logo=grafana&logoColor=white" alt="Grafana">
+    </td>
+  </tr>
+</table>
 
 ## Arrancar en local
 
-Con Java 17, Docker y Node 22:
+Necesitas Java 17, Docker y Node 22.22 o superior.
 
 ```bash
 docker compose up -d                                      # PostgreSQL y Mailpit
-export JWT_SECRET="$(openssl rand -base64 48)"            # secreto de los tokens
+set -a; eval "$(node scripts/jwt-keys.mjs)"; set +a       # claves de los tokens (RS256)
+export URBANPULSE_CONTEXT_IMPORT_ENABLED=true             # descarga barrios, distritos y paradas
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev     # backend, con usuarios de ejemplo
 cd frontend && npm ci && npm run dev                      # aplicación web, en otra terminal
 ```
 
-Abre http://localhost:5173 y entra, por ejemplo, con `ciudadano@urbanpulse.dev` u `operador@urbanpulse.dev` y la contraseña `urbanpulse-dev`. La API está en http://localhost:8080/swagger-ui.html.
+Abre http://localhost:5173. El perfil `dev` crea un usuario de ejemplo por rol (`ciudadano@`, `operador@`, `tecnico@`, `admin@` y `auditor@urbanpulse.dev`), todos con la contraseña `urbanpulse-dev`, solo en tu base de datos local. La API se explora en http://localhost:8080/swagger-ui.html.
 
-Sin Java ni Node, toda la aplicación también se puede levantar en Docker con `docker compose --profile app up -d --build` y un `.env` con `JWT_SECRET`, como se explica en [docs/development.md](docs/development.md#toda-la-aplicación-con-docker).
+Sin `URBANPULSE_CONTEXT_IMPORT_ENABLED=true` no hay barrios, distritos ni paradas: la descarga está desactivada por defecto. El contexto se calcula al crear cada incidencia, así que espera a que termine la importación (alrededor de un minuto) antes de crear la primera.
 
-Los pasos completos, con Windows y PowerShell, y cómo llenar la aplicación con datos de demostración, están en [docs/development.md](docs/development.md).
+También puedes levantar la aplicación entera en Docker, sin Java, con las claves de los tokens en un fichero `.env` (`node scripts/jwt-keys.mjs >> .env`, o con `openssl` como explica [docs/development.md](docs/development.md#2-claves-de-los-tokens)):
+
+```bash
+docker compose --profile app up -d --build
+```
+
+Los pasos en Windows y los datos de demostración: [docs/development.md](docs/development.md).
 
 ## Documentación
 
-| Documento | Qué contiene |
-|---|---|
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Cómo trabajamos: issues, spec → plan → build → test, ramas, commits, PR y revisiones |
-| [docs/architecture.md](docs/architecture.md) | Arquitectura: contenedores, módulos, eventos, datos, seguridad, frontend y atributos de calidad |
-| [docs/development.md](docs/development.md) | Preparar el entorno, arrancar, usuarios de ejemplo, tests y problemas frecuentes |
-| [docs/deployment.md](docs/deployment.md) | Construir, configurar y desplegar, e integración continua |
-| [docs/architecture/adrs/](docs/architecture/adrs/README.md) | Decisiones de arquitectura (ADR) |
-| [docs/architecture/workspace.dsl](docs/architecture/README.md) | Modelo C4 en Structurizr |
-| [docs/specs/](docs/specs/README.md) | Spec y plan de cada funcionalidad, por módulo |
-| [docs/design-docs/](docs/design-docs/README.md) | Design Docs de la segunda iteración: plantilla, reparto y calendario |
-| [docs/reparto.md](docs/reparto.md) | Reparto del trabajo y prioridades de la segunda iteración |
-| [docs/rf.md](docs/rf.md) | Los 26 requisitos funcionales del proyecto |
-| [docs/api/](docs/api/README.md) | Contrato OpenAPI de la API |
-| [frontend/README.md](frontend/README.md) | El cliente web: estructura y cómo montar una pantalla |
-| [docs/frontend/guia-visual/](docs/frontend/guia-visual/README.md) | Guía visual y maquetas |
-| [CHANGELOG.md](CHANGELOG.md) | Cambios de cada versión |
-| [AGENTS.md](AGENTS.md) | Reglas del proyecto para los asistentes de IA |
+<table>
+  <tr>
+    <td width="33%" valign="top">🏛️ <a href="docs/architecture.md"><b>Arquitectura</b></a><br><sub>Contenedores, módulos, eventos, datos, seguridad y atributos de calidad</sub></td>
+    <td width="33%" valign="top">🧭 <a href="docs/architecture/adrs/README.md"><b>Decisiones (ADR)</b></a><br><sub>Por qué está hecho así, decisión a decisión</sub></td>
+    <td width="33%" valign="top">📐 <a href="docs/design-docs/README.md"><b>Design Docs</b></a><br><sub>El diseño de la segunda iteración</sub></td>
+  </tr>
+  <tr>
+    <td valign="top">📋 <a href="docs/specs/README.md"><b>Specs</b></a><br><sub>Spec y plan de cada funcionalidad, por módulo</sub></td>
+    <td valign="top">🔌 <a href="docs/api/README.md"><b>API</b></a><br><sub>El contrato OpenAPI</sub></td>
+    <td valign="top">🛠️ <a href="docs/development.md"><b>Entorno y tests</b></a><br><sub>Preparar el entorno, arrancar y probar</sub></td>
+  </tr>
+  <tr>
+    <td valign="top">🚀 <a href="docs/deployment.md"><b>Despliegue</b></a><br><sub>Construir, configurar y la integración continua</sub></td>
+    <td valign="top">🤝 <a href="CONTRIBUTING.md"><b>Cómo trabajamos</b></a><br><sub>Issues, spec → plan → build → test, ramas y revisiones</sub></td>
+    <td valign="top">📝 <a href="CHANGELOG.md"><b>CHANGELOG</b></a><br><sub>Los cambios de cada versión</sub></td>
+  </tr>
+  <tr>
+    <td valign="top">✅ <a href="docs/rf.md"><b>Requisitos</b></a><br><sub>Los 26 requisitos funcionales del proyecto</sub></td>
+    <td valign="top">🎨 <a href="docs/frontend/guia-visual/README.md"><b>Guía visual</b></a><br><sub>Colores, componentes y maquetas de la aplicación web</sub></td>
+    <td></td>
+  </tr>
+</table>
 
 ## Equipo
 
-| Bloque | Módulo | Responsabilidad |
-|---|---|---|
-| P1 | `identity`, `shared` | Usuarios, roles, seguridad, catálogos, auditoría, base del frontend e integración continua |
-| P2 | `incidents` | Incidencias, adjuntos y comentarios |
-| P3 | `lifecycle` | Ciclo de vida, asignación, prioridad y notificaciones |
-| P4 | `search` | Búsqueda, mapa, duplicados y estadísticas |
-| P5 | `urbancontext` | Contexto urbano y datos abiertos de Málaga |
+Cada persona es dueña de un módulo. Incluye lo que está en curso para la entrega final ([reparto completo](docs/reparto.md)).
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center" valign="top" width="20%">
+      <a href="https://github.com/IgnacioUMA"><img src="https://github.com/IgnacioUMA.png?size=120" width="80" alt=""><br><b>@IgnacioUMA</b></a><br>
+      <sub><b>P1 · identity, shared</b><br>Usuarios, roles, seguridad, catálogos, auditoría, base del frontend, CI, observabilidad, resiliencia común, kit de k6 y despliegue en AWS</sub>
+    </td>
+    <td align="center" valign="top" width="20%">
+      <a href="https://github.com/fernan92005"><img src="https://github.com/fernan92005.png?size=120" width="80" alt=""><br><b>@fernan92005</b></a><br>
+      <sub><b>P2 · incidents</b><br>Incidencias, adjuntos y comentarios, incidencias normalizadas (varios reportes en una) e imágenes en un servicio externo</sub>
+    </td>
+    <td align="center" valign="top" width="20%">
+      <a href="https://github.com/josejavigb"><img src="https://github.com/josejavigb.png?size=120" width="80" alt=""><br><b>@josejavigb</b></a><br>
+      <sub><b>P3 · lifecycle</b><br>Ciclo de vida, asignación, prioridad, notificaciones, servicio de auditoría con su panel de análisis y carga de datos por SQL</sub>
+    </td>
+    <td align="center" valign="top" width="20%">
+      <a href="https://github.com/Javier-Hernando"><img src="https://github.com/Javier-Hernando.png?size=120" width="80" alt=""><br><b>@Javier-Hernando</b></a><br>
+      <sub><b>P4 · search</b><br>Búsqueda, mapa, duplicados, estadísticas y panel de operación</sub>
+    </td>
+    <td align="center" valign="top" width="20%">
+      <a href="https://github.com/juanjosolerg"><img src="https://github.com/juanjosolerg.png?size=120" width="80" alt=""><br><b>@juanjosolerg</b></a><br>
+      <sub><b>P5 · urbancontext</b><br>Contexto urbano, datos abiertos de Málaga, servicio de datos externos con la AEMET y prueba de capacidad</sub>
+    </td>
+  </tr>
+</table>
+</div>
+
+Es un proyecto académico: no aceptamos contribuciones externas. Para fallos de seguridad, ver [SECURITY.md](SECURITY.md).
+
+## Datos y atribuciones
+
+Proyecto sin relación oficial con el Ayuntamiento de Málaga ni con la EMT.
+
+- **Datos abiertos del Ayuntamiento de Málaga** (barrios, distritos y paradas de la EMT), con licencia CC BY 4.0. La aplicación los descarga; este repositorio no incluye sus ficheros. [Fuentes](docs/specs/urbancontext/fuentes-municipales.md).
+- **Mapa base:** © colaboradores de [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
+- **Ortofoto:** PNOA © [Instituto Geográfico Nacional](https://www.ign.es).
+- **Tipografía:** [Inter](https://rsms.me/inter/) (SIL Open Font License).
+
+## Licencia
+
+[MIT](LICENSE) © Equipo UrbanPulse.
+
+El código propio se publica con licencia MIT. Las dependencias de terceros mantienen sus licencias; en particular, React Leaflet usa la Hippocratic License 2.1.
+
+La plantilla de los Design Docs (`docs/design-docs/plantilla.md`) y el enunciado de los requisitos (`docs/rf.md`) son material docente de la asignatura: se incluyen como referencia y no se relicencian bajo MIT.

@@ -45,8 +45,11 @@ class UrbanContextRestartIntegrationTest {
             try (var restarted = start(postgres, false)) {
                 var jdbc = restarted.getBean(JdbcTemplate.class);
                 var service = restarted.getBean(UrbanContextService.class);
-                await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
-                        assertThat(status(jdbc, incidentId)).isEqualTo("COMPLETED"));
+                // Se completa y, desde la spec shared/004, se borra: sin fila y con el contexto ya guardado
+                await().atMost(Duration.ofSeconds(15)).untilAsserted(() -> {
+                    assertThat(restarted.getBean(UrbanContextRepository.class).existsById(incidentId)).isTrue();
+                    assertThat(status(jdbc, incidentId)).isNull();
+                });
                 var recovered = service.findByIncidentId(incidentId);
                 assertThat(recovered.incidentId()).isEqualTo(incidentId);
                 assertThat(recovered.sources()).hasSize(3);
@@ -56,10 +59,9 @@ class UrbanContextRestartIntegrationTest {
                 assertThat(restarted.getBean(ExternalObservationRepository.class).findByIncidentId(incidentId)).hasSize(3);
                 assertThat(jdbc.queryForObject("""
                         SELECT count(*) FROM event_publication
-                        WHERE completion_date IS NOT NULL
-                          AND lower(listener_id) LIKE '%urbancontextlistener%'
+                        WHERE lower(listener_id) LIKE '%urbancontextlistener%'
                         """, Long.class))
-                        .isEqualTo(1);
+                        .isZero();
             }
         }
     }

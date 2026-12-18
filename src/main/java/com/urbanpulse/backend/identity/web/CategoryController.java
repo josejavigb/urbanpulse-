@@ -1,5 +1,9 @@
 package com.urbanpulse.backend.identity.web;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import com.urbanpulse.backend.identity.catalog.CatalogAdminService;
 import com.urbanpulse.backend.identity.catalog.CategoryQueryService;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -34,6 +38,8 @@ class CategoryController {
     // Público, sin token, y sin paginar: es un catálogo pequeño que el frontend quiere entero (spec identity/004).
     // includeInactive=true solo para ADMIN (spec identity/006)
     @SecurityRequirements
+    @ApiResponse(responseCode = "200", description = "Catálogo cerrado (DD-001, Q-3): como mucho 100 categorías", content = @Content(
+            array = @ArraySchema(maxItems = 100, schema = @Schema(implementation = CategoryResponse.class))))
     @GetMapping
     List<CategoryResponse> list(
             @Parameter(description = "true: también los inactivos. Solo para ADMIN, con su token")

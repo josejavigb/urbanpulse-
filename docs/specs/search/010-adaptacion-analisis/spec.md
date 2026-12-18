@@ -12,6 +12,10 @@ Issue [#184](https://github.com/josejavigb/urbanpulse-/issues/184). Preparación
 
 ## Objetivo y autorización
 
+Actualización autorizada 2026-12-11 (#238/#340): enlazar los perfiles existentes al kit real corregido #338, sin reemplazar auth/runner/restauración. Consumir scenario/complete y summaries por nivel declarado en meta. Separar calentamiento, rampas no estables y mesetas, con gracefulStop entre escenarios para no mezclar respuestas tardías. Reusar exactamente SLO/checks oficiales. Conservar descartes por escenario, incluso sin respuestas. El campo profile y los niveles/duraciones quedan en meta; tres repeticiones comparables siguen siendo obligatorias. El calentamiento técnico por defecto es 30 s/1 VU (configurable en duración), no un SLO ni una tasa oficial.
+
+El script ejecutable solo pertenece a capacidad (Juanjo); no implementa el pico de Javi. Las altas requieren pool externo validado por José, particiones disjuntas, huella y aborto al agotarse. Mapas usan operador; altas ciudadano, compatibles con #333. La prueba corta valida integración, nunca capacidad oficial antes de #234. #338 no integrada aún: se verifica contra su SHA en árbol separado y se mantiene la dependencia explícita para ejecutar desde develop.
+
 Preparar contratos puros para el kit y utilidades de análisis/informe de B2, sin implementar recogida de datos o ejecución. Juanjo autoriza expresamente spec, plan y preparación verificable sin aprobación intermedia. El diseño sigue provisional hasta acordar las interfaces externas.
 
 ## Alcance
@@ -36,6 +40,16 @@ Fuera: HTTP, auth, runner, k6 instalado, exporters, métricas nuevas, dataset/re
 12. Si no se confirma un punto/recuperación y faltan ventanas, muestras o telemetría, devuelve notVerifiable; notObserved se reserva para evidencia suficiente sin resultado observado. No se confunde ausencia de medición con cumplimiento.
 
 ## Contrato (sin nueva API)
+
+### Integración con el kit publicado · 2026-12-09 · Refs #238/#338
+
+Juanjo autoriza esta continuación del normalizador previsto. La entrada concreta es `meta.json` schema 1, submétricas oficiales `operation/phase:measure` de `summary.json` y JSON de `kit/windows.mjs` de #338. Nombres oficiales `create_incident`/`incident_map`, traducidos a create/map solo para el análisis interno. Se mantienen los percentiles originales; no se recalculan a partir de percentiles ni de ventanas.
+
+El manifiesto debe acreditar ejecución terminada, SHA limpio, dataset verificado, versiones, máquina y cuentas. Las repeticiones son únicas y equivalentes en código, datos, configuración, SLO y recursos. No confundir tres archivos con tres repeticiones. Error/checks ausentes son desconocidos, no cero; los fallos funcionales se conservan separados de 5xx/red y se respetan los veredictos de thresholds del kit, sin inventar SLO.
+
+Para capacidad a partir del resumen de toda una ejecución se requiere un solo nivel declarado en `meta.parameters.capacity = { load, loadUnit, singleLevel: true }`. Si la ejecución tiene varios niveles, no se atribuye su percentil global a ninguna meseta: se necesitan las ventanas correctas del kit. No se añade ese campo al kit ajeno; es el contrato del experimento que se entregará en sus parámetros, aún sin tasas finales.
+
+Se puede normalizar y comparar evidencia local, pero ninguna salida del adaptador acredita por sí sola una medición oficial. Las ventanas incompletas/no verificables no permiten afirmar cumplimiento. No se ejecuta la campaña hasta v0.2.0 y la revisión del kit. Las pérdidas de niveles/drops detectadas en #338 requieren corrección en el exportador; no se sustituyen con otro recolector.
 
 Entrada de adaptación: plan de #183 como JSON y referencias simbólicas del kit para auth, destino, usuarios, SLO, telemetría/exportadores, dataset, muestras y restauración. Un descriptor completo solo significa enlaces declarados, no recursos disponibles ni permiso para medir. Las referencias no contienen tokens o contraseñas.
 

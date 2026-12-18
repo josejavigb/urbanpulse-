@@ -171,7 +171,7 @@ public class AssignmentService {
 
         currentUserService.requireAnyRole(HistoryRoles.staff());
         PageCursor cursor = CursorPages.decode(pageToken);
-        incidentService.findById(incidentId);
+        HistoryRoles.readIncident(currentUserService, incidentService, incidentId);
         return CursorPages.fetch(cursor, pageSize,
                 limit -> assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(incidentId, limit),
                 (after, limit) -> assignmentRepository.findByIncidentIdAfter(incidentId, after.createdAt(), after.id(),

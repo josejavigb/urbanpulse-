@@ -48,7 +48,7 @@ Todas son opcionales. No hay ninguna contraseña en el repositorio: `psql` se ej
 | `VOLUME_WORK_DB` | `urbanpulse_bench` | Base de las mediciones que reemplaza `restore` (y que comprueba `verify` sin base). La de desarrollo (`urbanpulse`) nunca se reemplaza: se rechaza igual que una plantilla |
 | `VOLUME_DB_JDBC` | `jdbc:postgresql://localhost:5432/` | Dirección de PostgreSQL para el backend que crea el esquema |
 | `DB_PASSWORD` | (la de `application.yml`) | Contraseña que recibe ese backend |
-| `JWT_SECRET` | (una aleatoria de un solo uso) | Secreto de ese backend, que no atiende a nadie |
+| `JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY` | (un par aleatorio de un solo uso) | Par de claves de ese backend, que no atiende a nadie. Se usan solo si están las dos |
 | `VOLUME_BACKEND_PORT` | `18080` | Puerto de ese backend |
 | `VOLUME_BACKEND_TIMEOUT` | `600` | Segundos que se espera a que responda |
 
@@ -60,6 +60,25 @@ node scripts/volume-data/explain.mjs --size 100000 --phase despues --writes
 ```
 
 Restaura `urbanpulse_ref_<N>` en la base de trabajo (con las mismas comprobaciones que `restore`, así que termina con 1 si la plantilla no está verificada) y ejecuta las consultas C1 a C5 con `EXPLAIN (ANALYZE, BUFFERS)`: una ejecución de calentamiento y la mediana de tres. El SQL es el que genera Hibernate, capturado en `sql/explain/` por `IncidentQuerySqlCaptureTest`. C1 y C2 se miden también con el plan genérico. Con `--phase despues` aplica antes la migración de índices; con `--writes` mide además insertar 10.000 incidencias (se deshace) y el tamaño de cada índice; con `--all`, las 16 formas de C4. Guarda `<N>-<fase>.json` y `.md` en `docs/specs/incidents/014-indices-de-consultas/resultados/`.
+
+### Coste del mapa del técnico (spec `incidents/011`)
+
+```bash
+node scripts/volume-data/map-scope-cost.mjs --size 100000
+```
+
+Restaura `urbanpulse_ref_<N>`, elige el técnico con menos incidencias visibles en la caja de toda la ciudad y repite lo que hace `findForMap` para él: lee C2 por lotes de `limit + 1` con el cursor del último de cada lote y filtra cada lote con una consulta equivalente a `visibleAmong`, con `limit` 500 y 1.000. Mide cada lectura con `EXPLAIN (ANALYZE, BUFFERS)` (mediana de tres, tras una de calentamiento) y escribe una tabla con los lotes leídos, las filas leídas y los tiempos. Usa una consulta equivalente, no la real de `lifecycle`: la real, con 1.001 ids, se mide con el script siguiente.
+
+### Coste de `visibleAmong` (spec `incidents/011`)
+
+```bash
+node scripts/volume-data/visible-among-cost.mjs --size 100000 --raw
+node scripts/volume-data/visible-among-cost.mjs --size 100000 --batch 501 --raw   # el lote de limit = 500
+```
+
+Restaura `urbanpulse_ref_<N>` como `restore` y mide las dos lecturas de `TechnicianIncidentAccess.visibleAmong` con un lote de 1.001 ids, o de `--batch` ids (de 6 a 1.001): `findActiveIncidentIdsIn` y `departmentIdsOf`. Usa el SQL que genera Hibernate de verdad (`sql/visible-among/`, que `AssignmentQuerySqlCaptureTest` compara con la aplicación) con la lista de ids expandida a 1.001 parámetros. Elige el técnico con más incidencias asignadas y mide dos lotes: uno con todos los ids suyos y otro con solo 5. Cada caso va con plan `custom` y `generic`, con 2 ejecuciones de calentamiento descartadas y 30 medidas con `EXPLAIN (ANALYZE, BUFFERS)`. La salida es una tabla en Markdown con el plan, la mediana y el p95 de ejecución más planificación. La mediana es la media de las dos medidas centrales una vez ordenadas, y el p95, la medida que ocupa la posición `ceil(0,95 × 30)` = 29 (rango más cercano, sin interpolar). Con `--raw`, añade las medidas ordenadas para repetir el cálculo a mano. No incluye los viajes de ida y vuelta.
+
+Si Hibernate genera otro SQL, regenera los ficheros con `./mvnw -Dtest=AssignmentQuerySqlCaptureTest -DupdateSnapshot=true test`. Desde un `git worktree`, `docker compose` calcula otro nombre de proyecto y no ve el contenedor: ejecuta con `COMPOSE_PROJECT_NAME` igual al de tu `docker compose up -d` (el nombre de la carpeta del repositorio).
 
 ## Qué datos genera
 

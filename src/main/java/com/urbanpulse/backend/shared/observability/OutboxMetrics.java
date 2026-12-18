@@ -21,15 +21,15 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <ul>
  *   <li>Cada 15 s, con su propio planificador, una consulta lee solo las publicaciones sin completar, que usan el índice
- *   de {@code completion_date}: las completadas no se borran, y recorrerlas todas cargaría la base de datos que se
- *   está midiendo.</li>
+ *   de {@code completion_date}. Desde la spec shared/004 las completadas se borran (ADR-0023), así que la tabla
+ *   solo guarda las pendientes y las que se están entregando.</li>
  *   <li>Cada destino tiene sus dos gauges fijos, registrados una sola vez: una lectura de Prometheus nunca encuentra
  *   la serie a medio registrar. La antigüedad se calcula al leerla, desde la publicación más antigua: si un refresco se
  *   retrasa o falla, sigue creciendo y las alertas saltan igual.</li>
  *   <li>La etiqueta {@code listener} es la clase, el método y el tipo de evento, sin paquetes ni datos del evento. Si
  *   dos {@code listener_id} dieran la misma, se suman los pendientes y cuenta la publicación más antigua.</li>
  *   <li>Un destino conocido (con publicaciones al arrancar o con pendientes después) vale 0 cuando no le quedan
- *   pendientes.</li>
+ *   pendientes, aunque sus publicaciones ya se hayan borrado.</li>
  * </ul>
  */
 @Component

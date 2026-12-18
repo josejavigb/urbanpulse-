@@ -37,9 +37,8 @@ Además, recoge en el ADR-0012 la decisión de que el frontend es web (React + L
   - El índice de ADR: la fila de 0009 dice "SPA (PWA)" y no hay fila de 0012.
   - `workspace.dsl`: L9, L36 y L172–174.
   - `CHANGELOG.md:31`, que cita "ADR-0009" para los mapas.
-  - **El ADR-0011 también dice React Native; decidido contigo: no se toca** (ver desviaciones).
+  - **El ADR-0011 también dice React Native; decidido: no se toca** (ver desviaciones).
 - **`frontend/package.json`** no tiene script `test` (solo `dev`, `build`, `lint` y `preview`), y el CI ejecuta el lint y el build.
-- **Efecto secundario a limpiar:** el Explore C dejó un fichero suyo fuera del repo, `C:\Users\ferna\AppData\Local\Temp\claude\jpa_classes.txt`. Lo borro en el paso 0.
 
 ## Pasos
 
