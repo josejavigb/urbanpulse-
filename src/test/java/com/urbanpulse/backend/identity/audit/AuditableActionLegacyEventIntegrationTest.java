@@ -3,10 +3,15 @@ package com.urbanpulse.backend.identity.audit;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.urbanpulse.backend.EventPublicationTestSupport;
+import com.urbanpulse.backend.EventPublicationTestSupport.Publication;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.shared.AuditableAction;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Test;
@@ -22,14 +27,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Compatibilidad con publicaciones de AuditableAction guardadas antes de la spec shared/005 (criterio 7): sin
  * incidentUuid, fromStatus ni toStatus en el JSON. Sin @Transactional en la clase: la publicación se guarda de
- * verdad en event_publication, como en producción.
+ * verdad en event_publication, como en producción. Como las publicaciones se borran al completarse (spec shared/004),
+ * se lee la del evento antes del commit y después se mete una copia pendiente en el formato antiguo.
  */
 @SpringBootTest
 @Import(TestcontainersConfiguration.class)
 class AuditableActionLegacyEventIntegrationTest {
 
     private static final Duration MAX_WAIT = Duration.ofSeconds(10);
-    private static final String TYPE = AuditableAction.class.getName();
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Autowired
     private ApplicationEventPublisher events;
@@ -44,23 +51,28 @@ class AuditableActionLegacyEventIntegrationTest {
     private JdbcTemplate jdbc;
 
     @Test
-    void resubmit_publicationWithoutTheNewFields_isStoredWithThemEmpty() {
-        // given: un evento con los campos nuevos, ya procesado
+    void resubmit_publicationWithoutTheNewFields_isStoredWithThemEmpty() throws Exception {
+        // given: un evento con los campos nuevos, cuya publicación se lee antes del commit y que después se procesa
         AuditableAction event = AuditableAction.of(7L, "INCIDENT_VALIDATED", "INCIDENT", 12L, "Validada",
                 Instant.parse("2026-12-15T10:00:00Z")).withIncident(UUID.randomUUID())
                 .withStatusChange("REPORTED", "VALIDATED");
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(event));
-        await().atMost(MAX_WAIT).until(() -> pending(event.eventId()) == 0 && published(event.eventId()) > 0);
+        String eventId = event.eventId().toString();
+        List<Publication> publications = new TransactionTemplate(transactionManager).execute(status -> {
+            events.publishEvent(event);
+            return EventPublicationTestSupport.capture(jdbc, AuditableAction.class, "eventId", eventId);
+        });
+        assertThat(publications).isNotEmpty();
+        await().atMost(MAX_WAIT).until(() ->
+                EventPublicationTestSupport.pending(jdbc, AuditableAction.class, "eventId", eventId) == 0);
 
-        // when: su publicación pasa al formato de antes (sin los tres campos) con otro eventId, y se reenvía
+        // when: una copia pendiente en el formato de antes (sin los tres campos) y con otro eventId, que se reenvía
         UUID legacyEventId = UUID.randomUUID();
-        jdbc.update("""
-                UPDATE event_publication
-                SET serialized_event = ((serialized_event::jsonb - 'incidentUuid' - 'fromStatus' - 'toStatus')
-                                        || jsonb_build_object('eventId', ?::text))::text,
-                    completion_date = NULL, status = NULL
-                WHERE event_type = ? AND serialized_event::jsonb ->> 'eventId' = ?
-                """, legacyEventId.toString(), TYPE, event.eventId().toString());
+        for (Publication publication : publications) {
+            ObjectNode legacy = (ObjectNode) JSON.readTree(publication.serializedEvent());
+            legacy.remove(List.of("incidentUuid", "fromStatus", "toStatus"));
+            legacy.put("eventId", legacyEventId.toString());
+            EventPublicationTestSupport.insertPending(jdbc, publication, JSON.writeValueAsString(legacy));
+        }
         AtomicInteger resubmitted = new AtomicInteger();
         incompletePublications.resubmitIncompletePublications(publication -> {
             // Leer el evento falla aquí si los campos ausentes no se toleran
@@ -76,9 +88,10 @@ class AuditableActionLegacyEventIntegrationTest {
             return mine;
         });
 
-        // then: se guarda con las columnas nuevas vacías y la publicación queda completada
-        assertThat(resubmitted.get()).isPositive();
-        await().atMost(MAX_WAIT).until(() -> pending(legacyEventId) == 0);
+        // then: se guarda con las columnas nuevas vacías y la publicación se completa (y se borra)
+        assertThat(resubmitted.get()).isEqualTo(publications.size());
+        await().atMost(MAX_WAIT).until(() -> EventPublicationTestSupport.pending(jdbc, AuditableAction.class,
+                "eventId", legacyEventId.toString()) == 0);
         assertThat(jdbc.queryForMap("""
                 SELECT action, resource_id, incident_uuid, from_status, to_status FROM audit_logs WHERE event_id = ?
                 """, legacyEventId))
@@ -87,19 +100,5 @@ class AuditableActionLegacyEventIntegrationTest {
                 .containsEntry("incident_uuid", null)
                 .containsEntry("from_status", null)
                 .containsEntry("to_status", null);
-    }
-
-    private int published(UUID eventId) {
-        return jdbc.queryForObject("""
-                SELECT count(*) FROM event_publication
-                WHERE event_type = ? AND serialized_event::jsonb ->> 'eventId' = ?
-                """, Integer.class, TYPE, eventId.toString());
-    }
-
-    private int pending(UUID eventId) {
-        return jdbc.queryForObject("""
-                SELECT count(*) FROM event_publication
-                WHERE event_type = ? AND serialized_event::jsonb ->> 'eventId' = ? AND completion_date IS NULL
-                """, Integer.class, TYPE, eventId.toString());
     }
 }

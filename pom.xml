@@ -19,6 +19,8 @@
 		<java.version>17</java.version>
 		<!-- Spring Boot no gestiona Spring Modulith: linea 2.0.x, la de Spring Boot 4 (ADR-0003) -->
 		<spring-modulith.version>2.0.9</spring-modulith.version>
+		<!-- Resilience4j para Spring Boot 4 (ADR-0025, spec shared/004): se usa por codigo, sin anotaciones -->
+		<resilience4j.version>2.4.0</resilience4j.version>
 	</properties>
 
 	<dependencyManagement>
@@ -119,6 +121,11 @@
 		</dependency>
 
 		<!-- JWT -->
+		<dependency>
+			<groupId>io.github.resilience4j</groupId>
+			<artifactId>resilience4j-spring-boot4</artifactId>
+			<version>${resilience4j.version}</version>
+		</dependency>
 		<dependency>
 			<groupId>io.jsonwebtoken</groupId>
 			<artifactId>jjwt-api</artifactId>

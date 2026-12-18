@@ -195,3 +195,30 @@ public IncidentResponse changePriority(Long incidentId, Priority priority, Strin
 - `AuditableAction` valida al construirse (códigos en `MAYUSCULAS_SNAKE` de 64 caracteres como mucho, detalle de 2000 como mucho): un error ahí es de programación y lo detectan tus tests.
 - Si la acción es sobre una incidencia, añade su UUID con `withIncident(uuid)`; si cambia su estado, también `withStatusChange(origen, destino)` (los dos estados en `MAYUSCULAS_SNAKE`, por ejemplo `"REPORTED"`, `"VALIDATED"`). Los usa el servicio de auditoría (DD-003, spec `shared/005`).
 - En los tests del servicio, comprueba con `verify(events).publishEvent(...)` que se publica, y que no se publica si la acción no cambia nada.
+
+## 9. Entregar un evento a otro servicio (spec shared/004)
+
+El listener del dueño de cada destino construye el sobre y llama al cliente común. Si termina bien, la publicación se completa; si lanza (`DeliveryUnavailableException`), queda pendiente y el reenvío periódico lo vuelve a intentar con el mismo `eventId`.
+
+```java
+@Component
+class AuditDeliveryListener {
+
+    private final ServiceDeliveryClient client;
+    private final UserDirectory users;
+
+    @ApplicationModuleListener
+    void on(AuditableAction action) {
+        EventEnvelope.Actor actor = action.actorId() == null ? null : new EventEnvelope.Actor(action.actorId(),
+                users.roleOf(action.actorId()).map(Role::name).orElse(null),
+                users.nameOf(action.actorId()).orElse(null));
+        client.deliver("audit", new EventEnvelope(action.eventId(), action.action(), 1, action.occurredAt(),
+                action.incidentUuid(), actor, Map.of("detail", action.detail())));
+    }
+}
+```
+
+- El `eventId` es el del evento, nunca uno nuevo en cada intento: el receptor descarta los repetidos por él.
+- No metas en el sobre ni en el log datos que el receptor no necesite; el cliente nunca escribe el `incidentUuid` en el log.
+- En los tests, simula `ServiceDeliveryClient` con `@MockitoBean`, o usa un receptor simulado como `FakeReceiver` (`shared.delivery.internal`, en los tests).
+

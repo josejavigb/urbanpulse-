@@ -7,6 +7,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.urbanpulse.backend.EventPublicationTestSupport;
+import com.urbanpulse.backend.EventPublicationTestSupport.Publication;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.UserDirectory;
@@ -16,6 +20,7 @@ import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.Tag;
@@ -34,7 +39,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * Compatibilidad con publicaciones de IncidentAssigned guardadas antes de la spec lifecycle/015, sin
  * designatedTechnicianId ni designatedTeamId: se procesan con los dos campos a null y avisan a todo el departamento,
- * como antes. Sin @Transactional en la clase: la publicación se confirma y queda de verdad en event_publication.
+ * como antes. Sin @Transactional en la clase: la publicación se confirma y queda de verdad en event_publication. Como
+ * se borra al completarse (spec shared/004), se lee antes del commit y después se mete una copia pendiente en el formato
+ * antiguo (EventPublicationTestSupport).
  */
 @Tag("regression")
 @SpringBootTest
@@ -42,10 +49,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 class IncidentAssignedLegacyEventIntegrationTest {
 
     private static final Duration MAX_WAIT = Duration.ofSeconds(10);
-    private static final String PUBLICATIONS_OF_INCIDENT = """
-            FROM event_publication
-            WHERE event_type = ? AND serialized_event::jsonb ->> 'incidentId' = ?
-            """;
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     @Autowired
     private ApplicationEventPublisher events;
@@ -75,7 +79,7 @@ class IncidentAssignedLegacyEventIntegrationTest {
     private JavaMailSender mailSender;
 
     @Test
-    void resubmit_publicationWithoutDesignationFields_notifiesTheWholeDepartment() {
+    void resubmit_publicationWithoutDesignationFields_notifiesTheWholeDepartment() throws Exception {
         // given: una asignación a todo el departamento ya procesada
         long department = 95_001L;
         long first = 95_002L;
@@ -84,29 +88,31 @@ class IncidentAssignedLegacyEventIntegrationTest {
         when(currentUserService.currentUserId()).thenReturn(95_004L);
         long incidentId = incidentService.create(new ReportIncidentCommand(
                 "Asignación antigua", null, null, 36.72, -4.42, LocationSource.MANUAL, null)).id();
-        String type = IncidentAssigned.class.getName();
         String idText = Long.toString(incidentId);
-        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(
-                new IncidentAssigned(incidentId, department, Instant.now(), null, null)));
+        // Las publicaciones se leen antes del commit: al completarse se borran (spec shared/004)
+        List<Publication> publications = new TransactionTemplate(transactionManager).execute(status -> {
+            events.publishEvent(new IncidentAssigned(incidentId, department, Instant.now(), null, null));
+            return EventPublicationTestSupport.capture(jdbc, IncidentAssigned.class, "incidentId", idText);
+        });
+        assertThat(publications).isNotEmpty();
         await().atMost(MAX_WAIT).untilAsserted(() -> {
-            assertThat(count("", type, idText)).isPositive();
-            assertThat(count("AND completion_date IS NULL", type, idText)).isZero();
+            assertThat(EventPublicationTestSupport.pending(jdbc, IncidentAssigned.class, "incidentId", idText)).isZero();
             assertThat(noticesOf(incidentId)).isEqualTo(2);
         });
-        int listeners = count("", type, idText);
 
-        // when: se reescribe como si la hubiera guardado una versión anterior (sin los campos de la designación), se
-        // borran los avisos y se reenvía
-        jdbc.update("""
-                UPDATE event_publication
-                SET serialized_event = (serialized_event::jsonb - 'designatedTechnicianId' - 'designatedTeamId')::text,
-                    completion_date = NULL, status = NULL
+        // when: una copia pendiente como si la hubiera guardado una versión anterior (sin los campos de la
+        // designación), se borran los avisos y se reenvía
+        for (Publication publication : publications) {
+            ObjectNode legacy = (ObjectNode) JSON.readTree(publication.serializedEvent());
+            legacy.remove(List.of("designatedTechnicianId", "designatedTeamId"));
+            EventPublicationTestSupport.insertPending(jdbc, publication, JSON.writeValueAsString(legacy));
+        }
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM event_publication
                 WHERE event_type = ? AND serialized_event::jsonb ->> 'incidentId' = ?
-                """, type, idText);
-        assertThat(jdbc.queryForObject("SELECT count(*) " + PUBLICATIONS_OF_INCIDENT
-                        + " AND (jsonb_exists(serialized_event::jsonb, 'designatedTechnicianId')"
-                        + " OR jsonb_exists(serialized_event::jsonb, 'designatedTeamId'))",
-                Integer.class, type, idText)).isZero();
+                  AND (jsonb_exists(serialized_event::jsonb, 'designatedTechnicianId')
+                       OR jsonb_exists(serialized_event::jsonb, 'designatedTeamId'))
+                """, Integer.class, IncidentAssigned.class.getName(), idText)).isZero();
         jdbc.update("DELETE FROM notifications WHERE incident_id = ?", incidentId);
         AtomicInteger resubmitted = new AtomicInteger();
         incompletePublications.resubmitIncompletePublications(publication -> {
@@ -121,9 +127,9 @@ class IncidentAssignedLegacyEventIntegrationTest {
         });
 
         // then: se procesa y avisa a cada técnico del departamento, sin consultar equipos
-        assertThat(resubmitted.get()).isEqualTo(listeners);
+        assertThat(resubmitted.get()).isEqualTo(publications.size());
         await().atMost(MAX_WAIT).untilAsserted(() -> {
-            assertThat(count("AND completion_date IS NULL", type, idText)).isZero();
+            assertThat(EventPublicationTestSupport.pending(jdbc, IncidentAssigned.class, "incidentId", idText)).isZero();
             assertThat(noticeCount(incidentId, first)).isEqualTo(1);
             assertThat(noticeCount(incidentId, second)).isEqualTo(1);
         });
@@ -131,11 +137,6 @@ class IncidentAssignedLegacyEventIntegrationTest {
                 String.class, incidentId, first))
                 .isEqualTo("Nueva incidencia asignada a tu departamento: «Asignación antigua»");
         verify(userDirectory, never()).memberIdsOf(anyLong());
-    }
-
-    private int count(String extraCondition, String type, String incidentId) {
-        return jdbc.queryForObject("SELECT count(*) " + PUBLICATIONS_OF_INCIDENT + " " + extraCondition,
-                Integer.class, type, incidentId);
     }
 
     private int noticesOf(long incidentId) {

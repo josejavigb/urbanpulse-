@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Canal común de entrega a los servicios (spec `shared/004`, issue #241, ADR-0023 y ADR-0025): sobre común y `ServiceDeliveryClient` con clave de servicio, tiempos de espera, reintentos y *Circuit Breaker* por destino (Resilience4j 2.4.0 para Spring Boot 4); reenvío periódico de las publicaciones pendientes y borrado al completarse; tabla `failed_events` con su consulta y reenvío para el `ADMIN` (`/api/v1/failed-events`); `UserDirectory.roleOf`; alertas y paneles de eventos fallidos, errores de clave y circuito abierto. Todavía no hay destinos reales. Se adaptan los tests de otros módulos que contaban publicaciones completadas.
 - `AuditableAction` con la incidencia y el cambio de estado (spec `shared/005`, issue #241, DD-003): `withIncident(uuid)` y `withStatusChange(origen, destino)` los añaden sin cambiar `of(...)`, e `identity` los guarda en tres columnas nuevas de `audit_logs`. Las publicaciones antiguas se siguen procesando. `UserDirectory.nameOf` da el nombre de un usuario. Cada módulo rellena los campos en sus eventos (en `lifecycle`, #287).
 
 ### Changed
