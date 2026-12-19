@@ -8,6 +8,7 @@ Acuerdo de #360: columna UUID nullable, sin backfill ni lectura de P2. Pasos:
 2. Lectura interna desde `UrbanContextService` y `withIncident` condicional al publicar la selección cambiada, en su transacción.
 3. Tests unitarios/integración: UUID correcto, legado null, reenvíos sin sobrescritura, repetición sin auditoría nueva, rollback/concurrencia y recuperación con el registro actualizado por #363.
 4. Verificar `UrbanContext*Test`, modularidad, OpenAPI sin regenerar y suite completa. Sin cambios en identity/incidents/lifecycle ni el contrato de un servicio futuro.
+5. Revisión de #371: retirar el overload de repositorio que solo usaban fixtures. En `search/StaffIncidentInboxIntegrationTest` cambiar únicamente la preparación a `insertIfAbsent(id, snapshot, null)`, conservando el caso legacy sin UUID y todas sus aserciones. Integración mínima comunicada a Javier para revisión; sin cambios productivos de P4. Verificar ese test junto con contexto, auditoría, contrato y modularidad.
 
 Issue #78. Preparación inicial desde 7338e41 y actualización contra develop
 38b45fc tras integrar #82/#85 y atender la revisión. No crear PR exclusivamente documentales.

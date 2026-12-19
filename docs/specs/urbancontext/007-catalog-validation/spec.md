@@ -9,7 +9,7 @@ fecha: 2026-10-27
 # 007 · Validación de variantes municipales GeoJSON
 
 Issue #81. Rama `fix/municipal-catalog-validation`, encadenada sobre #82.
-Corrección propia P5 con revisión final delegada; no toca otros módulos.
+Corrección propia de P5; no toca otros módulos.
 
 ## Problema
 

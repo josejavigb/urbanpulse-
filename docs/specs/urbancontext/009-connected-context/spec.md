@@ -1,5 +1,5 @@
 ---
-estado: verificacion de integracion
+estado: implementada
 modulo: urbancontext
 rf: [RF22, RF24, RF26]
 autor: juanjosolerg
@@ -8,7 +8,7 @@ fecha: 2026-10-29
 # 009 · Contexto conectado de Málaga: adaptación al develop actual
 
 Issue #78. Continuación de la funcionalidad ya acordada en #90, cerrada sin
-fusionar. El usuario autoriza decisiones rutinarias y revisión al final.
+fusionar.
 Esta rama parte de develop 7338e41 y se actualiza contra 38b45fc con #82/#85
 ya integradas: no importa la antigua combinación de dependencias ni modifica
 código de P1–P4. Se publica la PR tras verificar esta actualización.

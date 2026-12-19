@@ -120,7 +120,7 @@ class StaffIncidentInboxIntegrationTest {
                 CREATED_AT, CREATED_AT, ContextQuality.UNAVAILABLE, List.of(), List.of(district),
                 List.of(), List.of(), null, 100);
         int inserted = urbanContextRepository.insertIfAbsent(
-                incidentId, JsonMapper.builder().build().writeValueAsString(snapshot));
+                incidentId, JsonMapper.builder().build().writeValueAsString(snapshot), null);
         assertThat(inserted).isEqualTo(1);
     }
 }

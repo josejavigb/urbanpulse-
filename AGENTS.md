@@ -29,7 +29,7 @@ Principio del enunciado: **la solución más sencilla que cumpla los atributos d
 - Base de datos local: `docker compose up -d`
 - Todos los tests del backend: `./mvnw -B verify` (en Windows, `mvnw.cmd -B verify`)
 - Un solo test: `./mvnw -Dtest=NombreDelTest test`
-- Arrancar el backend: `./mvnw spring-boot:run`, y Swagger en http://localhost:8080/swagger-ui.html
+- Arrancar el backend: `./mvnw spring-boot:run -Dspring-boot.run.profiles=dev`, con `JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY` en el entorno (`node scripts/jwt-keys.mjs`, `docs/development.md`), y Swagger en http://localhost:8080/swagger-ui.html
 - Frontend: `cd frontend && npm ci && npm run lint && npm run build && npm test` (lo que ejecuta el CI). `npm run dev` para desarrollar, con el backend arrancado.
 - Datos de la demo: `node scripts/demo-data/generate.mjs`, con el backend arrancado con el perfil `dev` (`scripts/demo-data/README.md`). Sus tests: `node --test 'scripts/demo-data/**/*.test.mjs'`.
 - Carga de datos por SQL (experimentos de volumen y demo con un año de historia): `node scripts/volume-data/volume.mjs generate --size <N>`, `restore <N>` y `verify`, con `docker compose up -d` (`scripts/volume-data/README.md`). Sus tests: `node --test 'scripts/volume-data/**/*.test.mjs'`; el SQL lo prueba `VolumeDataIntegrationTest`.
@@ -56,6 +56,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
 
 - **Vigentes (`accepted`):**
   - 0001: monolito Spring Boot + PostgreSQL local con Docker. Seguridad mínima: `spring-security-crypto` (hash de contraseñas) + JWT manual con `jjwt`, sin el framework completo de Spring Security. Su organización por capas queda sustituida por 0003, y su `ddl-auto: update` por 0005.
+  - 0002: arquitectura como código: modelo C4 en Structurizr DSL (`workspace.dsl`) y ADR en Markdown.
   - 0003: módulos por dominio, verificados con Spring Modulith.
   - 0005: esquema con Flyway y `ddl-auto: validate`.
   - 0008: convenciones de la API y contrato OpenAPI.

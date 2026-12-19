@@ -28,7 +28,6 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         operador = person "Operador municipal" "Valida, rechaza, clasifica, prioriza y asigna incidencias."
         tecnico = person "Técnico" "Acepta trabajos, actualiza el progreso y documenta la resolución."
         administrador = person "Administrador" "Gestiona usuarios, roles, categorías, departamentos y fuentes."
-        analista = person "Analista" "Explora indicadores, patrones espaciales y resultados de modelos." "Futuro"
         auditor = person "Auditor" "Consulta la auditoría de las incidencias; solo lee (ADR-0021, spec identity/013). El panel de análisis llega con el servicio de auditoría (DD-003)."
 
         # ------------------------------------------------------------------
@@ -74,11 +73,9 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
         meteo = softwareSystem "AEMET OpenData" "Observaciones meteorológicas con estación, instante y unidades verificadas para el contexto (DD-002, ADR-0017 propuesto)." "Externo,Futuro"
 
-        geocodificador = softwareSystem "Servicio de geocodificación" "Convierte coordenadas en dirección normalizada (RF04)." "Externo,Futuro"
 
         correo = softwareSystem "Servicio de correo" "Entrega notificaciones a los usuarios (RF14). En local, Mailpit (ADR-0013)." "Externo"
 
-        // TODO: tráfico/movilidad y eventos, cuando el equipo elija fuentes concretas.
 
         # ------------------------------------------------------------------
         # Relaciones (se declaran a nivel de contenedor; las de contexto se deducen)
@@ -88,15 +85,12 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         operador -> urbanPulse.app "Valida, prioriza y asigna incidencias"
         tecnico -> urbanPulse.app "Actualiza el progreso y documenta la resolución"
         administrador -> urbanPulse.app "Gestiona usuarios, roles, categorías, departamentos y fuentes"
-        analista -> urbanPulse.app "Consulta indicadores y resultados de modelos" "" "Futuro"
 
         urbanPulse.app -> urbanPulse.api "Envía peticiones de la aplicación" "HTTPS/JSON (REST)"
         urbanPulse.api -> urbanPulse.db "Lee y escribe incidencias, usuarios e historial" "JDBC"
         urbanPulse.api -> urbanPulse.adjuntos "Guarda y recupera fotos y vídeos" "E/S de ficheros"
 
         urbanPulse.api -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
-        urbanPulse.api -> meteo "Obtiene contexto meteorológico" "HTTPS/JSON" "Futuro"
-        urbanPulse.api -> geocodificador "Normaliza la dirección de la incidencia" "HTTPS/JSON" "Futuro"
         urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP"
         correo -> ciudadano "Entrega avisos de cambio de estado" "Email"
 
@@ -145,8 +139,6 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api.incidentsModule -> urbanPulse.adjuntos "Guarda y recupera fotos y vídeos" "E/S de ficheros"
 
         urbanPulse.api.urbanContextModule -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
-        urbanPulse.api.urbanContextModule -> meteo "Obtiene contexto meteorológico" "HTTPS/JSON" "Futuro"
-        urbanPulse.api.incidentsModule -> geocodificador "Normaliza la dirección de la incidencia" "HTTPS/JSON" "Futuro"
         urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
         urbanPulse.api.identityModule -> urbanPulse.auditService "Envía las AuditableAction con el sobre común (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
         urbanPulse.api.urbanContextModule -> urbanPulse.externalDataService "Pide el contexto y guarda su foto (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"

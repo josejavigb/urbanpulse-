@@ -7,8 +7,7 @@ fecha: 2026-10-27
 ---
 # 010 · Cierre técnico y preparación de integración
 
-Issue #91. Trabajo de documentación solicitado expresamente por el usuario;
-se mantiene su delegación de decisiones rutinarias y revisión al final.
+Issue #91. Trabajo de documentación.
 
 Objetivo: inventariar lo implementado, su evidencia, las dependencias actuales y
 los pasos para integrar P5 sin rehacer trabajo ni ampliar la v1.

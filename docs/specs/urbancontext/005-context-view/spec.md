@@ -8,8 +8,7 @@ fecha: 2026-10-27
 
 # 005 · Vista contextual con Leaflet
 
-Issue #76. Depende de #74 / PR #77. Revisión final delegada por el usuario;
-PR encadenadas autorizadas sin merges.
+Issue #76. Depende de #74 / PR #77, en PR encadenadas.
 
 ## Objetivo y alcance
 
