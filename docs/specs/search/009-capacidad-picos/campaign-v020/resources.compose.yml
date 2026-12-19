@@ -1,0 +1,24 @@
+# Entradas del ensayo: no se modifica docker-compose.yml de v0.2.0.
+# Los límites numéricos de memoria evitan Number("1g") -> null en el meta del kit 1.0.0.
+services:
+  backend:
+    cpus: ${EXP2_BACKEND_CPUS:?define EXP2_BACKEND_CPUS}
+    mem_limit: ${EXP2_BACKEND_MEMORY:?define EXP2_BACKEND_MEMORY}
+  postgres:
+    cpus: ${EXP2_POSTGRES_CPUS:?define EXP2_POSTGRES_CPUS}
+    mem_limit: ${EXP2_POSTGRES_MEMORY:?define EXP2_POSTGRES_MEMORY}
+  k6:
+    cpus: ${EXP2_K6_CPUS:?define EXP2_K6_CPUS}
+    mem_limit: ${EXP2_K6_MEMORY:?define EXP2_K6_MEMORY}
+  prometheus:
+    cpus: 0.5
+    mem_limit: 536870912
+  grafana:
+    cpus: 0.5
+    mem_limit: 402653184
+  postgres-exporter:
+    cpus: 0.25
+    mem_limit: 134217728
+  mailpit:
+    cpus: 0.25
+    mem_limit: 134217728

@@ -17,10 +17,15 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Preparación de capacidad sobre v0.2.0 en el ordenador del responsable: inventario i7-9700/16 GiB, cuotas propuestas para Docker de 8 CPU/7,72 GiB, perfiles preliminares y comandos de Windows aislados de etapa 4 (#238/#369); incluye los dos pilotos preliminares comunicados y el CSV de recursos contrastado, wrapper CMD, conservación de contenedores previos y monitor para los pilotos de altas pendientes.
 - Canal común de entrega a los servicios (spec `shared/004`, issue #241, ADR-0023 y ADR-0025): sobre común y `ServiceDeliveryClient` con clave de servicio, tiempos de espera, reintentos y *Circuit Breaker* por destino (Resilience4j 2.4.0 para Spring Boot 4); reenvío periódico de las publicaciones pendientes y borrado al completarse; tabla `failed_events` con su consulta y reenvío para el `ADMIN` (`/api/v1/failed-events`); `UserDirectory.roleOf`; alertas y paneles de eventos fallidos, errores de clave y circuito abierto. Todavía no hay destinos reales. Se adaptan los tests de otros módulos que contaban publicaciones completadas.
 - `AuditableAction` con la incidencia y el cambio de estado (spec `shared/005`, issue #241, DD-003): `withIncident(uuid)` y `withStatusChange(origen, destino)` los añaden sin cambiar `of(...)`, e `identity` los guarda en tres columnas nuevas de `audit_logs`. Las publicaciones antiguas se siguen procesando. `UserDirectory.nameOf` da el nombre de un usuario. Cada módulo rellena los campos en sus eventos (en `lifecycle`, #287).
 - La auditoría de `lifecycle` lleva el UUID de la incidencia (issue #287, spec `shared/005`): estado, asignación, prioridad y cierre automático por plazo lo rellenan con `withIncident`, y los de estado y asignación también con `withStatusChange` cuando el estado cambia.
 - Tabla de resumen del panel de operación (spec `search/012`, paso 1, issue #245): `incident_facts` e `incident_fact_districts`, con escrituras condicionales por dato para que un evento repetido o desordenado deje siempre el valor más nuevo. Todavía no la alimenta nada.
+
+### Fixed
+
+- Composición de etiquetas de escenario en capacidad y su fixture sin `replace`, para expresar el sufijo controlado y resolver las advertencias de CodeQL de block2; no se modifica la etiqueta congelada (#238/#234).
 
 ### Changed
 
