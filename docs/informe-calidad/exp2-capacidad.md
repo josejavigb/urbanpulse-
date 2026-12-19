@@ -97,6 +97,11 @@ Publicar la tabla común y el análisis por escenario/nivel como salidas distint
 
 ## 4. Resultados
 
+Ensayo preliminar de procedimiento comunicado por el responsable:
+[registro separado](../specs/search/009-capacidad-picos/campaign-v020/pilot-20261219.md).
+No se incorpora a las tablas oficiales ni acredita máximos de consumo de k6;
+no sustituye la campaña ni sus tres repeticiones por configuración.
+
 **Sin resultados oficiales.** Tag/SHA, tamaños, perfiles, tres repeticiones y sus tablas: pendientes. No se sustituyen por números de fixtures ni de los humos de integración. No hay un punto de capacidad ni un incumplimiento declarado.
 
 ## 5. Variabilidad y `dropped_iterations`

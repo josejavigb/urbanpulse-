@@ -88,7 +88,38 @@ docker info --format 'Docker CPU={{.NCPU}} RAM={{.MemTotal}}'
 No publicar rutas personales, hostname, números de serie, `.env`, claves ni
 JWT. Detener primero el stack de desarrollo con `docker compose --profile app
 --profile observability stop`, sin borrar volúmenes: los nombres fijos y puertos
-no permiten dos stacks simultáneos. Desde el checkout que contiene esta guía:
+no permiten dos stacks simultáneos. **Parar un contenedor no libera su nombre.**
+Si existen `urbanpulse-db` o `urbanpulse-mailpit` de otra instalación, identificar
+antes su proyecto y volúmenes, en local:
+
+```bash
+docker ps -a --format '{{.Names}}\t{{.Status}}'
+docker inspect urbanpulse-db --format '{{ index .Config.Labels "com.docker.compose.project" }}'
+docker inspect urbanpulse-db --format '{{range .Mounts}}{{println .Type .Name .Destination}}{{end}}'
+docker inspect urbanpulse-mailpit --format '{{ index .Config.Labels "com.docker.compose.project" }}'
+```
+
+Solo si pertenecen al stack **anterior**, están parados y los nombres de destino
+no existen, se pueden renombrar para conservar contenedores y volúmenes:
+
+```bash
+docker stop urbanpulse-db urbanpulse-mailpit
+docker rename urbanpulse-db urbanpulse-db-before-exp2
+docker rename urbanpulse-mailpit urbanpulse-mailpit-before-exp2
+```
+
+Es un ejemplo, no un paso obligatorio: si ya se renombraron, **no repetirlo**;
+guardar la correspondencia real de nombres. No renombrar los contenedores cuyo
+proyecto sea `urbanpulse-exp2-v020`, ni borrar/prunar volúmenes o datos para
+resolver el conflicto. Revisar igual cualquier otro nombre fijo en conflicto,
+sin automatizar cambios sobre contenedores ajenos. El proyecto de la campaña
+crea sus propios volúmenes; conservar `COMPOSE_PROJECT_NAME` entre sesiones.
+No arrancar el Compose antiguo durante los ensayos. Al terminar la campaña,
+antes de devolver los nombres originales, liberar solo los nombres ocupados por
+el stack del experimento, comprobando sus etiquetas y preservando volúmenes.
+Los nombres de contenedor no sustituyen a una copia de seguridad.
+
+Desde el checkout que contiene esta guía:
 
 ```bash
 EXP2_INPUTS="$(pwd)/docs/specs/search/009-capacidad-picos/campaign-v020"
@@ -122,11 +153,20 @@ export URBANPULSE_CONTEXT_IMPORT_ENABLED=false
 export SIZE=10000
 docker compose --profile app --profile observability --profile loadtest config --quiet
 docker compose up -d postgres mailpit
-./mvnw clean
+cmd.exe /c mvnw.cmd clean
 node scripts/volume-data/volume.mjs generate --size "$SIZE" --seed 42 --reference-date 2026-11-01
 node scripts/volume-data/volume.mjs verify "urbanpulse_ref_$SIZE"
 docker compose --profile app --profile observability up -d --build backend prometheus grafana postgres-exporter
 ```
+
+En Git Bash de este Windows, `./mvnw clean` falló al descargar Maven; el
+responsable completó la limpieza con `cmd.exe /c mvnw.cmd clean` (equivalente a
+`cmd.exe /c mvnw\.cmd clean` una vez interpretado el escape de Bash).
+`MSYS_NO_PATHCONV=1` debe estar definido también al llamar a `cmd.exe`, para
+conservar `/c`. En PowerShell el equivalente es `.\mvnw.cmd clean`, pero el
+runner de k6 se sigue ejecutando en Git Bash. En WSL/Linux usar `./mvnw clean`,
+no `cmd.exe`. Es un ajuste de invocación local: no cambiar el wrapper ni el tag,
+ni omitir `clean` antes de generar la referencia con el código congelado.
 
 Memoria en **bytes** para que el meta de kit 1.0.0 registre números, no `null`
 por `Number("1g")`. `SIZE=10000` sigue pendiente de José. Con muchas altas el
@@ -177,6 +217,81 @@ k6. Una repetición es evidencia insuficiente para el informe oficial. Unos
 2 min 40 s de carga más arranque/restauración/reposo: reservar 10–20 min, aparte
 de generación/build iniciales. **Parar aquí** hasta confirmar recursos/tasas y
 pool con Nacho/José. Los pasos siguientes preparan la campaña, no inventan muestras.
+
+### Ensayo ya realizado y pilotos que faltan
+
+El [registro preliminar del 19 de diciembre](pilot-20261219.md) recoge los datos
+comunicados por Juanjo del run `20261219T143732Z-r1`: mapa a 10/s, sin errores ni
+descartes. **No cuenta como repetición oficial ni acredita capacidad máxima**.
+No hay que repetirlo solo para completar tres pilotos. Falta observar k6 durante
+carga y comprobar las escrituras/modelos más exigentes antes de fijar perfiles.
+
+En una **segunda ventana de Git Bash**, desde el checkout congelado, comenzar
+el registro antes de lanzar cada piloto. No requiere copiar JWT ni variables
+secretas a esta ventana; usa la misma conexión Docker. Ctrl+C detiene **este
+monitor**, no la terminal donde corre el experimento:
+
+```bash
+mkdir -p scripts/performance/exp2-capacity/monitoring
+LOG="scripts/performance/exp2-capacity/monitoring/resources-$(date -u +%Y%m%dT%H%M%SZ).csv"
+printf 'utc,container,cpu_percent,memory_usage,pids\n' > "$LOG"
+while true; do
+  docker stats --no-stream --format "$(date -u +%Y-%m-%dT%H:%M:%SZ),{{.Name}},{{.CPUPerc}},{{.MemUsage}},{{.PIDs}}" | tee -a "$LOG"
+  sleep 2
+done
+```
+
+Es muestreo periódico: el máximo registrado es el **máximo observado**, no una
+medición continua ni garantía de haber visto todos los picos. No interpretar
+la ausencia del contenedor k6 entre operaciones como consumo cero. Conservar
+CSV, meta, summary y muestras; anotar OOM, errores de exportación, disco libre
+y tiempos de arranque/reposo. La captura posterior del piloto anterior no mide
+el máximo de backend/PostgreSQL y no aporta el de k6.
+
+**Siguiente piloto ejecutable ahora:** mapa creciente 10/20/40/s, una repetición,
+con las mismas cuotas, referencia y kit; monitor ya arrancado:
+
+```bash
+CONDITION=pilot-map-ramping-v020
+node scripts/performance/block2/capacity-config.mjs scripts/performance/exp2-capacity/profiles/map-ramping.json --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json
+scripts/performance/run.sh exp2-capacity 1 --condition "$CONDITION" --size "$SIZE"
+node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
+```
+
+Comprueba la generación/exportación en el mayor perfil abierto de mapa propuesto;
+no convierte 40/s en tasa oficial ni garantiza que no haya descartes. Si k6 se
+acerca a sus límites, revisar antes de atribuir el resultado al servidor. Las
+rampas no acreditan capacidad sostenida; conservar las métricas por meseta.
+
+**Después de que José valide referencia y pool y Nacho confirme el preflight**:
+un piloto de `create-closed.json` y otro de `create-ramping.json`, una repetición
+cada uno, sin cambiar las cuotas. El cerrado alcanza 50 VUs y el creciente
+reserva más VUs entre escenarios: el piloto de mapa no acredita memoria/coste de
+cargar el pool completo por VU ni procesamiento asíncrono de altas. Pasar el mismo
+archivo maestro aprobado, no fabricar uno reducido para que el piloto quepa:
+
+```bash
+for NAME in create-closed create-ramping; do
+  CONDITION="pilot-$NAME-v020"
+  node scripts/performance/block2/capacity-config.mjs "scripts/performance/exp2-capacity/profiles/$NAME.json" scripts/performance/exp2-capacity/samples.json --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json || break
+  scripts/performance/run.sh exp2-capacity 1 --condition "$CONDITION" --size "$SIZE" || break
+  node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDITION" || break
+ done
+```
+
+Mantener el monitor durante ambas ejecuciones y comprobar reposo/colas entre ellas.
+Los tres pilotos adicionales suman **23 min 30 s de carga**, más restauraciones,
+arranques y reposo aún no cronometrados. No hace falta duplicar cada perfil fijo
+solo por probarlo: el fijo a 10/s ya ha funcionado y el creciente examina las tasas
+superiores; no sustituye las tres repeticiones de cada configuración oficial.
+
+Para cerrar el preflight: quotas numéricas en meta y código/datos correctos;
+privacidad y checks correctos; evidencia de CPU/RAM k6 durante el perfil y sin
+OOM/fallos de exportación; referencia/pool validados y crecimiento de la BD
+cuantificado; tiempos y disco suficientes. Descartes con k6 holgado pero tope de
+VUs/cuentas se informan como censura, no como prueba de saturación de la API.
+Si hace falta cambiar un perfil o recurso, fijarlo antes de la campaña y repetir
+solo el piloto afectado. Aún faltan las confirmaciones de Nacho y José.
 
 ## 5. Perfiles, muestras, tiempo y almacenamiento
 
