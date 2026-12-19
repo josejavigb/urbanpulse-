@@ -6,12 +6,21 @@ La integración de esta entrega se realiza mediante revisión y PR contra develo
 
 ## Arranque
 
-1. Iniciar PostgreSQL y backend según docs/deployment.md, con JWT_SECRET y perfil dev.
+1. Iniciar PostgreSQL y backend con perfil `dev` siguiendo
+   [desarrollo local](../../../development.md). Desde #359 (ADR-0024), el monolito
+   necesita `JWT_PRIVATE_KEY` (RSA PKCS#8) y `JWT_PUBLIC_KEY` (X.509/SPKI),
+   en PEM o Base64 en una línea. Generar el par una sola vez con
+   `node scripts/jwt-keys.mjs >> .env`; retirar antes las asignaciones vacías
+   de esas variables si se copió `.env.example`. No guardar claves en el repositorio,
+   capturas, resultados de carga ni logs. `.env` permanece ignorado por Git.
 2. En frontend: npm ci y npm run dev:urban-context.
 3. Abrir http://localhost:5173/urban-context-live.html: vista de Málaga
    (36.7213,-4.4214), sin marcadores inventados antes de consultar.
 4. Obtener un token de operador mediante el login existente de P1 (Swagger).
    Usar el id de una incidencia creada por la API existente. P5 no crea otro login.
+   Tras cambiar a RS256 o rotar el par, volver a iniciar sesión: los tokens anteriores
+   dejan de ser válidos. El navegador y el kit usan el token devuelto por login;
+   no necesitan leerlo ni conocer la clave privada.
 5. Introducir id/token: solo memoria, sin URL ni almacenamiento; recargar o cambiar
    consulta descarta el token. El contenedor final recibirá estos datos de la sesión.
 6. Consultar y revisar calidad/fuentes. Si falta el contexto, actualizar; un 404
@@ -24,6 +33,11 @@ La consulta ADMIN de auditoría puede filtrar por resourceType=INCIDENT y
 resourceId=id de incidencia: la asociación comparte historial con lifecycle.
 
 La preview /urban-context.html es sintética y no guarda en backend.
+
+El futuro servicio de datos externos recibirá **solo `JWT_PUBLIC_KEY`** para
+verificar firma/caducidad y exigir sus roles (ADR-0024). No se le entrega la
+privada ni se reutiliza el token del usuario como credencial del canal entre
+servicios: ese canal sigue ADR-0023. Esta guía no implementa ese servicio.
 build:urban-context genera ambas entradas en dist/urban-context. /api se reenvía
 al puerto 8080 en desarrollo; producción deberá servir API bajo el mismo origen.
 No se modifica App.tsx ni la navegación/sesión ajenas.
