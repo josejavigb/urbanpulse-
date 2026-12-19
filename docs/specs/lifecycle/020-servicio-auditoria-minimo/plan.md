@@ -29,7 +29,7 @@ Decisiones del plan:
   - `DELETE` en `audit_event_texts` se permite y el evento no cambia (criterio 12).
   - Un estado sin el otro lo rechaza el `CHECK`.
 - Verificar: `./mvnw -q -Dtest=AuditSchemaIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Errores y `X-Request-ID`
 
