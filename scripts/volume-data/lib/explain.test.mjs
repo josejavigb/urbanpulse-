@@ -82,6 +82,40 @@ describe('plantilla que ya tiene la migración', () => {
     assert.match(logs.join('\n'), /no se vuelve a aplicar/)
     assert.equal(fake.calls.filter(sql => sql.includes('priority_rank smallint')).length, 0)
   })
+
+  it('sin-indices borra los índices de la migración, comprueba que no están y sigue con las consultas', async () => {
+    const calls = []
+    const fake = {
+      async run(database, sql) {
+        calls.push(sql)
+        if (sql === MIGRATED_SQL) return 't\n'
+        if (sql.startsWith('drop index if exists')) return ''
+        if (sql.startsWith('select count(*) from pg_indexes')) return '0\n'
+        throw new Error('stop')
+      },
+    }
+    const logs = []
+    await assert.rejects(measure({ size: 10000, phase: 'sin-indices' }, { config, psql: fake, log: m => logs.push(m), ...restored }), /stop/)
+    const drops = calls.filter(sql => sql.startsWith('drop index if exists'))
+    assert.equal(drops.length, 1)
+    for (const name of ['incidents_priority_rank_created_idx', 'incidents_open_priority_rank_created_idx', 'incidents_open_location_idx']) {
+      assert.match(drops[0], new RegExp(`drop index if exists ${name};`))
+    }
+    assert.ok(!drops[0].includes('reporter'))
+    assert.match(logs.join('\n'), /Índices borrados/)
+  })
+
+  it('sin-indices con una plantilla sin la migración termina con un error claro', async () => {
+    await assert.rejects(measure({ size: 10000, phase: 'sin-indices' }, { config, psql: psql(false), log: () => {}, ...restored }),
+      /sin-indices necesita una plantilla migrada/)
+  })
+
+  it('--phase acepta sin-indices y las otras dos fases siguen igual', () => {
+    assert.equal(readExplainArgs(['--size', '1000', '--phase', 'sin-indices']).phase, 'sin-indices')
+    assert.equal(readExplainArgs(['--size', '1000', '--phase', 'antes']).phase, 'antes')
+    assert.equal(readExplainArgs(['--size', '1000', '--phase', 'despues']).phase, 'despues')
+    assert.throws(() => readExplainArgs(['--size', '1000', '--phase', 'otra']), ArgsError)
+  })
 })
 
 describe('ejecuciones y resumen', () => {
