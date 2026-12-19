@@ -91,7 +91,7 @@ Decisiones del plan:
   - `services/audit/README.md`: cómo arrancarlo y probar la ruta con `curl`.
 - Test que lo demuestra: criterio 14, a mano. `audit-service` queda `healthy`, y el mismo sobre enviado dos veces con `curl` da 201 y después 200.
 - Verificar: `docker compose --profile app up -d --build audit-service && docker compose ps audit-db audit-service`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Job de CI
 
