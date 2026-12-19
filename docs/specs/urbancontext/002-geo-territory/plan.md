@@ -1,7 +1,7 @@
 # Plan · 002 · Geometría territorial
 
 Issue #71; rama `feature/geo-territory`, sobre `feature/geo-distance` según
-excepción de PR encadenadas autorizada. Revisión humana final delegada.
+excepción de PR encadenadas.
 
 1. [x] `shared/geo/GeoBoundingBox.java` y constante de paquete en `GeoDistance`.
    Pruebas: círculos y extremos en `GeoTerritoryTest`.

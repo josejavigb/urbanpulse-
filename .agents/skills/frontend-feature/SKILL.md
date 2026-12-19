@@ -15,7 +15,7 @@ Fijada por la spec `frontend/001`:
 
 - `src/api/`: `client.ts` (`apiFetch`, `fetchBlob` y `ApiError`) y los tipos generados en `src/api/generated/`.
 - `src/session/`: `useSession()` con `user`, `login`, `register` y `logout`. El token va en `sessionStorage`.
-- `src/app/`: navegación con `react-router`. `access.ts` tiene las rutas con sus roles y su dueño; `routes.tsx`, la pantalla de cada una. Además, las guardas de rol, `Page` (la cabecera) y la barra inferior.
+- `src/app/`: navegación con `react-router`. `access.ts` tiene las rutas con sus roles y su dueño; `routes.tsx`, la pantalla de cada una. Además, las guardas de rol, `Page` (la cabecera) y la navegación superior (`TopNav`).
 - `src/ui/`: componentes y `tokens.css` de la guía visual.
 - `src/lib/`: `messageFor(code)`, `relativeTime`, `actorLabel` y los textos de estados, prioridades y roles.
 - `src/features/<módulo>/`: las pantallas de cada bloque. Cada dueño sustituye el hueco "En construcción" de su ruta.
@@ -29,7 +29,7 @@ Fijada por la spec `frontend/001`:
 4. **Mobile-first:** la interfaz se diseña para 360 px de ancho y se adapta al ordenador (ADR-0012).
 5. **Mapa:** `react-leaflet` con teselas de OpenStreetMap y su atribución, centrado en Málaga. Sirve para mostrar incidencias (RF08) y para elegir la posición de una nueva.
 6. **Localización:** la persona marca la posición en el mapa o escribe las coordenadas; `navigator.geolocation` es solo un punto de partida. Envía `locationSource` (`GPS`, `MAP` o `MANUAL`) y `accuracyMeters` **solo con GPS** (regla del backend, spec incidents/003). Contempla el permiso denegado; el GPS exige HTTPS fuera de `localhost`.
-7. **Adjuntos:** `<input type="file" accept="image/jpeg,image/png,video/mp4">` (en el móvil abre la cámara o la galería). Un fichero por petición (`POST /api/v1/incidents/{id}/attachments`, campo `file`), máximo 20 MB por fichero. Valida tipo y tamaño en el cliente (RF05); el servidor vuelve a validar, por el contenido real. Los tipos permitidos están en ADR-0010 y el contrato en la spec `incidents/005`. Para mostrar una foto, `fetchBlob` (el `<img src>` no manda el token).
+7. **Adjuntos:** `<input type="file" accept="image/jpeg,image/png,video/mp4">` (en el móvil abre la cámara o la galería). Un fichero por petición (`POST /api/v1/incidents/{id}/attachments`, campo `file`), máximo 20 MB por fichero. Valida tipo y tamaño en el cliente (RF05); el servidor vuelve a validar, por el contenido real. Los tipos permitidos están en ADR-0010 y ADR-0028: el servidor admite también MOV (`video/quicktime`), aunque la interfaz todavía no lo ofrece. El contrato, en las specs `incidents/005` y `incidents/016`. Para mostrar una foto, `fetchBlob` (el `<img src>` no manda el token).
 8. **Lógica geoespacial en el backend** (ADR-0006): el cliente solo pinta y envía coordenadas; no calcula proximidad ni asocia activos.
 9. **Consistencia eventual** (ADR-0004): tras crear una incidencia, su contexto y sus duplicados pueden tardar. Muestra un estado "calculando…", no un error.
 10. **Estado:** local con React. No metas una librería de estado global sin un ADR.

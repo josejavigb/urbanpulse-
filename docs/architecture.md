@@ -11,7 +11,7 @@ El enunciado pide **la solución más sencilla que cumpla los atributos de calid
 ```mermaid
 flowchart LR
     ciudadano([Ciudadano])
-    personal([Operador, técnico<br/>y administrador])
+    personal([Operador, técnico,<br/>administrador y auditor])
 
     subgraph UrbanPulse
         web["Aplicación web<br/>React + TypeScript + Vite, Leaflet"]
@@ -54,7 +54,7 @@ El código del backend se organiza por dominio, no por capas (ADR-0003). Cada m�
 | `identity` | P1 | Usuarios, registro y login con JWT, roles, categorías, departamentos y registro de auditoría | RF01, RF02, RF18, RF19 | `CurrentUserService`, `CatalogService`, `UserDirectory`, `Role` |
 | `incidents` | P2 | Incidencias, localización, adjuntos y comentarios | RF03–RF06, RF13 | `IncidentService`, `AttachmentService`, `CommentService`; eventos `IncidentCreated` y `CommentAdded` |
 | `lifecycle` | P3 | Cambios de estado, asignación, prioridad, avisos en la app y por correo, y cierre automático por plazo ([mapa del módulo](specs/lifecycle/README.md)) | RF09–RF12, RF14 | `StatusChangeService`, `AssignmentService`, `PriorityService`, `NotificationService`; eventos `IncidentStatusChanged` e `InformationRequested` |
-| `search` | P4 | Búsqueda y filtros del personal, mapa, duplicados, estadísticas y análisis zonal | RF07, RF08, RF15–RF17 | En desarrollo |
+| `search` | P4 | Búsqueda y filtros del personal, mapa, duplicados, estadísticas y análisis zonal | RF07, RF08, RF15–RF17 | `IncidentMapService`, `StaffIncidentInboxService`, `DuplicateSearchService`, `DuplicateDetectionService` |
 | `urbancontext` | P5 | Barrio, distrito y activos cercanos de cada incidencia, a partir de los datos abiertos, con degradación controlada | RF21–RF24, RF26 | `UrbanContextService`, `UrbanContextOperatorService` |
 | `shared` | P1 | Lo común: errores (`DomainException` y ProblemDetail), paginación por cursor, utilidades geo, el evento `AuditableAction` y el canal de entrega a los servicios (`shared.delivery`, spec `shared/004`) | — | — |
 
@@ -70,7 +70,8 @@ flowchart LR
     lifecycle --> identity
     search["search (P4)"] --> incidents
     search --> identity
-    search -. "solo incidentIdsAssignedTo" .-> lifecycle
+    search -. "solo lo que permite ADR-0019" .-> lifecycle
+    search -. "solo UrbanContextService (ADR-0015)" .-> urbancontext
     urbancontext["urbancontext (P5)"] -. "solo sus eventos" .-> incidents
     urbancontext --> identity
 ```
@@ -82,9 +83,11 @@ flowchart LR
 
 | Evento | Publica | Consume | Para qué |
 |---|---|---|---|
-| `IncidentCreated` | `incidents` | `urbancontext` | Calcular el contexto urbano sin retrasar el alta (RF26) |
+| `IncidentCreated` | `incidents` | `urbancontext` y `search` | Calcular el contexto urbano (RF26) y buscar candidatos a duplicado (RF16) sin retrasar el alta |
 | `IncidentStatusChanged` | `lifecycle` | `lifecycle` (avisos) | Avisar al ciudadano del cambio de estado |
 | `InformationRequested` | `lifecycle` | `lifecycle` (avisos) | Avisar al ciudadano de que le piden información |
+| `IncidentAssigned` | `lifecycle` | `lifecycle` (avisos) | Avisar al departamento, al técnico o al equipo asignados |
+| `IncidentPriorityChanged` | `lifecycle` | — (lo escuchará `search` para el panel, DD-006) | Mantener los indicadores del panel sin consultar `lifecycle` |
 | `CommentAdded` | `incidents` | `lifecycle` (avisos) | Avisar al operador cuando el ciudadano responde |
 | `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18), con la incidencia y los estados si los trae (spec `shared/005`) |
 
@@ -96,6 +99,9 @@ flowchart LR
 
 - **Cierre automático** (`lifecycle`): cada día cierra las incidencias que llevan N días resueltas sin reabrir. El actor del cambio es nulo, que significa "Sistema".
 - **Importación de catálogos** (`urbancontext`): descarga diaria de los datos abiertos. Está desactivada por defecto ([deployment.md](deployment.md)).
+- **Conciliación de adjuntos** (`incidents`): caduca las subidas reservadas que no terminaron y borra los ficheros sin fila (ADR-0028).
+- **Correos atascados** (`lifecycle`): marca `FAILED` los correos que llevan demasiado tiempo en `SENDING`, sin reenviarlos.
+- **Métricas del registro de eventos** (`shared`): cuenta las publicaciones pendientes para Prometheus (ADR-0027).
 
 ## Ciclo de vida de una incidencia
 
@@ -110,6 +116,7 @@ stateDiagram-v2
     ASSIGNED --> ASSIGNED: reasignar a otro departamento
     ASSIGNED --> IN_PROGRESS: el técnico empieza
     IN_PROGRESS --> RESOLVED: el técnico resuelve
+    IN_PROGRESS --> ASSIGNED: reasignar en curso
     RESOLVED --> CLOSED: cerrar, o pasa el plazo
     RESOLVED --> REOPENED: reabrir
     REOPENED --> ASSIGNED: reasignar
@@ -125,9 +132,10 @@ stateDiagram-v2
 
 - **Esquema con Flyway** (ADR-0005): una migración nueva por cambio, con el nombre del módulo. Hibernate solo valida (`ddl-auto: validate`).
 - **Tablas por módulo:**
-  - `identity`: `users`, `categories`, `departments`, `audit_logs`;
+  - `identity`: `users`, `categories`, `departments`, `user_departments`, `teams`, `team_members`, `audit_logs`;
   - `incidents`: `incidents`, `attachments`, `comments`;
-  - `lifecycle`: `status_changes`, `assignments`, `priority_changes`, `notifications`, `notification_preferences`;
+  - `lifecycle`: `status_changes`, `assignments`, `priority_changes`, `priority_suggestions`, `auto_close_deadlines`, `notifications`, `notification_preferences`;
+  - `search`: `duplicate_candidates`;
   - `urbancontext`: `urban_areas`, `urban_assets`, `urban_source_states`, `urban_contexts`, `external_observations`;
   - comunes: `event_publication`, el registro de eventos (cada publicación se borra al completarse), y `failed_events`, los eventos que un servicio rechazó (spec `shared/004`).
 - **Sin claves ajenas entre módulos:** cada módulo guarda el id del otro como un número.
@@ -156,7 +164,7 @@ Convenciones de ADR-0008:
 Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y adaptada al ordenador.
 
 - **Sesión:** el token se guarda en `sessionStorage`, y la sesión caduca con él.
-- **Navegación:** `react-router`, con una ruta por pantalla y los roles que pueden verla (`src/app/access.ts`). La barra inferior cambia según el rol.
+- **Navegación:** `react-router`, con una ruta por pantalla y los roles que pueden verla (`src/app/access.ts`). La navegación superior cambia según el rol.
 - **Cliente de la API:** tipos generados desde el contrato, el token en cada petición y errores tipados con su `code`.
 - **Mapas:** Leaflet con teselas de OpenStreetMap.
 - **Estilo:** la guía visual de `docs/frontend/guia-visual/`, con una sola paleta (`tokens.css`) y un solo componente de cada cosa (`src/ui/`).
@@ -194,6 +202,19 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0011 | Estrategia de pruebas e integración continua |
 | 0012 | Cliente web React + TypeScript con Leaflet |
 | 0013 | Correo como segundo canal de notificaciones |
-| 0014 | `search` consulta las asignaciones de `lifecycle` para filtrar por departamento |
+| 0014 | `search` consulta las asignaciones de `lifecycle` para filtrar por departamento: sustituido por 0019 |
 | 0015 | `search` consulta `UrbanContextService` para listar distritos y filtrar lotes acotados por distrito |
 | 0016 | RF08 devuelve puntos limitados y `truncated`, sin cursor ni COUNT; los demás listados conservan ADR-0008 |
+| 0017 | Observaciones de la AEMET en el contexto, con su procedencia temporal (propuesto) |
+| 0018 | UUID estable de la incidencia junto al id numérico |
+| 0019 | Lo que `search` puede usar de `lifecycle` para el panel de operación |
+| 0020 | Servicio de auditoría con su propia base de datos, alimentado desde el registro de eventos |
+| 0021 | Rol `AUDITOR`, de solo lectura de la auditoría |
+| 0022 | Servicios de auditoría y de datos externos, una base de datos por servicio y nginx para la web |
+| 0023 | Comunicación con los servicios por HTTP desde el registro de eventos, con un sobre común |
+| 0024 | Tokens firmados con RS256 y verificados con la clave pública |
+| 0025 | Resiliencia común con Resilience4j |
+| 0026 | Cabecera `Idempotency-Key` para repetir sin duplicar |
+| 0027 | Observabilidad con Actuator, Micrometer, Prometheus y Grafana, y medición con k6 |
+| 0028 | Subida de adjuntos con reserva, idempotencia por fichero y conciliación |
+| 0029 | Reporte del ciudadano separado de la incidencia operativa (propuesto) |

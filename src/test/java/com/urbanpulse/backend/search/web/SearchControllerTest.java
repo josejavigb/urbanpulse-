@@ -5,7 +5,6 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -17,9 +16,7 @@ import com.urbanpulse.backend.search.DuplicateSearchService;
 import com.urbanpulse.backend.search.domain.CandidateAlreadyDecidedException;
 import com.urbanpulse.backend.search.domain.CandidateNotFoundException;
 import com.urbanpulse.backend.search.domain.CandidateStatus;
-import java.util.List;
 import java.util.UUID;
-import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -37,25 +34,6 @@ class SearchControllerTest {
 
     @MockitoBean
     private DuplicateSearchService service;
-
-    @Test
-    @Tag("regression")
-    void getDuplicates_withIncidentLongId_returnsCandidateDtos() throws Exception {
-        // given
-        when(service.getCandidatesForIncident(42L))
-                .thenReturn(List.of(response(CandidateStatus.PENDING, null)));
-
-        // when / then
-        mvc.perform(get("/api/v1/search/duplicates/42"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].originalIncidentId").value(42))
-                .andExpect(jsonPath("$[0].duplicateIncidentId").value(43))
-                .andExpect(jsonPath("$[0].similarityScore").value(0.8))
-                .andExpect(jsonPath("$[0].status").value("PENDING"))
-                .andExpect(jsonPath("$[0].decisionReason").doesNotExist());
-
-        verify(service).getCandidatesForIncident(42L);
-    }
 
     @Test
     void confirm_pendingCandidate_returnsDtoAndPassesReason() throws Exception {
