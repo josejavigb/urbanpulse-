@@ -100,7 +100,7 @@ Decisiones del plan:
   - Si no, Java 17 y `./mvnw -B verify` en `services/audit/`.
 - Test que lo demuestra: criterio 16. El job corre en esta PR y se salta en una que no toca el servicio.
 - Verificar: el run del CI de la PR.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
