@@ -27,9 +27,7 @@ final class PaginationRule {
             "/api/v1/priority-suggestions", new Exception(Kind.CATALOG, "una fila por categoría como mucho"),
             "/api/v1/departments/{id}/teams", new Exception(Kind.CATALOG, "equipos de un departamento (spec identity/014)"),
             "/api/v1/departments/{id}/technicians", new Exception(Kind.CATALOG, "técnicos de un departamento (spec identity/014)"),
-            "/api/v1/search/map-incidents", new Exception(Kind.APPROVED, "selección acotada con truncated (ADR-0016)"),
-            "/api/v1/search/duplicates/{incidentId}", new Exception(Kind.TEMPORARY,
-                    "pendiente de paginar por su dueño (P4, DD-001 RQ-05; issue #344)"));
+            "/api/v1/search/map-incidents", new Exception(Kind.APPROVED, "selección acotada con truncated (ADR-0016)"));
 
     private PaginationRule() {
     }
