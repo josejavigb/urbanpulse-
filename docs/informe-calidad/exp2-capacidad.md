@@ -1,6 +1,6 @@
 # Experimento 2 · Capacidad
 
-**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** metodología preparada; campaña oficial sin ejecutar.
+**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** v0.2.0 congelada; campaña oficial pendiente de ejecutarse en el ordenador del responsable.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
 
@@ -26,8 +26,8 @@ Una operación por ejecución; al menos **tres repeticiones por configuración**
 
 | Parámetro | Regla y procedencia | Valor oficial |
 |---|---|---|
-| Código y entorno | Tag/SHA de #234, máquina común y límites efectivos | No disponible: v0.2.0 sin congelar |
-| Dataset | Tamaño, semilla, fecha, versión, Flyway, huella y `verified_at` de José | Pendiente de la referencia congelada |
+| Código y entorno | v0.2.0, máquina de Juanjo (#369) y límites efectivos | SHA 0caed20e6d7322adeb5eec5608a46eb3f54c324b; inventario/cuotas pendientes |
+| Dataset | Script v2 del tag, semilla/fecha/huella y `verified_at` | Propuesta: 10.000, semilla 42, fecha 2026-11-01; confirmar referencia con José |
 | Carga | Secuencia creciente de VUs o tasas; cada rampa seguida de su meseta | Pendiente del presupuesto y línea base congelados |
 | Duraciones y pacing | En JSON del perfil, idénticos entre repeticiones; ≤50 min con márgenes | Pendientes; no usar ejemplos sintéticos como valores oficiales |
 | Análisis de degradación | Baseline comparable, métrica, tolerancia y K ventanas consecutivas antes de ver resultados | No acordado; sin ello no se declara un punto de degradación |
@@ -46,7 +46,7 @@ El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e ident
 
 ### Versión de datos y reportes
 
-La campaña **v0.2.0 utilizará scriptVersion 2**. #353 y v3 quedan para después de congelar. Según #358, generar la referencia con `scripts/volume-data` de la misma etiqueta medida y conservar su versión y huella en `meta.json`. Las comprobaciones técnicas de v3 no son datos oficiales ni se mezclan con esta campaña.
+La campaña usa exclusivamente **v0.2.0, scriptVersion 2, HS256 y el kit de esa etiqueta**. #353/v3 y RS256 pertenecen a etapa 4. Según #358, generar la referencia con el script de la etiqueta medida y conservar su versión y huella en `meta.json`. Todas las condiciones y repeticiones se ejecutan en el ordenador de Juanjo (#369); no se comparan valores absolutos con otras máquinas ni se toma exp1 de otro ordenador como baseline de degradación.
 
 ### Fases y suficiencia de evidencia
 
@@ -56,7 +56,7 @@ Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ve
 
 ## 3. Cómo reproducirlo
 
-Solo después de #234 y con el manifiesto acordado. Comandos desde la raíz; `perfil.json` y, para altas, `muestras.json` son entradas aprobadas con huella, no archivos ya publicados aquí:
+La etiqueta ya existe. Los [comandos e inventario de la campaña](../specs/search/009-capacidad-picos/campaign-v020/COMMANDS.md) separan el checkout congelado de develop e incluyen propuestas de seis perfiles, cuentas, particiones de muestras y cuotas parametrizadas. Falta validar esos parámetros en el ordenador de medida y acordarlos con Nacho/José. Los siguientes comandos usan únicamente el kit de v0.2.0 y entradas aprobadas con huella:
 
 ```bash
 git switch --detach v0.2.0

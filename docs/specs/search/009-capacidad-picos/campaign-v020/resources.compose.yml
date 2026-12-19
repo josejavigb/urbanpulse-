@@ -1,0 +1,11 @@
+# Entrada de configuración, no modifica el Compose congelado. Definir los seis valores antes de usarla.
+services:
+  backend:
+    cpus: ${EXP2_BACKEND_CPUS:?define EXP2_BACKEND_CPUS}
+    mem_limit: ${EXP2_BACKEND_MEMORY:?define EXP2_BACKEND_MEMORY}
+  postgres:
+    cpus: ${EXP2_POSTGRES_CPUS:?define EXP2_POSTGRES_CPUS}
+    mem_limit: ${EXP2_POSTGRES_MEMORY:?define EXP2_POSTGRES_MEMORY}
+  k6:
+    cpus: ${EXP2_K6_CPUS:?define EXP2_K6_CPUS}
+    mem_limit: ${EXP2_K6_MEMORY:?define EXP2_K6_MEMORY}
