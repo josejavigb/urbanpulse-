@@ -23,6 +23,17 @@ test('hardware proposals respect frozen accounts, JWT horizon and disjoint write
     }
   }
 });
+test('regression: fixed-rate profiles differ only in offered rate for frozen campaign comparability', () => {
+  for (const operation of ['map', 'create']) {
+    const read = suffix => {
+      const p = JSON.parse(readFileSync(new URL(`${operation}-fixed${suffix}.json`, directory), 'utf8'));
+      delete p.rate;
+      return p;
+    };
+    assert.deepEqual(read(''), read('-20'));
+    assert.deepEqual(read(''), read('-40'));
+  }
+});
 test('teacher VU levels are represented only within the frozen account budget', () => {
   const read = name => JSON.parse(readFileSync(new URL(name, directory), 'utf8'));
   assert.deepEqual(capacityExecution(read('create-closed.json')).levels.map(x => x.load), [10, 25, 50]);

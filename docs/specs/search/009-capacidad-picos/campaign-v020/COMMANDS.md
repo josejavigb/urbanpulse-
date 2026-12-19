@@ -185,7 +185,7 @@ pool con Nacho/José. Los pasos siguientes preparan la campaña, no inventan mue
 | mapa cerrado | 2, 5, 10 VUs | 470 s | — |
 | altas cerrado | 10, 25, 50 VUs | 470 s | 7×6250 = 43.750 |
 | mapa/altas llegada creciente | 10, 20, 40/s | 470 s cada uno | altas: 7×5000 = 35.000 |
-| mapa/altas llegada fija | 10, 20, 40/s, un JSON por tasa | 160 s por configuración | altas: 2500 / 5000 / 10.000 |
+| mapa/altas llegada fija | 10, 20, 40/s, un JSON por tasa | 160 s por configuración | altas: 10.000, igual en las tres tasas |
 
 Mesetas 120 s, rampas 15 s, calentamiento 30 s, gracefulStop 5 s; pacing
 cerrado 1 s. Cada rampa/meseta conserva su escenario del adaptador congelado.
@@ -207,6 +207,9 @@ Se reutiliza entre configuraciones/repeticiones gracias a la restauración, nunc
 entre escenarios de una ejecución. No duplicar puntos para que quepan. José
 valida municipio/categorías/densidad, proximidad a la referencia, duplicados
 esperados, distribución/orden, huella y tamaño de referencia. Fuera de Git.
+En llegada fija se conserva la misma reserva (5000 por escenario) y el mismo
+archivo completo/huella en las tres tasas: el adaptador solo permite variar
+`rate`, no particiones, condiciones ni otros parámetros de una misma curva.
 
 Diez configuraciones × tres repeticiones: **142 min de carga**. Añadir 30
 restauraciones/arranques/reposos (estimación 2–5 min cada uno), generación/build
@@ -244,16 +247,33 @@ node scripts/performance/block2/capacity-config.mjs scripts/performance/exp2-cap
 scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size "$SIZE"
 ```
 
-Repetir generando primero el manifiesto con `map-ramping`, `create-ramping`,
-`map-fixed`, `create-fixed`, `map-fixed-20`, `create-fixed-20`, `map-fixed-40`,
-`create-fixed-40`; condición con el mismo nombre más `-v020`. Cada perfil create
-lleva el archivo de muestras como segundo argumento. Guardar manifiesto final
-con resultados, sin editar meta. Alternar mapa/altas y anotar orden; nada paralelo.
-Tras cada condición:
+Para ejecutar las diez configuraciones, **usar este bucle en lugar de repetir
+los dos ejemplos anteriores**. En llegada fija se conserva la misma condición
+en todas las tasas para permitir el análisis por niveles del kit congelado:
+
+```bash
+mkdir -p scripts/performance/exp2-capacity/manifests
+for NAME in map-closed create-closed map-ramping create-ramping map-fixed create-fixed map-fixed-20 create-fixed-20 map-fixed-40 create-fixed-40; do
+  case "$NAME" in
+    map-fixed*) CONDITION=map-fixed-v020 ;;
+    create-fixed*) CONDITION=create-fixed-v020 ;;
+    *) CONDITION="$NAME-v020" ;;
+  esac
+  ARGS=("scripts/performance/exp2-capacity/profiles/$NAME.json")
+  if [[ "$NAME" == create-* ]]; then ARGS+=(scripts/performance/exp2-capacity/samples.json); fi
+  node scripts/performance/block2/capacity-config.mjs "${ARGS[@]}" --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json || break
+  cp scripts/performance/exp2-capacity/operations.json "scripts/performance/exp2-capacity/manifests/$NAME.json"
+  scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size "$SIZE" || break
+  node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDITION" || break
+done
+```
+
+No relanzar el bucle entero después de una interrupción: revisar qué repeticiones
+terminaron y continuar solo lo pendiente. Guardar manifiestos/meta originales;
+no ejecutar condiciones en paralelo. Archivar después de cada configuración:
 
 ```bash
 node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
-node scripts/performance/kit/report.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
 mkdir -p /e/UrbanPulse-exp2
 tar -cf "/e/UrbanPulse-exp2/$CONDITION.tar" "scripts/performance/results/exp2-capacity/$CONDITION"
 tar -tf "/e/UrbanPulse-exp2/$CONDITION.tar" > /dev/null
@@ -261,6 +281,38 @@ tar -tf "/e/UrbanPulse-exp2/$CONDITION.tar" > /dev/null
 
 En WSL usar `/mnt/e/UrbanPulse-exp2`. No archivar `.env`, cookies ni claves.
 Comprobar privacidad antes de compartir. E: almacena archivos; no la base activa.
+
+Para la tabla común, separar las tasas por **copias sin modificar de meta y
+summary**; las muestras crudas permanecen en sus carpetas originales. No pasar
+las nueve repeticiones de tasas diferentes a un único `report.mjs`:
+
+```bash
+node --input-type=module <<'JS'
+import { readdirSync, readFileSync, mkdirSync, copyFileSync } from 'node:fs';
+const root = 'scripts/performance/results/exp2-capacity';
+const out = 'scripts/performance/results/exp2-analysis';
+for (const c of readdirSync(root, { withFileTypes: true }).filter(x => x.isDirectory() && !x.name.startsWith('pilot-'))) {
+  for (const r of readdirSync(`${root}/${c.name}`, { withFileTypes: true }).filter(x => x.isDirectory())) {
+    const src = `${root}/${c.name}/${r.name}`;
+    const m = JSON.parse(readFileSync(`${src}/meta.json`));
+    const p = m.parameters.profile;
+    const group = c.name + (p.model === 'constant-arrival-rate' ? `-rate-${p.rate}` : '');
+    const dest = `${out}/${group}/${r.name}`;
+    mkdirSync(dest, { recursive: true });
+    copyFileSync(`${src}/meta.json`, `${dest}/meta.json`);
+    for (const op of m.parameters.operations) {
+      mkdirSync(`${dest}/${op}`, { recursive: true });
+      copyFileSync(`${src}/${op}/summary.json`, `${dest}/${op}/summary.json`);
+    }
+  }
+}
+JS
+node scripts/performance/kit/report.mjs scripts/performance/results/exp2-analysis/map-fixed-v020-rate-10
+```
+
+Repetir report.mjs por grupo/modelo/operación. Si faltan repeticiones o hay
+repeticiones duplicadas/params incompatibles, conservar el rechazo y corregir
+el conjunto de evidencias, nunca editar meta para forzar comparabilidad.
 
 ## 7. Análisis y cierre
 

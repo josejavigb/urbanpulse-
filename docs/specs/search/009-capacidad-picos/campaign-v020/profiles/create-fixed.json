@@ -9,5 +9,5 @@
   "durationSeconds": 120,
   "preAllocatedVUs": 50,
   "maxVUs": 50,
-  "samplesPerScenario": 1250
+  "samplesPerScenario": 5000
 }
