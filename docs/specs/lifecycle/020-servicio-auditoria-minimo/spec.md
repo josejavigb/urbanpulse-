@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: implementada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF18]
 autor: Jose Javier
