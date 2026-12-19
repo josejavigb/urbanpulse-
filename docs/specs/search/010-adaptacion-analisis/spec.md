@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: implementada
 modulo: search
 rf: [RF03, RF08]
 autor: Juanjo
@@ -9,6 +9,8 @@ fecha: 2026-11-15
 # 010 · Adaptación y análisis offline de capacidad y pico
 
 Issue [#184](https://github.com/josejavigb/urbanpulse-/issues/184). Preparación anterior: [#183](https://github.com/josejavigb/urbanpulse-/pull/183).
+
+> **Estado (2026-12-19):** implementada como hito de adaptación y análisis (#185 y #340 integradas). La campaña oficial (#238) y sus resultados siguen abiertos.
 
 ## Objetivo y autorización
 
