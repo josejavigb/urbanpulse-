@@ -57,10 +57,11 @@ test('operations.json: cada operación tiene SLO, su runner y está en las dos c
     assert.ok(new RegExp(`^  ${name}: `, 'm').test(SCRIPT), `volume.js no tiene runner para ${name}`);
     assert.match(name, /^[a-z_]+$/, 'consoleSummary solo lee nombres de minúsculas y guiones bajos');
   }
-  for (const condition of ['base', 'sin-indices']) {
-    assert.deepEqual(CONFIG.conditions[condition].operations, CONFIG.order);
-    assert.equal(CONFIG.conditions[condition].seedC5, true);
-  }
+  // base mide las 14. sin-indices solo lo que los índices de la 014 cambian (C1, C2 y el alta): C4 y C5 usan otros índices
+  assert.deepEqual(CONFIG.conditions.base.operations, CONFIG.order);
+  assert.deepEqual(CONFIG.conditions['sin-indices'].operations, [
+    'inbox_default', 'inbox_filtered', 'inbox_cursor', 'inbox_department', 'map_center', 'map_city', 'create_incident']);
+  for (const condition of ['base', 'sin-indices']) assert.equal(CONFIG.conditions[condition].seedC5, true);
   assert.equal(CONFIG.conditions['sin-indices'].dropQueryIndexes, true);
   assert.equal(CONFIG.conditions.base.dropQueryIndexes, undefined);
   assert.equal(CONFIG.script, 'volume.js');
@@ -80,4 +81,14 @@ test('C4: la página profunda baja hasta 1.000 filas y prueba tamaños de págin
   assert.equal(DEEP_PAGE_SIZES.at(-1), 1, 'el último tamaño sirve con cualquier ciudadano que tenga dos incidencias');
   for (const size of DEEP_PAGE_SIZES) assert.ok(deepPages(size) * size >= DEEP_MAX_ROWS);
   assert.equal(deepPages(100), 10);
+});
+
+test('sin-indices es un subconjunto de base, sin C4 ni C5, y mantiene inbox_department', () => {
+  const base = CONFIG.conditions.base.operations;
+  const sin = CONFIG.conditions['sin-indices'].operations;
+  assert.ok(sin.every(name => base.includes(name)));
+  assert.ok(sin.includes('inbox_department'));
+  assert.deepEqual(sin.filter(name => /^(mine_|attachments_|comments_)/.test(name)), []);
+  assert.equal(base.length, 14);
+  assert.equal(sin.length, 7);
 });
