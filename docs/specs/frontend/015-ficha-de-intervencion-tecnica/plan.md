@@ -9,7 +9,7 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 - La rama sale de `develop 829582c`; no incorporar por cuenta propia la rama de #275 ni modificarla para esta funcionalidad.
 - Antes de implementar, comprobar que #275 esté integrada en `develop` y actualizar esta rama. Reutilizar sus tipos/cliente de asignaciones, su control de refresco y sus listas. #275 ya tiene CI verde y aprobación de Fernando, pero el merge necesita autorización explícita y no forma parte de este plan.
 - Si llegan cambios de #192/#198, revisar los contratos reales antes de continuar; no simular su seguridad en producción.
-- Juanjo autorizó expresamente el merge tras comprobar la aprobación y todos los checks verdes: #275 integrada en `develop f38c957`; rama actualizada por fast-forward antes de implementar. No se ha fusionado ninguna otra PR como parte de esta entrega.
+- #275 integrada en `develop f38c957`, con su aprobación y todos los checks en verde; rama actualizada por fast-forward antes de implementar.
 - Ficheros: ninguno funcional en este paso. Test: comprobar base, árbol limpio, spec/plan de #275 y contratos de asignación/resolución presentes.
 - Verificar: `git fetch origin develop:refs/remotes/origin/develop`, `git log`, `git status`, lectura del contrato generado. No hace falta ejecutar suites para esta comprobación documental.
 - [x] Hecho: base `f38c957`, aprobación y contratos comprobados antes de implementar.

@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: implementada
 modulo: frontend
 rf: [RF08]
 autor: Javi

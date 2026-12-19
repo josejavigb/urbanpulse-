@@ -2,8 +2,7 @@
 
 Issue #137. Rama feature/frontend-incident-detail desde develop 2859cdd,
 actualizada contra 586f8eb con #131 integrada.
-La base P1 #126 está integrada. Spec y plan corresponden al encargo frontend
-confirmado por el usuario; decisiones rutinarias delegadas, revisión al final.
+La base P1 #126 está integrada.
 
 1. Cliente tipado y colecciones por cursor en features/incidents/detail.
    Tests MSW: rutas/parámetros, errores, paginación y cancelación.
@@ -108,7 +107,7 @@ desde develop; no se usa una rama mixta ni se hace merge de PR.
 
 ## Presentación del criterio 6 · issue #160
 
-Continuación autorizada el 2026-11-05 por el usuario: mejoras visuales conforme a la guía existente, sin funciones nuevas y sin merge. Independiente de #159; rama desde develop a1b3f0b.
+Continuación del 2026-11-05: mejoras visuales conforme a la guía existente, sin funciones nuevas y sin merge. Independiente de #159; rama desde develop a1b3f0b.
 
 1. Lista temporal accesible: `IncidentHistory.tsx` y su prueba de orden/cursor en `IncidentDetailPage.test.tsx`. Añadir nombre accesible y rol de lista para conservar la semántica al retirar la numeración visual. Primero comprobar la prueba en rojo; después conservar todos los elementos y aserciones de paginación/orden.
    - Verificar: `npx vitest run src/features/incidents/detail/IncidentDetailPage.test.tsx`.
