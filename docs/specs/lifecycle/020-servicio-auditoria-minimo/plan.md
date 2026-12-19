@@ -80,7 +80,7 @@ Decisiones del plan:
 - Ficheros: `services/audit/docs/openapi.json` y `OpenApiContractTest.java`, que funciona como el del monolito: compara `/v3/api-docs` con la instantánea y la regenera con `-DupdateSnapshot=true`.
 - Test que lo demuestra: `OpenApiContractTest` (criterio 15).
 - Verificar: `./mvnw -q -Dtest=OpenApiContractTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Docker y Docker Compose
 
