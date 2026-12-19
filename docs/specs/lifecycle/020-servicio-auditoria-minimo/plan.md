@@ -73,7 +73,7 @@ Decisiones del plan:
   - Actor nulo (criterio 4). Sin `incidentUuid`, con el recurso de `data` (criterio 5).
   - Con `detail`: texto y sal en su tabla, huella correcta y `payload` sin el texto (criterio 11). Sin `detail`: sin fila de texto ni huella (criterio 13).
 - Verificar: `./mvnw -q -Dtest=AuditEventIngestionIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Contrato OpenAPI
 
