@@ -19,7 +19,7 @@ Decisiones del plan:
   - `application.yml`: las variables y los puertos de la [spec](spec.md#configuración).
 - Test que lo demuestra: `AuditApplicationTests` (el contexto arranca contra PostgreSQL de Testcontainers).
 - Verificar: `./mvnw -q -Dtest=AuditApplicationTests test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Esquema: registro y textos libres
 
