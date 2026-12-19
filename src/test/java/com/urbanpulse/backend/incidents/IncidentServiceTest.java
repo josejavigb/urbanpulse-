@@ -404,6 +404,33 @@ class IncidentServiceTest {
     }
 
     @Test
+    void create_withValidCommand_auditCarriesTheUuidOfTheCreatedIncident() {
+        // given: el servicio de auditoría (DD-003, spec shared/005) necesita el UUID de la incidencia (ADR-0018)
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        when(catalogService.categoryExists(3L)).thenReturn(true);
+        when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        // when
+        service.create(command());
+
+        // then: la auditoría lleva el mismo UUID que IncidentCreated, conserva su eventId y no declara cambio de estado
+        ArgumentCaptor<Incident> savedCaptor = ArgumentCaptor.forClass(Incident.class);
+        verify(repository).save(savedCaptor.capture());
+        ArgumentCaptor<IncidentCreated> eventCaptor = ArgumentCaptor.forClass(IncidentCreated.class);
+        ArgumentCaptor<AuditableAction> auditCaptor = ArgumentCaptor.forClass(AuditableAction.class);
+        verify(eventPublisher).publishEvent(eventCaptor.capture());
+        verify(eventPublisher).publishEvent(auditCaptor.capture());
+        AuditableAction audit = auditCaptor.getValue();
+        assertThat(audit.incidentUuid()).isNotNull()
+                .isEqualTo(savedCaptor.getValue().getUuid())
+                .isEqualTo(eventCaptor.getValue().incidentUuid());
+        assertThat(audit.eventId()).isNotNull();
+        assertThat(audit.fromStatus()).isNull();
+        assertThat(audit.toStatus()).isNull();
+    }
+
+    @Test
     void create_withActiveCategory_savesCategoryId() {
         // given
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);

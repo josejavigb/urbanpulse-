@@ -220,11 +220,13 @@ pool con Nacho/José. Los pasos siguientes preparan la campaña, no inventan mue
 
 ### Ensayo ya realizado y pilotos que faltan
 
-El [registro preliminar del 19 de diciembre](pilot-20261219.md) recoge los datos
-comunicados por Juanjo del run `20261219T143732Z-r1`: mapa a 10/s, sin errores ni
-descartes. **No cuenta como repetición oficial ni acredita capacidad máxima**.
-No hay que repetirlo solo para completar tres pilotos. Falta observar k6 durante
-carga y comprobar las escrituras/modelos más exigentes antes de fijar perfiles.
+El [registro preliminar del 19 de diciembre](pilot-20261219.md) recoge dos
+pilotos: fijo a 10/s y creciente 10/20/40/s, sin errores ni descartes comunicados.
+El CSV del segundo confirma máximos observados k6 de 25,81 % CPU y 31,71 MiB,
+sin indicios de saturación del generador en esas muestras. **No son resultados
+oficiales ni acreditan capacidad máxima**. El preflight de mapa propuesto ya se
+ha ejecutado; no repetirlo solo para reunir tres pilotos. Siguen pendientes las
+escrituras con pool validado y la decisión sobre un rango exploratorio mayor.
 
 En una **segunda ventana de Git Bash**, desde el checkout congelado, comenzar
 el registro antes de lanzar cada piloto. No requiere copiar JWT ni variables
@@ -248,8 +250,8 @@ CSV, meta, summary y muestras; anotar OOM, errores de exportación, disco libre
 y tiempos de arranque/reposo. La captura posterior del piloto anterior no mide
 el máximo de backend/PostgreSQL y no aporta el de k6.
 
-**Siguiente piloto ejecutable ahora:** mapa creciente 10/20/40/s, una repetición,
-con las mismas cuotas, referencia y kit; monitor ya arrancado:
+**Piloto de mapa ya realizado** (`20261219T145528Z-r1`): se conservan los
+comandos como referencia reproducible, no como una ejecución pendiente:
 
 ```bash
 CONDITION=pilot-map-ramping-v020
@@ -280,8 +282,8 @@ for NAME in create-closed create-ramping; do
 ```
 
 Mantener el monitor durante ambas ejecuciones y comprobar reposo/colas entre ellas.
-Los tres pilotos adicionales suman **23 min 30 s de carga**, más restauraciones,
-arranques y reposo aún no cronometrados. No hace falta duplicar cada perfil fijo
+Los dos pilotos de altas pendientes suman **15 min 40 s de carga**, más
+restauraciones, arranques y reposo aún no cronometrados. No hace falta duplicar cada perfil fijo
 solo por probarlo: el fijo a 10/s ya ha funcionado y el creciente examina las tasas
 superiores; no sustituye las tres repeticiones de cada configuración oficial.
 
@@ -292,6 +294,13 @@ cuantificado; tiempos y disco suficientes. Descartes con k6 holgado pero tope de
 VUs/cuentas se informan como censura, no como prueba de saturación de la API.
 Si hace falta cambiar un perfil o recurso, fijarlo antes de la campaña y repetir
 solo el piloto afectado. Aún faltan las confirmaciones de Nacho y José.
+
+**Rango superior de mapa, propuesta por confirmar con Nacho:** un piloto separado
+80/160/320/s, mismos recursos, `maxVUs=10`, dataset y kit, antes de decidir si
+ampliar las tasas oficiales. No se ha preparado ni ejecutado ese perfil y los
+diez JSON existentes permanecen iguales. Si aparecen descartes, distinguir
+presupuesto VU, generador y servidor; no retirar el límite de cuentas ni cambiar
+SLO. Los 40/s actuales no demuestran haber encontrado capacidad máxima.
 
 ## 5. Perfiles, muestras, tiempo y almacenamiento
 
