@@ -38,7 +38,7 @@ Decisiones del plan:
   - JSON roto: 400 `MALFORMED_REQUEST` (criterio 7).
   - Cada respuesta lleva `X-Request-ID`, el recibido o uno nuevo (criterio 9).
 - Verificar: `./mvnw -q -Dtest=ProblemDetailWebTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Clave de servicio
 
