@@ -27,10 +27,12 @@ export function login(email, password) {
   });
 }
 
-export function myIncidents(token) {
+// El último parámetro de las lecturas con variantes es la etiqueta `operation`: el experimento 1 usa la de siempre y el 4
+// (volumen) una por variante, para medirlas por separado (slo.mjs, VOLUME_OPERATIONS)
+export function myIncidents(token, params = {}, operation = 'my_incidents') {
   return verify(request('GET', '/api/v1/incidents', {
-    token, query: 'reporter=me', operation: 'my_incidents', name: '/api/v1/incidents?reporter=me',
-  }), 'my_incidents', { '200 con items': isPage });
+    token, query: queryString(Object.assign({ reporter: 'me' }, params)), operation, name: '/api/v1/incidents?reporter=me',
+  }), operation, { '200 con items': isPage });
 }
 
 export function incidentDetail(token, id) {
@@ -45,18 +47,32 @@ export function notifications(token) {
   }), 'notifications', { '200 con items': isPage });
 }
 
-export function staffInbox(token, params = {}) {
+export function staffInbox(token, params = {}, operation = 'staff_inbox') {
   return verify(request('GET', '/api/v1/search/incidents', {
-    token, query: queryString(params), operation: 'staff_inbox', name: '/api/v1/search/incidents',
-  }), 'staff_inbox', { '200 con items': isPage });
+    token, query: queryString(params), operation, name: '/api/v1/search/incidents',
+  }), operation, { '200 con items': isPage });
 }
 
-export function incidentMap(token, box, limit = 500) {
+export function incidentMap(token, box, limit = 500, operation = 'incident_map') {
   return verify(request('GET', '/api/v1/search/map-incidents', {
-    token, query: queryString(Object.assign({}, box, { limit })), operation: 'incident_map', name: '/api/v1/search/map-incidents',
-  }), 'incident_map', {
+    token, query: queryString(Object.assign({}, box, { limit })), operation, name: '/api/v1/search/map-incidents',
+  }), operation, {
     '200 con items y truncated': r => r.status === 200 && Array.isArray(json(r, 'items')) && typeof json(r, 'truncated') === 'boolean',
   });
+}
+
+/** Adjuntos de una incidencia, una página (C5). `operation` es attachments_first o attachments_cursor. */
+export function incidentAttachments(token, id, pageToken, operation = 'attachments_first') {
+  return verify(request('GET', `/api/v1/incidents/${id}/attachments`, {
+    token, query: queryString({ pageSize: 20, pageToken }), operation, name: '/api/v1/incidents/{id}/attachments',
+  }), operation, { '200 con items': isPage });
+}
+
+/** Comentarios de una incidencia, una página (C5). `operation` es comments_first o comments_cursor. */
+export function incidentComments(token, id, pageToken, operation = 'comments_first') {
+  return verify(request('GET', `/api/v1/incidents/${id}/comments`, {
+    token, query: queryString({ pageSize: 20, pageToken }), operation, name: '/api/v1/incidents/{id}/comments',
+  }), operation, { '200 con items': isPage });
 }
 
 export function createIncident(token, body) {

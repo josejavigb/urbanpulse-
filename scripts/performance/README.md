@@ -13,6 +13,7 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 | `kit/` | Lo común. Los `.mjs` son lógica pura (los importan k6 y Node, y tienen tests `node:test`); los `.js`, solo k6 |
 | `run.sh` | Ejecuta una condición de un experimento: restaura, arranca el backend, espera al reposo y mide |
 | `exp1-baseline/` | Experimento 1: línea base de las ocho operaciones (Nacho) |
+| `exp4-volume/` | Experimento 4: volumen de datos e índices (José y Fernando). Variantes de C1, C2, C4 y C5 y el alta, con y sin los índices de la 014 |
 | `block2/` | Preparación de los experimentos 2 y 3 (Juanjo): escenarios y análisis, sin HTTP |
 | `smoke/` | La prueba de humo del entorno de observabilidad (spec `shared/001`). No usa el kit |
 | `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales, a `docs/informe-calidad/resultados/` |
@@ -29,7 +30,18 @@ node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baselin
   --compare scripts/performance/results/exp1-baseline/sin-histogramas
 ```
 
+**Git Bash en Windows.** `run.sh` exporta `MSYS_NO_PATHCONV=1` al empezar: sin ello, Git Bash convierte `/scripts/...` en `C:/Program Files/Git/scripts/...` al llamar a Docker y k6 termina con 255 en la primera operación. En Linux y macOS no hace nada. Si lanzas `docker compose run` a mano desde Git Bash, expórtala tú.
+
 `run.sh <experimento> [repeticiones=3] [--condition base] [--size 10000] [--only op1,op2] [--idle-timeout 300] [--no-build]`.
+
+**Cambios de la condición en la base** (experimento 4). Una condición de `operations.json` puede llevar dos campos opcionales; sin ellos, `run.sh` hace lo mismo que antes:
+
+| Campo | Qué hace, después del `restore` y antes de arrancar el backend |
+|---|---|
+| `dropQueryIndexes` | Borra los índices de `V202612051820__incidents_add_query_indexes.sql` (los nombres salen de la propia migración, `scripts/volume-data/lib/query-indexes.mjs`) y comprueba que ya no están. Antes de la primera operación lo vuelve a comprobar. El índice de `reporter_created` no se toca |
+| `seedC5` | Siembra `attachments` y `comments` con `seedSql` (la misma que usa `explain.mjs`): 2.000 de cada en la incidencia de C5 y 20 en cada una de las 5.000 primeras. Comprueba que el usuario 1 existe y que quedaron las filas |
+
+Los dos los hace `kit/prepare.mjs`, que solo acepta la base de mediciones (nunca una plantilla ni la de desarrollo). Escribe `prepared.json` en la carpeta de la repetición; `meta.json` lo recoge en `databaseChanges` y k6 recibe de él `C5_INCIDENT_ID`, `DEPARTMENT_ID` (el departamento con más asignaciones activas, el peor caso de D-L8), `CATEGORY_ID` y `REFERENCE_DATE`.
 
 **Cuentas.** Con `ACCOUNTS=volume` (por defecto), cada VU entra con su propia cuenta generada por la carga por SQL: los ciudadanos y operadores con contraseña. Para eso hace falta una plantilla generada con la versión de `scripts/volume-data` que les da la contraseña del perfil `dev` (spec `shared/002`, decisión 12). Si la plantilla es anterior, `setup()` falla con un mensaje que lo dice. `ACCOUNTS=dev` usa las cuentas del perfil `dev`, compartidas entre VUs: solo sirve para ensayar. Queda anotado en `meta.json`.
 

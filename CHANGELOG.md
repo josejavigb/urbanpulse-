@@ -15,6 +15,14 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ## [Unreleased]
 
+### Added
+
+- Kit del experimento 4, volumen de datos e índices (#195 y #229, spec `incidents/014`): `scripts/performance/exp4-volume/` mide con k6 las variantes de C1 (bandeja por defecto, filtrada, con cursor y por departamento, el peor caso de D-L8), C2 (mapa del centro y de toda la ciudad), C4 (mis incidencias con filtros, en los dos órdenes y en una página profunda) y C5 (adjuntos y comentarios), más el alta, en dos condiciones: `base` (las 14 operaciones) y `sin-indices` (solo las 7 que los índices pueden cambiar: C1, C2 y el alta; `explain.mjs` comprobó que C4 y C5 tienen el mismo plan sin ellos). `run.sh` entiende dos campos opcionales de la condición, `dropQueryIndexes` (borra los índices de la migración de la 014, cuyos nombres salen de la propia migración) y `seedC5` (siembra adjuntos y comentarios con la misma `seedSql` de `explain.mjs`); `meta.json` anota lo que cambió en la base (`databaseChanges`). `explain.mjs` tiene una fase nueva, `--phase sin-indices`. Sin esos campos, el experimento 1 y `run.sh` funcionan igual que antes. Versión del kit: 1.1.0. No cambia la aplicación.
+
+### Fixed
+
+- `scripts/performance/run.sh` exporta `MSYS_NO_PATHCONV=1`: en Git Bash de Windows, Docker recibía una ruta de Windows en lugar de `/scripts/...` y k6 terminaba con 255 en la primera operación.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

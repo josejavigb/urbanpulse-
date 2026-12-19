@@ -2,7 +2,7 @@
 //
 //   node scripts/performance/kit/meta.mjs start <meta.json> --experiment … --condition … --repetition … --run-id …
 //        [--size 10000] [--database urbanpulse_bench] [--profiles dev,perf] [--params '{"vus":10}'] [--operations a,b]
-//        [--accounts volume|dev]
+//        [--accounts volume|dev] [--database-changes <prepared.json>]
 //   node scripts/performance/kit/meta.mjs finish <meta.json>      → pone endedAt
 //
 // Lee git, dataset_info (con docker compose exec postgres psql), las versiones de k6, Java y PostgreSQL y los límites de
@@ -20,7 +20,7 @@ import { KIT_VERSION } from './version.mjs';
 export const META_SCHEMA = 1;
 
 /** Arma meta.json a partir de lo ya leído. Puro. */
-export function buildMeta({ run, git, dataset, versions, machine, containers, backend, parameters, startedAt }) {
+export function buildMeta({ run, git, dataset, versions, machine, containers, backend, parameters, startedAt, databaseChanges }) {
   if (!dataset || !dataset.fingerprint) {
     throw new Error('Falta dataset_info (o su huella): la base de mediciones no viene de una plantilla verificada de scripts/volume-data');
   }
@@ -44,6 +44,8 @@ export function buildMeta({ run, git, dataset, versions, machine, containers, ba
     containers,
     backend,
     parameters,
+    // Lo que la condición cambió en la base tras restaurarla (índices borrados, siembra de C5): solo si cambió algo
+    ...(databaseChanges ? { databaseChanges } : {}),
   };
 }
 
@@ -146,7 +148,7 @@ function main(argv) {
     size: { type: 'string', default: '10000' }, database: { type: 'string', default: 'urbanpulse_bench' },
     profiles: { type: 'string', default: 'dev,perf' }, params: { type: 'string', default: '{}' },
     operations: { type: 'string', default: '' }, 'spring-application-json': { type: 'string', default: '' },
-    accounts: { type: 'string', default: 'volume' },
+    accounts: { type: 'string', default: 'volume' }, 'database-changes': { type: 'string', default: '' },
   } });
   const env = collect({ database: values.database, profiles: values.profiles, springApplicationJson: values['spring-application-json'] });
   const meta = buildMeta({
@@ -157,6 +159,7 @@ function main(argv) {
       // volume: una cuenta generada por VU; dev: las del perfil dev, compartidas (solo para ensayar)
       accounts: values.accounts }),
     startedAt: new Date(),
+    databaseChanges: values['database-changes'] ? JSON.parse(readFileSync(values['database-changes'], 'utf8')).changes : undefined,
   });
   if (env.dataset.size !== Number(values.size)) {
     throw new Error(`La base ${values.database} tiene ${env.dataset.size} incidencias y se pidió --size ${values.size}`);

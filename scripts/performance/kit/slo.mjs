@@ -23,13 +23,34 @@ export const OPERATIONS = Object.freeze({
   login: 'login',
 });
 
+/**
+ * Variantes del experimento 4 (volumen, spec incidents/014 y issue #229): la misma operación con otros filtros o páginas,
+ * cada una con su etiqueta `operation` para medirla por separado. Usan el SLO del grupo de la operación de la que salen.
+ * Los nombres solo llevan minúsculas y guiones bajos (consoleSummary los lee así).
+ */
+export const VOLUME_OPERATIONS = Object.freeze({
+  inbox_default: 'read', // C1
+  inbox_filtered: 'read',
+  inbox_cursor: 'read',
+  inbox_department: 'read', // peor caso de D-L8
+  map_center: 'map', // C2
+  map_city: 'map',
+  mine_filtered_desc: 'read', // C4
+  mine_filtered_asc: 'read',
+  mine_deep: 'read',
+  attachments_first: 'read', // C5
+  attachments_cursor: 'read',
+  comments_first: 'read',
+  comments_cursor: 'read',
+});
+
 /** Errores HTTP (5xx y de red) admitidos: 0 en la línea base y menos del 1 % en los demás experimentos. */
 export const ERROR_RATE = Object.freeze({ baseline: 0, other: 0.01 });
 
 export const MEASURE_PHASE = 'measure';
 
 export function sloFor(operation) {
-  const group = OPERATIONS[operation];
+  const group = OPERATIONS[operation] ?? VOLUME_OPERATIONS[operation];
   if (!group) throw new Error(`Operación sin SLO: ${operation}`);
   return { group, latency: LATENCY_SLO[group] };
 }
