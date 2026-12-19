@@ -94,7 +94,7 @@ public class IncidentService {
                 ? "sin categoría" : "categoryId=" + savedIncident.getCategoryId();
         eventPublisher.publishEvent(AuditableAction.of(reporterId, "INCIDENT_CREATED", "INCIDENT",
                 savedIncident.getId(), "locationSource=" + savedIncident.getLocationSource() + ", " + category,
-                savedIncident.getCreatedAt()));
+                savedIncident.getCreatedAt()).withIncident(savedIncident.getUuid()));
         creationMetrics.countAfterCommit(savedIncident.getLocationSource());
 
         return toResponse(savedIncident);
