@@ -12,7 +12,7 @@ Issue: [#158](https://github.com/josejavigb/urbanpulse-/issues/158).
 
 La [spec frontend/012](../012-navegacion-superior-y-temas/spec.md) actualiza la posición de la navegación, la cabecera y los temas. Aquí se conserva el alcance de la primera unificación.
 
-Aprobación de la spec y del plan: confirmada por el usuario en esta conversación el 2026-11-05. Implementación verificada en `feature/frontend-unified-shell`, pendiente de revisión del equipo e integración en develop.
+Spec y plan aprobados el 2026-11-05.
 
 ## Objetivo
 
@@ -87,7 +87,7 @@ Las rutas exactas y tests de cada paso se fijarán en el plan tras aprobar esta 
 ## Supuestos
 
 - [CONFIRMADO] La unificación conserva React/TypeScript/Vite, Leaflet y la guía actual (ADR-0012).
-- [CONFIRMADO] El usuario autoriza trabajar en el frontend compartido y coordinar cambios que afecten a otros bloques.
+- [CONFIRMADO] Se trabaja en el frontend compartido y se coordinan los cambios que afecten a otros bloques.
 - [CONFIRMADO] La revisión funcional anterior de a1b3f0b tiene 374 tests de frontend y 1409 de backend correctos; la ejecución backend necesitó limitar la caché de contextos del entorno tras agotar disco temporal. Esa evidencia no verifica todavía esta propuesta.
 - [CONFIRMADO] El mapa general no está entregado en este develop; Nueva sí existe para todos los roles.
 - [INFERIDO] La mejor primera entrega es mejorar la estructura común y conservar las pantallas, antes de proponer cambios internos por bloque.

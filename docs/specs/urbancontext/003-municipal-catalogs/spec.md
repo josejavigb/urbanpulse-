@@ -8,8 +8,7 @@ fecha: 2026-10-27
 
 # 003 · Catálogos municipales trazables
 
-Issue #72; depende de #71. Revisión final delegada por el usuario, con PR
-encadenadas sin merges. La verificación real, inicialmente pendiente por instrucción del usuario, queda confirmada por IgnacioUMA el 2026-11-06 en la [revisión de #170](https://github.com/josejavigb/urbanpulse-/pull/170#pullrequestreview-5794345702): tres fuentes importadas, 419 barrios, 11 distritos y paradas EMT. D-UC3 cerrada. Las fixtures locales siguen siendo sintéticas y se distinguen de esa prueba externa.
+Issue #72; depende de #71, en PR encadenadas. La verificación real queda confirmada por IgnacioUMA el 2026-11-06 en la [revisión de #170](https://github.com/josejavigb/urbanpulse-/pull/170#pullrequestreview-5794345702): tres fuentes importadas, 419 barrios, 11 distritos y paradas EMT. D-UC3 cerrada. Las fixtures locales siguen siendo sintéticas y se distinguen de esa prueba externa.
 
 ## Alcance y contrato
 

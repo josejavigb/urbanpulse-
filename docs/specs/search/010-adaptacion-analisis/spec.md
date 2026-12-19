@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: implementada
 modulo: search
 rf: [RF03, RF08]
 autor: Juanjo
@@ -10,13 +10,15 @@ fecha: 2026-11-15
 
 Issue [#184](https://github.com/josejavigb/urbanpulse-/issues/184). Preparación anterior: [#183](https://github.com/josejavigb/urbanpulse-/pull/183).
 
+> **Estado (2026-12-19):** implementada como hito de adaptación y análisis (#185 y #340 integradas). La campaña oficial (#238) y sus resultados siguen abiertos.
+
 ## Objetivo y autorización
 
 Actualización autorizada 2026-12-11 (#238/#340): enlazar los perfiles existentes al kit real corregido #338, sin reemplazar auth/runner/restauración. Consumir scenario/complete y summaries por nivel declarado en meta. Separar calentamiento, rampas no estables y mesetas, con gracefulStop entre escenarios para no mezclar respuestas tardías. Reusar exactamente SLO/checks oficiales. Conservar descartes por escenario, incluso sin respuestas. El campo profile y los niveles/duraciones quedan en meta; tres repeticiones comparables siguen siendo obligatorias. El calentamiento técnico por defecto es 30 s/1 VU (configurable en duración), no un SLO ni una tasa oficial.
 
 El script ejecutable solo pertenece a capacidad (Juanjo); no implementa el pico de Javi. Las altas requieren pool externo validado por José, particiones disjuntas, huella y aborto al agotarse. Mapas usan operador; altas ciudadano, compatibles con #333. La prueba corta valida integración, nunca capacidad oficial antes de #234. #338 no integrada aún: se verifica contra su SHA en árbol separado y se mantiene la dependencia explícita para ejecutar desde develop.
 
-Preparar contratos puros para el kit y utilidades de análisis/informe de B2, sin implementar recogida de datos o ejecución. Juanjo autoriza expresamente spec, plan y preparación verificable sin aprobación intermedia. El diseño sigue provisional hasta acordar las interfaces externas.
+Preparar contratos puros para el kit y utilidades de análisis/informe de B2, sin implementar recogida de datos o ejecución. El diseño sigue provisional hasta acordar las interfaces externas.
 
 ## Alcance
 
