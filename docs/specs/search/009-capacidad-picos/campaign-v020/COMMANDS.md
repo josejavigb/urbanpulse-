@@ -64,6 +64,12 @@ límite de memoria, tiene OOM o deja de exportar regularmente, parar: todavía n
 se atribuyen descartes a la API. Vigilar también disco, VUs y backend/SQL/Hikari.
 El límite de cuentas puede censurar aunque k6 tenga CPU libre. Cambiar cuotas
 exige repetir el ensayo y fijarlas antes de las tres repeticiones oficiales.
+El script congelado carga el pool completo en los contextos de k6; varios
+escenarios reservan VUs aunque sus tiempos de carga no se solapen. No se
+presupone que 43.750 muestras quepan con holgura en 1,5 GiB: tras recibir el
+pool, ensayar también altas y comprobar el máximo de memoria. El ensayo solo
+de mapa de esta guía no acredita esa parte. Si no cabe, acordar con Nacho/José
+un perfil/pool viable antes de medir; no optimizar ni parchear el tag.
 
 ## 3. Preparación en Git Bash (recomendado)
 
@@ -186,6 +192,10 @@ cerrado 1 s. Cada rampa/meseta conserva su escenario del adaptador congelado.
 Se necesitan ≥100 muestras por ventana **completa** de 10 s: los niveles bajos
 pueden ser «no verificables» para K, aunque se muestren estadísticas descriptivas.
 Alargar la meseta no resuelve pocas muestras por ventana. No reducir ese mínimo.
+La política temporal se aplica con los límites estrictos anteriores; comprobar
+explícitamente los casos de igualdad. `findCapacityPoints` del tag compara sus
+máximos con `>`: no usar sin esa comprobación un resultado justo en 800 ms o 1 %
+como cumplimiento del SLO, que se acredita con los thresholds oficiales.
 
 La reserva uniforme por escenario es la del kit congelado. Se reduce el pool
 cerrado de 91.000 a 43.750 (−52 %) y creciente de 90.000 a 35.000 (−61 %),
