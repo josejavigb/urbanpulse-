@@ -59,7 +59,7 @@ Decisiones del plan:
   - Cada caso del criterio 8: 422 `VALIDATION_ERROR`, sin llamar al servicio.
   - Se aceptan `actor` y `data` nulos.
 - Verificar: `./mvnw -q -Dtest=AuditEventControllerWebTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Guardar sin duplicar
 
