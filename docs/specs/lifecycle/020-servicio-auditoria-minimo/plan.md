@@ -49,7 +49,7 @@ Decisiones del plan:
   - Sin cabecera o con otra clave: 401, sin llegar al controlador (criterio 6).
   - Con la clave correcta, pasa. `/actuator/health` no pide clave.
 - Verificar: `./mvnw -q -Dtest=ServiceKeyFilterWebTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Ruta interna y validación del sobre
 
