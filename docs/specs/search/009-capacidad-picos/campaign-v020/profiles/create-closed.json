@@ -11,26 +11,6 @@
     {
       "kind": "ramp",
       "durationSeconds": 15,
-      "target": 2
-    },
-    {
-      "kind": "hold",
-      "durationSeconds": 120,
-      "target": 2
-    },
-    {
-      "kind": "ramp",
-      "durationSeconds": 15,
-      "target": 5
-    },
-    {
-      "kind": "hold",
-      "durationSeconds": 120,
-      "target": 5
-    },
-    {
-      "kind": "ramp",
-      "durationSeconds": 15,
       "target": 10
     },
     {
@@ -41,22 +21,12 @@
     {
       "kind": "ramp",
       "durationSeconds": 15,
-      "target": 20
+      "target": 25
     },
     {
       "kind": "hold",
       "durationSeconds": 120,
-      "target": 20
-    },
-    {
-      "kind": "ramp",
-      "durationSeconds": 15,
-      "target": 40
-    },
-    {
-      "kind": "hold",
-      "durationSeconds": 120,
-      "target": 40
+      "target": 25
     },
     {
       "kind": "ramp",
@@ -69,5 +39,5 @@
       "target": 50
     }
   ],
-  "samplesPerScenario": 7000
+  "samplesPerScenario": 6250
 }

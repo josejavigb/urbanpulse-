@@ -21,32 +21,12 @@
     {
       "kind": "ramp",
       "durationSeconds": 15,
-      "target": 3
+      "target": 5
     },
     {
       "kind": "hold",
       "durationSeconds": 120,
-      "target": 3
-    },
-    {
-      "kind": "ramp",
-      "durationSeconds": 15,
-      "target": 4
-    },
-    {
-      "kind": "hold",
-      "durationSeconds": 120,
-      "target": 4
-    },
-    {
-      "kind": "ramp",
-      "durationSeconds": 15,
-      "target": 8
-    },
-    {
-      "kind": "hold",
-      "durationSeconds": 120,
-      "target": 8
+      "target": 5
     },
     {
       "kind": "ramp",

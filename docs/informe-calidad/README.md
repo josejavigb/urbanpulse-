@@ -17,11 +17,11 @@ Informe común de los cuatro experimentos de la etapa 3 (reparto, Q8; issue #240
 
 Todas las mediciones finales se hacen igual (reparto, sección 5; DD-007, RC-03 y R-1):
 
-- **Máquina:** una sola máquina de referencia para los cuatro experimentos, con lo demás cerrado. Se describe una vez aquí: —
+- **Máquina:** cada experimento se mide entero en una sola máquina, la de su responsable, con lo demás cerrado (decisión del equipo del 2026-12-18). Todas sus condiciones y repeticiones van en ella: el kit no junta repeticiones de máquinas distintas. Cada informe la describe (CPU con núcleos e hilos, RAM, disco, sistema operativo y la memoria y CPU que tiene Docker o WSL2) y da sus conclusiones para esa máquina. No se comparan valores absolutos entre experimentos: ninguno depende de los números de otro (el 3 tiene su propia fase de calentamiento como referencia).
 - **Código:** la etiqueta congelada `v0.2.0` (#234), creada con el CI en verde en su commit: —. Incluye algunas funcionalidades de la etapa 4 que entraron en `develop` antes de congelar (reparto, sección 4): equipos de técnicos (#327), confirmación de la resolución por el ciudadano (#329), asignación a un técnico o equipo (#317), plazo de cierre por categoría (#330), reasignación en curso (#331), filtro de notificaciones por fecha (#332) y auditoría y métrica del alta de incidencias (#333), además del `uuid` de la incidencia (#292, ADR-0018) y la subida de adjuntos con reserva (#313, ADR-0028). De las operaciones medidas, la que cambia es `create_incident`, que con #333 escribe también la auditoría. La firma RS256 y el canal de entrega entre servicios no están en la etiqueta.
 - **Deuda abierta que afecta a lo medido:** `incidentIdsAssignedTo` sigue sin paginar (D-L8 de `lifecycle`); se mide en el experimento 4 (#229).
 - **Datos:** la base de referencia restaurada antes de cada repetición con `scripts/volume-data` (tamaño y huella de `dataset_info`): —. La plantilla se genera con el `scripts/volume-data` de la misma etiqueta que se mide, y su `scriptVersion` queda en el `meta.json` de cada repetición. Las plantillas anteriores a la versión 2 no tienen las cuentas con contraseña que usa k6, y `setup()` falla.
-- **k6:** en contenedor (perfil `loadtest`), en la misma máquina que la aplicación: —. Si es así, con la CPU de cada contenedor limitada, y se vigila la CPU de k6.
+- **k6:** en contenedor (perfil `loadtest`), en la misma máquina que la aplicación. Se vigila la CPU de k6, y en los experimentos de carga (2 y 3) se limita la CPU de cada contenedor o se justifica por qué no.
 - **Repeticiones:** al menos tres por condición.
 - **SLO:** los de la sección 7.2 del DD-007. Si la línea base obliga a corregir alguno, se corrige en el DD-007 y se dice aquí.
 
@@ -52,4 +52,4 @@ Se escriben al final, con los cuatro experimentos medidos:
 
 - qué SLO se cumplen y cuáles no, y si alguno se corrigió tras la línea base;
 - el primer cuello de botella observado y la métrica que lo muestra;
-- límites de validez: una sola máquina, k6 junto a la aplicación y sin red real (la disponibilidad y la latencia de red solo se validan en la nube).
+- límites de validez: una máquina por experimento, k6 junto a la aplicación y sin red real (la disponibilidad y la latencia de red solo se validan en la nube).

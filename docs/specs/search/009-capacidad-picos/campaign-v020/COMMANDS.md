@@ -1,64 +1,92 @@
-# Campaña de capacidad en el ordenador del responsable
+# Campaña de capacidad · Windows · v0.2.0
 
-Exp2 (#238), acuerdo #369. **Sin resultados oficiales todavía.** Todas las
-condiciones y al menos tres repeticiones se ejecutan en el mismo ordenador de
-Juanjo. Exp1 también usa v0.2.0, pero sus valores absolutos de otro ordenador no
-son la referencia de degradación de exp2. Exp3/exp4 quedan fuera de esta guía.
+Exp2 (#238), una máquina por experimento (#369). **Sin resultados oficiales.**
+El ensayo preliminar no entra en las tres repeticiones de la campaña.
 
-## Qué está fijado y qué falta
+## 1. Decisiones y requisitos
 
-- Código: `v0.2.0`, SHA `0caed20e6d7322adeb5eec5608a46eb3f54c324b`.
-- Datos: scriptVersion 2 del tag, propuesta de tamaño 10.000, semilla 42 y fecha
-  de referencia 2026-11-01. José confirma la referencia y el pool de escrituras.
-- Autenticación: **HS256 y JWT_SECRET**, kit 1.0.0 y SLO 2026-12-08 del tag.
-  No copiar run.sh, código RS256, v3 ni migraciones desde develop.
-- `profiles/*.json` son seis **propuestas de ensayo preliminar**, no perfiles
-  oficiales aprobados. Modelos cerrado, llegada fija y llegada creciente para
-  mapa OPERATOR y altas CITIZEN. Se ejecuta una operación por condición.
-- Cerrado: pacing 1 s, rampas de 15 s y mesetas de 120 s; hasta 10 VUs de mapa
-  y 50 de altas. Abierto: propuesta fija de 10/s o mesetas 10/20/40/80/s,
-  con esos mismos presupuestos máximos. Calentamiento 30 s; gracefulStop 5 s.
-- Esos presupuestos son límites de las cuentas del dataset, no capacidad del
-  servidor. Si faltan VUs al subir la tasa, registrar la censura del generador;
-  no compartir cuentas ni modificar el tag para obtener otra conclusión.
-- Faltan inventario, límites de recursos, tasas/duraciones finales tras el ensayo
-  local, K/tolerancia de degradación con Nacho y pool representativo con José.
-  No lanzar la campaña oficial hasta registrar esos acuerdos.
+- Fijado: `v0.2.0`, SHA `0caed20e6d7322adeb5eec5608a46eb3f54c324b`, dataset v2,
+  HS256 (`JWT_SECRET`), kit **1.0.0**, SLO `2026-12-08`. No copiar #380/kit 1.1.0,
+  RS256, v3 ni migraciones desde develop.
+- Inventario: Windows/PowerShell 5.1, WSL2/Ubuntu, Docker Desktop, i7-9700 a 3 GHz,
+  8 núcleos/8 hilos, 15,94 GiB RAM. Docker: 8 CPU/7,72 GiB. C: libre 44,2 GiB;
+  E: HDD, libre 1,73 TB. Docker ocupa aproximadamente 11 GB.
+- Cuotas y diez perfiles: **propuestas para el ensayo**, no resultados ni tasas
+  oficiales. José valida referencia y muestras; Nacho confirma tasas/presupuesto
+  tras el ensayo. La marca `purpose=pilot-proposal-not-official` lo hace explícito.
+- Propuesta de Nacho en #370 adoptada para revisión antes de resultados: K=3
+  ventanas completas consecutivas de 10 s; degradación si p95 > 2×p95 de la
+  referencia local del mismo modelo/operación; incumplimiento sostenido si
+  p95 >=800 ms o error HTTP >=1 %. Confirmar cada punto en ≥2 de 3 repeticiones.
+  La igualdad incumple los límites estrictos. También informar p50<300 y p99<1500
+  y todos los thresholds del kit por nivel; no reducirlos a una media global.
+- Referencia local: primer nivel del mismo modelo/operación, en este PC y con
+  iguales cuotas. El resumen de meseta puede servir de referencia si tiene
+  muestras suficientes; no convierte sus ventanas de baja frecuencia en válidas.
+  Exp1 en otro ordenador no es una referencia absoluta de degradación.
 
-## Inventario previo, sin arrancar cargas
+El PDF del profesor, «Práctica sobre atributos de calidad y observabilidad»,
+pp. 2 y 4, pide cerrado creciente, llegada fija y llegada creciente, datos
+representativos, ≥3 repeticiones, variabilidad y descartes. Los 10/25/50/100 VUs
+son **orientativos**: aquí hay 10/25/50 de altas y hasta 10 de mapa. El adaptador
+congelado rechaza >50 ciudadanos o >10 operadores: **100 VUs no son ejecutables
+con este contrato**, ni 25/50 de mapa. No quitar esa protección ni compartir
+cuentas. Si se exigen esos niveles, José/Nacho deben acordar referencia/versionado;
+no modificar silenciosamente v0.2.0. Si el presupuesto acaba sin incumplimiento,
+informar capacidad censurada, no que la API tenga capacidad ilimitada.
 
-Ejecutar en el ordenador de medida y guardar la salida fuera de Git:
+## 2. Cuotas propuestas y control del generador
+
+| Contenedor | CPU | RAM máxima | Motivo |
+|---|---:|---:|---|
+| backend | 2 | 2 GiB | Servidor acotado; conservar JVM, Hikari y ejecutores del tag |
+| postgres | 2 | 2 GiB | Sin tocar buffers, índices ni configuración SQL |
+| k6 | 2 | 1,5 GiB | Reserva para generar y exportar carga |
+| prometheus | 0,5 | 512 MiB | Coste de recogida constante |
+| grafana | 0,5 | 384 MiB | Capturas fuera de las mesetas medidas |
+| postgres-exporter | 0,25 | 128 MiB | Coste de recogida acotado |
+| mailpit | 0,25 | 128 MiB | Mantener el servicio del tag |
+
+Suma: 7,5 CPU como **cuotas máximas**, no núcleos exclusivos, y 6,625 GiB.
+Quedan aproximadamente 1,10 GiB de Docker para motor/caché/margen, además del
+resto de RAM del host para Windows. Docker/WSL y PostgreSQL siguen donde están.
+No moverlos a E: ni cambiar heap/pool para que pase el ensayo.
+
+En otra terminal, durante el ensayo:
 
 ```bash
-node -e 'const o=require("node:os");console.log(JSON.stringify({os:o.type(),release:o.release(),arch:o.arch(),cpu:o.cpus()[0]?.model,logicalThreads:o.cpus().length,ramBytes:o.totalmem()},null,2))'
-docker info --format 'Docker CPU={{.NCPU}} RAM={{.MemTotal}} SO={{.OperatingSystem}}'
-docker version --format '{{.Server.Version}}'
-docker compose version
+docker stats --format '{{.Name}} CPU={{.CPUPerc}} MEM={{.MemUsage}} PIDS={{.PIDs}}'
 ```
 
-Completar núcleos físicos, tipo/capacidad de disco y recursos de Docker/WSL2.
-En PowerShell: `Get-CimInstance Win32_Processor | Select-Object Name,NumberOfCores,NumberOfLogicalProcessors`
-y `Get-PhysicalDisk | Select-Object MediaType,Size`. En Linux usar `lscpu` y
-`lsblk -d -o ROTA,SIZE,TYPE`; en macOS, Información del Sistema. No publicar
-nombres de usuario, números de serie, hostname ni archivos de configuración personales.
+CPU Docker 100 % equivale aproximadamente a un núcleo, no al total. Como guardia
+del **generador**, si k6 se mantiene cerca de 160 % de sus 200 %, se acerca al
+límite de memoria, tiene OOM o deja de exportar regularmente, parar: todavía no
+se atribuyen descartes a la API. Vigilar también disco, VUs y backend/SQL/Hikari.
+El límite de cuentas puede censurar aunque k6 tenga CPU libre. Cambiar cuotas
+exige repetir el ensayo y fijarlas antes de las tres repeticiones oficiales.
 
-La plantilla `resources.compose.yml` requiere cuotas CPU y memoria explícitas
-para backend, PostgreSQL y k6; no impone valores sin conocer la máquina.
-La suma debe dejar margen al SO y a la telemetría. Registrar y justificar los
-servicios sin cuota (Prometheus, Grafana, exportador y Mailpit), vigilar su coste
-y mantenerlo constante entre condiciones. No variar Hikari/JVM/ejecutores/índices.
-El kit registra las cuotas efectivas de backend, PostgreSQL y k6 en meta.json.
+## 3. Preparación en Git Bash (recomendado)
 
-## Separar el checkout y los datos de etapa 4
+PowerShell 5.1 no ejecuta `run.sh`. Abrir **Git Bash** desde el repositorio.
+Requisitos: Git, Node ≥22.22, Java 17 y Docker Desktop con WSL2:
 
-Primero detener el stack de desarrollo sin borrar sus volúmenes. Los nombres
-fijos de contenedor y los puertos del Compose impiden ejecutarlo a la vez que
-la campaña, aunque se usen worktrees distintos. No usar `down -v`.
+```bash
+git --version
+node --version
+java -version
+docker version
+docker compose version
+docker info --format 'Docker CPU={{.NCPU}} RAM={{.MemTotal}}'
+```
 
-Desde la raíz del checkout que contiene esta guía:
+No publicar rutas personales, hostname, números de serie, `.env`, claves ni
+JWT. Detener primero el stack de desarrollo con `docker compose --profile app
+--profile observability stop`, sin borrar volúmenes: los nombres fijos y puertos
+no permiten dos stacks simultáneos. Desde el checkout que contiene esta guía:
 
 ```bash
 EXP2_INPUTS="$(pwd)/docs/specs/search/009-capacidad-picos/campaign-v020"
+git fetch origin tag v0.2.0
 git worktree add --detach ../urbanpulse-exp2-v020 v0.2.0
 cd ../urbanpulse-exp2-v020
 test "$(git rev-parse HEAD)" = 0caed20e6d7322adeb5eec5608a46eb3f54c324b
@@ -68,85 +96,188 @@ cp -R "$EXP2_INPUTS/profiles" scripts/performance/exp2-capacity/
 test -z "$(git status --porcelain)"
 ```
 
-Solo se copian entradas JSON y cuotas a una carpeta ignorada por el tag. Los
-scripts ejecutados a continuación son **los del checkout congelado**. Una
-versión diferente de kit, esquema, algoritmo JWT o SHA invalida la comparación.
-
-## Recursos y referencia
-
-Definir primero los seis valores acordados: `EXP2_BACKEND_CPUS`,
-`EXP2_BACKEND_MEMORY`, `EXP2_POSTGRES_CPUS`, `EXP2_POSTGRES_MEMORY`,
-`EXP2_K6_CPUS` y `EXP2_K6_MEMORY` (memoria en formato Compose, por ejemplo `g`/`m`).
-La configuración falla si falta alguno. No hay valores oficiales por defecto.
-
-En Bash/Git Bash, con Java 17 y Node 22.22 o superior:
+Si el worktree ya existe, **no borrarlo ni crearlo otra vez**: entrar, verificar
+SHA/estado y actualizar únicamente las entradas de la carpeta ignorada. No copiar
+backend, kit, block2 ni migraciones desde develop. Definir estas variables en
+**esa misma terminal** y mantenerla abierta:
 
 ```bash
 export COMPOSE_PROJECT_NAME=urbanpulse-exp2-v020
 export COMPOSE_PATH_SEPARATOR='|'
 export COMPOSE_FILE='docker-compose.yml|scripts/performance/exp2-capacity/resources.compose.yml'
+export MSYS_NO_PATHCONV=1
+export EXP2_BACKEND_CPUS=2 EXP2_BACKEND_MEMORY=2147483648
+export EXP2_POSTGRES_CPUS=2 EXP2_POSTGRES_MEMORY=2147483648
+export EXP2_K6_CPUS=2 EXP2_K6_MEMORY=1610612736
 export JWT_SECRET="$(openssl rand -base64 48)"
 export GRAFANA_ADMIN_PASSWORD="$(openssl rand -base64 24)"
 export ACCOUNTS=volume
 export URBANPULSE_CONTEXT_IMPORT_ENABLED=false
-# En Git Bash de Windows, antes de invocar Docker:
-export MSYS_NO_PATHCONV=1
+export SIZE=10000
 docker compose --profile app --profile observability --profile loadtest config --quiet
 docker compose up -d postgres mailpit
 ./mvnw clean
-node scripts/volume-data/volume.mjs generate --size 10000 --seed 42 --reference-date 2026-11-01
-node scripts/volume-data/volume.mjs verify urbanpulse_ref_10000
+node scripts/volume-data/volume.mjs generate --size "$SIZE" --seed 42 --reference-date 2026-11-01
+node scripts/volume-data/volume.mjs verify "urbanpulse_ref_$SIZE"
 docker compose --profile app --profile observability up -d --build backend prometheus grafana postgres-exporter
 ```
 
-Guardar la huella y `verified_at` de la referencia generada y los límites
-efectivos. El script de restauración y el runner son los del tag; no reutilizar
-una plantilla v3. No ejecutar otros ensayos, builds ni aplicaciones pesadas a la vez.
-Las claves permanecen solo en el entorno local, fuera de perfiles, capturas e informes.
+Memoria en **bytes** para que el meta de kit 1.0.0 registre números, no `null`
+por `Number("1g")`. `SIZE=10000` sigue pendiente de José. Con muchas altas el
+volumen crece durante la repetición: cuantificarlo, no llamarlo saturación pura
+por concurrencia. José debe confirmar si conviene 100.000 para reducir ese
+sesgo; mantener el tamaño acordado en toda la campaña, sin cambiarlo tras ver
+resultados. El runner original restaura antes de **cada repetición**.
 
-## Ensayo preliminar y ejecución de cada condición
+Alternativa WSL2: mismo Bash, integración Docker habilitada, Git/Node/Java en
+Ubuntu y checkout en su sistema Linux. No mezclar Windows y WSL entre
+repeticiones. E: es `/mnt/e` en WSL y `/e` en Git Bash.
 
-Antes de una campaña oficial, probar los presupuestos en este ordenador, acordar
-los parámetros y conservar el perfil final y su huella. Los seis perfiles
-incluidos llevan `purpose=pilot-proposal-not-official`; una ejecución de estos
-archivos sigue siendo preliminar. No modificar esa marca sin cerrar los acuerdos.
+## 4. Ensayo preliminar que puedes ejecutar ya
 
-Ejemplo para una condición de mapa, con el perfil ya validado que corresponda:
+Solo mapa, una repetición, sin muestras de escritura pendientes de José:
 
 ```bash
 PROFILE=scripts/performance/exp2-capacity/profiles/map-fixed.json
-CONDITION=map-fixed-10-v020
+CONDITION=pilot-map-fixed-10-v020
 node scripts/performance/block2/capacity-config.mjs "$PROFILE" --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json
-scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size 10000
+scripts/performance/run.sh exp2-capacity 1 --condition "$CONDITION" --size "$SIZE"
 node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
-node scripts/performance/kit/report.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
 ```
 
-Para altas, José debe entregar `samples.json` validado en la carpeta ignorada;
-no fabricar posiciones ni reutilizar sin validar las de la base precargada:
+Comprobar el meta en esa misma terminal:
 
 ```bash
-PROFILE=scripts/performance/exp2-capacity/profiles/create-fixed.json
-CONDITION=create-fixed-10-v020
-node scripts/performance/block2/capacity-config.mjs "$PROFILE" scripts/performance/exp2-capacity/samples.json --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json
-scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size 10000
+node --input-type=module <<'JS'
+import { readdirSync, readFileSync } from 'node:fs';
+const root = 'scripts/performance/results/exp2-capacity/pilot-map-fixed-10-v020';
+const name = readdirSync(root).sort().at(-1);
+const m = JSON.parse(readFileSync(`${root}/${name}/meta.json`));
+if (m.git.sha !== '0caed20e6d7322adeb5eec5608a46eb3f54c324b' || m.git.dirty ||
+    m.kitVersion !== '1.0.0' || Number(m.dataset.scriptVersion) !== 2 || !m.endedAt)
+  throw new Error('Procedencia o finalización incorrecta: no continuar');
+for (const key of ['k6', 'urbanpulse-backend', 'urbanpulse-db']) {
+  const c = m.containers[key];
+  if (!Number.isFinite(c?.memoryBytes) || c.memoryBytes <= 0 || !Number.isFinite(c?.cpus))
+    throw new Error(`Cuota no registrada: ${key}`);
+}
+console.log({ sha: m.git.sha, kit: m.kitVersion, dataset: m.dataset.scriptVersion,
+  fingerprint: m.dataset.fingerprint, containers: m.containers });
+JS
 ```
 
-Las particiones incluyen calentamiento, rampas, mesetas y margen de parada.
-El pool se puede reutilizar entre repeticiones/condiciones **solo porque se
-restaura la misma referencia antes de cada una**; nunca entre escenarios de la
-misma ejecución. Propuestas de altas: cerrado 91.000 muestras (13×7.000), fijo
-2.800 (2×1.400), creciente 90.000 (9×10.000). Son cotas de preparación, no una
-distribución representativa certificada. José valida cobertura municipal,
-categorías, proximidad/densidad, duplicados esperados y SHA-256 del archivo.
+Revisar summary, muestras comprimidas, autenticación, checks, reposo y consumo
+k6. Una repetición es evidencia insuficiente para el informe oficial. Unos
+2 min 40 s de carga más arranque/restauración/reposo: reservar 10–20 min, aparte
+de generación/build iniciales. **Parar aquí** hasta confirmar recursos/tasas y
+pool con Nacho/José. Los pasos siguientes preparan la campaña, no inventan muestras.
 
-Para cerrado/creciente elegir sus JSON y otra condición. Para tasas fijas
-adicionales preparar un JSON por tasa, conservar iguales recursos/duración y
-agrupar las tres repeticiones comparables de cada tasa al producir el informe.
-No mezclar niveles en un summary global. Las ventanas de 10 s necesitan 100
-muestras y complete=true; niveles bajos pueden ser no verificables. El K y la
-tolerancia respecto a una baseline local se fijan antes de examinar resultados.
+## 5. Perfiles, muestras, tiempo y almacenamiento
 
-El análisis usa las CLI de `block2` y el kit **de v0.2.0**, según ANALYSIS.md.
-Las tablas y capturas oficiales irán al informe cuando se hayan obtenido aquí;
-ninguna prueba técnica de otro entorno sustituye esas repeticiones.
+| Operación/modelo | Niveles propuestos | Duración con calentamiento/márgenes | Pool mínimo reservado |
+|---|---|---:|---:|
+| mapa cerrado | 2, 5, 10 VUs | 470 s | — |
+| altas cerrado | 10, 25, 50 VUs | 470 s | 7×6250 = 43.750 |
+| mapa/altas llegada creciente | 10, 20, 40/s | 470 s cada uno | altas: 7×5000 = 35.000 |
+| mapa/altas llegada fija | 10, 20, 40/s, un JSON por tasa | 160 s por configuración | altas: 2500 / 5000 / 10.000 |
+
+Mesetas 120 s, rampas 15 s, calentamiento 30 s, gracefulStop 5 s; pacing
+cerrado 1 s. Cada rampa/meseta conserva su escenario del adaptador congelado.
+Se necesitan ≥100 muestras por ventana **completa** de 10 s: los niveles bajos
+pueden ser «no verificables» para K, aunque se muestren estadísticas descriptivas.
+Alargar la meseta no resuelve pocas muestras por ventana. No reducir ese mínimo.
+
+La reserva uniforme por escenario es la del kit congelado. Se reduce el pool
+cerrado de 91.000 a 43.750 (−52 %) y creciente de 90.000 a 35.000 (−61 %),
+reduciendo niveles y el máximo de tasa, **sin acortar mesetas ni reciclar puntos**.
+Cada partición cubre target×(duración+grace); en cerrado el pacing 1 s acota
+iteraciones. No son cantidades observadas. Un pool maestro validado de 43.750
+basta si su orden también es representativo para las particiones/prefijos usados.
+Se reutiliza entre configuraciones/repeticiones gracias a la restauración, nunca
+entre escenarios de una ejecución. No duplicar puntos para que quepan. José
+valida municipio/categorías/densidad, proximidad a la referencia, duplicados
+esperados, distribución/orden, huella y tamaño de referencia. Fuera de Git.
+
+Diez configuraciones × tres repeticiones: **142 min de carga**. Añadir 30
+restauraciones/arranques/reposos (estimación 2–5 min cada uno), generación/build
+y archivo: reservar **4–6 h**, ajustándolo con el ensayo. Una referencia de
+100.000 tardará más. Si cambian las tasas, recalcular antes de medir.
+
+Con estos perfiles, la cota orientativa conservadora es aproximadamente 53.000
+peticiones por pasada de diez configuraciones, 160.000 en tres; presupuestar
+para 300.000. k6 escribe varias líneas por petición y comprime; las tareas
+asíncronas/WAL impiden dar bytes exactos sin piloto. Reservar **10 GiB libres
+adicionales en C:** para resultados/telemetría/WAL/temporales, conservando
+**20 GiB libres**; son márgenes de planificación, no tamaños medidos. Escalar
+bytes/petición y consumo de Prometheus/WAL con el ensayo. Revisar espacio y
+`docker system df` tras cada configuración. No borrar cachés/volúmenes durante
+la comparación. Si se alcanza el margen, archivar resultados en E: o parar.
+
+## 6. Ejecución posterior, solo con perfiles confirmados
+
+Registrar en #238 confirmaciones de Nacho/José, huellas, cuotas e inventario.
+Sustituir `purpose` por una marca acordada **en las entradas locales**, guardando
+su copia; no editar código del tag. Usar condiciones distintas de `pilot-*`.
+Ejemplo cerrado de mapa:
+
+```bash
+CONDITION=map-closed-v020
+node scripts/performance/block2/capacity-config.mjs scripts/performance/exp2-capacity/profiles/map-closed.json --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json
+scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size "$SIZE"
+```
+
+Altas, solo tras recibir y copiar el `samples.json` validado de José:
+
+```bash
+CONDITION=create-closed-v020
+node scripts/performance/block2/capacity-config.mjs scripts/performance/exp2-capacity/profiles/create-closed.json scripts/performance/exp2-capacity/samples.json --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json
+scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size "$SIZE"
+```
+
+Repetir generando primero el manifiesto con `map-ramping`, `create-ramping`,
+`map-fixed`, `create-fixed`, `map-fixed-20`, `create-fixed-20`, `map-fixed-40`,
+`create-fixed-40`; condición con el mismo nombre más `-v020`. Cada perfil create
+lleva el archivo de muestras como segundo argumento. Guardar manifiesto final
+con resultados, sin editar meta. Alternar mapa/altas y anotar orden; nada paralelo.
+Tras cada condición:
+
+```bash
+node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
+node scripts/performance/kit/report.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
+mkdir -p /e/UrbanPulse-exp2
+tar -cf "/e/UrbanPulse-exp2/$CONDITION.tar" "scripts/performance/results/exp2-capacity/$CONDITION"
+tar -tf "/e/UrbanPulse-exp2/$CONDITION.tar" > /dev/null
+```
+
+En WSL usar `/mnt/e/UrbanPulse-exp2`. No archivar `.env`, cookies ni claves.
+Comprobar privacidad antes de compartir. E: almacena archivos; no la base activa.
+
+## 7. Análisis y cierre
+
+Solo CLI de block2/kit **del tag**, según
+[ANALYSIS.md](../../../../../scripts/performance/block2/ANALYSIS.md).
+Cada repetición tiene su carpeta UTC-rN. Elegir `RUN` real:
+
+```bash
+OPERATION=incident_map  # create_incident para altas
+RUN=scripts/performance/results/exp2-capacity/map-closed-v020/REEMPLAZAR_POR_UTC-r1
+node scripts/performance/block2/kit-samples-cli.mjs --samples "$RUN/$OPERATION/samples.json.gz" --config "$RUN/meta.json" > "$RUN/windows.json"
+node scripts/performance/block2/kit-results-cli.mjs run --operation "$OPERATION" --scenario capacity_1_measure --meta "$RUN/meta.json" --summary "$RUN/$OPERATION/summary.json"
+```
+
+Escenarios de `meta.parameters.capacity.levels`: no todos son `capacity_1_measure`
+(el fijo usa `capacity_0_measure`). Repetir por escenario y repetición. El índice
+`niveles.json` y `kit-results-cli.mjs capacity --operation ... --input niveles.json`
+siguen ANALYSIS.md. Tabla global del kit y análisis por nivel son salidas distintas.
+
+Presentar p50/p95/p99, peticiones/s, error HTTP, checks y descartes por operación,
+modelo, nivel y repetición. Mediana [mín–máx] y valores individuales, nunca media
+de percentiles. Descartes = iteraciones no iniciadas, no errores HTTP. Separar
+primer punto K, confirmación ≥2/3 y máximo ensayado que cumple todos los SLO en
+las tres repeticiones. Sin baseline/ventanas/muestras/contadores: «no verificable».
+
+Capturas Grafana con UTC/condición/repetición/nivel: CPU/memoria/GC, Hikari,
+PostgreSQL y trabajo pendiente contexto/duplicados/outbox. Scrapes 15 s no se
+interpolan a ventanas k6 de 10 s. Sustentan hipótesis, no causalidad demostrada.
+No comparar cifras absolutas de exp1 en otra máquina. Conservar evidencia antes
+de volver al stack de desarrollo.

@@ -1,0 +1,13 @@
+{
+  "experiment": 2,
+  "operation": "create",
+  "purpose": "pilot-proposal-not-official",
+  "warmupSeconds": 30,
+  "gracefulStopSeconds": 5,
+  "model": "constant-arrival-rate",
+  "rate": 40,
+  "durationSeconds": 120,
+  "preAllocatedVUs": 50,
+  "maxVUs": 50,
+  "samplesPerScenario": 5000
+}

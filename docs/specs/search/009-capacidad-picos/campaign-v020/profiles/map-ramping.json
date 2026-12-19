@@ -38,16 +38,6 @@
       "kind": "hold",
       "durationSeconds": 120,
       "target": 40
-    },
-    {
-      "kind": "ramp",
-      "durationSeconds": 15,
-      "target": 80
-    },
-    {
-      "kind": "hold",
-      "durationSeconds": 120,
-      "target": 80
     }
   ]
 }

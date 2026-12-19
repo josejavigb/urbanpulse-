@@ -10,7 +10,7 @@ Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), e
 
 Operaciones independientes: `incident_map` (`GET /api/v1/search/map-incidents`, OPERATOR) y `create_incident` (`POST /api/v1/incidents`, CITIZEN). No se mezclan las latencias de ambas ni se consulta el detalle por cada punto. El pico mixto corresponde al experimento 3 de Javier.
 
-Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión actual `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. Antes de medir se registrará la versión efectiva acordada tras exp1. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
+Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión actual `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. Se conserva la versión 2026-12-08 del kit 1.0.0 de v0.2.0; no se copia el kit 1.1.0 de #380 ni se modifica el SLO a partir de resultados de otra máquina. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
 
 ## 2. Diseño
 
@@ -26,23 +26,23 @@ Una operación por ejecución; al menos **tres repeticiones por configuración**
 
 | Parámetro | Regla y procedencia | Valor oficial |
 |---|---|---|
-| Código y entorno | v0.2.0, máquina de Juanjo (#369) y límites efectivos | SHA 0caed20e6d7322adeb5eec5608a46eb3f54c324b; inventario/cuotas pendientes |
+| Código y entorno | v0.2.0, máquina de Juanjo (#369) y límites efectivos | SHA 0caed20e6d7322adeb5eec5608a46eb3f54c324b; i7-9700, 8 núcleos/hilos, 15,94 GiB; Docker 8 CPU/7,72 GiB. Cuotas propuestas: backend 2 CPU/2 GiB, PostgreSQL 2 CPU/2 GiB, k6 2 CPU/1,5 GiB y telemetría acotada; validar con ensayo |
 | Dataset | Script v2 del tag, semilla/fecha/huella y `verified_at` | Propuesta: 10.000, semilla 42, fecha 2026-11-01; confirmar referencia con José |
-| Carga | Secuencia creciente de VUs o tasas; cada rampa seguida de su meseta | Pendiente del presupuesto y línea base congelados |
-| Duraciones y pacing | En JSON del perfil, idénticos entre repeticiones; ≤50 min con márgenes | Pendientes; no usar ejemplos sintéticos como valores oficiales |
-| Análisis de degradación | Baseline comparable, métrica, tolerancia y K ventanas consecutivas antes de ver resultados | No acordado; sin ello no se declara un punto de degradación |
-| SLO | Versión del kit acordada tras exp1; no editar durante la campaña | Registrar versión definitiva |
-| Muestras de altas | Archivo aprobado, origen, distribución, huella, particiones y capacidad total | Pendiente de validación con José |
+| Carga | Secuencia creciente de VUs o tasas; cada rampa seguida de su meseta | Propuesta: altas 10/25/50 VUs, mapa 2/5/10; tasas 10/20/40/s. 100 VUs y mapa >10 no caben en las cuentas del kit congelado |
+| Duraciones y pacing | En JSON del perfil, idénticos entre repeticiones; ≤50 min con márgenes | Propuesta: mesetas 120 s, rampas 15 s, warmup 30 s, grace 5 s; pacing cerrado 1 s. Pendiente del ensayo |
+| Análisis de degradación | Baseline comparable, métrica, tolerancia y K ventanas consecutivas antes de ver resultados | Propuesta de Nacho en #370 adoptada para revisión: K=3×10 s, p95 >2× referencia local; confirmar en ≥2/3 repeticiones. Incumplimiento sostenido p95 >=800 ms o errores >=1 %, separado de degradación |
+| SLO | Versión del kit acordada tras exp1; no editar durante la campaña | Fijada: 2026-12-08 / kit 1.0.0 |
+| Muestras de altas | Archivo aprobado, origen, distribución, huella, particiones y capacidad total | 43.750 reservadas como máximo, con particiones/prefijos representativos; pendiente de validación con José |
 
 Generar `operations.json` desde el perfil: registra niveles, duraciones y huella de muestras. Dimensionar los VUs con la duración de iteración de exp1, incluido pacing, y la tasa prevista. Comprobar cuentas, muestras y recursos antes de fijar las tasas.
 
 ### Cuentas y datos de escritura
 
-El dataset **v2 de la campaña v0.2.0** habilita 50 ciudadanos y 10 operadores distintos. El adaptador rechaza presupuestos superiores y exige `preAllocatedVUs ≤ maxVUs`. Son límites del dataset, **no capacidad del servidor**. Si resultan insuficientes, acordar con José/Nacho el presupuesto antes de congelar el perfil.
+El dataset **v2 de la campaña v0.2.0** habilita 50 ciudadanos y 10 operadores distintos. El adaptador rechaza presupuestos superiores y exige `preAllocatedVUs ≤ maxVUs`. Son límites del dataset, **no capacidad del servidor**. Si resultan insuficientes, informar censura y acordar con José/Nacho el presupuesto/versionado; no ampliar cuentas ni quitar límites en la etiqueta congelada.
 
 El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e identificadores únicos. José/Juanjo validarán cobertura de Málaga, categorías y proximidad entre altas y datos existentes. Títulos distintos o una cuadrícula no evitan duplicados artificiales. Documentar la proporción de duplicados prevista.
 
-`validateSamples` comprueba estructura/unicidad, **no representatividad**. Reutilizar `shared.geo` para geometría y registrar origen, validación, semilla/orden y SHA-256. Reservar particiones disjuntas por escenario, incluido calentamiento y margen de gracefulStop. Agotar muestras invalida la repetición. El pool definitivo sigue pendiente.
+`validateSamples` comprueba estructura/unicidad, **no representatividad**. Reutilizar `shared.geo` para geometría y registrar origen, validación, semilla/orden y SHA-256. Reservar particiones disjuntas por escenario, incluido calentamiento y margen de gracefulStop. Agotar muestras invalida la repetición. El pool definitivo sigue pendiente. Al reducir niveles y tasa máxima, sin acortar mesetas ni reciclar posiciones, la reserva cerrada baja de 91.000 a 43.750 y la creciente de 90.000 a 35.000. El crecimiento de la BD durante las altas es un factor de confusión: José debe confirmar 10.000 o una referencia mayor antes de medir; no se cambia tras ver resultados.
 
 ### Versión de datos y reportes
 
@@ -52,11 +52,11 @@ La campaña usa exclusivamente **v0.2.0, scriptVersion 2, HS256 y el kit de esa 
 
 Separar calentamiento (predeterminado: 30 s, 1 VU), rampas y mesetas, con pacing explícito y gracefulStop entre escenarios. Solo las mesetas (`stable=true`) cuentan como capacidad sostenida.
 
-Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ventanas consecutivas predeclaradas. Si faltan muestras, informar «no verificable»; alargar la meseta no aumenta muestras por ventana. No interpolar desde Prometheus ni sustituir evidencia temporal por un summary global.
+Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ventanas consecutivas predeclaradas. El PDF original del profesor (experimento 2 y pautas finales) respalda los tres ejecutores y deja 10/25/50/100 VUs como orientación ajustable. No se afirma haber medido niveles que exceden cuentas. Si faltan muestras, informar «no verificable»; alargar la meseta no aumenta muestras por ventana. No interpolar desde Prometheus ni sustituir evidencia temporal por un summary global.
 
 ## 3. Cómo reproducirlo
 
-La etiqueta ya existe. Los [comandos e inventario de la campaña](../specs/search/009-capacidad-picos/campaign-v020/COMMANDS.md) separan el checkout congelado de develop e incluyen propuestas de seis perfiles, cuentas, particiones de muestras y cuotas parametrizadas. Falta validar esos parámetros en el ordenador de medida y acordarlos con Nacho/José. Los siguientes comandos usan únicamente el kit de v0.2.0 y entradas aprobadas con huella:
+La etiqueta ya existe. Los [comandos e inventario de la campaña](../specs/search/009-capacidad-picos/campaign-v020/COMMANDS.md) separan el checkout congelado de develop e incluyen diez perfiles preliminares, inventario Windows, cuotas concretas propuestas, ensayo sin escrituras, archivo en E: y particiones reducidas. Falta ejecutar el ensayo local y confirmar tasas/referencia/muestras con Nacho/José. La guía estima 142 min de carga, unas 4–6 h con preparación y 10 GiB adicionales de margen en C:, que deben contrastarse con el ensayo. Los siguientes comandos usan únicamente el kit de v0.2.0 y entradas aprobadas con huella:
 
 ```bash
 git switch --detach v0.2.0
