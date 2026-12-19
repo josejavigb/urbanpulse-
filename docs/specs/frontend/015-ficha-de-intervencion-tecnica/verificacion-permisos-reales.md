@@ -1,6 +1,6 @@
 # Verificación de permisos reales · RF08 y ficha
 
-Base actualizada: `develop 60b04683`, con #346, RS256 y el canal de entrega
+Base actualizada: `develop b7327a93`, con #346, RS256 y el canal de entrega
 integrados. Relacionada con #205 y #231. La implementación de permisos ya está
 disponible; esta entrega incorpora su cobertura permanente y permite cerrar
 los criterios propios de la ficha al integrarse.
@@ -41,12 +41,17 @@ su wiring, equipos, historiales, mapa, adjuntos y modularidad.
 ## Límites y cierre
 
 Es una verificación HTTP con JWT reutilizados, no una prueba visual de navegador.
-No modifica DTO ni requiere cambios funcionales en la ficha. La comprobación de
-la base conjunta incluirá 401/403/404 y retirada del permiso durante refrescos
-en la interfaz.
+No modifica DTO ni requiere cambios funcionales en la ficha. La retirada del
+editor durante refrescos 403/404 está cubierta por `IncidentInterventionPage.test.tsx`;
+`IncidentDetailPage.test.tsx` y `useTechnicianAssignment.test.ts` cubren el detalle
+pendiente/denegado, sesión y respuestas antiguas. Es cobertura de componentes con
+MSW, separada de los tres casos HTTP con permisos reales. La revisión de #379
+ejecutó los 821 tests del frontend actual, incluidos estos casos, sin fallos;
+solo cambia Vite respecto a develop. No se afirma un nuevo recorrido real de
+navegador: el recorrido móvil/escritorio y ambos temas consta en #231.
 
 Las pruebas se han ejecutado con la base conjunta de develop. El cierre de
 #205/#231 se vincula a la integración de esta cobertura. La navegación del técnico al mapa y el filtrado de la bandeja
 sin `departmentId` corresponden a Javier; esta evidencia no los da por resueltos.
-El contexto urbano completo conserva el rol OPERATOR. La campaña #238 sigue
-esperando la congelación #234 y usa dataset v2.
+El contexto urbano completo conserva el rol OPERATOR. La congelación de v0.2.0
+ya existe; la campaña #238 usa exclusivamente su dataset v2, HS256 y kit 1.0.0.

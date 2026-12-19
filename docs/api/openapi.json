@@ -5280,45 +5280,6 @@
         ]
       }
     },
-    "/api/v1/search/duplicates/{incidentId}": {
-      "get": {
-        "operationId": "getDuplicates",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "incidentId",
-            "required": true,
-            "schema": {
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "*/*": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DuplicateCandidateResponse"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        },
-        "security": [
-          {
-            "bearerAuth": [ ]
-          }
-        ],
-        "tags": [
-          "search-controller"
-        ]
-      }
-    },
     "/api/v1/search/incidents": {
       "get": {
         "operationId": "search",

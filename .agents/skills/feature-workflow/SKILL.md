@@ -53,7 +53,7 @@ Crea `plan.md` junto a la spec, a partir de [templates/plan.md](templates/plan.m
 ## 4. Test: verificar antes de avanzar
 
 - Escribe los tests del paso (skill `testing`), ejecútalos y avanza solo con todo en verde. Marca el paso como hecho en `plan.md`.
-- Al terminar todos los pasos, ejecuta `./mvnw -B verify` y, si tocaste el frontend, `cd frontend && npm run lint && npm run build` (y `npm test` cuando Vitest esté configurado).
+- Al terminar todos los pasos, ejecuta `./mvnw -B verify` y, si tocaste el frontend, `cd frontend && npm run lint && npm run build && npm test`.
 
 ### Revisión final
 

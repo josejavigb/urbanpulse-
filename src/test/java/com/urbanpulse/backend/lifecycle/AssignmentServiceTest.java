@@ -139,6 +139,9 @@ class AssignmentServiceTest {
         assertThat(audit.resourceType()).isEqualTo("INCIDENT");
         assertThat(audit.resourceId()).isEqualTo(42L);
         assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Motivo: " + REASON);
+        assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
+        assertThat(audit.fromStatus()).isEqualTo("VALIDATED");
+        assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
         assertThat(response.status()).isEqualTo(IncidentStatus.ASSIGNED);
     }
 
