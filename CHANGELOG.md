@@ -32,6 +32,10 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - `GET /api/v1/search/duplicates/{incidentId}` (spec `search/013`, issue #344): devolvía sin paginar los candidatos de una incidencia original y no lo usaba nadie. Los pendientes se siguen listando paginados en `GET /api/v1/search/duplicate-candidates/{incidentId}`; `:confirm` y `:reject` no cambian. Sale también su excepción temporal de `PaginationRule`.
 
+### Security
+
+- `vite` pasa de 8.3.5 a 8.3.8 en el frontend (issue #378): cierra la alerta crítica de Dependabot GHSA-p4f5-76q4-ffq7, que permitía ejecutar código de forma remota en un servidor de Vite expuesto a la red, como el del contenedor del frontend del perfil `app`. `package.json` exige al menos la 8.3.8.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
