@@ -42,8 +42,10 @@ import java.util.Set;
  *   páginas de 1.000 (ADR-0019).</li>
  * </ul>
  * Lo leído cuenta como del instante de la lectura: un evento posterior gana y uno anterior no lo pisa, así que lanzarlo
- * dos veces o con eventos llegando a la vez da el mismo resultado. Se lanza solo al arrancar con la tabla vacía (por
- * ejemplo, después de restaurar una base cargada por SQL, R-2 del DD-006).
+ * dos veces o con eventos llegando a la vez da el mismo resultado. Se lanza al arrancar mientras no conste terminado
+ * (search_backfill_markers): la marca se escribe solo al acabar, así que un relleno a medias se repite entero en el
+ * siguiente arranque, y las filas que el proyector escriba antes no lo impiden. Una base restaurada sin la marca (por
+ * ejemplo, cargada por SQL, R-2 del DD-006) se rellena al arrancar.
  */
 @Component
 class IncidentFactsBackfill {
@@ -83,19 +85,29 @@ class IncidentFactsBackfill {
         this.clock = clock;
     }
 
-    /** Al arrancar, en segundo plano y solo si la tabla está vacía: no retrasa el arranque ni repite trabajo. */
+    /** Nombre del relleno en search_backfill_markers. */
+    static final String MARKER = "incident_facts";
+
+    /** Al arrancar y en segundo plano, para no retrasar el arranque. */
     @Async
     @EventListener(ApplicationReadyEvent.class)
     public void onReady() {
-        if (repository.count() > 0) {
-            return;
+        runUnlessCompleted();
+    }
+
+    /** El relleno, salvo que ya conste terminado; la marca solo se escribe si termina. Devuelve si lo ha lanzado. */
+    boolean runUnlessCompleted() {
+        if (repository.backfillCompleted(MARKER)) {
+            return false;
         }
         try {
             run();
+            repository.markBackfillCompleted(MARKER, clock.instant());
         } catch (RuntimeException e) {
-            // Se reintenta en el siguiente arranque mientras la tabla siga vacía; un relleno a medias no se pierde
-            log.error("El relleno de la tabla del panel no ha terminado", e);
+            // Sin marca: el siguiente arranque lo repite entero, y repetirlo no duplica nada
+            log.error("El relleno de la tabla del panel no ha terminado; se repetirá en el siguiente arranque", e);
         }
+        return true;
     }
 
     /** Recorre todo una vez. Devuelve cuántas incidencias ha leído. */

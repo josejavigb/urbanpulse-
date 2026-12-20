@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.util.concurrent.TimeUnit;
@@ -45,6 +46,9 @@ class IncidentFactsBackfillIntegrationTest {
 
     @Autowired
     private IncidentFactRepository repository;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @BeforeEach
     void setUp() {
@@ -82,5 +86,21 @@ class IncidentFactsBackfillIntegrationTest {
         assertThat(again.getCreatedAt()).isEqualTo(second.getCreatedAt());
         assertThat(again.getCategoryId()).isEqualTo(second.getCategoryId());
         assertThat(again.getPriority()).isEqualTo(second.getPriority());
+    }
+
+    @Test
+    void aPartialTableWithoutTheMarker_isCompletedAndThenMarked() {
+        long first = report();
+        long second = report();
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> assertThat(repository.findById(second)).isPresent());
+        // Como si el relleno hubiera caído a mitad: falta una fila y no hay marca
+        repository.deleteById(first);
+        jdbc.update("delete from search_backfill_markers");
+
+        assertThat(backfill.runUnlessCompleted()).isTrue();
+
+        assertThat(repository.findById(first)).isPresent();
+        assertThat(repository.backfillCompleted(IncidentFactsBackfill.MARKER)).isTrue();
+        assertThat(backfill.runUnlessCompleted()).isFalse();
     }
 }

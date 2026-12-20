@@ -4,6 +4,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
@@ -88,6 +89,17 @@ public interface IncidentFactRepository extends JpaRepository<IncidentFact, Long
     @Query(value = "insert into incident_fact_districts (incident_id, district_id) values (:incidentId, :districtId) "
             + "on conflict do nothing", nativeQuery = true)
     int insertDistrict(@Param("incidentId") long incidentId, @Param("districtId") String districtId);
+
+    /** Si el relleno con ese nombre terminó alguna vez (search_backfill_markers). */
+    @Query(value = "select exists(select 1 from search_backfill_markers where name = :name)", nativeQuery = true)
+    boolean backfillCompleted(@Param("name") String name);
+
+    /** Marca el relleno como terminado; repetirla no cambia la fecha de la primera vez. */
+    @Transactional
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "insert into search_backfill_markers (name, completed_at) values (:name, :completedAt) "
+            + "on conflict (name) do nothing", nativeQuery = true)
+    int markBackfillCompleted(@Param("name") String name, @Param("completedAt") Instant completedAt);
 
     @Query(value = "select district_id from incident_fact_districts where incident_id = :incidentId "
             + "order by district_id", nativeQuery = true)

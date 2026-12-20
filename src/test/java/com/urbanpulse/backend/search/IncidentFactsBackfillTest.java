@@ -29,6 +29,7 @@ import java.util.stream.LongStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -140,22 +141,40 @@ class IncidentFactsBackfillTest {
     }
 
     @Test
-    void onReady_withRowsAlready_doesNothing() {
-        when(repository.count()).thenReturn(5L);
+    void alreadyCompleted_doesNothing() {
+        when(repository.backfillCompleted(IncidentFactsBackfill.MARKER)).thenReturn(true);
 
-        backfill.onReady();
+        assertThat(backfill.runUnlessCompleted()).isFalse();
 
         verify(incidents, never()).searchForStaff(any(), any(IncidentSearchOrder.class), any(), eq(100));
+        verify(repository, never()).markBackfillCompleted(anyString(), any());
     }
 
     @Test
-    void onReady_withAnEmptyTable_runsAndAFailureDoesNotEscape() {
-        when(repository.count()).thenReturn(0L);
+    void notCompleted_runsEvenWithRowsAlreadyWrittenAndMarksItAtTheEnd() {
+        // Filas del proyector o de un relleno a medias: sin marca, se rellena igual
+        when(repository.count()).thenReturn(500L);
+        when(repository.backfillCompleted(IncidentFactsBackfill.MARKER)).thenReturn(false);
         when(incidents.searchForStaff(any(), eq(IncidentSearchOrder.OLDEST), isNull(), eq(100)))
+                .thenReturn(new IncidentSearchCandidatePage(candidates(1, 3), false));
+
+        assertThat(backfill.runUnlessCompleted()).isTrue();
+
+        verify(writer).snapshot(1L, 3L, CREATED.plusSeconds(1), IncidentStatus.VALIDATED, null, NOW);
+        verify(repository).markBackfillCompleted(IncidentFactsBackfill.MARKER, NOW);
+    }
+
+    @Test
+    void aFailureHalfway_doesNotMarkItAndDoesNotEscape() {
+        when(repository.backfillCompleted(IncidentFactsBackfill.MARKER)).thenReturn(false);
+        when(incidents.searchForStaff(any(), eq(IncidentSearchOrder.OLDEST), isNull(), eq(100)))
+                .thenReturn(new IncidentSearchCandidatePage(candidates(1, 100), true));
+        when(incidents.searchForStaff(any(), eq(IncidentSearchOrder.OLDEST), any(IncidentSearchCursor.class), eq(100)))
                 .thenThrow(new IllegalStateException("caída"));
 
-        backfill.onReady();
+        assertThat(backfill.runUnlessCompleted()).isTrue();
 
-        verify(incidents, times(1)).searchForStaff(any(), eq(IncidentSearchOrder.OLDEST), isNull(), eq(100));
+        verify(writer, times(100)).snapshot(anyLong(), any(), any(), any(), any(), any());
+        verify(repository, never()).markBackfillCompleted(anyString(), any());
     }
 }
