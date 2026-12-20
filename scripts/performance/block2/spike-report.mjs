@@ -19,6 +19,38 @@ const OPERATIONS = Object.freeze({ create: 'Altas (create_incident)', map: 'Mapa
 const STATS = Object.freeze([['p50Ms', 'p50'], ['p95Ms', 'p95'], ['p99Ms', 'p99'], ['throughputRps', 'pet./s'],
   ['errorRate', 'errores'], ['droppedIterations', 'descartes']]);
 
+const present = v => typeof v === 'string' && v.trim() !== '';
+const instant = v => present(v) && Number.isFinite(Date.parse(v));
+const positive = v => Number.isFinite(v) && v > 0;
+
+/**
+ * Lo que tiene que traer el meta.json de una repetición para que cuente: terminada, con código limpio, datos
+ * verificados, máquina y versiones (los mismos requisitos que el adaptador del experimento 2, kit-results.mjs). Un
+ * campo que falta no se da por igual en todas: sin él no se acredita de dónde sale la medida. Puro.
+ */
+export function metaProblems(meta) {
+  const missing = [];
+  if (meta?.schema !== 1) missing.push('schema');
+  for (const field of ['kitVersion', 'sloVersion', 'runId', 'experiment', 'condition']) if (!present(meta?.[field])) missing.push(field);
+  if (!Number.isSafeInteger(Number(meta?.repetition)) || Number(meta?.repetition) < 1) missing.push('repetition');
+  if (!instant(meta?.startedAt)) missing.push('startedAt');
+  if (!instant(meta?.endedAt)) missing.push('endedAt (repetición sin terminar)');
+  else if (instant(meta?.startedAt) && Date.parse(meta.endedAt) <= Date.parse(meta.startedAt)) missing.push('endedAt anterior al inicio');
+  if (!/^[a-f\d]{40}$/.test(meta?.git?.sha ?? '')) missing.push('git.sha');
+  if (meta?.git?.dirty !== false) missing.push('git.dirty (código con cambios sin commit)');
+  if (!/^[a-f\d]{64}$/.test(meta?.dataset?.fingerprint ?? '')) missing.push('dataset.fingerprint');
+  if (!instant(meta?.dataset?.verifiedAt)) missing.push('dataset.verifiedAt');
+  if (!present(meta?.machine?.id)) missing.push('machine.id');
+  if (!positive(meta?.machine?.cpus)) missing.push('machine.cpus');
+  if (!positive(meta?.machine?.memoryBytes)) missing.push('machine.memoryBytes');
+  for (const k of ['k6', 'java', 'postgres']) if (!present(meta?.versions?.[k])) missing.push(`versions.${k}`);
+  if (!meta?.containers) missing.push('containers');
+  if (!meta?.backend) missing.push('backend');
+  if (meta?.parameters?.accounts !== 'volume') missing.push('parameters.accounts=volume');
+  if (!meta?.parameters?.profile || !meta?.parameters?.analysis) missing.push('parameters.profile/analysis');
+  return missing;
+}
+
 /** Problemas que impiden comparar control y mixto: lo mismo que entre repeticiones, salvo la condición. Puro. */
 export function crossProblems(control, mixed) {
   const problems = [];
@@ -57,8 +89,16 @@ export function buildReport(conditions, { repetitions = 3 } = {}) {
   const problems = [];
   for (const [name, runs] of Object.entries(conditions)) {
     if (runs.length < repetitions) problems.push(`${name}: ${runs.length} repeticiones de ${repetitions}`);
+    for (const r of runs) {
+      const missing = metaProblems(r.meta);
+      if (missing.length) problems.push(`${name}, ${r.meta?.runId ?? 'sin runId'}: falta o no vale ${missing.join(', ')}`);
+    }
+    const reps = runs.map(r => String(r.meta?.repetition));
+    if (new Set(reps).size !== reps.length) problems.push(`${name}: número de repetición repetido`);
     problems.push(...comparabilityProblems(runs).map(p => `${name}: ${p}`));
   }
+  const runIds = Object.values(conditions).flat().map(r => r.meta?.runId).filter(present);
+  if (new Set(runIds).size !== runIds.length) problems.push('runId repetido: la misma repetición no puede contar dos veces');
   problems.push(...crossProblems(conditions.control, conditions.mixed));
   if (problems.length) {
     lines.push('**No comparable**, no se da tabla:', '', ...problems.map(p => `- ${p}`), '');

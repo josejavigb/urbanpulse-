@@ -118,3 +118,14 @@ test('rechaza fases que no caben en ventanas enteras', () => {
   const { timeline } = spikeExecution(odd, 'mixed');
   assert.throws(() => analyzeRepetition([], timeline, policy), /múltiplo/);
 });
+
+test('regresión: un p95 igual al SLO ya lo incumple, como el umbral p(95)<800 del kit', () => {
+  const { timeline } = spikeExecution(profile, 'mixed');
+  // El mapa tiene el SLO de p95 en 800 ms: 800 durante el pico incumple; 799 después, cumple
+  const at800 = (op, s) => (op === 'map' && s >= 80 && s < 150 ? 800 : (op === 'map' ? 799 : 100));
+  const broken = analyzeRepetition(points(timeline, { latency: at800 }), timeline, policy).sloReturn;
+  assert.equal(broken.status, 'observed');
+  assert.equal(broken.windowStartSeconds, 150);
+  const at799 = (op) => (op === 'map' ? 799 : 100);
+  assert.equal(analyzeRepetition(points(timeline, { latency: at799 }), timeline, policy).sloReturn.status, 'neverBroken');
+});

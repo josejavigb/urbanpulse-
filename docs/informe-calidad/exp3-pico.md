@@ -29,9 +29,17 @@ Usa la plantilla detallada de [`search/010`](../specs/search/010-adaptacion-anal
 La fase de cada muestra se saca del calendario: los escenarios empiezan al acabar la preparación (`setup()`), y cada fase empieza donde termina la anterior. Lo que termina en el margen final no cuenta.
 
 - **Por fase y operación:** p50, p95 y p99, peticiones por segundo, errores HTTP y `dropped_iterations`, calculados con las muestras de esa fase. Entre repeticiones, la mediana con el mínimo y el máximo.
-- **Vuelta a los SLO:** si en la subida o el pico se incumple el p95 o los errores de alguna operación (DD-007, 7.2), la primera ventana de 10 s después del pico en que las dos los cumplen otra vez. Si no se incumplen, se dice.
+- **Vuelta a los SLO:** si en la subida o el pico se incumple el p95 o los errores de alguna operación (DD-007, 7.2; estricto, como el umbral `p(95)<800` del kit: 800 ms ya incumple), la primera ventana de 10 s después del pico en que las dos los cumplen otra vez. Si no se incumplen, se dice.
 - **Recuperación HTTP:** la primera secuencia de **3 ventanas seguidas** de la recuperación, con al menos 100 muestras por operación, en que las dos operaciones tienen el **p95 como mucho un 20 % por encima** del de su fase base, los **errores como mucho un punto por encima** y las **peticiones por segundo dentro del 15 %** de la base. Se da desde el final del pico y desde el final de la bajada. Si no ocurre antes de terminar, "no recuperado en X s", nunca cero.
 - **Recuperación interna:** k6 no la ve. Se mira en Grafana el trabajo pendiente del registro de eventos (`sli_outbox_pending`, `sli_outbox_oldest_age_seconds`) hasta que vuelve a su nivel de la fase base; sin esa métrica, "no verificable".
+
+## Antes de medir
+
+Condiciones del ensayo, que se comprueban y se anotan aquí antes de dar resultados (revisión de #373):
+
+- **Las altas crecen la base durante la repetición.** Con las tasas actuales son unas 9.000 incidencias nuevas sobre las 10.000 de la referencia, así que el mapa de la recuperación consulta más datos que el de la fase base. La recuperación se mide frente a la base de la misma repetición: una parte de la diferencia puede ser este crecimiento y no el pico. Se anota el número de incidencias al principio y al final de cada repetición y, si el mapa de `control` no vuelve a su base sin pico en el mapa, se bajan las altas del pico en el ensayo. `run.sh` restaura la base al empezar cada repetición, así que el crecimiento no se acumula entre repeticiones.
+- **La rejilla de las altas no es un reparto municipal representativo.** Las posiciones están separadas unos 90 m, pero eso no garantiza que no salgan candidatos a duplicado (radio de 100 m) frente a las incidencias de la referencia. Antes de medir se revisa con José su reparto, categorías y cercanía a la referencia, y en cada repetición se anotan los candidatos creados (`select count(*) from duplicate_candidates` antes y después).
+- **Metadatos completos.** `spike-report.mjs` no da tabla si a alguna repetición le falta el SHA limpio, la huella de los datos verificados, la máquina, las versiones o `endedAt` (sin terminar), ni si se repite un `runId` o un número de repetición.
 
 ## Cómo reproducirlo
 

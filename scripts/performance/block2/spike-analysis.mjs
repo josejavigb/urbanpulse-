@@ -118,7 +118,8 @@ export function analyzeRepetition(points, timeline, policy) {
 
 function meetsSlo(metrics, operation, minSamples) {
   if (!metrics || metrics.samples < minSamples || metrics.p95Ms === null || metrics.errorRate === null) return null;
-  return metrics.p95Ms <= sloFor(SPIKE_OPERATIONS[operation]).latency.p95 && metrics.errorRate < ERROR_RATE.other;
+  // Estricto, como el umbral del kit (p(95)<800): 800 ms ya incumple
+  return metrics.p95Ms < sloFor(SPIKE_OPERATIONS[operation]).latency.p95 && metrics.errorRate < ERROR_RATE.other;
 }
 
 /**
