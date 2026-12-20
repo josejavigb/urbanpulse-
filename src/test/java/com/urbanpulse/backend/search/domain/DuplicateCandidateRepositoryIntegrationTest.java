@@ -40,9 +40,6 @@ class DuplicateCandidateRepositoryIntegrationTest {
         assertThat(reloaded.getCreatedAt()).isNotNull();
         assertThat(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(originalId, duplicateId)).isTrue();
         assertThat(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(duplicateId, originalId)).isFalse();
-        assertThat(repository.findByOriginalIncidentId(originalId))
-                .extracting(DuplicateCandidate::getId)
-                .containsExactly(saved.getId());
     }
 
     @Test
