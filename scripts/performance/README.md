@@ -31,6 +31,8 @@ node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baselin
 
 El perfil `app` también arranca `audit-service`, así que hace falta `AUDIT_SERVICE_KEY` en `.env` (spec `lifecycle/020`).
 
+Se mide con `URBANPULSE_AUDIT_MODE=remote`, el valor por defecto en Docker Compose, y con `audit-service` levantado, que es lo que se entrega. `local` solo sirve como condición extra para ver cuánto cuesta el envío: se pone `{"urbanpulse":{"audit":{"mode":"local"}}}` en el `springApplicationJson` de la condición, que el kit guarda en `meta.json`.
+
 `run.sh <experimento> [repeticiones=3] [--condition base] [--size 10000] [--only op1,op2] [--idle-timeout 300] [--no-build]`.
 
 **Cuentas.** Con `ACCOUNTS=volume` (por defecto), cada VU entra con su propia cuenta generada por la carga por SQL: los ciudadanos y operadores con contraseña. Para eso hace falta una plantilla generada con la versión de `scripts/volume-data` que les da la contraseña del perfil `dev` (spec `shared/002`, decisión 12). Si la plantilla es anterior, `setup()` falla con un mensaje que lo dice. `ACCOUNTS=dev` usa las cuentas del perfil `dev`, compartidas entre VUs: solo sirve para ensayar. Queda anotado en `meta.json`.
