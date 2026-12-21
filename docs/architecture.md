@@ -89,7 +89,7 @@ flowchart LR
 | `IncidentAssigned` | `lifecycle` | `lifecycle` (avisos) | Avisar al departamento, al técnico o al equipo asignados |
 | `IncidentPriorityChanged` | `lifecycle` | — (lo escuchará `search` para el panel, DD-006) | Mantener los indicadores del panel sin consultar `lifecycle` |
 | `CommentAdded` | `incidents` | `lifecycle` (avisos) | Avisar al operador cuando el ciudadano responde |
-| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18), con la incidencia y los estados si los trae (spec `shared/005`) |
+| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18), con la incidencia y los estados si los trae (spec `shared/005`), y enviarla al servicio de auditoría en modo `remote` (spec `lifecycle/022`) |
 
 **Garantías de los eventos:**
 - El registro JDBC de Spring Modulith guarda cada evento con la transacción que lo publica. Si un consumidor falla o la aplicación se para, el evento se reenvía al arrancar.

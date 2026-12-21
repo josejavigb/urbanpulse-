@@ -148,7 +148,7 @@ sequenceDiagram
 5. Guarda el `StatusChange` `REPORTED → VALIDATED` con el motivo.
 6. Publica `IncidentStatusChanged` y `AuditableAction`. Hasta aquí es una sola transacción: si algo falla, no queda nada.
 7. Responde 200 con la incidencia y la petición termina.
-8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo reserva y lo envía (`SENT` o `FAILED`, con reintentos solo si no puede conectar); `identity` guarda la auditoría.
+8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo reserva y lo envía (`SENT` o `FAILED`, con reintentos solo si no puede conectar); `identity` guarda la auditoría y, en modo `remote`, la envía al servicio de auditoría ([spec 022](022-envio-a-auditoria/spec.md)).
 
 Los avisos van después del commit para que un fallo al avisar o al enviar el correo no deshaga la acción, y para que no exista un aviso de algo que no llegó a ocurrir.
 
@@ -172,7 +172,7 @@ Los módulos se comunican con eventos en proceso (ADR-0004): así los avisos no 
 | `IncidentPriorityChanged` | Cada cambio real de prioridad (`PriorityService.setPriority`), con los datos e instante del `PriorityChange` guardado (spec 011) | Ninguno todavía: lo consumirá `search` en la tabla de resumen del panel (DD-006, ADR-0019) |
 | `incidents.CommentAdded` | `incidents`, al comentar | `NotificationListener` |
 | `NotificationCreated` (interno) | `NotificationListener`, si el destinatario quiere correo | `EmailNotificationListener` |
-| `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría) |
+| `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría y envío al servicio, [spec 022](022-envio-a-auditoria/spec.md)) |
 
 Los listeners son asíncronos, corren después del commit y son idempotentes: un evento repetido no duplica el aviso.
 

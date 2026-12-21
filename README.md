@@ -62,14 +62,14 @@ flowchart LR
     B --> MAIL["Correo (SMTP)"]
     C --> OD["Datos abiertos<br/>Ayuntamiento de Málaga"]
     OBS["Prometheus + Grafana"] --> B
-    B -. "eventos por HTTP<br/>(outbox)" .-> AU["Servicio de auditoría"]
-    AU -.-> ADB[("PostgreSQL<br/>auditoría")]
+    B -- "eventos por HTTP<br/>(outbox)" --> AU["Servicio de auditoría"]
+    AU --> ADB[("PostgreSQL<br/>auditoría")]
     B -. HTTP .-> EX["Servicio de datos externos"]
     EX -.-> EDB[("PostgreSQL<br/>datos externos")]
     EX -.-> OD
     EX -.-> AEMET["AEMET<br/>meteorología"]
     classDef futuro stroke-dasharray: 6 4
-    class NG,AU,ADB,EX,EDB,AEMET futuro
+    class NG,EX,EDB,AEMET futuro
 ```
 
 <sub>En línea discontinua, lo que se está construyendo para la entrega final.</sub>
