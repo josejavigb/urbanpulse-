@@ -64,7 +64,7 @@ Que ninguna ejecución del cierre automático pueda encadenar cierres sin límit
 
 Las incidencias que vencen mientras dura un atraso pueden cerrarse sin el aviso previo al ciudadano.
 
-- **Por qué:** las que están a punto de vencer son las más recientes, así que quedan al final y no se revisan las noches que llegan al máximo. Lo reciben en una ejecución posterior, salvo que su plazo haya vencido antes.
+- **Por qué:** las que están a punto de vencer son las más recientes, así que quedan al final y no se revisan las noches que llegan al máximo. Reciben el aviso en una ejecución posterior, salvo que su plazo haya vencido antes.
 - **Por qué se acepta:** la spec 017 ya cierra sin aviso previo la incidencia que ya toca cerrar (criterio 18). El ciudadano recibe igualmente el aviso de "cerrada".
 - **Cuántas:** con unos 432 vencimientos al día, serían cientos en el atraso de «Limpieza viaria» y unos miles en el del primer despliegue. Es una estimación, no una medida.
 - **Cuándo ocurre:** solo si una ejecución llega al máximo. En el día a día no pasa.
