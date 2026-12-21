@@ -118,7 +118,7 @@ Base `audit`, propia del servicio. Migraciones en `services/audit/src/main/resou
 | `received_at` | `timestamptz` | no | Cuándo llegó |
 | `incident_uuid` | `uuid` | sí | |
 | `resource_type`, `resource_id` | `varchar(64)`, `bigint` | sí | Si no hay incidencia |
-| `actor_id`, `actor_role`, `actor_name` | `bigint`, `varchar(32)`, `varchar(200)` | sí | Vacíos en acciones del sistema |
+| `actor_id`, `actor_role`, `actor_name` | `bigint`, `varchar(32)`, `varchar(200)` | sí | Vacíos en acciones del sistema; con rol `CITIZEN` el nombre no se guarda (RQ-6 del DD) |
 | `from_status`, `to_status` | `varchar(32)` | sí | Los dos o ninguno (`CHECK`) |
 | `detail_hash` | `varchar(64)` | sí | SHA-256 de sal + texto, en hexadecimal |
 | `payload` | `jsonb` | no | `data` sin `detail` |

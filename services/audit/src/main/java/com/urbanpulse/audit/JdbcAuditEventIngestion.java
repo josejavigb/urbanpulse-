@@ -74,7 +74,7 @@ class JdbcAuditEventIngestion implements AuditEventIngestion {
                 .param("resourceId", resourceId == null ? null : ((Number) resourceId).longValue())
                 .param("actorId", actor == null ? null : actor.id())
                 .param("actorRole", actor == null ? null : actor.role())
-                .param("actorName", actor == null ? null : actor.name())
+                .param("actorName", actorNameToStore(actor))
                 .param("fromStatus", data.get("fromStatus"))
                 .param("toStatus", data.get("toStatus"))
                 .param("detailHash", detailHash)
@@ -103,5 +103,13 @@ class JdbcAuditEventIngestion implements AuditEventIngestion {
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** Del ciudadano solo se guarda el id (RQ-6 del DD-003): su nombre se descarta y el evento se acepta igual. */
+    private static String actorNameToStore(AuditEventEnvelope.Actor actor) {
+        if (actor == null || "CITIZEN".equals(actor.role())) {
+            return null;
+        }
+        return actor.name();
     }
 }

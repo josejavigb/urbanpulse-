@@ -104,6 +104,20 @@ class AuditEventIngestionIntegrationTest {
     }
 
     @Test
+    void citizenActorNameIsDiscarded() throws Exception {
+        UUID eventId = UUID.randomUUID();
+        Map<String, Object> body = envelope(eventId, "INCIDENT_CREATED", Map.of());
+        body.put("actor", Map.of("id", 9, "role", "CITIZEN", "name", "Lucía Gómez"));
+
+        assertThat(post(body)).isEqualTo(201);
+
+        Map<String, Object> row = row(eventId);
+        assertThat(row.get("actor_id")).isEqualTo(9L);
+        assertThat(row.get("actor_role")).isEqualTo("CITIZEN");
+        assertThat(row.get("actor_name")).isNull();
+    }
+
+    @Test
     void repeatedEventKeepsFirstData() throws Exception {
         UUID eventId = UUID.randomUUID();
         assertThat(post(envelope(eventId, "FIRST_TYPE", Map.of("k", "primero")))).isEqualTo(201);
