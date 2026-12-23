@@ -1,0 +1,126 @@
+{
+  "components": {
+    "schemas": {
+      "Actor": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role"
+        ],
+        "type": "object"
+      },
+      "AuditEventEnvelope": {
+        "properties": {
+          "actor": {
+            "$ref": "#/components/schemas/Actor"
+          },
+          "data": {
+            "additionalProperties": { },
+            "type": "object"
+          },
+          "eventId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "incidentUuid": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": {
+            "maxLength": 64,
+            "minLength": 0,
+            "pattern": "[A-Z][A-Z0-9_]*",
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "eventId",
+          "occurredAt",
+          "type"
+        ],
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "serviceKey": {
+        "in": "header",
+        "name": "X-Service-Key",
+        "type": "apiKey"
+      }
+    }
+  },
+  "info": {
+    "title": "UrbanPulse Audit Service",
+    "version": "0.1.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/internal/v1/audit-events": {
+      "post": {
+        "operationId": "receive",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuditEventEnvelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "El evento ya existía, no se guarda otra vez"
+          },
+          "201": {
+            "description": "Evento nuevo, guardado"
+          },
+          "400": {
+            "description": "Cuerpo que no es JSON (MALFORMED_REQUEST)"
+          },
+          "401": {
+            "description": "Falta la clave de servicio o es incorrecta (INVALID_SERVICE_KEY)"
+          },
+          "422": {
+            "description": "Sobre no válido (VALIDATION_ERROR)"
+          }
+        },
+        "summary": "Recibe un evento de auditoría de otro servicio",
+        "tags": [
+          "audit-event-controller"
+        ]
+      }
+    }
+  },
+  "security": [
+    {
+      "serviceKey": [ ]
+    }
+  ],
+  "servers": [
+    {
+      "url": "/"
+    }
+  ]
+}

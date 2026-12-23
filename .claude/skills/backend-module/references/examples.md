@@ -1,6 +1,6 @@
 # Ejemplos de referencia (backend)
 
-Esqueletos para copiar la **forma**, no el contenido. Las rutas de fichero usan la estructura de módulos de ADR-0003. Lo que depende de una ADR en propuesta está marcado. Se omiten los imports: Spring Boot 4 movió algunos paquetes, así que deja que el IDE los resuelva. Ante una duda de versión, consulta la [guía de migración a Boot 4](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide).
+Esqueletos para copiar la **forma**, no el contenido. Las rutas de fichero usan la estructura de módulos de ADR-0003. Se omiten los imports: Spring Boot 4 movió algunos paquetes, así que deja que el IDE los resuelva. Ante una duda de versión, consulta la [guía de migración a Boot 4](https://github.com/spring-projects/spring-boot/wiki/Spring-Boot-4.0-Migration-Guide).
 
 ## 1. Acción de dominio con `:accion` (ADR-0008)
 
@@ -32,7 +32,7 @@ class IncidentLifecycleController {
 record StatusChangeRequest(@NotBlank @Size(max = 2000) String reason) {}
 ```
 
-La forma sale de la spec `lifecycle/001`: `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba con la fachada de `identity` (#42); `@PreAuthorize` solo si se acepta ADR-0007.
+La forma sale de la spec `lifecycle/001`: `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba en el servicio con `CurrentUserService.requireAnyRole(...)`; sin `@PreAuthorize`, porque ADR-0007 está rechazado.
 
 Comprueba con un test web que `POST /api/v1/incidents/7:validate` llega a este método (ADR-0008, consecuencias).
 
@@ -49,7 +49,7 @@ public enum IncidentStatus {
             case REPORTED -> target == VALIDATED || target == REJECTED;
             case VALIDATED -> target == REJECTED || target == ASSIGNED;
             case ASSIGNED -> target == IN_PROGRESS;
-            case IN_PROGRESS -> target == RESOLVED;
+            case IN_PROGRESS -> target == RESOLVED || target == ASSIGNED;
             case RESOLVED -> target == CLOSED || target == REOPENED;
             case REOPENED -> target == ASSIGNED;
             case REJECTED, CLOSED -> false;
@@ -85,13 +85,15 @@ El mismo manejador da 422 `VALIDATION_ERROR` con `errors[]` (`field`, `message`)
 
 ```java
 // incidents/IncidentCreated.java (API pública)
-public record IncidentCreated(Long incidentId, double latitude, double longitude, Instant createdAt) {}
+public record IncidentCreated(Long incidentId, double latitude, double longitude, Instant createdAt,
+                              UUID incidentUuid, Long categoryId) {}
 
 // incidents/IncidentService.java (fachada: API pública del módulo, ADR-0003)
 @Transactional
 public IncidentResponse create(CreateIncidentCommand command) {
     Incident saved = repository.save(Incident.report(command, clock));
-    events.publishEvent(new IncidentCreated(saved.getId(), saved.getLatitude(), saved.getLongitude(), saved.getCreatedAt()));
+    events.publishEvent(new IncidentCreated(saved.getId(), saved.getLatitude(), saved.getLongitude(),
+            saved.getCreatedAt(), saved.getUuid(), saved.getCategoryId()));
     return IncidentResponse.from(saved);   // el 201 no espera a los listeners
 }
 

@@ -198,6 +198,46 @@ jobs:
             backend.log
           retention-days: 7
 
+  # Servicio de auditoría (services/audit/, spec lifecycle/020): sus tests con ./mvnw -B verify, con Testcontainers.
+  # Solo cuando la PR toca services/audit/ o este fichero; si no, termina sin hacer nada.
+  audit-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/audit
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: ¿Toca el servicio de auditoría o el CI?
+        id: changes
+        working-directory: .
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          if git diff --name-only "origin/${{ github.base_ref }}...HEAD" \
+            | grep -qE '^(services/audit/|\.github/workflows/ci\.yml$)'; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "Esta PR no toca services/audit/ ni ci.yml: no hace falta probar el servicio de auditoría"
+          fi
+
+      - name: Configurar JDK 17
+        if: steps.changes.outputs.run == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+          cache-dependency-path: services/audit/pom.xml
+
+      - name: Tests del servicio de auditoría
+        if: steps.changes.outputs.run == 'true'
+        run: ./mvnw -B verify --no-transfer-progress
+
   # Configuración de la observabilidad (ADR-0027, spec shared/001): Prometheus, sus alertas con sus tests, los paneles de
   # Grafana y los perfiles de Docker Compose. Solo ficheros: no arranca la aplicación.
   observability:
