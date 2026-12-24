@@ -56,6 +56,7 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `URBANPULSE_AUTO_CLOSE_DAYS` | `7` | Días que una incidencia sigue en `RESOLVED` sin reabrir antes de cerrarse sola (spec `lifecycle/006`). Es el plazo general: el `ADMIN` puede fijar otro por categoría (spec `lifecycle/017`) |
 | `URBANPULSE_AUTO_CLOSE_WARNING_DAYS` | `2` | Días antes del cierre automático en que se avisa al ciudadano, en la app y, si lo tiene activo, por correo (spec `lifecycle/017`); `0` desactiva el aviso. Con un valor negativo el backend no arranca. Con 3 o más, una categoría con el plazo mínimo (3 días) recibe el aviso en la primera ejecución después de resolverse, sin el día de margen de la decisión 2 de la spec |
 | `URBANPULSE_AUTO_CLOSE_CRON` | `0 0 3 * * *` | Cuándo corre el cierre automático: cron de Spring (segundo, minuto, hora, día, mes, día de la semana) en la zona horaria del servidor; `-` lo desactiva |
+| `URBANPULSE_AUTO_CLOSE_MAX_PER_RUN` | `10000` | Máximo de cierres por ejecución del cierre automático; el resto se cierra en las siguientes (spec `lifecycle/021`). Con menos de 1 el backend no arranca |
 | `URBANPULSE_CONTEXT_IMPORT_ENABLED` | `false` | Descarga diaria de los catálogos de datos abiertos de Málaga (ver "Datos abiertos") |
 | `SPRING_MAIL_HOST` | ninguno (en `dev`, `localhost`) | Servidor SMTP del correo de las notificaciones (ADR-0013). Sin él no se envía nada |
 | `SPRING_MAIL_PORT` | `25` de Spring (en `dev`, `1025`) | Puerto del servidor SMTP |

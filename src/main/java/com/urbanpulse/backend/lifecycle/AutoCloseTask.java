@@ -27,7 +27,8 @@ import java.util.Optional;
  * Cierre automático de las incidencias resueltas (spec lifecycle/006, RF12) con el plazo de su categoría y aviso previo
  * al ciudadano (spec lifecycle/017). Cierra las que llevan en RESOLVED más que su plazo (el de su categoría o el
  * general) y avisa a las que les quedan los días de aviso o menos. No es transaccional: cada cierre y cada aviso van en
- * su propia transacción, para que un fallo en una incidencia no detenga las demás (spec 006, decisión 5).
+ * su propia transacción, para que un fallo en una incidencia no detenga las demás (spec 006, decisión 5). Cada ejecución
+ * cierra como mucho un máximo de incidencias y deja el resto para las siguientes (spec lifecycle/021).
  */
 @Component
 class AutoCloseTask {
@@ -43,12 +44,14 @@ class AutoCloseTask {
     private final Clock clock;
     private final int defaultDays;
     private final int warningDays;
+    private final int maxPerRun;
 
     AutoCloseTask(StatusChangeRepository statusChangeRepository, StatusChangeService statusChangeService,
                   AutoCloseDeadlineService deadlineService, IncidentService incidentService,
                   AutoCloseWarnings warnings, @Qualifier("lifecycleClock") Clock clock,
                   @Value("${urbanpulse.lifecycle.auto-close-days}") int defaultDays,
-                  @Value("${urbanpulse.lifecycle.auto-close-warning-days}") int warningDays) {
+                  @Value("${urbanpulse.lifecycle.auto-close-warning-days}") int warningDays,
+                  @Value("${urbanpulse.lifecycle.auto-close-max-per-run}") int maxPerRun) {
         if (defaultDays < 0) {
             throw new IllegalArgumentException("urbanpulse.lifecycle.auto-close-days no puede ser negativo: "
                     + defaultDays);
@@ -56,6 +59,10 @@ class AutoCloseTask {
         if (warningDays < 0) {
             throw new IllegalArgumentException("urbanpulse.lifecycle.auto-close-warning-days no puede ser negativo: "
                     + warningDays);
+        }
+        if (maxPerRun < 1) {
+            throw new IllegalArgumentException("urbanpulse.lifecycle.auto-close-max-per-run debe ser 1 o mas: "
+                    + maxPerRun);
         }
         this.statusChangeRepository = statusChangeRepository;
         this.statusChangeService = statusChangeService;
@@ -65,6 +72,7 @@ class AutoCloseTask {
         this.clock = clock;
         this.defaultDays = defaultDays;
         this.warningDays = warningDays;
+        this.maxPerRun = maxPerRun;
     }
 
     /**
@@ -87,7 +95,13 @@ class AutoCloseTask {
                 selectedBefore);
         int closed = 0;
         int warned = 0;
-        for (Long incidentId : candidates) {
+        for (int index = 0; index < candidates.size(); index++) {
+            if (closed == maxPerRun) {
+                log.info("Cierre automatico: maximo de {} cierres por ejecucion alcanzado, {} candidatas sin revisar",
+                        maxPerRun, candidates.size() - index);
+                break;
+            }
+            Long incidentId = candidates.get(index);
             Outcome outcome = everyCandidateIsDue
                     ? close(incidentId, now, defaultDays)
                     : handle(incidentId, now, selectedBefore, daysByCategory);

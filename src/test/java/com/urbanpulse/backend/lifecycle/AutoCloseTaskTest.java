@@ -47,6 +47,8 @@ class AutoCloseTaskTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-10-30T03:00:00Z"), ZoneOffset.UTC);
     // Ahora menos 7 días: el corte de la selección, que se pasa tal cual al cierre de cada candidata
     private static final Instant CUTOFF = Instant.parse("2026-10-23T03:00:00Z");
+    // Máximo de cierres que no llega a actuar en los tests de las specs 006 y 017
+    private static final int NO_LIMIT = Integer.MAX_VALUE;
 
     @Mock
     private StatusChangeRepository repository;
@@ -192,7 +194,7 @@ class AutoCloseTaskTest {
 
     private AutoCloseTask task(int deadlineDays) {
         return new AutoCloseTask(repository, service, deadlineService, incidentService, warnings, CLOCK, deadlineDays,
-                0);
+                0, NO_LIMIT);
     }
 
     // Candidatas que el servicio cierra, salvo que el test diga otra cosa
@@ -432,14 +434,14 @@ class AutoCloseTaskTest {
     void constructor_withNegativeWarningDays_throws() {
         // when / then (criterio 22): como auto-close-days, la aplicación no arranca
         assertThatThrownBy(() -> new AutoCloseTask(repository, service, deadlineService, incidentService, warnings,
-                CLOCK, 7, -1))
+                CLOCK, 7, -1, NO_LIMIT))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("auto-close-warning-days");
     }
 
     private AutoCloseTask withWarnings(int warningDays) {
         return new AutoCloseTask(repository, service, deadlineService, incidentService, warnings, CLOCK, 7,
-                warningDays);
+                warningDays, NO_LIMIT);
     }
 
     private void givenCategoryDeadlines() {
@@ -458,6 +460,132 @@ class AutoCloseTaskTest {
                 .thenReturn(Optional.of(resolved));
         // El aviso es nuevo salvo que el test diga otra cosa; no todas las candidatas llegan a avisarse
         lenient().when(warnings.warn(eq(8L), eq(incidentId), any(), any(), anyLong(), any())).thenReturn(true);
+    }
+
+    // --- Spec 021: máximo de cierres por ejecución ---
+
+    private static final String LIMIT_LOG = "maximo de 2 cierres por ejecucion alcanzado";
+
+    @Test
+    void closeExpired_withMoreDueThanTheMaximum_closesOnlyTheFirstOnes() {
+        // given (criterio 1): las candidatas llegan de la resuelta hace más tiempo a la más reciente
+        givenCandidates(1L, 2L);
+        candidatesAre(1L, 2L, 3L);
+
+        // when
+        int closed = withMaximum(2).closeExpired();
+
+        // then
+        assertThat(closed).isEqualTo(2);
+        verify(service).closeResolvedByDeadline(1L, CUTOFF, 7);
+        verify(service).closeResolvedByDeadline(2L, CUTOFF, 7);
+        verify(service, never()).closeResolvedByDeadline(eq(3L), any(), anyInt());
+    }
+
+    @Test
+    void closeExpired_withAFailureBeforeTheMaximum_doesNotCountIt() {
+        // given (criterio 3)
+        givenCandidates(1L, 2L, 3L);
+        when(service.closeResolvedByDeadline(1L, CUTOFF, 7)).thenThrow(new IllegalStateException("fallo de prueba"));
+
+        // when
+        int closed = withMaximum(2).closeExpired();
+
+        // then
+        assertThat(closed).isEqualTo(2);
+        verify(service).closeResolvedByDeadline(2L, CUTOFF, 7);
+        verify(service).closeResolvedByDeadline(3L, CUTOFF, 7);
+    }
+
+    @Test
+    void closeExpired_withAConflictBeforeTheMaximum_doesNotCountIt() {
+        // given (criterio 3)
+        givenCandidates(1L, 2L, 3L);
+        when(service.closeResolvedByDeadline(1L, CUTOFF, 7)).thenThrow(new IncidentLockedException(1L));
+
+        // when
+        int closed = withMaximum(2).closeExpired();
+
+        // then
+        assertThat(closed).isEqualTo(2);
+        verify(service).closeResolvedByDeadline(2L, CUTOFF, 7);
+        verify(service).closeResolvedByDeadline(3L, CUTOFF, 7);
+    }
+
+    @Test
+    void closeExpired_aWarningDoesNotUseTheMaximum() {
+        // given (criterio 4): primero una en ventana de aviso y después una vencida
+        givenCategoryDeadlines();
+        givenCandidate(1L, null, daysAgo(6));
+        givenCandidate(2L, null, daysAgo(8));
+        when(service.closeResolvedByDeadline(2L, NOW.minus(Duration.ofDays(7)), 7)).thenReturn(true);
+
+        // when
+        int closed = withMaximum(1, 2).closeExpired();
+
+        // then
+        assertThat(closed).isEqualTo(1);
+        verify(warnings).warn(8L, 1L, "Farola apagada", 101L, 1, NOW);
+        verify(service).closeResolvedByDeadline(2L, NOW.minus(Duration.ofDays(7)), 7);
+    }
+
+    @Test
+    void closeExpired_afterReachingTheMaximum_doesNotWarnTheRest() {
+        // given (criterio 5): primero una vencida y después una en ventana de aviso, que ya no se lee
+        givenCategoryDeadlines();
+        givenCandidate(1L, null, daysAgo(8));
+        candidates.add(2L);
+        when(service.closeResolvedByDeadline(1L, NOW.minus(Duration.ofDays(7)), 7)).thenReturn(true);
+
+        // when
+        int closed = withMaximum(1, 2).closeExpired();
+
+        // then
+        assertThat(closed).isEqualTo(1);
+        verifyNoInteractions(warnings);
+        verify(incidentService, never()).findById(2L);
+    }
+
+    @Test
+    void closeExpired_whenTheMaximumStopsTheRun_logsHowManyAreLeftUnchecked(CapturedOutput output) {
+        // given (criterio 6)
+        givenCandidates(1L, 2L);
+        candidatesAre(1L, 2L, 3L, 4L, 5L);
+
+        // when
+        withMaximum(2).closeExpired();
+
+        // then
+        assertThat(output).contains(LIMIT_LOG + ", 3 candidatas sin revisar")
+                .contains("2 de 5 candidatas cerradas");
+    }
+
+    @Test
+    void closeExpired_withExactlyTheMaximum_doesNotLogTheLimit(CapturedOutput output) {
+        // given (criterio 6)
+        givenCandidates(1L, 2L);
+
+        // when
+        withMaximum(2).closeExpired();
+
+        // then
+        assertThat(output).contains("2 de 2 candidatas cerradas")
+                .doesNotContain(LIMIT_LOG);
+    }
+
+    private AutoCloseTask withMaximum(int maxPerRun) {
+        return withMaximum(maxPerRun, 0);
+    }
+
+    private AutoCloseTask withMaximum(int maxPerRun, int warningDays) {
+        return new AutoCloseTask(repository, service, deadlineService, incidentService, warnings, CLOCK, 7,
+                warningDays, maxPerRun);
+    }
+
+    // Más candidatas que las que el test prepara para cerrar: las de más no deben tratarse
+    private void candidatesAre(Long... incidentIds) {
+        when(repository.findIncidentIdsWhoseLastChangeIs(IncidentStatus.RESOLVED, CUTOFF))
+                .thenReturn(List.of(incidentIds));
     }
 
     private static Instant daysAgo(int days) {

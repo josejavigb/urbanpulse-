@@ -27,6 +27,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- El cierre automático cierra como mucho 10.000 incidencias por ejecución y deja el resto para las siguientes (spec `lifecycle/021`, issue #384, deuda D-L23). Se configura con `URBANPULSE_AUTO_CLOSE_MAX_PER_RUN`.
 - Guías de uso local del detalle y contexto urbano actualizadas a RS256: generación de claves, renovación de sesión y verificación con pública en el futuro servicio (#205/#238/#359).
 - La auditoría de `INCIDENT_CREATED` lleva ahora el UUID de la incidencia (spec `shared/005`, issue #241, ADR-0018): `IncidentService` publica `AuditableAction.withIncident(uuid)` y `identity` lo guarda en `audit_logs.incident_uuid`. Es lo que el servicio de auditoría (DD-003) necesita de `incidents` para el alta. Los adjuntos y los comentarios no publican auditoría. Además, la spec `incidents/011` (acceso por asignación, #346) pasa a `implementada`.
 - **Los tokens se firman con RS256** (spec `identity/015`, issue #241, ADR-0024): la clave privada de `JWT_PRIVATE_KEY` firma y la pública de `JWT_PUBLIC_KEY` verifica; sustituyen a `JWT_SECRET`, que ya no se usa. **Cada persona tiene que generar su par una vez** con `node scripts/jwt-keys.mjs >> .env` (o con `openssl`, `docs/development.md`); los tokens anteriores dejan de valer. Los tests generan el par en memoria y ya no hay ningún secreto del token en el repositorio. Compose, el job `performance-smoke`, `scripts/performance/run.sh` y `scripts/volume-data` usan las variables nuevas.

@@ -169,6 +169,8 @@ urbanpulse:
     auto-close-warning-days: ${URBANPULSE_AUTO_CLOSE_WARNING_DAYS:2}
     # Cuando corre la tarea: cron de Spring (segundo minuto hora dia mes dia-semana) en la zona horaria del servidor; "-" la desactiva
     auto-close-cron: ${URBANPULSE_AUTO_CLOSE_CRON:0 0 3 * * *}
+    # Maximo de cierres por ejecucion (spec lifecycle/021): el resto se cierra en las siguientes; 1 o mas
+    auto-close-max-per-run: ${URBANPULSE_AUTO_CLOSE_MAX_PER_RUN:10000}
   mail:
     # Remitente de los correos de las notificaciones (spec lifecycle/005)
     from: ${URBANPULSE_MAIL_FROM:no-reply@urbanpulse.dev}

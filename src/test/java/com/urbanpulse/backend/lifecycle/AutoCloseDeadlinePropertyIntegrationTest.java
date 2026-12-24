@@ -23,10 +23,12 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 /**
  * El plazo sale de urbanpulse.lifecycle.auto-close-days (spec lifecycle/006, criterio 10): con 2 días, una incidencia
  * resuelta hace 3 se cierra y una resuelta hace 1 no. Aquí el cron no está desactivado, para comprobar que Spring
- * registra la tarea (package-private, en el paquete raíz): solo saltaría un 29 de febrero a las 03:00.
+ * registra la tarea (package-private, en el paquete raíz): solo saltaría un 29 de febrero a las 03:00. Con un máximo de
+ * 2 cierres por ejecución, lo que no cabe se cierra en la siguiente (spec lifecycle/021, criterios 1 y 2).
  */
 @SpringBootTest(properties = {"urbanpulse.lifecycle.auto-close-days=2",
-        "urbanpulse.lifecycle.auto-close-cron=" + AutoCloseDeadlinePropertyIntegrationTest.CRON})
+        "urbanpulse.lifecycle.auto-close-cron=" + AutoCloseDeadlinePropertyIntegrationTest.CRON,
+        "urbanpulse.lifecycle.auto-close-max-per-run=2"})
 @Import(TestcontainersConfiguration.class)
 class AutoCloseDeadlinePropertyIntegrationTest {
 
@@ -82,6 +84,30 @@ class AutoCloseDeadlinePropertyIntegrationTest {
         assertThat(jdbc.queryForObject("""
                 select reason from status_changes where incident_id = ? and to_status = 'CLOSED'""",
                 String.class, threeDaysAgo)).isEqualTo("Cierre automático por plazo: 2 días resuelta sin reabrir");
+    }
+
+    @Test
+    void closeExpired_withMoreThanTheMaximum_closesTheOldestAndLeavesTheRestForTheNextRun() {
+        // given: se crean en un orden distinto al de antigüedad, para que mande la fecha de resolución y no el id
+        long threeDaysAgo = resolvedDaysAgo(3);
+        long fiveDaysAgo = resolvedDaysAgo(5);
+        long fourDaysAgo = resolvedDaysAgo(4);
+
+        // when
+        int firstRun = task.closeExpired();
+
+        // then
+        assertThat(firstRun).isEqualTo(2);
+        assertThat(statusOf(fiveDaysAgo)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(statusOf(fourDaysAgo)).isEqualTo(IncidentStatus.CLOSED);
+        assertThat(statusOf(threeDaysAgo)).isEqualTo(IncidentStatus.RESOLVED);
+
+        // when
+        int secondRun = task.closeExpired();
+
+        // then
+        assertThat(secondRun).isEqualTo(1);
+        assertThat(statusOf(threeDaysAgo)).isEqualTo(IncidentStatus.CLOSED);
     }
 
     private long resolvedDaysAgo(int days) {
