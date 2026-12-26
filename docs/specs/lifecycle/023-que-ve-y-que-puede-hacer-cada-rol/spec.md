@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF02, RF09, RF10, RF11, RF12]
 autor: Jose Javier
@@ -290,6 +290,7 @@ Cada spec lleva una nota con fecha que enlaza a esta. Su texto no se cambia.
 | [015](../015-asignar-a-tecnico-o-equipo/spec.md) | Criterios 15 y 17: el elegido que dejó el departamento recibe 403 | 404 |
 | [015](../015-asignar-a-tecnico-o-equipo/spec.md) | Criterio 28 y Q-5: la web decide "Empezar" con `teamIds` | Lo dice `available-actions` |
 | [017](../017-plazo-de-cierre-por-categoria/spec.md) | Criterio 1: la respuesta lleva `updatedBy` y `updatedAt` | No los lleva |
+| [018](../018-reasignar-en-curso/spec.md) | Criterio 6 y contrato: tras reasignarla en curso, el técnico anterior recibe 409 al resolver | 404 si pasa a otro departamento, y 409 si sigue en el suyo |
 
 ## Impacto en otros módulos
 

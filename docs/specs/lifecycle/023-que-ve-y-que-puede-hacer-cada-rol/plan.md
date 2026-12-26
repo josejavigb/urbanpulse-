@@ -183,19 +183,19 @@ Tres fallos, cada uno con su test antes del arreglo:
 #### Paso 11 · Dejar los documentos al día
 
 <table>
-<tr><th align="left" width="200">Ficheros</th><td width="680">El <code>README.md</code> de <code>lifecycle</code>, <code>CHANGELOG.md</code>, <code>AGENTS.md</code> (el método de <code>UserDirectory</code>) y una nota con fecha en las specs 001, 002, 004, 010, 012, 015 y 017</td></tr>
+<tr><th align="left" width="200">Ficheros</th><td width="680">El <code>README.md</code> de <code>lifecycle</code>, <code>CHANGELOG.md</code>, <code>AGENTS.md</code> (el método de <code>UserDirectory</code> y el rol en los tests) y una nota con fecha en las specs 001, 002, 004, 010, 012, 015, 017 y 018</td></tr>
 <tr><th align="left" width="200">Cómo se comprueba</th><td width="680">Los enlaces abren, y las tablas del README dicen lo mismo que la spec</td></tr>
 </table>
 
-- [ ] Los 11 pasos, hechos.
+- [x] Los 11 pasos, hechos.
 
 ## Verificación final
 
 - [ ] Suite completa en verde en el CI de cada PR.
-- [ ] `docs/api/openapi.json` regenerado.
-- [ ] `workspace.dsl` no cambia: no hay contenedores ni relaciones nuevas entre módulos.
-- [ ] Prueba a mano con un usuario de cada rol del perfil `dev` en la misma incidencia.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `docs/api/openapi.json` regenerado.
+- [x] `workspace.dsl` no cambia: no hay contenedores ni relaciones nuevas entre módulos.
+- [x] Prueba a mano con un usuario de cada rol del perfil `dev` en la misma incidencia.
+- [x] Cada criterio de aceptación tiene su test:
 
 | Criterio | Test |
 |---|---|
