@@ -121,7 +121,7 @@ El ciudadano que pide una ajena y el auditor reciben 404, como en el detalle.
 6. **Una sola clase, `ActionRules`, decide el botón y el permiso** (**mantenibilidad**). La usan `available-actions` y todas las acciones de estado, que lo comprueban con la fila bloqueada. La tabla de transiciones sigue en `IncidentStatus.canTransitionTo`. En `:set-priority` decide `incidents`, como hoy, para conservar sus códigos de error; el test de la tabla comprueba que coinciden.
 7. **`available-actions` ayuda a pintar, no autoriza.** Si algo cambia entre medias, la acción responde 409, 403 o 404 (**seguridad**).
 8. **Fuera de sus departamentos, el técnico recibe 404 también al empezar y resolver.** Hoy el 403 y el 409 le dicen que la incidencia existe y en qué estado está. Además, hoy puede resolver quien la empezó y ya no está en el departamento.
-9. **Los historiales no se modifican, y lo impide la base de datos.** Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `status_changes` y `priority_changes`. No se pierde trazabilidad: quién y por qué se siguen guardando ahí y en la auditoría.
+9. **Los historiales no se modifican, y lo impide la base de datos.** Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `status_changes` y `priority_changes`. No se pierde trazabilidad: quién y por qué se siguen guardando ahí y en la auditoría. El límite: un administrador de la base puede desactivar el trigger a propósito. Protege de errores y de cambios por SQL normales, no de quien administra la base.
 10. **La respuesta de los plazos y de las sugerencias pierde `updatedBy` y `updatedAt`.** Ninguna pantalla los usa, y el dato está en la auditoría.
 
 ## Justificación del diseño
@@ -151,7 +151,7 @@ El ciudadano que pide una ajena y el auditor reciben 404, como en el detalle.
 </tr>
 <tr>
 <td>Trigger en los historiales</td>
-<td>Nadie reescribe quién hizo qué, tampoco por SQL<br>(<b>fiabilidad</b>)</td>
+<td>Nadie reescribe quién hizo qué, tampoco por SQL, salvo un administrador de la base que desactive el trigger a propósito<br>(<b>fiabilidad</b>)</td>
 <td>Corregir un dato exige una migración, y cuatro tests preparan o limpian sus datos de otra forma<br>(<b>mantenibilidad</b>)</td>
 </tr>
 </table>
