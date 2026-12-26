@@ -63,7 +63,7 @@ class TechnicianIncidentJourneyIntegrationTest {
             var ids = Map.of("ids", incidents);
             sql.update("delete from duplicate_candidates where original_incident_id in (:ids) or duplicate_incident_id in (:ids)", ids);
             for (String table : List.of("notifications", "status_changes", "priority_changes", "assignments",
-                    "comments", "attachments", "external_observations", "urban_contexts")) {
+                    "comments", "attachments", "external_observations", "urban_contexts", "reports")) {
                 sql.update("delete from " + table + " where incident_id in (:ids)", ids);
             }
             // audit_logs es append-only: conservar sus registros y sus triggers también en los tests.

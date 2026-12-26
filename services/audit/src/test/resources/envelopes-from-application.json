@@ -1,0 +1,20 @@
+[
+  {
+    "eventId": "11111111-1111-1111-1111-111111111111",
+    "type": "INCIDENT_VALIDATED",
+    "version": 1,
+    "occurredAt": "2026-12-21T10:15:30.123456Z",
+    "incidentUuid": "22222222-2222-2222-2222-222222222222",
+    "actor": {"id": 8, "role": "OPERATOR", "name": "Ana"},
+    "data": {"fromStatus": "REPORTED", "toStatus": "VALIDATED", "detail": "Validada"}
+  },
+  {
+    "eventId": "33333333-3333-3333-3333-333333333333",
+    "type": "CATEGORY_UPDATED",
+    "version": 1,
+    "occurredAt": "2026-12-21T10:15:30.123456Z",
+    "incidentUuid": null,
+    "actor": null,
+    "data": {"resourceType": "CATEGORY", "resourceId": 3}
+  }
+]
