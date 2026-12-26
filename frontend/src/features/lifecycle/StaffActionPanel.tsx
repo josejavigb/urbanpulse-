@@ -117,7 +117,7 @@ export function StaffActionPanel({ incidentId, status, priority, actions, disabl
       {/* La región aria-live está siempre: un lector de pantalla anuncia el texto cuando aparece dentro */}
       <div aria-live="polite">{done ? <Alert tone="info" message={done} /> : null}</div>
       {shown.length === 0
-        ? !onlyResolve && <p className="up-lifecycle__hint">No hay acciones para este estado.</p>
+        ? !onlyResolve && <p className="up-lifecycle__hint">No tienes acciones en esta incidencia.</p>
         : (
           <div className="up-lifecycle__actions">
             {shown.map((action, index) => (

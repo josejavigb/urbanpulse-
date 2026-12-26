@@ -70,7 +70,7 @@ function renderPanel(role: StaffRole, status: IncidentStatus, priority?: Inciden
 // Los botones de acción del panel, en orden (sin los de un formulario abierto)
 async function actionButtons(): Promise<string[]> {
   await screen.findByRole('heading', { name: 'Acciones del personal' })
-  const list = screen.queryByText('No hay acciones para este estado.') ? null : document.querySelector('.up-lifecycle__actions')
+  const list = screen.queryByText('No tienes acciones en esta incidencia.') ? null : document.querySelector('.up-lifecycle__actions')
   return list ? within(list as HTMLElement).getAllByRole('button').map(button => button.textContent ?? '') : []
 }
 
@@ -95,7 +95,7 @@ describe('StaffActionPanel: pinta las acciones del servidor, en su orden (criter
     renderPanel(role, status)
 
     expect(await actionButtons()).toEqual(expected)
-    if (expected.length === 0) expect(screen.getByText('No hay acciones para este estado.')).toBeInTheDocument()
+    if (expected.length === 0) expect(screen.getByText('No tienes acciones en esta incidencia.')).toBeInTheDocument()
   })
 
   it('muestra el rol con texto, sin una línea de ayuda que no aporta', async () => {
@@ -109,6 +109,12 @@ describe('StaffActionPanel: pinta las acciones del servidor, en su orden (criter
     renderPanel('OPERATOR', 'CLOSED', undefined, ['START', 'VALIDATE'])
 
     expect(await actionButtons()).toEqual(['Validar', 'Empezar'])
+  })
+
+  it('al técnico que abre una incidencia empezada por otra persona le dice que no tiene acciones en ella', async () => {
+    renderPanel('TECHNICIAN', 'IN_PROGRESS', undefined, [])
+
+    expect(await screen.findByText('No tienes acciones en esta incidencia.')).toBeInTheDocument()
   })
 
   it('con solo RESOLVE no se pinta: resolver va por la ficha de intervención', async () => {

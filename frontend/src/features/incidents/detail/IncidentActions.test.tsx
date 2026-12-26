@@ -176,6 +176,6 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
     expect(screen.getByText('Incidencia empezada.')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument()
-    expect(screen.queryByText('No hay acciones para este estado.')).not.toBeInTheDocument()
+    expect(screen.queryByText('No tienes acciones en esta incidencia.')).not.toBeInTheDocument()
   })
 })
