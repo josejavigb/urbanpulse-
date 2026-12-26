@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: urbancontext
 rf: [RF23, RF26]
 autor: Juanjo
@@ -105,3 +105,8 @@ Sin preguntas de contrato pendientes **dentro de este incremento**. Fernando y
 José aprobaron expresamente la spec y el plan en #391 el 26/12/2026. Se inicia
 la implementación sobre develop 0a393cb9, con #387 ya integrada. Las decisiones
 del incremento siguiente se separan en acuerdos.md y no bloquean esta base.
+
+Implementación de esta base verificada con 9 tests del servicio, 3 de Compose,
+arranque aislado y scrape real de Prometheus. La integración depende de CI y
+revisión del código en #391; la aprobación anterior solo cubría spec/plan.
+013/014 siguen como borradores y #243 permanece abierta.

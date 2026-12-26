@@ -64,8 +64,9 @@ Spec: [spec.md](spec.md). Aprobado expresamente por Fernando y José en #391 el
 - [x] CA1 → ExternalDataApplicationTest; CA2 → ExternalDataHealthIntegrationTest;
   CA3/5 → configuración y arranque aislado; CA4 → ManagementEndpointTest;
   CA6 → OpenApiContractTest; CA7 → filtro del job propio (8 casos) y CI.
-- [ ] Suite raíz en CI por los cambios compartidos; sin repetir suites ajenas
-  localmente si no se cambió su comportamiento ni hay fallos que investigar.
+- Suite raíz obligatoria por los cambios compartidos: resultado en el check
+  `build` del commit revisado en #391. No declarar verde por una ejecución de
+  la versión anterior; el resultado local completo se registra en la PR.
 - [x] Instantánea propia reproducible; OpenAPI general sin modificación.
 - [ ] Revisión del código por Fernando/Nacho y José solicitada en #391;
   las aprobaciones previas del 26/12 corresponden a spec/plan, no al código nuevo.

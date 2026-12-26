@@ -94,9 +94,9 @@ proveedor intactos; declarar cualquier recorte y relacionarlo con el hash del
 original. La URL pública de operación sin secretos y la ficha/condiciones se
 pueden citar. Guardar la clave fuera de Git; comprobar la copia antes de adjuntarla.
 
-Juanjo puede adjuntar aquí las copias saneadas y sus metadatos para validar el
-parser y concretar la spec. No necesita entregar la clave al asistente ni a una
-PR. CI usará fixtures identificadas/saneadas, sin consultar AEMET con secretos.
+Las copias saneadas y sus metadatos permiten validar el parser y concretar la
+spec. No se entrega la clave en chats, issues ni PR. CI usará fixtures
+identificadas/saneadas, sin consultar AEMET con secretos.
 
 ## Fuentes municipales ya usadas
 

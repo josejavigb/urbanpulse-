@@ -2,13 +2,22 @@
 
 **Estado actualizado, 26/12/2026:** los apartados de situación de noviembre son
 históricos. ADR-0022/0023/0024/0025/0027 y el canal común están integrados; #371
-ya conserva el UUID para la auditoría. José y Javi han respondido las decisiones
-4 y 6 de #197; ADR-0029 aún está `proposed` hasta su aceptación formal. No son
-motivo para bloquear el proceso/BD independientes. La [spec y plan 012](../specs/urbancontext/012-base-servicio-datos-externos/spec.md)
-separan ese incremento, pendiente de aprobación, de los
+ya conserva el UUID para la auditoría. ADR-0029 aceptado en #392 y modelo inicial
+de reportes integrado en #353. La [spec y plan 012](../specs/urbancontext/012-base-servicio-datos-externos/spec.md)
+están aprobados por Fernando y José en #391 y su implementación usa #387. Separan
+la base independiente de los
 [acuerdos de integración todavía abiertos](../specs/urbancontext/012-base-servicio-datos-externos/acuerdos.md).
 No se declara completado F4 ni se acepta ADR-0017 por esta actualización. RF04
 se retoma tras el microservicio obligatorio; las fotos F-A/F-B se conservan.
+
+Los siguientes incrementos se agrupan en dos specs: [013, fuentes y refresco](../specs/urbancontext/013-fuentes-y-refresco/spec.md)
+y [014, entrega e identidad](../specs/urbancontext/014-entrega-contexto/spec.md).
+La propuesta de Fernando conserva la foto por id original del reporte, usa la
+del superviviente al unir y la del reporte separado al crear la nueva operativa.
+Es compatible por P5 y espera conformidad de Nacho/Javi antes de implementar el
+contrato. El relleno retrospectivo se aplaza (D-UC5 abierta) para desplegar con
+datos nuevos; no se borran fotos existentes. Juanjo ya tiene clave AEMET y
+prepara muestras reales saneadas. ADR-0017 sigue propuesto.
 
 | Metadato | Valor |
 |---|---|
