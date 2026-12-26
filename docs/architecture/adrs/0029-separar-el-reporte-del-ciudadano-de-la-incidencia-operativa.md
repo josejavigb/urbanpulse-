@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-13
+status: accepted
+date: 2026-12-20
 ---
 
 # Separar el reporte del ciudadano de la incidencia operativa
