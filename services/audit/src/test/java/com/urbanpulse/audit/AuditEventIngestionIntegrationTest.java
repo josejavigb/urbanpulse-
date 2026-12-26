@@ -19,12 +19,17 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -212,5 +217,53 @@ class AuditEventIngestionIntegrationTest {
                 .query(Integer.class).single();
         assertThat(texts).isZero();
         assertThat(row(eventId).get("detail_hash")).isNull();
+    }
+
+    /** Un carácter nulo hace fallar el segundo insert, el del texto: PostgreSQL no lo admite. */
+    @Test
+    void ifTheTextCannotBeSavedNothingIsSaved() throws Exception {
+        UUID eventId = UUID.randomUUID();
+
+        assertThat(post(envelope(eventId, "NOTE_ADDED", Map.of("detail", "a\0b")))).isEqualTo(500);
+
+        assertThat(count(eventId)).isZero();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/%69nternal/v1/audit-events", "/internal;x/v1/audit-events"})
+    @Tag("regression")
+    void internalPathWrittenAnotherWayWithoutKeyIsRejected(String path) throws Exception {
+        UUID eventId = UUID.randomUUID();
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(envelope(eventId, "FAKE", Map.of()))))
+                .build();
+
+        assertThat(http.send(request, HttpResponse.BodyHandlers.ofString()).statusCode()).isEqualTo(401);
+
+        assertThat(count(eventId)).isZero();
+    }
+
+    /** Los mismos ejemplos que la aplicación comprueba que envía (AuditEnvelopeFactoryTest). */
+    @Test
+    void whatTheApplicationSendsIsAcceptedAndStored() throws Exception {
+        List<Map<String, Object>> examples = json.readValue(
+                new ClassPathResource("envelopes-from-application.json").getInputStream(), new TypeReference<>() {
+                });
+
+        for (Map<String, Object> example : examples) {
+            assertThat(post(example)).isEqualTo(201);
+        }
+
+        Map<String, Object> onIncident = row(UUID.fromString("11111111-1111-1111-1111-111111111111"));
+        assertThat(onIncident.get("incident_uuid")).isEqualTo(UUID.fromString("22222222-2222-2222-2222-222222222222"));
+        assertThat(onIncident.get("actor_role")).isEqualTo("OPERATOR");
+        assertThat(onIncident.get("actor_name")).isEqualTo("Ana");
+        assertThat(onIncident.get("from_status")).isEqualTo("REPORTED");
+        assertThat(onIncident.get("to_status")).isEqualTo("VALIDATED");
+        assertThat(onIncident.get("detail_hash")).isNotNull();
+        Map<String, Object> onCategory = row(UUID.fromString("33333333-3333-3333-3333-333333333333"));
+        assertThat(onCategory.get("resource_type")).isEqualTo("CATEGORY");
+        assertThat(onCategory.get("resource_id")).isEqualTo(3L);
     }
 }

@@ -11,6 +11,10 @@ spring:
 server:
   port: 8080
 
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]" # cada línea de log lleva el X-Request-ID de su petición
+
 management:
   server:
     port: ${MANAGEMENT_PORT:8081}
@@ -20,4 +24,5 @@ management:
         include: health
 
 audit:
-  service-key: ${AUDIT_SERVICE_KEY}
+  # Vacía si falta la variable, para que el servicio no arranque; sin ":" valdría el texto "${AUDIT_SERVICE_KEY}"
+  service-key: ${AUDIT_SERVICE_KEY:}

@@ -94,6 +94,10 @@ Todas con la contraseña del perfil `dev`, `urbanpulse-dev` (decisión 10 de la 
 
 El SQL no lleva ninguna contraseña ni ningún hash: copia el `password_hash` de `ciudadano@urbanpulse.dev`, que ya está en la plantilla. Los demás ciudadanos generados (del 51 en adelante) no pueden iniciar sesión: su `password_hash` no es un hash BCrypt.
 
+### Versión 3 del script
+
+`scriptVersion` pasa a `3` porque cada incidencia tiene ahora su reporte (spec `incidents/018`, ADR-0029): la carga lo crea con el mismo id y lo que aportó el ciudadano, y `verify` lo comprueba (regla 8). Las plantillas de la versión 2 no tienen la tabla `reports` rellena y tienen otra huella: **vuelve a generarlas**.
+
 ### Versión 2 del script
 
 `scriptVersion` pasa a `2` por dos cambios en los datos: los técnicos siguen la regla de departamentos de la spec `lifecycle/010` (deuda D-L21, #328) y algunos usuarios generados pueden iniciar sesión (#341). Las plantillas hechas con la versión 1 tienen otra huella y no tienen esas cuentas: **vuelve a generarlas antes de medir** (#229, #195 y #237).
@@ -134,6 +138,7 @@ Está en un solo sitio, [`lib/distribution.mjs`](lib/distribution.mjs), y entra 
 5. Quien reporta es un ciudadano, y cada cambio lo hace el rol de su acción, salvo la reapertura (también el ciudadano que la reportó) y el cierre automático (sin actor).
 6. Cada aviso es de quien reportó su incidencia y sale de un cambio de estado hecho por otro.
 7. Los recuentos de cada tabla coinciden con los de `dataset_info`.
+8. Cada incidencia tiene su reporte, con su mismo id, autor, texto, punto y fecha (spec `incidents/018`).
 
 Las restricciones de la base (claves, únicos, obligatorios y `CHECK`) se cumplen siempre, porque el esquema es el de Flyway. Y `VolumeDataIntegrationTest` arranca la aplicación contra 1.000 incidencias generadas y la usa, también en el CI: si una migración nueva deja el SQL sin cuadrar, falla ese test.
 

@@ -365,6 +365,14 @@ from vd_plan pl
          left join vd_priority_change pc using (g)
 order by pl.g;
 
+-- Un reporte por incidencia, con su mismo id y lo que aportó el ciudadano (spec incidents/018, ADR-0029)
+insert into reports (id, incident_id, reporter_id, title, description, category_id, latitude, longitude,
+                     location_source, accuracy_meters, normalized_address, created_at)
+select id, id, reporter_id, title, description, category_id, latitude, longitude,
+       location_source, accuracy_meters, normalized_address, created_at
+from incidents
+order by id;
+
 insert into volume_incident_districts (incident_id, district)
 select g, district
 from vd_plan

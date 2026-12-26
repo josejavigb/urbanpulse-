@@ -120,6 +120,9 @@ jobs:
       - name: Tests del kit de k6 (spec shared/002)
         run: node --test '../scripts/performance/kit/**/*.test.mjs'
 
+      - name: Tests de la comparación de auditoría (spec lifecycle/022)
+        run: node --test '../scripts/audit-compare/**/*.test.mjs'
+
   # Humo del kit de k6 (spec shared/002, decisión 15): las ocho operaciones del experimento 1 con 1 usuario virtual y
   # 10 s cada una, contra el backend del job y la base del perfil dev. Falla si alguna tiene errores HTTP o fallos
   # funcionales; la latencia solo se informa. Solo cuando la PR toca el backend (src/ o pom.xml), el kit o docker-compose.yml.

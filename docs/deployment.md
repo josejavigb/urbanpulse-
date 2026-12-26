@@ -56,6 +56,7 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `URBANPULSE_AUTO_CLOSE_DAYS` | `7` | Días que una incidencia sigue en `RESOLVED` sin reabrir antes de cerrarse sola (spec `lifecycle/006`). Es el plazo general: el `ADMIN` puede fijar otro por categoría (spec `lifecycle/017`) |
 | `URBANPULSE_AUTO_CLOSE_WARNING_DAYS` | `2` | Días antes del cierre automático en que se avisa al ciudadano, en la app y, si lo tiene activo, por correo (spec `lifecycle/017`); `0` desactiva el aviso. Con un valor negativo el backend no arranca. Con 3 o más, una categoría con el plazo mínimo (3 días) recibe el aviso en la primera ejecución después de resolverse, sin el día de margen de la decisión 2 de la spec |
 | `URBANPULSE_AUTO_CLOSE_CRON` | `0 0 3 * * *` | Cuándo corre el cierre automático: cron de Spring (segundo, minuto, hora, día, mes, día de la semana) en la zona horaria del servidor; `-` lo desactiva |
+| `URBANPULSE_AUTO_CLOSE_MAX_PER_RUN` | `10000` | Máximo de cierres por ejecución del cierre automático; el resto se cierra en las siguientes (spec `lifecycle/021`). Con menos de 1 el backend no arranca |
 | `URBANPULSE_CONTEXT_IMPORT_ENABLED` | `false` | Descarga diaria de los catálogos de datos abiertos de Málaga (ver "Datos abiertos") |
 | `SPRING_MAIL_HOST` | ninguno (en `dev`, `localhost`) | Servidor SMTP del correo de las notificaciones (ADR-0013). Sin él no se envía nada |
 | `SPRING_MAIL_PORT` | `25` de Spring (en `dev`, `1025`) | Puerto del servidor SMTP |
@@ -71,7 +72,7 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `GRAFANA_ADMIN_PASSWORD` | **ninguno: obligatorio con `--profile observability`** | Contraseña del usuario `admin` de Grafana. Sin ella, Grafana no arranca. Es un secreto: solo en `.env` |
 | `URBANPULSE_ATTACHMENTS_RECONCILE_CRON` | `0 */10 * * * *` | Cuándo corre la conciliación de adjuntos (spec `incidents/016`): cron de Spring; `-` la desactiva. Las demás propiedades de `urbanpulse.incidents.attachments.*` (`upload-in-progress-timeout` 2m, `reservation-ttl` 24h, `max-per-incident` 10, `max-bytes-per-user-per-day` 200MB, `reconcile-after` 15m, `orphan-grace` 24h) solo se cambian en `application.yml` |
 
-Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `DB_NAME`, `DB_USER` y `DB_PASSWORD` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le pone el perfil `dev`, salvo que `.env` traiga otro en `SPRING_PROFILES_ACTIVE` (por ejemplo, `dev,perf` para medir). Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
+Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `AUDIT_SERVICE_KEY` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le pone el perfil `dev`, salvo que `.env` traiga otro en `SPRING_PROFILES_ACTIVE` (por ejemplo, `dev,perf` para medir). Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
 
 ### Perfiles
 
@@ -111,10 +112,13 @@ El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, dist
 
 ### Entrega a los servicios
 
-El monolito entregará eventos a los servicios de auditoría y de datos externos por HTTP desde el registro de eventos (ADR-0023, ADR-0025, spec `shared/004`). Mientras esos servicios no existan, no hace falta configurar nada: sin URL o sin clave de un destino, la aplicación arranca igual.
+El monolito entrega eventos a otros servicios por HTTP desde el registro de eventos (ADR-0023, ADR-0025, spec `shared/004`). La auditoría se envía en modo `remote` (spec `lifecycle/022`). A datos externos todavía no se envía nada. Sin URL o sin clave de un destino, la aplicación arranca igual.
+
+En Docker Compose, el modo es `remote` y la URL de la auditoría es `http://audit-service:8080/internal/v1/audit-events`.
 
 | Variable | Por defecto | Uso |
 |---|---|---|
+| `URBANPULSE_AUDIT_MODE` | `local` (en Docker Compose, `remote`) | `local`: la auditoría solo se guarda en `audit_logs`. `remote`: además se envía al servicio |
 | `URBANPULSE_DELIVERY_AUDIT_URL` | (vacía) | URL del receptor del servicio de auditoría (`/internal/v1/...`) |
 | `AUDIT_SERVICE_KEY` | (vacía) | Clave de servicio de la auditoría, en la cabecera `X-Service-Key`. **Secreto** |
 | `URBANPULSE_DELIVERY_EXTERNAL_DATA_URL` | (vacía) | URL del receptor del servicio de datos externos |
