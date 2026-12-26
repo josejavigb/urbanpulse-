@@ -4,13 +4,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.Map;
-import java.util.UUID;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
@@ -19,26 +15,12 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class AuditEventIngestion {
 
-    private static final String INSERT_EVENT = """
-            insert into audit_events (event_id, type, version, occurred_at, received_at, incident_uuid,
-                resource_type, resource_id, actor_id, actor_role, actor_name, from_status, to_status,
-                detail_hash, payload)
-            values (:eventId, :type, :version, :occurredAt, :receivedAt, :incidentUuid,
-                :resourceType, :resourceId, :actorId, :actorRole, :actorName, :fromStatus, :toStatus,
-                :detailHash, cast(:payload as jsonb))
-            on conflict (event_id) do nothing
-            returning id
-            """;
-
-    private static final String INSERT_TEXT =
-            "insert into audit_event_texts (event_id, detail, salt) values (:eventId, :detail, :salt)";
-
-    private final JdbcClient jdbc;
+    private final AuditEventRepository repository;
     private final JsonMapper jsonMapper;
     private final SecureRandom random = new SecureRandom();
 
-    AuditEventIngestion(JdbcClient jdbc, JsonMapper jsonMapper) {
-        this.jdbc = jdbc;
+    AuditEventIngestion(AuditEventRepository repository, JsonMapper jsonMapper) {
+        this.repository = repository;
         this.jsonMapper = jsonMapper;
     }
 
@@ -54,48 +36,16 @@ public class AuditEventIngestion {
         byte[] salt = detail == null ? null : newSalt();
         String detailHash = detail == null ? null : sha256Hex(salt, detail);
 
-        boolean created = insertEvent(envelope, detailHash);
+        Map<String, Object> payload = new HashMap<>(envelope.data());
+        payload.remove("detail");
+
+        boolean created = repository.insertEvent(
+                envelope, detailHash, jsonMapper.writeValueAsString(payload), actorNameToStore(envelope.actor()));
         // Si es repetido no se toca nada: el primero queda intacto
         if (created && detail != null) {
-            insertText(envelope.eventId(), detail, salt);
+            repository.insertText(envelope.eventId(), detail, salt);
         }
         return created;
-    }
-
-    /** false si ya había un evento con ese eventId. */
-    private boolean insertEvent(AuditEventEnvelope envelope, String detailHash) {
-        Map<String, Object> data = envelope.data();
-        Map<String, Object> payload = new HashMap<>(data);
-        payload.remove("detail");
-        AuditEventEnvelope.Actor actor = envelope.actor();
-
-        return jdbc.sql(INSERT_EVENT)
-                .param("eventId", envelope.eventId())
-                .param("type", envelope.type())
-                .param("version", envelope.version())
-                .param("occurredAt", Timestamp.from(envelope.occurredAt()))
-                .param("receivedAt", Timestamp.from(Instant.now()))
-                .param("incidentUuid", envelope.incidentUuid())
-                .param("resourceType", data.get("resourceType"))
-                .param("resourceId", data.get("resourceId"))
-                .param("actorId", actor == null ? null : actor.id())
-                .param("actorRole", actor == null ? null : actor.role())
-                .param("actorName", actorNameToStore(actor))
-                .param("fromStatus", data.get("fromStatus"))
-                .param("toStatus", data.get("toStatus"))
-                .param("detailHash", detailHash)
-                .param("payload", jsonMapper.writeValueAsString(payload))
-                .query(Long.class)
-                .optional()
-                .isPresent();
-    }
-
-    private void insertText(UUID eventId, String detail, byte[] salt) {
-        jdbc.sql(INSERT_TEXT)
-                .param("eventId", eventId)
-                .param("detail", detail)
-                .param("salt", salt)
-                .update();
     }
 
     private byte[] newSalt() {
