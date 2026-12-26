@@ -65,3 +65,13 @@ test('meta.json no lleva tokens ni contraseñas', () => {
   assert.ok(!/eyJ[\w-]+\./.test(text));
   assert.ok(!text.includes('urbanpulse-dev'));
 });
+
+test('la versión del kit con el experimento 4 es la 1.1.0', () => {
+  assert.equal(KIT_VERSION, '1.1.0');
+});
+
+test('meta.json anota lo que la condición cambió en la base, y sin cambios no añade el campo', () => {
+  const changes = { droppedIndexes: ['a_idx'], seededC5: { incidentId: 7, attachments: 2020, comments: 2020 } };
+  assert.deepEqual(buildMeta(sample({ databaseChanges: changes })).databaseChanges, changes);
+  assert.ok(!('databaseChanges' in buildMeta(sample())));
+});
