@@ -88,6 +88,9 @@ public class Incident {
 
     private Instant updatedAt;
 
+    // La incidencia que absorbió a esta, o nulo si sigue vigente (spec incidents/018). Un solo salto: nunca hay cadenas
+    private Long mergedIntoId;
+
     /**
      * Unica forma de crear una incidencia: nace en estado REPORTED.
      * La precision debe ser coherente con el origen de la ubicacion (LocationSource.accepts).

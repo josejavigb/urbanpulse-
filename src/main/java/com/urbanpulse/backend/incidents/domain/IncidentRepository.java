@@ -34,6 +34,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
             from Incident i
             where i.latitude between :#{#bounds.minLatitude} and :#{#bounds.maxLatitude}
               and i.longitude between :#{#bounds.minLongitude} and :#{#bounds.maxLongitude}
+              and i.mergedIntoId is null
               and i.status in :statuses
               and (:hasCategory = false or i.categoryId = :categoryId)
               and (:hasCreatedFrom = false or i.createdAt >= :createdFromInclusive)
@@ -108,6 +109,7 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
     @Query("""
             select i from Incident i
             where i.id != :excludeId
+              and i.mergedIntoId is null
               and i.status not in ('RESOLVED', 'CLOSED', 'REJECTED')
               and i.createdAt >= :since
               and i.latitude between :minLat and :maxLat
@@ -123,7 +125,8 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
 
     @Query("""
             select i from Incident i
-            where i.status in :statuses
+            where i.mergedIntoId is null
+              and i.status in :statuses
               and (:hasCategory = false or i.categoryId = :categoryId)
               and (:hasCreatedFrom = false or i.createdAt >= :createdFromInclusive)
               and (:hasCreatedTo = false or i.createdAt < :createdToExclusive)
@@ -156,7 +159,8 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
     /** Consulta del personal de la más reciente a la más antigua y, a igual fecha, por id descendente (spec search/011). */
     @Query("""
             select i from Incident i
-            where i.status in :statuses
+            where i.mergedIntoId is null
+              and i.status in :statuses
               and (:hasCategory = false or i.categoryId = :categoryId)
               and (:hasCreatedFrom = false or i.createdAt >= :createdFromInclusive)
               and (:hasCreatedTo = false or i.createdAt < :createdToExclusive)
@@ -182,7 +186,8 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
     /** Consulta del personal de la más antigua a la más reciente y, a igual fecha, por id ascendente (spec search/011). */
     @Query("""
             select i from Incident i
-            where i.status in :statuses
+            where i.mergedIntoId is null
+              and i.status in :statuses
               and (:hasCategory = false or i.categoryId = :categoryId)
               and (:hasCreatedFrom = false or i.createdAt >= :createdFromInclusive)
               and (:hasCreatedTo = false or i.createdAt < :createdToExclusive)

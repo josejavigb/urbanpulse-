@@ -97,7 +97,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - una absorbida no sale en `IncidentMapQueryIntegrationTest` (mapa y `findOpenWithinDistance`, la que usa la detección de duplicados de P4) ni en `IncidentInboxSearchIntegrationTest` (bandeja);
   - `IncidentQueryIndexesIntegrationTest` en verde: mismos resultados y el mismo plan `custom`.
 - **Verificar:** `./mvnw -Dtest='IncidentQuerySqlCaptureTest,IncidentQueryIndexesIntegrationTest,IncidentMapQueryIntegrationTest,IncidentInboxSearchIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho. `V202612261400__incidents_add_merge_and_operations.sql` e `Incident.mergedIntoId`. Fallaron antes del filtro `IncidentMapQueryIntegrationTest.findForMap_andOpenWithinDistance_leaveOutAbsorbedIncidents` e `IncidentInboxSearchIntegrationTest.searchForStaff_inEveryOrder_leavesOutAbsorbedIncidents`. SQL capturado de C1 a C4 regenerado: solo añade la columna y el filtro, sin cambiar parámetros. 127 tests en verde, también migraciones, índices y datos de volumen.
 
 ### 7. `IncidentService.merge` (criterios 4 a 8)
 
