@@ -1,6 +1,6 @@
 # Prometheus del entorno de observabilidad (ADR-0027, spec shared/001; DD-007, 7.6). Solo con --profile observability.
-# Lee cada 15 s el puerto de gestión del backend, que no se publica fuera de la red de Docker, y el exportador de
-# PostgreSQL. k6 escribe aquí por remote write (receptor activado con --web.enable-remote-write-receiver).
+# Lee cada 15 s los puertos de gestión del backend y del servicio de auditoría, que no se publican fuera de la red de
+# Docker, y el exportador de PostgreSQL. k6 escribe aquí por remote write (receptor activado con --web.enable-remote-write-receiver).
 global:
   scrape_interval: 15s
   evaluation_interval: 15s
@@ -13,6 +13,11 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ['backend:8081']
+
+  - job_name: audit
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ['audit-service:8081']
 
   - job_name: postgres
     static_configs:

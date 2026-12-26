@@ -182,7 +182,7 @@ Se repite también la comparación entre calcular sobre el registro y leer las t
 - Ficheros: `pom.xml` (`micrometer-registry-prometheus`), `application.yml` (el endpoint y los tramos, con uno en 500 ms) y `observability/prometheus/prometheus.yml`.
 - Test que lo demuestra: `MetricsIntegrationTest`: envía un evento nuevo, uno repetido y uno rechazado, hace una lectura con filtros y revisa las cuentas, los tramos y las etiquetas.
 - Verificar: `./mvnw -q -Dtest=MetricsIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 11. Documentos
 

@@ -21,7 +21,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,prometheus
+  metrics:
+    distribution:
+      # Unos pocos tramos, uno en el objetivo de 500 ms; el histograma completo multiplicaría las series
+      slo:
+        http.server.requests: 50ms,100ms,250ms,500ms,1s,2s
 
 audit:
   # Vacía si falta la variable, para que el servicio no arranque; sin ":" valdría el texto "${AUDIT_SERVICE_KEY}"
