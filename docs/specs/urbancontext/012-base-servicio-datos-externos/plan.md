@@ -26,7 +26,8 @@ Spec: [spec.md](spec.md). Aprobado expresamente por Fernando y José en #391 el
   métricas y ausencia de etiquetas con datos personales; OpenApiContractTest
   (CA6), instantánea inicial sin rutas de negocio.
 - Verificar: `./mvnw -B -Dtest=ExternalDataHealthIntegrationTest,ManagementEndpointTest,OpenApiContractTest test`.
-- [ ] Hecho
+- [x] Hecho: puertos reales, caída de PostgreSQL, liveness y contrato vacío
+  comprobados; suite del servicio completa, 9 tests correctos.
 
 ### 3. Compose y scrape, con revisión compartida
 
