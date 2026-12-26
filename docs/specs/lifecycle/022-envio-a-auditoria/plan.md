@@ -1,80 +1,159 @@
 # Plan · 022 · Envío de la auditoría al servicio
 
-Spec: [spec.md](spec.md)
+Spec: [spec.md](spec.md) · Issue: [#244](https://github.com/josejavigb/urbanpulse-/issues/244) · PR: [#387](https://github.com/josejavigb/urbanpulse-/pull/387)
 
-Decisiones del plan:
+## Contexto
 
-- El listener usa `@Async` y `@TransactionalEventListener`, sin transacción propia, como `EmailNotificationListener`. `@ApplicationModuleListener` abriría una transacción y retendría una conexión hasta 15 s por envío.
-- Se activa con `@ConditionalOnProperty`. En `local` el listener no existe y no se guarda ninguna publicación de más.
-- El script reutiliza `scripts/volume-data/lib/psql.mjs`. Sin dependencias nuevas.
+Este plan conecta la aplicación con el servicio de auditoría de la [spec 020](../020-servicio-auditoria-minimo/spec.md): cada acción que se audita se le envía también a él. Es el paso 3 del [DD-003](../../../design-docs/DD-003-servicio-auditoria.md).
+
+Usa el canal de envío que ya existe en `shared`. Las clases nuevas van en `identity`, que revisa @IgnacioUMA. La aplicación no lleva migración; el servicio, una pequeña en el paso 6.
+
+**Cómo funciona:**
+
+1. Alguien valida una incidencia, y recibe su respuesta sin esperar a la auditoría.
+2. Aparte, la acción se guarda en el registro de siempre y se envía al servicio (**procesamiento asíncrono**).
+3. Si el servicio no responde, se intenta hasta 3 veces (**Retry**); si sigue sin responder, no se pierde: el envío estaba guardado desde el principio (**Transactional Outbox**) y se reenvía más tarde (**Polling Publisher**).
+4. Un script compara los dos registros y dice si falta algo.
+
+**Qué había antes de empezar:**
+
+- **El servicio ya existe pero nadie le envía nada** (spec 020).
+- **El canal de envío ya reintenta** y deja de insistir un rato si falla muchas veces (**Circuit Breaker**).
+- **El registro antiguo se mantiene** hasta comprobar que los dos dicen lo mismo.
+
+**Cómo se activa y cómo se vuelve atrás:** con `URBANPULSE_AUDIT_MODE`. En Docker Compose vale `remote` y envía; fuera, `local` y no envía nada. Para volver atrás basta con `local`: el registro antiguo no ha dejado de escribirse (**configuración externa**).
+
+**Decisiones para construirlo:**
+
+| Decisión | Por qué |
+|---|---|
+| El consumidor usa `@Async` sin transacción, como el del correo, y no `@ApplicationModuleListener`, que es la norma | La norma abriría una transacción y retendría una conexión hasta 15 s por envío |
+| Con el envío apagado, el consumidor no existe | No se crean envíos pendientes que nadie va a recoger |
+| El script aprovecha el de la carga de datos (`scripts/volume-data`) | Ya sabe leer las bases en sus contenedores |
 
 ## Pasos
 
-### 1. Construir el sobre
+```mermaid
+flowchart LR
+    A("Fase 1<br/><b>Enviar</b><br/>datos y envío") --> B("Fase 2<br/><b>Configurar</b><br/>Docker Compose") --> C("Fase 3<br/><b>Comparar</b><br/>los dos registros") --> D("Fase 4<br/><b>Repasar</b><br/>el servicio")
+    classDef paso fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef fin fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class A,B,C paso
+    class D fin
+```
 
-- Ficheros: `identity/audit/AuditEnvelopeFactory.java` (nuevo).
-- Test que lo demuestra: `AuditEnvelopeFactoryTest`, con `UserDirectory` simulado.
-  - Ciudadano sin nombre, y `nameOf` no se llama; personal con nombre; sistema sin actor; actor inexistente (criterios 7 y 8).
-  - Con incidencia, sin incidencia e `INCIDENT` sin UUID (criterio 9).
-  - Estados y detalle, presentes y ausentes; fecha en microsegundos; mismo `eventId` (criterios 1 y 10).
-- Verificar: `./mvnw -q -Dtest=AuditEnvelopeFactoryTest test`
-- [x] Hecho
+Primero qué se envía, después el envío, luego el script que comprueba que no se pierde nada, y al final un repaso del servicio. Los tests de un paso se lanzan así:
 
-### 2. Enviarlo
+```bash
+./mvnw -q -Dtest=AuditEnvelopeFactoryTest test
+```
 
-- Ficheros: `identity/audit/AuditDeliveryListener.java` (nuevo) y `application.yml` (`urbanpulse.audit.mode`).
-- Test que lo demuestra: `AuditDeliveryIntegrationTest`, con PostgreSQL de Testcontainers y `FakeReceiver`.
-  - Llega al receptor y a `audit_logs` con el mismo `eventId`; con *rollback* no llega (criterios 1 y 2).
-  - Receptor con errores 503: las N acciones quedan en `audit_logs` y pendientes; al recuperarse y reenviar, llegan las N (criterio 3).
-  - Conexión cortada tras recibir: el segundo envío lleva el mismo `eventId` (criterio 4).
-  - Durante la entrega no hay transacción activa (criterio 5).
-- Test que lo demuestra: `AuditDeliveryLocalModeTest`: sin la propiedad, el listener no existe y no queda nada pendiente (criterio 6).
-- Verificar: `./mvnw -q "-Dtest=AuditDelivery*Test,AuditLogListenerIntegrationTest,ModularityTests" test`
-- [x] Hecho
+### Fase 1 · Enviar
 
-### 3. Configurarlo en Docker Compose
+#### Paso 1 · Qué se envía
 
-- Ficheros: `docker-compose.yml` (las tres variables en `backend`), `docs/deployment.md` (la variable nueva y el apartado "Entrega a los servicios") y `scripts/performance/README.md` (se mide con `remote` y `audit-service` levantado; `local`, solo como condición extra en `springApplicationJson`).
-- Test que lo demuestra: `docker compose --profile app config` muestra las tres variables en `backend`, y `backend` no depende de `audit-service`.
-- Verificar: `docker compose --profile app config --no-interpolate`
-- [x] Hecho
+Se preparan los datos de la acción: del ciudadano va su id, nunca su nombre (**seguridad**).
 
-### 4. Comparar los dos registros
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>AuditEnvelopeFactory</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Los datos con cada tipo de usuario, y con incidencia o sin ella</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>AuditEnvelopeFactoryTest</code></td></tr>
+</table>
 
-- Ficheros: `scripts/audit-compare/compare.mjs`, `scripts/audit-compare/lib/diff.mjs`, `scripts/audit-compare/lib/queries.mjs`, sus tests, `README.md` y una línea en `.github/workflows/ci.yml`.
-- Test que lo demuestra: `diff.test.mjs` y `queries.test.mjs`.
-  - Iguales, falta, sobra, campo distinto, en camino, rechazado y texto borrado, con su código de salida (criterios 11 a 14).
-  - La salida no contiene detalles ni nombres (criterio 12).
-  - Sin `--since`, o con una fecha no válida, explica el uso y no consulta nada.
-- Verificar: `node --test 'scripts/audit-compare/**/*.test.mjs'`
-- [x] Hecho
+#### Paso 2 · Enviarlo
 
-### 5. Comprobarlo entero y documentarlo
+Se envía en segundo plano, sin transacción abierta.
 
-- Ficheros: `docs/architecture/workspace.dsl` (quitar `Futuro` del servicio, su base y el envío; la consulta y el panel siguen como `Futuro`), `AGENTS.md` (canal de entrega y auditoría), `README.md` y `docs/architecture.md` (diagrama y tabla de eventos), `docs/specs/lifecycle/README.md` y `CHANGELOG.md`.
-- Prueba manual, con `docker compose --profile app up -d --build`:
-  1. Validar una incidencia y ver su registro en las dos bases.
-  2. Parar `audit-service`, hacer cinco acciones y ejecutar el script: cinco en camino, código 2.
-  3. Arrancarlo, esperar a que se reenvíen y repetir: sin diferencias, código 0.
-- Verificar: `node scripts/audit-compare/compare.mjs --since <instante>`
-- [x] Hecho
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>AuditDeliveryListener</code> y <code>application.yml</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Con un servicio falso que falla o se corta, no se pierde nada, y el reenvío lleva el mismo id</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>AuditDelivery*Test</code>, <code>AuditLogListenerIntegrationTest</code>, <code>ModularityTests</code></td></tr>
+</table>
+
+### Fase 2 · Configurar
+
+#### Paso 3 · Docker Compose
+
+Se le dan a la aplicación las tres variables que necesita.
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>docker-compose.yml</code>, <code>docs/deployment.md</code> y <code>scripts/performance/README.md</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Las recibe, y arranca aunque el servicio no esté</td></tr>
+<tr><th align="left" width="200">Cómo se comprueba</th><td width="680"><code>docker compose --profile app config --no-interpolate</code></td></tr>
+</table>
+
+### Fase 3 · Comparar
+
+#### Paso 4 · Comparar los dos registros
+
+Un script que solo lee.
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>scripts/audit-compare/</code> y <code>.github/workflows/ci.yml</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Los seis casos: igual, falta, sobra, distinto, en camino y rechazado</td></tr>
+<tr><th align="left" width="200">Cómo se comprueba</th><td width="680"><code>node --test 'scripts/audit-compare/**/*.test.mjs'</code></td></tr>
+</table>
+
+#### Paso 5 · Probarlo entero y documentarlo
+
+Se comprueba a mano parando el servicio; el resultado está en la verificación final. El modelo de arquitectura (**C4**) ya incluye el servicio como real.
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>workspace.dsl</code>, <code>AGENTS.md</code>, <code>README.md</code>, <code>docs/architecture.md</code>, el README del módulo y <code>CHANGELOG.md</code></td></tr>
+<tr><th align="left" width="200">Cómo se comprueba</th><td width="680"><code>node scripts/audit-compare/compare.mjs --since &lt;instante&gt;</code></td></tr>
+</table>
+
+### Fase 4 · Repasar el servicio
+
+#### Paso 6 · Cerrar la clave y simplificar
+
+Añadido el 26 de diciembre, al revisar el servicio entero antes de fusionar. La clave se podía saltar escribiendo la ruta de otra forma, y sin la variable el servicio arrancaba con una clave que se podía adivinar (**seguridad**). Además se simplifica el código (**mantenibilidad**) y cada evento queda en el log (**observabilidad**).
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680">En <code>services/audit/</code>: <code>ServiceKeyFilter</code>, <code>AuditEventEnvelope</code>, <code>AuditEventIngestion</code>, <code>AuditEventController</code>, <code>application.yml</code>, una migración y <code>openapi.json</code>. Además, <code>docker-compose.yml</code> y <code>compare.mjs</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Los criterios 15 a 21. Los tests de los fallos se escriben antes que el arreglo</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>./mvnw -B verify</code> en <code>services/audit/</code></td></tr>
+</table>
+
+- [x] Los 6 pasos, hechos.
 
 ## Verificación final
 
-- [ ] Suite completa en verde en el CI
-- [x] Criterios 1 a 6 → `AuditDeliveryIntegrationTest` y `AuditDeliveryLocalModeTest`
-- [x] Criterios 7 a 10 → `AuditEnvelopeFactoryTest`
-- [x] Criterios 11 a 14 → `diff.test.mjs` y `queries.test.mjs`
-- [x] `docs/api/openapi.json` no cambia
-- [x] Spec en `estado: implementada`
+- [x] Suite completa en verde [en el CI de la PR](https://github.com/josejavigb/urbanpulse-/pull/387/checks).
+- [x] `docs/api/openapi.json` no cambia, y el contrato del servicio está al día: lo comprueba un test.
+- [x] `workspace.dsl`: el servicio, su base y el envío dejan de ser `Futuro`. La consulta y el panel lo siguen siendo.
+- [x] Prueba a mano: el resultado está al final de este apartado.
+- [x] Cada criterio de aceptación tiene su test:
+
+| Criterio | Test |
+|---|---|
+| 1 a 5. Envío | [`AuditDeliveryIntegrationTest`](../../../../src/test/java/com/urbanpulse/backend/identity/audit/AuditDeliveryIntegrationTest.java) |
+| 6. Apagado | [`AuditDeliveryLocalModeTest`](../../../../src/test/java/com/urbanpulse/backend/identity/audit/AuditDeliveryLocalModeTest.java) |
+| 7 a 10. Qué se envía | [`AuditEnvelopeFactoryTest`](../../../../src/test/java/com/urbanpulse/backend/identity/audit/AuditEnvelopeFactoryTest.java) |
+| 11 a 15. Comparación | [`diff.test.mjs`](../../../../scripts/audit-compare/lib/diff.test.mjs), `queries.test.mjs` y `compare.test.mjs` |
+| 16 y 17. Clave | [`ServiceKeyFilterWebTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/web/ServiceKeyFilterWebTest.java) y [`AuditEventIngestionIntegrationTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/AuditEventIngestionIntegrationTest.java) |
+| 18. `TRUNCATE` | [`AuditSchemaIntegrationTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/AuditSchemaIntegrationTest.java) |
+| 19. Datos no válidos | [`AuditEventControllerWebTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/web/AuditEventControllerWebTest.java) |
+| 20. Todo o nada | [`AuditEventIngestionIntegrationTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/AuditEventIngestionIntegrationTest.java) |
+| 21. Los mismos ejemplos | `AuditEnvelopeFactoryTest` en la aplicación y `AuditEventIngestionIntegrationTest` en el servicio |
+
+**Prueba a mano.** Con la aplicación y el servicio arrancados en Docker:
+
+| Qué se hizo | Qué respondió la aplicación |
+|---|---|
+| Se valida una incidencia | Queda en las dos bases de datos. En la del servicio, con el id, el rol y el nombre del operador |
+| Se para el servicio y se hacen cinco altas | Las cinco terminan bien. El script las da "en camino" y sale con código 2 |
+| Se arranca el servicio y se espera | Llegan solas. El script compara 7 eventos sin diferencias ni repetidos, y sale con código 0 |
 
 ## ¿Qué haría fallar esto?
 
-- El sobre no encaja con lo que valida el servicio → acaba en `failed_events`; lo detecta la prueba manual del paso 5, que usa el servicio real.
-- La clave no coincide → los envíos quedan pendientes y salta la alerta de la clave de servicio.
-- Un `eventId` nuevo en cada reenvío → lo detecta el test del criterio 4.
+| Riesgo | Cómo se evita | Cómo se detecta |
+|---|---|---|
+| El servicio rechaza lo que se le envía (**interoperabilidad**) | Los dos lados se prueban con los mismos ejemplos | El test del criterio 21 |
+| La clave no es la misma en los dos lados | Los dos leen la misma variable | Los envíos esperan y salta una alerta |
+| Cada reenvío lleva un id nuevo | El id viene de la acción | El test del criterio 4 |
 
 ## Riesgos y notas
 
-- Los envíos comparten los hilos de `@Async` con los avisos y el correo. Con el servicio lento, los avisos podrían retrasarse unos segundos hasta que se abra el *Circuit Breaker* (5 fallos). Se mide en el paso 7 del DD-003; no se añade un grupo de hilos propio sin esa medición.
-- Los datos cargados por SQL (`scripts/volume-data`) no pasan por el monolito y no llegan al servicio. Si sus fechas caen después de `--since`, salen como falta.
+- **Los envíos comparten hilos con los avisos y el correo.** Con el servicio lento, un aviso podría tardar unos segundos más. A los 5 fallos el canal deja de insistir un rato (**Circuit Breaker**). Se medirá en el paso 7 del DD-003 (**rendimiento**) antes de darles hilos propios (**Bulkhead**).
+- **Los datos cargados por SQL no se envían**, porque no pasan por la aplicación. Si son posteriores a la fecha elegida, saldrán como falta.
