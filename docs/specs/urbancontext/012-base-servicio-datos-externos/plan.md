@@ -1,0 +1,77 @@
+# Plan · 012 · Base independiente del servicio de datos externos
+
+Spec: [spec.md](spec.md). Propuesta para revisión; no autoriza código antes de
+su aprobación. Refs #243; no cierra el microservicio obligatorio ni #389.
+
+## Pasos
+
+### 1. Proyecto y base propia
+
+- Ficheros: services/external-data/pom.xml, wrappers/.mvn, Dockerfile,
+  ExternalDataApplication.java, application.yml y TestcontainersConfiguration.
+  Versiones copiadas del patrón audit vigente; registro Prometheus del patrón
+  monolito. No heredar del pom raíz ni importar clases internas del monolito.
+- Tests: ExternalDataApplicationTest (CA1), arranque contra PostgreSQL 16 real;
+  comprobación de datasource/ausencia de acceso a otras bases.
+- Verificar: `cd services/external-data && ./mvnw -B -Dtest=ExternalDataApplicationTest test`.
+- [ ] Hecho
+
+### 2. Operación, contrato y observabilidad
+
+- Ficheros: configuración health/liveness/readiness/Prometheus/ECS,
+  web/RequestIdFilter.java con el patrón existente, OpenApiContractTest y
+  docs/openapi.json propios. No controlador de contexto ni API de usuario.
+- Tests: ExternalDataHealthIntegrationTest (CA2), observación de caída de su DB
+  sin depender del proveedor; ManagementEndpointTest (CA4), cabecera requestId,
+  métricas y ausencia de etiquetas con datos personales; OpenApiContractTest
+  (CA6), instantánea inicial sin rutas de negocio.
+- Verificar: `./mvnw -B -Dtest=ExternalDataHealthIntegrationTest,ManagementEndpointTest,OpenApiContractTest test`.
+- [ ] Hecho
+
+### 3. Compose y scrape, con revisión compartida
+
+- Ficheros: docker-compose.yml, .env.example y observability/prometheus/prometheus.yml.
+  Solo añadir external-data-db/service, su volumen, configuración propia,
+  healthcheck y target interno; no cambiar límites o comportamiento ajenos.
+- Prueba: ComposeIdentityTest o comprobación de configuración (CA3/5): nombres,
+  volumen/credenciales propios y ningún puerto de gestión publicado. Arranque
+  aislado sin monolito/audit; health UP y scrape desde la red de observabilidad.
+- Verificar sin publicar secretos: `docker compose --profile app --profile observability config --quiet`;
+  `docker compose --profile app up -d --build external-data-service` y prueba
+  desde red interna. No usar `down -v` de volúmenes del usuario.
+- [ ] Hecho
+
+### 4. CI y documentación de puesta en marcha
+
+- Ficheros: .github/workflows/ci.yml, services/external-data/README.md,
+  docs/architecture/workspace.dsl, CHANGELOG Unreleased. Reutilizar filtro por
+  rutas de audit-service, sin añadir un workflow paralelo ni tecnología nueva.
+- Pruebas: CA7, job ejecutado si cambian servicio/configuración y omitido para
+  cambios independientes; no se lanza un workflow manual para demostrarlo.
+- README: variables, build/test, arranque aislado, salud/métricas, ningún secreto
+  ni ejemplo que parezca completar importación/meteorología todavía ausente.
+- C4: actualizar únicamente realidad del proceso/base; flujos de negocio Futuro.
+- [ ] Hecho
+
+## Verificación final
+
+- [ ] `cd services/external-data && ./mvnw -B verify` en verde con resumen real.
+- [ ] CA1 → ExternalDataApplicationTest; CA2 → ExternalDataHealthIntegrationTest;
+  CA3/5 → configuración y arranque aislado; CA4 → ManagementEndpointTest;
+  CA6 → OpenApiContractTest; CA7 → job CI filtrado.
+- [ ] Suite raíz en CI por los cambios compartidos; sin repetir suites ajenas
+  localmente si no se cambió su comportamiento ni hay fallos que investigar.
+- [ ] Instantánea propia reproducible; OpenAPI general sin modificación.
+- [ ] Revisiones Fernando/Nacho por Compose/operación y José por coexistencia.
+- [ ] No clientes, emisores, migración de catálogos ni interfaces nuevas aprobadas
+  solo por aparecer mencionadas en DD-002. Spec pasa a implementada al completar
+  únicamente esta base, manteniendo #243 abierta para ingestión e integración.
+
+## Riesgos
+
+- Arrancar con credenciales ajenas → CA1 y revisión de configuración.
+- Health depende del proveedor → prueba CA2 con proveedores inexistentes.
+- Un puerto de gestión se publica → inspección CA5 y prueba de red Compose.
+- Confundir base desplegable con F4 terminado → README/C4/issue separados.
+- Esperar #197/AEMET para todo → este plan no consume esos contratos ni datos;
+  puede implementarse tras su propia revisión y aprobación.

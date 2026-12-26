@@ -1,5 +1,15 @@
 # DD-002 — Servicio de datos externos: contexto urbano y meteorología
 
+**Estado actualizado, 26/12/2026:** los apartados de situación de noviembre son
+históricos. ADR-0022/0023/0024/0025/0027 y el canal común están integrados; #371
+ya conserva el UUID para la auditoría. José y Javi han respondido las decisiones
+4 y 6 de #197; ADR-0029 aún está `proposed` hasta su aceptación formal. No son
+motivo para bloquear el proceso/BD independientes. La [spec y plan 012](../specs/urbancontext/012-base-servicio-datos-externos/spec.md)
+separan ese incremento, pendiente de aprobación, de los
+[acuerdos de integración todavía abiertos](../specs/urbancontext/012-base-servicio-datos-externos/acuerdos.md).
+No se declara completado F4 ni se acepta ADR-0017 por esta actualización. RF04
+se retoma tras el microservicio obligatorio; las fotos F-A/F-B se conservan.
+
 | Metadato | Valor |
 |---|---|
 | Estado | En revisión (validado por el profesor el 1 de diciembre; faltan los ADR derivados) |

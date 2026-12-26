@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Spec y plan de la base independiente del servicio de datos externos, con PostgreSQL propio, operación/observabilidad, separación de bloqueos de integración e instrucciones para validar AEMET sin publicar claves (#243, ADR-0022/0027). No implementa ni da por aprobado el servicio.
 - Auditoría de selección de activo con el UUID recibido por evento, conservado en P5; los contextos anteriores permanecen sin UUID y no se rellenan (#243/#360).
 - Pruebas de RF08 y de la ficha con JWT y autorización real por asignación: mapa antes de `limit/truncated`, comentarios, adjuntos, descargas e historiales tras reasignar o perder pertenencias (#205/#231, depende de #346).
 
