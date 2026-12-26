@@ -1,0 +1,40 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import test from 'node:test';
+
+// Comprobar la configuración efectiva sin imprimir las credenciales interpoladas.
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const result = spawnSync('docker', ['compose', '--profile', 'app', '--profile', 'observability',
+  'config', '--format', 'json'], { cwd: root, encoding: 'utf8' });
+assert.equal(result.status, 0, 'Docker Compose debe poder interpretar la configuración');
+const config = JSON.parse(result.stdout);
+
+test('el servicio solo depende de su base y no publica puertos', () => {
+  const service = config.services['external-data-service'];
+  assert.ok(service);
+  assert.deepEqual(Object.keys(service.depends_on), ['external-data-db']);
+  assert.equal(service.depends_on['external-data-db'].condition, 'service_healthy');
+  assert.equal(service.ports?.length ?? 0, 0);
+  assert.equal(service.environment.EXTERNAL_DATA_DB_URL, 'jdbc:postgresql://external-data-db:5432/external_data');
+  assert.ok(Object.keys(service.environment).every(key => !key.startsWith('AUDIT_') && !key.startsWith('JWT_')));
+});
+
+test('PostgreSQL tiene base y volumen exclusivos sin puerto al host', () => {
+  const database = config.services['external-data-db'];
+  assert.ok(database);
+  assert.equal(database.image, 'postgres:16');
+  assert.equal(database.environment.POSTGRES_DB, 'external_data');
+  assert.equal(database.ports?.length ?? 0, 0);
+  const ownVolume = database.volumes.find(volume => volume.target === '/var/lib/postgresql/data').source;
+  assert.equal(ownVolume, 'urbanpulse_external_data_pgdata');
+  for (const other of ['postgres', 'audit-db']) {
+    assert.ok(config.services[other].volumes.every(volume => volume.source !== ownVolume));
+  }
+});
+
+test('el perfil normal no inicia datos externos ni su base', () => {
+  const normal = spawnSync('docker', ['compose', 'config', '--services'], { cwd: root, encoding: 'utf8' });
+  assert.equal(normal.status, 0);
+  assert.ok(!normal.stdout.split(/\r?\n/).some(name => name.startsWith('external-data-')));
+});

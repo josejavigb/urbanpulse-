@@ -40,7 +40,8 @@ Spec: [spec.md](spec.md). Aprobado expresamente por Fernando y José en #391 el
 - Verificar sin publicar secretos: `docker compose --profile app --profile observability config --quiet`;
   `docker compose --profile app up -d --build external-data-service` y prueba
   desde red interna. No usar `down -v` de volúmenes del usuario.
-- [ ] Hecho
+- [x] Hecho: 3 comprobaciones Node de Compose; servicio y DB arrancados solos,
+  ambos healthy, ECS válido y destino DNS de Prometheus con up=1.
 
 ### 4. CI y documentación de puesta en marcha
 
@@ -52,21 +53,32 @@ Spec: [spec.md](spec.md). Aprobado expresamente por Fernando y José en #391 el
 - README: variables, build/test, arranque aislado, salud/métricas, ningún secreto
   ni ejemplo que parezca completar importación/meteorología todavía ausente.
 - C4: actualizar únicamente realidad del proceso/base; flujos de negocio Futuro.
-- [ ] Hecho
+- [x] Hecho: job propio filtrado (8 casos locales de rutas y sintaxis Bash),
+  README/C4 actualizados; DSL y configuración/reglas Prometheus validados.
 
 ## Verificación final
 
-- [ ] `cd services/external-data && ./mvnw -B verify` en verde con resumen real.
-- [ ] CA1 → ExternalDataApplicationTest; CA2 → ExternalDataHealthIntegrationTest;
+- [x] `cd services/external-data && ./mvnw -B verify`: 9 tests, 0 fallos/errores,
+  BUILD SUCCESS. Instantánea regenerada con el mecanismo del servicio y comparada
+  de nuevo sin updateSnapshot en la suite completa.
+- [x] CA1 → ExternalDataApplicationTest; CA2 → ExternalDataHealthIntegrationTest;
   CA3/5 → configuración y arranque aislado; CA4 → ManagementEndpointTest;
-  CA6 → OpenApiContractTest; CA7 → job CI filtrado.
+  CA6 → OpenApiContractTest; CA7 → filtro del job propio (8 casos) y CI.
 - [ ] Suite raíz en CI por los cambios compartidos; sin repetir suites ajenas
   localmente si no se cambió su comportamiento ni hay fallos que investigar.
-- [ ] Instantánea propia reproducible; OpenAPI general sin modificación.
-- [ ] Revisiones Fernando/Nacho por Compose/operación y José por coexistencia.
-- [ ] No clientes, emisores, migración de catálogos ni interfaces nuevas aprobadas
+- [x] Instantánea propia reproducible; OpenAPI general sin modificación.
+- [ ] Revisión del código por Fernando/Nacho y José solicitada en #391;
+  las aprobaciones previas del 26/12 corresponden a spec/plan, no al código nuevo.
+- [x] No clientes, emisores, migración de catálogos ni interfaces nuevas aprobadas
   solo por aparecer mencionadas en DD-002. Spec pasa a implementada al completar
   únicamente esta base, manteniendo #243 abierta para ingestión e integración.
+
+La construcción y prueba de contenedor usan configuración privada de red de
+validación (proxy/certificado solo en la etapa de build y exclusión de proxy
+para la red Docker interna). No se versiona esa configuración ni se cambia
+el Dockerfile del producto para ella; no se desactiva TLS. La imagen se compila
+desde fuentes, no copiando un jar de la prueba de Maven. Ningún test usa claves
+JWT/AEMET, proveedores reales ni datos de la campaña congelada.
 
 ## Riesgos
 
