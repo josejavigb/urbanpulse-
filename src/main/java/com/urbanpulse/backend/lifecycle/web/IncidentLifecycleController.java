@@ -104,7 +104,7 @@ public class IncidentLifecycleController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403", description = "Rol no permitido, la incidencia no es de uno de sus departamentos o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "404", description = "La incidencia no existe: INCIDENT_NOT_FOUND", content = @Content(
+    @ApiResponse(responseCode = "404", description = "La incidencia no existe o no es de los departamentos del técnico: INCIDENT_NOT_FOUND", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "Transición no permitida o incidencia bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
@@ -121,7 +121,7 @@ public class IncidentLifecycleController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403", description = "Rol no permitido, o no es el técnico que aceptó el trabajo: FORBIDDEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "404", description = "La incidencia no existe: INCIDENT_NOT_FOUND", content = @Content(
+    @ApiResponse(responseCode = "404", description = "La incidencia no existe o no es de los departamentos del técnico: INCIDENT_NOT_FOUND", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "Transición no permitida o incidencia bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))

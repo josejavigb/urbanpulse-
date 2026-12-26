@@ -281,7 +281,7 @@ class AssignmentIntegrationTest {
         // when
         int started = action(incidentId, "start", null).getResponse().getStatus();
         Object acceptedBy = assignmentsOf(incidentId).get(0).get("technician_id");
-        asUser(Role.TECHNICIAN);
+        technicianOf(asUser(Role.TECHNICIAN), department);
         MvcResult byAnother = action(incidentId, "resolve", "Farola cambiada");
         IncidentStatus afterAnother = statusOf(incidentId);
         asUser(technician, Role.TECHNICIAN);

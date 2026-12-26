@@ -127,11 +127,11 @@ class ReassignInProgressIntegrationTest {
         await().atMost(MAX_WAIT).untilAsserted(() -> assertThat(audit(incidentId))
                 .contains("IN_PROGRESS → ASSIGNED", "Técnico anterior: " + first, REASON));
 
-        // when / then: T1 ya no la resuelve (criterio 6)
+        // when / then: T1 ya no la resuelve (criterio 6); es de otro departamento, así que 404 (spec 023)
         asUser(first, Role.TECHNICIAN);
         MvcResult byFirst = action(incidentId, "resolve", "Farola cambiada");
-        assertThat(byFirst.getResponse().getStatus()).isEqualTo(409);
-        assertThat(codeOf(byFirst)).isEqualTo("INVALID_STATUS_TRANSITION");
+        assertThat(byFirst.getResponse().getStatus()).isEqualTo(404);
+        assertThat(codeOf(byFirst)).isEqualTo("INCIDENT_NOT_FOUND");
         assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.ASSIGNED);
 
         // when / then: T2 la empieza y la resuelve

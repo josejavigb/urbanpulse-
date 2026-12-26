@@ -125,7 +125,7 @@ class StatusChangeServiceTest {
 
     @Test
     void start_technicianOfAnotherDepartment_throwsForbiddenAndChangesNothing() {
-        // given (spec 010, criterio 2): la asignación es del 3 y el técnico solo es del 4
+        // given (spec 023, criterio 18): pasó la lectura del ámbito y, ya bloqueada, la asignación no es suya
         Assignment withoutTechnician = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(withoutTechnician));
         when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L));
@@ -422,9 +422,26 @@ class StatusChangeServiceTest {
         // then
         InOrder order = inOrder(currentUserService, incidentService, userDirectory);
         order.verify(currentUserService).requireAnyRole(Role.TECHNICIAN);
+        order.verify(incidentService).findForCurrentUser(42L);
         order.verify(incidentService).findByIdForUpdate(42L);
         order.verify(userDirectory).departmentIdsOf(7L);
         order.verify(incidentService).changeStatus(42L, IncidentStatus.IN_PROGRESS);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = LifecycleAction.class, names = {"START", "RESOLVE"})
+    void startAndResolve_outsideTheScope_propagate404WithoutLockingOrChanging(LifecycleAction action) {
+        // given (spec 023, criterios 15 y 16)
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        Throwable thrown = catchThrowable(() -> perform(action));
+
+        // then
+        assertThat(thrown).isInstanceOf(IncidentNotFoundException.class);
+        verify(incidentService, never()).findByIdForUpdate(any());
+        verify(incidentService, never()).changeStatus(any(), any());
+        verifyNoInteractions(repository, assignmentRepository, userDirectory, eventPublisher);
     }
 
     @Test
@@ -540,6 +557,7 @@ class StatusChangeServiceTest {
         // then
         InOrder order = inOrder(currentUserService, incidentService);
         order.verify(currentUserService).requireAnyRole(Role.TECHNICIAN);
+        order.verify(incidentService).findForCurrentUser(42L);
         order.verify(incidentService).findByIdForUpdate(42L);
         order.verify(incidentService).changeStatus(42L, IncidentStatus.RESOLVED);
         assertThat(response.status()).isEqualTo(IncidentStatus.RESOLVED);

@@ -94,13 +94,15 @@ public class StatusChangeService {
     }
 
     /**
-     * Un técnico del departamento asignado, o el designado, acepta el trabajo (specs 010 y 015). Bloquea antes de
-     * comprobar el departamento, para que una reasignación simultánea no deje empezar con el antiguo.
+     * Un técnico del departamento asignado, o el designado, acepta el trabajo (specs 010 y 015). El departamento se
+     * vuelve a comprobar con la fila bloqueada, para que una reasignación simultánea no deje empezar con el antiguo.
      */
     @Transactional
     public IncidentResponse start(Long incidentId) {
 
         currentUserService.requireAnyRole(LifecycleAction.START.allowedRoles());
+        // Fuera de sus departamentos, 404 en cualquier estado: un 403 o un 409 le diría que existe (spec 023)
+        incidentService.findForCurrentUser(incidentId);
         IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
         Long technicianId = currentUserService.currentUserId();
         Assignment active = null;
@@ -144,6 +146,8 @@ public class StatusChangeService {
     public IncidentResponse resolve(Long incidentId, String resolutionNote) {
 
         currentUserService.requireAnyRole(LifecycleAction.RESOLVE.allowedRoles());
+        // Quien la empezó y ya no es del departamento tampoco la resuelve (spec 023)
+        incidentService.findForCurrentUser(incidentId);
         IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
         if (incident.status() == IncidentStatus.IN_PROGRESS) {
             Long currentUserId = currentUserService.currentUserId();
