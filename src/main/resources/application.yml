@@ -100,6 +100,10 @@ springdoc:
     path: /swagger-ui.html
 
 urbanpulse:
+  audit:
+    # local: la auditoria se guarda solo en audit_logs. remote: ademas se envia al servicio de auditoria (ADR-0022,
+    # spec lifecycle/022)
+    mode: ${URBANPULSE_AUDIT_MODE:local}
   events:
     # Reenvio periodico de las publicaciones pendientes (ADR-0023, spec shared/004): cada intervalo, las que llevan mas
     # del umbral sin completarse. El umbral es el doble del plazo total de una entrega (15 s, ADR-0025)
