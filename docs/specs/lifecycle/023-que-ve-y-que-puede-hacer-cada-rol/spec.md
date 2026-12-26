@@ -270,7 +270,7 @@ Una migración de `lifecycle` añade los triggers a `status_changes` y `priority
 
 ## Qué deja de valer de otras specs
 
-Cada spec lleva una nota con fecha que enlaza a esta. Su texto no se cambia.
+Cada spec lleva una nota con fecha que enlaza a esta. Su texto no se cambia, salvo el mensaje del panel sin acciones en `frontend/002`.
 
 | Spec | Qué decía | Ahora |
 |---|---|---|
@@ -291,6 +291,12 @@ Cada spec lleva una nota con fecha que enlaza a esta. Su texto no se cambia.
 | [015](../015-asignar-a-tecnico-o-equipo/spec.md) | Criterio 28 y Q-5: la web decide "Empezar" con `teamIds` | Lo dice `available-actions` |
 | [017](../017-plazo-de-cierre-por-categoria/spec.md) | Criterio 1: la respuesta lleva `updatedBy` y `updatedAt` | No los lleva |
 | [018](../018-reasignar-en-curso/spec.md) | Criterio 6 y contrato: tras reasignarla en curso, el técnico anterior recibe 409 al resolver | 404 si pasa a otro departamento, y 409 si sigue en el suyo |
+| [frontend/002](../../frontend/002-acciones-del-personal/spec.md) | Criterio 1 y tabla del panel: la web elige los botones por rol y estado | Los dice `available-actions` |
+| [frontend/002](../../frontend/002-acciones-del-personal/spec.md) | Decisión 1: "Resolver" se muestra a todo técnico | Solo a quien la empezó, en la ficha de intervención |
+| [frontend/002](../../frontend/002-acciones-del-personal/spec.md) | Decisión 4: `INVALID_DEPARTMENT` sale en un aviso general | Sale en su campo, y la lista se vuelve a pedir |
+| [frontend/014](../../frontend/014-departamento-e-historial-de-prioridad/spec.md) | Criterio 3 y contrato: el técnico recibe los dos historiales enteros, y cada cambio lleva el id de quien lo hizo | Recibe solo la asignación activa y el último cambio, y llega `actor` |
+| [frontend/015](../../frontend/015-ficha-de-intervencion-tecnica/spec.md) | Alcance, criterio 1 y contrato: la ficha sale si `technicianId` es el usuario actual | Sale si `available-actions` trae `RESOLVE` |
+| [frontend/015](../../frontend/015-ficha-de-intervencion-tecnica/spec.md) | Alcance: los demás técnicos conservan los formularios de comentario y archivo, también si falla la consulta | No los ven si no pueden aportar o si no se sabe |
 
 ## Impacto en otros módulos
 

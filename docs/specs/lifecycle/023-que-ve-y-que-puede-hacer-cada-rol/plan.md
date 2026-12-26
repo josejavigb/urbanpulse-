@@ -183,7 +183,7 @@ Tres fallos, cada uno con su test antes del arreglo:
 #### Paso 11 · Dejar los documentos al día
 
 <table>
-<tr><th align="left" width="200">Ficheros</th><td width="680">El <code>README.md</code> de <code>lifecycle</code>, <code>CHANGELOG.md</code>, <code>AGENTS.md</code> (el método de <code>UserDirectory</code> y el rol en los tests) y una nota con fecha en las specs 001, 002, 004, 010, 012, 015, 017 y 018</td></tr>
+<tr><th align="left" width="200">Ficheros</th><td width="680">El <code>README.md</code> de <code>lifecycle</code>, <code>CHANGELOG.md</code>, <code>AGENTS.md</code> (el método de <code>UserDirectory</code> y el rol en los tests) y una nota con fecha en las specs 001, 002, 004, 010, 012, 015, 017 y 018, y en las de <code>frontend</code> 002, 014 y 015</td></tr>
 <tr><th align="left" width="200">Cómo se comprueba</th><td width="680">Los enlaces abren, y las tablas del README dicen lo mismo que la spec</td></tr>
 </table>
 
