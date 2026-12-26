@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
@@ -37,4 +38,12 @@ test('el perfil normal no inicia datos externos ni su base', () => {
   const normal = spawnSync('docker', ['compose', 'config', '--services'], { cwd: root, encoding: 'utf8' });
   assert.equal(normal.status, 0);
   assert.ok(!normal.stdout.split(/\r?\n/).some(name => name.startsWith('external-data-')));
+});
+
+test('regression: el wrapper conserva LF incluso con autocrlf de Windows', () => {
+  const attributes = spawnSync('git', ['-c', 'core.autocrlf=true', 'check-attr', 'eol', '--',
+    'services/external-data/mvnw'], { cwd: root, encoding: 'utf8' });
+  assert.equal(attributes.status, 0);
+  assert.ok(attributes.stdout.trim().endsWith(': eol: lf'));
+  assert.ok(!readFileSync(new URL('./mvnw', import.meta.url)).includes(13));
 });

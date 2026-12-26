@@ -81,6 +81,11 @@ el Dockerfile del producto para ella; no se desactiva TLS. La imagen se compila
 desde fuentes, no copiando un jar de la prueba de Maven. Ningún test usa claves
 JWT/AEMET, proveedores reales ni datos de la campaña congelada.
 
+Revisión de José: normalización LF del wrapper añadida a .gitattributes.
+Reproducido CRLF con checkout-index/autocrlf=true antes; mismo checkout conserva
+LF tras el arreglo. Regresión permanente en compose.test.mjs (4 tests en total)
+y filtro CI ampliado para ejecutar el job si cambia .gitattributes.
+
 ## Riesgos
 
 - Arrancar con credenciales ajenas → CA1 y revisión de configuración.
