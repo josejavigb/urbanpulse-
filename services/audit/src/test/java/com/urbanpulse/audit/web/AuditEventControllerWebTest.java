@@ -80,6 +80,9 @@ class AuditEventControllerWebTest {
                 Arguments.of("sin occurredAt", "{" + id + ",\"type\":\"X\",\"version\":1}"),
                 Arguments.of("version 0", "{" + id + ",\"type\":\"X\",\"version\":0,"
                         + "\"occurredAt\":\"2026-12-01T10:00:00Z\"}"),
+                Arguments.of("sin version", "{" + id + ",\"type\":\"X\",\"occurredAt\":\"2026-12-01T10:00:00Z\"}"),
+                Arguments.of("type de 65", "{" + id + ",\"type\":\"" + "A".repeat(65)
+                        + "\",\"version\":1,\"occurredAt\":\"2026-12-01T10:00:00Z\"}"),
                 Arguments.of("type en minusculas", "{" + id + ",\"type\":\"incident_created\",\"version\":1,"
                         + "\"occurredAt\":\"2026-12-01T10:00:00Z\"}"),
                 Arguments.of("solo fromStatus", "{" + id + "," + ok + ",\"data\":{\"fromStatus\":\"NEW\"}}"),
@@ -89,7 +92,15 @@ class AuditEventControllerWebTest {
                 Arguments.of("resourceType en minusculas",
                         "{" + id + "," + ok + ",\"data\":{\"resourceType\":\"user\"}}"),
                 Arguments.of("resourceId decimal", "{" + id + "," + ok + ",\"data\":{\"resourceId\":1.5}}"),
-                Arguments.of("actor sin id", "{" + id + "," + ok + ",\"actor\":{\"id\":null,\"role\":\"ADMIN\"}}"));
+                Arguments.of("actor sin id", "{" + id + "," + ok + ",\"actor\":{\"id\":null,\"role\":\"ADMIN\"}}"),
+                Arguments.of("role de 33", "{" + id + "," + ok + ",\"actor\":{\"id\":1,\"role\":\""
+                        + "A".repeat(33) + "\"}}"),
+                Arguments.of("name de 201", "{" + id + "," + ok + ",\"actor\":{\"id\":1,\"role\":\"ADMIN\",\"name\":\""
+                        + "a".repeat(201) + "\"}}"),
+                Arguments.of("estado de 33", "{" + id + "," + ok + ",\"data\":{\"fromStatus\":\"" + "A".repeat(33)
+                        + "\",\"toStatus\":\"B\"}}"),
+                Arguments.of("resourceType de 65", "{" + id + "," + ok + ",\"data\":{\"resourceType\":\""
+                        + "A".repeat(65) + "\"}}"));
     }
 
     @ParameterizedTest(name = "{0}")

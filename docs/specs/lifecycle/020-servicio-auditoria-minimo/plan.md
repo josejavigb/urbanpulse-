@@ -1,122 +1,193 @@
 # Plan · 020 · Servicio de auditoría mínimo
 
-Spec: [spec.md](spec.md)
+Spec: [spec.md](spec.md) · Issue: [#244](https://github.com/josejavigb/urbanpulse-/issues/244) · PR: [#376](https://github.com/josejavigb/urbanpulse-/pull/376)
 
-Todo el código va en `services/audit/`, salvo `docker-compose.yml` y `.github/workflows/ci.yml`. Los comandos de los pasos 1 a 7 se ejecutan dentro de `services/audit/`.
+## Contexto
 
-Decisiones del plan:
+Este plan crea el servicio de auditoría desde cero, en `services/audit/`: recibe acciones por una ruta interna y las guarda en su propia base de datos (**base de datos por servicio**). Es el paso 2 del [DD-003](../../../design-docs/DD-003-servicio-auditoria.md). La aplicación no cambia: ya sabe entregar eventos a otros servicios, pero todavía no le envía ninguno a este.
 
-- Persistencia con `JdbcClient` y SQL, sin JPA. La inserción idempotente es un `insert ... on conflict (event_id) do nothing`, y un registro de solo añadir no necesita entidades.
-- Paquete raíz `com.urbanpulse.audit`, con un solo módulo. El servicio es pequeño y no necesita Spring Modulith.
+**Cómo funciona:**
+
+1. Llega una acción con la clave que comparten los dos servicios. Sin ella, se rechaza.
+2. Se comprueba que trae todos sus datos.
+3. Se guarda, si no estaba ya: responde 201 si es nueva y 200 si se repite (**Idempotent Consumer**).
+4. El texto que escribió una persona se guarda aparte, para poder borrarlo sin tocar el registro.
+
+**Qué había antes de empezar:**
+
+- **La aplicación ya tiene un canal para entregar eventos** a otros servicios, con sus reintentos ([ADR-0023](../../../architecture/adrs/0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md)).
+- **El registro de auditoría está hoy en la base de datos de la aplicación**, y sigue ahí.
+
+**Decisiones para construirlo:**
+
+| Decisión | Por qué |
+|---|---|
+| Guarda con SQL directo, sin JPA | Solo se añaden filas, y evitar el repetido es una sola instrucción |
+| Un solo módulo, sin Spring Modulith | Es muy pequeño (**mantenibilidad**) |
+| La misma versión de Spring que la aplicación | Se copió la que había en el `pom.xml` de la aplicación |
+| Sin la clave configurada, no arranca | Es obligatoria: protege la ruta interna (**seguridad**) |
 
 ## Pasos
 
-### 1. Esqueleto del proyecto
+```mermaid
+flowchart LR
+    A("Fase 1<br/><b>Base</b><br/>proyecto y tablas") --> B("Fase 2<br/><b>Recibir</b><br/>errores, clave y guardado") --> C("Fase 3<br/><b>Entregar</b><br/>Docker y CI")
+    classDef paso fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
+    classDef fin fill:#dcfce7,stroke:#16a34a,color:#14532d
+    class A,B paso
+    class C fin
+```
 
-- Ficheros: `services/audit/pom.xml`, `mvnw`, `mvnw.cmd`, `.mvn/wrapper/`, `src/main/java/com/urbanpulse/audit/AuditApplication.java`, `src/main/resources/application.yml` y `src/test/java/.../TestcontainersConfiguration.java` (`postgres:16`).
-  - El padre `spring-boot-starter-parent` tiene la misma versión que el `pom.xml` del monolito en `develop` al escribir el código.
-  - Dependencias: web, validation, jdbc, flyway, postgresql, actuator, springdoc y Testcontainers.
-  - `application.yml`: las variables y los puertos de la [spec](spec.md#configuración).
-- Test que lo demuestra: `AuditApplicationTests` (el contexto arranca contra PostgreSQL de Testcontainers).
-- Verificar: `./mvnw -q -Dtest=AuditApplicationTests test`
-- [x] Hecho
+De abajo arriba: proyecto, tablas, seguridad, ruta y guardado. Al final, Docker y el CI. Los tests de un paso se lanzan así:
 
-### 2. Esquema: registro y textos libres
+```bash
+cd services/audit && ./mvnw -q -Dtest=OpenApiContractTest test
+```
 
-- Ficheros: `src/main/resources/db/migration/V202612180900__audit_events.sql`, con las dos tablas de la [spec](spec.md#datos-adr-0005), `unique (event_id)`, el `CHECK` de los estados y el disparador.
-- Test que lo demuestra: `AuditSchemaIntegrationTest`.
-  - `UPDATE` y `DELETE` en `audit_events` fallan (criterio 10).
-  - `DELETE` en `audit_event_texts` se permite y el evento no cambia (criterio 12).
-  - Un estado sin el otro lo rechaza el `CHECK`.
-- Verificar: `./mvnw -q -Dtest=AuditSchemaIntegrationTest test`
-- [x] Hecho
+### Fase 1 · Base
 
-### 3. Errores y `X-Request-ID`
+#### Paso 1 · El proyecto
 
-- Ficheros: `web/ProblemDetailHandler.java` y `web/RequestIdFilter.java`, copiados del monolito con solo lo que usa el servicio: 400 `MALFORMED_REQUEST`, 422 `VALIDATION_ERROR` con `errors[]` y 500 `INTERNAL_ERROR` sin detalles.
-- Test que lo demuestra: `ProblemDetailWebTest`.
-  - JSON roto: 400 `MALFORMED_REQUEST` (criterio 7).
-  - Cada respuesta lleva `X-Request-ID`, el recibido o uno nuevo (criterio 9).
-- Verificar: `./mvnw -q -Dtest=ProblemDetailWebTest test`
-- [x] Hecho
+Se crea un proyecto aparte, con su propia base de datos.
 
-### 4. Clave de servicio
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>pom.xml</code>, <code>AuditApplication</code> y <code>application.yml</code>, en <code>services/audit/</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Arranca con una base de datos real</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>AuditApplicationTests</code></td></tr>
+</table>
 
-- Ficheros: `web/ServiceKeyFilter.java` y `ServiceKeyProperties.java`.
-  - El filtro solo actúa en `/internal/**`, compara con `MessageDigest.isEqual` y responde 401 `INVALID_SERVICE_KEY`.
-  - `AUDIT_SERVICE_KEY` es obligatoria: sin ella, el servicio no arranca.
-- Test que lo demuestra: `ServiceKeyFilterWebTest`.
-  - Sin cabecera o con otra clave: 401, sin llegar al controlador (criterio 6).
-  - Con la clave correcta, pasa. `/actuator/health` no pide clave.
-- Verificar: `./mvnw -q -Dtest=ServiceKeyFilterWebTest test`
-- [x] Hecho
+#### Paso 2 · Las tablas
 
-### 5. Ruta interna y validación del sobre
+Una para el registro y otra para los textos.
 
-- Ficheros: `AuditEventEnvelope.java` (el record de la spec, con la regla "los dos estados o ninguno"), `AuditEventController.java` y `AuditEventIngestion.java` (interfaz, simulada en este paso).
-- Test que lo demuestra: `AuditEventControllerWebTest`.
-  - Sobre nuevo: 201; repetido: 200.
-  - Cada caso del criterio 8: 422 `VALIDATION_ERROR`, sin llamar al servicio.
-  - Se aceptan `actor` y `data` nulos.
-- Verificar: `./mvnw -q -Dtest=AuditEventControllerWebTest test`
-- [x] Hecho
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680">La migración de <code>audit_events</code> y <code>audit_event_texts</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">El registro no se puede cambiar ni borrar, y los textos sí</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>AuditSchemaIntegrationTest</code></td></tr>
+</table>
 
-### 6. Guardar sin duplicar
+### Fase 2 · Recibir
 
-- Ficheros: `JdbcAuditEventIngestion.java`. En una sola transacción:
-  - inserta el evento con `on conflict do nothing`;
-  - si es nuevo y trae `detail`, genera una sal de 16 bytes con `SecureRandom`, guarda texto y sal en `audit_event_texts` y la huella en el evento;
-  - guarda en `payload` el `data` sin `detail`.
-- Test que lo demuestra: `AuditEventIngestionIntegrationTest`, con la ruta real y Testcontainers.
-  - Nuevo: 201 con todas las columnas (criterio 1). Repetido: 200 y una fila con los datos del primero (criterio 2).
-  - Dos envíos simultáneos del mismo `eventId`: un 201, un 200 y una fila (criterio 3).
-  - Actor nulo (criterio 4). Sin `incidentUuid`, con el recurso de `data` (criterio 5).
-  - Con `detail`: texto y sal en su tabla, huella correcta y `payload` sin el texto (criterio 11). Sin `detail`: sin fila de texto ni huella (criterio 13).
-- Verificar: `./mvnw -q -Dtest=AuditEventIngestionIntegrationTest test`
-- [x] Hecho
+#### Paso 3 · Errores
 
-### 7. Contrato OpenAPI
+Responden igual que en la aplicación, con **ProblemDetail**.
 
-- Ficheros: `services/audit/docs/openapi.json` y `OpenApiContractTest.java`, que funciona como el del monolito: compara `/v3/api-docs` con la instantánea y la regenera con `-DupdateSnapshot=true`.
-- Test que lo demuestra: `OpenApiContractTest` (criterio 15).
-- Verificar: `./mvnw -q -Dtest=OpenApiContractTest test`
-- [x] Hecho
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>ProblemDetailHandler</code> y <code>RequestIdFilter</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Un cuerpo que no se entiende da 400, y cada respuesta lleva su identificador</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>ProblemDetailWebTest</code></td></tr>
+</table>
 
-### 8. Docker y Docker Compose
+#### Paso 4 · Clave entre servicios
 
-- Ficheros:
-  - `services/audit/Dockerfile`, con el mismo patrón que el del monolito.
-  - `docker-compose.yml`: `audit-db` (`postgres:16`, volumen propio y healthcheck `pg_isready`) y `audit-service` (perfil `app`, `depends_on` con `condition: service_healthy`, healthcheck en `:8081/actuator/health` y puerto `127.0.0.1:8082:8080`).
-  - `.env.example`, con las variables de la spec y valores de ejemplo.
-  - `services/audit/README.md`: cómo arrancarlo y probar la ruta con `curl`.
-- Test que lo demuestra: criterio 14, a mano. `audit-service` queda `healthy`, y el mismo sobre enviado dos veces con `curl` da 201 y después 200.
-- Verificar: `docker compose --profile app up -d --build audit-service && docker compose ps audit-db audit-service`
-- [x] Hecho
+Sin la clave correcta no se llega a la ruta (**seguridad**).
 
-### 9. Job de CI
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>ServiceKeyFilter</code> y <code>ServiceKeyProperties</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Sin la clave buena, 401 y no se llega a la ruta</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>ServiceKeyFilterWebTest</code></td></tr>
+</table>
 
-- Ficheros: `.github/workflows/ci.yml`, con un job `audit-service`.
-  - En una PR que no cambia `services/audit/` ni `ci.yml`, termina sin hacer nada, con el mismo filtro que `performance-smoke`.
-  - Si no, Java 17 y `./mvnw -B verify` en `services/audit/`.
-- Test que lo demuestra: criterio 16. El job corre en esta PR y se salta en una que no toca el servicio.
-- Verificar: el run del CI de la PR.
-- [x] Hecho
+#### Paso 5 · Ruta
+
+Recibe la acción y comprueba sus datos.
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>AuditEventEnvelope</code>, <code>AuditEventController</code> y <code>AuditEventIngestion</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">201 si es nueva, 200 si ya estaba, y cada caso de 422</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>AuditEventControllerWebTest</code></td></tr>
+</table>
+
+#### Paso 6 · Guardar sin duplicar
+
+La base de datos rechaza una acción que ya tiene.
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>JdbcAuditEventIngestion</code>, que la spec 022 junta con <code>AuditEventIngestion</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Nueva, repetida, dos a la vez, y el texto aparte</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>AuditEventIngestionIntegrationTest</code></td></tr>
+</table>
+
+#### Paso 7 · Contrato
+
+El servicio tiene su propio contrato de la API.
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>services/audit/docs/openapi.json</code> y su test</td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Falla si la API cambia y el contrato no</td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>OpenApiContractTest</code></td></tr>
+</table>
+
+### Fase 3 · Entregar
+
+#### Paso 8 · Docker
+
+Se añade a Docker Compose, con su base de datos y su **Health Check API**. Se comprueba a mano; el resultado está en la verificación final.
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>Dockerfile</code>, <code>docker-compose.yml</code>, <code>.env.example</code> y <code>README.md</code></td></tr>
+<tr><th align="left" width="200">Cómo se comprueba</th><td width="680"><code>docker compose --profile app up -d --build audit-service && docker compose ps audit-db audit-service</code></td></tr>
+</table>
+
+#### Paso 9 · CI
+
+Se añade su comprobación automática.
+
+<table>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>.github/workflows/ci.yml</code></td></tr>
+<tr><th align="left" width="200">Qué se comprueba</th><td width="680">Corre en esta PR, y se salta en las que no tocan ni el servicio ni el propio fichero del CI</td></tr>
+<tr><th align="left" width="200">Cómo se comprueba</th><td width="680">El run del CI de la PR</td></tr>
+</table>
+
+- [x] Los 9 pasos, hechos.
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde en `services/audit/`, y la suite del monolito en verde en el CI.
-- [ ] Cada criterio de la spec tiene su test o su comprobación en los pasos 8 y 9.
-- [ ] `services/audit/docs/openapi.json` al día.
-- [ ] `workspace.dsl`: el contenedor de auditoría sigue con el tag `Futuro` hasta que el monolito le envíe eventos. Se revisa en la spec del paso 3.
+- [x] `./mvnw -B verify` en verde en `services/audit/`, y la suite de la aplicación, [en el CI](https://github.com/josejavigb/urbanpulse-/actions/runs/50507911154).
+- [x] `services/audit/docs/openapi.json` al día: lo comprueba un test.
+- [x] `workspace.dsl`: el servicio sigue marcado como `Futuro` hasta que la aplicación le envíe eventos ([spec 022](../022-envio-a-auditoria/spec.md)).
+- [x] Prueba a mano: el resultado está al final de este apartado.
+- [x] Cada criterio de aceptación tiene su test:
+
+| Criterio | Test |
+|---|---|
+| 1 a 5. Recepción | [`AuditEventIngestionIntegrationTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/AuditEventIngestionIntegrationTest.java) |
+| 6. Clave | [`ServiceKeyFilterWebTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/web/ServiceKeyFilterWebTest.java) |
+| 7 y 9. No se entiende, e identificador | [`ProblemDetailWebTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/web/ProblemDetailWebTest.java) |
+| 8. No cumple las reglas | [`AuditEventControllerWebTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/web/AuditEventControllerWebTest.java) |
+| 10 y 12. No se modifica, y borrar un texto | [`AuditSchemaIntegrationTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/AuditSchemaIntegrationTest.java) |
+| 11 y 13. Texto y huella | [`AuditEventIngestionIntegrationTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/AuditEventIngestionIntegrationTest.java) |
+| 14. Arranque | A mano, en el paso 8 |
+| 15. Contrato | [`OpenApiContractTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/OpenApiContractTest.java) |
+| 16. CI | La propia PR, en el paso 9 |
+
+**Prueba a mano.** Con el servicio y su base de datos arrancados en Docker:
+
+| Qué se hizo | Qué respondió el servicio |
+|---|---|
+| Se arranca | El contenedor queda sano (`healthy`) |
+| Se envía una acción con `curl` | 201 |
+| Se envía la misma otra vez | 200, y no se guarda dos veces |
+
+**Qué responde el servicio.** Lo comprueban los tests en cada PR:
+
+| Qué se hace | Qué responde | Test |
+|---|---|---|
+| Llega una acción nueva | 201 | [`AuditEventIngestionIntegrationTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/AuditEventIngestionIntegrationTest.java) |
+| Llega repetida | 200 | [`AuditEventIngestionIntegrationTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/AuditEventIngestionIntegrationTest.java) |
+| Llega sin la clave, o con otra | 401 `INVALID_SERVICE_KEY` | [`ServiceKeyFilterWebTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/web/ServiceKeyFilterWebTest.java) |
+| Le falta un dato obligatorio | 422 `VALIDATION_ERROR` | [`AuditEventControllerWebTest`](../../../../services/audit/src/test/java/com/urbanpulse/audit/web/AuditEventControllerWebTest.java) |
 
 ## ¿Qué haría fallar esto?
 
-- Riesgo 1: dos envíos simultáneos insertan dos filas → lo impide `unique (event_id)`; se detecta con la prueba de concurrencia del paso 6.
-- Riesgo 2: alguien modifica el registro desde SQL → lo rechaza el disparador; se detecta con `AuditSchemaIntegrationTest`.
-- Riesgo 3: el texto libre se queda en `payload` y no se puede borrar → el paso 6 comprueba que `payload` no lleva `detail`.
-- Riesgo 4: la clave no coincide entre el monolito y el servicio → el canal recibe 401 y deja el evento pendiente, con aviso por métrica. Los dos leen `AUDIT_SERVICE_KEY`.
-- Riesgo 5: un 4xx inesperado manda el evento a `failed_events` del monolito → cada código de la spec tiene su prueba web.
+| Riesgo | Cómo se evita | Cómo se detecta |
+|---|---|---|
+| Dos envíos a la vez guardan dos filas (**fiabilidad**) | El id del evento es único | El test del criterio 3 |
+| Alguien cambia o borra una fila del registro con `UPDATE` o `DELETE` | La propia base de datos lo rechaza | `AuditSchemaIntegrationTest` |
+| El texto libre se queda en el registro y no se puede borrar | Se separa al guardar | El test del criterio 11 |
+| La clave no es la misma en los dos lados | Los dos leen la misma variable | El evento queda pendiente y salta una alerta |
+| Un código 4xx inesperado hace que la aplicación lo dé por fallido | Cada código está probado | Los tests de la ruta |
 
 ## Riesgos y notas
 
-- El job `build` del monolito no cambia: `services/audit/` tiene su propio `pom.xml` y no es un módulo del raíz.
+- **Las comprobaciones de la aplicación no cambian:** el servicio es un proyecto aparte, y su CI va en un trabajo propio.

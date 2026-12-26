@@ -4,7 +4,7 @@ Cómo está construido UrbanPulse y por qué. El **qué** está en el modelo C4 
 
 ## Principio
 
-El enunciado pide **la solución más sencilla que cumpla los atributos de calidad medidos**. Por eso UrbanPulse es un **monolito modular**: una sola aplicación Spring Boot y una sola base de datos, con el código separado por dominios con fronteras que se comprueban en cada build. No hay colas, cachés ni microservicios. Una tecnología nueva necesita un ADR aprobado.
+El proyecto busca **la solución más sencilla que cumpla los atributos de calidad medidos**. Por eso el núcleo de UrbanPulse es un **monolito modular**: una aplicación Spring Boot con su base de datos y el código separado por dominios, con fronteras que se comprueban en cada build. Aparte solo está el servicio de auditoría, con su propia base de datos (ADR-0022). No hay colas ni cachés. Una tecnología nueva necesita un ADR aprobado.
 
 ## Visión general
 
@@ -30,6 +30,8 @@ flowchart LR
     web -. mapas .-> osm
     api --> db
     api --> files
+    api -- "eventos de auditoría (HTTP)" --> audit["Servicio de auditoría<br/>Spring Boot 4, Java 17"]
+    audit --> auditdb[("PostgreSQL 16<br/>auditoría")]
     api -- "descarga diaria (GeoJSON)" --> datos
     api -- SMTP --> smtp
 ```
@@ -42,6 +44,7 @@ flowchart LR
 | Adjuntos | Sistema de ficheros, detrás del puerto `AttachmentStorage` | Fotos y vídeos de las incidencias, fuera de la base de datos | 0010 |
 | Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
 | Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
+| Servicio de auditoría | Spring Boot 4 (Java 17), con su propia base PostgreSQL 16 | Guarda una copia de cada acción auditada, en un registro que no se modifica | 0020, 0022 |
 
 La `v0.1.0` dejó fuera el servicio meteorológico, la dirección normalizada y cualquier predicción o modelo. En la entrega final (`v1.0.0`), la meteorología llega con el servicio de datos externos (DD-002) y la dirección normalizada sale del callejero municipal, sin geocodificador externo (RF04, #335); las predicciones, los modelos y el RAG quedan fuera de alcance (lo que el enunciado marca en rojo, decisión del profesor del 2026-12-15), y RF20 y RF25 se quedan en lo que ya hay, sin modelos. En el C4, lo que todavía no existe lleva el tag `Futuro`.
 
@@ -89,7 +92,7 @@ flowchart LR
 | `IncidentAssigned` | `lifecycle` | `lifecycle` (avisos) | Avisar al departamento, al técnico o al equipo asignados |
 | `IncidentPriorityChanged` | `lifecycle` | — (lo escuchará `search` para el panel, DD-006) | Mantener los indicadores del panel sin consultar `lifecycle` |
 | `CommentAdded` | `incidents` | `lifecycle` (avisos) | Avisar al operador cuando el ciudadano responde |
-| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18), con la incidencia y los estados si los trae (spec `shared/005`) |
+| `AuditableAction` | cualquier módulo | `identity` | Guardar la entrada en el registro de auditoría (RF18), con la incidencia y los estados si los trae (spec `shared/005`), y enviarla al servicio de auditoría en modo `remote` (spec `lifecycle/022`) |
 
 **Garantías de los eventos:**
 - El registro JDBC de Spring Modulith guarda cada evento con la transacción que lo publica. Si un consumidor falla o la aplicación se para, el evento se reenvía al arrancar.

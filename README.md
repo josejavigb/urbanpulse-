@@ -62,19 +62,19 @@ flowchart LR
     B --> MAIL["Correo (SMTP)"]
     C --> OD["Datos abiertos<br/>Ayuntamiento de Málaga"]
     OBS["Prometheus + Grafana"] --> B
-    B -. "eventos por HTTP<br/>(outbox)" .-> AU["Servicio de auditoría"]
-    AU -.-> ADB[("PostgreSQL<br/>auditoría")]
+    B -- "eventos por HTTP<br/>(outbox)" --> AU["Servicio de auditoría"]
+    AU --> ADB[("PostgreSQL<br/>auditoría")]
     B -. HTTP .-> EX["Servicio de datos externos"]
     EX -.-> EDB[("PostgreSQL<br/>datos externos")]
     EX -.-> OD
     EX -.-> AEMET["AEMET<br/>meteorología"]
     classDef futuro stroke-dasharray: 6 4
-    class NG,AU,ADB,EX,EDB,AEMET futuro
+    class NG,EX,EDB,AEMET futuro
 ```
 
 <sub>En línea discontinua, lo que se está construyendo para la entrega final.</sub>
 
-El núcleo es un **monolito modular**: cada módulo es dueño de sus datos y solo habla con los demás a través de su servicio público o de eventos, y [Spring Modulith](https://spring.io/projects/spring-modulith) comprueba esas fronteras en cada build ([ADR-0003](docs/architecture/adrs/README.md)). Para la entrega final se separarán **dos servicios independientes**, auditoría y datos externos, cada uno con su propia base de datos. El monolito les mandará los eventos por HTTP con el patrón *Transactional Outbox*: si un servicio cae, los eventos quedarán guardados y se enviarán cuando vuelva, sin parar a los usuarios ([ADR-0022 y ADR-0023](docs/architecture/adrs/README.md)). Más detalle en [docs/architecture.md](docs/architecture.md).
+El núcleo es un **monolito modular**: cada módulo es dueño de sus datos y solo habla con los demás a través de su servicio público o de eventos, y [Spring Modulith](https://spring.io/projects/spring-modulith) comprueba esas fronteras en cada build ([ADR-0003](docs/architecture/adrs/README.md)). Aparte van **dos servicios independientes**, cada uno con su propia base de datos: el de auditoría, que ya está, y el de datos externos, que falta. El monolito les manda los eventos por HTTP con el patrón *Transactional Outbox* (hoy, solo a auditoría): si un servicio cae, los eventos quedan guardados y se envían cuando vuelve, sin parar a los usuarios ([ADR-0022 y ADR-0023](docs/architecture/adrs/README.md)). Más detalle en [docs/architecture.md](docs/architecture.md).
 
 ## Tecnologías
 
@@ -154,7 +154,7 @@ Abre http://localhost:5173. El perfil `dev` crea un usuario de ejemplo por rol (
 
 Sin `URBANPULSE_CONTEXT_IMPORT_ENABLED=true` no hay barrios, distritos ni paradas: la descarga está desactivada por defecto. El contexto se calcula al crear cada incidencia, así que espera a que termine la importación (alrededor de un minuto) antes de crear la primera.
 
-También puedes levantar la aplicación entera en Docker, sin Java, con las claves de los tokens en un fichero `.env` (`node scripts/jwt-keys.mjs >> .env`, o con `openssl` como explica [docs/development.md](docs/development.md#2-claves-de-los-tokens)):
+También puedes levantar la aplicación entera en Docker, sin Java, con las claves de los tokens en un fichero `.env` (`node scripts/jwt-keys.mjs >> .env`, o con `openssl` como explica [docs/development.md](docs/development.md#2-claves-de-los-tokens)) y con la clave del servicio de auditoría, `AUDIT_SERVICE_KEY`, que [se crea así](docs/development.md#toda-la-aplicación-con-docker):
 
 ```bash
 docker compose --profile app up -d --build

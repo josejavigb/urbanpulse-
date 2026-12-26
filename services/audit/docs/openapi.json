@@ -8,10 +8,13 @@
             "type": "integer"
           },
           "name": {
+            "maxLength": 200,
+            "minLength": 0,
             "type": "string"
           },
           "role": {
-            "minLength": 1,
+            "maxLength": 32,
+            "minLength": 0,
             "type": "string"
           }
         },
@@ -57,7 +60,8 @@
         "required": [
           "eventId",
           "occurredAt",
-          "type"
+          "type",
+          "version"
         ],
         "type": "object"
       }

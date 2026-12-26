@@ -54,8 +54,8 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
             // Segunda iteración (DD-001, ADR-0022): dos servicios con su base de datos, cada una en su
             // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.
-            auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir y sirve el panel de auditoría (DD-003)." "Spring Boot (Java 17)" "Futuro"
-            auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y tablas resumen del panel." "PostgreSQL 16" "Database,Futuro"
+            auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir (spec lifecycle/020) y, con el DD-003, servirá el panel de auditoría." "Spring Boot (Java 17)"
+            auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y, con el DD-003, tablas resumen del panel." "PostgreSQL 16" "Database"
             externalDataService = container "Servicio de datos externos" "Importa catálogos urbanos y meteorología, y calcula el contexto de cada incidencia (DD-002)." "Spring Boot (Java 17)" "Futuro"
             externalDataDb = container "Base de datos de datos externos" "Catálogos urbanos, observaciones meteorológicas y contextos calculados." "PostgreSQL 16" "Database,Futuro"
 
@@ -97,9 +97,9 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         # Segunda iteración (DD-001; ADR-0022 y ADR-0023)
         auditor -> urbanPulse.app "Consulta el registro de auditoría (solo lectura) y, con el DD-003, su panel"
         urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, repartido por nginx)" "HTTPS/JSON (REST)" "Futuro"
-        urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
+        urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos (spec lifecycle/022)" "HTTP/JSON (outbox, clave de servicio)"
         urbanPulse.api -> urbanPulse.externalDataService "Pide el contexto de cada incidencia nueva desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
-        urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro y los resúmenes" "JDBC" "Futuro"
+        urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro" "JDBC"
         urbanPulse.externalDataService -> urbanPulse.externalDataDb "Guarda catálogos, observaciones y contextos" "JDBC" "Futuro"
         urbanPulse.externalDataService -> datosAbiertos "Refresca distritos, barrios y activos urbanos" "HTTPS (CSV/GeoJSON)" "Futuro"
         urbanPulse.externalDataService -> meteo "Obtiene observaciones meteorológicas" "HTTPS/JSON" "Futuro"
@@ -140,7 +140,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
         urbanPulse.api.urbanContextModule -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
-        urbanPulse.api.identityModule -> urbanPulse.auditService "Envía las AuditableAction con el sobre común (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
+        urbanPulse.api.identityModule -> urbanPulse.auditService "Envía las AuditableAction con el sobre común (ADR-0023, spec lifecycle/022)" "HTTP/JSON (outbox)"
         urbanPulse.api.urbanContextModule -> urbanPulse.externalDataService "Pide el contexto y guarda su foto (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
     }
 
@@ -173,6 +173,8 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         container urbanPulse "ContenedoresPreliminar" "Contenedores de la versión preliminar (v0.1)." {
             title "[Contenedores] UrbanPulse - versión preliminar (v0.1)"
             include *
+            # El servicio de auditoría llegó después de la v0.1
+            exclude urbanPulse.auditService urbanPulse.auditDb
             exclude "element.tag==Futuro"
             exclude "relationship.tag==Futuro"
             exclude "element.tag==Operación"

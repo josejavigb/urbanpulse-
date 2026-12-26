@@ -13,25 +13,28 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Sobre común de los eventos que el monolito entrega al servicio (ADR-0023).
- * Es el mismo {@code shared.delivery.EventEnvelope} del monolito.
+ * Sobre común de los eventos que el monolito entrega al servicio (ADR-0023), con los mismos campos que su
+ * {@code shared.delivery.EventEnvelope}.
+ * <p>
+ * {@code data} es un mapa y no un record a propósito: lo que no tiene columna propia (como los dos UUID de unir y
+ * separar, DD-003) no se pierde, porque se guarda en {@code payload}.
  */
 public record AuditEventEnvelope(
         @NotNull UUID eventId,
-        @NotBlank @Pattern(regexp = "[A-Z][A-Z0-9_]*") @Size(max = 64) String type,
-        @Min(1) int version,
+        @NotBlank @Pattern(regexp = AuditEventEnvelope.SNAKE) @Size(max = 64) String type,
+        @NotNull @Min(1) Integer version,
         @NotNull Instant occurredAt,
         UUID incidentUuid,          // nulo si la acción no es sobre una incidencia
         @Valid Actor actor,         // nulo en acciones del sistema
         Map<String, Object> data) { // nunca nulo: {} si no trae nada
 
-    private static final String SNAKE = "[A-Z][A-Z0-9_]*";
+    static final String SNAKE = "[A-Z][A-Z0-9_]*";
 
     public AuditEventEnvelope {
         data = data == null ? Map.of() : data;
     }
 
-    public record Actor(@NotNull Long id, @NotBlank String role, String name) {
+    public record Actor(@NotNull Long id, @NotBlank @Size(max = 32) String role, @Size(max = 200) String name) {
     }
 
     // Los dos estados van juntos o ninguno.
@@ -56,15 +59,15 @@ public record AuditEventEnvelope(
     @JsonIgnore
     @AssertTrue(message = "resourceType debe ser texto en MAYÚSCULAS_SNAKE de 64 caracteres como máximo")
     public boolean isResourceTypeValid() {
-        return textUpTo("resourceType", 64)
-                && (!(data.get("resourceType") instanceof String text) || text.matches(SNAKE));
+        Object value = data.get("resourceType");
+        return value == null || value instanceof String text && text.length() <= 64 && text.matches(SNAKE);
     }
 
     @JsonIgnore
     @AssertTrue(message = "resourceId debe ser un número entero")
     public boolean isResourceIdValid() {
         Object value = data.get("resourceId");
-        return value == null || value instanceof Integer || value instanceof Long || value instanceof Short;
+        return value == null || value instanceof Integer || value instanceof Long;
     }
 
     // Ausente o nulo vale; si tiene valor, debe ser texto de hasta max caracteres.

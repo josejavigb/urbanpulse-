@@ -107,6 +107,18 @@ node scripts/jwt-keys.mjs | Add-Content -Encoding ascii .env
 
 Sin Node, usa los comandos de `openssl` del [paso 2](#2-claves-de-los-tokens).
 
+También necesita `AUDIT_SERVICE_KEY`, la clave que comparten la aplicación y el servicio de auditoría. Sin ella, el servicio de auditoría no arranca. Borra su línea vacía si viene de `.env.example` y añade una:
+
+```bash
+node -e "console.log('AUDIT_SERVICE_KEY=' + crypto.randomUUID())" >> .env
+```
+
+```powershell
+node -e "console.log('AUDIT_SERVICE_KEY=' + crypto.randomUUID())" | Add-Content -Encoding ascii .env
+```
+
+Sin Node, escribe la línea a mano con un valor largo que te inventes.
+
 ```bash
 docker compose --profile app up -d --build
 ```
