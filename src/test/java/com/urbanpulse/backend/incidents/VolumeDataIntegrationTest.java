@@ -133,7 +133,7 @@ class VolumeDataIntegrationTest {
 
         // then
         assertThat(info).containsEntry("seed", (long) SEED).containsEntry("size", SIZE)
-                .containsEntry("reference_date", REFERENCE_DATE).containsEntry("script_version", "2")
+                .containsEntry("reference_date", REFERENCE_DATE).containsEntry("script_version", "3")
                 .containsEntry("has_generated_at", true).containsEntry("incidents", SIZE)
                 .containsEntry("counts_ok", true).containsEntry("has_distribution", true)
                 .containsEntry("fingerprint_ok", true).containsEntry("last_migration", true);
@@ -173,7 +173,7 @@ class VolumeDataIntegrationTest {
         Map<Integer, Integer> violations = verify(APP_DB);
 
         // then
-        assertThat(violations).hasSize(7).allSatisfy((rule, rows) -> assertThat(rows).as("regla %d", rule).isZero());
+        assertThat(violations).hasSize(8).allSatisfy((rule, rows) -> assertThat(rows).as("regla %d", rule).isZero());
     }
 
     @ParameterizedTest(name = "regla {0}")
@@ -184,7 +184,8 @@ class VolumeDataIntegrationTest {
             "4;update assignments set department_id = department_id % 6 + 1 where id = (select min(id) from assignments)",
             "5;update status_changes set actor_id = (select min(id) from users where role = 'TECHNICIAN') where id = (select min(id) from status_changes where to_status = 'VALIDATED')",
             "6;update notifications set recipient_id = (select min(id) from users where role = 'OPERATOR') where id = (select min(id) from notifications)",
-            "7;delete from duplicate_candidates where id = (select id from duplicate_candidates order by id limit 1)"
+            "7;delete from duplicate_candidates where id = (select id from duplicate_candidates order by id limit 1)",
+            "8;update reports set reporter_id = reporter_id + 1 where id = (select min(id) from reports)"
     })
     void verify_withOneRowBrokenOnPurpose_reportsThatRuleOnly(int rule, String breakOneRow) throws Exception {
         // given: una copia de la segunda generación con una fila estropeada

@@ -26,7 +26,7 @@ class AttachmentTest {
 
         // when
         Attachment attachment = Attachment.store(
-                42L, 7L, STORAGE_KEY, StorageLocation.LOCAL, AttachmentType.JPEG, stored, createdAt);
+                42L, 7L, STORAGE_KEY, StorageLocation.LOCAL, AttachmentType.JPEG, stored, createdAt, null);
 
         // then
         assertThat(attachment.getId()).isNull();
@@ -47,7 +47,7 @@ class AttachmentTest {
 
         // when
         Attachment attachment = Attachment.store(42L, 7L, STORAGE_KEY, StorageLocation.LOCAL, AttachmentType.PNG,
-                new StoredContent(1L, "b".repeat(64)), withNanos);
+                new StoredContent(1L, "b".repeat(64)), withNanos, null);
 
         // then
         assertThat(attachment.getCreatedAt()).isEqualTo(Instant.parse("2026-10-25T13:40:00.123456Z"));
@@ -57,7 +57,7 @@ class AttachmentTest {
     void store_withLocation_keepsStorageLocation() {
         // when
         Attachment attachment = Attachment.store(42L, 7L, STORAGE_KEY, StorageLocation.OBJECT, AttachmentType.MP4,
-                new StoredContent(1L, "c".repeat(64)), Instant.parse("2026-12-05T10:00:00Z"));
+                new StoredContent(1L, "c".repeat(64)), Instant.parse("2026-12-05T10:00:00Z"), null);
 
         // then
         assertThat(attachment.getStorageLocation()).isEqualTo(StorageLocation.OBJECT);
@@ -67,7 +67,7 @@ class AttachmentTest {
     void store_marksAvailableWithoutReservation() {
         // when
         Attachment attachment = Attachment.store(42L, 7L, STORAGE_KEY, StorageLocation.LOCAL, AttachmentType.JPEG,
-                new StoredContent(1L, "a".repeat(64)), Instant.parse("2026-12-06T10:00:00Z"));
+                new StoredContent(1L, "a".repeat(64)), Instant.parse("2026-12-06T10:00:00Z"), null);
 
         // then: una subida sin cabecera no lleva reserva
         assertThat(attachment.getStatus()).isEqualTo(AttachmentStatus.AVAILABLE);
@@ -197,7 +197,7 @@ class AttachmentTest {
 
     private static Attachment reserved(UUID key, Instant now, Instant expiresAt) {
         return Attachment.reserve(42L, 7L, STORAGE_KEY, StorageLocation.OBJECT, AttachmentType.PNG,
-                new StoredContent(1234L, "a".repeat(64)), key, "b".repeat(64), now, expiresAt);
+                new StoredContent(1234L, "a".repeat(64)), key, "b".repeat(64), now, expiresAt, null);
     }
 
     @Test

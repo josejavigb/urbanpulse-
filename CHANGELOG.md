@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Reporte del ciudadano separado de la incidencia operativa, primera entrega (spec `incidents/018`, issue #197, ADR-0029, DD-004). Tabla `reports`: cada alta crea, en la misma transacción, la incidencia y su reporte con el mismo id, y una migración crea el reporte de cada incidencia existente. Los comentarios y adjuntos del reportante guardan su `report_id`; los del personal, nulo. No cambia nada visible: rutas, cursores, UUID, eventos y respuestas siguen igual. Unir, separar y el acceso por reporte llegan en la segunda entrega. La carga de datos por SQL (`scripts/volume-data`) crea los reportes y `verify` los comprueba (regla 8); la versión del script pasa a `3`, así que hay que volver a generar las plantillas.
 - Auditoría de selección de activo con el UUID recibido por evento, conservado en P5; los contextos anteriores permanecen sin UUID y no se rellenan (#243/#360).
 - Pruebas de RF08 y de la ficha con JWT y autorización real por asignación: mapa antes de `limit/truncated`, comentarios, adjuntos, descargas e historiales tras reasignar o perder pertenencias (#205/#231, depende de #346).
 

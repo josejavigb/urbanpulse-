@@ -270,7 +270,7 @@ class AttachmentServiceIdempotentUploadTest {
 
     private static Attachment pending() {
         return Attachment.reserve(42L, 7L, UUID.randomUUID().toString(), StorageLocation.OBJECT, AttachmentType.JPEG,
-                PREPARED.expected(), KEY, PREPARED.receivedSha256(), NOW, NOW.plus(Duration.ofHours(24)));
+                PREPARED.expected(), KEY, PREPARED.receivedSha256(), NOW, NOW.plus(Duration.ofHours(24)), null);
     }
 
     private static IncidentResponse incidentResponse() {
