@@ -448,7 +448,7 @@ class IncidentServiceTest {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess);
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(catalogService.categoryExists(3L)).thenReturn(true);
-        when(repository.save(any(Incident.class))).thenAnswer(invocation -> invocation.getArgument(0));
+        when(repository.save(any(Incident.class))).thenAnswer(IncidentServiceTest::savedWithId);
 
         // when
         service.create(command());
