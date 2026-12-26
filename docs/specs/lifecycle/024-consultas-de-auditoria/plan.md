@@ -156,7 +156,7 @@ El contrato se regenera, en este paso y en los dos siguientes, con `./mvnw -Dtes
 - Ficheros: `query/StaffActivityQuery`, `query/StaffActivityResponse`, `query/StaffCursor`, los tres `query/AuditStats*` y `docs/openapi.json`.
 - Test que lo demuestra: `StaffActivityWebTest` (respuesta entera, `pageSize` y `pageToken`) y `StaffActivityIntegrationTest` (páginas completas, sin ciudadanos, y el último nombre y rol).
 - Verificar: `./mvnw -q -Dtest='StaffActivity*Test,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### Fase 3 · Operar
 

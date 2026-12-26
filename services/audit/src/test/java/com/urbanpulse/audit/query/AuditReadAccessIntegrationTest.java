@@ -29,7 +29,8 @@ class AuditReadAccessIntegrationTest {
                 "/api/v1/audit-events",
                 "/api/v1/audit-stats/activity?from=2026-12-01&to=2026-12-31",
                 "/api/v1/audit-stats/reopened-rejected?from=2026-12-01&to=2026-12-31",
-                "/api/v1/audit-stats/state-durations?from=2026-12-01&to=2026-12-31");
+                "/api/v1/audit-stats/state-durations?from=2026-12-01&to=2026-12-31",
+                "/api/v1/audit-stats/staff-activity?from=2026-12-01&to=2026-12-31");
     }
 
     static Stream<Arguments> routesByRole() {

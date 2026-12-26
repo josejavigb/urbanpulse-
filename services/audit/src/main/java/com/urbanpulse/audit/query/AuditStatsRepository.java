@@ -6,7 +6,7 @@ import java.util.List;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Lee las tablas resumen, no el registro. */
+/** Las cifras salen de las tablas resumen; del registro solo, el rol y el nombre de cada persona. */
 @Repository
 class AuditStatsRepository {
 
@@ -41,6 +41,24 @@ class AuditStatsRepository {
             order by status
             """;
 
+    // El límite va en los contadores, para no buscar el nombre de quien no sale en la página.
+    // Rol y nombre son los del último evento de la persona, sea o no del periodo
+    private static final String STAFF_ACTIVITY = """
+            select counts.actor_id, latest.actor_role, latest.actor_name, counts.total
+            from (select actor_id, sum(action_count) as total
+                  from staff_activity_by_day
+                  where day >= :from and day <= :to %s
+                  group by actor_id
+                  order by actor_id
+                  limit :limit) counts
+            cross join lateral (select actor_role, actor_name
+                  from audit_events
+                  where audit_events.actor_id = counts.actor_id
+                  order by occurred_at desc, event_id desc
+                  limit 1) latest
+            order by counts.actor_id
+            """;
+
     private final JdbcClient jdbc;
 
     AuditStatsRepository(JdbcClient jdbc) {
@@ -68,6 +86,21 @@ class AuditStatsRepository {
                 .param("end", end)
                 .query((row, number) -> new StateDurationsResponse.Item(row.getString("status"),
                         row.getDouble("median_hours"), row.getDouble("p90_hours"), row.getLong("sample_size")))
+                .list();
+    }
+
+    /** Desde la persona siguiente a afterActorId, o desde la primera si es nulo. */
+    List<StaffActivityResponse> staffActivity(LocalDate from, LocalDate to, Long afterActorId, int limit) {
+        var statement = jdbc.sql(STAFF_ACTIVITY.formatted(afterActorId == null ? "" : "and actor_id > :after"))
+                .param("from", from)
+                .param("to", to)
+                .param("limit", limit);
+        if (afterActorId != null) {
+            statement = statement.param("after", afterActorId);
+        }
+        return statement
+                .query((row, number) -> new StaffActivityResponse(row.getLong("actor_id"),
+                        row.getString("actor_role"), row.getString("actor_name"), row.getLong("total")))
                 .list();
     }
 

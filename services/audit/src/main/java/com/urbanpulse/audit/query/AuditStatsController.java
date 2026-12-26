@@ -31,4 +31,10 @@ class AuditStatsController {
     StateDurationsResponse stateDurations(@Valid @ModelAttribute @ParameterObject StatsPeriodQuery query) {
         return service.stateDurations(query);
     }
+
+    @GetMapping("/staff-activity")
+    CursorPage<StaffActivityResponse> staffActivity(
+            @Valid @ModelAttribute @ParameterObject StaffActivityQuery query) {
+        return service.staffActivity(query);
+    }
 }

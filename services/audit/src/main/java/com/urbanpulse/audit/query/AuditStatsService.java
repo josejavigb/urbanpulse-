@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -30,6 +31,13 @@ class AuditStatsService {
         // Desde que empieza from hasta que empieza el día siguiente a to
         return new StateDurationsResponse(
                 repository.stateDurations(startOfDay(query.from()), startOfDay(query.to().plusDays(1))));
+    }
+
+    CursorPage<StaffActivityResponse> staffActivity(StaffActivityQuery query) {
+        StaffCursor cursor = query.pageToken() == null ? null : StaffCursor.decode(query.pageToken());
+        List<StaffActivityResponse> fetched = repository.staffActivity(query.from(), query.to(),
+                cursor == null ? null : cursor.actorId(), query.pageSize() + 1);
+        return CursorPage.of(fetched, query.pageSize(), last -> new StaffCursor(last.actorId()).encode());
     }
 
     private static OffsetDateTime startOfDay(LocalDate day) {
