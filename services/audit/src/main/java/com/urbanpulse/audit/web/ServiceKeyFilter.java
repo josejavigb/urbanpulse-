@@ -14,8 +14,11 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
+import org.springframework.http.server.RequestPath;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.util.pattern.PathPatternParser;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -29,6 +32,8 @@ class ServiceKeyFilter extends OncePerRequestFilter {
 
     static final String HEADER = "X-Service-Key";
 
+    private static final PathPattern INTERNAL = PathPatternParser.defaultInstance.parse("/internal/**");
+
     private final byte[] expectedKey;
     private final JsonMapper jsonMapper;
 
@@ -39,8 +44,9 @@ class ServiceKeyFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        String path = request.getRequestURI().substring(request.getContextPath().length());
-        return !(path.equals("/internal") || path.startsWith("/internal/"));
+        // Se compara como lo hace Spring MVC: con el texto de la URL, /%69nternal o /internal;x se saltarían la clave
+        RequestPath path = RequestPath.parse(request.getRequestURI(), request.getContextPath());
+        return !INTERNAL.matches(path.pathWithinApplication());
     }
 
     @Override

@@ -59,6 +59,14 @@ describe('parámetros', () => {
   it('admite una zona con desplazamiento', async () => {
     assert.equal((await run(['--since', '2026-12-21T10:00:00.5+01:00'])).code, 0)
   })
+
+  it('un --since posterior al corte no da los registros por iguales: sale con 64', async () => {
+    const { code, out, err, calls } = await run(['--since', '2026-12-21T12:00:00Z'])
+    assert.equal(code, 64)
+    assert.equal(out, '')
+    assert.match(err, /anterior a/)
+    assert.deepEqual(calls.map(call => call.sql), [CUTOFF_SQL])
+  })
 })
 
 describe('comparación', () => {

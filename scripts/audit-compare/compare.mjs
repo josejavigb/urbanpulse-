@@ -70,6 +70,10 @@ export function readConfig(env) {
 async function read(since, { monolith, audit }, psqlFactory) {
   const monolithPsql = psqlFactory(monolith)
   const until = (await monolithPsql.run(monolith.database, CUTOFF_SQL, { tuplesOnly: true })).trim()
+  // Sin intervalo no hay nada que comparar, y "Sin diferencias" engañaría: pasa si se escribe la hora local con Z
+  if (new Date(since) >= new Date(until)) {
+    throw new ArgsError(`--since tiene que ser anterior a ${until}, hasta donde se compara`)
+  }
   const options = { tuplesOnly: true, variables: { since, until } }
   const { logs, pending, rejected } = parseMonolith(await monolithPsql.run(monolith.database, MONOLITH_SQL, options))
   const events = parseRows(await psqlFactory(audit).run(audit.database, SERVICE_SQL, options))
@@ -128,6 +132,10 @@ export async function main(argv, { env = process.env, log = console.log, error =
     log(report(result, { since: args.since, until }))
     return result.exitCode
   } catch (failure) {
+    if (failure instanceof ArgsError) {
+      error(failure.message)
+      return EXIT_USAGE
+    }
     // Cualquier fallo sale con su código: un 1 significaría "hay diferencias". Sin el texto de otros errores, que
     // podría llevar datos de las filas leídas
     error(failure instanceof PsqlError

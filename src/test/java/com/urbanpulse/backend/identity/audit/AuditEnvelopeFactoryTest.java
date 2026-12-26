@@ -11,7 +11,10 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.delivery.EventEnvelope;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +23,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** El sobre que se envía al servicio de auditoría (spec lifecycle/022). */
 @ExtendWith(MockitoExtension.class)
@@ -43,6 +49,24 @@ class AuditEnvelopeFactoryTest {
         assertThat(envelope.type()).isEqualTo("CATEGORY_UPDATED");
         assertThat(envelope.version()).isEqualTo(1);
         assertThat(envelope.occurredAt()).isEqualTo(Instant.parse("2026-12-21T10:15:30.123456Z"));
+    }
+
+    /** El servicio comprueba que acepta y guarda estos mismos ejemplos (AuditEventIngestionIntegrationTest). */
+    @Test
+    void toEnvelope_matchesTheExamplesTheServiceAccepts() throws Exception {
+        when(userDirectory.roleOf(8L)).thenReturn(Optional.of(Role.OPERATOR));
+        when(userDirectory.nameOf(8L)).thenReturn(Optional.of("Ana"));
+        AuditableAction onIncident = new AuditableAction(UUID.fromString("11111111-1111-1111-1111-111111111111"), 8L,
+                "INCIDENT_VALIDATED", "INCIDENT", 5L, "Validada", OCCURRED_AT,
+                UUID.fromString("22222222-2222-2222-2222-222222222222"), "REPORTED", "VALIDATED");
+        AuditableAction onCategory = new AuditableAction(UUID.fromString("33333333-3333-3333-3333-333333333333"), null,
+                "CATEGORY_UPDATED", "CATEGORY", 3L, null, OCCURRED_AT, null, null, null);
+
+        String sent = JsonMapper.builder().build().writeValueAsString(
+                List.of(factory.toEnvelope(onIncident), factory.toEnvelope(onCategory)));
+
+        String accepted = Files.readString(Path.of("services/audit/src/test/resources/envelopes-from-application.json"));
+        JSONAssert.assertEquals(accepted, sent, JSONCompareMode.STRICT);
     }
 
     @Test
