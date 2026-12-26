@@ -218,3 +218,4 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0027 | Observabilidad con Actuator, Micrometer, Prometheus y Grafana, y medición con k6 |
 | 0028 | Subida de adjuntos con reserva, idempotencia por fichero y conciliación |
 | 0029 | Reporte del ciudadano separado de la incidencia operativa (propuesto) |
+| 0031 | Adjuntos en un almacén de objetos privado compatible con S3 (propuesto; sustituirá a 0010) |

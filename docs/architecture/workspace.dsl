@@ -51,6 +51,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             db = container "Base de datos" "Incidencias, usuarios, historial de estados, activos urbanos y contexto." "PostgreSQL 16" "Database"
 
             adjuntos = container "Almacén de adjuntos" "Fotos y vídeos de las incidencias, fuera de la base relacional (RF05)." "Sistema de ficheros (volumen Docker)" "Storage"
+            objetos = container "Almacén de objetos" "Depósito privado con las fotos y los vídeos nuevos; los anteriores se siguen leyendo del disco (ADR-0031 propuesto)." "API S3 (SeaweedFS en local, Amazon S3 en el despliegue)" "Storage,Futuro"
 
             // Segunda iteración (DD-001, ADR-0022): dos servicios con su base de datos, cada una en su
             // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.
@@ -89,6 +90,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.app -> urbanPulse.api "Envía peticiones de la aplicación" "HTTPS/JSON (REST)"
         urbanPulse.api -> urbanPulse.db "Lee y escribe incidencias, usuarios e historial" "JDBC"
         urbanPulse.api -> urbanPulse.adjuntos "Guarda y recupera fotos y vídeos" "E/S de ficheros"
+        urbanPulse.api -> urbanPulse.objetos "Guarda y recupera fotos y vídeos" "HTTPS (API S3)" "Futuro"
 
         urbanPulse.api -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP"
@@ -137,6 +139,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api.searchModule -> urbanPulse.db "Consulta incidencias y guarda candidatos a duplicado" "JDBC"
         urbanPulse.api.urbanContextModule -> urbanPulse.db "Lee y escribe activos, contexto y observaciones" "JDBC"
         urbanPulse.api.incidentsModule -> urbanPulse.adjuntos "Guarda y recupera fotos y vídeos" "E/S de ficheros"
+        urbanPulse.api.incidentsModule -> urbanPulse.objetos "Guarda y recupera fotos y vídeos" "HTTPS (API S3)" "Futuro"
 
         urbanPulse.api.urbanContextModule -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
