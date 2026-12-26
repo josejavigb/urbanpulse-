@@ -1,6 +1,6 @@
 # Medición · 024 · Consultas de auditoría
 
-Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md) (paso 3) · Guiones: [medicion.sql](medicion.sql) y [medicion-consultas.sql](medicion-consultas.sql)
+Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md) (pasos 3 y 4) · Guiones: [medicion.sql](medicion.sql) y [medicion-consultas.sql](medicion-consultas.sql)
 
 ## Índices por incidencia
 
@@ -21,6 +21,10 @@ Es la tercera ejecución de cada una, con `EXPLAIN (ANALYZE, BUFFERS)`. Sin índ
 | `incident_state_periods` | 127 ms | 105 ms: no se aprecia coste | 10 MB, con 37 MB de tabla |
 
 Es la mediana de tres. En `audit_events` son unas 2,5 µs más por evento, frente a los 43 ms que ahorra cada cambio de estado.
+
+## Reconstrucción
+
+Con los mismos 550.000 eventos, rehacer las tres tablas tarda **entre 3,3 y 4,2 s** en tres ejecuciones. Casi todo, unos 3 s, son los periodos. Es lo que esperan los eventos que lleguen mientras tanto.
 
 ## Cómo se midió
 

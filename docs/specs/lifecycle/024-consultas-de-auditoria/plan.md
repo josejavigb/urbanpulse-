@@ -230,6 +230,6 @@ Se repite también la comparación entre calcular sobre el registro y leer las t
 
 ## Riesgos y notas
 
-- **Durante la reconstrucción, los eventos que esperan ocupan conexiones** a la base de datos. Si es larga, las consultas podrían esperar también. Se anota cuánto tarda en `medicion.md`, y se lanza con poca actividad.
+- **Durante la reconstrucción, los eventos que esperan ocupan conexiones** a la base de datos. Con 550.000 eventos son unos segundos ([medicion.md](medicion.md)). Con muchos más, las consultas podrían esperar también: se lanza con poca actividad.
 - **Todas las acciones de un mismo tipo y día suman en la misma fila**, así que se esperan unas a otras. La transacción es corta y nadie espera por ella.
 - **El RQ-5 no queda demostrado aquí.** Falta la medición con k6.
