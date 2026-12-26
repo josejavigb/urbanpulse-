@@ -1,5 +1,13 @@
 # Continuar desde los dos pilotos del 19/12 · Windows / Git Bash
 
+# Paso previo obligatorio
+
+Antes de cualquier runner, seguir el respaldo/aislamiento de fotografías y la
+verificación v2 de [POOL-Y-VOLUMEN-WINDOWS.md](POOL-Y-VOLUMEN-WINDOWS.md).
+Mantener su COMPOSE_FILE de tres archivos; los exports inferiores ya incluyen
+el aislamiento y comprueban que exista.
+El pool ya está entregado; recursos de cerrado/creciente pendientes de Nacho.
+
 #370/#238. Nacho aprobó el 24/12 la metodología y propuso explorar
 160/320/640 iteraciones/s. **Es un piloto, no la campaña oficial.** Se mantienen
 v0.2.0/0caed20e, dataset v2 de 10.000, HS256, kit 1.0.0, cuotas y resultados previos.
@@ -53,7 +61,8 @@ antes del login de carga. No imprimirlo ni cambiar a RS256.
 ```bash
 export COMPOSE_PROJECT_NAME=urbanpulse-exp2-v020
 export COMPOSE_PATH_SEPARATOR='|'
-export COMPOSE_FILE='docker-compose.yml|scripts/performance/exp2-capacity/resources.compose.yml'
+test -f scripts/performance/exp2-capacity/photos.compose.yml
+export COMPOSE_FILE='docker-compose.yml|scripts/performance/exp2-capacity/resources.compose.yml|scripts/performance/exp2-capacity/photos.compose.yml'
 export MSYS_NO_PATHCONV=1
 export EXP2_BACKEND_CPUS=2 EXP2_BACKEND_MEMORY=2147483648
 export EXP2_POSTGRES_CPUS=2 EXP2_POSTGRES_MEMORY=2147483648
@@ -125,13 +134,12 @@ se fijan **después** del preflight y antes de ≥3 repeticiones comparables.
 
 ## Altas y campaña oficial: aún no ejecutables
 
-José todavía debe confirmar tamaño de referencia y proporcionar/validar el
-pool maestro representativo (hasta 43.750 muestras, campos/orden/huella,
-municipio/categorías/proximidad/duplicados). No se ha recibido ese acuerdo en las
-respuestas revisadas de #238/#370. Se le ha solicitado una resolución concreta:
-aceptar y entregar esos datos o proponer alternativa dimensionada y fecha.
+José confirmó N10000/v2 y entregó el pool de 43750 y su prefijo de 10000.
+Hashes y aceptación de perfiles comprobados; [ficha del pool](pool-20261226.md).
+La geometría por círculos no está contrastada con el municipio; no se da por
+resuelta esa limitación.
 
-Solo después: pilotos de altas cerrado y creciente con el pool completo,
+Después de confirmar con Nacho la RAM ampliada: pilotos cerrado y creciente con el pool completo,
 monitorizando su coste por VU y el trabajo asíncrono. No fabricar puntos ni reducir
 el archivo del piloto para ocultar presión de memoria. Las instrucciones de
 COMMANDS.md siguen vigentes para esa fase condicionada.

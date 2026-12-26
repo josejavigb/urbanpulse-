@@ -1,5 +1,13 @@
 # Campaña de capacidad · Windows · v0.2.0
 
+# Continuación vigente con pool y protección de fotos
+
+Para el ordenador ya preparado, seguir primero [POOL-Y-VOLUMEN-WINDOWS.md](POOL-Y-VOLUMEN-WINDOWS.md).
+Sustituye los pasos de preparación inicial siguientes: no regenerar la referencia
+existente, aislar `/data/attachments` antes del runner y confirmar con Nacho
+4 GiB k6 / ~10 GiB Docker antes de cerrado/creciente. José entregó el pool y
+confirmó N=10000/v2/seed42/2026-11-01; queda el límite geográfico documentado.
+
 Exp2 (#238), una máquina por experimento (#369). **Sin resultados oficiales.**
 El ensayo preliminar no entra en las tres repeticiones de la campaña.
 
@@ -66,8 +74,8 @@ El límite de cuentas puede censurar aunque k6 tenga CPU libre. Cambiar cuotas
 exige repetir el ensayo y fijarlas antes de las tres repeticiones oficiales.
 El script congelado carga el pool completo en los contextos de k6; varios
 escenarios reservan VUs aunque sus tiempos de carga no se solapen. No se
-presupone que 43.750 muestras quepan con holgura en 1,5 GiB: tras recibir el
-pool, ensayar también altas y comprobar el máximo de memoria. El ensayo solo
+presupone que 43.750 muestras quepan con holgura en 1,5 GiB: José midió 3,1 GiB
+en su máquina. Antes de cerrado/creciente se valida la ampliación con Nacho. El ensayo solo
 de mapa de esta guía no acredita esa parte. Si no cabe, acordar con Nacho/José
 un perfil/pool viable antes de medir; no optimizar ni parchear el tag.
 
@@ -141,7 +149,8 @@ backend, kit, block2 ni migraciones desde develop. Definir estas variables en
 ```bash
 export COMPOSE_PROJECT_NAME=urbanpulse-exp2-v020
 export COMPOSE_PATH_SEPARATOR='|'
-export COMPOSE_FILE='docker-compose.yml|scripts/performance/exp2-capacity/resources.compose.yml'
+test -f scripts/performance/exp2-capacity/photos.compose.yml
+export COMPOSE_FILE='docker-compose.yml|scripts/performance/exp2-capacity/resources.compose.yml|scripts/performance/exp2-capacity/photos.compose.yml'
 export MSYS_NO_PATHCONV=1
 export EXP2_BACKEND_CPUS=2 EXP2_BACKEND_MEMORY=2147483648
 export EXP2_POSTGRES_CPUS=2 EXP2_POSTGRES_MEMORY=2147483648
@@ -265,15 +274,16 @@ no convierte 40/s en tasa oficial ni garantiza que no haya descartes. Si k6 se
 acerca a sus límites, revisar antes de atribuir el resultado al servidor. Las
 rampas no acreditan capacidad sostenida; conservar las métricas por meseta.
 
-**Después de que José valide referencia y pool y Nacho confirme el preflight**:
+**Referencia/pool ya recibidos; después de que Nacho confirme recursos/preflight**:
 un piloto de `create-closed.json` y otro de `create-ramping.json`, una repetición
-cada uno, sin cambiar las cuotas. El cerrado alcanza 50 VUs y el creciente
+cada uno, con la cuota de generador acordada en la guía de continuación. El cerrado alcanza 50 VUs y el creciente
 reserva más VUs entre escenarios: el piloto de mapa no acredita memoria/coste de
 cargar el pool completo por VU ni procesamiento asíncrono de altas. Pasar el mismo
 archivo maestro aprobado, no fabricar uno reducido para que el piloto quepa:
 
 ```bash
 for NAME in create-closed create-ramping; do
+  cp scripts/performance/exp2-capacity/pool-43750.json scripts/performance/exp2-capacity/samples.json || break
   CONDITION="pilot-$NAME-v020"
   node scripts/performance/block2/capacity-config.mjs "scripts/performance/exp2-capacity/profiles/$NAME.json" scripts/performance/exp2-capacity/samples.json --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json || break
   scripts/performance/run.sh exp2-capacity 1 --condition "$CONDITION" --size "$SIZE" || break
@@ -284,7 +294,7 @@ for NAME in create-closed create-ramping; do
 Mantener el monitor durante ambas ejecuciones y comprobar reposo/colas entre ellas.
 Los dos pilotos de altas pendientes suman **15 min 40 s de carga**, más
 restauraciones, arranques y reposo aún no cronometrados. No hace falta duplicar cada perfil fijo
-solo por probarlo: el fijo a 10/s ya ha funcionado y el creciente examina las tasas
+solo por probarlo: el mapa fijo a 10/s ya ha funcionado y el creciente examina las tasas
 superiores; no sustituye las tres repeticiones de cada configuración oficial.
 
 Para cerrar el preflight: quotas numéricas en meta y código/datos correctos;
@@ -364,10 +374,11 @@ node scripts/performance/block2/capacity-config.mjs scripts/performance/exp2-cap
 scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size "$SIZE"
 ```
 
-Altas, solo tras recibir y copiar el `samples.json` validado de José:
+Altas, solo tras la preparación segura y validación de recursos de POOL-Y-VOLUMEN-WINDOWS.md:
 
 ```bash
 CONDITION=create-closed-v020
+cp scripts/performance/exp2-capacity/pool-43750.json scripts/performance/exp2-capacity/samples.json
 node scripts/performance/block2/capacity-config.mjs scripts/performance/exp2-capacity/profiles/create-closed.json scripts/performance/exp2-capacity/samples.json --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json
 scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size "$SIZE"
 ```
@@ -385,7 +396,12 @@ for NAME in map-closed create-closed map-ramping create-ramping map-fixed create
     *) CONDITION="$NAME-v020" ;;
   esac
   ARGS=("scripts/performance/exp2-capacity/profiles/$NAME.json")
-  if [[ "$NAME" == create-* ]]; then ARGS+=(scripts/performance/exp2-capacity/samples.json); fi
+  if [[ "$NAME" == create-* ]]; then
+    POOL=scripts/performance/exp2-capacity/pool-43750.json
+    if [[ "$NAME" == create-fixed* ]]; then POOL=scripts/performance/exp2-capacity/samples-10000.json; fi
+    cp "$POOL" scripts/performance/exp2-capacity/samples.json || break
+    ARGS+=(scripts/performance/exp2-capacity/samples.json)
+  fi
   node scripts/performance/block2/capacity-config.mjs "${ARGS[@]}" --condition "$CONDITION" > scripts/performance/exp2-capacity/operations.json || break
   cp scripts/performance/exp2-capacity/operations.json "scripts/performance/exp2-capacity/manifests/$NAME.json"
   scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size "$SIZE" || break
