@@ -124,18 +124,35 @@ public class AssignmentService {
         }
     }
 
-    /** Historial de asignaciones, de la más reciente a la más antigua. Solo para el personal (criterios 15 y 16). */
+    /**
+     * Historial de asignaciones, de la más reciente a la más antigua, solo para el personal. El técnico recibe solo la
+     * activa: el pageToken no va firmado y con uno fabricado recorrería el resto, así que ni se lee.
+     */
     @Transactional(readOnly = true)
     public CursorPage<AssignmentResponse> history(Long incidentId, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HistoryRoles.staff());
-        PageCursor cursor = CursorPages.decode(pageToken);
-        HistoryRoles.readIncident(currentUserService, incidentService, incidentId);
+        boolean everything = HistoryRoles.seesEverything(currentUserService.currentUserRoles());
+        PageCursor cursor = everything ? CursorPages.decode(pageToken) : null;
+        incidentService.findForCurrentUser(incidentId);
+        ActorLookup names = new ActorLookup(userDirectory);
+        if (!everything) {
+            return activeAssignment(incidentId, names);
+        }
         return CursorPages.fetch(cursor, pageSize,
                 limit -> assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(incidentId, limit),
                 (after, limit) -> assignmentRepository.findByIncidentIdAfter(incidentId, after.createdAt(), after.id(),
                         limit),
-                assignment -> new PageCursor(assignment.getStartedAt(), assignment.getId()), AssignmentService::toResponse);
+                assignment -> new PageCursor(assignment.getStartedAt(), assignment.getId()),
+                assignment -> toResponse(assignment, names));
+    }
+
+    private CursorPage<AssignmentResponse> activeAssignment(Long incidentId, ActorLookup names) {
+
+        List<AssignmentResponse> active = assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).stream()
+                .map(assignment -> toResponse(assignment, names))
+                .toList();
+        return new CursorPage<>(active, null);
     }
 
     /**
@@ -177,19 +194,18 @@ public class AssignmentService {
         return false;
     }
 
-    /** Convierte una Assignment en su respuesta del historial. */
-    private static AssignmentResponse toResponse(Assignment assignment) {
+    /** Convierte una Assignment en su respuesta del historial, con nombres en vez de ids. */
+    private static AssignmentResponse toResponse(Assignment assignment, ActorLookup names) {
 
         return new AssignmentResponse(
                 assignment.getId(),
                 assignment.getIncidentId(),
                 assignment.getDepartmentId(),
-                assignment.getTechnicianId(),
-                assignment.getAssignedBy(),
+                names.nameOf(assignment.getDesignatedTechnicianId()),
+                names.teamNameOf(assignment.getDesignatedTeamId()),
+                names.nameOf(assignment.getTechnicianId()),
                 assignment.getStartedAt(),
-                assignment.getEndedAt(),
-                assignment.getDesignatedTechnicianId(),
-                assignment.getDesignatedTeamId()
+                assignment.getEndedAt()
         );
     }
 }

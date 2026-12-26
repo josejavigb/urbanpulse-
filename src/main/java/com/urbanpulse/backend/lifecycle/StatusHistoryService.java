@@ -78,13 +78,8 @@ public class StatusHistoryService {
         );
     }
 
-    // Todo, solo a operador y administrador; cualquier rol no previsto cae en la vista más estrecha
-    private static boolean seesEverything(Set<Role> roles) {
-        return roles.contains(Role.OPERATOR) || roles.contains(Role.ADMIN);
-    }
-
     private static boolean showsReason(Set<Role> roles, IncidentStatus toStatus) {
-        if (seesEverything(roles)) {
+        if (HistoryRoles.seesEverything(roles)) {
             return true;
         }
         if (roles.contains(Role.TECHNICIAN)) {
@@ -94,7 +89,7 @@ public class StatusHistoryService {
     }
 
     private static ActorDetail actorDetail(Set<Role> roles, IncidentStatus toStatus) {
-        if (seesEverything(roles)) {
+        if (HistoryRoles.seesEverything(roles)) {
             return ActorDetail.NAME_AND_ROLE;
         }
         if (roles.contains(Role.TECHNICIAN) && TECHNICIAN_NAMES.contains(toStatus)) {

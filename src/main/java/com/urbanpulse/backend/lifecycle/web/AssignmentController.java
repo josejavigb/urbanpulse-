@@ -58,7 +58,10 @@ public class AssignmentController {
                 request.reason());
     }
 
-    /** Historial de asignaciones, de la más reciente a la más antigua, paginado por cursor (criterio 15). */
+    /**
+     * Historial de asignaciones, de la más reciente a la más antigua, paginado por cursor. El técnico recibe solo la
+     * activa, sin paginar (spec lifecycle/023).
+     */
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "Petición mal formada (id o pageSize no numéricos) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
@@ -66,7 +69,7 @@ public class AssignmentController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403", description = "Rol no permitido: FORBIDDEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "404", description = "La incidencia no existe: INCIDENT_NOT_FOUND", content = @Content(
+    @ApiResponse(responseCode = "404", description = "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422", description = "pageSize fuera de rango: VALIDATION_ERROR", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))

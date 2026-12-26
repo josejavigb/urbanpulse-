@@ -395,12 +395,8 @@ class AssignmentIntegrationTest {
         long technician = NEXT_USER.incrementAndGet();
         technicianOf(technician, otherDepartment);   // la asignación vigente es de otherDepartment (spec incidents/011)
 
-        for (Role role : List.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN)) {
-            if (role == Role.TECHNICIAN) {
-                asUser(technician, role);
-            } else {
-                asUser(role);
-            }
+        for (Role role : List.of(Role.OPERATOR, Role.ADMIN)) {
+            asUser(role);
 
             // when
             String first = history(incidentId, 1, null).getResponse().getContentAsString();
@@ -416,6 +412,14 @@ class AssignmentIntegrationTest {
             assertThat(JsonPath.<Object>read(second, "$.items[0].endedAt")).isNotNull();
             assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
         }
+
+        // spec lifecycle/023: el técnico recibe solo la activa, sin paginar
+        asUser(technician, Role.TECHNICIAN);
+        String own = history(incidentId, 1, null).getResponse().getContentAsString();
+        assertThat(JsonPath.<List<Integer>>read(own, "$.items[*].departmentId"))
+                .containsExactly((int) otherDepartment);
+        assertThat(JsonPath.<Object>read(own, "$.items[0].endedAt")).isNull();
+        assertThat(JsonPath.<Object>read(own, "$.nextPageToken")).isNull();
     }
 
     @Test

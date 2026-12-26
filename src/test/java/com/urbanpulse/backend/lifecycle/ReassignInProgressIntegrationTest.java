@@ -108,8 +108,9 @@ class ReassignInProgressIntegrationTest {
         // then: el historial por la API (criterio 4)
         String history = getJson("/api/v1/incidents/" + incidentId + "/assignments");
         assertThat(JsonPath.<List<Object>>read(history, "$.items")).hasSize(2);
-        assertThat(JsonPath.<Integer>read(history, "$.items[1].technicianId").longValue()).isEqualTo(first);
-        assertThat(JsonPath.<Object>read(history, "$.items[0].technicianId")).isNull();
+        assertThat(JsonPath.<String>read(history, "$.items[1].acceptedByName")).isEqualTo("Técnico de prueba");
+        assertThat(JsonPath.<Object>read(history, "$.items[0].acceptedByName")).isNull();
+        assertThat(history).doesNotContain("technicianId", "assignedBy");
         String changes = getJson("/api/v1/incidents/" + incidentId + "/status-changes");
         assertThat(JsonPath.<String>read(changes, "$.items[0].fromStatus")).isEqualTo("IN_PROGRESS");
         assertThat(JsonPath.<String>read(changes, "$.items[0].toStatus")).isEqualTo("ASSIGNED");

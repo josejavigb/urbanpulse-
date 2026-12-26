@@ -22,7 +22,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
-import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
@@ -95,8 +94,8 @@ class PrioritySuggestionServiceTest {
         assertThat(result.created()).isTrue();
         assertThat(result.suggestion().categoryId()).isEqualTo(CATEGORY_ID);
         assertThat(result.suggestion().priority()).isEqualTo(IncidentPriority.HIGH);
-        assertThat(result.suggestion().updatedBy()).isEqualTo(ADMIN_ID);
-        assertThat(result.suggestion().updatedAt()).isNotNull();
+        assertThat(savedSuggestion().getUpdatedBy()).isEqualTo(ADMIN_ID);
+        assertThat(savedSuggestion().getUpdatedAt()).isNotNull();
         PrioritySuggestion saved = savedSuggestion();
         assertThat(saved.getCategoryId()).isEqualTo(CATEGORY_ID);
         assertThat(saved.getPriority()).isEqualTo(IncidentPriority.HIGH);
@@ -124,8 +123,8 @@ class PrioritySuggestionServiceTest {
         // then
         assertThat(result.created()).isFalse();
         assertThat(result.suggestion().priority()).isEqualTo(IncidentPriority.HIGH);
-        assertThat(result.suggestion().updatedBy()).isEqualTo(ADMIN_ID);
-        assertThat(result.suggestion().updatedAt()).isAfter(EARLIER);
+        assertThat(savedSuggestion().getUpdatedBy()).isEqualTo(ADMIN_ID);
+        assertThat(savedSuggestion().getUpdatedAt()).isAfter(EARLIER);
         assertThat(savedSuggestion().getPriority()).isEqualTo(IncidentPriority.HIGH);
         assertThat(publishedAudit().detail()).isEqualTo("MEDIUM → HIGH");
     }
@@ -150,7 +149,7 @@ class PrioritySuggestionServiceTest {
     @Test
     void set_withTheSamePriority_returnsItWithoutSavingOrAuditing() {
         // given (criterio 2): ya es MEDIUM
-        givenSuggestion(IncidentPriority.MEDIUM);
+        PrioritySuggestion unchanged = givenSuggestion(IncidentPriority.MEDIUM);
 
         // when
         PrioritySuggestionSetResult result = service.set(CATEGORY_ID, IncidentPriority.MEDIUM);
@@ -158,8 +157,8 @@ class PrioritySuggestionServiceTest {
         // then: sin cambio no se toca la fila ni updatedAt (plan, decisión 2)
         assertThat(result.created()).isFalse();
         assertThat(result.suggestion().priority()).isEqualTo(IncidentPriority.MEDIUM);
-        assertThat(result.suggestion().updatedBy()).isEqualTo(ADMIN_ID);
-        assertThat(result.suggestion().updatedAt()).isEqualTo(EARLIER);
+        assertThat(unchanged.getUpdatedBy()).isEqualTo(ADMIN_ID);
+        assertThat(unchanged.getUpdatedAt()).isEqualTo(EARLIER);
         verify(repository, never()).save(any());
         verifyNoInteractions(eventPublisher);
     }
@@ -262,25 +261,24 @@ class PrioritySuggestionServiceTest {
         order.verify(repository).findById(CATEGORY_ID);
     }
 
-    @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
-    void forIncident_withSuggestedCategory_returnsTheSuggestion(Role role) {
-        // given (criterio 8): el rol se comprueba con los del personal
-        when(incidentService.findById(42L)).thenReturn(incident(CATEGORY_ID));
+    @Test
+    void forIncident_withSuggestedCategory_returnsTheSuggestion() {
+        // given (criterio 8): solo se pide el rol OPERATOR
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(CATEGORY_ID));
         givenSuggestion(IncidentPriority.HIGH);
 
         // when
         IncidentPrioritySuggestionResponse response = service.forIncident(42L);
 
         // then
-        verify(currentUserService).requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        verify(currentUserService).requireAnyRole(Role.OPERATOR);
         assertThat(response).isEqualTo(new IncidentPrioritySuggestionResponse(42L, CATEGORY_ID, IncidentPriority.HIGH));
     }
 
     @Test
     void forIncident_withCategoryWithoutSuggestion_returnsNullSuggestedPriority() {
         // given (criterio 9)
-        when(incidentService.findById(42L)).thenReturn(incident(CATEGORY_ID));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(CATEGORY_ID));
 
         // when
         IncidentPrioritySuggestionResponse response = service.forIncident(42L);
@@ -292,7 +290,7 @@ class PrioritySuggestionServiceTest {
     @Test
     void forIncident_withoutCategory_returnsNullsWithoutReadingSuggestions() {
         // given (criterio 9)
-        when(incidentService.findById(42L)).thenReturn(incident(null));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(null));
 
         // when
         IncidentPrioritySuggestionResponse response = service.forIncident(42L);
@@ -306,7 +304,7 @@ class PrioritySuggestionServiceTest {
     void forIncident_asCitizen_propagates403WithoutReadingAnything() {
         // given (criterio 10)
         doThrow(new ForbiddenException()).when(currentUserService)
-                .requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+                .requireAnyRole(Role.OPERATOR);
 
         // when / then
         assertThat(catchThrowable(() -> service.forIncident(42L))).isInstanceOf(ForbiddenException.class);
@@ -316,7 +314,7 @@ class PrioritySuggestionServiceTest {
     @Test
     void forIncident_onMissingIncident_propagates404() {
         // given (criterio 10)
-        when(incidentService.findById(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when / then
         assertThat(catchThrowable(() -> service.forIncident(42L))).isInstanceOf(IncidentNotFoundException.class);

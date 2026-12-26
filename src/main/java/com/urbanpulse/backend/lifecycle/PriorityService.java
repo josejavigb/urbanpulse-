@@ -2,6 +2,7 @@ package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentPriorityChange;
 import com.urbanpulse.backend.incidents.IncidentResponse;
@@ -14,10 +15,12 @@ import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -35,16 +38,18 @@ public class PriorityService {
     private final PriorityChangeRepository priorityChangeRepository;
     private final PrioritySuggestionRepository prioritySuggestionRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final UserDirectory userDirectory;
 
     public PriorityService(IncidentService incidentService, CurrentUserService currentUserService,
                            PriorityChangeRepository priorityChangeRepository,
                            PrioritySuggestionRepository prioritySuggestionRepository,
-                           ApplicationEventPublisher eventPublisher) {
+                           ApplicationEventPublisher eventPublisher, UserDirectory userDirectory) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
         this.priorityChangeRepository = priorityChangeRepository;
         this.prioritySuggestionRepository = prioritySuggestionRepository;
         this.eventPublisher = eventPublisher;
+        this.userDirectory = userDirectory;
     }
 
     /**
@@ -94,18 +99,36 @@ public class PriorityService {
         }
     }
 
-    /** Historial de prioridad, del cambio más reciente al más antiguo. Solo para el personal (decisión 6). */
+    /**
+     * Historial de prioridad, del cambio más reciente al más antiguo, solo para el personal. El técnico recibe solo el
+     * último: el pageToken no va firmado y con uno fabricado recorrería el resto, así que ni se lee.
+     */
     @Transactional(readOnly = true)
     public CursorPage<PriorityChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HistoryRoles.staff());
-        PageCursor cursor = CursorPages.decode(pageToken);
-        HistoryRoles.readIncident(currentUserService, incidentService, incidentId);
+        boolean everything = HistoryRoles.seesEverything(currentUserService.currentUserRoles());
+        PageCursor cursor = everything ? CursorPages.decode(pageToken) : null;
+        IncidentResponse incident = incidentService.findForCurrentUser(incidentId);
+        ActorLookup actors = new ActorLookup(userDirectory, currentUserService.currentUserId(), incident.reporterId());
+        if (!everything) {
+            return latestChange(incidentId, actors);
+        }
         return CursorPages.fetch(cursor, pageSize,
                 limit -> priorityChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
                 (after, limit) -> priorityChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
                         after.id(), limit),
-                change -> new PageCursor(change.getCreatedAt(), change.getId()), PriorityService::toResponse);
+                change -> new PageCursor(change.getCreatedAt(), change.getId()),
+                change -> toResponse(change, ActorDetail.NAME_AND_ROLE, actors));
+    }
+
+    private CursorPage<PriorityChangeResponse> latestChange(Long incidentId, ActorLookup actors) {
+
+        List<PriorityChangeResponse> latest = priorityChangeRepository
+                .findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, Limit.of(1)).stream()
+                .map(change -> toResponse(change, ActorDetail.NONE, actors))
+                .toList();
+        return new CursorPage<>(latest, null);
     }
 
     /** Texto de la prioridad para la auditoría; "sin prioridad" si no tenía. */
@@ -117,12 +140,12 @@ public class PriorityService {
     }
 
     /** Convierte un PriorityChange en su respuesta del historial. */
-    private static PriorityChangeResponse toResponse(PriorityChange change) {
+    private static PriorityChangeResponse toResponse(PriorityChange change, ActorDetail detail, ActorLookup actors) {
 
         return new PriorityChangeResponse(
                 change.getId(),
                 change.getIncidentId(),
-                change.getActorId(),
+                actors.resolve(change.getActorId(), detail),
                 change.getOldPriority(),
                 change.getNewPriority(),
                 change.getReason(),

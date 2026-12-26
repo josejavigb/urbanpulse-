@@ -111,21 +111,18 @@
       },
       "AssignmentResponse": {
         "properties": {
-          "assignedBy": {
-            "format": "int64",
-            "type": "integer"
+          "acceptedByName": {
+            "type": "string"
           },
           "departmentId": {
             "format": "int64",
             "type": "integer"
           },
-          "designatedTeamId": {
-            "format": "int64",
-            "type": "integer"
+          "designatedTeamName": {
+            "type": "string"
           },
-          "designatedTechnicianId": {
-            "format": "int64",
-            "type": "integer"
+          "designatedTechnicianName": {
+            "type": "string"
           },
           "endedAt": {
             "format": "date-time",
@@ -142,10 +139,6 @@
           "startedAt": {
             "format": "date-time",
             "type": "string"
-          },
-          "technicianId": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -246,14 +239,6 @@
           },
           "days": {
             "format": "int32",
-            "type": "integer"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedBy": {
-            "format": "int64",
             "type": "integer"
           }
         },
@@ -1057,9 +1042,8 @@
       },
       "PriorityChangeResponse": {
         "properties": {
-          "actorId": {
-            "format": "int64",
-            "type": "integer"
+          "actor": {
+            "$ref": "#/components/schemas/ActorResponse"
           },
           "assisted": {
             "type": "boolean"
@@ -1114,14 +1098,6 @@
               "URGENT"
             ],
             "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedBy": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -2978,7 +2954,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND"
           },
           "422": {
             "content": {
@@ -3377,7 +3353,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND"
           },
           "422": {
             "content": {
@@ -3448,7 +3424,7 @@
                 }
               }
             },
-            "description": "Rol no permitido: FORBIDDEN"
+            "description": "Rol no permitido, solo OPERATOR: FORBIDDEN"
           },
           "404": {
             "content": {
@@ -3458,7 +3434,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND"
           }
         },
         "tags": [
