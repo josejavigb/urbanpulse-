@@ -20,6 +20,7 @@ Que varios ciudadanos que comunican la misma avería conserven cada uno su repor
   - la tabla `reports` y la migración de los datos actuales;
   - la unión en la fachada (`IncidentService.merge`) y la separación (`POST /incidents/{id}:split`);
   - el acceso del ciudadano por reporte;
+  - la lista de reportes de una incidencia para el personal (`GET /incidents/{id}/reports`);
   - los eventos y la auditoría de unir y separar;
   - los métodos de fachada que necesitan P3 y P4.
 - **Fuera de alcance**, cada parte con su dueño (ver "Impacto"); esta spec no las implementa:
@@ -83,18 +84,31 @@ Que varios ciudadanos que comunican la misma avería conserven cada uno su repor
     - para el personal, el mismo id, y 404 si está absorbida y no se pide la superviviente.
 17. `reportsOf(incidentId)` devuelve los pares `(reporterId, reportId)` de los reportes vigentes de la incidencia, uno por reporte, y lanza `IncidentNotFoundException` si no existe. Funciona sin usuario actual (se llama desde un listener) y no devuelve ningún dato de los reportes salvo esos dos ids.
 
+**Reportes de una incidencia para el personal** (`GET /incidents/{id}/reports`)
+
+18. Dada A con los reportes 101 (Ana) y 102 (Luis):
+    - cuando un `OPERATOR` o un `ADMIN` pide sus reportes, entonces recibe los dos, del más reciente al más antiguo, con los datos que aportó cada ciudadano; el `id` de cada elemento es el `reportId` que pide `:split`;
+    - con `pageSize=1`, recibe el 102 y un `nextPageToken`; con ese token, el 101 y `nextPageToken = null`. Dos reportes con el mismo `createdAt` salen los dos, en orden de `id` descendente;
+    - después de separar el 101, A devuelve solo el 102 y la incidencia nueva, solo el 101;
+    - el acceso es el mismo que en el detalle (criterio 14): el `TECHNICIAN` recibe 404 `INCIDENT_NOT_FOUND` si la incidencia queda fuera de su ámbito, igual que si no existe o está absorbida;
+    - un `CITIZEN` o un `AUDITOR` recibe 403 `FORBIDDEN`, también el autor de uno de los reportes: la lista incluye lo que aportaron otros. El rol se comprueba antes de buscar la incidencia, así que la respuesta no revela si existe.
+
 ## Contrato (ADR-0008)
 
 | Método | Ruta | Rol | Petición | Respuesta | Errores |
 |---|---|---|---|---|---|
 | POST | `/api/v1/incidents/{id}:split` | OPERATOR | `SplitIncidentRequest` + `Idempotency-Key` (obligatoria) | 200 `IncidentSplitResponse` | 400 `MALFORMED_REQUEST` (también sin clave), 401, 403 `FORBIDDEN`, 404 `INCIDENT_NOT_FOUND` / `REPORT_NOT_FOUND`, 409 `INCIDENT_NOT_SPLITTABLE` / `IDEMPOTENCY_KEY_REUSED` / `IDEMPOTENCY_KEY_IN_PROGRESS`, 422 `VALIDATION_ERROR` |
 | GET | `/api/v1/incidents/{id}` | todos los de hoy | — | `IncidentResponse`: para el ciudadano, `id` = su reporte, `uuid` y estado de la vigente; para el personal, + `reportCount` | Sin cambios (404 para un reporte ajeno o una absorbida) |
+| GET | `/api/v1/incidents/{id}/reports?pageSize=20&pageToken=…` | OPERATOR, TECHNICIAN, ADMIN (mismo acceso que el detalle) | — | 200 `CursorPage<IncidentReportResponse>`, por `createdAt` e `id` descendentes; `pageSize` de 1 a 100 | 400 `INVALID_PAGE_TOKEN`, 401, 403 `FORBIDDEN`, 404 `INCIDENT_NOT_FOUND`, 422 `VALIDATION_ERROR` |
 | GET | `/api/v1/incidents?reporter=me` | CITIZEN | Sin cambios | Una fila por reporte propio | Sin cambios |
 | POST | `/api/v1/search/duplicates/{candidateId}:merge` | OPERATOR | `survivorIncidentId` (una de las dos incidencias del candidato, si no 422) + `Idempotency-Key`. Lo implementa P4 en su spec | Lo define P4 | 409 desde un candidato `REJECTED`. Se puede unir desde `PENDING` y desde `CONFIRMED` (Javi, #197, 2026-12-20) |
 
 ```java
 record SplitIncidentRequest(@NotNull Long reportId, @NotBlank @Size(max = 500) String reason) {}
 record IncidentSplitResponse(Long originId, UUID originUuid, Long newIncidentId, UUID newUuid, int originReportCount) {}
+record IncidentReportResponse(Long id, Long reporterId, String title, String description, Long categoryId,
+                              Double latitude, Double longitude, LocationSource locationSource, Double accuracyMeters,
+                              String normalizedAddress, Instant createdAt) {}
 
 // Fachada (paquete raíz)
 IncidentMergeResult merge(Long survivorId, Long absorbedId, String reason, UUID idempotencyKey);
@@ -108,6 +122,8 @@ Long currentIncidentIdOf(Long id);
 `reportsOf` es lo que pide el DD-004 (§7.3): cada reportante con el id de su propio reporte. `reporterIdsOf` se mantiene porque lo nombra el ADR-0029.
 
 `IncidentResponse` y `IncidentSummary` ganan `reportCount` (solo campo añadido).
+
+`GET /incidents/{id}/reports` existe porque `:split` exige un `reportId` y `reportCount` solo da el número: sin la lista, el operador no sabría cuál separar. `IncidentReportResponse` lleva los mismos datos del ciudadano que el personal ya ve en `IncidentResponse`, sin estado ni prioridad, que son de la incidencia. Las fotos y los comentarios se siguen leyendo en sus rutas.
 
 ## Eventos (ADR-0004)
 
@@ -161,7 +177,7 @@ Una migración `V<ts>__incidents_create_reports.sql`:
   - el contexto sigue por incidencia operativa;
   - la dirección normalizada es del reporte y la escribe el ADR-0030 por id de reporte (`urbancontext/011`, Q-3).
 - **`identity` (Nacho):** acciones de auditoría nuevas, sin cambios en su código.
-- **frontend (P2 y P4):** pantallas de unir y separar en una spec propia. «Mis incidencias» y el detalle no cambian de contrato.
+- **frontend (P2 y P4):** pantallas de unir y separar en una spec propia (#390), que lee los reportes de una incidencia con `GET /incidents/{id}/reports` (criterio 18). «Mis incidencias» y el detalle no cambian de contrato.
 
 ## Supuestos
 

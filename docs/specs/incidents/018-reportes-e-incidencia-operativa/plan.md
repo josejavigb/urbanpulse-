@@ -5,7 +5,7 @@ Spec: [spec.md](spec.md) · Decisión: [ADR-0029](../../../architecture/adrs/002
 Dos PR (decisión 2 de la spec).
 
 - **PR 1 (pasos 1 a 5).** Modelo, migración y alta. No cambia nada visible ni toca el acceso de `IncidentService`, así que puede empezar ya.
-- **PR 2 (pasos 6 a 12).** Unir, separar, el acceso por reporte y la fachada para P3 y P4. #346 ya está en develop y el ADR-0029 está aceptado (2026-12-20), así que no espera a nadie. La parte de `lifecycle` (José) y la de `search` (Javi) empiezan cuando esta PR esté en develop.
+- **PR 2 (pasos 6 a 13).** Unir, separar, el acceso por reporte, la fachada para P3 y P4 y la lista de reportes para el personal. #346 ya está en develop y el ADR-0029 está aceptado (2026-12-20), así que no espera a nadie. La parte de `lifecycle` (José) y la de `search` (Javi) empiezan cuando esta PR esté en develop.
 
 Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
 
@@ -147,7 +147,20 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
 - **Verificar:** `./mvnw -Dtest='IncidentServiceTest,IncidentMergeIntegrationTest' test`
 - [ ] Hecho
 
-### 12. Cierre de la PR 2
+### 12. `GET /incidents/{id}/reports` (criterio 18)
+
+- **Ficheros:**
+  - `web/IncidentController`, con `pageSize` de 1 a 100 (20 por defecto) y `pageToken`;
+  - `IncidentReportResponse` en el paquete raíz;
+  - `IncidentService.findReports`: `requireAnyRole(OPERATOR, TECHNICIAN, ADMIN)` y después `checkAccess`, el mismo acceso que el detalle;
+  - `ReportRepository`: los reportes de una incidencia por `(created_at desc, id desc)`, con `CursorPage` y `PageCursor`. Sirve el índice `(incident_id)`: una incidencia tiene pocos reportes.
+- **Tests:**
+  - `IncidentReportsIntegrationTest`: dos reportes después de unir, uno en cada incidencia después de separar, paginación con `pageSize=1` y con el mismo `createdAt`, técnico dentro y fuera de su ámbito (200 y 404) y absorbida (404);
+  - test web: 400 con un `pageToken` no válido, 401, 403 para `CITIZEN` (también el reportante) y `AUDITOR`, y 422 con `pageSize` fuera de rango.
+- **Verificar:** `./mvnw -Dtest='IncidentReportsIntegrationTest,IncidentControllerTest,PaginationContractTest' test`, y regenerar `OpenApiContractTest -DupdateSnapshot=true`.
+- [ ] Hecho
+
+### 13. Cierre de la PR 2
 
 - **Ficheros:**
   - `CHANGELOG.md`;
@@ -170,7 +183,8 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - criterios 9 y 10 → `IncidentSplitIntegrationTest`;
   - criterios 11, 13 y 14 → `CitizenReportAccessIntegrationTest`;
   - criterio 12 → `IncidentListIntegrationTest`;
-  - criterios 15 a 17 → `IncidentServiceTest`.
+  - criterios 15 a 17 → `IncidentServiceTest`;
+  - criterio 18 → `IncidentReportsIntegrationTest` e `IncidentControllerTest`.
 - [ ] `docs/api/openapi.json` regenerado (PR 2).
 - [ ] `ModularityTests` en verde: `incidents` no depende de `search`.
 
@@ -180,6 +194,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
 - **Una absorbida sigue en la bandeja o el mapa.** Lo detectan los tests del paso 6.
 - **Absorber una incidencia recién asignada.** Lo detecta la carrera del paso 7.
 - **Un ciudadano ve la foto o el comentario de otro reporte.** Lo detecta el paso 9.
+- **La lista de reportes llega a un ciudadano o a un técnico sin acceso.** Lo detectan los tests del paso 12.
 - **Cambiar el significado del id rompe `:confirm` y `:reopen` de P3.** Se detecta con `currentIncidentIdOf` (paso 11) y con los tests de `lifecycle` en `verify`.
 
 ## Riesgos y notas
