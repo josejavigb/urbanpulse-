@@ -72,6 +72,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0018: `uuid` estable e inmutable de la incidencia junto al `Long`, que sigue siendo la clave y va en las URL; `IncidentCreated` lleva `incidentUuid` e `IncidentService.uuidOf`/`idOf` traducen entre los dos.
   - 0028: subida de adjuntos con reserva `PENDING`, `Idempotency-Key` por fichero (opcional por ahora, deuda D-31 de `incidents`), 202 si el resultado es incierto, conciliación periódica, cuotas y fotos sin EXIF. Amplía los formatos de 0010 con MOV.
   - 0027: observabilidad con Actuator y Micrometer en un puerto de gestión interno, logs JSON con `requestId`, Prometheus, Grafana y `postgres_exporter` (perfil `observability`) y k6 en contenedor (perfil `loadtest`).
+  - 0029: el reporte del ciudadano se separa de la incidencia operativa: tabla `reports`, varios reportes por incidencia, unión decidida por un operador desde un candidato de `search` (`IncidentService.merge`) y separación reversible con `POST /incidents/{id}:split`. El id de `/incidents/{id}` es el del reporte para el ciudadano y el de la incidencia operativa para el personal (spec `incidents/018`, en dos PR).
   - Segunda iteración, que se implanta en la etapa 4 (`workspace.dsl` los dibuja como `Futuro` hasta que existan):
     - 0020: servicio de auditoría con su propia base de datos (`audit-db`), registro de solo añadir y tablas resumen, alimentado desde el registro de eventos del monolito.
     - 0021: rol `AUDITOR`, que solo lee la auditoría y no hereda permisos.

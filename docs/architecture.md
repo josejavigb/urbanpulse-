@@ -217,4 +217,4 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0026 | Cabecera `Idempotency-Key` para repetir sin duplicar |
 | 0027 | Observabilidad con Actuator, Micrometer, Prometheus y Grafana, y medición con k6 |
 | 0028 | Subida de adjuntos con reserva, idempotencia por fichero y conciliación |
-| 0029 | Reporte del ciudadano separado de la incidencia operativa (propuesto) |
+| 0029 | Reporte del ciudadano separado de la incidencia operativa |
