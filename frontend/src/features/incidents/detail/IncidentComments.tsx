@@ -11,7 +11,7 @@ import { ListStatus } from './ListStatus'
 import { useCursorList } from './useCursorList'
 
 export function IncidentComments({ incidentId, currentUserId, reporterId, canContribute, onChanged }: {
-  incidentId: number; currentUserId: number; reporterId: number; canContribute: boolean; onChanged: () => void
+  incidentId: number; currentUserId: number; reporterId: number; canContribute: boolean | undefined; onChanged: () => void
 }) {
   const list = useCursorList<Comment>(`/api/v1/incidents/${incidentId}/comments`)
   const [body, setBody] = useState('')
@@ -42,10 +42,11 @@ export function IncidentComments({ incidentId, currentUserId, reporterId, canCon
       <p className="id-prose">{comment.body}</p>
     </li>)}</ul>
     <ListStatus {...list} empty={!list.items.length} label="comentarios" />
-    {canContribute ? <form onSubmit={event => void submit(event)} noValidate>
+    {canContribute && <form onSubmit={event => void submit(event)} noValidate>
       <TextField label="Nuevo comentario" value={body} onChange={setBody} error={fieldError} multiline maxLength={2000} showCounter disabled={saving} />
       <Button type="submit" loading={saving} block>Enviar comentario</Button>
-    </form> : <p className="id-muted">Los comentarios están disponibles solo para lectura.</p>}
+    </form>}
+    {canContribute === false && <p className="id-muted">Los comentarios están disponibles solo para lectura.</p>}
     <div aria-live="polite">{success && <Alert tone="info" message={{ title: 'Comentario enviado.' }} />}
       {error ? <Alert message={errorMessage(error)}>{error instanceof ApiError && error.status === 409 &&
         <Button variant="secondary" onClick={onChanged}>Actualizar incidencia</Button>}</Alert> : null}

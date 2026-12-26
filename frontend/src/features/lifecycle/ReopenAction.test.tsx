@@ -1,12 +1,22 @@
 import { fireEvent, screen } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithSession } from '../../test/renderWithSession'
 import { server, startApiServer } from '../../test/server'
+import type { LifecycleAction } from './lifecycleApi'
 import { ReopenAction } from './ReopenAction'
 
 startApiServer()
+
+// Hace de detalle: tras responder, el servidor ya no devuelve ninguna acción
+function Card({ onChanged, offered = ['REOPEN', 'CONFIRM'], disabled = false }: {
+  onChanged: () => void; offered?: LifecycleAction[]; disabled?: boolean
+}) {
+  const [actions, setActions] = useState(offered)
+  return <ReopenAction incidentId={42} actions={actions} disabled={disabled} onChanged={() => { setActions([]); onChanged() }} />
+}
 
 type Reopen = { body: unknown; authorization: string | null }
 
@@ -33,7 +43,7 @@ async function openWithReason(reason: string) {
 describe('ReopenAction (spec frontend/002, criterio 7)', () => {
   it('con el motivo vacío no envía y pide el motivo', async () => {
     const calls = reopenResponds(200)
-    renderWithSession(<ReopenAction incidentId={42} onChanged={vi.fn()} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={vi.fn()} />, 'CITIZEN')
 
     await openWithReason('')
 
@@ -43,7 +53,7 @@ describe('ReopenAction (spec frontend/002, criterio 7)', () => {
   })
 
   it('el motivo lleva contador y se limita a 2000 caracteres', async () => {
-    renderWithSession(<ReopenAction incidentId={42} onChanged={vi.fn()} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={vi.fn()} />, 'CITIZEN')
     await userEvent.setup().click(screen.getByRole('button', { name: 'Reabrir incidencia' }))
 
     fireEvent.change(screen.getByLabelText('Motivo'), { target: { value: 'Sigue desbordado' } })
@@ -55,7 +65,7 @@ describe('ReopenAction (spec frontend/002, criterio 7)', () => {
   it('al reabrir bien manda el motivo con el token, llama a onChanged y lo confirma en una región aria-live', async () => {
     const calls = reopenResponds(200)
     const onChanged = vi.fn()
-    renderWithSession(<ReopenAction incidentId={42} onChanged={onChanged} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={onChanged} />, 'CITIZEN')
 
     await openWithReason('  Sigue desbordado desde esta mañana  ')
 
@@ -67,7 +77,7 @@ describe('ReopenAction (spec frontend/002, criterio 7)', () => {
 
   it('Cancelar cierra el campo sin enviar', async () => {
     const calls = reopenResponds(200)
-    renderWithSession(<ReopenAction incidentId={42} onChanged={vi.fn()} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={vi.fn()} />, 'CITIZEN')
     const user = userEvent.setup()
 
     await user.click(screen.getByRole('button', { name: 'Reabrir incidencia' }))
@@ -85,7 +95,7 @@ describe('ReopenAction (spec frontend/002, criterio 7)', () => {
   ])('un %i %s muestra su texto por el code, sin llamar a onChanged', async (status, code, text) => {
     reopenResponds(status, { code, detail: 'texto del servidor que no se enseña' })
     const onChanged = vi.fn()
-    renderWithSession(<ReopenAction incidentId={42} onChanged={onChanged} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={onChanged} />, 'CITIZEN')
 
     await openWithReason('Sigue igual')
 
@@ -96,7 +106,7 @@ describe('ReopenAction (spec frontend/002, criterio 7)', () => {
 
   it('un 422 pone el error del motivo debajo del campo', async () => {
     reopenResponds(422, { code: 'VALIDATION_ERROR', errors: [{ field: 'reason', message: 'El motivo no puede pasar de 2000 caracteres' }] })
-    renderWithSession(<ReopenAction incidentId={42} onChanged={vi.fn()} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={vi.fn()} />, 'CITIZEN')
 
     await openWithReason('Sigue igual')
 
@@ -123,7 +133,7 @@ describe('ReopenAction: el ciudadano confirma la resolución (spec lifecycle/016
   it('"Sí, está resuelta" pide el "¿Seguro?" y, al confirmar, llama a :confirm sin cuerpo, avisa y recarga (criterio 13)', async () => {
     const calls = confirmResponds(200)
     const onChanged = vi.fn()
-    renderWithSession(<ReopenAction incidentId={42} onChanged={onChanged} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={onChanged} />, 'CITIZEN')
     const user = userEvent.setup()
 
     await user.click(screen.getByRole('button', { name: 'Sí, está resuelta' }))
@@ -140,7 +150,7 @@ describe('ReopenAction: el ciudadano confirma la resolución (spec lifecycle/016
 
   it('Cancelar en el "¿Seguro?" no llama a la API y vuelve a los dos botones (criterio 13)', async () => {
     const calls = confirmResponds(200)
-    renderWithSession(<ReopenAction incidentId={42} onChanged={vi.fn()} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={vi.fn()} />, 'CITIZEN')
     const user = userEvent.setup()
 
     await user.click(screen.getByRole('button', { name: 'Sí, está resuelta' }))
@@ -154,7 +164,7 @@ describe('ReopenAction: el ciudadano confirma la resolución (spec lifecycle/016
   it('un 409 muestra el texto de INVALID_STATUS_TRANSITION y no el de éxito (criterio 14)', async () => {
     confirmResponds(409, { code: 'INVALID_STATUS_TRANSITION', detail: 'texto del servidor que no se enseña' })
     const onChanged = vi.fn()
-    renderWithSession(<ReopenAction incidentId={42} onChanged={onChanged} />, 'CITIZEN')
+    renderWithSession(<Card onChanged={onChanged} />, 'CITIZEN')
     const user = userEvent.setup()
 
     await user.click(screen.getByRole('button', { name: 'Sí, está resuelta' }))
@@ -163,5 +173,24 @@ describe('ReopenAction: el ciudadano confirma la resolución (spec lifecycle/016
     expect(await screen.findByRole('alert')).toHaveTextContent('Otra persona ha cambiado la incidencia mientras tanto.')
     expect(screen.queryByText('Gracias, la incidencia queda cerrada.')).not.toBeInTheDocument()
     expect(onChanged).not.toHaveBeenCalled()
+  })
+})
+
+describe('ReopenAction: solo lo que responde available-actions (spec lifecycle/023, criterio 20)', () => {
+  it.each([
+    ['REOPEN', 'Reabrir incidencia', 'Sí, está resuelta'],
+    ['CONFIRM', 'Sí, está resuelta', 'Reabrir incidencia'],
+  ] as const)('con solo %s ofrece "%s" y no "%s"', (action, shown, hidden) => {
+    renderWithSession(<Card onChanged={vi.fn()} offered={[action]} />, 'CITIZEN')
+
+    expect(screen.getByRole('button', { name: shown })).toBeEnabled()
+    expect(screen.queryByRole('button', { name: hidden })).not.toBeInTheDocument()
+  })
+
+  it('mientras se recargan las acciones los botones están desactivados', () => {
+    renderWithSession(<Card onChanged={vi.fn()} disabled />, 'CITIZEN')
+
+    expect(screen.getByRole('button', { name: 'Sí, está resuelta' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reabrir incidencia' })).toBeDisabled()
   })
 })

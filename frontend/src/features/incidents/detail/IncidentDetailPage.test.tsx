@@ -10,7 +10,7 @@ import { SessionProvider } from '../../../session/SessionProvider'
 import { SessionContext, type Session, type User } from '../../../session/context'
 import { saveSession } from '../../../session/storage'
 import { IncidentDetailPage } from './IncidentDetailPage'
-import { incident, installDetail, problem } from './testFixtures'
+import { incident, installDetail, problem, respondActions } from './testFixtures'
 
 vi.mock('./IncidentLocation', () => ({ IncidentLocation: () => <section aria-label="Ubicación de la incidencia">Ubicación</section> }))
 vi.mock('../../urbancontext/ContextMap', () => ({ ContextMap: () => <div>Mapa de Málaga</div> }))
@@ -107,7 +107,7 @@ describe('Detalle integrado', () => {
     expect(screen.getByRole('heading', { name: incident.title })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Comentarios' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Contexto urbano' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Añadir foto o vídeo')).toBeInTheDocument()
+    expect(await screen.findByLabelText('Añadir foto o vídeo')).toBeInTheDocument()
   })
   it('onChanged recarga asignación y reinicia páginas de prioridad', async () => {
     let updated = false
@@ -143,6 +143,7 @@ describe('Detalle integrado', () => {
     let newer = false
     server.use(http.get('*/api/v1/incidents/:id', ({ params }) => HttpResponse.json({ ...incident, id: Number(params.id) })),
       ...['comments', 'attachments', 'status-changes'].map(section => http.get(`*/api/v1/incidents/:id/${section}`, () => HttpResponse.json({ items: [] }))),
+      http.get('*/api/v1/incidents/:id/available-actions', () => HttpResponse.json({ actions: [], canContribute: false })),
       http.get('*/api/v1/incidents/:id/assignments', () => HttpResponse.json({ items: [] })),
       http.get('*/api/v1/incidents/:id/priority-changes', async ({ request }) => {
         if (!newer) {
@@ -175,19 +176,21 @@ describe('Detalle integrado', () => {
     expect(await screen.findByText(/Alumbrado/)).toBeInTheDocument()
     expect(await screen.findByText(/El sistema/)).toBeInTheDocument()
     expect(screen.getByText('Incidencia reportada')).toBeInTheDocument()
-    expect(screen.getByLabelText('Nuevo comentario')).toBeEnabled()
+    expect(await screen.findByLabelText('Nuevo comentario')).toBeEnabled()
     expect(screen.getByLabelText('Añadir foto o vídeo')).toBeEnabled()
     expect(context).not.toHaveBeenCalled()
   })
   it.each(['ADMIN', 'TECHNICIAN'] as const)('%s consulta sin llamar al contexto; ADMIN ajeno no contribuye', async role => {
     const context = vi.fn(() => HttpResponse.json({}))
     server.use(http.get('*/api/v1/incidents/42/urban-context', context))
+    if (role === 'ADMIN') respondActions([], false)
     renderApp('/incidents/42', role)
     await screen.findByRole('heading', { name: incident.title })
     if (role === 'ADMIN') {
+      expect(await screen.findByText('Los comentarios están disponibles solo para lectura.')).toBeInTheDocument()
       expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
       expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
-    } else expect(screen.getByLabelText('Nuevo comentario')).toBeEnabled()
+    } else expect(await screen.findByLabelText('Nuevo comentario')).toBeEnabled()
     expect(context).not.toHaveBeenCalled()
   })
   it.each(['CITIZEN', 'OPERATOR', 'TECHNICIAN'] as const)('el dueño %s puede comentar y añadir archivos', async role => {
@@ -209,15 +212,17 @@ describe('Detalle integrado', () => {
   })
   it.each(['REPORTED', 'CLOSED', 'REJECTED'])('el administrador que fue autor tampoco contribuye en %s', async status => {
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, reporterId: users.ADMIN.id, status })))
+    respondActions([], false)
     renderApp('/incidents/42', 'ADMIN')
-    await screen.findByRole('heading', { name: incident.title })
+    await screen.findByText('Los comentarios están disponibles solo para lectura.')
     expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
   })
   it.each(['CLOSED', 'REJECTED'])('estado %s no muestra contribuciones', async status => {
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status })))
+    respondActions([], false)
     renderApp('/incidents/42', 'CITIZEN')
-    await screen.findByRole('heading', { name: incident.title })
+    await screen.findByText('Los comentarios están disponibles solo para lectura.')
     expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
   })
@@ -274,7 +279,8 @@ describe('Detalle integrado', () => {
   it('cambio de id descarta la respuesta tardía de la incidencia anterior', async () => {
     server.use(http.get('*/api/v1/incidents/42', async () => { await delay(200); return HttpResponse.json(incident) }),
       http.get('*/api/v1/incidents/43', () => HttpResponse.json({ ...incident, id: 43, title: 'Otra incidencia' })),
-      ...['comments', 'attachments', 'status-changes'].map(section => http.get(`*/api/v1/incidents/43/${section}`, () => HttpResponse.json({ items: [] }))))
+      ...['comments', 'attachments', 'status-changes'].map(section => http.get(`*/api/v1/incidents/43/${section}`, () => HttpResponse.json({ items: [] }))),
+      http.get('*/api/v1/incidents/43/available-actions', () => HttpResponse.json({ actions: [], canContribute: false })))
     const router = renderApp('/incidents/42', 'CITIZEN')
     await screen.findByText('Cargando incidencia…')
     await router.navigate('/incidents/43')

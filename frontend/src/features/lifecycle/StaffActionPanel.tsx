@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import type { IncidentPriority, IncidentStatus } from '../../lib/labels'
 import { roleLabels } from '../../lib/labels'
 import type { UserMessage } from '../../lib/errors'
@@ -7,110 +7,102 @@ import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { AssignForm } from './AssignForm'
-import { availableActions } from './availableActions'
-import type { StaffAction } from './availableActions'
 import { ConfirmForm } from './ConfirmForm'
-import { activeAssignment, runAction } from './lifecycleApi'
-import type { ActiveAssignment } from './lifecycleApi'
-import { lifecycleMessages, resolveMessages } from './lifecycleMessages'
+import { runAction, type LifecycleAction } from './lifecycleApi'
 import { PriorityForm } from './PriorityForm'
 import { ReasonForm } from './ReasonForm'
 import './lifecycle.css'
 
-type Props = { incidentId: number; status: IncidentStatus; priority?: IncidentPriority; onChanged: () => void }
+/** Las del panel: resolver va por la ficha de intervención y confirmar es del ciudadano. */
+type PanelAction = Exclude<LifecycleAction, 'RESOLVE' | 'CONFIRM'>
 
-const LABELS: Record<StaffAction, string> = {
-  validate: 'Validar',
-  reject: 'Rechazar',
-  'request-info': 'Pedir información',
-  assign: 'Asignar a un departamento',
-  'set-priority': 'Cambiar prioridad',
-  start: 'Empezar',
-  resolve: 'Resolver',
-  close: 'Cerrar',
-  reopen: 'Reabrir',
+type Props = {
+  incidentId: number
+  status: IncidentStatus
+  priority?: IncidentPriority
+  actions: LifecycleAction[]
+  disabled: boolean
+  onChanged: () => void
 }
 
-const TITLES: Record<StaffAction, string> = {
-  validate: 'Validar la incidencia',
-  reject: 'Rechazar la incidencia',
-  'request-info': 'Pedir información al ciudadano',
-  assign: 'Asignar a un departamento',
-  'set-priority': 'Cambiar la prioridad',
-  start: 'Empezar la incidencia',
-  resolve: 'Resolver la incidencia',
-  close: 'Cerrar la incidencia',
-  reopen: 'Reabrir la incidencia',
+const LABELS: Record<PanelAction, string> = {
+  VALIDATE: 'Validar',
+  REJECT: 'Rechazar',
+  REQUEST_INFO: 'Pedir información',
+  ASSIGN: 'Asignar a un departamento',
+  SET_PRIORITY: 'Cambiar prioridad',
+  START: 'Empezar',
+  CLOSE: 'Cerrar',
+  REOPEN: 'Reabrir',
 }
 
-const DONE: Record<StaffAction, string> = {
-  validate: 'Incidencia validada.',
-  reject: 'Incidencia rechazada.',
-  'request-info': 'Información pedida al ciudadano.',
-  assign: 'Incidencia asignada.',
-  'set-priority': 'Prioridad cambiada.',
-  start: 'Incidencia empezada.',
-  resolve: 'Incidencia resuelta.',
-  close: 'Incidencia cerrada.',
-  reopen: 'Incidencia reabierta.',
+const TITLES: Record<PanelAction, string> = {
+  VALIDATE: 'Validar la incidencia',
+  REJECT: 'Rechazar la incidencia',
+  REQUEST_INFO: 'Pedir información al ciudadano',
+  ASSIGN: 'Asignar a un departamento',
+  SET_PRIORITY: 'Cambiar la prioridad',
+  START: 'Empezar la incidencia',
+  CLOSE: 'Cerrar la incidencia',
+  REOPEN: 'Reabrir la incidencia',
 }
 
-const DEPARTMENT_CHECK_FAILED: UserMessage = { title: 'No se ha podido comprobar tu departamento.' }
+const DONE: Record<PanelAction, string> = {
+  VALIDATE: 'Incidencia validada.',
+  REJECT: 'Incidencia rechazada.',
+  REQUEST_INFO: 'Información pedida al ciudadano.',
+  ASSIGN: 'Incidencia asignada.',
+  SET_PRIORITY: 'Prioridad cambiada.',
+  START: 'Incidencia empezada.',
+  CLOSE: 'Incidencia cerrada.',
+  REOPEN: 'Incidencia reabierta.',
+}
+
+/** El orden de los botones; el primero que haya es el principal. */
+const ORDER: PanelAction[] = ['VALIDATE', 'ASSIGN', 'START', 'CLOSE', 'REOPEN', 'REJECT', 'REQUEST_INFO', 'SET_PRIORITY']
+// En curso, reasignar es la excepción: la prioridad va primero (spec lifecycle/018, criterio 21)
+const IN_PROGRESS_ORDER: PanelAction[] = ['SET_PRIORITY', ...ORDER.filter(action => action !== 'SET_PRIORITY')]
 
 /**
  * Las acciones del ciclo de vida para el personal, dentro del detalle de la incidencia (spec frontend/002, maquetas
- * 07 y 12). Solo aparecen las que el rol puede hacer en ese estado; el detalle lo monta para OPERATOR y TECHNICIAN,
- * y con cualquier otro rol, o mientras se recupera la sesión, no pinta nada. Tras cada acción, onChanged.
+ * 07 y 12). Pinta las que responde available-actions (spec lifecycle/023); el estado solo ordena los botones, avisa al
+ * reasignar en curso y cierra la acción elegida. Tras cada acción, onChanged.
  */
-export function StaffActionPanel({ incidentId, status, priority, onChanged }: Props) {
+export function StaffActionPanel({ incidentId, status, priority, actions, disabled, onChanged }: Props) {
   const { user } = useSession()
-  const [selected, setSelected] = useState<StaffAction | null>(null)
+  const [selected, setSelected] = useState<PanelAction | null>(null)
   const [done, setDone] = useState<UserMessage | null>(null)
-  // Si el detalle recarga con otro estado, la acción elegida se cierra (y no vuelve sola si el estado regresa)
+  const shown = (status === 'IN_PROGRESS' ? IN_PROGRESS_ORDER : ORDER).filter(action => actions.includes(action))
+  // La acción elegida se cierra si cambia el estado o deja de ofrecerse, y no vuelve sola
   const [shownStatus, setShownStatus] = useState(status)
-  if (status !== shownStatus) {
+  if (status !== shownStatus || (selected && !shown.includes(selected))) {
     setShownStatus(status)
     setSelected(null)
   }
 
-  const [canStart, retryCanStart] = useCanStart(incidentId, user?.role === 'TECHNICIAN' && status === 'ASSIGNED', {
-    id: user?.id,
-    departmentIds: user?.departments.flatMap(department => department.id ?? []) ?? [],
-    teamIds: user?.teamIds ?? [],
-  })
+  // Si solo queda resolver, de eso se encarga la ficha de intervención
+  const onlyResolve = shown.length === 0 && actions.includes('RESOLVE')
+  if (!user || (onlyResolve && !done)) return null
 
-  if (!user || (user.role !== 'OPERATOR' && user.role !== 'TECHNICIAN')) return null
-
-  const actions = availableActions(status, user.role).filter(action => action !== 'start' || canStart === true)
-  const current = selected && actions.includes(selected) ? selected : null
-
-  function finish(action: StaffAction) {
+  function finish(action: PanelAction) {
     setSelected(null)
     setDone({ title: DONE[action] })
     onChanged()
   }
 
-  function form(action: StaffAction) {
+  function form(action: PanelAction) {
     const close = () => setSelected(null)
     const onDone = () => finish(action)
     switch (action) {
-      case 'assign':
+      case 'ASSIGN':
         return <AssignForm title={TITLES[action]} incidentId={incidentId} inProgress={status === 'IN_PROGRESS'} onCancel={close} onDone={onDone} />
-      case 'set-priority':
+      case 'SET_PRIORITY':
         return <PriorityForm title={TITLES[action]} incidentId={incidentId} priority={priority} onCancel={close} onDone={onDone} />
-      case 'start':
-      case 'close':
+      case 'START':
+      case 'CLOSE':
         return <ConfirmForm title={TITLES[action]} onConfirm={() => runAction(incidentId, action)} onCancel={close} onDone={onDone} />
       default:
-        return (
-          <ReasonForm
-            title={TITLES[action]}
-            messages={action === 'resolve' ? resolveMessages : lifecycleMessages}
-            onSubmit={reason => runAction(incidentId, action, reason)}
-            onCancel={close}
-            onDone={onDone}
-          />
-        )
+        return <ReasonForm title={TITLES[action]} onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} />
     }
   }
 
@@ -122,24 +114,17 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
       </div>
       {/* La región aria-live está siempre: un lector de pantalla anuncia el texto cuando aparece dentro */}
       <div aria-live="polite">{done ? <Alert tone="info" message={done} /> : null}</div>
-      {canStart === 'loading' ? <p className="up-lifecycle__hint">Comprobando tu departamento…</p> : null}
-      {canStart === 'error'
-        ? (
-          <Alert message={DEPARTMENT_CHECK_FAILED}>
-            <Button variant="secondary" onClick={retryCanStart}>Reintentar</Button>
-          </Alert>
-        )
-        : null}
-      {(canStart === 'loading' || canStart === 'error') && actions.length === 0 ? null : actions.length === 0
-        ? <p className="up-lifecycle__hint">No hay acciones para este estado.</p>
+      {shown.length === 0
+        ? !onlyResolve && <p className="up-lifecycle__hint">No hay acciones para este estado.</p>
         : (
           <div className="up-lifecycle__actions">
-            {actions.map((action, index) => (
+            {shown.map((action, index) => (
               <Button
                 key={action}
                 block
-                variant={action === 'reject' ? 'danger' : index === 0 ? 'primary' : 'secondary'}
-                aria-pressed={current === action}
+                disabled={disabled}
+                variant={action === 'REJECT' ? 'danger' : index === 0 ? 'primary' : 'secondary'}
+                aria-pressed={selected === action}
                 onClick={() => {
                   setSelected(action)
                   setDone(null)
@@ -150,47 +135,7 @@ export function StaffActionPanel({ incidentId, status, priority, onChanged }: Pr
             ))}
           </div>
         )}
-      {current ? <div key={current}>{form(current)}</div> : null}
+      {selected ? <div key={selected}>{form(selected)}</div> : null}
     </Card>
   )
-}
-
-/** El técnico de la sesión: su id, sus departamentos y sus equipos activos de /users/me (spec lifecycle/015, Q-5). */
-type Viewer = { id?: number; departmentIds: number[]; teamIds: number[] }
-
-/**
- * Si el técnico puede empezar la incidencia: solo si el departamento de la asignación activa es uno de los suyos (spec
- * lifecycle/010, decisión P-2) y, si el operador designó a alguien, si es el técnico designado o el equipo designado
- * está entre sus teamIds (spec lifecycle/015, criterio 28 y Q-5). 'loading' mientras se consulta, 'error' si la
- * consulta falla (con un reintento) y false si no aplica o no hay asignación activa. Solo decide qué se enseña: el
- * servidor sigue respondiendo 403 con la asignación y los miembros del momento.
- */
-function useCanStart(incidentId: number, enabled: boolean, viewer: Viewer): [boolean | 'loading' | 'error', () => void] {
-  const [result, setResult] = useState<{ key: string; assignment: ActiveAssignment | null; failed?: boolean } | null>(null)
-  const [attempt, setAttempt] = useState(0)
-  const key = `${incidentId}:${enabled}:${attempt}`
-  useEffect(() => {
-    if (!enabled) return
-    const request = new AbortController()
-    activeAssignment(incidentId, request.signal)
-      .then(assignment => { if (!request.signal.aborted) setResult({ key, assignment }) })
-      .catch(() => { if (!request.signal.aborted) setResult({ key, assignment: null, failed: true }) })
-    // Al salir de ASSIGNED se olvida: si vuelve, se consulta otra vez (pudo reasignarse a otro departamento)
-    return () => {
-      request.abort()
-      setResult(null)
-    }
-  }, [incidentId, enabled, key])
-  const retry = () => setAttempt(value => value + 1)
-  if (!enabled) return [false, retry]
-  if (result?.key !== key) return ['loading', retry]
-  if (result.failed) return ['error', retry]
-  return [result.assignment !== null && isStartableBy(result.assignment, viewer), retry]
-}
-
-function isStartableBy(assignment: ActiveAssignment, viewer: Viewer): boolean {
-  if (assignment.departmentId === null || !viewer.departmentIds.includes(assignment.departmentId)) return false
-  if (assignment.designatedTechnicianId !== null) return assignment.designatedTechnicianId === viewer.id
-  if (assignment.designatedTeamId !== null) return viewer.teamIds.includes(assignment.designatedTeamId)
-  return true
 }
