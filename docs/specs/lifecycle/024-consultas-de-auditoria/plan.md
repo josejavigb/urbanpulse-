@@ -134,7 +134,7 @@ Con el perfil `rebuild`, el servicio arranca sin web, rehace las tablas en una t
   - `AuditEventQueryWebTest`: la respuesta entera, y los 400 y 422 de cada parámetro;
   - `AuditEventQueryIntegrationTest`: filtros (también `resourceType=INCIDENT`), orden, páginas con fechas repetidas, y texto presente, borrado e inexistente.
 - Verificar: `./mvnw -q -Dtest='AuditEventQuery*Test,OpenApiContractTest,ProblemDetailWebTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 El contrato se regenera, en este paso y en los dos siguientes, con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
 

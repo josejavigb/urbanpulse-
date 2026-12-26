@@ -54,10 +54,20 @@ class ProblemDetailHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
     }
 
-    // Cuerpo que incumple Bean Validation: 422 en vez del 400 de Spring
+    // Cuerpo o parámetros que incumplen Bean Validation: 422 en vez del 400 de Spring
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        // Un parámetro que no se puede convertir es un 400: el mensaje de Spring enseñaría las clases de Java
+        FieldError unreadable = ex.getBindingResult().getFieldErrors().stream()
+                .filter(FieldError::isBindingFailure)
+                .findFirst()
+                .orElse(null);
+        if (unreadable != null) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_REQUEST, "El valor de '" + unreadable.getField() + "' no se puede leer");
+            return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
+        }
         List<FieldViolation> errors = ex.getBindingResult().getAllErrors().stream()
                 .map(FieldViolation::of)
                 .toList();
