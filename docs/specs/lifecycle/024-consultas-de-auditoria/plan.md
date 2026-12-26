@@ -175,7 +175,7 @@ Se repite también la comparación entre calcular sobre el registro y leer las t
 - Ficheros: `medicion.sql` y `medicion.md`, que ya existen, y la migración `V<fecha>__audit_query_indexes.sql`, solo con los que aporten.
 - Test que lo demuestra: los planes de `EXPLAIN ANALYZE` en `medicion.md`, y los tests de integración de los pasos 3, 6, 7 y 8, que siguen en verde.
 - Verificar: `./mvnw -q -Dtest='*IntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 10. Métricas
 

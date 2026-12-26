@@ -4,3 +4,5 @@
 *.cmd text eol=crlf
 # La instantánea del contrato se escribe siempre con LF (spec identity/007): igual en Windows, sin diffs falsos.
 /docs/api/openapi.json text eol=lf
+# Se ejecuta dentro de un contenedor: con CRLF, bash no lo entiende.
+/docs/specs/lifecycle/024-consultas-de-auditoria/medicion-carga.sh text eol=lf
