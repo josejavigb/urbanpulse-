@@ -46,3 +46,18 @@ test('teacher VU levels are represented only within the frozen account budget', 
       read(`${operation}-fixed-40.json`).rate], [10, 20, 40]);
   }
 });
+test('approved exploratory map rates use the same frozen account budget and observation duration', () => {
+  const file = new URL('../../../docs/specs/search/009-capacidad-picos/campaign-v020/exploratory/map-ramping-160-320-640.json', import.meta.url);
+  const profile = JSON.parse(readFileSync(file, 'utf8'));
+  const execution = capacityExecution(profile);
+  assert.equal(profile.purpose, 'pilot-proposal-not-official');
+  assert.equal(profile.operation, 'map');
+  assert.equal(execution.budget, 10);
+  assert.deepEqual(execution.levels.map(x => x.load), [160, 320, 640]);
+  assert.ok(execution.levels.every(x => x.measureSeconds === 120));
+  assert.equal(Math.max(...Object.values(execution.scenarios).map(s =>
+    Number.parseInt(s.startTime) + Number.parseInt(s.duration ?? s.stages[0].duration)
+      + profile.gracefulStopSeconds)), 470);
+  const overBudget = { ...profile, maxVUs: 11 };
+  assert.throws(() => capacityExecution(overBudget), /Insufficient distinct volume accounts/);
+});

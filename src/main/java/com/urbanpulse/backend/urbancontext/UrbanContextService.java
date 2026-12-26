@@ -45,9 +45,14 @@ public class UrbanContextService {
                 box.minLongitude(), box.maxLongitude());
         UrbanContextResponse snapshot = resolver.resolve(event, clock.instant().truncatedTo(ChronoUnit.MICROS),
                 radiusMeters, territories, candidates, states.findAll());
-        if (contexts.insertIfAbsent(event.incidentId(), mapper.writeValueAsString(snapshot)) == 1) {
+        if (contexts.insertIfAbsent(event.incidentId(), mapper.writeValueAsString(snapshot), event.incidentUuid()) == 1) {
             observations.saveAll(snapshot.sources().stream().map(o -> new ExternalObservation(event.incidentId(), o)).toList());
         }
+    }
+    /** Identidad local de auditoría: los contextos anteriores conservan null. No forma parte del DTO HTTP. */
+    @Transactional(readOnly = true)
+    UUID incidentUuidForAudit(Long incidentId) {
+        return contexts.findById(incidentId).orElseThrow(UrbanContextNotFoundException::new).getIncidentUuid();
     }
     @Transactional(readOnly = true)
     public UrbanContextResponse findByIncidentId(Long incidentId) {

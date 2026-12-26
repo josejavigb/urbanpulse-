@@ -295,12 +295,13 @@ VUs/cuentas se informan como censura, no como prueba de saturación de la API.
 Si hace falta cambiar un perfil o recurso, fijarlo antes de la campaña y repetir
 solo el piloto afectado. Aún faltan las confirmaciones de Nacho y José.
 
-**Rango superior de mapa, propuesta por confirmar con Nacho:** un piloto separado
-80/160/320/s, mismos recursos, `maxVUs=10`, dataset y kit, antes de decidir si
-ampliar las tasas oficiales. No se ha preparado ni ejecutado ese perfil y los
-diez JSON existentes permanecen iguales. Si aparecen descartes, distinguir
-presupuesto VU, generador y servidor; no retirar el límite de cuentas ni cambiar
-SLO. Los 40/s actuales no demuestran haber encontrado capacidad máxima.
+**Rango superior acordado para explorar (Nacho, 24/12):** 160/320/640/s,
+mismos recursos y `maxVUs=10`, sin cambiar los diez perfiles originales. El JSON
+exploratorio y los [comandos para los worktrees ya existentes](CONTINUAR-PILOTOS.md)
+están separados; no se ha ejecutado ese piloto ni fijado las tasas oficiales.
+Si aparecen descartes, distinguir presupuesto VU, generador y servidor, sin
+retirar el límite de cuentas ni cambiar SLO. Los 40/s anteriores no demuestran
+haber encontrado capacidad máxima.
 
 ## 5. Perfiles, muestras, tiempo y almacenamiento
 
