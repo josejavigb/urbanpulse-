@@ -53,8 +53,9 @@ develop 0a393cb9. No invoca P2 ni cambia foto/distrito/UUID.
   integración durable, seguridad y distritos. Sin relleno retrospectivo.
 
 Ambas son borradores. Los planes se redactan cuando se resuelvan sus preguntas
-de contrato, siguiendo feature-workflow. La clave AEMET ya la tiene Juanjo;
-prepara muestras saneadas, no se vuelve a pedir ni se publica la clave.
+de contrato, siguiendo feature-workflow. Las muestras AEMET reales ya están
+contrastadas en 013, con ruta pública y descarga 17:08 UTC confirmadas; no se
+vuelven a pedir esos datos. La clave permanece privada.
 
 La firma de RF04/ADR-0030 no impide crear el servicio ni importar fuentes
 urbanas ya conocidas: se retoma después, con su fuente municipal verificada.

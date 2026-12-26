@@ -81,10 +81,13 @@ La publicación del resultado de contexto se define exclusivamente en 014.
   extracción de parsers; detallar ficheros y pruebas del monolito antes de moverlos.
 - [CONFIRMADO] Autoría AEMET y permiso de reproducción citándola, según metadatos.
   El contrato de campos ya puede revisarse con evidencia, no con supuestos.
-- [PENDIENTE] **Juanjo/revisores de ADR-0017:** confirmar ruta pública de operación
-  y zona horaria de descarga; cobertura y límites de edad/distancia, cuota,
-  retención y cadencia. El último dato de la muestra es de las 14:00 UTC: no
-  dar por hecho que sea fresco ni elegir límites para hacerlo pasar.
+- [CONFIRMADO] Operación de observación convencional por estación 6175X:
+  `https://opendata.aemet.es/opendata/api/observacion/convencional/datos/estacion/6175X`.
+  Descarga del 26/12/2026 a las 18:08 CET = 17:08 UTC, confirmada por Juanjo;
+  último fint 14:00 UTC, antigüedad 3 h 08 min. No quedan pendientes ruta ni zona.
+- [PENDIENTE] **Revisores de ADR-0017/Juanjo:** cobertura y límites de edad/distancia,
+  cuota, retención y cadencia. No dar por hecho que la muestra sea fresca ni
+  elegir límites para hacerla pasar.
 - [PENDIENTE] **Nacho/Juanjo:** aprobar el contrato de descarga de dos pasos,
   URLs temporales/errores y preservación de la última copia de samples/README.md.
   Los parsers serán tolerantes con campos opcionales, sin inventar ceros.

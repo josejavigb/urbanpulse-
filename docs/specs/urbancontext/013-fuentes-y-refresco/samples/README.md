@@ -1,10 +1,16 @@
 # Muestras oficiales AEMET · 26/12/2026
 
 Autoría de los datos: **AEMET**. Los metadatos autorizan su uso y reproducción
-citando a AEMET; [nota legal](https://www.aemet.es/es/nota_legal). Juanjo descargó
-datos/metadatos a las 18:08 del 26/12; falta confirmar la zona horaria del reloj
-y la ruta pública exacta de operación sin clave. No se conserva la respuesta
-de autorización ni las URLs temporales. Los bytes adjuntos se conservan intactos.
+citando a AEMET; [nota legal](https://www.aemet.es/es/nota_legal). Juanjo confirma
+descarga el **26/12/2026 a las 18:08 CET (UTC+1), equivalente a 17:08 UTC**,
+con precisión de minutos. Operación pública utilizada, sin clave ni query:
+
+`https://opendata.aemet.es/opendata/api/observacion/convencional/datos/estacion/6175X`
+
+Esta es la operación autenticada que devuelve el sobre, no la URL temporal del
+archivo. La confirmación del responsable completa la procedencia; no es una
+nueva consulta ejecutada por CI. No se conserva la respuesta de autorización
+ni las URLs temporales. Los bytes adjuntos se conservan intactos.
 
 | Archivo | Bytes | SHA-256 |
 |---|---:|---|
@@ -41,9 +47,9 @@ registros inválidos y no usarlos para resolver contexto.
 
 ## Tiempo, calidad y elegibilidad
 
-La observación más reciente termina a las **14:00 UTC**. Si la descarga fue
-18:08 CET, su antigüedad era 3 h 08 min; si fue 18:08 UTC, 4 h 08 min. La muestra
-no prueba frescura en tiempo real ni un retraso fijo del proveedor. Para lluvia,
+La observación más reciente termina a las **14:00 UTC**. A la descarga confirmada
+de las **17:08 UTC** tenía **3 h 08 min de antigüedad**, con precisión de minutos.
+La muestra no prueba frescura en tiempo real ni un retraso fijo del proveedor. Para lluvia,
 la fila de las 14:00 describe la hora 13:00–14:00 UTC; ta/hr son de las 14:00.
 
 Conservar por separado observedAt/intervalo, ingestedAt y última comprobación.
