@@ -5,7 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Mantiene las tablas resumen al día con cada evento nuevo. */
+/** Mantiene las tablas resumen al día con cada evento nuevo y las rehace desde el registro. */
 @Service
 public class AuditSummaries {
 
@@ -21,6 +21,14 @@ public class AuditSummaries {
         repository.addActivity(eventId);
         repository.addStaffActivity(eventId);
         repository.findIncidentWithStatusChange(eventId).ifPresent(this::recalculatePeriods);
+    }
+
+    // Una sola transacción: hasta el final las consultas ven las cifras de antes
+    @Transactional
+    public void rebuild() {
+        repository.lockEvents();
+        repository.deleteAll();
+        repository.addAll();
     }
 
     // Se recalcula entera porque los eventos pueden llegar desordenados. Cada paso es una sentencia aparte:

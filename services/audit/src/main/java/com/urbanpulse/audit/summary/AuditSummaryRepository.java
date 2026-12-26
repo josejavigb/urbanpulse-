@@ -9,12 +9,17 @@ import org.springframework.stereotype.Repository;
 @Repository
 class AuditSummaryRepository {
 
+    // El mismo SQL sirve para lo que trae un evento y para reconstruir: solo cambia el filtro
+    private static final String ONE_EVENT = "event_id = :eventId";
+    private static final String ONE_INCIDENT = "incident_uuid = :incidentUuid";
+    private static final String ALL = "true";
+
     // El día es el de Málaga, no el de UTC
     private static final String ADD_ACTIVITY = """
             insert into activity_by_day (day, type, action_count)
             select cast(occurred_at at time zone 'Europe/Madrid' as date), type, count(*)
             from audit_events
-            where event_id = :eventId
+            where %s
             group by 1, 2
             on conflict (day, type) do update
                 set action_count = activity_by_day.action_count + excluded.action_count
@@ -25,7 +30,7 @@ class AuditSummaryRepository {
             insert into staff_activity_by_day (day, actor_id, action_count)
             select cast(occurred_at at time zone 'Europe/Madrid' as date), actor_id, count(*)
             from audit_events
-            where event_id = :eventId
+            where %s
               and actor_role in ('OPERATOR', 'TECHNICIAN', 'ADMIN', 'AUDITOR')
             group by 1, 2
             on conflict (day, actor_id) do update
@@ -53,10 +58,13 @@ class AuditSummaryRepository {
             from (select event_id, incident_uuid, occurred_at, coalesce(to_status, 'REPORTED') as status,
                          lead(occurred_at) over w as next_at, lead(from_status) over w as next_from
                   from audit_events
-                  where %s and incident_uuid = :incidentUuid
+                  where %s and %s
                   window w as (partition by incident_uuid order by occurred_at, event_id)) changes
             where next_from = status
-            """.formatted(CHANGES_STATUS);
+            """;
+
+    // Deja pasar las consultas, pero hace esperar a los eventos nuevos y a otra reconstrucción
+    private static final String LOCK_EVENTS = "lock table audit_events in share row exclusive mode";
 
     private final JdbcClient jdbc;
 
@@ -65,11 +73,11 @@ class AuditSummaryRepository {
     }
 
     void addActivity(UUID eventId) {
-        jdbc.sql(ADD_ACTIVITY).param("eventId", eventId).update();
+        jdbc.sql(ADD_ACTIVITY.formatted(ONE_EVENT)).param("eventId", eventId).update();
     }
 
     void addStaffActivity(UUID eventId) {
-        jdbc.sql(ADD_STAFF_ACTIVITY).param("eventId", eventId).update();
+        jdbc.sql(ADD_STAFF_ACTIVITY.formatted(ONE_EVENT)).param("eventId", eventId).update();
     }
 
     Optional<UUID> findIncidentWithStatusChange(UUID eventId) {
@@ -89,6 +97,25 @@ class AuditSummaryRepository {
     }
 
     void addPeriods(UUID incidentUuid) {
-        jdbc.sql(ADD_PERIODS).param("incidentUuid", incidentUuid).update();
+        jdbc.sql(ADD_PERIODS.formatted(CHANGES_STATUS, ONE_INCIDENT))
+                .param("incidentUuid", incidentUuid)
+                .update();
+    }
+
+    void lockEvents() {
+        jdbc.sql(LOCK_EVENTS).update();
+    }
+
+    // Con truncate las consultas quedarían bloqueadas hasta el final
+    void deleteAll() {
+        jdbc.sql("delete from activity_by_day").update();
+        jdbc.sql("delete from staff_activity_by_day").update();
+        jdbc.sql("delete from incident_state_periods").update();
+    }
+
+    void addAll() {
+        jdbc.sql(ADD_ACTIVITY.formatted(ALL)).update();
+        jdbc.sql(ADD_STAFF_ACTIVITY.formatted(ALL)).update();
+        jdbc.sql(ADD_PERIODS.formatted(CHANGES_STATUS, ALL)).update();
     }
 }
