@@ -23,7 +23,7 @@ import java.lang.annotation.Target;
 
     class Validator implements ConstraintValidator<ValidDates, AuditEventQuery> {
 
-        private static final String OUT_OF_RANGE = "está fuera del rango admitido";
+        static final String OUT_OF_RANGE = "está fuera del rango admitido";
 
         @Override
         public boolean isValid(AuditEventQuery query, ConstraintValidatorContext context) {
@@ -42,7 +42,7 @@ import java.lang.annotation.Target;
             return valid;
         }
 
-        private static boolean reject(ConstraintValidatorContext context, String field, String message) {
+        static boolean reject(ConstraintValidatorContext context, String field, String message) {
             context.buildConstraintViolationWithTemplate(message).addPropertyNode(field).addConstraintViolation();
             return false;
         }

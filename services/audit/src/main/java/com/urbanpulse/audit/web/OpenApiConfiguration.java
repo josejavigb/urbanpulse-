@@ -50,9 +50,11 @@ class OpenApiConfiguration {
             if (path.startsWith("/api/")) {
                 item.readOperations().forEach(operation -> {
                     operation.setSecurity(List.of(new SecurityRequirement().addList(BEARER_AUTH)));
+                    boolean paged = operation.getParameters().stream()
+                            .anyMatch(parameter -> "pageToken".equals(parameter.getName()));
                     operation.getResponses()
-                            .addApiResponse("400", response(
-                                    "Un valor que no se puede leer (MALFORMED_REQUEST, INVALID_PAGE_TOKEN)"))
+                            .addApiResponse("400", response("Un valor que no se puede leer (MALFORMED_REQUEST"
+                                    + (paged ? ", INVALID_PAGE_TOKEN)" : ")")))
                             .addApiResponse("401", response(
                                     "Sin token o con uno no válido (UNAUTHENTICATED, INVALID_TOKEN)"))
                             .addApiResponse("403", response("El rol no es AUDITOR ni ADMIN (FORBIDDEN)"))

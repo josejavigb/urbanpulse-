@@ -149,7 +149,7 @@ El contrato se regenera, en este paso y en los dos siguientes, con `./mvnw -Dtes
   - `AuditStatsWebTest`: la respuesta entera de cada ruta, 366 y 367 días, y fechas ausentes o al revés;
   - `AuditStatsIntegrationTest`: por día y por semana, semana cortada por el periodo, mediana y p90 con valores conocidos, y las mismas cifras calculadas directamente sobre el registro.
 - Verificar: `./mvnw -q -Dtest='AuditStats*Test,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 8. Actividad por persona
 

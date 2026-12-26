@@ -26,7 +26,10 @@ class AuditReadAccessIntegrationTest {
     // Una línea por ruta de lectura, con los parámetros que necesite para responder 200
     static Stream<String> routes() {
         return Stream.of(
-                "/api/v1/audit-events");
+                "/api/v1/audit-events",
+                "/api/v1/audit-stats/activity?from=2026-12-01&to=2026-12-31",
+                "/api/v1/audit-stats/reopened-rejected?from=2026-12-01&to=2026-12-31",
+                "/api/v1/audit-stats/state-durations?from=2026-12-01&to=2026-12-31");
     }
 
     static Stream<Arguments> routesByRole() {
