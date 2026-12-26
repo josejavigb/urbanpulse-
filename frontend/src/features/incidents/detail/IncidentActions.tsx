@@ -28,7 +28,7 @@ export function IncidentActions({ incident, available, onChanged }: {
   if (user?.role === 'CITIZEN' && (available.actions.length > 0 || answered)) {
     // Mantener ReopenAction después del éxito conserva su confirmación hasta salir del detalle.
     return <ReopenAction incidentId={incident.id} actions={available.actions} disabled={loading}
-      onChanged={() => { setAnswered(true); onChanged() }} />
+      onChanged={() => { setAnswered(true); onChanged() }} onRefresh={onChanged} />
   }
   return null
 }

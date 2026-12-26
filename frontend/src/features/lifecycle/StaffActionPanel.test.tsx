@@ -352,7 +352,7 @@ describe('StaffActionPanel: asignar a un departamento', () => {
   })
 
   it.each([
-    [422, 'INVALID_DEPARTMENT', 'Ese departamento ya no está disponible.'],
+    [422, 'INVALID_DEPARTMENT', 'Ese departamento ya no está disponible. Elige otro.'],
     [409, 'ASSIGNMENT_CONFLICT', 'No se ha podido asignar.'],
   ] as const)('un %i %s muestra su texto', async (status, code, text) => {
     departmentsRespond(DEPARTMENTS)
@@ -365,7 +365,10 @@ describe('StaffActionPanel: asignar a un departamento', () => {
     await user.type(screen.getByLabelText('Motivo'), 'Motivo')
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    // El del departamento se pinta en su campo y el otro en el aviso
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    if (code === 'INVALID_DEPARTMENT') expect(screen.getByLabelText('Departamento')).toHaveAttribute('aria-invalid', 'true')
+    else expect(screen.getByRole('alert')).toHaveTextContent(text)
   })
 
   it('en curso reasigna con el aviso, confirma "Incidencia asignada." y recarga el detalle (spec lifecycle/018, criterio 23)', async () => {
@@ -506,5 +509,105 @@ describe('StaffActionPanel: cambiar la prioridad', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
+  })
+})
+
+describe('StaffActionPanel: durante un envío (spec lifecycle/023, criterio 25)', () => {
+  // La acción queda pendiente hasta que el test la contesta
+  function pendingAction(): (status: number) => void {
+    let respond: (status: number) => void = () => {}
+    server.use(http.post('*/api/v1/incidents/:action', async () => {
+      const status = await new Promise<number>(resolve => { respond = resolve })
+      return status === 200
+        ? HttpResponse.json({ id: 42, status: 'VALIDATED' })
+        : HttpResponse.json({ status, code: 'INTERNAL_ERROR', requestId: 'req-test' }, { status })
+    }))
+    return status => respond(status)
+  }
+
+  it.each([
+    ['con motivo', 'OPERATOR', 'REPORTED', 'Validar', 'Rechazar', true],
+    ['con "¿Seguro?"', 'OPERATOR', 'RESOLVED', 'Cerrar', 'Reabrir', false],
+    ['al cambiar la prioridad', 'OPERATOR', 'REPORTED', 'Cambiar prioridad', 'Rechazar', true],
+    ['al asignar', 'OPERATOR', 'VALIDATED', 'Asignar a un departamento', 'Rechazar', true],
+  ] as const)('regression: %s, los otros botones se desactivan mientras se envía y vuelven si falla', async (_, role, status, label, other, withReason) => {
+    departmentsRespond([{ id: 4, name: 'Limpieza', active: true }])
+    const respond = pendingAction()
+    renderPanel(role, status)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: label }))
+    if (label === 'Cambiar prioridad') await user.selectOptions(screen.getByLabelText('Prioridad'), 'Alta')
+    if (label === 'Asignar a un departamento') await user.selectOptions(await screen.findByLabelText('Departamento'), 'Limpieza')
+    if (withReason) await user.type(screen.getByLabelText('Motivo'), 'Mi motivo')
+
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(screen.getByRole('button', { name: other })).toBeDisabled()
+    expect(screen.getByRole('button', { name: label })).toBeDisabled()
+    respond(500)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: other })).toBeEnabled()
+    if (withReason) expect(screen.getByLabelText('Motivo')).toHaveValue('Mi motivo')
+  })
+
+  it('regression: si el formulario se cierra por un cambio de estado durante el envío, el panel se desbloquea al responder', async () => {
+    const respond = pendingAction()
+    const panel = (status: IncidentStatus) =>
+      <SessionProvider><StaffActionPanel incidentId={42} status={status} actions={ANSWERS.OPERATOR[status]!} disabled={false} onChanged={vi.fn()} /></SessionProvider>
+    const { rerender } = renderWithSession(
+      <StaffActionPanel incidentId={42} status="REPORTED" actions={ANSWERS.OPERATOR.REPORTED!} disabled={false} onChanged={vi.fn()} />, 'OPERATOR')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Validar' }))
+    await user.type(screen.getByLabelText('Motivo'), 'Motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    rerender(panel('VALIDATED'))
+    expect(await screen.findByRole('button', { name: 'Rechazar' })).toBeDisabled()
+    respond(500)
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rechazar' })).toBeEnabled())
+  })
+})
+
+describe('StaffActionPanel: otra persona ha cambiado la incidencia (spec lifecycle/023, criterio 26)', () => {
+  it.each(['INVALID_STATUS_TRANSITION', 'INCIDENT_LOCKED', 'ASSIGNMENT_CONFLICT', 'INCIDENT_NOT_ACCEPTING_PRIORITY'])(
+    'regression: un 409 %s ofrece "Actualizar incidencia", que recarga el detalle y conserva el motivo', async code => {
+      actionsRespond({ action: 'validate', status: 409, code })
+      const onChanged = renderPanel('OPERATOR', 'REPORTED')
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Validar' }))
+      await user.type(screen.getByLabelText('Motivo'), 'Mi motivo')
+      await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+      await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+
+      expect(onChanged).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Motivo')).toHaveValue('Mi motivo')
+    })
+
+  it('regression: en el "¿Seguro?" también se puede actualizar', async () => {
+    actionsRespond({ action: 'start', status: 409, code: 'INVALID_STATUS_TRANSITION' })
+    const onChanged = renderPanel('TECHNICIAN', 'ASSIGNED')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('¿Seguro?')).toBeInTheDocument()
+  })
+
+  it('un 409 PRIORITY_UNCHANGED no ofrece actualizar: la incidencia no ha cambiado', async () => {
+    actionsRespond({ action: 'validate', status: 409, code: 'PRIORITY_UNCHANGED' })
+    renderPanel('OPERATOR', 'REPORTED')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Validar' }))
+    await user.type(screen.getByLabelText('Motivo'), 'Motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(within(await screen.findByRole('alert')).queryByRole('button')).not.toBeInTheDocument()
   })
 })

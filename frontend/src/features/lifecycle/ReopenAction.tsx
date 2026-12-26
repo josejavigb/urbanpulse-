@@ -8,7 +8,14 @@ import { runAction, type LifecycleAction } from './lifecycleApi'
 import { ReasonForm } from './ReasonForm'
 import './lifecycle.css'
 
-type Props = { incidentId: number; actions: LifecycleAction[]; disabled: boolean; onChanged: () => void }
+type Props = {
+  incidentId: number
+  actions: LifecycleAction[]
+  disabled: boolean
+  onChanged: () => void
+  /** Recarga sin haber respondido: otra persona ha cambiado la incidencia */
+  onRefresh: () => void
+}
 
 const DONE: Record<Outcome, UserMessage> = {
   reopened: { title: 'Incidencia reabierta.' },
@@ -22,9 +29,12 @@ type Outcome = 'reopened' | 'confirmed'
  * lifecycle/016, decisión 9): confirmar la resolución, con el "¿Seguro?" de ConfirmForm, o reabrirla con motivo. Cada
  * botón sale solo si available-actions trae su acción (spec lifecycle/023).
  */
-export function ReopenAction({ incidentId, actions, disabled, onChanged }: Props) {
+export function ReopenAction({ incidentId, actions, disabled, onChanged, onRefresh }: Props) {
   const [form, setForm] = useState<'reopen' | 'confirm' | null>(null)
   const [done, setDone] = useState<Outcome | null>(null)
+
+  // El formulario abierto se cierra si su acción deja de ofrecerse
+  if (form && !actions.includes(form === 'reopen' ? 'REOPEN' : 'CONFIRM')) setForm(null)
 
   function finish(outcome: Outcome) {
     setForm(null)
@@ -43,6 +53,7 @@ export function ReopenAction({ incidentId, actions, disabled, onChanged }: Props
           onSubmit={reason => runAction(incidentId, 'REOPEN', reason)}
           onCancel={() => setForm(null)}
           onDone={() => finish('reopened')}
+          onRefresh={onRefresh}
         />
       )}
       {form === 'confirm' && (
@@ -51,6 +62,7 @@ export function ReopenAction({ incidentId, actions, disabled, onChanged }: Props
           onConfirm={() => runAction(incidentId, 'CONFIRM')}
           onCancel={() => setForm(null)}
           onDone={() => finish('confirmed')}
+          onRefresh={onRefresh}
         />
       )}
       {form === null && (

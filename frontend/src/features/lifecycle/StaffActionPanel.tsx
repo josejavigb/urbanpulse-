@@ -72,6 +72,8 @@ export function StaffActionPanel({ incidentId, status, priority, actions, disabl
   const { user } = useSession()
   const [selected, setSelected] = useState<PanelAction | null>(null)
   const [done, setDone] = useState<UserMessage | null>(null)
+  // Con una petición en vuelo no se abre otra: su respuesta cerraría el formulario recién abierto
+  const [sending, setSending] = useState(false)
   const shown = (status === 'IN_PROGRESS' ? IN_PROGRESS_ORDER : ORDER).filter(action => actions.includes(action))
   // La acción elegida se cierra si cambia el estado o deja de ofrecerse, y no vuelve sola
   const [shownStatus, setShownStatus] = useState(status)
@@ -95,14 +97,14 @@ export function StaffActionPanel({ incidentId, status, priority, actions, disabl
     const onDone = () => finish(action)
     switch (action) {
       case 'ASSIGN':
-        return <AssignForm title={TITLES[action]} incidentId={incidentId} inProgress={status === 'IN_PROGRESS'} onCancel={close} onDone={onDone} />
+        return <AssignForm title={TITLES[action]} incidentId={incidentId} inProgress={status === 'IN_PROGRESS'} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
       case 'SET_PRIORITY':
-        return <PriorityForm title={TITLES[action]} incidentId={incidentId} priority={priority} onCancel={close} onDone={onDone} />
+        return <PriorityForm title={TITLES[action]} incidentId={incidentId} priority={priority} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
       case 'START':
       case 'CLOSE':
-        return <ConfirmForm title={TITLES[action]} onConfirm={() => runAction(incidentId, action)} onCancel={close} onDone={onDone} />
+        return <ConfirmForm title={TITLES[action]} onConfirm={() => runAction(incidentId, action)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
       default:
-        return <ReasonForm title={TITLES[action]} onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} />
+        return <ReasonForm title={TITLES[action]} onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
     }
   }
 
@@ -122,7 +124,7 @@ export function StaffActionPanel({ incidentId, status, priority, actions, disabl
               <Button
                 key={action}
                 block
-                disabled={disabled}
+                disabled={disabled || sending}
                 variant={action === 'REJECT' ? 'danger' : index === 0 ? 'primary' : 'secondary'}
                 aria-pressed={selected === action}
                 onClick={() => {

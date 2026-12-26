@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -148,6 +148,21 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Reintentar acciones' }))
     expect(await screen.findByLabelText('Nuevo comentario')).toBeEnabled()
     expect(screen.queryByText('No se han podido cargar las acciones.')).not.toBeInTheDocument()
+  })
+  it('regression: al actualizar tras un 409, el ciudadano que se queda sin acciones no ve la tarjeta vacía (spec lifecycle/023, criterio 26)', async () => {
+    let changed = false
+    server.use(http.get('*/api/v1/incidents/42/available-actions', () => HttpResponse.json(
+      { actions: changed ? [] : ['REOPEN', 'CONFIRM'], canContribute: true })),
+    http.post('*/api/v1/incidents/42\\:reopen', () => { changed = true; return problem(409, 'INVALID_STATUS_TRANSITION') }))
+    renderApp('/incidents/42', 'CITIZEN')
+    await userEvent.click(await screen.findByRole('button', { name: 'Reabrir incidencia' }))
+    await userEvent.type(screen.getByLabelText('Motivo'), 'Sigue igual')
+    await userEvent.click(screen.getByRole('button', { name: 'Reabrir incidencia' }))
+
+    await userEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '¿Sigue igual?' })).not.toBeInTheDocument())
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
   })
   it('al empezar conserva el mensaje y aparece la ficha de intervención', async () => {
     let status = 'ASSIGNED'

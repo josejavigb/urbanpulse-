@@ -1,4 +1,4 @@
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
@@ -15,7 +15,7 @@ function Card({ onChanged, offered = ['REOPEN', 'CONFIRM'], disabled = false }: 
   onChanged: () => void; offered?: LifecycleAction[]; disabled?: boolean
 }) {
   const [actions, setActions] = useState(offered)
-  return <ReopenAction incidentId={42} actions={actions} disabled={disabled} onChanged={() => { setActions([]); onChanged() }} />
+  return <ReopenAction incidentId={42} actions={actions} disabled={disabled} onChanged={() => { setActions([]); onChanged() }} onRefresh={onChanged} />
 }
 
 type Reopen = { body: unknown; authorization: string | null }
@@ -192,5 +192,47 @@ describe('ReopenAction: solo lo que responde available-actions (spec lifecycle/0
 
     expect(screen.getByRole('button', { name: 'Sí, está resuelta' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Reabrir incidencia' })).toBeDisabled()
+  })
+})
+
+describe('ReopenAction: otra persona ha cambiado la incidencia (spec lifecycle/023, criterio 26)', () => {
+  // La recarga del detalle trae las acciones que diga el test
+  function Refreshed({ after }: { after: LifecycleAction[] }) {
+    const [actions, setActions] = useState<LifecycleAction[]>(['REOPEN', 'CONFIRM'])
+    return <ReopenAction incidentId={42} actions={actions} disabled={false} onChanged={vi.fn()} onRefresh={() => setActions(after)} />
+  }
+
+  async function failAndRefresh(after: LifecycleAction[]) {
+    reopenResponds(409, { code: 'INVALID_STATUS_TRANSITION' })
+    renderWithSession(<Refreshed after={after} />, 'CITIZEN')
+    const user = await openWithReason('Sigue igual')
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+  }
+
+  it('regression: actualiza y, si aún se puede reabrir, conserva el formulario y el motivo', async () => {
+    await failAndRefresh(['REOPEN'])
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Sigue igual')
+  })
+
+  it('regression: si tras actualizar ya no se puede reabrir, cierra el formulario', async () => {
+    await failAndRefresh(['CONFIRM'])
+
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Sí, está resuelta' })).toBeInTheDocument()
+  })
+
+  it('regression: en el "¿Seguro?" actualiza y, si ya no se puede confirmar, lo cierra', async () => {
+    confirmResponds(409, { code: 'INCIDENT_LOCKED' })
+    renderWithSession(<Refreshed after={['REOPEN']} />, 'CITIZEN')
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: 'Sí, está resuelta' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+
+    expect(screen.queryByText('¿Seguro?')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reabrir incidencia' })).toBeInTheDocument()
   })
 })
