@@ -8,8 +8,8 @@ import com.urbanpulse.backend.incidents.IncidentService;
 /**
  * Roles que pueden consultar los historiales de asignaciones y de prioridad: solo el personal (specs lifecycle/002 y
  * lifecycle/004). El historial de estados también lo ve el ciudadano dueño, así que tiene sus propios roles en
- * StatusChangeService. También decide cómo se lee la incidencia antes de devolver un historial: el técnico solo lee las
- * de su ámbito (spec incidents/011).
+ * StatusHistoryService. También decide cómo se lee la incidencia antes de devolver esos historiales o la sugerencia:
+ * el técnico solo lee las de su ámbito (spec incidents/011).
  */
 final class HistoryRoles {
 

@@ -34,8 +34,6 @@ public class StatusChangeService {
     /** Motivo del StatusChange cuando el ciudadano confirma la resolución (spec 016, decisión 6). */
     static final String CONFIRMATION_REASON = "Resolución confirmada por el ciudadano";
 
-    private static final Role[] HISTORY_ROLES = {Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
-
     /** Máximo de incidencias por página de resolutionDates (spec 013, decisión 6). */
     private static final int MAX_RESOLUTION_DATES_PAGE_SIZE = 1000;
 
@@ -205,24 +203,6 @@ public class StatusChangeService {
                 CONFIRMATION_REASON);
     }
 
-    /** Historial, del cambio más reciente al más antiguo. El ciudadano solo ve el de las suyas (criterio 6). */
-    @Transactional(readOnly = true)
-    public CursorPage<StatusChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
-
-        currentUserService.requireAnyRole(HISTORY_ROLES);
-        PageCursor cursor = CursorPages.decode(pageToken);
-        if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
-            incidentService.findForCurrentUser(incidentId);
-        } else {
-            HistoryRoles.readIncident(currentUserService, incidentService, incidentId);
-        }
-        return CursorPages.fetch(cursor, pageSize,
-                limit -> statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
-                (after, limit) -> statusChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
-                        after.id(), limit),
-                change -> new PageCursor(change.getCreatedAt(), change.getId()), this::toResponse);
-    }
-
     /**
      * Fechas de resolución y cierre y departamento activo de cada incidencia, por incidentId ascendente (spec 013). Es
      * para el relleno del panel de search (ADR-0019), que no tiene petición: no exige rol.
@@ -264,19 +244,5 @@ public class StatusChangeService {
                 transition.fromStatus(), action.targetStatus(), reason, Instant.now()));
         eventPublisher.publishEvent(LifecycleAudit.of(action, transition.incident().uuid(), saved));
         return transition.incident();
-    }
-
-    /** Convierte un StatusChange en su respuesta de historial. */
-    private StatusChangeResponse toResponse(StatusChange change) {
-
-        return new StatusChangeResponse(
-                change.getId(),
-                change.getIncidentId(),
-                change.getActorId(),
-                change.getFromStatus().name(),
-                change.getToStatus().name(),
-                change.getReason(),
-                change.getCreatedAt()
-        );
     }
 }

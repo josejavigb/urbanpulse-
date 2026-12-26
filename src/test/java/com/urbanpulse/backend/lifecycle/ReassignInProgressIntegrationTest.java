@@ -114,7 +114,10 @@ class ReassignInProgressIntegrationTest {
         assertThat(JsonPath.<String>read(changes, "$.items[0].fromStatus")).isEqualTo("IN_PROGRESS");
         assertThat(JsonPath.<String>read(changes, "$.items[0].toStatus")).isEqualTo("ASSIGNED");
         assertThat(JsonPath.<String>read(changes, "$.items[0].reason")).isEqualTo(REASON);
-        assertThat(JsonPath.<Integer>read(changes, "$.items[0].actorId").longValue()).isEqualTo(operator);
+        assertThat(JsonPath.<String>read(changes, "$.items[0].actor.type")).isEqualTo("SELF");
+        assertThat(jdbc.queryForObject("""
+                select actor_id from status_changes where incident_id = ?
+                order by created_at desc, id desc limit 1""", Long.class, incidentId)).isEqualTo(operator);
 
         // then: avisos de retirada a T1, de asignación a T2 y de "asignada" al ciudadano (criterios 15 y 18)
         await().atMost(MAX_WAIT).until(() -> notices(first, incidentId, WITHDRAWN) == 1

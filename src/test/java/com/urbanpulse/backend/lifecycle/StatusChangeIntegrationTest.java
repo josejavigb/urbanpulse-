@@ -304,6 +304,27 @@ class StatusChangeIntegrationTest {
     }
 
     @Test
+    void history_asOwnerCitizen_hidesTheReasonThatTheTableKeeps() throws Exception {
+        // given (spec lifecycle/023, criterio 10): el motivo de validar no llega al ciudadano
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = reportedIncidentOf(citizen);
+        long operator = asUser(Role.OPERATOR);
+        action(incidentId, "validate", REASON);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        String body = history(incidentId, null, null).getResponse().getContentAsString();
+
+        // then
+        assertThat(JsonPath.<Object>read(body, "$.items[0].reason")).isNull();
+        assertThat(changesOf(incidentId)).singleElement()
+                .satisfies(change -> {
+                    assertThat(((Number) change.get("actor_id")).longValue()).isEqualTo(operator);
+                    assertThat(change).containsEntry("reason", REASON);
+                });
+    }
+
+    @Test
     void admin_seesHistoryButGets403OnEveryTransition() throws Exception {
         // given
         long incidentId = reportedIncident();

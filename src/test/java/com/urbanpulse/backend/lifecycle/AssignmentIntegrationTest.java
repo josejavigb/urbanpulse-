@@ -311,8 +311,9 @@ class AssignmentIntegrationTest {
 
         // then
         assertThat(JsonPath.<List<String>>read(body, "$.items[*].reason")).containsExactly("Es de parques", REASON);
-        assertThat(JsonPath.<List<Integer>>read(body, "$.items[*].actorId"))
-                .containsOnly((int) operator);
+        assertThat(JsonPath.<List<String>>read(body, "$.items[*].actor.type")).containsOnly("SELF");
+        assertThat(jdbc.queryForList("select actor_id from status_changes where incident_id = ?", Long.class,
+                incidentId)).containsOnly(operator);
         assertThat(assignmentsOf(incidentId)).hasSize(2);
     }
 
