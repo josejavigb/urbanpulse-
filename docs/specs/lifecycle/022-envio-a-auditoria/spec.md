@@ -48,7 +48,7 @@ El servicio ya sabe recibir ([spec 020](../020-servicio-auditoria-minimo/spec.md
 5. **El número interno de una incidencia no sale de la aplicación:** fuera solo se conoce por su UUID (**identificador público**). Si la incidencia no tiene UUID, se envía que era una incidencia, sin número.
 6. **Apagado por defecto y encendido en Docker Compose**, con una variable de entorno (**configuración externa**). En las pruebas de carga se mide con el envío encendido; apagado, solo como comparación, para ver cuánto cuesta enviar.
 7. **La comparación se da por buena con tres ejecuciones que terminen en 0, en días distintos**, y una de ellas tras parar y arrancar el servicio. Es la condición para empezar a retirar `audit_logs` (paso 6 del DD-003).
-8. **No se espera a la PR [#371](https://github.com/josejavigb/urbanpulse-/pull/371).** Hasta que entre, el evento de elegir un activo urbano llega sin el UUID de la incidencia. Se acepta así: es mejor tener el registro incompleto que perderlo. Ese UUID falta en los dos registros, así que la comparación no cambia.
+8. **No se espera a la PR [#371](https://github.com/josejavigb/urbanpulse-/pull/371).** Hasta que entre, el evento de elegir un activo urbano llega sin el UUID de la incidencia. Se acepta así: es mejor tener el registro incompleto que perderlo. Ese UUID falta en los dos registros, así que la comparación no cambia. *(26 de diciembre)* La #371 ya está en `develop`: el evento lleva el UUID, y solo falta en las incidencias que guardaron su contexto antes de ese cambio.
 9. **El servicio se protege antes de empezar a recibir** (añadido el 26 de diciembre):
    - La clave se comprueba sobre la misma ruta que resuelve Spring, y no sobre el texto de la URL. Sin clave configurada, no arranca (**autenticación** y **gestión segura de secretos**).
    - Cada campo tiene su límite, igual que su columna. Lo que no cabe da 422 y no 500, que la aplicación reintentaría sin fin (**validación de entradas**).
@@ -166,7 +166,7 @@ No cambia ninguna tabla. Una migración del servicio añade un trigger que impid
 |---|---|
 | `identity` | Gana dos clases nuevas y no cambia ninguna de las que hay. La PR la revisa @IgnacioUMA |
 | `shared` | Se usa su canal de envío (spec [`shared/004`](../../shared/004-canal-de-entrega-entre-servicios/spec.md)) sin cambiarlo. Una propiedad más |
-| `urbancontext` | Falta el UUID en un tipo de evento. Lo añade la PR #371, abierta |
+| `urbancontext` | No cambia. El evento de elegir un activo lleva el UUID desde la PR [#371](https://github.com/josejavigb/urbanpulse-/pull/371) |
 | `incidents` y `search` | No cambian |
 
 **Fuera de los módulos:** el servicio de auditoría guarda igual que antes, con el código más simple. Además deja en el log una línea por evento, con su id y su tipo, y escribe los logs en JSON en Docker ([ADR-0027](../../../architecture/adrs/0027-observabilidad-y-pruebas-de-carga.md)).
