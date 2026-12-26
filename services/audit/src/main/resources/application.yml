@@ -1,0 +1,23 @@
+spring:
+  application:
+    name: audit-service
+  datasource:
+    url: ${AUDIT_DB_URL}
+    username: ${AUDIT_DB_USER}
+    password: ${AUDIT_DB_PASSWORD}
+  flyway:
+    enabled: true
+
+server:
+  port: 8080
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+audit:
+  service-key: ${AUDIT_SERVICE_KEY}

@@ -8,7 +8,7 @@ fecha: 2026-12-12
 
 # 011 · Acceso del personal por asignación
 
-[#192](https://github.com/josejavigb/urbanpulse-/issues/192) · V1-05 · D-22 · Amplía [incidents/008](../008-acceso-personal/spec.md).
+[#192](https://github.com/josejavigb/urbanpulse-/issues/192) · V1-05 · D-22 · Amplía [incidents/008](../008-acceso-personal/spec.md). Implementada en [#346](https://github.com/josejavigb/urbanpulse-/pull/346), fusionada en `develop` el 2026-12-15.
 
 ## Objetivo
 

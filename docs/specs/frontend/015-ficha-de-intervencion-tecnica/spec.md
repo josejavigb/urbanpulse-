@@ -75,4 +75,15 @@ Solo archivos del detalle y sus tests. Reutilizar `detailApi`, adjuntos/descarga
 
 ## Preguntas abiertas
 
-Ninguna sobre las tres decisiones aprobadas. La integración con #192/#204 y la evolución de adjuntos #198 siguen siendo dependencias de sus responsables; esta aprobación no cambia sus contratos ni autoriza modificar esos bloques. La dependencia inicial de #275 quedó satisfecha antes de implementar. La integración del 503 de #291 está verificada sobre `develop 984cf93`: 1689 tests backend y 591 frontend, lint/build correctos, actualización real de BD y recuperación del almacén sin duplicados. [Plan](plan.md), [verificación inicial](verificacion-real.md) y [prueba real de actualización/almacén](verificacion-almacen-real.md). Pendiente de revisión humana y CI de #309; no cierra todo #231.
+### Estado de integración actual
+
+#346/#192 y #198/#309 están integradas. Las referencias anteriores a permisos
+futuros describen la entrega inicial; la política vigente es incidents/011.
+La ficha no amplía permisos por rol ni los deduce de la UI: el servidor decide
+en cada petición. #362 aporta los tres casos HTTP con JWT reutilizados y datos
+reales de asignación/equipo, más la evidencia de retirada de acciones al refrescar
+con 403/404 en los tests de componentes existentes. El recorrido de bandeja,
+móvil/escritorio y ambos temas consta en #231. No quedan cambios funcionales
+propios de esta ficha; su cobertura permanente queda pendiente de integrar #362.
+
+No quedan preguntas abiertas sobre esta ficha. #275/#291/#309/#346 y el recorrido de bandeja ya están integrados o acreditados; no son bloqueos pendientes. Se conservan el [plan](plan.md), la [verificación inicial](verificacion-real.md), la [prueba real del almacén](verificacion-almacen-real.md) y la [verificación de permisos](verificacion-permisos-reales.md), distinguiendo sus fechas y tipos de prueba. El cierre de #205/#231 queda vinculado a la revisión e integración de #362, sin ampliar tareas de Javier ni modificar módulos ajenos.

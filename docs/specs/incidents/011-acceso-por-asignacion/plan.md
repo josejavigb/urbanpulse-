@@ -186,7 +186,7 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
 - `OpenApiContractTest`: se regenera con `-DupdateSnapshot=true` solo si cambia el contrato. Las rutas y los DTO no cambian.
 - Subagente `spec-verifier` con `docs/specs/incidents/011-acceso-por-asignacion/spec.md`, y `/code-review` sobre el diff.
 - La spec pasa a `estado: implementada`.
-- [x] Hecho, salvo el estado de la spec.
+- [x] Hecho. La spec pasó a `implementada` al fusionar #346 (2026-12-15).
   - CHANGELOG: entrada en `[Unreleased]` → Changed.
   - `.\mvnw.cmd -B verify`: 2399 tests, 0 fallos, 0 errores, 0 omitidos.
   - `OpenApiContractTest`: regenerado en el paso 7, porque cambió la descripción del mapa.
@@ -200,7 +200,7 @@ Rehecho tras #317 (designación de técnico o equipo, `lifecycle/015`), #327 (eq
     - un punto podía salir dos veces si su prioridad cambiaba entre dos lotes, porque los lotes no comparten instantánea. Lo reproduce `IncidentMapScopeIntegrationTest.findForMap_priorityLoweredBetweenBatches_returnsEachPointOnce` (`@Tag("regression")`), que falló antes de corregirlo. `findForMap` lleva la cuenta de los ids ya vistos;
     - `MAX_IDS_PER_CALL` se deriva de `IncidentMapCriteria.MAX_LIMIT + 1`.
   - Olores menores que no se tocan: el `deny` repetido en `checkAccess`, la regla de visibilidad escrita tres veces en el script de medición y dos nombres de test algo largos.
-  - La spec está `aprobada` y pasa a `implementada` al fusionar la PR.
+  - La spec pasó de `aprobada` a `implementada` al fusionar la PR (#346, 2026-12-15).
 
 ### 10. `lifecycle`: implementar la interfaz (paso de José, dentro de la misma PR, Refs #192)
 
@@ -248,5 +248,4 @@ Paso de `lifecycle`. Empezó como una segunda PR encima de la rama de la primera
 - **No se fusiona sin el paso 10.** Con solo el bean que cierra, los técnicos dejan de ver incidencias. Desde 2026-12-15 todo va en la misma PR.
 - La pregunta abierta 1 (ADR-0019, IgnacioUMA) sigue abierta y no bloquea el paso 1.
 - Técnico autor y estado de una subida: resueltos el 2026-12-12 (ver la spec). El estado de una subida no cambia.
-- Los datos de la demo con aportes de técnicos dependen del ámbito del técnico. Pendiente de comprobar con la demo antes de fusionar.
 - La pantalla del mapa para el técnico (`frontend/018`) es de Javi y queda fuera de esta spec.

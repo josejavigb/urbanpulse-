@@ -21,6 +21,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Duration;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -66,6 +67,13 @@ class IncidentCreationAuditIntegrationTest {
         await().atMost(Duration.ofSeconds(15)).until(() -> countAudit(audit.eventId().toString()) == 1);
         assertThat(audit.occurredAt()).isEqualTo(response.createdAt());
         assertThat(countMap()).isEqualTo(before + 1);
+        // La fila guardada lleva el UUID de la incidencia (spec shared/005, ADR-0018) y ningún cambio de estado
+        assertThat(audit.incidentUuid()).isEqualTo(response.uuid());
+        assertThat(jdbc.queryForObject(
+                "select incident_uuid from audit_logs where event_id::text = ?", UUID.class, audit.eventId().toString()))
+                .isEqualTo(response.uuid());
+        assertThat(count("select count(*) from audit_logs where event_id::text = ? and from_status is null and to_status is null",
+                audit.eventId().toString())).isEqualTo(1);
 
         mvc.perform(get("/api/v1/audit-logs").param("resourceType", "INCIDENT")
                         .param("resourceId", response.id().toString()))
