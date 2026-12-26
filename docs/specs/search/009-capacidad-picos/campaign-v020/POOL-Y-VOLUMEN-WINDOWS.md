@@ -98,6 +98,7 @@ export EXP2_BACKEND_CPUS=2 EXP2_BACKEND_MEMORY=2147483648
 export EXP2_POSTGRES_CPUS=2 EXP2_POSTGRES_MEMORY=2147483648
 export EXP2_K6_CPUS=2 EXP2_K6_MEMORY=1610612736
 export ACCOUNTS=volume SIZE=10000 URBANPULSE_CONTEXT_IMPORT_ENABLED=false
+export VOLUME_WORK_DB=urbanpulse_bench VOLUME_DB_SERVICE=postgres
 if [[ -z "${JWT_SECRET:-}" ]]; then export JWT_SECRET="$(openssl rand -base64 48)"; fi
 docker compose --profile app --profile observability --profile loadtest config --quiet
 docker compose --profile app create --no-build backend
