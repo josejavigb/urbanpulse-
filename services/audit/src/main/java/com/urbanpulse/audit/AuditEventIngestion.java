@@ -1,5 +1,6 @@
 package com.urbanpulse.audit;
 
+import com.urbanpulse.audit.summary.AuditSummaries;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -16,11 +17,13 @@ import tools.jackson.databind.json.JsonMapper;
 public class AuditEventIngestion {
 
     private final AuditEventRepository repository;
+    private final AuditSummaries summaries;
     private final JsonMapper jsonMapper;
     private final SecureRandom random = new SecureRandom();
 
-    AuditEventIngestion(AuditEventRepository repository, JsonMapper jsonMapper) {
+    AuditEventIngestion(AuditEventRepository repository, AuditSummaries summaries, JsonMapper jsonMapper) {
         this.repository = repository;
+        this.summaries = summaries;
         this.jsonMapper = jsonMapper;
     }
 
@@ -41,11 +44,15 @@ public class AuditEventIngestion {
 
         boolean created = repository.insertEvent(
                 envelope, detailHash, jsonMapper.writeValueAsString(payload), actorNameToStore(envelope.actor()));
-        // Si es repetido no se toca nada: el primero queda intacto
-        if (created && detail != null) {
+        // Si es repetido no se toca nada: el primero queda intacto y no se vuelve a contar
+        if (!created) {
+            return false;
+        }
+        if (detail != null) {
             repository.insertText(envelope.eventId(), detail, salt);
         }
-        return created;
+        summaries.add(envelope.eventId());
+        return true;
     }
 
     private byte[] newSalt() {
