@@ -25,6 +25,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [017 · Plazo de cierre por categoría](017-plazo-de-cierre-por-categoria/spec.md) | Plazo de cierre automático por categoría (`/api/v1/auto-close-deadlines`, solo `ADMIN`, y la pantalla `/admin/auto-close-deadlines`) y aviso al ciudadano antes del cierre | RF12, RF14, RF18 | #227 |
 | [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
 | [021 · Máximo de cierres por ejecución](021-maximo-de-cierres-por-ejecucion/spec.md) | El cierre automático cierra como mucho 10.000 incidencias por ejecución y deja el resto para las siguientes | RF12 | #384 |
+| [024 · Consultas de auditoría](024-consultas-de-auditoria/spec.md) | En el servicio de auditoría: la historia de cada incidencia, cuatro indicadores con sus tablas resumen, y sus métricas. Solo leen el auditor y el administrador | RF02, RF12, RF18 | #244 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 

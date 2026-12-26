@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF02, RF12, RF18]
 autor: Jose Javier
@@ -49,6 +49,7 @@ El servicio ya guarda cada acción ([spec 022](../022-envio-a-auditoria/spec.md)
      | 10 | 2.493 ms | 1.073 ms |
 
    - **Es una medición previa:** la comparación se repite al medir las consultas, en `medicion.md`, y el RQ-5 se confirma con k6. Con diez a la vez tampoco se cumple; lo más caro son la mediana y el p90, que cubrirá la caché (#388).
+   - *(26 de diciembre de 2026)* Repetida con las consultas definitivas ([medicion.md](medicion.md#calcular-sobre-el-registro-o-leer-las-tablas-resumen)), las tablas resumen son unas cuatro veces más rápidas. Con un año de periodo y cuatro consultas a la vez, el p95 es de 506 ms, en el límite del objetivo.
    - **Coste:** guardar un evento pasa de 0,6 a 2 ms (p95). Nadie espera por ello, porque el envío va aparte.
 2. **Las tablas resumen se actualizan en la misma transacción que el evento, y solo si es nuevo** (**Idempotent Consumer**). Así no pueden contar dos veces un evento repetido ni quedarse sin uno guardado (**fiabilidad**).
 3. **Los periodos de una incidencia se recalculan enteros con cada cambio de estado.**

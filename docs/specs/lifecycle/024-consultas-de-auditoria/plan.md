@@ -195,14 +195,14 @@ Se repite también la comparación entre calcular sobre el registro y leer las t
   - `docs/specs/lifecycle/README.md` y `CHANGELOG.md`.
 - Cómo se comprueba: se siguen los comandos del README con Docker Compose. Se valida una incidencia, se consulta su historia con el usuario `auditor@urbanpulse.dev`, se reconstruye y se repite la consulta: sale lo mismo.
 - Verificar: `docker compose --profile app config --quiet`, desde la raíz.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
 - [ ] `./mvnw -B verify` en verde en `services/audit/`, en el CI de la PR.
-- [ ] `services/audit/docs/openapi.json` regenerado. El de la aplicación no cambia.
-- [ ] `workspace.dsl` al día.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `services/audit/docs/openapi.json` regenerado. El de la aplicación no cambia.
+- [x] `workspace.dsl` al día.
+- [x] Cada criterio de aceptación tiene su test:
 
 | Criterio | Test |
 |---|---|
