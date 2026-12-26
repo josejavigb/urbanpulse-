@@ -1,7 +1,7 @@
 # Plan · 012 · Base independiente del servicio de datos externos
 
-Spec: [spec.md](spec.md). Propuesta para revisión; no autoriza código antes de
-su aprobación. Refs #243; no cierra el microservicio obligatorio ni #389.
+Spec: [spec.md](spec.md). Aprobado expresamente por Fernando y José en #391 el
+26/12/2026. Refs #243; no cierra el microservicio obligatorio ni #389.
 
 ## Pasos
 
@@ -14,7 +14,7 @@ su aprobación. Refs #243; no cierra el microservicio obligatorio ni #389.
 - Tests: ExternalDataApplicationTest (CA1), arranque contra PostgreSQL 16 real;
   comprobación de datasource/ausencia de acceso a otras bases.
 - Verificar: `cd services/external-data && ./mvnw -B -Dtest=ExternalDataApplicationTest test`.
-- [ ] Hecho
+- [x] Hecho: 1 test de arranque/datasource/Flyway con PostgreSQL 16, sin monolito.
 
 ### 2. Operación, contrato y observabilidad
 

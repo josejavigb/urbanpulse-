@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: urbancontext
 rf: [RF23, RF26]
 autor: Juanjo
@@ -94,14 +94,14 @@ No modifica los catálogos, fotos, selección ni coordenadas actuales de P5.
   el patrón de observabilidad. #376 ya aporta un servicio independiente real.
 - [CONFIRMADO] La fuente municipal anterior se verificó en #170. Esto no valida
   callejero ni AEMET, ni autoriza duplicar geometría/parser en otro proyecto.
-- [CONFIRMADO] Las decisiones 4/6 de #197 ya tienen respuesta; ADR-0029 aún está
-  proposed en develop hasta aceptación formal. No bloquea este proceso vacío.
+- [CONFIRMADO] ADR-0029 aceptado mediante #392 y modelo inicial de reportes
+  integrado en #353. La unión/separación y su cableado aún no están implementados.
 - [INFERIDO] JDBC, sin JPA en esta base, como en audit; facilita propiedad de
   datasource y no impone aún un modelo de datos externo.
 - [INFERIDO] Un solo proceso por servicio, sin puertos al host ni autenticación
   de usuario innecesaria al no existir API de negocio.
 
-Sin preguntas de contrato pendientes **dentro de este incremento**. Se solicita
-aprobación explícita de esta spec y de plan.md antes de crear código, conforme
-AGENTS.md. Las decisiones del incremento siguiente se separan en acuerdos.md;
-no se convierten en motivo para esperar a iniciar esta base tras su aprobación.
+Sin preguntas de contrato pendientes **dentro de este incremento**. Fernando y
+José aprobaron expresamente la spec y el plan en #391 el 26/12/2026. Se inicia
+la implementación sobre develop 0a393cb9, con #387 ya integrada. Las decisiones
+del incremento siguiente se separan en acuerdos.md y no bloquean esta base.
