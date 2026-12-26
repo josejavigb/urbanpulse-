@@ -133,7 +133,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `IncidentSplitIntegrationTest`: nueva en `REPORTED`, sin técnico y con UUID nuevo; aportes movidos; el origen conserva el resto; único reporte, estado final o reporte ajeno → 409/404; idempotencia;
   - test web: 400 sin clave, 401, 403 para otros roles y 422.
 - **Verificar:** `./mvnw -Dtest='IncidentSplitIntegrationTest,IncidentControllerTest' test`, y regenerar `OpenApiContractTest -DupdateSnapshot=true`.
-- [ ] Hecho
+- [x] Hecho. `IncidentService.split`, `Incident.splitFrom` y `POST /incidents/{id}:split`. La incidencia nueva toma los datos de referencia y la fecha del reporte separado y no publica `IncidentCreated`. `IncidentSplitIntegrationTest` e `IncidentControllerTest`, 49 tests en verde; contrato regenerado.
 
 ### 9. Acceso del ciudadano por reporte (criterios 11, 13 y 14)
 

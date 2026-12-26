@@ -20,6 +20,11 @@ public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
     @Query("update Attachment a set a.incidentId = :to where a.incidentId = :from and a.reportId is not null")
     void moveReportContributions(@Param("from") Long from, @Param("to") Long to);
 
+    // Al separar, lo aportado desde el reporte se va con él (spec 018)
+    @Modifying(flushAutomatically = true)
+    @Query("update Attachment a set a.incidentId = :to where a.reportId = :reportId")
+    void moveReport(@Param("reportId") Long reportId, @Param("to") Long to);
+
     // Primera pagina y siguientes de los adjuntos de una incidencia (spec 005): dos metodos en vez de uno con
     // parametros nulos porque PostgreSQL no infiere el tipo de un parametro nulo. Solo se listan los AVAILABLE
     // (spec 016): una reserva PENDING, FAILED o EXPIRED no es visible. Los metodos conservan su nombre.

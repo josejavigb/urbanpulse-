@@ -16,6 +16,11 @@ public interface CommentRepository extends JpaRepository<Comment, Long> {
     @Query("update Comment c set c.incidentId = :to where c.incidentId = :from and c.reportId is not null")
     void moveReportContributions(@Param("from") Long from, @Param("to") Long to);
 
+    // Al separar, lo aportado desde el reporte se va con él (spec 018)
+    @Modifying(flushAutomatically = true)
+    @Query("update Comment c set c.incidentId = :to where c.reportId = :reportId")
+    void moveReport(@Param("reportId") Long reportId, @Param("to") Long to);
+
     // Primera pagina y siguientes de los comentarios de una incidencia (spec 006): dos metodos en vez de uno con
     // parametros nulos porque PostgreSQL no infiere el tipo de un parametro nulo.
     List<Comment> findByIncidentIdOrderByCreatedAtDescIdDesc(Long incidentId, Limit limit);

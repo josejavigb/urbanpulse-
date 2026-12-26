@@ -3,6 +3,7 @@ package com.urbanpulse.backend.incidents.web;
 import com.urbanpulse.backend.incidents.CitizenReportCriteria;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.incidents.IncidentSplitResponse;
 import com.urbanpulse.backend.incidents.IncidentSummary;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
@@ -17,6 +18,7 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.net.URI;
+import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +26,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -75,6 +78,29 @@ public class IncidentController {
     @GetMapping("/{id}")
     public IncidentResponse getIncident(@PathVariable Long id) {
         return incidentService.findForCurrentUser(id);
+    }
+
+    /**
+     * Separa un reporte de una incidencia a una nueva (spec incidents/018). Solo el OPERATOR, con Idempotency-Key
+     * obligatoria: repetirla con los mismos datos devuelve el mismo resultado.
+     */
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(
+            schema = @Schema(implementation = IncidentSplitResponse.class)))
+    @ApiResponse(responseCode = "400", description = "Falta Idempotency-Key o no es un UUID: MALFORMED_REQUEST", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Requiere el rol OPERATOR", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "INCIDENT_NOT_FOUND (no existe o está absorbida) o REPORT_NOT_FOUND (el reporte no es de la incidencia)", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "INCIDENT_NOT_SPLITTABLE (estado final o un solo reporte), INCIDENT_LOCKED, IDEMPOTENCY_KEY_REUSED (la clave ya se usó con otros datos) o IDEMPOTENCY_KEY_IN_PROGRESS (otra petición con la clave sigue en curso)", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/{id}:split")
+    public IncidentSplitResponse split(
+            @PathVariable Long id,
+            @Parameter(description = "UUID que identifica esta separación: repetirla con los mismos datos devuelve el mismo resultado sin separar dos veces")
+            @RequestHeader("Idempotency-Key") UUID idempotencyKey,
+            @Valid @RequestBody SplitIncidentRequest request) {
+        return incidentService.split(id, request.reportId(), request.reason(), idempotencyKey);
     }
 
     private ReportIncidentCommand toCommand(IncidentCreateRequest request) {

@@ -431,6 +431,56 @@ public class IncidentService {
                 () -> absorb(survivorId, absorbedId, actorId));
     }
 
+    /**
+     * Separa un reporte a una incidencia nueva en REPORTED, sin técnico y con UUID propio (spec incidents/018). El
+     * reporte y sus aportes se van; la de origen conserva lo demás. Repetir la clave con los mismos datos devuelve el
+     * mismo resultado.
+     *
+     * @throws ForbiddenException si quien lo pide no es OPERATOR
+     * @throws IncidentNotFoundException si no existe o está absorbida
+     * @throws ReportNotFoundException si la incidencia no tiene ese reporte
+     * @throws IncidentNotSplittableException si está en un estado final o solo tiene un reporte
+     * @throws IncidentLockedException si se agota la espera del bloqueo
+     * @throws IdempotencyKeyReusedException si la clave ya se usó con otros datos
+     * @throws IdempotencyKeyInProgressException si la primera petición con la clave sigue en curso
+     */
+    @Transactional
+    public IncidentSplitResponse split(Long originId, Long reportId, String reason, UUID idempotencyKey) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        Long actorId = currentUserService.currentUserId();
+        return operations.once(actorId, IncidentOperation.Type.SPLIT, idempotencyKey,
+                Arrays.asList(originId, reportId, reason), IncidentSplitResponse.class,
+                () -> splitOff(originId, reportId, actorId));
+    }
+
+    private IncidentSplitResponse splitOff(Long originId, Long reportId, Long actorId) {
+        Incident origin = lockForUpdate(originId);
+        if (origin.getMergedIntoId() != null) {
+            throw new IncidentNotFoundException(originId);
+        }
+        Report report = reportRepository.findById(reportId)
+                .filter(candidate -> candidate.getIncidentId().equals(originId))
+                .orElseThrow(() -> new ReportNotFoundException(reportId));
+        long reportCount = reportRepository.countByIncidentId(originId);
+        origin.requireSplittable(reportCount);
+
+        Instant now = Instant.now();
+        Incident created = incidentRepository.save(Incident.splitFrom(report, now));
+        // Primero el reporte (se escribe antes de la siguiente consulta): un aporte en curso lo tiene bloqueado
+        report.moveTo(created.getId());
+        attachmentRepository.moveReport(reportId, created.getId());
+        commentRepository.moveReport(reportId, created.getId());
+
+        eventPublisher.publishEvent(new IncidentReportSplit(originId, origin.getUuid(), created.getId(),
+                created.getUuid(), reportId, report.getReporterId(), actorId, now));
+        eventPublisher.publishEvent(AuditableAction.of(actorId, "INCIDENT_SPLIT", "INCIDENT", originId,
+                        "reportId=" + reportId + ", newIncidentId=" + created.getId() + ", newUuid=" + created.getUuid(),
+                        now)
+                .withIncident(origin.getUuid()));
+        return new IncidentSplitResponse(originId, origin.getUuid(), created.getId(), created.getUuid(),
+                Math.toIntExact(reportCount - 1));
+    }
+
     private IncidentMergeResult absorb(Long survivorId, Long absorbedId, Long actorId) {
         // Las dos filas en orden de id, para que dos uniones cruzadas no se interbloqueen (spec incidents/007)
         Incident first = lockForUpdate(Math.min(survivorId, absorbedId));

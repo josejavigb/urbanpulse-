@@ -13,7 +13,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.urbanpulse.backend.incidents.CitizenReportCriteria;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentNotSplittableException;
+import com.urbanpulse.backend.incidents.IncidentSplitResponse;
+import com.urbanpulse.backend.incidents.ReportNotFoundException;
+import com.urbanpulse.backend.shared.DomainException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -27,6 +33,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -69,6 +76,84 @@ class IncidentControllerTest {
                 .andExpect(jsonPath("$.uuid").value(INCIDENT_UUID.toString()))
                 .andExpect(jsonPath("$.status").value("REPORTED"))
                 .andExpect(jsonPath("$.createdAt").value("2026-10-24T09:30:00Z"));
+    }
+
+    private static final UUID KEY = UUID.fromString("0d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42");
+
+    @Test
+    void split_withValidRequest_returns200() throws Exception {
+        // given
+        UUID newUuid = UUID.fromString("7d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42");
+        when(incidentService.split(42L, 43L, "no es la misma", KEY))
+                .thenReturn(new IncidentSplitResponse(42L, INCIDENT_UUID, 44L, newUuid, 1));
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:split").header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reportId\": 43, \"reason\": \"no es la misma\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.originId").value(42))
+                .andExpect(jsonPath("$.originUuid").value(INCIDENT_UUID.toString()))
+                .andExpect(jsonPath("$.newIncidentId").value(44))
+                .andExpect(jsonPath("$.newUuid").value(newUuid.toString()))
+                .andExpect(jsonPath("$.originReportCount").value(1));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "no-es-un-uuid"})
+    void split_withoutAValidIdempotencyKey_returns400WithoutCallingService(String key) throws Exception {
+        // given
+        var request = post("/api/v1/incidents/42:split").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"reportId\": 43, \"reason\": \"x\"}");
+        if (!key.isEmpty()) {
+            request.header("Idempotency-Key", key);
+        }
+
+        // when / then
+        mvc.perform(request)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+        verifyNoInteractions(incidentService);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "{\"reason\": \"x\"}",
+            "{\"reportId\": 43}",
+            "{\"reportId\": 43, \"reason\": \"  \"}",
+            "{\"reportId\": 43, \"reason\": \"LARGE\"}"})
+    void split_withInvalidBody_returns422WithoutCallingService(String body) throws Exception {
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:split").header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body.replace("LARGE", "a".repeat(501))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        verifyNoInteractions(incidentService);
+    }
+
+    @ParameterizedTest
+    @MethodSource("splitErrors")
+    void split_whenTheServiceRefuses_returnsItsProblemDetail(DomainException error, int status, String code)
+            throws Exception {
+        // given
+        when(incidentService.split(42L, 43L, "x", KEY)).thenThrow(error);
+
+        // when / then
+        mvc.perform(post("/api/v1/incidents/42:split").header("Idempotency-Key", KEY)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reportId\": 43, \"reason\": \"x\"}"))
+                .andExpect(status().is(status))
+                .andExpect(jsonPath("$.code").value(code));
+    }
+
+    private static Stream<Arguments> splitErrors() {
+        return Stream.of(
+                Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
+                Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
+                Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"),
+                Arguments.of(new ReportNotFoundException(43L), 404, "REPORT_NOT_FOUND"),
+                Arguments.of(new IncidentNotSplittableException(42L), 409, "INCIDENT_NOT_SPLITTABLE"));
     }
 
     @Test
