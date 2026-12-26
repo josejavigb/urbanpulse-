@@ -26,7 +26,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 /**
  * Traduce los errores de la API a ProblemDetail con code y requestId (ADR-0008): 400 MALFORMED_REQUEST,
- * 422 VALIDATION_ERROR con errors[] y 500 INTERNAL_ERROR sin detalles.
+ * 422 VALIDATION_ERROR con errors[], 500 INTERNAL_ERROR sin detalles y, en una ApiException, su estado y su code.
  */
 @RestControllerAdvice
 class ProblemDetailHandler extends ResponseEntityExceptionHandler {
@@ -45,6 +45,13 @@ class ProblemDetailHandler extends ResponseEntityExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR, "Error interno del servidor");
         return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
+    }
+
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<Object> handleApiException(ApiException ex, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
+        problem.setProperty("code", ex.code());
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
     }
 
     // Cuerpo que incumple Bean Validation: 422 en vez del 400 de Spring

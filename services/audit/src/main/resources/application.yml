@@ -26,3 +26,5 @@ management:
 audit:
   # Vacía si falta la variable, para que el servicio no arranque; sin ":" valdría el texto "${AUDIT_SERVICE_KEY}"
   service-key: ${AUDIT_SERVICE_KEY:}
+  # Solo la pública: el servicio verifica los tokens, no los emite (ADR-0024)
+  jwt-public-key: ${JWT_PUBLIC_KEY:}

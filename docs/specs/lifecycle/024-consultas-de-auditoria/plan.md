@@ -121,7 +121,7 @@ Con el perfil `rebuild`, el servicio arranca sin web, rehace las tablas en una t
   - `AccessTokenVerifierTest`: válido, caducado, alterado, de otra clave, HS256 y sin firma;
   - `AuditReaderInterceptorWebTest`: cada rol, sin token, los dos cruces con la clave de servicio, y el arranque sin clave pública o con una no válida.
 - Verificar: `./mvnw -q -Dtest='AccessTokenVerifierTest,*WebTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 6. Listado de eventos
 
