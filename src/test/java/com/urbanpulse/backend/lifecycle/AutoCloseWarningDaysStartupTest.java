@@ -25,7 +25,8 @@ class AutoCloseWarningDaysStartupTest {
             .withBean(AutoCloseWarnings.class, () -> mock(AutoCloseWarnings.class))
             .withBean("lifecycleClock", Clock.class, Clock::systemUTC)
             .withUserConfiguration(AutoCloseTask.class)
-            .withPropertyValues("urbanpulse.lifecycle.auto-close-days=7");
+            .withPropertyValues("urbanpulse.lifecycle.auto-close-days=7",
+                    "urbanpulse.lifecycle.auto-close-max-per-run=10000");
 
     @Test
     void withNegativeWarningDays_failsNamingTheProperty() {

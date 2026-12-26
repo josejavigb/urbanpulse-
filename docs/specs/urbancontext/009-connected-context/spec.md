@@ -15,6 +15,19 @@ código de P1–P4. Se publica la PR tras verificar esta actualización.
 
 ## Contrato aprobado
 
+### UUID del evento de selección · etapa 4
+
+Ampliación acordada en [#360](https://github.com/josejavigb/urbanpulse-/pull/360#issuecomment-7740545746), sobre shared/005:
+guardar en `urban_contexts.incident_uuid` el UUID recibido en `IncidentCreated`,
+mediante una migración nueva y nullable. No consultar P2 ni reconstruir contextos
+históricos. Los contextos anteriores conservan null; la auditoría usa
+`withIncident(uuid)` solo cuando existe. No cambia el DTO HTTP ni sus permisos.
+
+Criterios: UUID recibido conservado tras reenvíos; selección cambiada con UUID en
+auditoría; legado sin UUID inventado; repetición sin segunda auditoría; rollback y
+concurrencia conservan la auditoría única del ganador. Solo etapa 4: no se lleva
+esta migración a las referencias congeladas de medición.
+
 - GET /api/v1/incidents/{incidentId}/urban-context → 200 UrbanContextResponse.
 - POST /api/v1/incidents/{incidentId}/urban-context:select-asset → 200 con selección
   confirmada. Cuerpo: externalId no vacío, máximo 200; source obligatorio.
