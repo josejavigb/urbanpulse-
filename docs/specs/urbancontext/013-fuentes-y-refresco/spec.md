@@ -72,13 +72,22 @@ La publicación del resultado de contexto se define exclusivamente en 014.
 
 - [CONFIRMADO] Fuentes urbanas/TLS FNMT verificadas en #170; 012 proporciona
   proceso/BD/operación, sin aprobar este nuevo incremento.
-- [CONFIRMADO] Juanjo ya tiene clave AEMET y prepara muestras reales. La clave
-  no se necesita para revisión ni fixtures en CI y no se adjunta a GitHub.
+- [CONFIRMADO] Muestras reales recibidas y contrastadas: [datos, metadatos,
+  hashes y contrato](samples/README.md). Diez observaciones horarias de 6175X;
+  ta/hr instantáneas y prec acumulada en la hora anterior, con unidades y
+  opcionalidad oficiales. La consulta 6172X sin datos consta por el responsable,
+  no por una respuesta de error adjunta. Clave privada, nunca necesaria en CI.
 - [PENDIENTE] **Nacho/Juanjo:** empaquetado de la única implementación geo y
   extracción de parsers; detallar ficheros y pruebas del monolito antes de moverlos.
-- [PENDIENTE] **Juanjo/revisores de ADR-0017:** producto/estación, campos/unidades,
-  cobertura temporal, licencia, cuota y respuesta con ausencia a partir de las
-  muestras saneadas; no aceptar ADR-0017 sin esa evidencia.
+- [CONFIRMADO] Autoría AEMET y permiso de reproducción citándola, según metadatos.
+  El contrato de campos ya puede revisarse con evidencia, no con supuestos.
+- [PENDIENTE] **Juanjo/revisores de ADR-0017:** confirmar ruta pública de operación
+  y zona horaria de descarga; cobertura y límites de edad/distancia, cuota,
+  retención y cadencia. El último dato de la muestra es de las 14:00 UTC: no
+  dar por hecho que sea fresco ni elegir límites para hacerlo pasar.
+- [PENDIENTE] **Nacho/Juanjo:** aprobar el contrato de descarga de dos pasos,
+  URLs temporales/errores y preservación de la última copia de samples/README.md.
+  Los parsers serán tolerantes con campos opcionales, sin inventar ceros.
 - [PENDIENTE] **Nacho/Juanjo:** cadencias, frescura/retención y presupuesto total
   de llamadas/backoff compatibles con las condiciones del proveedor y el
   requisito de actualización periódica. Ninguno se presenta como valor aprobado.

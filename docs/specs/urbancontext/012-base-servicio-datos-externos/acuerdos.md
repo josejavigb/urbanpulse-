@@ -68,7 +68,7 @@ urbanas ya conocidas: se retoma después, con su fuente municipal verificada.
 | eventId persistido una vez, recibos/huella, reenvío y retención | Sobre/cliente existen; contrato de contexto específico no aprobado | Fernando/Nacho/Juanjo | Receptor/emisor de contexto y corte; no duplicar cliente común |
 | Fotos degradadas inmutables o revisión posterior separada | Q-7 sin cierre | Javi/Fernando/Juanjo | Completar una foto aceptada, no preservar las actuales |
 | AEMET observada, no predicción | ADR-0017 proposed, no aceptado | Juanjo y revisores | Implementar el producto meteorológico elegido |
-| Producto/estación, campos, fechas/unidades, cobertura/licencia/cuota reales | Clave obtenida; muestras saneadas en preparación | Juanjo | Parser/fixtures reales/elegibilidad/cadencia/retención |
+| Producto/estación, campos, fechas/unidades, cobertura/licencia/cuota reales | Muestras 6175X y metadatos contrastados en 013; ausencia 6172X comunicada. Cuota/límites aún pendientes | Juanjo y revisores | Parser/fixtures reales/elegibilidad/cadencia/retención |
 | Presupuesto total de refresco/429 y uso del patrón Resilience4j | Patrón aceptado; parámetros del proveedor pendientes | Nacho/Juanjo | Activación con proveedor, no base/operación |
 
 ## Orden de entrega y medición
