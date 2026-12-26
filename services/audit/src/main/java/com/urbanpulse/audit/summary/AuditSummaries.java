@@ -20,5 +20,14 @@ public class AuditSummaries {
     public void add(UUID eventId) {
         repository.addActivity(eventId);
         repository.addStaffActivity(eventId);
+        repository.findIncidentWithStatusChange(eventId).ifPresent(this::recalculatePeriods);
+    }
+
+    // Se recalcula entera porque los eventos pueden llegar desordenados. Cada paso es una sentencia aparte:
+    // así, quien esperaba el bloqueo ya ve el evento del otro
+    private void recalculatePeriods(UUID incidentUuid) {
+        repository.lockIncident(incidentUuid);
+        repository.deletePeriods(incidentUuid);
+        repository.addPeriods(incidentUuid);
     }
 }

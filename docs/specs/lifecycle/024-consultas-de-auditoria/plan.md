@@ -85,7 +85,7 @@ Solo se mueve código: los tests que ya hay demuestran que nada cambia.
 - Ficheros:
   - `summary/AuditSummaries` y `summary/AuditSummaryRepository`;
   - la migración `V<fecha>__audit_incident_indexes.sql`, con los índices `audit_events (incident_uuid, occurred_at, event_id)` e `incident_state_periods (incident_uuid)`;
-  - `medicion.md` y `medicion.sql`, junto a esta spec: los planes de `EXPLAIN ANALYZE` con y sin cada índice, en una base aparte creada solo para esto.
+  - `medicion.md`, `medicion.sql` y `medicion-consultas.sql`, junto a esta spec: los planes de `EXPLAIN ANALYZE` con y sin cada índice, en una base aparte creada solo para esto.
 - Test que lo demuestra: `IncidentStatePeriodsIntegrationTest`:
   - el ciclo completo, con reapertura y reasignación en curso;
   - los mismos eventos en varios órdenes, y dos a la vez;
