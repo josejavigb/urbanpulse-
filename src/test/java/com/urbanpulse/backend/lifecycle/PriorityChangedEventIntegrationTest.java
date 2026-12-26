@@ -85,9 +85,8 @@ class PriorityChangedEventIntegrationTest {
         assertThat(received.event().actorId()).isEqualTo(operator);
         // la prioridad que vio el listener desde otra conexión ya era la nueva: llegó después del commit
         assertThat(received.prioritySeenByTheListener()).isEqualTo("URGENT");
-        // el registro de publicaciones (ADR-0004) da la entrega por completada
-        await().atMost(MAX_WAIT).until(() -> completedPublicationsOf(incidentId) == 1);
-        assertThat(publicationsOf(incidentId)).isEqualTo(1);
+        // el registro de publicaciones (ADR-0004) da la entrega por completada: desde la spec shared/004, la borra
+        await().atMost(MAX_WAIT).until(() -> publicationsOf(incidentId) == 0);
     }
 
     @Test
@@ -161,12 +160,6 @@ class PriorityChangedEventIntegrationTest {
                 Long.class, IncidentPriorityChanged.class.getName(), String.valueOf(incidentId));
     }
 
-    private long completedPublicationsOf(long incidentId) {
-        return jdbc.queryForObject("""
-                SELECT count(*) FROM event_publication
-                WHERE event_type = ? AND serialized_event::jsonb ->> 'incidentId' = ? AND completion_date IS NOT NULL""",
-                Long.class, IncidentPriorityChanged.class.getName(), String.valueOf(incidentId));
-    }
 
     /** Lo que recibió el listener de prueba y la prioridad que leyó en ese momento desde otra conexión. */
     record Received(IncidentPriorityChanged event, String prioritySeenByTheListener) {

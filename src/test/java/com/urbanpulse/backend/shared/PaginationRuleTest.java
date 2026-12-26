@@ -46,10 +46,14 @@ class PaginationRuleTest {
     }
 
     @Test
-    void theApprovedAndTemporaryExceptions_comply() throws Exception {
+    void theApprovedException_complies() throws Exception {
         assertThat(PaginationRule.violations(contract("/api/v1/search/map-incidents",
                 "{\"$ref\": \"#/components/schemas/Box\"}"))).isEmpty();
+    }
+
+    @Test
+    void theRetiredDuplicatesList_isNoLongerAnException() throws Exception {
         assertThat(PaginationRule.violations(contract("/api/v1/search/duplicates/{incidentId}",
-                "{\"type\": \"array\"}"))).isEmpty();
+                "{\"type\": \"array\"}"))).singleElement().asString().contains("no es una excepción aprobada");
     }
 }

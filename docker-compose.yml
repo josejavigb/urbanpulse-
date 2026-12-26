@@ -51,6 +51,44 @@ services:
       start_period: 60s
       retries: 20
 
+  # Servicio de auditoría (spec lifecycle/020): solo con --profile app. Su base de datos es propia y no publica puerto
+  audit-db:
+    profiles: [app]
+    image: postgres:16
+    container_name: urbanpulse-audit-db
+    environment:
+      POSTGRES_DB: audit
+      POSTGRES_USER: ${AUDIT_DB_USER:-audit}
+      POSTGRES_PASSWORD: ${AUDIT_DB_PASSWORD:-audit}
+    volumes:
+      - urbanpulse_audit_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AUDIT_DB_USER:-audit} -d audit"]
+      interval: 3s
+      retries: 20
+
+  # API en http://127.0.0.1:8082. AUDIT_SERVICE_KEY va en .env o en el entorno; sin ella, el servicio no arranca
+  audit-service:
+    profiles: [app]
+    build: ./services/audit
+    container_name: urbanpulse-audit-service
+    depends_on:
+      audit-db:
+        condition: service_healthy
+    environment:
+      AUDIT_DB_URL: jdbc:postgresql://audit-db:5432/audit
+      AUDIT_DB_USER: ${AUDIT_DB_USER:-audit}
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:-audit}
+      AUDIT_SERVICE_KEY: ${AUDIT_SERVICE_KEY:-}
+    # Solo la API. El puerto de gestión (8081) no se publica
+    ports:
+      - "127.0.0.1:8082:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
+
   # Frontend en http://localhost:5173; reenvia /api al backend
   frontend:
     profiles: [app]
@@ -143,5 +181,6 @@ services:
 volumes:
   urbanpulse_pgdata:
   urbanpulse_attachments:
+  urbanpulse_audit_pgdata:
   urbanpulse_prometheus:
   urbanpulse_grafana:

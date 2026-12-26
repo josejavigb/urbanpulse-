@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: frontend
 rf: [RF07]
 autor: Javi

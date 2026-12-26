@@ -15,6 +15,7 @@ Qué quiere responder el experimento, en una frase, y qué SLO del DD-007 (7.2) 
 - **Condiciones:** qué cambia entre ellas (carga, tamaño de los datos, índices…), con sus valores.
 - **Fases:** calentamiento, medida y, si los hay, pico y recuperación, con su duración.
 - **Repeticiones:** —
+- **Máquina:** CPU (núcleos e hilos), RAM, disco, sistema operativo y la memoria y CPU que tiene Docker o WSL2. Todas las repeticiones, en ella.
 
 ## 3. Cómo reproducirlo
 

@@ -23,6 +23,12 @@ public interface UserDirectory {
     Optional<String> nameOf(Long userId);
 
     /**
+     * El rol del usuario (spec shared/004): lo usa el sobre de un evento para el actor. Vacío si el usuario no existe o
+     * el id es null. Si la consulta falla, lanza la excepción.
+     */
+    Optional<Role> roleOf(Long userId);
+
+    /**
      * Los ids de los departamentos activos a los que pertenece el técnico (spec identity/011). Vacío si no tiene
      * ninguno, no es técnico, no existe o el id es null. Si la consulta falla, lanza la excepción: nunca devuelve
      * vacío por un error, para que nadie confunda un fallo con "sin departamentos".

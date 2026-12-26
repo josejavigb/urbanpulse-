@@ -152,7 +152,7 @@ Las fechas hasta el 1 de diciembre ya se han cumplido.
   Esos cambios entran con los ADR derivados de cada DD, no antes.
 - **La propiedad de los módulos no cambia.** Quien toque el módulo de otro lo declara en su plan y le pide la revisión a su dueño.
 - **Los secretos** (claves de la AEMET y de Cloudinary) solo en variables de entorno, nunca en el repositorio.
-- **Las mediciones finales** se hacen en una sola máquina, sobre la etiqueta congelada, con la misma base de datos y tres repeticiones.
+- **Las mediciones finales:** cada experimento en una sola máquina, la de su responsable (decisión del equipo del 2026-12-18), sobre la etiqueta congelada, con la misma base de datos y tres repeticiones. Ningún experimento depende de los números de otro, así que no se comparan valores absolutos entre experimentos.
 
 ## 6. Dudas abiertas
 

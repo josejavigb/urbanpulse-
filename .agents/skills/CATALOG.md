@@ -49,16 +49,8 @@ Claude ve los errores de compilación justo después de editar y navega por sím
 | `frontend-design` (Anthropic, oficial) | Interfaces menos genéricas y mejor diseñadas | Quien haga pantallas | Claude: `/plugin install frontend-design@claude-plugins-official` |
 | `webapp-testing` (`anthropics/skills`, Apache-2.0) | Pruebas E2E web con Playwright. Los E2E no son obligatorios (ADR-0012) y su herramienta no está decidida; encaja con un cliente web | Test de humo antes de la demo | Claude: `/plugin marketplace add anthropics/skills` y después `/plugin install example-skills@anthropic-agent-skills` |
 | `react-best-practices`, `web-design-guidelines` (`vercel-labs/agent-skills`, MIT) | Reglas de rendimiento React y de UX/accesibilidad, orientadas a web | Frontend | Cualquier herramienta: `npx skills add vercel-labs/agent-skills --skill react-best-practices --skill web-design-guidelines -g --copy` |
-| `graphify` (`Graphify-Labs/graphify`, MIT/Apache-2.0) | Convierte el repo en un grafo consultable, para que la IA no tenga que leer todo el código | Cuando el código crezca (unos 50 o más ficheros). Hoy no compensa | `uv tool install graphifyy`, después `graphify install` (Claude), `graphify install --platform codex` o `graphify install --platform gemini`. Genera `graphify-out/`, que está en `.gitignore` |
 
 `npx skills add` (de vercel-labs/skills) instala en Claude Code (`~/.claude/skills`), Codex y Gemini CLI. En Windows, usa `--copy`: los enlaces simbólicos requieren permisos de administrador o el modo desarrollador.
-
-## Revisadas y no recomendadas
-
-| Herramienta | Motivo |
-|---|---|
-| **OmniRoute** (`diegosouzapw/OmniRoute`) | No es una skill: es un **proxy** que reenvía las peticiones de tu IA (es decir, nuestro código) a cientos de proveedores, incluidos gratuitos de los que no sabemos qué hacen con los datos. El propio proyecto marca 13 proveedores con riesgo de incumplir sus términos de uso. Para el repositorio del equipo, no. Si alguien lo usa a título personal, que sea bajo su responsabilidad y nunca con secretos ni `.env` |
-| Packs comunitarios de Spring Boot (`rrezartprebreza/spring-boot-skills`, `jdubois/dr-jskill`…) | Genéricos o pensados para crear proyectos desde cero. Nuestra skill `backend-module` recoge nuestras convenciones (módulos, ProblemDetail, eventos, Flyway), que es lo que la IA necesita |
 
 ## Herramientas y dónde buscan las skills del proyecto
 

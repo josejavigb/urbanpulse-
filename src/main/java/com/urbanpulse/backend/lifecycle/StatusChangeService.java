@@ -24,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 /**
  * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Cada acción exige su rol al
@@ -97,7 +98,7 @@ public class StatusChangeService {
                 IncidentStatus.REPORTED, IncidentStatus.REPORTED, reason, Instant.now()));
         statusChangeMetrics.countAfterCommit(saved.getToStatus());
         eventPublisher.publishEvent(new InformationRequested(incidentId, actorId, reason, saved.getCreatedAt()));
-        audit(LifecycleAction.REQUEST_INFO, actorId, saved);
+        audit(LifecycleAction.REQUEST_INFO, actorId, incident.uuid(), saved);
         return incident;
     }
 
@@ -302,7 +303,7 @@ public class StatusChangeService {
         statusChangeMetrics.countAfterCommit(saved.getToStatus());
         eventPublisher.publishEvent(new IncidentStatusChanged(incidentId, saved.getFromStatus(),
                 saved.getToStatus(), actorId, saved.getCreatedAt()));
-        audit(action, actorId, saved);
+        audit(action, actorId, transition.incident().uuid(), saved);
         return transition.incident();
     }
 
@@ -310,9 +311,9 @@ public class StatusChangeService {
      * Publica el registro de auditoría de la acción (RF18, spec 002, decisión 14), después de guardar el
      * StatusChange y en la misma transacción.
      */
-    private void audit(LifecycleAction action, Long actorId, StatusChange saved) {
-        eventPublisher.publishEvent(LifecycleAudit.of(action, actorId, saved.getIncidentId(), saved.getFromStatus(),
-                saved.getToStatus(), null, saved.getReason(), saved.getCreatedAt()));
+    private void audit(LifecycleAction action, Long actorId, UUID incidentUuid, StatusChange saved) {
+        eventPublisher.publishEvent(LifecycleAudit.of(action, actorId, saved.getIncidentId(), incidentUuid,
+                saved.getFromStatus(), saved.getToStatus(), null, saved.getReason(), saved.getCreatedAt()));
     }
 
     /** Convierte un StatusChange en su respuesta de historial. */

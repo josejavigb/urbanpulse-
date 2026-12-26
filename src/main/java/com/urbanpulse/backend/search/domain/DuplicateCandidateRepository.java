@@ -8,7 +8,6 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 
 public interface DuplicateCandidateRepository extends JpaRepository<DuplicateCandidate, UUID> {
-    List<DuplicateCandidate> findByOriginalIncidentId(Long originalIncidentId);
 
     /** Incidencias que un operador confirmó como duplicado de otra; el mapa no las muestra (RF08). */
     @Query("""

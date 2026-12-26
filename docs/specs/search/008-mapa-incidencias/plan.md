@@ -1,12 +1,12 @@
 # Plan · 008 · Mapa de incidencias: consulta geográfica
 
 Spec: [spec.md](spec.md) · Issue [#180](https://github.com/josejavigb/urbanpulse-/issues/180).
-Estado del plan: **aprobado por Juanjo, implementación autorizada el 2026-11-15**. Su instrucción posterior autoriza commits, push y PR; no merge. Evidencia de ejecución al final.
+Estado del plan: **aprobado por Juanjo el 2026-11-15**. Evidencia de ejecución al final.
 
 ## Condiciones de inicio
 
 - Revisar este plan, incluidos 0,5° por eje, `limit` 500/1000 y orden por antigüedad/ID. El contrato funcional de Javier y el visto bueno de Fernando constan en la spec.
-- Formalizar la excepción a ADR-0008 antes del código. Juanjo autoriza expresamente implementar con el ADR en `proposed`; la aceptación formal por dos personas, según `docs/architecture/adrs/README.md`, queda pendiente antes de integrar. No se requiere una tecnología nueva.
+- Formalizar la excepción a ADR-0008 antes del código. La aceptación formal del ADR por dos personas, según `docs/architecture/adrs/README.md`, va antes de integrar. No se requiere una tecnología nueva.
 - Volver a comprobar `develop`, la issue #180 y el siguiente número ADR antes de empezar. Base revisada: `50b3950`; rama actual: `feature/incident-map-endpoint`.
 - Mantener el alcance RF08. Solo se registran las dependencias de experimentos; no se preparan k6, métricas, datos ni pantallas.
 - No commit, push ni merge sin instrucción. PR posterior contra `develop`, con CI y revisión humana.
@@ -148,7 +148,7 @@ Pasos de aproximadamente 15–60 minutos. Si alguno crece, se subdivide mantenie
 
 ## Verificación final
 
-- [x] Plan aprobado e implementación expresamente autorizada por Juanjo; ADR creado en `proposed`, aceptación formal pendiente para integración.
+- [x] Plan aprobado por Juanjo; ADR creado en `proposed`, aceptación formal pendiente para integración.
 - [x] `./mvnw -B verify` en verde; pegar resumen real, no cifras de una ejecución anterior.
 - [x] Cada criterio tiene su test según la matriz siguiente.
 - [x] Instantánea OpenAPI generada, segunda generación estable y verificación sin actualización.

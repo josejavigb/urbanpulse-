@@ -1,7 +1,11 @@
 # Probar el detalle de P5
 
-Base P1 #126 integrada. Backend con perfil dev y JWT_SECRET según docs/development.md;
-PostgreSQL en Docker. En frontend: npm ci && npm run dev.
+Base P1 #126 integrada. Backend con perfil `dev` y claves RS256 según
+[desarrollo local](../../../development.md): `JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY`
+generadas una vez con `node scripts/jwt-keys.mjs >> .env`, sin conservar las
+asignaciones vacías de `.env.example`. PostgreSQL en Docker. En frontend:
+`npm ci && npm run dev`. Tras #359 o una rotación, iniciar sesión de nuevo;
+el cliente conserva el uso del token de login sin leer su contenido.
 
 1. Crear una incidencia mediante el formulario de P2 cuando esté integrado, o por
    Swagger POST /api/v1/incidents con el token ciudadano. Guardar su id.

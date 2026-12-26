@@ -28,6 +28,15 @@ class DatabaseUserDirectoryTest {
             new DatabaseUserDirectory(users, memberships, teams, teamMembers);
 
     @Test
+    void roleOf_whenTheQueryFails_propagatesTheException() {
+        // given: spec shared/004, criterio 18
+        when(users.findById(anyLong())).thenThrow(new DataAccessResourceFailureException("base de datos caída"));
+
+        // when / then
+        assertThatThrownBy(() -> directory.roleOf(1L)).isInstanceOf(DataAccessResourceFailureException.class);
+    }
+
+    @Test
     void nameOf_whenTheQueryFails_propagatesTheException() {
         // given: spec shared/005, criterio 9
         when(users.findById(anyLong())).thenThrow(new DataAccessResourceFailureException("base de datos caída"));

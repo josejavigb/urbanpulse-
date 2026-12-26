@@ -4,12 +4,19 @@ Spec: [spec.md](spec.md). Spec y plan aprobados por Juanjo el 2026-12-03 en la c
 
 ## Pasos
 
+### Verificación de integración con #192/#346
+
+- `search/TechnicianIncidentJourneyIntegrationTest`: PostgreSQL, login/JWT, asignaciones y almacenamiento reales, sin mocks de seguridad.
+- Comprobar dos ámbitos antes de `limit/truncated`, designación individual/equipo, quién inició el trabajo, reasignación y pérdida de pertenencias reutilizando el mismo token.
+- Verificar detalle, comentarios, adjuntos, descarga e historiales por URL directa; 404 fuera de ámbito y 403 sin permiso de aportar, sin filas ni ficheros nuevos.
+- Ejecutar el test específico y `./mvnw -B verify`. #346 ya está integrada; la cobertura se verifica sobre develop y el cierre de #205/#231 se vincula a esta entrega.
+
 ### 0. Confirmar la base de integración
 
 - La rama sale de `develop 829582c`; no incorporar por cuenta propia la rama de #275 ni modificarla para esta funcionalidad.
 - Antes de implementar, comprobar que #275 esté integrada en `develop` y actualizar esta rama. Reutilizar sus tipos/cliente de asignaciones, su control de refresco y sus listas. #275 ya tiene CI verde y aprobación de Fernando, pero el merge necesita autorización explícita y no forma parte de este plan.
 - Si llegan cambios de #192/#198, revisar los contratos reales antes de continuar; no simular su seguridad en producción.
-- Juanjo autorizó expresamente el merge tras comprobar la aprobación y todos los checks verdes: #275 integrada en `develop f38c957`; rama actualizada por fast-forward antes de implementar. No se ha fusionado ninguna otra PR como parte de esta entrega.
+- #275 integrada en `develop f38c957`, con su aprobación y todos los checks en verde; rama actualizada por fast-forward antes de implementar.
 - Ficheros: ninguno funcional en este paso. Test: comprobar base, árbol limpio, spec/plan de #275 y contratos de asignación/resolución presentes.
 - Verificar: `git fetch origin develop:refs/remotes/origin/develop`, `git log`, `git status`, lectura del contrato generado. No hace falta ejecutar suites para esta comprobación documental.
 - [x] Hecho: base `f38c957`, aprobación y contratos comprobados antes de implementar.

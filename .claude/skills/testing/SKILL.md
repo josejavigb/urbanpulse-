@@ -39,7 +39,7 @@ Ya están disponibles: `ModularityTests` (fronteras entre módulos, en el CI), `
 ./mvnw -Dtest='IncidentStatusTest#canTransitionTo*' test  # un método
 ./mvnw -Dgroups=regression test                       # solo regresión (@Tag)
 ./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test   # regenerar el contrato (cambio intencionado)
-cd frontend && npm run lint && npm run build   # frontend (npm test cuando se configure Vitest)
+cd frontend && npm run lint && npm run build && npm test   # frontend
 ```
 
 Los tests de integración necesitan Docker en marcha (Testcontainers).

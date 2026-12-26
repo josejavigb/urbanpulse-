@@ -38,6 +38,8 @@ Los endpoints exigen el rol `OPERATOR` mediante `CurrentUserService.requireAnyRo
 | POST | `/api/v1/search/duplicates/{id}:confirm` | `OPERATOR` | `DuplicateDecisionRequest` | 200 `DuplicateCandidateResponse` | 401, 403, 404, 409, 422 |
 | POST | `/api/v1/search/duplicates/{id}:reject` | `OPERATOR` | `DuplicateDecisionRequest` | 200 `DuplicateCandidateResponse` | 401, 403, 404, 409, 422 |
 
+> **Nota (2026-12-12):** el `GET` de esta tabla se retiró en la spec [`search/013`](../013-retirar-listado-duplicados-sin-paginar/spec.md) (#344): no paginaba y no lo usaba nadie. Los candidatos pendientes de una incidencia se listan paginados con `GET /api/v1/search/duplicate-candidates/{incidentId}` (spec `search/006`). Lo de aquí es la decisión original.
+
 ```java
 record DuplicateDecisionRequest(@Size(max = 500) String reason) {}
 record DuplicateCandidateResponse(

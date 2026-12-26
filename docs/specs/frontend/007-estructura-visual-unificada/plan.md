@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md). Issue: [#158](https://github.com/josejavigb/urbanpulse-/issues/158).
 
-Estado: aprobado por el usuario el 2026-11-05 e implementado, con autorización para aplicar mejoras visuales basadas en la aplicación y la guía existentes, sin inventar funcionalidades. Preparado para revisión del equipo; sin merges.
+Estado: aprobado el 2026-11-05 e implementado. Mejoras visuales basadas en la aplicación y la guía existentes, sin inventar funcionalidades.
 
 ## Pasos
 

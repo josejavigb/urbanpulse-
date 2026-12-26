@@ -61,14 +61,6 @@ public class DuplicateSearchService {
         return page(rows, size);
     }
 
-    @Transactional(readOnly = true)
-    public List<DuplicateCandidateResponse> getCandidatesForIncident(Long originalIncidentId) {
-        currentUserService.requireAnyRole(Role.OPERATOR);
-        return repository.findByOriginalIncidentId(originalIncidentId).stream()
-                .map(this::toResponse)
-                .toList();
-    }
-
     @Transactional
     public DuplicateCandidateResponse confirm(UUID id, String reason) {
         currentUserService.requireAnyRole(Role.OPERATOR);

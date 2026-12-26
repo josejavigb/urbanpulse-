@@ -1,7 +1,7 @@
 # Plan · 009 · Preparación de capacidad y pico
 
 Spec: [spec.md](spec.md) · Issue #182.
-Hito de preparación autorizado por Juanjo; diseño provisional hasta conectar el kit. Sin mediciones finales.
+Hito de preparación aprobado por Juanjo; diseño provisional hasta conectar el kit. Sin mediciones finales.
 
 ## Pasos
 

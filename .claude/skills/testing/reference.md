@@ -61,7 +61,7 @@ class GeoDistanceTest {
 - **Si tu servicio decide según `currentUserRoles()`** (por ejemplo, mirar la propiedad solo si es `CITIZEN`), configúralo en el test: sin configurar, el mock devuelve un conjunto vacío.
 - **Cada acción protegida** tiene al menos tres tests: sin token (401), con un rol que no vale (403) y con el rol correcto (2xx).
 
-> El ejemplo de abajo usa `spring-security-test` (`jwt()`, `SimpleGrantedAuthority`), que no está en el proyecto: ADR-0007 está rechazado. Copia solo la forma: códigos, ProblemDetail y `code`; los permisos se prueban como dice la lista de arriba.
+Ejemplo con la forma de `lifecycle/web/IncidentLifecycleControllerTest`. El controlador no comprueba roles: lo hace el servicio, así que el test web simula el servicio y le hace lanzar la excepción.
 
 ```java
 @WebMvcTest(IncidentLifecycleController.class)
@@ -71,33 +71,39 @@ class IncidentLifecycleControllerTest {
     @MockitoBean StatusChangeService statusChanges;
 
     @Test
-    void validate_withoutToken_returns401() throws Exception {
+    void validate_withoutSession_returns401() throws Exception {
+        when(statusChanges.validate(7L, "Datos completos")).thenThrow(new UnauthenticatedException());
+
         mvc.perform(post("/api/v1/incidents/7:validate")
                 .contentType(APPLICATION_JSON).content("{\"reason\":\"Datos completos\"}"))
-           .andExpect(status().isUnauthorized());
+           .andExpect(status().isUnauthorized())
+           .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
     @Test
-    void validate_asCitizen_returns403() throws Exception {
+    void validate_withoutTheRole_returns403() throws Exception {
+        when(statusChanges.validate(7L, "Datos completos")).thenThrow(new ForbiddenException());
+
         mvc.perform(post("/api/v1/incidents/7:validate")
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CITIZEN")))
                 .contentType(APPLICATION_JSON).content("{\"reason\":\"Datos completos\"}"))
-           .andExpect(status().isForbidden());
+           .andExpect(status().isForbidden())
+           .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     @Test
-    void reject_withBlankReason_returns422WithCode() throws Exception {
+    void reject_withBlankReason_returns422WithoutCallingTheService() throws Exception {
         mvc.perform(post("/api/v1/incidents/7:reject")
-                .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_OPERATOR")))
                 .contentType(APPLICATION_JSON).content("{\"reason\":\"\"}"))
            .andExpect(status().is(422))
            .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
            .andExpect(jsonPath("$.errors[0].field").value("reason"));
+
+        verifyNoInteractions(statusChanges);
     }
 }
 ```
 
-La configuración de seguridad tiene que estar presente en el slice, con `@Import(SecurityConfig.class)` si no la carga sola.
+Que el servicio llama a `requireAnyRole` se prueba en el test del servicio, con `verify(currentUserService).requireAnyRole(Role.OPERATOR)`.
 
 El manejador de errores de `shared` y el filtro de `X-Request-ID` sí los carga `@WebMvcTest` sin configurar nada (spec `identity/002`): cualquier test web ya ve el ProblemDetail definitivo, con `code` y `requestId`.
 
@@ -170,7 +176,7 @@ void list_withSameCreatedAt_doesNotRepeatItemsAcrossPages() { ... }   // bug: el
 
 ## Frontend: pantalla con la API simulada (Vitest + Testing Library + MSW)
 
-Esqueleto de la **forma**. La ruta del fichero y los nombres de los componentes son **[PENDIENTE]**. Vitest, Testing Library y MSW los fija ADR-0012, pero aún no están instalados.
+Esqueleto de la **forma**. Vitest, Testing Library y MSW ya están instalados (ADR-0012). Para montar la aplicación con un rol, usa `renderApp(ruta, rol)` y, para la API simulada, `startApiServer()`, los dos en `frontend/src/test/`.
 
 ```tsx
 // <pantalla>.test.tsx

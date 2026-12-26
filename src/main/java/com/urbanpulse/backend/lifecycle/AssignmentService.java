@@ -26,6 +26,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.UUID;
 
 /**
  * Asignación de una incidencia a un departamento (spec lifecycle/002, RF11): asignar y reasignar, el historial de
@@ -82,8 +83,8 @@ public class AssignmentService {
         requireTeamOf(departmentId, teamId);
         Long actorId = currentUserService.currentUserId();
         AssignedIncident assigned = moveToAssigned(incidentId);
-        recordAssignment(incidentId, new Designation(departmentId, technicianId, teamId), actorId,
-                assigned.fromStatus(), reason);
+        recordAssignment(incidentId, assigned.incident().uuid(),
+                new Designation(departmentId, technicianId, teamId), actorId, assigned.fromStatus(), reason);
         return assigned.incident();
     }
 
@@ -134,7 +135,7 @@ public class AssignmentService {
      * falla antes, no se publica. Desde IN_PROGRESS, el técnico que la había empezado va en el detalle de la auditoría
      * y, si no es el designado de la nueva, en AssignmentWithdrawn, el último (spec 018, decisiones 7 a 9).
      */
-    private void recordAssignment(Long incidentId, Designation designation, Long actorId, IncidentStatus fromStatus,
+    private void recordAssignment(Long incidentId, UUID incidentUuid, Designation designation, Long actorId, IncidentStatus fromStatus,
                                   String reason) {
 
         Long departmentId = designation.departmentId();
@@ -151,7 +152,7 @@ public class AssignmentService {
             eventPublisher.publishEvent(new IncidentStatusChanged(incidentId, fromStatus, IncidentStatus.ASSIGNED,
                     actorId, saved.getCreatedAt()));
         }
-        eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.ASSIGN, actorId, incidentId, fromStatus,
+        eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.ASSIGN, actorId, incidentId, incidentUuid, fromStatus,
                 IncidentStatus.ASSIGNED, departmentId, designation.technicianId(), designation.teamId(),
                 previousTechnicianId, reason, saved.getCreatedAt()));
         eventPublisher.publishEvent(new IncidentAssigned(incidentId, departmentId, assignment.getStartedAt(),

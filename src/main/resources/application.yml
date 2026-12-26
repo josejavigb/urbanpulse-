@@ -15,6 +15,9 @@ spring:
         schema-initialization:
           enabled: false
       republish-outstanding-events-on-restart: true
+      # ADR-0023 (spec shared/004): cada publicacion se borra al completarse; el rastro de las acciones esta en
+      # audit_logs. Las pendientes se reenvian ademas cada resubmit-interval (urbanpulse.events)
+      completion-mode: delete
   # Planificador de Spring compartido por las tareas @Scheduled de lifecycle, urbancontext, incidents (conciliacion de
   # adjuntos, spec incidents/016) y las metricas del registro de eventos (shared, cada 15 s): con 2 hilos, una importacion
   # larga no retrasa el cierre automatico (spec lifecycle/008, D-L15). Si las metricas se retrasan, la antiguedad del
@@ -97,6 +100,37 @@ springdoc:
     path: /swagger-ui.html
 
 urbanpulse:
+  events:
+    # Reenvio periodico de las publicaciones pendientes (ADR-0023, spec shared/004): cada intervalo, las que llevan mas
+    # del umbral sin completarse. El umbral es el doble del plazo total de una entrega (15 s, ADR-0025)
+    resubmit-interval: ${URBANPULSE_EVENTS_RESUBMIT_INTERVAL:15s}
+    resubmit-older-than: ${URBANPULSE_EVENTS_RESUBMIT_OLDER_THAN:30s}
+  delivery:
+    # Canal de entrega a los servicios (ADR-0023, ADR-0025, spec shared/004). Sin URL o sin clave, la aplicacion arranca
+    # y la entrega a ese destino deja la publicacion pendiente. Las claves son secretos: solo por variable de entorno
+    destinations:
+      audit:
+        url: ${URBANPULSE_DELIVERY_AUDIT_URL:}
+        service-key: ${AUDIT_SERVICE_KEY:}
+      external-data:
+        url: ${URBANPULSE_DELIVERY_EXTERNAL_DATA_URL:}
+        service-key: ${EXTERNAL_DATA_SERVICE_KEY:}
+    connect-timeout: ${URBANPULSE_DELIVERY_CONNECT_TIMEOUT:2s}
+    read-timeout: ${URBANPULSE_DELIVERY_READ_TIMEOUT:5s}
+    total-timeout: ${URBANPULSE_DELIVERY_TOTAL_TIMEOUT:15s}
+    # Limpieza diaria de los eventos fallidos de mas de 30 dias
+    failed-events-cleanup-cron: ${URBANPULSE_DELIVERY_FAILED_EVENTS_CLEANUP_CRON:0 40 3 * * *}
+    retry:
+      max-attempts: ${URBANPULSE_DELIVERY_RETRY_MAX_ATTEMPTS:3}
+      initial-wait: ${URBANPULSE_DELIVERY_RETRY_INITIAL_WAIT:500ms}
+      multiplier: 2
+      jitter: 0.25
+    circuit-breaker:
+      sliding-window-size: ${URBANPULSE_DELIVERY_CB_WINDOW:10}
+      minimum-number-of-calls: ${URBANPULSE_DELIVERY_CB_MIN_CALLS:5}
+      failure-rate-threshold: ${URBANPULSE_DELIVERY_CB_FAILURE_RATE:50}
+      wait-in-open-state: ${URBANPULSE_DELIVERY_CB_OPEN_WAIT:10s}
+      permitted-calls-in-half-open-state: ${URBANPULSE_DELIVERY_CB_HALF_OPEN_CALLS:2}
   jwt:
     # Par de claves RSA del token (ADR-0024, spec identity/015): la privada firma y la publica verifica.
     # Sin valor por defecto: sin las dos la aplicacion no arranca. Se generan con: node scripts/jwt-keys.mjs

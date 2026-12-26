@@ -45,7 +45,7 @@ En todas, si la descripción encaja con lo que pides, la IA la carga sola.
 
 - **Para qué:** pantallas en `frontend/` (web mobile-first): tipos generados del OpenAPI, mapa Leaflet, geolocalización del navegador, adjuntos y tests con Vitest + Testing Library + MSW.
 - **Cómo:** `/frontend-feature pantalla "Reportar incidencia": GPS con accuracyMeters, foto opcional, envío al endpoint de P2`.
-- **Ojo:** `frontend/` ya existe (React 19 + Vite); Vitest, MSW y `react-leaflet` se instalan con la primera spec del frontend que los necesite.
+- **Ojo:** `frontend/` ya tiene React 19, Vite, Vitest, Testing Library, MSW y `react-leaflet`; cómo montar una pantalla, en `frontend/README.md`.
 
 ### `testing`: qué test escribir y cómo
 

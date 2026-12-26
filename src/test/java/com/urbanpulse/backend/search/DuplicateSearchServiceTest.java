@@ -90,21 +90,6 @@ class DuplicateSearchServiceTest {
     }
 
     @Test
-    void getCandidatesForIncident_requiresOperatorRoleAndReturnsList() {
-        DuplicateCandidate candidate = new DuplicateCandidate(11L, 12L, 0.8);
-        when(repository.findByOriginalIncidentId(11L)).thenReturn(List.of(candidate));
-
-        List<DuplicateCandidateResponse> result = service.getCandidatesForIncident(11L);
-
-        assertThat(result).singleElement().satisfies(item -> {
-            assertThat(item.originalIncidentId()).isEqualTo(11L);
-            assertThat(item.duplicateIncidentId()).isEqualTo(12L);
-        });
-        verify(currentUserService).requireAnyRole(Role.OPERATOR);
-        verify(repository).findByOriginalIncidentId(11L);
-    }
-
-    @Test
     void confirm_pendingCandidate_persistsConfirmationAndReason() {
         UUID candidateId = UUID.randomUUID();
         DuplicateCandidate candidate = new DuplicateCandidate(11L, 12L, 0.8);
