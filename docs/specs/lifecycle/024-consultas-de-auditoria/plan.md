@@ -65,7 +65,7 @@ Solo se mueve código: los tests que ya hay demuestran que nada cambia.
 - Ficheros: `AuditEventRepository` (nuevo) y `AuditEventIngestion`.
 - Test que lo demuestra: `AuditEventIngestionIntegrationTest`, sin tocarlo.
 - Verificar: `./mvnw -q -Dtest=AuditEventIngestionIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 2. Contadores por día
 
@@ -78,7 +78,7 @@ Solo se mueve código: los tests que ya hay demuestran que nada cambia.
   - las 00:30 en verano y en invierno, y los dos cambios de hora;
   - si falla el resumen, no se guarda el evento.
 - Verificar: `./mvnw -q -Dtest=AuditSummariesIntegrationTest,AuditEventIngestionIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 3. Periodos en cada estado
 
@@ -92,7 +92,7 @@ Solo se mueve código: los tests que ya hay demuestran que nada cambia.
   - un hueco que luego se rellena, y dos cambios con la misma fecha;
   - los eventos que no cambian el estado.
 - Verificar: `./mvnw -q -Dtest=IncidentStatePeriodsIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 4. Reconstruir
 
@@ -106,7 +106,7 @@ Con el perfil `rebuild`, el servicio arranca sin web, rehace las tablas en una t
   - sin el perfil, el proceso no existe.
 - Documentos de la primera PR: `CHANGELOG.md`, `services/audit/README.md` (cómo reconstruir), y las notas con fecha sobre las tablas resumen en el DD-003 (7.3 y 7.4) y el ADR-0020.
 - Verificar: `./mvnw -q -Dtest=RebuildSummariesIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### Fase 2 · Consultar
 
