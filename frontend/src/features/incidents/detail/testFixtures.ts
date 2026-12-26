@@ -15,6 +15,6 @@ export function installDetail() {
     http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/incidents/42/priority-changes', () => HttpResponse.json({ items: [] })),
     http.get('*/api/v1/incidents/42/status-changes', () => HttpResponse.json({ items: [
-      { id: 2, actorId: null, fromStatus: 'RESOLVED', toStatus: 'CLOSED', reason: 'Cierre por plazo', createdAt: incident.updatedAt },
+      { id: 2, actor: { type: 'SYSTEM' }, fromStatus: 'RESOLVED', toStatus: 'CLOSED', reason: 'Cierre por plazo', createdAt: incident.updatedAt },
     ] })))
 }

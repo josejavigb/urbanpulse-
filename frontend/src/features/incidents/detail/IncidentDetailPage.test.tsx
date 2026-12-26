@@ -75,8 +75,8 @@ describe('Detalle integrado', () => {
         return HttpResponse.json({ items: [{ id: 8, departmentId: 7, endedAt: null }] })
       }), http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Departamento del aviso', active: true })),
       http.get('*/api/v1/incidents/42/priority-changes', () => HttpResponse.json({ items: [
-        { id: 2, oldPriority: 'HIGH', newPriority: 'URGENT', reason: 'Riesgo mayor', actorId: 3, createdAt: incident.updatedAt },
-        { id: 1, oldPriority: null, newPriority: 'HIGH', reason: 'Evaluación inicial', actorId: 2, createdAt: incident.createdAt },
+        { id: 2, oldPriority: 'HIGH', newPriority: 'URGENT', reason: 'Riesgo mayor', actor: { type: 'SELF' }, createdAt: incident.updatedAt },
+        { id: 1, oldPriority: null, newPriority: 'HIGH', reason: 'Evaluación inicial', actor: { type: 'STAFF', name: 'Ana López' }, createdAt: incident.createdAt },
       ] })))
     renderApp('/incidents/42', role)
     expect(await screen.findByText('Departamento del aviso')).toBeInTheDocument()
@@ -117,7 +117,7 @@ describe('Detalle integrado', () => {
       http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Nuevo departamento' })),
       http.get('*/api/v1/incidents/42/priority-changes', ({ request }) => {
         const token = new URL(request.url).searchParams.get('pageToken'); tokens.push(token)
-        return HttpResponse.json({ items: [{ id: token ? 1 : 2, oldPriority: 'LOW', newPriority: 'HIGH',
+        return HttpResponse.json({ items: [{ id: token ? 1 : 2, oldPriority: 'LOW', newPriority: 'HIGH', actor: { type: 'SYSTEM' },
           reason: updated ? 'Prioridad actualizada' : token ? 'Página anterior' : 'Prioridad anterior', createdAt: incident.updatedAt }],
           nextPageToken: !updated && !token ? 'anterior' : undefined })
       }))
@@ -148,7 +148,7 @@ describe('Detalle integrado', () => {
         if (!newer) {
           request.signal.addEventListener('abort', aborted)
           started(); await pending
-          return HttpResponse.json({ items: [{ id: 1, newPriority: 'HIGH', reason: 'Dato protegido anterior' }] })
+          return HttpResponse.json({ items: [{ id: 1, newPriority: 'HIGH', actor: { type: 'SYSTEM' }, reason: 'Dato protegido anterior', createdAt: incident.createdAt }] })
         }
         return HttpResponse.json({ items: [] })
       }))
@@ -173,7 +173,7 @@ describe('Detalle integrado', () => {
     renderApp('/incidents/42', 'CITIZEN')
     expect(await screen.findByRole('heading', { name: incident.title })).toBeInTheDocument()
     expect(await screen.findByText(/Alumbrado/)).toBeInTheDocument()
-    expect(await screen.findByText(/Sistema/)).toBeInTheDocument()
+    expect(await screen.findByText(/El sistema/)).toBeInTheDocument()
     expect(screen.getByText('Incidencia reportada')).toBeInTheDocument()
     expect(screen.getByLabelText('Nuevo comentario')).toBeEnabled()
     expect(screen.getByLabelText('Añadir foto o vídeo')).toBeEnabled()
@@ -286,8 +286,8 @@ describe('Detalle integrado', () => {
     const tokens: (string | null)[] = []
     server.use(http.get('*/api/v1/incidents/42/status-changes', ({ request }) => {
       const token = new URL(request.url).searchParams.get('pageToken'); tokens.push(token)
-      return HttpResponse.json(token ? { items: [{ id: 2, fromStatus: 'REPORTED', toStatus: 'REPORTED', actorId: 1, reason: 'Más datos', createdAt: incident.createdAt }] }
-        : { items: [{ id: 3, fromStatus: 'RESOLVED', toStatus: 'CLOSED', actorId: null, createdAt: incident.updatedAt }], nextPageToken: 'hist +/=' })
+      return HttpResponse.json(token ? { items: [{ id: 2, fromStatus: 'REPORTED', toStatus: 'REPORTED', actor: { type: 'SELF' }, reason: 'Más datos', createdAt: incident.createdAt }] }
+        : { items: [{ id: 3, fromStatus: 'RESOLVED', toStatus: 'CLOSED', actor: { type: 'SYSTEM' }, createdAt: incident.updatedAt }], nextPageToken: 'hist +/=' })
     }))
     renderApp('/incidents/42', 'CITIZEN')
     const button = await screen.findByRole('button', { name: 'Cargar más cambios' })
@@ -303,8 +303,8 @@ describe('Detalle integrado', () => {
   })
   it('regression: ASSIGNED a ASSIGNED es reasignación y REPORTED a REPORTED es información', async () => {
     server.use(http.get('*/api/v1/incidents/42/status-changes', () => HttpResponse.json({ items: [
-      { id: 4, fromStatus: 'ASSIGNED', toStatus: 'ASSIGNED', actorId: 2, reason: 'Otro departamento', createdAt: incident.updatedAt },
-      { id: 3, fromStatus: 'REPORTED', toStatus: 'REPORTED', actorId: 2, reason: 'Más datos', createdAt: incident.createdAt },
+      { id: 4, fromStatus: 'ASSIGNED', toStatus: 'ASSIGNED', actor: { type: 'STAFF' }, reason: 'Otro departamento', createdAt: incident.updatedAt },
+      { id: 3, fromStatus: 'REPORTED', toStatus: 'REPORTED', actor: { type: 'STAFF' }, reason: 'Más datos', createdAt: incident.createdAt },
     ] })))
     renderApp('/incidents/42', 'CITIZEN')
     expect(await screen.findByText('Reasignada')).toBeInTheDocument()
@@ -317,7 +317,7 @@ describe('Detalle integrado', () => {
       if (changed) await delay(60)
       return HttpResponse.json({ ...incident, status: changed ? 'REOPENED' : 'RESOLVED' })
     }), http.get('*/api/v1/incidents/42/status-changes', () => {
-      historyCalls++; return HttpResponse.json({ items: changed ? [{ id: 8, fromStatus: 'RESOLVED', toStatus: 'REOPENED', actorId: 1, reason: 'Sigue igual', createdAt: incident.updatedAt }] : [] })
+      historyCalls++; return HttpResponse.json({ items: changed ? [{ id: 8, fromStatus: 'RESOLVED', toStatus: 'REOPENED', actor: { type: 'SELF' }, reason: 'Sigue igual', createdAt: incident.updatedAt }] : [] })
     }), http.get('*/api/v1/incidents/42/comments', () => { commentCalls++; return HttpResponse.json({ items: [] }) }),
     http.get('*/api/v1/incidents/42/attachments', () => { attachmentCalls++; return HttpResponse.json({ items: [] }) }))
     saveSession('token-1', 3600)
@@ -333,6 +333,21 @@ describe('Detalle integrado', () => {
     expect(await screen.findByText('Resuelta → Reabierta')).toBeInTheDocument()
     await waitFor(() => expect([historyCalls, commentCalls, attachmentCalls]).toEqual([2, 2, 2]))
     expect(screen.getByText('Incidencia reabierta.')).toBeInTheDocument()
+  })
+  it('el historial dice quién hizo cada cambio y a qué hora, también en el alta', async () => {
+    server.use(http.get('*/api/v1/incidents/42/status-changes', () => HttpResponse.json({ items: [
+      { id: 4, fromStatus: 'IN_PROGRESS', toStatus: 'RESOLVED', actor: { type: 'STAFF', name: 'Ana López', role: 'TECHNICIAN' }, createdAt: incident.updatedAt },
+      { id: 3, fromStatus: 'VALIDATED', toStatus: 'ASSIGNED', actor: { type: 'STAFF', name: null, role: null }, createdAt: incident.updatedAt },
+      { id: 2, fromStatus: 'REPORTED', toStatus: 'REPORTED', actor: { type: 'REPORTER' }, createdAt: incident.updatedAt },
+    ] })))
+    renderApp('/incidents/42', 'OPERATOR')
+    await screen.findByText('En curso → Resuelta')
+    const rows = within(screen.getByRole('list', { name: 'Historial de la incidencia' })).getAllByRole('listitem')
+    const labels = ['Ana López · Técnico', 'El personal', 'Persona que reportó', 'Persona que reportó']
+    expect(rows).toHaveLength(labels.length)
+    labels.forEach((label, index) => expect(rows[index].querySelector('small')).toHaveTextContent(new RegExp(`^${label} · `)))
+    expect(rows[0].querySelector('time')).toHaveTextContent('31 oct 2026, 11:00')
+    expect(rows[3].querySelector('time')).toHaveTextContent('30 oct 2026, 11:00')
   })
   it('identifica al reportante para el personal sin atribuirle un rol desconocido', async () => {
     server.use(http.get('*/api/v1/incidents/42/comments', () => HttpResponse.json({ items: [

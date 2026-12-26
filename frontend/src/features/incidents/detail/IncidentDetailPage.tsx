@@ -98,7 +98,7 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
     {user.role === 'TECHNICIAN' && <IncidentIntervention incident={incident} userId={user.id} ready={staffReady} assignment={assignment} onChanged={reload} />}
     {staffReady && ['OPERATOR', 'TECHNICIAN', 'ADMIN'].includes(user.role) && <>
       <IncidentDepartment key={`department-${revision}`} incidentId={incident.id} />
-      <IncidentPriorityHistory key={`priority-${revision}`} incident={incident} currentUserId={user.id} />
+      <IncidentPriorityHistory key={`priority-${revision}`} incident={incident} />
     </>}
     <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={canUseContributionForms} onChanged={reload} />
     {user.role === 'OPERATOR' ? <SessionUrbanContext incidentId={incident.id} /> : <IncidentLocation incident={incident} />}

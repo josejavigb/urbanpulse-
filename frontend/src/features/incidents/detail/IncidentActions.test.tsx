@@ -27,7 +27,7 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
       queries++; if (changed) await delay(50)
       return HttpResponse.json({ ...incident, status: changed ? next : initial, priority: null })
     }), http.get('*/api/v1/incidents/42/status-changes', () => HttpResponse.json({ items: changed ? [
-      { id: 19, fromStatus: initial, toStatus: next, actorId: role === 'OPERATOR' ? 2 : 3, reason: 'Motivo de integración', createdAt: incident.updatedAt },
+      { id: 19, fromStatus: initial, toStatus: next, actor: { type: 'SELF' }, reason: 'Motivo de integración', createdAt: incident.updatedAt },
     ] : [] })), http.post('*/api/v1/incidents/:action', async ({ request }) => {
       expect(new URL(request.url).pathname).toBe(`/api/v1/incidents/42:${action}`)
       expect(request.headers.get('Authorization')).toBe(role === 'OPERATOR' ? 'Bearer token-2' : 'Bearer token-3')
