@@ -21,6 +21,8 @@ import java.util.Set;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -159,6 +161,68 @@ class AssignmentTechnicianIncidentAccessTest {
         // when / then
         assertThat(access.canContribute(TECHNICIAN, INCIDENT)).isFalse();
         verifyNoInteractions(userDirectory);
+    }
+
+    @Test
+    void canStartAndIsWorkingOn_unstartedDepartmentAssignment_onlyMayStart() {
+        // given: nadie elegido ni empezada; cualquiera del departamento la empieza, pero nadie aporta aún
+        givenActiveAssignment(designatedToDepartment());
+
+        // when / then
+        assertThat(access.canStart(TECHNICIAN, INCIDENT)).isTrue();
+        assertThat(access.isWorkingOn(TECHNICIAN, INCIDENT)).isFalse();
+        assertThat(access.canContribute(TECHNICIAN, INCIDENT)).isFalse();
+    }
+
+    @ParameterizedTest
+    @CsvSource({"7, true", "8, false"})
+    void canStart_designatedTechnician_onlyThatOne(long designated, boolean expected) {
+        givenActiveAssignment(Assignment.start(INCIDENT, DEPARTMENT, 1L, Instant.now(), designated, null));
+
+        assertThat(access.canStart(TECHNICIAN, INCIDENT)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"7, true", "8, false"})
+    void canStart_designatedTeam_onlyItsCurrentMembers(long member, boolean expected) {
+        givenActiveAssignment(Assignment.start(INCIDENT, DEPARTMENT, 1L, Instant.now(), null, 9L));
+        when(userDirectory.memberIdsOf(9L)).thenReturn(Set.of(member));
+
+        assertThat(access.canStart(TECHNICIAN, INCIDENT)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"7, true", "8, false"})
+    void isWorkingOn_startedAssignment_onlyWhoStartedIt(long starter, boolean expected) {
+        Assignment started = designatedToDepartment();
+        started.acceptBy(starter);
+        givenActiveAssignment(started);
+
+        assertThat(access.isWorkingOn(TECHNICIAN, INCIDENT)).isEqualTo(expected);
+    }
+
+    @Test
+    void canStartAndIsWorkingOn_departmentThatIsNotTheirs_areFalse() {
+        Assignment started = designatedToDepartment();
+        started.acceptBy(TECHNICIAN);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(INCIDENT)).thenReturn(Optional.of(started));
+        when(userDirectory.departmentIdsOf(TECHNICIAN)).thenReturn(Set.of(DEPARTMENT + 1));
+
+        assertThat(access.canStart(TECHNICIAN, INCIDENT)).isFalse();
+        assertThat(access.isWorkingOn(TECHNICIAN, INCIDENT)).isFalse();
+    }
+
+    @Test
+    void canStartAndIsWorkingOn_noActiveAssignment_areFalse() {
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(INCIDENT)).thenReturn(Optional.empty());
+
+        assertThat(access.canStart(TECHNICIAN, INCIDENT)).isFalse();
+        assertThat(access.isWorkingOn(TECHNICIAN, INCIDENT)).isFalse();
+    }
+
+    private void givenActiveAssignment(Assignment assignment) {
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(INCIDENT)).thenReturn(Optional.of(assignment));
+        when(userDirectory.departmentIdsOf(TECHNICIAN)).thenReturn(Set.of(DEPARTMENT));
     }
 
     private static Assignment designatedToDepartment() {

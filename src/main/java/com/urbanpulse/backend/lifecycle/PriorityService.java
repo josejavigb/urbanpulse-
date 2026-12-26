@@ -1,7 +1,6 @@
 package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
-import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentPriorityChange;
@@ -30,7 +29,6 @@ import java.util.UUID;
 @Service
 public class PriorityService {
 
-    static final String AUDIT_ACTION = "INCIDENT_PRIORITY_CHANGED";
     static final String ASSISTED_SUFFIX = " (asistida)";
 
     private final IncidentService incidentService;
@@ -60,7 +58,7 @@ public class PriorityService {
     public IncidentResponse setPriority(Long incidentId, IncidentPriority priority, String reason,
                                         Boolean acceptedSuggestion) {
 
-        currentUserService.requireAnyRole(Role.OPERATOR);
+        currentUserService.requireAnyRole(LifecycleAction.SET_PRIORITY.allowedRoles());
         Long actorId = currentUserService.currentUserId();
         IncidentPriorityChange change = incidentService.changePriority(incidentId, priority);
         boolean assisted = Boolean.TRUE.equals(acceptedSuggestion);
@@ -80,8 +78,9 @@ public class PriorityService {
 
         String detail = priorityLabel(change.getOldPriority()) + " → " + change.getNewPriority()
                 + (change.isAssisted() ? ASSISTED_SUFFIX : "");
-        return AuditableAction.of(change.getActorId(), AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE,
-                change.getIncidentId(), detail, change.getCreatedAt()).withIncident(incidentUuid);
+        return AuditableAction.of(change.getActorId(), LifecycleAction.SET_PRIORITY.auditAction(),
+                LifecycleAudit.RESOURCE_TYPE, change.getIncidentId(), detail, change.getCreatedAt())
+                .withIncident(incidentUuid);
     }
 
     /** Exige que la categoría tenga sugerencia y que sea la prioridad pedida (spec lifecycle/012, criterios 12 y 13). */

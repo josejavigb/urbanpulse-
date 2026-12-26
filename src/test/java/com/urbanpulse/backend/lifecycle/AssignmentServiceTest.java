@@ -101,8 +101,10 @@ class AssignmentServiceTest {
     void setUp() {
         service = new AssignmentService(incidentService, catalogService, currentUserService, assignmentRepository,
                 new StatusChangeRecorder(statusChangeRepository, statusChangeMetrics, eventPublisher), eventPublisher,
-                userDirectory);
+                userDirectory, new ActionRules(incidentService, currentUserService,
+                        new AssignmentTechnicianIncidentAccess(assignmentRepository, userDirectory)));
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
+        givenRole(Role.OPERATOR);
         when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(true);
         when(statusChangeRepository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(assignmentRepository.saveAndFlush(any(Assignment.class)))

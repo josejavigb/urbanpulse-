@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.lifecycle.web;
 
 import com.urbanpulse.backend.incidents.IncidentResponse;
+import com.urbanpulse.backend.lifecycle.ActionRules;
+import com.urbanpulse.backend.lifecycle.AvailableActionsResponse;
 import com.urbanpulse.backend.lifecycle.StatusChangeResponse;
 import com.urbanpulse.backend.lifecycle.StatusChangeService;
 import com.urbanpulse.backend.lifecycle.StatusHistoryService;
@@ -34,9 +36,13 @@ public class IncidentLifecycleController {
 
     private final StatusHistoryService statusHistory;
 
-    public IncidentLifecycleController(StatusChangeService statusChanges, StatusHistoryService statusHistory) {
+    private final ActionRules actionRules;
+
+    public IncidentLifecycleController(StatusChangeService statusChanges, StatusHistoryService statusHistory,
+                                       ActionRules actionRules) {
         this.statusChanges = statusChanges;
         this.statusHistory = statusHistory;
+        this.actionRules = actionRules;
     }
 
     /** Valida la incidencia (OPERATOR); el motivo es obligatorio. */
@@ -102,7 +108,7 @@ public class IncidentLifecycleController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "403", description = "Rol no permitido, la incidencia no es de uno de sus departamentos o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN", content = @Content(
+    @ApiResponse(responseCode = "403", description = "Rol no permitido, o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404", description = "La incidencia no existe o no es de los departamentos del técnico: INCIDENT_NOT_FOUND", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
@@ -183,6 +189,19 @@ public class IncidentLifecycleController {
     @PostMapping("/{id}:confirm")
     public IncidentResponse confirm(@PathVariable Long id) {
         return statusChanges.confirm(id);
+    }
+
+    /** Qué puede hacer quien mira: sus acciones y si puede comentar y adjuntar (spec 023). No autoriza nada. */
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "Petición mal formada (id no numérico): MALFORMED_REQUEST", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "La incidencia no existe o el usuario no puede verla: INCIDENT_NOT_FOUND", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping("/{id}/available-actions")
+    public AvailableActionsResponse availableActions(@PathVariable Long id) {
+        return actionRules.availableTo(id);
     }
 
     /** Historial de estados, del más reciente al más antiguo, paginado por cursor; cada rol ve lo suyo (spec 023). */

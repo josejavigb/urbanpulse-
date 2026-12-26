@@ -36,11 +36,12 @@ public class AssignmentService {
     private final StatusChangeRecorder statusChangeRecorder;
     private final ApplicationEventPublisher eventPublisher;
     private final UserDirectory userDirectory;
+    private final ActionRules actionRules;
 
     public AssignmentService(IncidentService incidentService, CatalogService catalogService,
                              CurrentUserService currentUserService, AssignmentRepository assignmentRepository,
                              StatusChangeRecorder statusChangeRecorder, ApplicationEventPublisher eventPublisher,
-                             UserDirectory userDirectory) {
+                             UserDirectory userDirectory, ActionRules actionRules) {
         this.incidentService = incidentService;
         this.catalogService = catalogService;
         this.currentUserService = currentUserService;
@@ -48,6 +49,7 @@ public class AssignmentService {
         this.statusChangeRecorder = statusChangeRecorder;
         this.eventPublisher = eventPublisher;
         this.userDirectory = userDirectory;
+        this.actionRules = actionRules;
     }
 
     /**
@@ -67,6 +69,7 @@ public class AssignmentService {
         requireTeamOf(departmentId, teamId);
         Long actorId = currentUserService.currentUserId();
         IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
+        actionRules.require(LifecycleAction.ASSIGN, incident);
         IncidentStatus fromStatus = incident.status();
         // Reasignar desde ASSIGNED no cambia el estado, y changeStatus lo rechazaría
         if (fromStatus != IncidentStatus.ASSIGNED) {

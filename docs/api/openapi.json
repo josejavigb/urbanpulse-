@@ -259,6 +259,32 @@
         },
         "type": "object"
       },
+      "AvailableActionsResponse": {
+        "properties": {
+          "actions": {
+            "items": {
+              "enum": [
+                "VALIDATE",
+                "REJECT",
+                "REQUEST_INFO",
+                "ASSIGN",
+                "START",
+                "RESOLVE",
+                "CLOSE",
+                "REOPEN",
+                "CONFIRM",
+                "SET_PRIORITY"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "canContribute": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "CategoryResponse": {
         "properties": {
           "active": {
@@ -3180,6 +3206,67 @@
         ]
       }
     },
+    "/api/v1/incidents/{id}/available-actions": {
+      "get": {
+        "operationId": "availableActions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableActionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (id no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La incidencia no existe o el usuario no puede verla: INCIDENT_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "incident-lifecycle-controller"
+        ]
+      }
+    },
     "/api/v1/incidents/{id}/comments": {
       "get": {
         "operationId": "list",
@@ -4364,7 +4451,7 @@
                 }
               }
             },
-            "description": "Rol no permitido, la incidencia no es de uno de sus departamentos o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN"
+            "description": "Rol no permitido, o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN"
           },
           "404": {
             "content": {

@@ -94,8 +94,12 @@ class StatusChangeServiceTest {
     @BeforeEach
     void setUp() {
         service = new StatusChangeService(incidentService, currentUserService, repository, assignmentRepository,
-                eventPublisher, userDirectory,
-                new StatusChangeRecorder(repository, statusChangeMetrics, eventPublisher));
+                eventPublisher,
+                new StatusChangeRecorder(repository, statusChangeMetrics, eventPublisher),
+                new ActionRules(incidentService, currentUserService,
+                        new AssignmentTechnicianIncidentAccess(assignmentRepository, userDirectory)));
+        // requireAnyRole es un mock que deja pasar: los roles que mira ActionRules acompañan
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR, Role.TECHNICIAN, Role.CITIZEN));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         activeAssignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
@@ -602,8 +606,7 @@ class StatusChangeServiceTest {
     @Test
     void transition_notAllowed_propagates409AndSavesAndPublishesNothing() {
         // given (criterio 4)
-        when(incidentService.changeStatus(42L, IncidentStatus.IN_PROGRESS))
-                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.IN_PROGRESS));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
 
         // when
         InvalidStatusTransitionException exception = catchThrowableOfType(
@@ -671,8 +674,8 @@ class StatusChangeServiceTest {
     @EnumSource(value = LifecycleAction.class, names = {"VALIDATE", "REJECT", "START", "RESOLVE", "CLOSE", "REOPEN"})
     void transition_withTheRole_auditsAfterSavingTheChange(LifecycleAction action) {
         // given (RF18, spec 002, decisión 14)
-        givenAnyTransitionAndIncident();
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        givenAnyTransitionAndIncident(action);
+        givenRoleFor(action);
 
         // when
         perform(action);
@@ -697,6 +700,7 @@ class StatusChangeServiceTest {
     @Test
     void transition_notAllowed_auditsNothing() {
         // given: la acción no cambia nada, así que no se audita
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.REPORTED));
         when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
                 .thenThrow(new InvalidStatusTransitionException(IncidentStatus.REPORTED, IncidentStatus.CLOSED));
 
@@ -725,12 +729,12 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    // ASSIGN y SET_PRIORITY son de AssignmentService y PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
     void action_withAnyRole_requiresTheRolesOfItsLifecycleActionFirst(LifecycleAction action) {
         // given
-        givenAnyTransitionAndIncident();
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        givenAnyTransitionAndIncident(action);
+        givenRoleFor(action);
 
         // when
         perform(action);
@@ -746,8 +750,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    // ASSIGN y SET_PRIORITY son de AssignmentService y PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
     void action_withoutTheRole_propagates403AndTouchesNothing(LifecycleAction action) {
         // given
         doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -762,8 +766,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    // ASSIGN y SET_PRIORITY son de AssignmentService y PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
     void action_withoutSession_propagates401AndTouchesNothing(LifecycleAction action) {
         // given
         doThrow(new UnauthenticatedException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -890,6 +894,7 @@ class StatusChangeServiceTest {
     void confirm_outsideResolved_propagates409AndSavesNothing() {
         // given (spec 016, criterio 5): changeStatus rechaza IN_PROGRESS -> CLOSED
         when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
         when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
                 .thenThrow(new InvalidStatusTransitionException(IncidentStatus.IN_PROGRESS, IncidentStatus.CLOSED));
 
@@ -1018,11 +1023,11 @@ class StatusChangeServiceTest {
     // Métrica de cambios de estado (spec 014)
 
     @ParameterizedTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
     void action_withTheRole_countsItsTargetStatusAfterSavingTheChange(LifecycleAction action) {
         // given (criterios 1 y 3): requestInfo guarda REPORTED -> REPORTED y cuenta REPORTED
-        givenAnyTransitionAndIncident();
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        givenAnyTransitionAndIncident(action);
+        givenRoleFor(action);
 
         // when
         perform(action);
@@ -1066,6 +1071,7 @@ class StatusChangeServiceTest {
     @Test
     void transition_notAllowed_countsNothing() {
         // given (criterio 5, 409)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.CLOSED));
         when(incidentService.changeStatus(42L, IncidentStatus.VALIDATED))
                 .thenThrow(new InvalidStatusTransitionException(IncidentStatus.CLOSED, IncidentStatus.VALIDATED));
 
@@ -1089,7 +1095,7 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
     void action_withoutTheRole_countsNothing(LifecycleAction action) {
         // given (criterio 5, 403)
         doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -1226,6 +1232,7 @@ class StatusChangeServiceTest {
             case CLOSE -> service.close(42L);
             case REOPEN -> service.reopen(42L, "motivo");
             case CONFIRM -> service.confirm(42L);
+            default -> throw new IllegalArgumentException("No es de StatusChangeService: " + action);
         }
     }
 
@@ -1235,16 +1242,29 @@ class StatusChangeServiceTest {
         when(repository.isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF)).thenReturn(true);
     }
 
+    // La fila bloqueada está en el estado de origen de la transición
     private void givenTransition(IncidentStatus from, IncidentStatus to) {
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(from));
         when(incidentService.changeStatus(42L, to)).thenReturn(new IncidentStatusTransition(from, incident(to)));
     }
 
-    private void givenAnyTransitionAndIncident() {
-        for (LifecycleAction action : LifecycleAction.values()) {
-            givenTransition(IncidentStatus.REPORTED, action.targetStatus());
-        }
+    // La transición simulada parte siempre de REPORTED; la fila bloqueada, de un estado que admite la acción
+    private void givenAnyTransitionAndIncident(LifecycleAction action) {
+        givenTransition(IncidentStatus.REPORTED, action.targetStatus());
+        IncidentStatus locked = switch (action) {
+            case START -> IncidentStatus.ASSIGNED;
+            case RESOLVE -> IncidentStatus.IN_PROGRESS;
+            case CLOSE, REOPEN, CONFIRM -> IncidentStatus.RESOLVED;
+            default -> IncidentStatus.REPORTED;
+        };
         when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.REPORTED));
-        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.REPORTED));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(locked));
+    }
+
+    // Con un solo rol, como en un token real; al reabrir, el de operador, que no comprueba la propiedad
+    private void givenRoleFor(LifecycleAction action) {
+        Role role = action == LifecycleAction.REOPEN ? Role.OPERATOR : action.allowedRoles()[0];
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
     }
 
     private StatusChange savedChange() {

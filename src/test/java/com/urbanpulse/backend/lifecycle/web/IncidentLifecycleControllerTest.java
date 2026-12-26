@@ -24,8 +24,11 @@ import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.ActionRules;
 import com.urbanpulse.backend.lifecycle.ActorResponse;
 import com.urbanpulse.backend.lifecycle.ActorType;
+import com.urbanpulse.backend.lifecycle.AvailableActionsResponse;
+import com.urbanpulse.backend.lifecycle.LifecycleAction;
 import com.urbanpulse.backend.lifecycle.StatusChangeResponse;
 import com.urbanpulse.backend.lifecycle.StatusChangeService;
 import com.urbanpulse.backend.lifecycle.StatusHistoryService;
@@ -69,6 +72,48 @@ class IncidentLifecycleControllerTest {
 
     @MockitoBean
     private StatusHistoryService statusHistory;
+
+    @MockitoBean
+    private ActionRules actionRules;
+
+    @Test
+    void availableActions_returnsActionsAndCanContribute() throws Exception {
+        when(actionRules.availableTo(42L)).thenReturn(
+                new AvailableActionsResponse(List.of(LifecycleAction.ASSIGN, LifecycleAction.SET_PRIORITY), true));
+
+        mvc.perform(get("/api/v1/incidents/42/available-actions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actions[0]").value("ASSIGN"))
+                .andExpect(jsonPath("$.actions[1]").value("SET_PRIORITY"))
+                .andExpect(jsonPath("$.canContribute").value(true));
+    }
+
+    @ParameterizedTest
+    @MethodSource("availableActionsErrors")
+    void availableActions_whenItFails_returnsItsProblem(RuntimeException failure, int code, String problem)
+            throws Exception {
+        when(actionRules.availableTo(42L)).thenThrow(failure);
+
+        mvc.perform(get("/api/v1/incidents/42/available-actions"))
+                .andExpect(status().is(code))
+                .andExpect(jsonPath("$.code").value(problem));
+    }
+
+    static Stream<Arguments> availableActionsErrors() {
+        return Stream.of(
+                Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
+                Arguments.of(new InvalidTokenException(), 401, "INVALID_TOKEN"),
+                Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"));
+    }
+
+    @Test
+    void availableActions_withNonNumericId_returns400WithoutCallingRules() throws Exception {
+        mvc.perform(get("/api/v1/incidents/abc/available-actions"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(actionRules);
+    }
 
     @ParameterizedTest(name = ":{0}")
     @MethodSource("actions")

@@ -85,8 +85,8 @@ class AssignmentConcurrencyIntegrationTest {
     @BeforeEach
     void setUp() {
         when(currentUserService.currentUserId()).thenReturn(USER_ID);
-        // :start y :resolve leen la incidencia con el ámbito del técnico (spec 023)
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        // :start y :resolve leen la incidencia con el ámbito del técnico, y :assign exige el de operador (spec 023)
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN, Role.OPERATOR));
         pool = Executors.newFixedThreadPool(2);
         List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
         department = active.get(0);
