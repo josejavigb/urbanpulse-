@@ -2,6 +2,8 @@
 /mvnw text eol=lf
 /services/audit/mvnw text eol=lf
 /services/external-data/mvnw text eol=lf
+# Muestras oficiales: conservar los bytes y hashes originales también en Windows.
+/docs/specs/urbancontext/013-fuentes-y-refresco/samples/*.json -text
 *.cmd text eol=crlf
 # La instantánea del contrato se escribe siempre con LF (spec identity/007): igual en Windows, sin diffs falsos.
 /docs/api/openapi.json text eol=lf
