@@ -24,6 +24,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [015 · Asignar a un técnico o a un equipo](015-asignar-a-tecnico-o-equipo/spec.md) | Al asignar, un técnico o un equipo del departamento: solo él o sus miembros reciben el aviso y pueden empezarla | RF11, RF14 | #301 |
 | [017 · Plazo de cierre por categoría](017-plazo-de-cierre-por-categoria/spec.md) | Plazo de cierre automático por categoría (`/api/v1/auto-close-deadlines`, solo `ADMIN`, y la pantalla `/admin/auto-close-deadlines`) y aviso al ciudadano antes del cierre | RF12, RF14, RF18 | #227 |
 | [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
+| [021 · Máximo de cierres por ejecución](021-maximo-de-cierres-por-ejecucion/spec.md) | El cierre automático cierra como mucho 10.000 incidencias por ejecución y deja el resto para las siguientes | RF12 | #384 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -193,7 +194,7 @@ Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se env
 
 ### Cierre automático
 
-`AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "Sistema" (`actorLabel`, `frontend/src/lib/actor.ts`).
+`AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. Cada ejecución cierra como mucho 10.000 (`urbanpulse.lifecycle.auto-close-max-per-run`), de la resuelta hace más tiempo a la más reciente, y el resto queda para las siguientes (spec 021). El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "Sistema" (`actorLabel`, `frontend/src/lib/actor.ts`).
 
 El plazo, el horario de la tarea y el correo se configuran con variables de entorno: ver la tabla de configuración de [`docs/deployment.md`](../../deployment.md).
 
