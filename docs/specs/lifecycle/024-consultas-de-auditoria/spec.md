@@ -182,7 +182,7 @@ record ReopenedRejectedResponse(List<Item> items) {
 }
 ```
 
-`activity` y `reopened-rejected` no se paginan: su tamaño lo acotan los 366 días. `staff-activity` se ordena por `actorId`, que no cambia aunque lleguen eventos entre dos páginas. El rol y el nombre son los del último evento de esa persona.
+`activity` y `reopened-rejected` no se paginan: su tamaño lo acotan los 366 días. `staff-activity` se ordena por `actorId`, que no cambia aunque lleguen eventos entre dos páginas. El rol y el nombre son los del último evento de esa persona como personal (`OPERATOR`, `TECHNICIAN`, `ADMIN` o `AUDITOR`): si su cuenta ya no existe, sigue saliendo con su nombre.
 
 **Configuración:** `JWT_PUBLIC_KEY`, la misma variable y el mismo formato que en la aplicación (spec [`identity/015`](../../identity/015-tokens-rs256/spec.md)). La privada nunca llega al servicio.
 

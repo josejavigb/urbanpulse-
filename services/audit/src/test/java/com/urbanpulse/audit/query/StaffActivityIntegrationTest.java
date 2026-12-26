@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -163,6 +164,18 @@ class StaffActivityIntegrationTest {
         ingest("2054-02-03T10:00:00", new AuditEventEnvelope.Actor(5400L, "OPERATOR", "Ana antigua"));
 
         assertThat(items("2054-02-01", "2054-02-28")).containsExactly(person(5400, "ADMIN", "Ana García", 3));
+    }
+
+    // UNKNOWN: la cuenta ya no existe
+    @ParameterizedTest
+    @CsvSource({"UNKNOWN, 5450, 2057", "CITIZEN, 5451, 2058"})
+    void roleAndNameAreTheOnesOfTheLastEventAsStaff(String lastRole, long id, String year) throws Exception {
+        ingest(year + "-02-01T10:00:00", new AuditEventEnvelope.Actor(id, "OPERATOR", "Ana"));
+        ingest(year + "-02-02T10:00:00", new AuditEventEnvelope.Actor(id, "OPERATOR", "Ana García"));
+        ingest(year + "-02-03T10:00:00", new AuditEventEnvelope.Actor(id, lastRole, null));
+
+        assertThat(items(year + "-02-01", year + "-02-28"))
+                .containsExactly(person(id, "OPERATOR", "Ana García", 2));
     }
 
     @Test

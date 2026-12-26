@@ -42,7 +42,8 @@ class AuditStatsRepository {
             """;
 
     // El límite va en los contadores, para no buscar el nombre de quien no sale en la página.
-    // Rol y nombre son los del último evento de la persona, sea o no del periodo
+    // Rol y nombre son los de su último evento como personal, sea o no del periodo: uno posterior como UNKNOWN o
+    // CITIZEN no trae nombre
     private static final String STAFF_ACTIVITY = """
             select counts.actor_id, latest.actor_role, latest.actor_name, counts.total
             from (select actor_id, sum(action_count) as total
@@ -54,6 +55,7 @@ class AuditStatsRepository {
             cross join lateral (select actor_role, actor_name
                   from audit_events
                   where audit_events.actor_id = counts.actor_id
+                    and actor_role in ('OPERATOR', 'TECHNICIAN', 'ADMIN', 'AUDITOR')
                   order by occurred_at desc, event_id desc
                   limit 1) latest
             order by counts.actor_id
