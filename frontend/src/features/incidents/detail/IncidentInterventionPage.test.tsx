@@ -18,13 +18,13 @@ beforeEach(async () => {
   installDetail()
   respondActions(['RESOLVE'])
   server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status: 'IN_PROGRESS' })),
-    http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 3, departmentId: 7, endedAt: null }] })),
+    http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, departmentId: 7, endedAt: null }] })),
     http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Departamento de prueba' })))
 })
 afterEach(() => vi.unstubAllGlobals())
 describe('Intervención integrada en el detalle', () => {
   it('regression: un técnico que no puede aportar no ve formularios ni ficha, y ve el resto del detalle', async () => {
-    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 9, departmentId: 7, endedAt: null }] })))
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, departmentId: 7, endedAt: null }] })))
     respondActions([], false)
     renderApp('/incidents/42', 'TECHNICIAN')
     await screen.findByText('Los comentarios están disponibles solo para lectura.')
@@ -58,7 +58,7 @@ describe('Intervención integrada en el detalle', () => {
     let assignmentId = 8
     // Se reasigna al departamento 2, uno de los de la técnica: solo así ve "Empezar" (spec lifecycle/010)
     let departmentId = 7
-    const assignments = vi.fn(() => HttpResponse.json({ items: [{ id: assignmentId, technicianId: 3, departmentId, endedAt: null }] }))
+    const assignments = vi.fn(() => HttpResponse.json({ items: [{ id: assignmentId, departmentId, endedAt: null }] }))
     const comment = vi.fn(() => HttpResponse.json({ id: 99 }, { status: 201 }))
     const resolve = vi.fn(() => {
       current = { ...current, status: 'RESOLVED', updatedAt: '2026-12-04T10:01:00Z' }
@@ -172,7 +172,7 @@ describe('Intervención integrada en el detalle', () => {
     let fail = false
     const actions = vi.fn(() => HttpResponse.json({ actions: ['RESOLVE'], canContribute: true }))
     server.use(http.get('*/api/v1/incidents/42/available-actions', actions))
-    const assignments = vi.fn(() => HttpResponse.json({ items: [{ technicianId: 3, endedAt: null }] }))
+    const assignments = vi.fn(() => HttpResponse.json({ items: [{ endedAt: null }] }))
     server.use(http.get('*/api/v1/incidents/42', () => fail ? problem(status, status === 403 ? 'FORBIDDEN' : 'INCIDENT_NOT_FOUND') : HttpResponse.json({ ...incident, status: 'IN_PROGRESS' })),
       http.get('*/api/v1/incidents/42/assignments', assignments))
     renderApp('/incidents/42', 'TECHNICIAN')

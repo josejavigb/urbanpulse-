@@ -23,7 +23,7 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     let queries = 0
     server.use(http.get('*/api/v1/incidents/42/available-actions', () => HttpResponse.json(
       { actions: changed ? [] : [action === 'resolve' ? 'RESOLVE' : 'VALIDATE'], canContribute: true })),
-    http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 3, departmentId: 7, endedAt: null }] })),
+    http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, departmentId: 7, endedAt: null }] })),
       http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Departamento de prueba' })),
       http.get('*/api/v1/incidents/42', async () => {
       queries++; if (changed) await delay(50)
