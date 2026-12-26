@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Auditoría de selección de activo con el UUID recibido por evento, conservado en P5; los contextos anteriores permanecen sin UUID y no se rellenan (#243/#360).
 - Pruebas de RF08 y de la ficha con JWT y autorización real por asignación: mapa antes de `limit/truncated`, comentarios, adjuntos, descargas e historiales tras reasignar o perder pertenencias (#205/#231, depende de #346).
 
 - Canal común de entrega a los servicios (spec `shared/004`, issue #241, ADR-0023 y ADR-0025): sobre común y `ServiceDeliveryClient` con clave de servicio, tiempos de espera, reintentos y *Circuit Breaker* por destino (Resilience4j 2.4.0 para Spring Boot 4); reenvío periódico de las publicaciones pendientes y borrado al completarse; tabla `failed_events` con su consulta y reenvío para el `ADMIN` (`/api/v1/failed-events`); `UserDirectory.roleOf`; alertas y paneles de eventos fallidos, errores de clave y circuito abierto. Todavía no hay destinos reales. Se adaptan los tests de otros módulos que contaban publicaciones completadas.

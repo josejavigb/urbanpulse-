@@ -47,7 +47,10 @@ class UrbanContextOperatorServiceTest {
         verifyNoInteractions(contexts, events);
     }
 
-    @Test void select_changed_publishesCommonAuditAndReadsActorOnce() {
+    @ParameterizedTest @ValueSource(booleans = {false, true})
+    void select_changed_publishesCommonAuditAndReadsActorOnce(boolean hasUuid) {
+        var uuid = hasUuid ? java.util.UUID.randomUUID() : null;
+        when(contexts.incidentUuidForAudit(42L)).thenReturn(uuid);
         when(contexts.findByIncidentId(42L)).thenReturn(snapshot(null));
         when(contexts.selectAsset(42L, choice)).thenReturn(snapshot(choice));
         when(users.currentUserId()).thenReturn(7L);
@@ -65,6 +68,7 @@ class UrbanContextOperatorServiceTest {
         assertThat(captured.getValue().actorId()).isEqualTo(7L);
         assertThat(captured.getValue().occurredAt()).isEqualTo(now);
         assertThat(captured.getValue().detail()).contains("BUS_STOPS", "stop-1");
+        assertThat(captured.getValue().incidentUuid()).isEqualTo(uuid);
         verify(users, times(1)).currentUserId();
     }
 
@@ -75,6 +79,7 @@ class UrbanContextOperatorServiceTest {
         verify(users).requireAnyRole(Role.OPERATOR);
         verify(users).currentUserId();
         verifyNoInteractions(events);
+        verify(contexts, never()).incidentUuidForAudit(any());
     }
 
     @Test @org.junit.jupiter.api.Tag("regression")
