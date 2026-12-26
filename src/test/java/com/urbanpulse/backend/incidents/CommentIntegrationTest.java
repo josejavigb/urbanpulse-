@@ -315,6 +315,25 @@ class CommentIntegrationTest {
     }
 
     @Test
+    void add_byReporterStoresReportId_byStaffLeavesItNull() throws Exception {
+        // given: lo que aporta el ciudadano va a su reporte; lo del personal no es de ningún reporte (spec 018)
+        long owner = nextUser();
+        long operator = nextUser();
+        long incidentId = createIncidentFor(owner);
+        long ownerComment = commentAndGetId(owner, incidentId, "Del dueño");
+        as(operator, Role.OPERATOR);
+
+        // when
+        long operatorComment = commentAndGetId(operator, incidentId, "Del operador");
+
+        // then
+        assertThat(jdbc.queryForObject("select report_id from comments where id = ?", Long.class, ownerComment))
+                .isEqualTo(incidentId);
+        assertThat(jdbc.queryForObject("select report_id from comments where id = ?", Long.class, operatorComment))
+                .isNull();
+    }
+
+    @Test
     void addAndList_asTechnicianOutOfScope_return404LikeMissingAndSaveNothing() throws Exception {
         // given: la incidencia no está en su ámbito (spec incidents/011, criterios 1 y 2)
         long owner = nextUser();

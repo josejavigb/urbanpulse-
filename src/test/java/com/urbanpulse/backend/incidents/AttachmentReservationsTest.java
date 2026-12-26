@@ -227,6 +227,6 @@ class AttachmentReservationsTest {
     private static Attachment reservationOf(PreparedUpload upload, Instant attemptedAt) {
         return Attachment.reserve(42L, 7L, UUID.nameUUIDFromBytes("reserva".getBytes(StandardCharsets.UTF_8)).toString(),
                 StorageLocation.OBJECT, upload.type(), upload.expected(), KEY, upload.receivedSha256(), attemptedAt,
-                attemptedAt.plus(TTL));
+                attemptedAt.plus(TTL), null);
     }
 }

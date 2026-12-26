@@ -24,6 +24,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [015 · Asignar a un técnico o a un equipo](015-asignar-a-tecnico-o-equipo/spec.md) | Al asignar, un técnico o un equipo del departamento: solo él o sus miembros reciben el aviso y pueden empezarla | RF11, RF14 | #301 |
 | [017 · Plazo de cierre por categoría](017-plazo-de-cierre-por-categoria/spec.md) | Plazo de cierre automático por categoría (`/api/v1/auto-close-deadlines`, solo `ADMIN`, y la pantalla `/admin/auto-close-deadlines`) y aviso al ciudadano antes del cierre | RF12, RF14, RF18 | #227 |
 | [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
+| [021 · Máximo de cierres por ejecución](021-maximo-de-cierres-por-ejecucion/spec.md) | El cierre automático cierra como mucho 10.000 incidencias por ejecución y deja el resto para las siguientes | RF12 | #384 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -148,7 +149,7 @@ sequenceDiagram
 5. Guarda el `StatusChange` `REPORTED → VALIDATED` con el motivo.
 6. Publica `IncidentStatusChanged` y `AuditableAction`. Hasta aquí es una sola transacción: si algo falla, no queda nada.
 7. Responde 200 con la incidencia y la petición termina.
-8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo reserva y lo envía (`SENT` o `FAILED`, con reintentos solo si no puede conectar); `identity` guarda la auditoría.
+8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo reserva y lo envía (`SENT` o `FAILED`, con reintentos solo si no puede conectar); `identity` guarda la auditoría y, en modo `remote`, la envía al servicio de auditoría ([spec 022](022-envio-a-auditoria/spec.md)).
 
 Los avisos van después del commit para que un fallo al avisar o al enviar el correo no deshaga la acción, y para que no exista un aviso de algo que no llegó a ocurrir.
 
@@ -172,7 +173,7 @@ Los módulos se comunican con eventos en proceso (ADR-0004): así los avisos no 
 | `IncidentPriorityChanged` | Cada cambio real de prioridad (`PriorityService.setPriority`), con los datos e instante del `PriorityChange` guardado (spec 011) | Ninguno todavía: lo consumirá `search` en la tabla de resumen del panel (DD-006, ADR-0019) |
 | `incidents.CommentAdded` | `incidents`, al comentar | `NotificationListener` |
 | `NotificationCreated` (interno) | `NotificationListener`, si el destinatario quiere correo | `EmailNotificationListener` |
-| `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría) |
+| `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría y envío al servicio, [spec 022](022-envio-a-auditoria/spec.md)) |
 
 Los listeners son asíncronos, corren después del commit y son idempotentes: un evento repetido no duplica el aviso.
 
@@ -193,7 +194,7 @@ Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se env
 
 ### Cierre automático
 
-`AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "Sistema" (`actorLabel`, `frontend/src/lib/actor.ts`).
+`AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. Cada ejecución cierra como mucho 10.000 (`urbanpulse.lifecycle.auto-close-max-per-run`), de la resuelta hace más tiempo a la más reciente, y el resto queda para las siguientes (spec 021). El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "Sistema" (`actorLabel`, `frontend/src/lib/actor.ts`).
 
 El plazo, el horario de la tarea y el correo se configuran con variables de entorno: ver la tabla de configuración de [`docs/deployment.md`](../../deployment.md).
 

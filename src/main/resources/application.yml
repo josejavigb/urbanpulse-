@@ -100,6 +100,10 @@ springdoc:
     path: /swagger-ui.html
 
 urbanpulse:
+  audit:
+    # local: la auditoria se guarda solo en audit_logs. remote: ademas se envia al servicio de auditoria (ADR-0022,
+    # spec lifecycle/022)
+    mode: ${URBANPULSE_AUDIT_MODE:local}
   events:
     # Reenvio periodico de las publicaciones pendientes (ADR-0023, spec shared/004): cada intervalo, las que llevan mas
     # del umbral sin completarse. El umbral es el doble del plazo total de una entrega (15 s, ADR-0025)
@@ -169,6 +173,8 @@ urbanpulse:
     auto-close-warning-days: ${URBANPULSE_AUTO_CLOSE_WARNING_DAYS:2}
     # Cuando corre la tarea: cron de Spring (segundo minuto hora dia mes dia-semana) en la zona horaria del servidor; "-" la desactiva
     auto-close-cron: ${URBANPULSE_AUTO_CLOSE_CRON:0 0 3 * * *}
+    # Maximo de cierres por ejecucion (spec lifecycle/021): el resto se cierra en las siguientes; 1 o mas
+    auto-close-max-per-run: ${URBANPULSE_AUTO_CLOSE_MAX_PER_RUN:10000}
   mail:
     # Remitente de los correos de las notificaciones (spec lifecycle/005)
     from: ${URBANPULSE_MAIL_FROM:no-reply@urbanpulse.dev}

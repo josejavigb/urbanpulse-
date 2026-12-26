@@ -543,7 +543,7 @@ class AttachmentServiceTest {
 
     private static Attachment attachmentOf(StorageLocation location) {
         return Attachment.store(42L, 7L, UUID.randomUUID().toString(), location, AttachmentType.JPEG,
-                new StoredContent(4L, SHA256), Instant.parse("2026-10-25T13:40:00Z"));
+                new StoredContent(4L, SHA256), Instant.parse("2026-10-25T13:40:00Z"), null);
     }
 
     private static IncidentResponse incidentResponse(Long reporterId, IncidentStatus status) {

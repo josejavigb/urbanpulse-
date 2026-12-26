@@ -9,14 +9,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.io.IOException;
+import java.net.URI;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -74,6 +81,25 @@ class ServiceKeyFilterWebTest {
     void pathsOutsideInternalDoNotRequireKey() throws Exception {
         mockMvc.perform(get("/public/ping")).andExpect(status().isOk());
         mockMvc.perform(get("/internalx/ping")).andExpect(status().isOk());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/%69nternal/test", "/internal;x=1/test"})
+    @Tag("regression")
+    void internalPathWrittenAnotherWayStillRequiresKey(String path) throws Exception {
+        mockMvc.perform(get(URI.create(path))).andExpect(status().isUnauthorized());
+        assertThat(CALLS.get()).isZero();
+    }
+
+    /** Con el application.yml real: necesita que AUDIT_SERVICE_KEY no esté en el entorno de quien lanza los tests. */
+    @Test
+    @Tag("regression")
+    void contextFailsToStartWhenTheVariableIsMissing() throws IOException {
+        var yaml = new YamlPropertySourceLoader().load("application", new ClassPathResource("application.yml"));
+        new ApplicationContextRunner()
+                .withUserConfiguration(PropertiesConfig.class)
+                .withInitializer(context -> yaml.forEach(context.getEnvironment().getPropertySources()::addLast))
+                .run(context -> assertThat(context).hasFailed());
     }
 
     @Test

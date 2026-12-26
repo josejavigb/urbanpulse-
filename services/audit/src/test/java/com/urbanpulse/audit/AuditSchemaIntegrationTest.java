@@ -60,6 +60,17 @@ class AuditSchemaIntegrationTest {
     }
 
     @Test
+    @DisplayName("Un TRUNCATE de audit_events se rechaza, también con CASCADE")
+    void truncateIsRejected() {
+        UUID id = insertEvent(null, null);
+
+        assertThatThrownBy(() -> jdbc.sql("truncate table audit_events cascade").update())
+                .isInstanceOf(DataAccessException.class);
+
+        assertThat(count("audit_events", id)).isEqualTo(1);
+    }
+
+    @Test
     @DisplayName("Borrar el texto no toca el evento")
     void deletingTextKeepsEvent() {
         UUID id = insertEvent(null, null);
