@@ -115,7 +115,12 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - repunte sin cadenas;
   - `idOf(uuid)` de la absorbida.
 - **Verificar:** `./mvnw -Dtest=IncidentMergeIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho.
+  - La regla está en `Incident.absorb`; `changeStatus` y `changePriority` responden 404 en una absorbida, así que una asignación que esperaba el bloqueo no la asigna.
+  - La idempotencia está en `IncidentOperations`, con un bloqueo consultivo para responder `IDEMPOTENCY_KEY_IN_PROGRESS` (ADR-0026).
+  - Al unir se mueven el reporte y sus aportes; lo que el personal aportó en la absorbida se queda con su id.
+  - `IncidentServiceTest` e `IncidentMapFacadeTest` pasan los colaboradores nuevos al constructor, sin cambiar aserciones.
+  - 101 tests en verde (`IncidentMergeIntegrationTest`, 20), también los de bloqueo y `ModularityTests`.
 
 ### 8. `POST /incidents/{id}:split` (criterios 9 y 10)
 

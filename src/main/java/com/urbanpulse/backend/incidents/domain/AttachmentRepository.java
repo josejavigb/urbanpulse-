@@ -15,6 +15,11 @@ import java.util.UUID;
 
 public interface AttachmentRepository extends JpaRepository<Attachment, Long> {
 
+    // Al unir, lo aportado desde un reporte se va con él, también las reservas en curso; lo del personal se queda (018)
+    @Modifying(flushAutomatically = true)
+    @Query("update Attachment a set a.incidentId = :to where a.incidentId = :from and a.reportId is not null")
+    void moveReportContributions(@Param("from") Long from, @Param("to") Long to);
+
     // Primera pagina y siguientes de los adjuntos de una incidencia (spec 005): dos metodos en vez de uno con
     // parametros nulos porque PostgreSQL no infiere el tipo de un parametro nulo. Solo se listan los AVAILABLE
     // (spec 016): una reserva PENDING, FAILED o EXPIRED no es visible. Los metodos conservan su nombre.

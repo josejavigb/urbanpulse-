@@ -4,9 +4,13 @@ import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
+import com.urbanpulse.backend.incidents.domain.CommentRepository;
 import com.urbanpulse.backend.incidents.domain.Incident;
+import com.urbanpulse.backend.incidents.domain.IncidentOperation;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.incidents.domain.Report;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.metrics.IncidentCreationMetrics;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -30,6 +34,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
@@ -54,12 +59,18 @@ public class IncidentService {
     private final CatalogService catalogService;
     private final IncidentCreationMetrics creationMetrics;
     private final TechnicianIncidentAccess technicianAccess;
+    private final ReportRepository reportRepository;
+    private final AttachmentRepository attachmentRepository;
+    private final CommentRepository commentRepository;
+    private final IncidentOperations operations;
 
     public IncidentService(IncidentRepository incidentRepository, CurrentUserService currentUserService,
                            ApplicationEventPublisher eventPublisher, EntityManager entityManager,
                            @Value("${urbanpulse.incidents.lock-timeout}") Duration lockTimeout,
                            CatalogService catalogService, IncidentCreationMetrics creationMetrics,
-                           TechnicianIncidentAccess technicianAccess) {
+                           TechnicianIncidentAccess technicianAccess, ReportRepository reportRepository,
+                           AttachmentRepository attachmentRepository, CommentRepository commentRepository,
+                           IncidentOperations operations) {
         this.incidentRepository = incidentRepository;
         this.currentUserService = currentUserService;
         this.eventPublisher = eventPublisher;
@@ -68,6 +79,10 @@ public class IncidentService {
         this.catalogService = catalogService;
         this.creationMetrics = creationMetrics;
         this.technicianAccess = technicianAccess;
+        this.reportRepository = reportRepository;
+        this.attachmentRepository = attachmentRepository;
+        this.commentRepository = commentRepository;
+        this.operations = operations;
     }
 
     /**
@@ -125,15 +140,16 @@ public class IncidentService {
     }
 
     /**
-     * Id numérico de la incidencia con ese UUID, el camino inverso de uuidOf (spec incidents/015). No lee el usuario
-     * actual ni exige rol, así que sirve desde un listener.
+     * Id numérico de la incidencia con ese UUID, el camino inverso de uuidOf (spec incidents/015). El UUID de una
+     * incidencia absorbida devuelve la superviviente (spec incidents/018). No lee el usuario actual ni exige rol, así
+     * que sirve desde un listener.
      * @throws IncidentNotFoundException si no existe la incidencia
      */
     @Transactional(readOnly = true)
     public Long idOf(UUID incidentUuid) {
-        return incidentRepository.findByUuid(incidentUuid)
-                .orElseThrow(() -> new IncidentNotFoundException(incidentUuid))
-                .getId();
+        Incident incident = incidentRepository.findByUuid(incidentUuid)
+                .orElseThrow(() -> new IncidentNotFoundException(incidentUuid));
+        return incident.getMergedIntoId() == null ? incident.getId() : incident.getMergedIntoId();
     }
 
     /**
@@ -391,6 +407,52 @@ public class IncidentService {
     @Transactional(propagation = Propagation.MANDATORY)
     public IncidentResponse findByIdForUpdate(Long id) {
         return toResponse(lockForUpdate(id));
+    }
+
+    /**
+     * Une dos incidencias (spec incidents/018, ADR-0029): los reportes de absorbedId y sus aportes pasan a survivorId,
+     * que conserva su estado, asignación e historial. La llama search dentro de la transacción en la que confirma el
+     * candidato. Repetir la clave con los mismos datos devuelve el mismo resultado sin eventos ni auditoría nuevos.
+     *
+     * @throws ForbiddenException si quien lo pide no es OPERATOR
+     * @throws IncidentNotFoundException si alguna de las dos no existe
+     * @throws IncidentNotMergeableException si la absorbida no está en REPORTED o VALIDATED, la superviviente está en un
+     * estado final, alguna ya está absorbida o son la misma
+     * @throws IncidentLockedException si se agota la espera del bloqueo
+     * @throws IdempotencyKeyReusedException si la clave ya se usó con otros datos
+     * @throws IdempotencyKeyInProgressException si la primera petición con la clave sigue en curso
+     */
+    @Transactional
+    public IncidentMergeResult merge(Long survivorId, Long absorbedId, String reason, UUID idempotencyKey) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        Long actorId = currentUserService.currentUserId();
+        return operations.once(actorId, IncidentOperation.Type.MERGE, idempotencyKey,
+                Arrays.asList(survivorId, absorbedId, reason), IncidentMergeResult.class,
+                () -> absorb(survivorId, absorbedId, actorId));
+    }
+
+    private IncidentMergeResult absorb(Long survivorId, Long absorbedId, Long actorId) {
+        // Las dos filas en orden de id, para que dos uniones cruzadas no se interbloqueen (spec incidents/007)
+        Incident first = lockForUpdate(Math.min(survivorId, absorbedId));
+        Incident second = lockForUpdate(Math.max(survivorId, absorbedId));
+        Incident survivor = first.getId().equals(survivorId) ? first : second;
+        Incident absorbed = first.getId().equals(absorbedId) ? first : second;
+        Instant now = Instant.now();
+        survivor.absorb(absorbed, now);
+
+        // Primero los reportes: un aporte en curso tiene el suyo bloqueado, así que se le espera antes de mover aportes
+        reportRepository.moveAll(absorbedId, survivorId);
+        attachmentRepository.moveReportContributions(absorbedId, survivorId);
+        commentRepository.moveReportContributions(absorbedId, survivorId);
+        incidentRepository.repointAbsorbed(absorbedId, survivorId);
+
+        eventPublisher.publishEvent(new IncidentsMerged(survivorId, survivor.getUuid(), absorbedId,
+                absorbed.getUuid(), actorId, now));
+        eventPublisher.publishEvent(AuditableAction.of(actorId, "INCIDENT_MERGED", "INCIDENT", survivorId,
+                        "absorbedId=" + absorbedId + ", absorbedUuid=" + absorbed.getUuid(), now)
+                .withIncident(survivor.getUuid()));
+        return new IncidentMergeResult(survivorId, survivor.getUuid(), absorbedId, absorbed.getUuid(),
+                Math.toIntExact(reportRepository.countByIncidentId(survivorId)));
     }
 
     /**

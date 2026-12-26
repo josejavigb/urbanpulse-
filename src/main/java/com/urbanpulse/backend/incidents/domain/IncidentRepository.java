@@ -15,6 +15,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -62,6 +63,11 @@ public interface IncidentRepository extends JpaRepository<Incident, Long>, JpaSp
             Limit limit);
 
     Optional<Incident> findByUuid(UUID uuid);
+
+    // Las que ya apuntaban a la absorbida pasan a apuntar a la superviviente: nunca hay cadenas (spec 018)
+    @Modifying(flushAutomatically = true)
+    @Query("update Incident i set i.mergedIntoId = :survivorId where i.mergedIntoId = :absorbedId")
+    void repointAbsorbed(@Param("absorbedId") Long absorbedId, @Param("survivorId") Long survivorId);
 
     // Primera pagina y siguientes de "mis incidencias" (spec 004): dos metodos en vez de uno con
     // parametros nulos porque PostgreSQL no infiere el tipo de un parametro nulo.

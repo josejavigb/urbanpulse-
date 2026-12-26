@@ -1,6 +1,8 @@
 package com.urbanpulse.backend.incidents.domain;
 
 import com.urbanpulse.backend.incidents.IncidentNotAcceptingPriorityException;
+import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentNotMergeableException;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
@@ -124,6 +126,7 @@ public class Incident {
      * sin modificar nada.
      */
     public void changeStatus(IncidentStatus target, Instant changedAt) {
+        requireCurrent();
         if (!status.canTransitionTo(target)) {
             throw new InvalidStatusTransitionException(status, target);
         }
@@ -138,6 +141,7 @@ public class Incident {
      * Si se rechaza, no modifica nada.
      */
     public void changePriority(IncidentPriority newPriority, Instant changedAt) {
+        requireCurrent();
         if (status.isFinal()) {
             throw new IncidentNotAcceptingPriorityException(id, status);
         }
@@ -146,5 +150,28 @@ public class Incident {
         }
         priority = newPriority;
         updatedAt = changedAt.truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /**
+     * Absorbe other en esta incidencia (spec incidents/018): other deja de estar vigente. Solo se absorbe una incidencia
+     * aún sin asignar (REPORTED o VALIDATED), en una que no esté en un estado final, y ninguna de las dos absorbida.
+     * Quien llama debe tener las dos filas bloqueadas.
+     */
+    public void absorb(Incident other, Instant mergedAt) {
+        boolean absorbable = other.status == IncidentStatus.REPORTED || other.status == IncidentStatus.VALIDATED;
+        if (id.equals(other.id) || mergedIntoId != null || other.mergedIntoId != null
+                || status.isFinal() || !absorbable) {
+            throw new IncidentNotMergeableException(id, other.id);
+        }
+        other.mergedIntoId = id;
+        other.updatedAt = mergedAt.truncatedTo(ChronoUnit.MICROS);
+        updatedAt = other.updatedAt;
+    }
+
+    // Una absorbida ya no se tramita: para quien quiera cambiarla, es como si no existiera
+    private void requireCurrent() {
+        if (mergedIntoId != null) {
+            throw new IncidentNotFoundException(id);
+        }
     }
 }
