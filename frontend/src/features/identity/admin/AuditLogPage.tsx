@@ -175,7 +175,7 @@ export function AuditLogPage() {
 
   return (
     <Page title="Auditoría" back={!auditor}>
-      {auditor && <span className="up-admin__tag">Solo lectura</span>}
+      {auditor && <div><span className="up-admin__tag">Solo lectura</span></div>}
       <Card>
         <form className="up-admin__form" onSubmit={applyFilters} noValidate>
           <h2 className="up-admin__title">Filtros</h2>
