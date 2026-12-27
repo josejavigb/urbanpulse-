@@ -63,7 +63,10 @@ public class StatusChangeService {
         return change(LifecycleAction.VALIDATE, incidentId, reason);
     }
 
-    /** Rechaza una incidencia en REPORTED o VALIDATED (OPERATOR, con motivo; RF09). */
+    /**
+     * Rechaza una incidencia sin empezar que nunca se ha resuelto (OPERATOR, con motivo; RF09). Si estaba asignada, la
+     * asignación sigue activa: el técnico la puede abrir (spec 027).
+     */
     @Transactional
     public IncidentResponse reject(Long incidentId, String reason) {
         return change(LifecycleAction.REJECT, incidentId, reason);

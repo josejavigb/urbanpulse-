@@ -102,7 +102,7 @@ class AssignmentServiceTest {
         service = new AssignmentService(incidentService, catalogService, currentUserService, assignmentRepository,
                 new StatusChangeRecorder(statusChangeRepository, statusChangeMetrics, eventPublisher), eventPublisher,
                 userDirectory, new ActionRules(incidentService, currentUserService,
-                        new TechnicianAssignmentRules(assignmentRepository, userDirectory)));
+                        new TechnicianAssignmentRules(assignmentRepository, userDirectory), statusChangeRepository));
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
         givenRole(Role.OPERATOR);
         when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(true);

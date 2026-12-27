@@ -24,6 +24,7 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -54,6 +55,9 @@ class ActionRulesTest {
     @Mock
     private TechnicianAssignmentRules technicianRules;
 
+    @Mock
+    private StatusChangeRepository statusChangeRepository;
+
     @InjectMocks
     private ActionRules rules;
 
@@ -67,7 +71,7 @@ class ActionRulesTest {
     @CsvSource({
             "OPERATOR, REPORTED, VALIDATE REJECT REQUEST_INFO SET_PRIORITY, true",
             "OPERATOR, VALIDATED, REJECT ASSIGN SET_PRIORITY, true",
-            "OPERATOR, ASSIGNED, ASSIGN SET_PRIORITY, true",
+            "OPERATOR, ASSIGNED, REJECT ASSIGN SET_PRIORITY, true",
             "OPERATOR, IN_PROGRESS, ASSIGN SET_PRIORITY, true",
             "OPERATOR, RESOLVED, CLOSE REOPEN SET_PRIORITY, true",
             "OPERATOR, REOPENED, ASSIGN SET_PRIORITY, true",
@@ -100,6 +104,17 @@ class ActionRulesTest {
                 .containsExactlyElementsOf(actions.isEmpty() ? List.of() : List.of(actions.split(" ")));
         assertThat(available.canContribute()).isEqualTo(canContribute);
         verifyNoInteractions(technicianRules);
+    }
+
+    @Test
+    void reject_assignedThatWasOnceResolved_isNotOfferedAndIs409() {
+        // spec 027, criterio 2
+        givenViewer(Role.OPERATOR, IncidentStatus.ASSIGNED);
+        when(statusChangeRepository.existsByIncidentIdAndToStatus(42L, IncidentStatus.RESOLVED)).thenReturn(true);
+
+        assertThat(rules.availableTo(42L).actions()).containsExactly(ASSIGN, SET_PRIORITY);
+        assertThatThrownBy(() -> rules.require(REJECT, incident(IncidentStatus.ASSIGNED)))
+                .isInstanceOf(InvalidStatusTransitionException.class);
     }
 
     @ParameterizedTest
@@ -144,7 +159,7 @@ class ActionRulesTest {
 
     @ParameterizedTest
     @CsvSource({
-            "VALIDATE, VALIDATED", "REJECT, ASSIGNED", "REQUEST_INFO, VALIDATED", "ASSIGN, REPORTED",
+            "VALIDATE, VALIDATED", "REJECT, IN_PROGRESS", "REJECT, RESOLVED", "REJECT, REOPENED", "REQUEST_INFO, VALIDATED", "ASSIGN, REPORTED",
             "START, IN_PROGRESS", "RESOLVE, ASSIGNED", "CLOSE, IN_PROGRESS", "REOPEN, CLOSED", "CONFIRM, CLOSED",
     })
     void require_statusThatDoesNotAllowIt_is409EvenForSomeoneWhoMayNot(LifecycleAction action, IncidentStatus status) {

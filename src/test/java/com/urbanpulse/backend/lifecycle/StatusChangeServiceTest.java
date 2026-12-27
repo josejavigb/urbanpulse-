@@ -97,7 +97,7 @@ class StatusChangeServiceTest {
                 eventPublisher,
                 new StatusChangeRecorder(repository, statusChangeMetrics, eventPublisher),
                 new ActionRules(incidentService, currentUserService,
-                        new TechnicianAssignmentRules(assignmentRepository, userDirectory)));
+                        new TechnicianAssignmentRules(assignmentRepository, userDirectory), repository));
         // requireAnyRole es un mock que deja pasar: los roles que mira ActionRules acompañan
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR, Role.TECHNICIAN, Role.CITIZEN));
         when(currentUserService.currentUserId()).thenReturn(7L);

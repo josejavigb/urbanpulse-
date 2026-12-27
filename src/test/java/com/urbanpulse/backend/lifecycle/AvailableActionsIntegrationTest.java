@@ -63,7 +63,7 @@ class AvailableActionsIntegrationTest {
 
     /** La asignación activa; salvo en la de otro departamento, es del departamento del técnico que mira. */
     private enum Work {
-        NONE, DEPARTMENT, ME, MY_TEAM, OTHER_TECHNICIAN, OTHER_TEAM, STARTED_BY_ME, STARTED_BY_OTHER,
+        NONE, DEPARTMENT, DEPARTMENT_RESOLVED_BEFORE, ME, MY_TEAM, OTHER_TECHNICIAN, OTHER_TEAM, STARTED_BY_ME, STARTED_BY_OTHER,
         FOREIGN_DESIGNATING_ME, FOREIGN_STARTED_BY_ME
     }
 
@@ -143,8 +143,11 @@ class AvailableActionsIntegrationTest {
                 operator(VALIDATED, Work.NONE, List.of(REJECT, ASSIGN, SET_PRIORITY), true),
                 admin(VALIDATED, Work.NONE),
                 owner(ASSIGNED, Work.DEPARTMENT, List.of(), true),
-                operator(ASSIGNED, Work.DEPARTMENT, List.of(ASSIGN, SET_PRIORITY), true),
+                operator(ASSIGNED, Work.DEPARTMENT, List.of(REJECT, ASSIGN, SET_PRIORITY), true),
                 admin(ASSIGNED, Work.DEPARTMENT),
+                owner(ASSIGNED, Work.DEPARTMENT_RESOLVED_BEFORE, List.of(), true),
+                operator(ASSIGNED, Work.DEPARTMENT_RESOLVED_BEFORE, List.of(ASSIGN, SET_PRIORITY), true),
+                admin(ASSIGNED, Work.DEPARTMENT_RESOLVED_BEFORE),
                 owner(IN_PROGRESS, Work.STARTED_BY_OTHER, List.of(), true),
                 operator(IN_PROGRESS, Work.STARTED_BY_OTHER, List.of(ASSIGN, SET_PRIORITY), true),
                 admin(IN_PROGRESS, Work.STARTED_BY_OTHER),
@@ -178,6 +181,11 @@ class AvailableActionsIntegrationTest {
                 technician(RESOLVED, Work.STARTED_BY_OTHER, List.of(), false),
                 technician(REOPENED, Work.STARTED_BY_ME, List.of(), true),
                 technician(REOPENED, Work.STARTED_BY_OTHER, List.of(), false),
+                // Rechazada ya asignada (spec 027, criterio 4): la ven, sin acciones y sin aportar
+                technician(REJECTED, Work.DEPARTMENT, List.of(), false),
+                technician(REJECTED, Work.ME, List.of(), false),
+                technician(REJECTED, Work.OTHER_TECHNICIAN, List.of(), false),
+                hidden(Viewer.TECHNICIAN, REJECTED, Work.FOREIGN_DESIGNATING_ME),
                 technician(CLOSED, Work.STARTED_BY_ME, List.of(), false),
                 technician(CLOSED, Work.STARTED_BY_OTHER, List.of(), false),
                 hidden(Viewer.TECHNICIAN, ASSIGNED, Work.FOREIGN_DESIGNATING_ME),
@@ -305,6 +313,10 @@ class AvailableActionsIntegrationTest {
         switch (row.work()) {
             case NONE -> { }
             case DEPARTMENT -> assign(incidentId, department, null, null, null);
+            case DEPARTMENT_RESOLVED_BEFORE -> {
+                resolvedBefore(incidentId);
+                assign(incidentId, department, null, null, null);
+            }
             case ME -> assign(incidentId, department, null, technician, null);
             case MY_TEAM -> assign(incidentId, department, null, null, myTeam);
             case OTHER_TECHNICIAN -> assign(incidentId, department, null, otherTechnician, null);
@@ -315,6 +327,13 @@ class AvailableActionsIntegrationTest {
             case FOREIGN_STARTED_BY_ME -> assign(incidentId, foreignDepartment, technician, null, null);
         }
         return incidentId;
+    }
+
+    private void resolvedBefore(long incidentId) {
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, ?, 'IN_PROGRESS', 'RESOLVED', 'Farola cambiada', now() - interval '2 hours')""",
+                incidentId, otherTechnician);
     }
 
     private void assign(long incidentId, long departmentId, Long startedBy, Long designatedTechnician,

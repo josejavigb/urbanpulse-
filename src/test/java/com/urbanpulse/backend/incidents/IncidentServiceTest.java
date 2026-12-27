@@ -256,7 +256,7 @@ class IncidentServiceTest {
 
         // when
         InvalidStatusTransitionException exception = catchThrowableOfType(
-                () -> service.changeStatus(1L, IncidentStatus.REJECTED), InvalidStatusTransitionException.class);
+                () -> service.changeStatus(1L, IncidentStatus.CLOSED), InvalidStatusTransitionException.class);
 
         // then
         assertThat(exception).isNotNull();

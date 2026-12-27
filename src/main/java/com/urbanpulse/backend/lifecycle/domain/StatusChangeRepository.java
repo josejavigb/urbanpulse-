@@ -37,6 +37,9 @@ public interface StatusChangeRepository extends JpaRepository<StatusChange, Long
     Optional<StatusChange> findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(Long incidentId,
                                                                                                Instant createdAt);
 
+    /** Si la incidencia ha llegado alguna vez a ese estado (spec 027, decisión 1). */
+    boolean existsByIncidentIdAndToStatus(Long incidentId, IncidentStatus toStatus);
+
     // El cambio s es el último de su incidencia, lleva a status y es anterior a before: el criterio del cierre
     // automático (spec 006, decisión 4). Lo comparten la selección de candidatas y la comprobación de una sola
     // incidencia dentro de la transacción del cierre. La subconsulta not exists busca un cambio posterior.

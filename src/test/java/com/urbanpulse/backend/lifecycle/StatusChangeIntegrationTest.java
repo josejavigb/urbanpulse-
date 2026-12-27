@@ -122,6 +122,64 @@ class StatusChangeIntegrationTest {
     }
 
     @Test
+    void reject_assignedNeverResolved_rejectsAndKeepsTheAssignmentThatLetsTheTechnicianSeeIt() throws Exception {
+        // given (spec 027, criterios 1 y 4)
+        long incidentId = incidentIn(IncidentStatus.ASSIGNED);
+        long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = action(incidentId, "reject", "La farola es privada");
+        asUser(technician, Role.TECHNICIAN);
+        MvcResult seenByTechnician = history(incidentId, null, null);
+        LifecycleTestUsers.removeTechnician(jdbc, technician);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.REJECTED);
+        assertThat(activeAssignmentsOf(incidentId)).isEqualTo(1);
+        assertThat(seenByTechnician.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(seenByTechnician.getResponse().getContentAsString(), "$.items[0].reason"))
+                .isEqualTo("La farola es privada");
+    }
+
+    @Test
+    void reject_assignedThatWasOnceResolved_returns409AndChangesNothing() throws Exception {
+        // given (spec 027, criterio 2): se resolvió, se reabrió y se volvió a asignar
+        long incidentId = incidentIn(IncidentStatus.ASSIGNED);
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, 1, 'IN_PROGRESS', 'RESOLVED', 'Farola cambiada', now())""", incidentId);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = action(incidentId, "reject", "La farola es privada");
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("INVALID_STATUS_TRANSITION");
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(changesOf(incidentId)).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"IN_PROGRESS", "RESOLVED", "REOPENED"})
+    void reject_afterStarting_returns409(IncidentStatus status) throws Exception {
+        // given (spec 027, criterio 3)
+        long incidentId = incidentIn(status);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = action(incidentId, "reject", "La farola es privada");
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(statusOf(incidentId)).isEqualTo(status);
+        assertThat(changesOf(incidentId)).isEmpty();
+    }
+
+    @Test
     void start_fromResolved_returns409AndKeepsStatus() throws Exception {
         // given (criterio 4)
         long incidentId = incidentIn(IncidentStatus.RESOLVED);
@@ -631,6 +689,11 @@ class StatusChangeIntegrationTest {
     private IncidentStatus statusOf(long incidentId) {
         return IncidentStatus.valueOf(
                 jdbc.queryForObject("select status from incidents where id = ?", String.class, incidentId));
+    }
+
+    private int activeAssignmentsOf(long incidentId) {
+        return jdbc.queryForObject("select count(*) from assignments where incident_id = ? and ended_at is null",
+                Integer.class, incidentId);
     }
 
     private List<Map<String, Object>> changesOf(long incidentId) {
