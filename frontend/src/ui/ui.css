@@ -88,3 +88,11 @@ select.up-field__control { cursor: pointer; }
 .up-priority--high { color: var(--up-priority-high); }
 .up-priority--urgent { color: var(--up-on-danger); background: var(--up-priority-urgent); border-color: var(--up-priority-urgent); }
 
+
+/* Tabla con barras (BarTable): si no cabe, se desplaza ella y no la página */
+.up-bars { min-width: 0; max-height: 360px; overflow: auto; }
+.up-bars table { width: 100%; border-collapse: collapse; }
+.up-bars th, .up-bars td { padding: 8px 4px; border-bottom: 1px solid var(--up-border); text-align: start; vertical-align: top; }
+.up-bars thead th { position: sticky; top: 0; background: var(--up-surface); color: var(--up-muted); font-size: 13px; }
+.up-bars tbody th { font-weight: 500; }
+.up-bars__bar { display: block; height: 8px; margin-top: 4px; border-radius: 4px; background: var(--up-primary); }

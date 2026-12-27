@@ -92,7 +92,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
 - Ficheros: `src/ui/BarTable.tsx` y `src/ui/ui.css`. Recibe el título, las columnas y las filas con sus cifras ya formateadas. Todas las barras de una tabla comparten escala. Si hay muchas filas, se desplaza dentro de su tarjeta, también con el teclado.
 - Test que lo demuestra: `src/ui/BarTable.test.tsx`: es una tabla con título y cabeceras, cada cifra está en texto, la barra lleva `aria-hidden`, la mayor ocupa todo el ancho y con todo a cero no falla.
 - Verificar: `npx vitest run src/ui/BarTable.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Los cuatro indicadores (criterios 15 a 20, 22, 24 y 27)
 
