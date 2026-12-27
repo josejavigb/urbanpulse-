@@ -30,7 +30,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
-Todas están en `estado: implementada`, salvo la 025, a la que le falta la medición.
+Todas están en `estado: implementada`.
 
 ## Trazabilidad
 

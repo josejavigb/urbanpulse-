@@ -96,7 +96,7 @@ Los comandos de test se lanzan desde `services/audit/`.
 - Verificar: `bash scripts/performance/audit-cache/run.sh`, desde la raíz.
 - **Si con la caché apagada ya se cumplen los 500 ms** con 4 y 10 a la vez, la caché no se integra.
 - **Si no se cumple el criterio 17 o el 18, se para** y se decide con las cifras delante.
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Documentos
 

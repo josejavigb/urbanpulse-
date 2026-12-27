@@ -21,7 +21,7 @@ El objetivo es un p95 de 500 ms (RQ-5 del [DD-003](../../design-docs/DD-003-serv
 
 - Solo este indicador es lento, y con cuatro consultas a la vez ya no cumple.
 - El [DD-007](../../design-docs/DD-007-observabilidad-sli-slo.md) (N6) y el [ADR-0027](0027-observabilidad-y-pruebas-de-carga.md) no admiten cachés salvo que una medición lo justifique, con su ADR. Esta es la medición.
-- Está hecha en la base de datos. A través del servicio se mide con la caché apagada y encendida, una detrás de otra. Si apagada ya cumple el objetivo, la caché no se integra.
+- Está hecha en la base de datos. A través del servicio y sin caché tampoco se cumple: el p95 es de 1.633 ms con cuatro peticiones a la vez y de 3.490 ms con diez ([medición](../../specs/lifecycle/025-cache-de-indicadores/medicion.md)).
 - El servicio tiene una sola instancia, y el panel ya va algo por detrás de la aplicación (consistencia eventual).
 
 ## Opciones consideradas
@@ -70,5 +70,5 @@ La opción 1, con el patrón **Cache-Aside**: se mira la caché y, si el dato no
 
 - **Tests de integración:** un solo cálculo al repetir y con peticiones a la vez, periodos distintos por separado, caducidad, y 401 y 403 con el dato ya guardado.
 - **Métricas:** `cache_gets_total` y `cache_evictions_total` salen en el puerto de gestión.
-- **Medición con k6**, antes y después, a través del servicio: p95, p99, consultas a la base de datos, aciertos y expulsiones ([plan](../../specs/lifecycle/025-cache-de-indicadores/plan.md)).
+- **Medición con k6**, antes y después, a través del servicio: p95, p99, consultas a la base de datos, aciertos y expulsiones. Con diez peticiones a la vez del mismo periodo, el p95 baja de 3.490 a 63 ms ([medición](../../specs/lifecycle/025-cache-de-indicadores/medicion.md)).
 - **C4:** no cambia. La caché es interna al servicio.
