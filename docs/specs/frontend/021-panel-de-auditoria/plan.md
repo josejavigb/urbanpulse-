@@ -108,7 +108,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - los cuatro responden 422 y el aviso sale una vez;
   - con "Historia" abierta no se pide ningún indicador.
 - Verificar: `npx vitest run src/features/lifecycle/audit`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Comprobación con el servicio real y cierre (criterio 31)
 

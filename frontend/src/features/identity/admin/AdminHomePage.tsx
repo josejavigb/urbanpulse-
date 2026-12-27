@@ -10,7 +10,7 @@ const sections = [
   { to: '/admin/technicians', title: 'Técnicos', detail: 'Los departamentos de cada técnico.' },
   { to: '/admin/teams', title: 'Equipos', detail: 'Los técnicos de cada departamento que trabajan juntos.' },
   { to: '/audit-logs', title: 'Auditoría', detail: 'Quién ha hecho cada cambio y cuándo.' },
-  { to: '/audit-panel', title: 'Panel de auditoría', detail: 'La historia de cada incidencia, según el servicio de auditoría.' },
+  { to: '/audit-panel', title: 'Panel de auditoría', detail: 'La historia de cada incidencia y los indicadores de trabajo, según el servicio de auditoría.' },
   { to: '/admin/priority-suggestions', title: 'Prioridad sugerida', detail: 'La prioridad que se propone para las incidencias de cada categoría.' },
   { to: '/admin/auto-close-deadlines', title: 'Plazo de cierre', detail: 'Los días que espera una incidencia resuelta antes de cerrarse sola, por categoría.' },
 ]

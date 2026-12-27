@@ -12,7 +12,6 @@ import type { FilterValues } from './AuditFilters'
 import { auditErrors } from './auditMessages'
 import { AuditState } from './AuditState'
 import { useAuditItems } from './useAuditItems'
-import './audit.css'
 
 type Applied = Required<EventFilters>
 
