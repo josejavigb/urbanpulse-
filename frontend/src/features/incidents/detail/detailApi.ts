@@ -2,9 +2,9 @@ import { apiFetch } from '../../../api/client'
 import type { components } from '../../../api/generated/api'
 import { messageForError } from '../../../lib/errors'
 
-// La prioridad es nula hasta que el operador la fija (spec lifecycle/004).
-export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority'>>
-  & { priority?: components['schemas']['IncidentResponse']['priority'] | null }
+// La prioridad es nula hasta que el operador la fija (spec lifecycle/004); reportCount solo lo recibe el personal (spec incidents/018).
+export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority' | 'reportCount'>>
+  & { priority?: components['schemas']['IncidentResponse']['priority'] | null; reportCount?: number | null }
 export type Comment = Required<components['schemas']['CommentResponse']>
 export type Attachment = Required<components['schemas']['AttachmentResponse']>
 export type StatusChange = Required<components['schemas']['StatusChangeResponse']>
