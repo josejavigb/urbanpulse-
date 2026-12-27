@@ -14,10 +14,7 @@ import java.util.Map;
  * Contador de cambios de estado confirmados, por estado de destino (spec lifecycle/014): incident.status.changes,
  * con la etiqueta to_status. Registra los 8 contadores al construirse, a 0, para que la serie exista desde el
  * arranque.
- * <p>
- * Cada guardado de un StatusChange debe llamar a {@link #countAfterCommit(IncidentStatus)} justo después del save.
- * Hoy son tres: StatusChangeService.applyTransition, StatusChangeService.requestInfo y
- * AssignmentService.recordAssignment. Un guardado nuevo que no lo llame no se contaría.
+ * Solo lo llama StatusChangeRecorder, el único sitio que guarda un StatusChange.
  */
 @Component
 public class StatusChangeMetrics {

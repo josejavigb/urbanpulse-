@@ -99,7 +99,8 @@ class AssignmentServiceTest {
     @BeforeEach
     void setUp() {
         service = new AssignmentService(incidentService, catalogService, currentUserService, assignmentRepository,
-                statusChangeRepository, eventPublisher, statusChangeMetrics, userDirectory);
+                new StatusChangeRecorder(statusChangeRepository, statusChangeMetrics, eventPublisher), eventPublisher,
+                userDirectory);
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
         when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(true);
         when(statusChangeRepository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));

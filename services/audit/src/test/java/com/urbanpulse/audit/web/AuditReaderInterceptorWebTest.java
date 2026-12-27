@@ -48,6 +48,12 @@ class AuditReaderInterceptorWebTest {
 
     private static final AtomicInteger CALLS = new AtomicInteger();
 
+    // Clave pública RSA de 1024 bits, corta a propósito: el servicio tiene que rechazarla
+    private static final String SHORT_RSA_PUBLIC_KEY =
+            "MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDUlBA4RAfiFYiZjCTDBv2usJmgBSHjL/wSvBHHnZP5eCzdJIWR"
+                    + "WixBqtspCsqnbehsIVE7Do40u6g2JLrtMKKoYzrZh4agUxAUBvTCaKBInvJxLDnk8qW+W9r9K8fm9irQPwRyVwC6"
+                    + "CBuVLC6atFjSFeAr03nZldozjGFflOJwfwIDAQAB";
+
     @DynamicPropertySource
     static void jwtPublicKey(DynamicPropertyRegistry registry) {
         registry.add("audit.jwt-public-key", TestTokens::publicKey);
@@ -149,14 +155,11 @@ class AuditReaderInterceptorWebTest {
 
     static Stream<Arguments> invalidKeys() throws NoSuchAlgorithmException {
         Base64.Encoder base64 = Base64.getEncoder();
-        KeyPairGenerator shortRsa = KeyPairGenerator.getInstance("RSA");
-        shortRsa.initialize(1024);
         KeyPairGenerator ec = KeyPairGenerator.getInstance("EC");
         return Stream.of(
                 Arguments.of("texto que no es Base64", "clave¿secreta?"),
                 Arguments.of("Base64 que no es una clave", base64.encodeToString("no soy una clave".getBytes())),
-                Arguments.of("RSA de 1024 bits",
-                        base64.encodeToString(shortRsa.generateKeyPair().getPublic().getEncoded())),
+                Arguments.of("RSA de 1024 bits", SHORT_RSA_PUBLIC_KEY),
                 Arguments.of("EC", base64.encodeToString(ec.generateKeyPair().getPublic().getEncoded())),
                 Arguments.of("la privada",
                         base64.encodeToString(Jwts.SIG.RS256.keyPair().build().getPrivate().getEncoded())));

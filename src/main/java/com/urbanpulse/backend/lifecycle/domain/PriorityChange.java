@@ -12,17 +12,19 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Immutable;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
  * Cambio de prioridad de una incidencia con su justificación (spec lifecycle/004, RF10), manual o asistido por la
- * sugerencia de su categoría (spec lifecycle/012). Solo se añaden filas.
- * incidentId y actorId son ids de otros módulos, sin relación JPA (ADR-0003).
+ * sugerencia de su categoría (spec lifecycle/012). Solo se añaden filas: la base de datos rechaza cambiarlas o borrarlas
+ * (spec lifecycle/023). incidentId y actorId son ids de otros módulos, sin relación JPA (ADR-0003).
  */
 @Entity
 @Table(name = "priority_changes")
+@Immutable
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class PriorityChange {
