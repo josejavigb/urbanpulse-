@@ -1,5 +1,10 @@
 # Continuar con el pool recibido · Git Bash / Docker Desktop
 
+**Actualización 27/12:** Juanjo completó respaldo/aislamiento, verificaciones y
+el piloto fijo de altas; ver [evidencia preliminar](pilot-20261227.md).
+Los comandos se conservan para reproducibilidad, no para repetir lo ya hecho.
+Los pilotos grandes continúan condicionados a Nacho.
+
 #238/#370. **Pilotos, no resultados oficiales.** Usar el worktree congelado
 existente, v0.2.0/0caed20e, dataset v2, HS256, kit 1.0.0. No generar plantillas
 desde develop: #353 ya usa v3. No ejecutar el `generate` del LEEME adjunto:

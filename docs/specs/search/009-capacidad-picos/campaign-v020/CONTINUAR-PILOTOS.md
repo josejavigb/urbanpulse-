@@ -1,5 +1,9 @@
 # Continuar desde los dos pilotos del 19/12 · Windows / Git Bash
 
+**Actualización 27/12:** piloto de mapa 160/320/640 ya ejecutado; ver
+[resultados preliminares](pilot-20261227.md). No repetir automáticamente.
+Las tasas oficiales siguen por acordar con Nacho por la censura de VUs.
+
 # Paso previo obligatorio
 
 Antes de cualquier runner, seguir el respaldo/aislamiento de fotografías y la
@@ -132,7 +136,7 @@ Este piloto no completa K/variabilidad oficiales ni permite tomar los dos
 pilotos anteriores como repeticiones de su perfil distinto. Las cargas finales
 se fijan **después** del preflight y antes de ≥3 repeticiones comparables.
 
-## Altas y campaña oficial: aún no ejecutables
+## Altas grandes y campaña oficial: pendientes
 
 José confirmó N10000/v2 y entregó el pool de 43750 y su prefijo de 10000.
 Hashes y aceptación de perfiles comprobados; [ficha del pool](pool-20261226.md).
