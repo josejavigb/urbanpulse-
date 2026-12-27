@@ -37,7 +37,7 @@ import static org.mockito.Mockito.when;
 @Import(TestcontainersConfiguration.class)
 class CitizenReportAccessIntegrationTest {
 
-    private static final AtomicLong NEXT_USER = new AtomicLong(7_900_000);
+    private static final AtomicLong NEXT_USER = new AtomicLong(8_100_000);
     private final long operator = NEXT_USER.incrementAndGet();
     private final long ana = NEXT_USER.incrementAndGet();
     private final long luis = NEXT_USER.incrementAndGet();
@@ -77,6 +77,22 @@ class CitizenReportAccessIntegrationTest {
         assertSees(ana, a, List.of(staffComment, anaComment), List.of(staffPhoto, anaPhoto));
         assertSees(luis, b, List.of(staffComment, luisComment), List.of(staffPhoto, luisPhoto));
         assertHidden(ana, b, luisPhoto);
+
+        // El detalle: su id y su texto, con el UUID, el estado y la prioridad de la incidencia vigente (criterio 11);
+        // el recuento de reportes es solo del personal (criterio 14)
+        jdbc.update("update incidents set status = 'IN_PROGRESS', priority = 'HIGH' where id = ?", a);
+        jdbc.update("update reports set title = 'La de Luis' where id = ?", b);
+        as(luis, Role.CITIZEN);
+        IncidentResponse luisDetail = service.findForCurrentUser(b);
+        assertThat(luisDetail.id()).isEqualTo(b);
+        assertThat(luisDetail.title()).isEqualTo("La de Luis");
+        assertThat(luisDetail.reporterId()).isEqualTo(luis);
+        assertThat(luisDetail.uuid()).isEqualTo(service.uuidOf(a));
+        assertThat(luisDetail.status()).isEqualTo(IncidentStatus.IN_PROGRESS);
+        assertThat(luisDetail.priority()).isEqualTo(IncidentPriority.HIGH);
+        assertThat(luisDetail.reportCount()).isNull();
+        as(operator, Role.OPERATOR);
+        assertThat(service.findForCurrentUser(a).reportCount()).isEqualTo(2);
         assertHidden(luis, a, anaPhoto);
 
         // Lo que Luis aporta después de la unión va a la incidencia vigente y sigue siendo solo suyo

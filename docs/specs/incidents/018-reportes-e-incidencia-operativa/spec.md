@@ -121,7 +121,7 @@ Long currentIncidentIdOf(Long id);
 
 `reportsOf` es lo que pide el DD-004 (§7.3): cada reportante con el id de su propio reporte. `reporterIdsOf` se mantiene porque lo nombra el ADR-0029.
 
-`IncidentResponse` y `IncidentSummary` ganan `reportCount` (solo campo añadido).
+`IncidentResponse` gana `reportCount` (solo campo añadido), que recibe el personal. `IncidentSummary` no lo lleva: solo lo usa «Mis incidencias», del ciudadano, que no sabe cuántos más han reportado.
 
 `GET /incidents/{id}/reports` existe porque `:split` exige un `reportId` y `reportCount` solo da el número: sin la lista, el operador no sabría cuál separar. `IncidentReportResponse` lleva los mismos datos del ciudadano que el personal ya ve en `IncidentResponse`, sin estado ni prioridad, que son de la incidencia. Las fotos y los comentarios se siguen leyendo en sus rutas.
 
