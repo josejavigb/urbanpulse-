@@ -21,7 +21,7 @@ Los pasos conservan su número. El 7 no depende de los pasos 2 a 6. Cada PR actu
 |---|---|
 | La limpieza va primero, en su propio commit | Se revisa aparte y se ve que no cambia nada |
 | El historial de estados sale a `StatusHistoryService` | `StatusChangeService` tiene 332 líneas, y la regla de quién ve qué es lo que más crece |
-| La regla del técnico se junta en `AssignmentTechnicianIncidentAccess` | Hoy está escrita dos veces en el servidor y otra en la web |
+| La regla del técnico se junta en `TechnicianAssignmentRules`, aparte de la interfaz de `incidents` | Hoy está escrita dos veces en el servidor y otra en la web |
 | Cada fallo, con su test antes que el arreglo | El test falla primero y lleva `@Tag("regression")` |
 | El contrato se regenera en cada paso que lo cambia | `OpenApiContractTest` no se queda en rojo entre pasos |
 
@@ -115,13 +115,13 @@ Primero, dos tests que fallan: el técnico de otro departamento que empieza una 
 #### Paso 6 · `ActionRules` y `available-actions`
 
 - `ActionRules.require` lo llaman todas las acciones de estado, con la fila bloqueada. `ActionRules.availableTo` lo llama el endpoint. Los dos usan los mismos métodos privados.
-- `AssignmentTechnicianIncidentAccess` gana `canStart` e `isWorkingOn`, junto a `canContribute`.
+- `TechnicianAssignmentRules` tiene `canStart`, `isWorkingOn` y `canContribute`. `ActionRules` depende solo de ella, y `AssignmentTechnicianIncidentAccess` le delega `canContribute`.
 - El cierre por plazo no pasa por `ActionRules`: no lo hace ninguna persona.
 
 <table>
-<tr><th align="left" width="200">Ficheros</th><td width="680"><code>ActionRules</code> y <code>AvailableActionsResponse</code> (nuevos), <code>LifecycleAction</code>, <code>AssignmentTechnicianIncidentAccess</code>, <code>StatusChangeService</code>, <code>AssignmentService</code>, <code>PriorityService</code>, <code>IncidentLifecycleController</code> y <code>openapi.json</code></td></tr>
+<tr><th align="left" width="200">Ficheros</th><td width="680"><code>ActionRules</code> y <code>AvailableActionsResponse</code> (nuevos), <code>TechnicianAssignmentRules</code> (nuevo), <code>LifecycleAction</code>, <code>AssignmentTechnicianIncidentAccess</code>, <code>StatusChangeService</code>, <code>AssignmentService</code>, <code>PriorityService</code>, <code>IncidentLifecycleController</code> y <code>openapi.json</code></td></tr>
 <tr><th align="left" width="200">Qué se comprueba</th><td width="680">Criterios 12 a 14. <code>AvailableActionsIntegrationTest</code> recorre las dos tablas de la spec: ejecuta de verdad cada acción, ofrecida o no, y envía un comentario</td></tr>
-<tr><th align="left" width="200">Tests</th><td width="680"><code>AvailableActionsIntegrationTest</code> y <code>ActionRulesTest</code> (nuevos), <code>LifecycleActionTest</code> (de 9 valores a 10), <code>AssignmentTechnicianIncidentAccessTest</code>, <code>StatusChangeServiceTest</code>, <code>AssignmentServiceTest</code>, <code>IncidentLifecycleControllerTest</code>, <code>LifecycleOpenApiErrorsIntegrationTest</code></td></tr>
+<tr><th align="left" width="200">Tests</th><td width="680"><code>AvailableActionsIntegrationTest</code> y <code>ActionRulesTest</code> (nuevos), <code>LifecycleActionTest</code> (de 9 valores a 10), <code>TechnicianAssignmentRulesTest</code> (nuevo), <code>AssignmentTechnicianIncidentAccessTest</code>, <code>StatusChangeServiceTest</code>, <code>AssignmentServiceTest</code>, <code>IncidentLifecycleControllerTest</code>, <code>LifecycleOpenApiErrorsIntegrationTest</code></td></tr>
 </table>
 
 ### Fase 4 · Proteger los historiales

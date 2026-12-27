@@ -22,13 +22,13 @@ public class ActionRules {
 
     private final IncidentService incidentService;
     private final CurrentUserService currentUserService;
-    private final AssignmentTechnicianIncidentAccess access;
+    private final TechnicianAssignmentRules technicianRules;
 
     ActionRules(IncidentService incidentService, CurrentUserService currentUserService,
-                AssignmentTechnicianIncidentAccess access) {
+                TechnicianAssignmentRules technicianRules) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
-        this.access = access;
+        this.technicianRules = technicianRules;
     }
 
     /** Sirve para pintar, no autoriza: cada acción vuelve a comprobarlo. 404 si no puede ver la incidencia. */
@@ -78,8 +78,8 @@ public class ActionRules {
             return false;
         }
         return switch (action) {
-            case START -> access.canStart(userId, incidentId);
-            case RESOLVE -> access.isWorkingOn(userId, incidentId);
+            case START -> technicianRules.canStart(userId, incidentId);
+            case RESOLVE -> technicianRules.isWorkingOn(userId, incidentId);
             default -> true;
         };
     }
@@ -92,7 +92,7 @@ public class ActionRules {
             return false;
         }
         if (roles.contains(Role.TECHNICIAN)) {
-            return access.canContribute(userId, incident.id());
+            return technicianRules.canContribute(userId, incident.id());
         }
         return roles.contains(Role.CITIZEN) || roles.contains(Role.OPERATOR);
     }

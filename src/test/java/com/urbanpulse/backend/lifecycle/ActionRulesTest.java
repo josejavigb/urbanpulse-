@@ -52,7 +52,7 @@ class ActionRulesTest {
     private CurrentUserService currentUserService;
 
     @Mock
-    private AssignmentTechnicianIncidentAccess access;
+    private TechnicianAssignmentRules technicianRules;
 
     @InjectMocks
     private ActionRules rules;
@@ -99,15 +99,15 @@ class ActionRulesTest {
         assertThat(available.actions().stream().map(Enum::name).toList())
                 .containsExactlyElementsOf(actions.isEmpty() ? List.of() : List.of(actions.split(" ")));
         assertThat(available.canContribute()).isEqualTo(canContribute);
-        verifyNoInteractions(access);
+        verifyNoInteractions(technicianRules);
     }
 
     @ParameterizedTest
     @EnumSource(IncidentStatus.class)
     void availableTo_technicianWhoMayStartAndIsWorking_getsOnlyTheActionOfTheStatus(IncidentStatus status) {
         givenViewer(Role.TECHNICIAN, status);
-        when(access.canStart(7L, 42L)).thenReturn(true);
-        when(access.isWorkingOn(7L, 42L)).thenReturn(true);
+        when(technicianRules.canStart(7L, 42L)).thenReturn(true);
+        when(technicianRules.isWorkingOn(7L, 42L)).thenReturn(true);
 
         List<LifecycleAction> expected = switch (status) {
             case ASSIGNED -> List.of(START);
@@ -130,7 +130,7 @@ class ActionRulesTest {
     void availableTo_technicianContributes_ifAccessSaysSoAndTheStatusIsNotFinal(
             IncidentStatus status, boolean accessAllows, boolean expected) {
         givenViewer(Role.TECHNICIAN, status);
-        when(access.canContribute(7L, 42L)).thenReturn(accessAllows);
+        when(technicianRules.canContribute(7L, 42L)).thenReturn(accessAllows);
 
         assertThat(rules.availableTo(42L).canContribute()).isEqualTo(expected);
     }
@@ -153,7 +153,7 @@ class ActionRulesTest {
         assertThatThrownBy(() -> rules.require(action, incident(status)))
                 .isInstanceOf(InvalidStatusTransitionException.class)
                 .hasMessage("No se puede pasar de " + status + " a " + action.targetStatus());
-        verifyNoInteractions(access);
+        verifyNoInteractions(technicianRules);
     }
 
     @ParameterizedTest
@@ -167,8 +167,8 @@ class ActionRulesTest {
     @Test
     void require_allowedStatusAndPerson_passes() {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
-        when(access.canStart(7L, 42L)).thenReturn(true);
-        when(access.isWorkingOn(7L, 42L)).thenReturn(true);
+        when(technicianRules.canStart(7L, 42L)).thenReturn(true);
+        when(technicianRules.isWorkingOn(7L, 42L)).thenReturn(true);
 
         assertThatCode(() -> rules.require(START, incident(IncidentStatus.ASSIGNED))).doesNotThrowAnyException();
         assertThatCode(() -> rules.require(RESOLVE, incident(IncidentStatus.IN_PROGRESS))).doesNotThrowAnyException();
