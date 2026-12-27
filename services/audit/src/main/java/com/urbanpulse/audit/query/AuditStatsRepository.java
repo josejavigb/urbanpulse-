@@ -38,7 +38,9 @@ class AuditStatsRepository {
                   from incident_state_periods
                   where left_at >= :start and left_at < :end) periods
             group by status
-            order by status
+            -- Orden del ciclo de vida. Un estado desconocido da NULL, que va al final
+            order by array_position(array['REPORTED', 'VALIDATED', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED',
+                'REOPENED', 'CLOSED', 'REJECTED'], cast(status as text)), status
             """;
 
     // El límite va en los contadores, para no buscar el nombre de quien no sale en la página.
