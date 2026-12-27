@@ -80,22 +80,42 @@ class NotificationListener {
     @ApplicationModuleListener
     void on(IncidentAssigned event) {
         IncidentResponse incident = incidentService.findById(event.incidentId());
-        Set<Long> recipients;
         String message;
         if (event.designatedTechnicianId() != null) {
-            recipients = Set.of(event.designatedTechnicianId());
             message = NotificationMessages.assignedToYou(incident.title());
         } else if (event.designatedTeamId() != null) {
-            recipients = userDirectory.memberIdsOf(event.designatedTeamId());
             message = NotificationMessages.assignedToTeam(incident.title());
         } else {
-            recipients = userDirectory.technicianIdsIn(event.departmentId());
             message = NotificationMessages.assignedToDepartment(incident.title());
         }
-        for (Long recipientId : recipients) {
+        for (Long recipientId : assigneesOf(event.departmentId(), event.designatedTechnicianId(),
+                event.designatedTeamId())) {
             writer.insertAndQueueEmail(Notification.create(recipientId, event.incidentId(), message, EventKeys.of(event),
                     event.occurredAt()));
         }
+    }
+
+    /**
+     * Avisa a quien tenía asignada una incidencia que se rechaza: los mismos que recibieron el aviso de la asignación
+     * (spec lifecycle/027, criterio 5). Al ciudadano le avisa IncidentStatusChanged.
+     */
+    @ApplicationModuleListener
+    void on(AssignedIncidentRejected event) {
+        IncidentResponse incident = incidentService.findById(event.incidentId());
+        for (Long recipientId : assigneesOf(event.departmentId(), event.designatedTechnicianId(),
+                event.designatedTeamId())) {
+            writer.insertAndQueueEmail(Notification.create(recipientId, event.incidentId(),
+                    NotificationMessages.assignedIncidentRejected(incident.title()), EventKeys.of(event),
+                    event.occurredAt()));
+        }
+    }
+
+    /** A quién le toca una asignación: al técnico elegido; si no, al equipo; si no, a todo el departamento. */
+    private Set<Long> assigneesOf(Long departmentId, Long technicianId, Long teamId) {
+        if (technicianId != null) {
+            return Set.of(technicianId);
+        }
+        return teamId != null ? userDirectory.memberIdsOf(teamId) : userDirectory.technicianIdsIn(departmentId);
     }
 
     /**

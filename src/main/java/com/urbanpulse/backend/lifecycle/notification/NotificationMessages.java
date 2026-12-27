@@ -55,6 +55,11 @@ final class NotificationMessages {
         return "Se te ha retirado la incidencia «" + title + "»: ya no la tienes asignada";
     }
 
+    /** A quien tenía asignada una incidencia que se rechaza, sin el motivo (spec lifecycle/027). */
+    static String assignedIncidentRejected(String title) {
+        return "Se ha rechazado la incidencia «" + title + "», que tenías asignada";
+    }
+
     /** Nombre en español del estado, para el texto del aviso. */
     private static String label(IncidentStatus status) {
         return switch (status) {

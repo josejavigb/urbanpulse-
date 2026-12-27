@@ -18,6 +18,7 @@ import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
+import com.urbanpulse.backend.lifecycle.notification.AssignedIncidentRejected;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -487,6 +488,35 @@ class StatusChangeServiceTest {
         assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.REJECTED);
         assertThat(saved.getReason()).isEqualTo("Duplicada de la 41");
         assertThat(publishedEvent().toStatus()).isEqualTo(IncidentStatus.REJECTED);
+    }
+
+    @Test
+    void reject_fromAssigned_keepsTheAssignmentAndTellsWhoHadIt() {
+        // given (spec 027, criterios 1 y 5): asignada al equipo 5 del departamento 3
+        Assignment assignment = givenActiveAssignmentDesignating(null, 5L);
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.REJECTED);
+
+        // when
+        IncidentResponse rejected = service.reject(42L, "La farola es privada");
+
+        // then
+        assertThat(assignment.isActive()).isTrue();
+        assertThat(published(AssignedIncidentRejected.class))
+                .isEqualTo(new AssignedIncidentRejected(42L, 3L, null, 5L, rejected.updatedAt()));
+        assertThat(publishedEvent().fromStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+    }
+
+    @Test
+    void reject_beforeAssigning_tellsNobodyInTheStaff() {
+        // given (spec 027, criterio 6)
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.empty());
+        givenTransition(IncidentStatus.VALIDATED, IncidentStatus.REJECTED);
+
+        // when
+        service.reject(42L, "Duplicada de la 41");
+
+        // then
+        verify(eventPublisher, never()).publishEvent(any(AssignedIncidentRejected.class));
     }
 
     @Test

@@ -12,6 +12,7 @@ import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.lifecycle.notification.AssignedIncidentRejected;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -69,7 +70,13 @@ public class StatusChangeService {
      */
     @Transactional
     public IncidentResponse reject(Long incidentId, String reason) {
-        return change(LifecycleAction.REJECT, incidentId, reason);
+        IncidentResponse rejected = change(LifecycleAction.REJECT, incidentId, reason);
+        // Sin asignar no hay a quién avisar en el personal
+        assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).ifPresent(assignment ->
+                eventPublisher.publishEvent(new AssignedIncidentRejected(incidentId, assignment.getDepartmentId(),
+                        assignment.getDesignatedTechnicianId(), assignment.getDesignatedTeamId(),
+                        rejected.updatedAt())));
+        return rejected;
     }
 
     /** Pide información sin cambiar el estado, así que no pasa por changeStatus (decisión 2). */

@@ -63,6 +63,13 @@ class NotificationMessagesTest {
     }
 
     @Test
+    void assignedIncidentRejected_includesTheTitle() {
+        // when / then (spec lifecycle/027)
+        assertThat(NotificationMessages.assignedIncidentRejected("Farola apagada"))
+                .isEqualTo("Se ha rechazado la incidencia «Farola apagada», que tenías asignada");
+    }
+
+    @Test
     void assignedToTeam_includesTheTitle() {
         // when / then (spec lifecycle/015, parte B)
         assertThat(NotificationMessages.assignedToTeam("Farola apagada"))
