@@ -13,7 +13,7 @@ export function AuditPanelPage() {
   const indicators = params.get('view') === 'indicators'
   return (
     <Page title="Panel de auditoría" back={!auditor}>
-      {auditor && <span className="up-admin__tag">Solo lectura</span>}
+      {auditor && <div><span className="up-admin__tag">Solo lectura</span></div>}
       {/* Las clases de Alert sin su role: el aviso no cambia y no hay que anunciarlo */}
       <p className="up-alert up-alert--info">
         Solo cuenta lo que ha recibido el servicio de auditoría, que puede ir unos segundos por detrás. Lo anterior está en{' '}
