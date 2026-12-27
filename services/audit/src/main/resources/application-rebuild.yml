@@ -1,0 +1,4 @@
+# Es un proceso que hace su trabajo y termina: no levanta servidor web
+spring:
+  main:
+    web-application-type: none

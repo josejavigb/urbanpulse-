@@ -178,14 +178,15 @@ class StatusChangeIntegrationTest {
 
     @Test
     void paginacion_history_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
-        // given: spec shared/003, criterio 2. Tres cambios de estado con el mismo createdAt (fijado por SQL)
+        // given: spec shared/003, criterio 2. Tres cambios de estado con el mismo createdAt (insertados por SQL)
         long incidentId = reportedIncident();
         asUser(Role.OPERATOR);
-        action(incidentId, "request-info", "Falta una foto");
-        action(incidentId, "validate", REASON);
-        action(incidentId, "reject", "Duplicada");
-        jdbc.update("update status_changes set created_at = timestamptz '2026-01-01 10:00:00+00' where incident_id = ?",
-                incidentId);
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, 1, 'REPORTED', 'REPORTED', 'Falta una foto', '2026-01-01 10:00:00+00'),
+                       (?, 1, 'REPORTED', 'VALIDATED', 'Datos completos', '2026-01-01 10:00:00+00'),
+                       (?, 1, 'VALIDATED', 'REJECTED', 'Duplicada', '2026-01-01 10:00:00+00')""",
+                incidentId, incidentId, incidentId);
         List<Long> expected = jdbc.queryForList(
                 "select id from status_changes where incident_id = ? order by id desc", Long.class, incidentId);
         assertThat(expected).hasSize(3);

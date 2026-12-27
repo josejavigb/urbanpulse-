@@ -94,7 +94,8 @@ class StatusChangeServiceTest {
     @BeforeEach
     void setUp() {
         service = new StatusChangeService(incidentService, currentUserService, repository, assignmentRepository,
-                eventPublisher, userDirectory, statusChangeMetrics);
+                eventPublisher, userDirectory,
+                new StatusChangeRecorder(repository, statusChangeMetrics, eventPublisher));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         activeAssignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
