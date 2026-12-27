@@ -130,7 +130,7 @@ Al reconstruir las tablas resumen, el indicador puede dar la cifra anterior hast
 - `[CONFIRMADO]` Los periodos distintos a la vez pueden seguir por encima de 500 ms.
 - `[CONFIRMADO]` 3 s de espera por una conexión, en todo el servicio.
 - `[INFERIDO]` 100 periodos bastan. Se comprueba en uso real con `cache_size`.
-- `[INFERIDO]` Quien espera el cálculo de otro cuenta como acierto. Lo comprueba el test del criterio 4.
+- `[CONFIRMADO]` Quien espera el cálculo de otro cuenta como acierto. Lo comprueba el test del criterio 4.
 
 ## Preguntas abiertas
 

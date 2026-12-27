@@ -47,7 +47,7 @@ Los comandos de test se lanzan desde `services/audit/`.
 - Ficheros: `scripts/performance/audit-cache/state-durations.js`, `token.mjs` y `run.sh`.
 - Demuestra: que la medición se puede lanzar con una orden. Aquí no se mide.
 - Verificar: una ejecución corta termina sin errores y sin respuestas distintas de 200.
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Guardar el resultado
 
@@ -60,14 +60,14 @@ Los comandos de test se lanzan desde `services/audit/`.
   - Criterios 1, 3, 5, 6, 7, 9 y 12.
   - Criterio 4: el primer cálculo se retiene hasta que las 10 peticiones han salido. El repositorio se llama una vez, y las métricas dan 1 fallo y 9 aciertos.
 - Verificar: `./mvnw -q -Dtest='StateDurationsCacheIntegrationTest,AuditStats*Test' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2 bis. Esperar menos por una conexión
 
 - Ficheros: `src/main/resources/application.yml` y `ConnectionTimeoutIntegrationTest` (nuevo).
 - Test que lo demuestra: criterio 13. Se ocupan todas las conexiones y se envía un evento: responde 500 en menos de 5 s.
 - Verificar: `./mvnw -q -Dtest=ConnectionTimeoutIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Caducidad y tamaño
 
@@ -76,7 +76,7 @@ Los comandos de test se lanzan desde `services/audit/`.
   - Criterio 2: se consulta, llega un evento y se espera, con un límite de 5 s, a que la respuesta lo cuente.
   - Criterio 8: se piden 5 periodos, todos responden bien y quedan 2 como mucho.
 - Verificar: `./mvnw -q -Dtest=StateDurationsCacheLimitsIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Permisos y métricas
 
@@ -86,7 +86,7 @@ Los comandos de test se lanzan desde `services/audit/`.
   - Criterios 14 y 15: las métricas se comparan antes y después de dos peticiones iguales, y las fechas pedidas no aparecen.
   - Criterio 16: `OpenApiContractTest`, sin regenerar el contrato.
 - Verificar: `./mvnw -q -Dtest='AuditReadAccessIntegrationTest,MetricsIntegrationTest,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Medir antes y después
 
@@ -101,7 +101,7 @@ Los comandos de test se lanzan desde `services/audit/`.
 ### 6. Documentos
 
 - Ficheros:
-  - Las [notas con fecha](#notas-con-fecha) en el DD-007 y el ADR-0027
+  - Las [notas con fecha](#notas-con-fecha) en el DD-007 y el ADR-0027. El enlace a `medicion.md` se añade en el paso 5, cuando existe
   - Índices: `docs/architecture/adrs/README.md`, `docs/specs/lifecycle/README.md` y la lista de ADR de `AGENTS.md`
   - `docs/architecture.md`, que hoy dice que no hay cachés
   - `services/audit/README.md`: la cifra puede tener 60 s, también tras reconstruir
@@ -110,7 +110,7 @@ Los comandos de test se lanzan desde `services/audit/`.
   - `CHANGELOG.md`
 - Verificar: los enlaces relativos existen.
 - La spec pasa a `implementada` cuando esté la medición del paso 5.
-- [ ] Hecho
+- [x] Hecho
 
 ## La medición
 
@@ -124,12 +124,13 @@ Se mide **a través del servicio**, con k6. La [medición de la spec 024](../024
 | `audit-cache-service` | La del servicio, construida desde esta rama | 2 |
 | `audit-cache-k6` | `grafana/k6:1.2.2` | 2 |
 
+- **Código:** el del último commit, no los cambios sin guardar.
 - **Datos:** los de la spec 024, con sus mismos guiones: 100.000 incidencias en un año, 550.000 eventos y 300.000 periodos. Las tablas ya están creadas al arrancar el servicio, así que en la medición va con `SPRING_FLYWAY_ENABLED=false`.
 - **Antes y después:** la misma imagen, con `SPRING_CACHE_TYPE=none` y con la caché. Así solo cambia la caché.
 - **Índices:** todos los del servicio.
 - **Token:** `token.mjs` crea un par de claves de usar y tirar y firma un token de `AUDITOR` con 4 horas de validez. No se guarda en ningún fichero, y no hace falta arrancar la aplicación.
 
-**Casos:** 2 formas de pedir × 3 cargas = 6, sin caché y con ella, y 3 repeticiones de cada uno. Son 36 ejecuciones, algo más de hora y media.
+**Casos:** 2 formas de pedir × 3 cargas = 6, sin caché y con ella, y 3 repeticiones de cada uno. Son 36 ejecuciones, alrededor de 1 h 40 min.
 
 | Forma de pedir | Qué se pide |
 |---|---|
@@ -155,7 +156,7 @@ Las cargas son 1, 4 y 10 peticiones a la vez, sin pausa entre ellas.
 | Consultas a la base de datos | `calls` de la consulta del indicador en `pg_stat_statements` |
 | Tiempo de base de datos | `total_exec_time` de esa consulta |
 | Porcentaje de aciertos | `cache_gets_total`: aciertos entre aciertos más fallos. "Antes" no tiene |
-| Expulsiones | `cache_evictions_total` |
+| Expulsiones | `cache_evictions_total`. Incluye los periodos del calentamiento que caducan mientras se mide |
 
 `medicion.md` publica una tabla como esta por cada forma de pedir:
 

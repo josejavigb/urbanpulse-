@@ -53,6 +53,8 @@ curl -s -H "Authorization: Bearer $TOKEN" \
 | `/api/v1/audit-stats/state-durations` | Mediana y p90 de las horas en cada estado |
 | `/api/v1/audit-stats/staff-activity` | Cuántas acciones hizo cada persona del personal |
 
+**`state-durations` puede ir hasta 60 s por detrás:** su resultado se guarda en memoria durante ese tiempo, porque calcularlo es caro ([ADR-0032](../../docs/architecture/adrs/0032-guardar-en-cache-el-tiempo-en-cada-estado.md)). Los demás se calculan en cada petición. Para apagar la caché, `SPRING_CACHE_TYPE=none`.
+
 Los indicadores piden `from` y `to`, en días de Madrid y con un máximo de 366. El contrato completo está en [`docs/openapi.json`](docs/openapi.json) y, con el servicio en marcha, en http://127.0.0.1:8082/swagger-ui.html.
 
 ## Reconstruir las tablas resumen
@@ -65,6 +67,7 @@ docker compose --profile app run --rm audit-service --spring.profiles.active=reb
 
 - **Cuándo:** una vez al desplegar la versión que añade estas tablas, para contar los eventos que ya había. Después, solo si cambia cómo se calculan o se detecta un error. Nunca se lanza sola.
 - **Qué pasa mientras tanto:** los eventos nuevos esperan y las consultas ven los datos de antes. Con 550.000 eventos tarda unos segundos ([medición](../../docs/specs/lifecycle/024-consultas-de-auditoria/medicion.md)).
+- **Al terminar:** `state-durations` puede dar la cifra anterior hasta 60 s más, por su caché.
 - **Si falla:** todo queda como estaba y termina con un código distinto de 0. Se puede repetir las veces que haga falta.
 
 ## Probar la ruta

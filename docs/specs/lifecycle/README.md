@@ -26,10 +26,11 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
 | [021 · Máximo de cierres por ejecución](021-maximo-de-cierres-por-ejecucion/spec.md) | El cierre automático cierra como mucho 10.000 incidencias por ejecución y deja el resto para las siguientes | RF12 | #384 |
 | [024 · Consultas de auditoría](024-consultas-de-auditoria/spec.md) | En el servicio de auditoría: la historia de cada incidencia, cuatro indicadores con sus tablas resumen, y sus métricas. Solo leen el auditor y el administrador | RF02, RF12, RF18 | #244 |
+| [025 · Caché de indicadores](025-cache-de-indicadores/spec.md) | En el servicio de auditoría: el tiempo en cada estado se guarda 60 s en memoria, con sus métricas (ADR-0032) | RF02, RF12, RF18 | #388 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
-Todas están en `estado: implementada`.
+Todas están en `estado: implementada`, salvo la 025, a la que le falta la medición.
 
 ## Trazabilidad
 
