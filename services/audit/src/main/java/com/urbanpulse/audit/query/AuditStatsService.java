@@ -5,6 +5,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -27,7 +28,10 @@ class AuditStatsService {
         return new ReopenedRejectedResponse(repository.reopenedRejected(query));
     }
 
-    StateDurationsResponse stateDurations(StatsPeriodQuery query) {
+    // Pública porque Spring Cache ignora sin avisar los métodos que no lo son. Con sync, las peticiones
+    // simultáneas del mismo periodo lo calculan una sola vez
+    @Cacheable(cacheNames = "state-durations", sync = true)
+    public StateDurationsResponse stateDurations(StatsPeriodQuery query) {
         // Desde que empieza from hasta que empieza el día siguiente a to
         return new StateDurationsResponse(
                 repository.stateDurations(startOfDay(query.from()), startOfDay(query.to().plusDays(1))));
