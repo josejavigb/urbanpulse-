@@ -12,16 +12,19 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.Immutable;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 
 /**
- * Cambio de estado auditado de una incidencia (spec lifecycle/001, RF09 y RF12). Solo se añaden filas: no se edita
- * ni se borra. incidentId y actorId son ids de otros módulos, sin relación JPA (ADR-0003).
+ * Cambio de estado auditado de una incidencia (spec lifecycle/001, RF09 y RF12). Solo se añaden filas: la base de
+ * datos rechaza cambiarlas o borrarlas (spec lifecycle/023). incidentId y actorId son ids de otros módulos, sin
+ * relación JPA (ADR-0003).
  */
 @Entity
 @Table(name = "status_changes")
+@Immutable
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class StatusChange {

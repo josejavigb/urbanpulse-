@@ -200,13 +200,13 @@ El plazo, el horario de la tarea y el correo se configuran con variables de ento
 
 ### Métrica de cambios de estado
 
-`metrics.StatusChangeMetrics` cuenta en `incident_status_changes_total` (etiqueta `to_status`) cada `StatusChange` guardado, en el `afterCommit` de su transacción: un *rollback* no cuenta (spec 014). Hoy se guardan en tres sitios, y los tres lo llaman justo después del `save`: `StatusChangeService.applyTransition` (también el cierre automático), `StatusChangeService.requestInfo` y `AssignmentService.recordAssignment`. **Un guardado nuevo de `StatusChange` debe llamar también a `countAfterCommit`**, o no se contará. Se ve en el panel "Cambios de estado por minuto" de Grafana.
+`metrics.StatusChangeMetrics` cuenta en `incident_status_changes_total` (etiqueta `to_status`) cada `StatusChange` guardado, en el `afterCommit` de su transacción: un *rollback* no cuenta (spec 014). Todos se guardan en un único sitio, `StatusChangeRecorder`, que guarda el cambio, lo cuenta y publica `IncidentStatusChanged` si el estado cambia. **Un guardado nuevo de `StatusChange` tiene que pasar por él**, o no se contará. Se ve en el panel "Cambios de estado por minuto" de Grafana.
 
 ## Datos (ADR-0005)
 
 Cinco tablas: `status_changes`, `notifications`, `assignments`, `priority_changes` y `notification_preferences`, con sus migraciones en [`src/main/resources/db/migration/`](../../../src/main/resources/db/migration/) (las de nombre `*__lifecycle_*`). El esquema lo crean migraciones de Flyway, no Hibernate (ADR-0005); una migración integrada no se edita nunca.
 
-Sin claves ajenas a otros módulos: se referencian por id (ADR-0003). Los historiales solo añaden filas.
+Sin claves ajenas a otros módulos: se referencian por id (ADR-0003). Los historiales solo añaden filas: en `status_changes` y `priority_changes`, la base de datos rechaza `UPDATE`, `DELETE` y `TRUNCATE` (spec 023).
 
 ## Deuda técnica
 
