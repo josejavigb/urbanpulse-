@@ -48,8 +48,14 @@ export function IncidentIntervention({ incident, userId, ready, available, onCha
     }
   }
   async function giveBack(reason: string) {
-    const result = await runAction(incident.id, 'RETURN', reason)
-    if (mounted.current) setDone({ action: 'RETURN', before: incident.updatedAt, confirmed: result.updatedAt })
+    try {
+      const result = await runAction(incident.id, 'RETURN', reason)
+      if (mounted.current) setDone({ action: 'RETURN', before: incident.updatedAt, confirmed: result.updatedAt })
+    } catch (failure) {
+      // Ya no es suya: se recarga. Un 409 lo recarga la persona desde el aviso, sin perder el motivo
+      if (mounted.current && failure instanceof ApiError && [401, 403, 404].includes(failure.status)) onChanged()
+      throw failure
+    }
   }
   // Con un borrador sin guardar no se abre: después ya no podría enviarlo
   function open(form: 'resolve' | 'return') {
@@ -79,8 +85,10 @@ export function IncidentIntervention({ incident, userId, ready, available, onCha
             <Button type="submit" loading={draft.busy}>{draft.commentSaved && draft.file ? 'Reintentar evidencia' : 'Guardar intervención'}</Button>
           </fieldset>
         </form>
-        <Button variant="secondary" disabled={!allowed || draft.busy} onClick={() => open('resolve')}>Registrar resolución</Button>
-        {canReturn && <Button variant="secondary" disabled={!allowed || draft.busy} onClick={() => open('return')}>Devolver</Button>}
+        <div className="id-intervention-actions">
+          <Button variant="secondary" disabled={!allowed || draft.busy} onClick={() => open('resolve')}>Registrar resolución</Button>
+          {canReturn && <Button variant="secondary" disabled={!allowed || draft.busy} onClick={() => open('return')}>Devolver</Button>}
+        </div>
       </>}
       {!resolutionOpen && lost && note && <p className="id-prose">Nota conservada: {note}</p>}
       {draft.hasDraft && <Button variant="secondary" disabled={draft.busy} onClick={() => { draft.discard(); setBlocked(undefined) }}>Descartar borrador</Button>}

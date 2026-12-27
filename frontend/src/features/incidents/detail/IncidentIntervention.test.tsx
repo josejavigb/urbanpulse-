@@ -187,6 +187,18 @@ describe('Ficha de intervención', () => {
     expect(screen.getByText('Incidencia devuelta.')).toBeInTheDocument()
     expect(screen.queryByLabelText('Comentario de intervención')).not.toBeInTheDocument()
   })
+  it.each([[403, 'FORBIDDEN'], [404, 'INCIDENT_NOT_FOUND']] as const)('un %s al devolver avisa y recarga la incidencia', async (status, code) => {
+    respondActions(['RESOLVE', 'RETURN'])
+    server.use(http.post('*/api/v1/incidents/42:return', () => problem(status, code)))
+    const view = mount()
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Devolver' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Devolver' }))
+    await userEvent.type(screen.getByLabelText('Motivo'), 'Falta una pieza')
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(view.onChanged).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('Incidencia devuelta.')).not.toBeInTheDocument()
+  })
   it('un 409 al devolver avisa, conserva el motivo y permite actualizar', async () => {
     respondActions(['RESOLVE', 'RETURN'])
     server.use(http.post('*/api/v1/incidents/42:return', () => problem(409, 'INVALID_STATUS_TRANSITION')))
