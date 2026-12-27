@@ -97,6 +97,40 @@ services:
       start_period: 60s
       retries: 20
 
+  # Base del servicio de datos externos (spec urbancontext/012): independiente, sin puertos al host.
+  external-data-db:
+    profiles: [app]
+    image: postgres:16
+    container_name: urbanpulse-external-data-db
+    environment:
+      POSTGRES_DB: external_data
+      POSTGRES_USER: ${EXTERNAL_DATA_DB_USER:-external_data}
+      POSTGRES_PASSWORD: ${EXTERNAL_DATA_DB_PASSWORD:-external_data}
+    volumes:
+      - urbanpulse_external_data_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${EXTERNAL_DATA_DB_USER:-external_data} -d external_data"]
+      interval: 3s
+      retries: 20
+
+  external-data-service:
+    profiles: [app]
+    build: ./services/external-data
+    container_name: urbanpulse-external-data-service
+    depends_on:
+      external-data-db:
+        condition: service_healthy
+    environment:
+      EXTERNAL_DATA_DB_URL: jdbc:postgresql://external-data-db:5432/external_data
+      EXTERNAL_DATA_DB_USER: ${EXTERNAL_DATA_DB_USER:-external_data}
+      EXTERNAL_DATA_DB_PASSWORD: ${EXTERNAL_DATA_DB_PASSWORD:-external_data}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health/readiness"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
+
   # Frontend en http://localhost:5173; reenvia /api al backend y /audit/api al servicio de auditoria
   frontend:
     profiles: [app]
@@ -191,5 +225,6 @@ volumes:
   urbanpulse_pgdata:
   urbanpulse_attachments:
   urbanpulse_audit_pgdata:
+  urbanpulse_external_data_pgdata:
   urbanpulse_prometheus:
   urbanpulse_grafana:

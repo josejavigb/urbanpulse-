@@ -1,0 +1,92 @@
+# Servicio de datos externos · base independiente
+
+Spec/plan [urbancontext/012](../../docs/specs/urbancontext/012-base-servicio-datos-externos/spec.md),
+issue #243, ADR-0022 y ADR-0027. Java 17, Spring Boot 4.0.5 y PostgreSQL 16,
+con datasource y Flyway propios. No importa clases ni consulta bases del monolito
+o auditoría. Reutiliza el patrón del servicio de auditoría integrado en #387.
+
+**Esta entrega solo implementa la base operativa.** Todavía no importa catálogos,
+no consulta AEMET, no recibe eventos ni resuelve contextos. No tiene rutas de
+negocio, usuarios ni API pública. El contexto actual sigue en el monolito.
+No se declara completado el microservicio obligatorio por arrancar este proceso.
+
+## Variables
+
+| Variable | Uso |
+|---|---|
+| EXTERNAL_DATA_DB_URL | JDBC de su propia base; obligatorio fuera de Compose |
+| EXTERNAL_DATA_DB_USER | Usuario de su propia base |
+| EXTERNAL_DATA_DB_PASSWORD | Contraseña privada de su propia base |
+| MANAGEMENT_PORT | Gestión interna; 8081 por defecto |
+| LOGGING_STRUCTURED_FORMAT_CONSOLE | `ecs` por defecto; texto vacío para desarrollo si se necesita |
+
+Compose fija la URL a `external-data-db:5432/external_data` y admite usuario y
+contraseña externos. Sus valores por defecto son únicamente para local; usar
+credenciales privadas en despliegue. No compartir la contraseña de audit/monolito.
+No añadir clave AEMET, JWT o clave de servicio hasta implementar su consumidor.
+
+## Pruebas y OpenAPI
+
+Con Docker disponible, desde esta carpeta:
+
+```bash
+./mvnw -B verify
+./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test
+```
+
+En Windows, sustituir `./mvnw` por `mvnw.cmd`. Los tests arrancan PostgreSQL 16
+efímero con Testcontainers; no usan la base local. La prueba de caída detiene
+**su contenedor de test**, no el del usuario. No necesita claves ni proveedores.
+
+La instantánea propia está en `docs/openapi.json`, sin endpoints de negocio.
+Su prueba exige que siga vacía y compara el contrato completo. No regenerar el
+OpenAPI del monolito por este servicio. Las migraciones de datos se añadirán al
+aprobar su modelo; no copiar migraciones ni tablas de otros servicios.
+
+Desde la raíz, `node --test services/external-data/compose.test.mjs` comprueba
+dependencia exclusiva, volúmenes separados, perfil y ausencia de puertos al host.
+El job de CI `external-data-service` ejecuta la suite cuando cambia este servicio,
+su configuración compartida o el workflow; evita ejecutar la suite si no afecta.
+
+## Arranque aislado de desarrollo
+
+Desde la raíz y con las credenciales privadas de la base en `.env` o el entorno:
+
+```bash
+docker compose --profile app up -d --build --wait external-data-service
+docker compose ps external-data-db external-data-service
+docker compose exec -T external-data-service curl -fs http://localhost:8081/actuator/health/readiness
+docker compose exec -T external-data-service curl -fs http://localhost:8081/actuator/prometheus
+```
+
+Solo arranca el servicio y su base; no espera a monolito, audit ni frontend.
+Evitar arrancar otro stack que use los mismos nombres de contenedor. No ejecutar
+`down -v` para probarlo ni reutilizar volúmenes de mediciones congeladas.
+La API 8080 y gestión 8081 permanecen en la red Docker, sin puerto al host.
+Para el contrato: `docker compose exec -T external-data-service curl -fs http://localhost:8080/v3/api-docs`.
+
+Con `--profile observability`, Prometheus descubre el nombre DNS del servicio
+y consulta su gestión; no se publica el puerto. Si no está arrancado, ese nombre
+no aporta un destino de scrape. No se hace que Prometheus dependa de este proceso
+para arrancar, ni se cambian los destinos ya existentes.
+
+## Salud, métricas y logs
+
+- `health` y `readiness` incluyen la conexión a su PostgreSQL; responden 503 si
+  falla. `liveness` no depende de la base ni de proveedores externos.
+- Solo se exponen `health` y `prometheus`, nunca `env`, `heapdump` o credenciales.
+- Métricas JVM, HTTP y pool; histogramas de HTTP y adquisición de conexiones.
+  Las rutas desconocidas no generan una etiqueta distinta por id.
+- Logs JSON ECS, nombre `external-data-service`; filtro X-Request-ID con la
+  validación y limpieza MDC del patrón existente. No se registran secretos.
+
+Para #389, esta base permite medir el coste del proceso y su base; **no** permite
+presentar como medida de F4 una ejecución sin ingesta ni entregas activas. La
+campaña Exp2 se mantiene separada en v0.2.0 y no usa este Compose.
+
+## Siguientes incrementos
+
+Dos borradores por revisar, sin implementar contratos pendientes:
+[013 · Fuentes/AEMET/refresco](../../docs/specs/urbancontext/013-fuentes-y-refresco/spec.md)
+y [014 · Entrega/identidad/distritos](../../docs/specs/urbancontext/014-entrega-contexto/spec.md).
+Las muestras AEMET se sanean antes de versionarlas; nunca incluir la clave.

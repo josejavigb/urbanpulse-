@@ -1,0 +1,37 @@
+spring:
+  application:
+    name: external-data-service
+  datasource:
+    url: ${EXTERNAL_DATA_DB_URL}
+    username: ${EXTERNAL_DATA_DB_USER}
+    password: ${EXTERNAL_DATA_DB_PASSWORD}
+  flyway:
+    enabled: true
+
+server:
+  port: 8080
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,db
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+        hikaricp.connections.acquire: true
+
+logging:
+  structured:
+    format:
+      console: ${LOGGING_STRUCTURED_FORMAT_CONSOLE:ecs}

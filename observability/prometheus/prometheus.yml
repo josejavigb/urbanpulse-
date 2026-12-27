@@ -9,6 +9,15 @@ rule_files:
   - /etc/prometheus/rules.yml
 
 scrape_configs:
+  # DNS de Docker solo devuelve destino mientras existe el contenedor (spec urbancontext/012).
+  - job_name: external-data-service
+    metrics_path: /actuator/prometheus
+    dns_sd_configs:
+      - names: ['external-data-service']
+        type: A
+        port: 8081
+        refresh_interval: 15s
+
   - job_name: backend
     metrics_path: /actuator/prometheus
     static_configs:
