@@ -72,6 +72,8 @@ public class ActionRules {
             case REQUEST_INFO -> status == IncidentStatus.REPORTED;
             case ASSIGN -> status == IncidentStatus.ASSIGNED || status.canTransitionTo(action.targetStatus());
             case SET_PRIORITY -> !status.isFinal();
+            // A ASSIGNED también se llega desde validada y reabierta: solo se devuelve lo que está en curso (spec 027)
+            case RETURN -> status == IncidentStatus.IN_PROGRESS;
             // Una asignada que ya se resolvió no se rechaza: contaría como rechazada (spec 027)
             case REJECT -> status.canTransitionTo(action.targetStatus())
                     && !(status == IncidentStatus.ASSIGNED && wasEverResolved(incident.id()));
@@ -90,7 +92,7 @@ public class ActionRules {
         }
         return switch (action) {
             case START -> technicianRules.canStart(userId, incidentId);
-            case RESOLVE -> technicianRules.isWorkingOn(userId, incidentId);
+            case RESOLVE, RETURN -> technicianRules.isWorkingOn(userId, incidentId);
             default -> true;
         };
     }

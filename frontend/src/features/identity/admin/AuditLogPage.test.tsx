@@ -64,24 +64,27 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(within(created).getByText(/5 nov 2026/)).toBeInTheDocument()
   })
 
-  it('muestra los dos estados en español, y el texto como se guardó (spec lifecycle/027, criterio 21)', async () => {
+  it('muestra los dos estados en español, y el texto como se guardó (spec lifecycle/027, criterios 21 y 22)', async () => {
     const incident = (id: number, fields: Partial<AuditEntry>) => entry(id, { resourceType: 'INCIDENT', resourceId: 120, ...fields })
     auditRespond(() => ({ items: [
       incident(20, { action: 'INCIDENT_CLOSED', fromStatus: 'RESOLVED', toStatus: 'CLOSED', detail: 'Motivo: Comprobado' }),
       incident(21, { action: 'INCIDENT_CLOSED', fromStatus: 'RESOLVED', toStatus: 'CLOSED', detail: 'RESOLVED → CLOSED. Motivo: Antiguo' }),
       incident(22, { action: 'INCIDENT_CLOSED', detail: 'RESOLVED → CLOSED. Motivo: Más antiguo' }),
+      incident(25, { action: 'INCIDENT_RETURNED', fromStatus: 'IN_PROGRESS', toStatus: 'ASSIGNED', detail: 'Motivo: Falta una pieza' }),
       incident(23, { action: 'INCIDENT_INFO_REQUESTED', detail: 'Motivo: Falta una foto' }),
       incident(24, { action: 'INCIDENT_VALIDATED', fromStatus: 'REPORTED', toStatus: 'SOMETHING_NEW' }),
     ] }))
     await open()
 
-    const [current, withFields, withoutFields, sameStatus, unknown] = entries()
+    const [current, withFields, withoutFields, returned, sameStatus, unknown] = entries()
     expect(within(current).getByText('Resuelta → Cerrada')).toBeInTheDocument()
     expect(within(current).getByText('Motivo: Comprobado')).toBeInTheDocument()
     expect(within(withFields).getByText('Resuelta → Cerrada')).toBeInTheDocument()
     expect(within(withFields).getByText('RESOLVED → CLOSED. Motivo: Antiguo')).toBeInTheDocument()
     expect(within(withoutFields).getByText('RESOLVED → CLOSED. Motivo: Más antiguo')).toBeInTheDocument()
     expect(withoutFields).not.toHaveTextContent('Resuelta')
+    expect(returned).toHaveTextContent('Incidencia devuelta')
+    expect(within(returned).getByText('En curso → Asignada')).toBeInTheDocument()
     expect(sameStatus).not.toHaveTextContent('→')
     expect(within(unknown).getByText('Reportada → SOMETHING_NEW')).toBeInTheDocument()
   })

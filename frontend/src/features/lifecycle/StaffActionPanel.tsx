@@ -13,8 +13,8 @@ import { PriorityForm } from './PriorityForm'
 import { ReasonForm } from './ReasonForm'
 import './lifecycle.css'
 
-/** Las del panel: resolver va por la ficha de intervención y confirmar es del ciudadano. */
-type PanelAction = Exclude<LifecycleAction, 'RESOLVE' | 'CONFIRM'>
+/** Las del panel: resolver y devolver van por la ficha de intervención, y confirmar es del ciudadano. */
+type PanelAction = Exclude<LifecycleAction, 'RESOLVE' | 'RETURN' | 'CONFIRM'>
 
 type Props = {
   incidentId: number

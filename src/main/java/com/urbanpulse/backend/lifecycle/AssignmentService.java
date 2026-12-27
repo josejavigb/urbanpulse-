@@ -7,6 +7,7 @@ import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.IncidentStatusTransition;
 import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
@@ -78,6 +79,29 @@ public class AssignmentService {
         recordAssignment(incident, fromStatus, Assignment.start(incidentId, departmentId, actorId, Instant.now(),
                 technicianId, teamId), reason);
         return incident;
+    }
+
+    /**
+     * El técnico que la empezó la devuelve a su departamento, sin técnico ni equipo (spec 027). La asignación nueva
+     * conserva a quien la asignó, para que los avisos siguientes le sigan llegando; el cambio lo firma el técnico.
+     */
+    @Transactional
+    public IncidentResponse returnToDepartment(Long incidentId, String reason) {
+
+        currentUserService.requireAnyRole(LifecycleAction.RETURN.allowedRoles());
+        // Fuera de sus departamentos, 404 en cualquier estado, como al empezar y al resolver (spec 023)
+        incidentService.findForCurrentUser(incidentId);
+        actionRules.require(LifecycleAction.RETURN, incidentService.findByIdForUpdate(incidentId));
+        // require ya ha comprobado que la activa es la suya
+        Assignment started = assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).orElseThrow();
+        IncidentStatusTransition transition = incidentService.changeStatus(incidentId, IncidentStatus.ASSIGNED);
+        Assignment returned = replaceActiveAssignment(Optional.of(started), Assignment.start(incidentId,
+                started.getDepartmentId(), started.getAssignedBy(), Instant.now()));
+        StatusChange change = statusChangeRecorder.record(StatusChange.record(incidentId,
+                currentUserService.currentUserId(), transition.fromStatus(), IncidentStatus.ASSIGNED, reason,
+                returned.getStartedAt()));
+        eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.RETURN, transition.incident().uuid(), change));
+        return transition.incident();
     }
 
     /** El técnico designado tiene que ser del departamento (spec 015, criterio 8). */

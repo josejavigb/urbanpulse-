@@ -19,6 +19,8 @@ public enum LifecycleAction {
     START(IncidentStatus.IN_PROGRESS, false, "INCIDENT_STARTED", Role.TECHNICIAN),
     // El motivo es la nota de resolución (decisión 7)
     RESOLVE(IncidentStatus.RESOLVED, true, "INCIDENT_RESOLVED", Role.TECHNICIAN),
+    // El técnico que la empezó la devuelve a su departamento (spec 027)
+    RETURN(IncidentStatus.ASSIGNED, true, "INCIDENT_RETURNED", Role.TECHNICIAN),
     CLOSE(IncidentStatus.CLOSED, false, "INCIDENT_CLOSED", Role.OPERATOR),
     REOPEN(IncidentStatus.REOPENED, true, "INCIDENT_REOPENED", Role.CITIZEN, Role.OPERATOR),
     // El ciudadano que la reportó confirma la resolución (spec 016, decisión 3); no reutiliza CLOSE por sus roles y su

@@ -201,6 +201,21 @@ class HistoryByRoleIntegrationTest {
     }
 
     @Test
+    void history_ofAReturnedOne_hidesTheReasonOnlyFromTheCitizen() throws Exception {
+        // given (spec 027, criterio 13)
+        Change returned = change(technician, "IN_PROGRESS", "ASSIGNED", "Falta una pieza");
+
+        // when / then: el técnico ve el nombre, sin el rol, como en el resto del trabajo
+        assertThat(lastSeenBy(citizen, Role.CITIZEN)).isEqualTo(item(returned, HIDDEN_STAFF, null));
+        assertThat(lastSeenBy(otherTechnician, Role.TECHNICIAN))
+                .isEqualTo(item(returned, actor("STAFF", "Marta Díaz", null), "Falta una pieza"));
+        for (Role role : List.of(Role.OPERATOR, Role.ADMIN)) {
+            assertThat(lastSeenBy(role == Role.ADMIN ? admin : otherOperator, role))
+                    .isEqualTo(item(returned, actor("STAFF", "Marta Díaz", "TECHNICIAN"), "Falta una pieza"));
+        }
+    }
+
+    @Test
     void history_withAnEmployeeThatNoLongerExists_returnsStaffWithoutName() throws Exception {
         // given
         Change gone = change(Long.MAX_VALUE, "REOPENED", "ASSIGNED", "Vuelve a la cuadrilla");
@@ -239,6 +254,12 @@ class HistoryByRoleIntegrationTest {
                 item(reject, operatorActor, reject.reason()),
                 item(validate, operatorActor, validate.reason()),
                 item(requestInfo, operatorActor, requestInfo.reason()));
+    }
+
+    // El elemento más reciente, tal como llega
+    private String lastSeenBy(long userId, Role role) throws Exception {
+        String body = history(userId, role, "?pageSize=1").getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return body.substring(body.indexOf('[') + 1, body.lastIndexOf(']'));
     }
 
     private String historyAs(long userId, Role role) throws Exception {

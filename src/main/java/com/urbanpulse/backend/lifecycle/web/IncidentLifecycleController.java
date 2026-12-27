@@ -2,6 +2,7 @@ package com.urbanpulse.backend.lifecycle.web;
 
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.lifecycle.ActionRules;
+import com.urbanpulse.backend.lifecycle.AssignmentService;
 import com.urbanpulse.backend.lifecycle.AvailableActionsResponse;
 import com.urbanpulse.backend.lifecycle.StatusChangeResponse;
 import com.urbanpulse.backend.lifecycle.StatusChangeService;
@@ -25,8 +26,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Acciones del ciclo de vida de una incidencia e historial de sus cambios de estado (spec lifecycle/001). El rol de
- * cada acción lo exige StatusChangeService, y el del historial, StatusHistoryService; aquí solo se valida la
- * petición.
+ * cada acción lo exigen StatusChangeService y AssignmentService, y el del historial, StatusHistoryService; aquí solo se
+ * valida la petición.
  */
 @RestController
 @RequestMapping("/api/v1/incidents")
@@ -34,13 +35,16 @@ public class IncidentLifecycleController {
 
     private final StatusChangeService statusChanges;
 
+    private final AssignmentService assignments;
+
     private final StatusHistoryService statusHistory;
 
     private final ActionRules actionRules;
 
-    public IncidentLifecycleController(StatusChangeService statusChanges, StatusHistoryService statusHistory,
-                                       ActionRules actionRules) {
+    public IncidentLifecycleController(StatusChangeService statusChanges, AssignmentService assignments,
+                                       StatusHistoryService statusHistory, ActionRules actionRules) {
         this.statusChanges = statusChanges;
+        this.assignments = assignments;
         this.statusHistory = statusHistory;
         this.actionRules = actionRules;
     }
@@ -136,6 +140,25 @@ public class IncidentLifecycleController {
     @PostMapping("/{id}:resolve")
     public IncidentResponse resolve(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
         return statusChanges.resolve(id, request.reason());
+    }
+
+    /** Devuelve la incidencia a su departamento (TECHNICIAN que la aceptó, spec 027); el motivo es obligatorio. */
+    @ApiResponse(responseCode = "200", description = "OK")
+    @ApiResponse(responseCode = "400", description = "Petición mal formada (id no numérico o cuerpo que no se puede interpretar): MALFORMED_REQUEST", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Rol no permitido, o no es el técnico que aceptó el trabajo: FORBIDDEN", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "La incidencia no existe o no es de los departamentos del técnico: INCIDENT_NOT_FOUND", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "409", description = "Transición no permitida o incidencia bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", description = "Petición no válida: VALIDATION_ERROR", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @PostMapping("/{id}:return")
+    public IncidentResponse returnToDepartment(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
+        return assignments.returnToDepartment(id, request.reason());
     }
 
     /** Cierra la incidencia (OPERATOR); no lleva motivo. */

@@ -15,6 +15,7 @@ import static com.urbanpulse.backend.lifecycle.LifecycleAction.REJECT;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.REOPEN;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.REQUEST_INFO;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.RESOLVE;
+import static com.urbanpulse.backend.lifecycle.LifecycleAction.RETURN;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.SET_PRIORITY;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.START;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.VALIDATE;
@@ -175,7 +176,7 @@ class AvailableActionsIntegrationTest {
                 technician(ASSIGNED, Work.MY_TEAM, List.of(START), true),
                 technician(ASSIGNED, Work.OTHER_TECHNICIAN, List.of(), false),
                 technician(ASSIGNED, Work.OTHER_TEAM, List.of(), false),
-                technician(IN_PROGRESS, Work.STARTED_BY_ME, List.of(RESOLVE), true),
+                technician(IN_PROGRESS, Work.STARTED_BY_ME, List.of(RESOLVE, RETURN), true),
                 technician(IN_PROGRESS, Work.STARTED_BY_OTHER, List.of(), false),
                 technician(RESOLVED, Work.STARTED_BY_ME, List.of(), true),
                 technician(RESOLVED, Work.STARTED_BY_OTHER, List.of(), false),
@@ -239,8 +240,8 @@ class AvailableActionsIntegrationTest {
             assertThat(status).as("%s", action).isEqualTo(200);
             return;
         }
-        // El técnico fuera de su ámbito no averigua nada al empezar ni al resolver (criterio 15)
-        if (row.actions() == null && row.viewer() == Viewer.TECHNICIAN && (action == START || action == RESOLVE)) {
+        // El técnico fuera de su ámbito no averigua nada al empezar, resolver ni devolver (criterio 15 y spec 027)
+        if (row.actions() == null && row.viewer() == Viewer.TECHNICIAN && List.of(START, RESOLVE, RETURN).contains(action)) {
             assertThat(status).as("%s", action).isEqualTo(404);
         }
         assertThat(status).as("%s", action).isIn(403, 404, 409);
@@ -272,6 +273,7 @@ class AvailableActionsIntegrationTest {
                     .content("{\"departmentId\":" + department + ",\"reason\":\"Es de alumbrado\"}");
             case START -> post(path + "start", incidentId);
             case RESOLVE -> withReason(path + "resolve", incidentId);
+            case RETURN -> withReason(path + "return", incidentId);
             case CLOSE -> post(path + "close", incidentId);
             case REOPEN -> withReason(path + "reopen", incidentId);
             case CONFIRM -> post(path + "confirm", incidentId);

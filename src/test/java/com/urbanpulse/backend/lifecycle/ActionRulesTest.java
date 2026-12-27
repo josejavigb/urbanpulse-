@@ -3,6 +3,7 @@ package com.urbanpulse.backend.lifecycle;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.ASSIGN;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.CLOSE;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.REJECT;
+import static com.urbanpulse.backend.lifecycle.LifecycleAction.RETURN;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.REOPEN;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.REQUEST_INFO;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.RESOLVE;
@@ -119,14 +120,14 @@ class ActionRulesTest {
 
     @ParameterizedTest
     @EnumSource(IncidentStatus.class)
-    void availableTo_technicianWhoMayStartAndIsWorking_getsOnlyTheActionOfTheStatus(IncidentStatus status) {
+    void availableTo_technicianWhoMayStartAndIsWorking_getsOnlyTheActionsOfTheStatus(IncidentStatus status) {
         givenViewer(Role.TECHNICIAN, status);
         when(technicianRules.canStart(7L, 42L)).thenReturn(true);
         when(technicianRules.isWorkingOn(7L, 42L)).thenReturn(true);
 
         List<LifecycleAction> expected = switch (status) {
             case ASSIGNED -> List.of(START);
-            case IN_PROGRESS -> List.of(RESOLVE);
+            case IN_PROGRESS -> List.of(RESOLVE, RETURN);
             default -> List.of();
         };
         assertThat(rules.availableTo(42L).actions()).isEqualTo(expected);
@@ -172,7 +173,19 @@ class ActionRulesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"START, ASSIGNED", "RESOLVE, IN_PROGRESS"})
+    @EnumSource(value = IncidentStatus.class, names = "IN_PROGRESS", mode = EnumSource.Mode.EXCLUDE)
+    void return_outsideInProgress_isNotOfferedAndIs409EvenForWhoStartedIt(IncidentStatus status) {
+        // spec 027, criterio 8: a ASSIGNED también se llega desde validada y reabierta, pero no devolviéndola
+        givenViewer(Role.TECHNICIAN, status);
+        when(technicianRules.isWorkingOn(7L, 42L)).thenReturn(true);
+
+        assertThat(rules.availableTo(42L).actions()).doesNotContain(RETURN);
+        assertThatThrownBy(() -> rules.require(RETURN, incident(status)))
+                .isInstanceOf(InvalidStatusTransitionException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"START, ASSIGNED", "RESOLVE, IN_PROGRESS", "RETURN, IN_PROGRESS"})
     void require_technicianWhoIsNotTheOne_is403(LifecycleAction action, IncidentStatus status) {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
 

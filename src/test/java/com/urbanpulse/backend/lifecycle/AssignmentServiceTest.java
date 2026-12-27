@@ -50,6 +50,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
@@ -647,6 +648,58 @@ class AssignmentServiceTest {
         // when / then
         assertThat(service.incidentIdsAssignedTo(null)).isEmpty();
         verifyNoInteractions(assignmentRepository);
+    }
+
+    // --- Devolver (spec lifecycle/027) ---
+
+    @Test
+    void returnToDepartment_byWhoStartedIt_leavesItInItsDepartmentWithoutTechnicianAndKeepsWhoAssigned() {
+        // given (criterio 7): el operador 5 la asignó al técnico 7 y él la empezó
+        givenRole(Role.TECHNICIAN);
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        Assignment started = Assignment.start(42L, DEPARTMENT_ID, 5L, Instant.parse("2026-10-30T09:00:00Z"), 7L, null);
+        started.acceptBy(7L);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(started));
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when
+        IncidentResponse response = service.returnToDepartment(42L, "Falta una pieza");
+
+        // then
+        assertThat(response.status()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(started.isActive()).isFalse();
+        assertThat(started.getTechnicianId()).isEqualTo(7L);
+        Assignment returned = createdAssignment();
+        assertThat(returned.isActive()).isTrue();
+        assertThat(returned.getDepartmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(returned.getAssignedBy()).isEqualTo(5L);
+        assertThat(returned.getTechnicianId()).isNull();
+        assertThat(returned.getDesignatedTechnicianId()).isNull();
+        assertThat(returned.getDesignatedTeamId()).isNull();
+        StatusChange change = savedChange();
+        assertThat(change.getActorId()).isEqualTo(7L);
+        assertThat(change.getReason()).isEqualTo("Falta una pieza");
+        assertThat(change.getCreatedAt()).isEqualTo(returned.getStartedAt());
+        assertThat(published(IncidentAssigned.class)).isEmpty();
+        assertThat(published(AuditableAction.class)).singleElement().satisfies(audit -> {
+            assertThat(audit.action()).isEqualTo("INCIDENT_RETURNED");
+            assertThat(audit.detail()).isEqualTo("Motivo: Falta una pieza");
+            assertThat(audit.fromStatus()).isEqualTo("IN_PROGRESS");
+            assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
+        });
+    }
+
+    @Test
+    void returnToDepartment_outsideTheTechnicianScope_is404BeforeLockingTheRow() {
+        // given (criterio 9)
+        givenRole(Role.TECHNICIAN);
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when / then
+        assertThatThrownBy(() -> service.returnToDepartment(42L, "Falta una pieza"))
+                .isInstanceOf(IncidentNotFoundException.class);
+        verify(incidentService, never()).findByIdForUpdate(any());
+        assertNothingSaved();
     }
 
     // --- Técnico designado (spec lifecycle/015, parte A) ---

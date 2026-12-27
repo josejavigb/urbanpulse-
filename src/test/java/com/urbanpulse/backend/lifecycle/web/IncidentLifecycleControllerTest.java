@@ -27,6 +27,7 @@ import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.lifecycle.ActionRules;
 import com.urbanpulse.backend.lifecycle.ActorResponse;
 import com.urbanpulse.backend.lifecycle.ActorType;
+import com.urbanpulse.backend.lifecycle.AssignmentService;
 import com.urbanpulse.backend.lifecycle.AvailableActionsResponse;
 import com.urbanpulse.backend.lifecycle.LifecycleAction;
 import com.urbanpulse.backend.lifecycle.StatusChangeResponse;
@@ -69,6 +70,9 @@ class IncidentLifecycleControllerTest {
 
     @MockitoBean
     private StatusChangeService statusChanges;
+
+    @MockitoBean
+    private AssignmentService assignments;
 
     @MockitoBean
     private StatusHistoryService statusHistory;
@@ -271,6 +275,54 @@ class IncidentLifecycleControllerTest {
                 .andExpect(status().isOk());
 
         call(verify(statusChanges), action, reason);
+    }
+
+    @Test
+    void return_withReason_returns200WithIncident() throws Exception {
+        // given (spec lifecycle/027)
+        when(assignments.returnToDepartment(42L, "Falta una pieza")).thenReturn(incident());
+
+        // when / then
+        mvc.perform(returnWith("{\"reason\":\"Falta una pieza\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(42));
+    }
+
+    @ParameterizedTest
+    @MethodSource("returnErrors")
+    void return_whenItFails_returnsItsProblem(RuntimeException failure, int code, String problem) throws Exception {
+        // given (spec lifecycle/027, criterios 8 y 9)
+        when(assignments.returnToDepartment(42L, "Falta una pieza")).thenThrow(failure);
+
+        // when / then
+        mvc.perform(returnWith("{\"reason\":\"Falta una pieza\"}"))
+                .andExpect(status().is(code))
+                .andExpect(jsonPath("$.code").value(problem));
+    }
+
+    static Stream<Arguments> returnErrors() {
+        return Stream.of(
+                Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
+                Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
+                Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"),
+                Arguments.of(new InvalidStatusTransitionException(IncidentStatus.VALIDATED, IncidentStatus.ASSIGNED),
+                        409, "INVALID_STATUS_TRANSITION"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"reason\":\"  \"}"})
+    void return_withoutReason_returns422WithoutCallingService(String json) throws Exception {
+        // when / then (spec lifecycle/027, criterio 9)
+        mvc.perform(returnWith(json))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.errors[0].field").value("reason"));
+
+        verifyNoInteractions(assignments);
+    }
+
+    private static MockHttpServletRequestBuilder returnWith(String json) {
+        return post("/api/v1/incidents/42:return").contentType(MediaType.APPLICATION_JSON).content(json);
     }
 
     @Test
