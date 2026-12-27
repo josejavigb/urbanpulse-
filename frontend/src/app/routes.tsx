@@ -17,6 +17,7 @@ import { PrioritySuggestionsPage } from '../features/lifecycle/admin/PrioritySug
 import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
 import { InboxPage } from '../features/search/inbox/InboxPage'
 import { MapPage } from '../features/search/map/MapPage'
+import { PanelPage } from '../features/search/panel/PanelPage'
 import { protectedRoutes } from './access'
 import { AnonymousOnly, GoHome, RequireRole, RequireSession } from './guards'
 import { ToAuditLogs } from './ToAuditLogs'
@@ -27,6 +28,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/incidents/new': <NewIncidentPage />, // P2
   '/incidents/:id': <IncidentDetailPage />, // P5, y P3 el panel de acciones
   '/inbox': <InboxPage />, // P4
+  '/panel': <PanelPage />, // P4
   '/map': <MapPage />, // P4
   '/notifications': <NotificationsPage />, // P3
   '/profile': <ProfilePage />, // P1

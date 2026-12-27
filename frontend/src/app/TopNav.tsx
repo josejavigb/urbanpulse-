@@ -5,7 +5,7 @@ import { useUnreadCount } from '../features/lifecycle/notifications/unreadCount'
 import { roleLabels, type Role } from '../lib/labels'
 import type { User } from '../session/context'
 import { AppHeader } from '../ui/AppHeader'
-import { BellIcon, ListIcon, MapIcon, MenuIcon, PlusIcon, SettingsIcon } from '../ui/icons'
+import { BellIcon, ChartIcon, ListIcon, MapIcon, MenuIcon, PlusIcon, SettingsIcon } from '../ui/icons'
 import { ThemeToggle } from '../ui/ThemeToggle'
 import { isNavigationAvailable } from './access'
 import './app.css'
@@ -19,18 +19,18 @@ const citizenItems: Item[] = [
 
 const operatorItems: Item[] = [
   { to: '/inbox', label: 'Bandeja', Icon: ListIcon },
+  { to: '/panel', label: 'Panel', Icon: ChartIcon },
   { to: '/map', label: 'Mapa', Icon: MapIcon },
 ]
 
-// Sin mapa hasta que search lo limite a sus departamentos (deuda D-S2, spec frontend/018)
-const technicianItems: Item[] = [
-  { to: '/inbox', label: 'Bandeja', Icon: ListIcon },
-]
+// Con el mapa acotado a lo suyo en search (D-S2 cerrada, spec frontend/021)
+const technicianItems: Item[] = operatorItems
 
 // El administrador no comunica incidencias: en lugar de "Nueva", su administración (spec frontend/008)
 const adminItems: Item[] = [
   { to: '/admin', label: 'Administración', Icon: SettingsIcon },
   { to: '/inbox', label: 'Bandeja', Icon: ListIcon },
+  { to: '/panel', label: 'Panel', Icon: ChartIcon },
   { to: '/map', label: 'Mapa', Icon: MapIcon },
 ]
 

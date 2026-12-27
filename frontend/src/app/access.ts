@@ -15,8 +15,8 @@ export const protectedRoutes = [
   { path: '/incidents/new', screen: 'Nueva incidencia', roles: ['CITIZEN'], owner: 'P2' },
   { path: '/incidents/:id', screen: 'Detalle de la incidencia', roles: INCIDENT_ROLES, owner: 'P5, y P3 el panel de acciones' },
   { path: '/inbox', screen: 'Bandeja', roles: STAFF, owner: 'P4' },
-  // El técnico vuelve al mapa cuando search lo limite a sus departamentos (deuda D-S2, spec frontend/018)
-  { path: '/map', screen: 'Mapa', roles: ['OPERATOR', 'ADMIN'], owner: 'P4' },
+  { path: '/panel', screen: 'Panel', roles: STAFF, owner: 'P4' },
+  { path: '/map', screen: 'Mapa', roles: STAFF, owner: 'P4' },
   { path: '/notifications', screen: 'Avisos', roles: ALL_ROLES, owner: 'P3' },
   { path: '/profile', screen: 'Perfil', roles: ALL_ROLES, owner: 'P1' },
   { path: '/audit-logs', screen: 'Auditoría', roles: ['AUDITOR', 'ADMIN'], owner: 'P1' },

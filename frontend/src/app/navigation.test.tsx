@@ -31,39 +31,47 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['/incidents', '/incidents/new', '/notifications', '/profile'])
   })
 
-  it('el operador ve Bandeja, Mapa, Avisos y Perfil (spec frontend/018, criterio 14)', async () => {
+  it('el operador ve Bandeja, Panel, Mapa, Avisos y Perfil (spec frontend/018, criterio 14, y frontend/021, criterio 17)', async () => {
     const router = renderAt('/', 'OPERATOR')
 
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
-    expect(tabs()).toEqual(['/inbox', '/map', '/notifications', '/profile'])
+    expect(tabs()).toEqual(['/inbox', '/panel', '/map', '/notifications', '/profile'])
   })
 
-  it('el técnico ve Bandeja, Avisos y Perfil, sin el mapa hasta que exista su ámbito (spec frontend/018, criterio 14)', async () => {
+  it('el técnico ve Bandeja, Panel, Mapa, Avisos y Perfil, y empieza en la bandeja (spec frontend/021, criterios 17 y 18)', async () => {
     const router = renderAt('/', 'TECHNICIAN')
 
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
-    expect(tabs()).toEqual(['/inbox', '/notifications', '/profile'])
-    expect(screen.queryByRole('button', { name: /Mapa/ })).not.toBeInTheDocument()
+    expect(tabs()).toEqual(['/inbox', '/panel', '/map', '/notifications', '/profile'])
   })
 
-  it('el técnico que abre /map ve el aviso de acceso denegado y vuelve a su inicio con "Ir a mi área" (spec frontend/018, criterio 14, y frontend/019, criterio 8)', async () => {
+  it('el técnico abre /map directamente (spec frontend/021, criterio 18)', async () => {
     const router = renderAt('/map', 'TECHNICIAN')
 
-    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(await heading('Mapa')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/map')
-    await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
-    expect(await heading('Bandeja')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/inbox')
   })
 
-  it('el administrador ve Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en Administración (spec frontend/008)', async () => {
+  it.each(['CITIZEN', 'AUDITOR'] as const)(
+    'el %s que abre /panel ve el aviso de acceso denegado y vuelve a su inicio con "Ir a mi área" (spec frontend/021, criterio 17, y frontend/019, criterio 8)',
+    async role => {
+      const router = renderAt('/panel', role)
+
+      expect(await heading('Acceso denegado')).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe('/panel')
+      await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
+      expect(await heading(role === 'CITIZEN' ? 'Mis incidencias' : 'Auditoría')).toBeInTheDocument()
+      expect(router.state.location.pathname).toBe(role === 'CITIZEN' ? '/incidents' : '/audit-logs')
+    })
+
+  it('el administrador ve Administración, Bandeja, Panel, Mapa, Avisos y Perfil, y empieza en Administración (spec frontend/008)', async () => {
     const router = renderAt('/', 'ADMIN')
 
     expect(await heading('Administración')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin')
-    expect(tabs()).toEqual(['/admin', '/inbox', '/map', '/notifications', '/profile'])
+    expect(tabs()).toEqual(['/admin', '/inbox', '/panel', '/map', '/notifications', '/profile'])
   })
 
   it('el auditor ve Auditoría, Avisos y Perfil, con su rol, y empieza en la auditoría (spec frontend/019, criterios 1 y 2)', async () => {
