@@ -11,6 +11,21 @@ import java.util.List;
 
 public interface CommentRepository extends JpaRepository<Comment, Long> {
 
+    // Lo que ve un ciudadano desde su reporte (spec 018): lo suyo y lo del personal en su incidencia vigente
+    @Query("""
+            select c from Comment c
+            where c.incidentId = :incidentId and (c.reportId = :reportId or c.reportId is null)
+            order by c.createdAt desc, c.id desc""")
+    List<Comment> findForReport(@Param("incidentId") Long incidentId, @Param("reportId") Long reportId, Limit limit);
+
+    @Query("""
+            select c from Comment c
+            where c.incidentId = :incidentId and (c.reportId = :reportId or c.reportId is null)
+              and (c.createdAt < :createdAt or (c.createdAt = :createdAt and c.id < :id))
+            order by c.createdAt desc, c.id desc""")
+    List<Comment> findForReportAfter(@Param("incidentId") Long incidentId, @Param("reportId") Long reportId,
+                                     @Param("createdAt") Instant createdAt, @Param("id") Long id, Limit limit);
+
     // Al unir, lo aportado desde un reporte se va con él; lo del personal se queda (spec 018)
     @Modifying(flushAutomatically = true)
     @Query("update Comment c set c.incidentId = :to where c.incidentId = :from and c.reportId is not null")

@@ -150,7 +150,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
 
   Los tests de las specs 008, 011 y 017 siguen sin cambios.
 - **Verificar:** `./mvnw -Dtest='CitizenReportAccessIntegrationTest,IncidentServiceTest,CommentIntegrationTest,AttachmentIntegrationTest,IncidentListIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. «Mis incidencias» desde `reports` (criterio 12)
 

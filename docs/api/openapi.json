@@ -897,6 +897,10 @@
             ],
             "type": "string"
           },
+          "reportCount": {
+            "format": "int32",
+            "type": "integer"
+          },
           "reporterId": {
             "format": "int64",
             "type": "integer"

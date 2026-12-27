@@ -153,35 +153,71 @@ public class IncidentService {
     }
 
     /**
-     * Incidencia que el usuario actual puede ver: la suya o, si es OPERATOR o ADMIN, cualquiera (spec 008); el
-     * TECHNICIAN, solo las de su ámbito vigente (spec 011). Fuera de lo que puede ver: 404 igual que si no existiera,
-     * para no revelar qué ids existen, y el acceso denegado queda en el log (spec 004).
+     * Incidencia que el usuario actual puede ver. Para el ciudadano, id es su reporte (spec 018): ve lo que él aportó al
+     * darlo de alta, con el UUID, el estado y la prioridad de la incidencia vigente. Para el personal, id es la
+     * incidencia operativa: OPERATOR y ADMIN ven cualquiera (spec 008) y el TECHNICIAN, las de su ámbito vigente
+     * (spec 011), con reportCount. Fuera de lo que puede ver, y en una absorbida para el personal: 404 igual que si no
+     * existiera, para no revelar qué ids existen, y el acceso denegado queda en el log (spec 004).
      */
     @Transactional(readOnly = true)
     public IncidentResponse findForCurrentUser(Long id) {
-        return toResponse(checkAccess(id, false));
+        View view = checkAccess(id, false);
+        if (view.report() != null) {
+            return toResponse(view.incident(), view.report());
+        }
+        return toResponse(view.incident(),
+                Math.toIntExact(reportRepository.countByIncidentId(view.incident().getId())));
     }
 
     /**
-     * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 017): un CITIZEN en la suya
-     * y OPERATOR o TECHNICIAN según el ámbito vigente. Solo la usan AttachmentService y
-     * CommentService, del mismo paquete, dentro de su transacción: no forma parte de la fachada pública.
-     * @throws IncidentNotFoundException si no existe, si es de otra persona para un ciudadano o si está fuera del ámbito
-     * de un técnico (spec 011)
+     * Cómo llega el usuario actual a una incidencia, para los adjuntos y comentarios (spec 018): la incidencia vigente,
+     * su estado y el reporte del ciudadano, que limita lo que ve y marca lo que aporta. reportId es nulo para el
+     * personal. Solo la usan AttachmentService y CommentService, del mismo paquete: no forma parte de la fachada pública.
+     */
+    record Access(Long incidentId, Long reportId, IncidentStatus status) {
+    }
+
+    /**
+     * Acceso de lectura a los adjuntos y comentarios de id, con las reglas de findForCurrentUser.
+     * @throws IncidentNotFoundException si el usuario actual no puede verla
+     */
+    Access findForReading(Long id) {
+        return toAccess(checkAccess(id, false));
+    }
+
+    /**
+     * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 017): un CITIZEN desde su
+     * reporte y OPERATOR o TECHNICIAN según el ámbito vigente.
+     * @throws IncidentNotFoundException si no la puede ver o, para el personal, está absorbida
      * @throws ForbiddenException si puede verla pero no aportar: ADMIN, o un técnico que no la empezó ni está designado
      */
-    IncidentResponse findForContribution(Long id) {
-        return toResponse(checkAccess(id, true));
+    Access findForContribution(Long id) {
+        return toAccess(checkAccess(id, true));
+    }
+
+    private static Access toAccess(View view) {
+        Long reportId = view.report() == null ? null : view.report().getId();
+        return new Access(view.incident().getId(), reportId, view.incident().getStatus());
     }
 
     /**
-     * Reporte desde el que aporta el usuario a una incidencia (spec 018): el suyo si es quien la reportó, o nulo si
-     * aporta el personal.
+     * Comprueba que el usuario actual puede ver un aporte de la incidencia incidentId hecho desde el reporte reportId,
+     * nulo si es del personal (spec 018, criterio 11): el ciudadano ve lo de sus reportes y lo del personal en sus
+     * incidencias, nunca lo de otro reporte; el personal, lo de las incidencias que puede ver.
+     * @throws IncidentNotFoundException si no lo puede ver
      */
-    // ponytail: con un reporte por incidencia, el del reportante tiene el id de la incidencia; la PR 2 de la spec 018
-    // lo busca en reports cuando unir y separar permitan varios
-    static Long reportOf(IncidentResponse incident, Long userId) {
-        return userId.equals(incident.reporterId()) ? incident.id() : null;
+    void requireVisible(Long incidentId, Long reportId) {
+        if (!Collections.disjoint(currentUserService.currentUserRoles(), STAFF)) {
+            checkAccess(incidentId, false);
+            return;
+        }
+        Long userId = currentUserService.currentUserId();
+        boolean visible = reportId == null
+                ? reportRepository.existsByIncidentIdAndReporterId(incidentId, userId)
+                : reportRepository.existsByIdAndReporterId(reportId, userId);
+        if (!visible) {
+            throw denied(incidentId, userId);
+        }
     }
 
     /**
@@ -492,6 +528,7 @@ public class IncidentService {
 
         // Primero los reportes: un aporte en curso tiene el suyo bloqueado, así que se le espera antes de mover aportes
         reportRepository.moveAll(absorbedId, survivorId);
+        attachmentRepository.releaseClashingKeys(absorbedId, survivorId);
         attachmentRepository.moveReportContributions(absorbedId, survivorId);
         commentRepository.moveReportContributions(absorbedId, survivorId);
         incidentRepository.repointAbsorbed(absorbedId, survivorId);
@@ -529,41 +566,54 @@ public class IncidentService {
                 .toList();
     }
 
-    // La lectura conserva el acceso por propiedad. La contribución exige además un rol de escritura.
-    // Para el técnico decide solo su ámbito, también si reportó la incidencia (spec 011).
-    private Incident checkAccess(Long id, boolean contribution) {
+    // La incidencia vigente y, para el ciudadano, su reporte
+    private record View(Incident incident, Report report) {
+    }
+
+    // El ciudadano entra por su reporte y el personal por la incidencia operativa (spec 018). La contribución exige además
+    // un rol de escritura. Para el técnico decide solo su ámbito, también si reportó la incidencia (spec 011).
+    private View checkAccess(Long id, boolean contribution) {
         Long userId = currentUserService.currentUserId();
+        // El id de un reporte es el de la incidencia con la que nació, que no se borra: si no existe, 404 para todos
         Incident incident = incidentRepository.findById(id)
                 .orElseThrow(() -> new IncidentNotFoundException(id));
         Set<Role> roles = currentUserService.currentUserRoles();
+        if (Collections.disjoint(roles, STAFF)) {
+            // Ciudadano: un reporte ajeno da 404, igual que si no existiera (decision 2)
+            Report report = reportRepository.findById(id)
+                    .filter(candidate -> candidate.getReporterId().equals(userId))
+                    .orElseThrow(() -> denied(id, userId));
+            if (contribution) {
+                currentUserService.requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
+            }
+            if (!report.getIncidentId().equals(id)) {
+                incident = incidentRepository.findById(report.getIncidentId())
+                        .orElseThrow(() -> new IncidentNotFoundException(id));
+            }
+            return new View(incident, report);
+        }
+        if (incident.getMergedIntoId() != null) {
+            throw new IncidentNotFoundException(id);
+        }
         if (roles.contains(Role.TECHNICIAN)) {
             if (!technicianAccess.canSee(userId, id)) {
                 // Fuera de su ámbito: 404, igual que si no existiera (criterio 1)
-                log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
-                throw new IncidentNotFoundException(id);
+                throw denied(id, userId);
             }
             if (contribution && !technicianAccess.canContribute(userId, id)) {
                 // La ve pero no la empezó ni está designado: ya sabe que existe (criterio 6)
                 throw new ForbiddenException();
             }
-            return incident;
-        }
-        if (incident.getReporterId().equals(userId)) {
-            if (contribution) {
-                currentUserService.requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
-            }
-            return incident;
-        }
-        if (Collections.disjoint(roles, STAFF)) {
-            // Ciudadano: 404, igual que si no existiera (decision 2)
-            log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
-            throw new IncidentNotFoundException(id);
-        }
-        if (contribution && Collections.disjoint(roles, CONTRIBUTORS)) {
+        } else if (contribution && Collections.disjoint(roles, CONTRIBUTORS)) {
             // Personal que solo puede ver (ADMIN al aportar): ya sabe que existe
             throw new ForbiddenException();
         }
-        return incident;
+        return new View(incident, null);
+    }
+
+    private static IncidentNotFoundException denied(Long id, Long userId) {
+        log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
+        return new IncidentNotFoundException(id);
     }
 
     // Unica lectura con bloqueo (spec 007, decision 5). refresh vuelve a leer la fila con FOR UPDATE aunque la incidencia
@@ -614,6 +664,10 @@ public class IncidentService {
     }
 
     private IncidentResponse toResponse(Incident incident) {
+        return toResponse(incident, (Integer) null);
+    }
+
+    private IncidentResponse toResponse(Incident incident, Integer reportCount) {
 
         return new IncidentResponse(
                 incident.getId(),
@@ -630,7 +684,16 @@ public class IncidentService {
                 incident.getStatus(),
                 incident.getPriority(),
                 incident.getCreatedAt(),
-                incident.getUpdatedAt()
+                incident.getUpdatedAt(),
+                reportCount
         );
+    }
+
+    // Lo que ve el ciudadano: su reporte, con el UUID, el estado y la prioridad de la incidencia vigente (spec 018)
+    private static IncidentResponse toResponse(Incident incident, Report report) {
+        return new IncidentResponse(report.getId(), incident.getUuid(), report.getReporterId(), report.getTitle(),
+                report.getDescription(), report.getCategoryId(), report.getLatitude(), report.getLongitude(),
+                report.getLocationSource(), report.getAccuracyMeters(), report.getNormalizedAddress(),
+                incident.getStatus(), incident.getPriority(), report.getCreatedAt(), incident.getUpdatedAt(), null);
     }
 }

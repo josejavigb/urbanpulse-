@@ -560,6 +560,7 @@ class IncidentServiceTest {
         // given
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(currentUserService.currentUserId()).thenReturn(7L);
+        when(reports.findById(1L)).thenReturn(Optional.of(reportOf(7L)));
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
 
         // when
@@ -703,6 +704,7 @@ class IncidentServiceTest {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(currentUserService.currentUserId()).thenReturn(8L);
         lenient().when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
+        lenient().when(reports.findById(1L)).thenReturn(Optional.of(reportOf(8L)));
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(8L)));
 
         // when
@@ -753,14 +755,15 @@ class IncidentServiceTest {
         // El autor debe tener uno de los roles de contribución de la spec 017.
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(currentUserService.currentUserId()).thenReturn(7L);
-        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(reports.findById(1L)).thenReturn(Optional.of(reportOf(7L)));
+        when(repository.findById(1L)).thenReturn(Optional.of(storedIncidentOf(7L)));
 
         // when
-        IncidentResponse response = service.findForContribution(1L);
+        IncidentService.Access response = service.findForContribution(1L);
         verify(currentUserService).requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
 
         // then: el autor sin rol de técnico no consulta el ámbito (spec 011, criterio 8)
-        assertThat(response.reporterId()).isEqualTo(7L);
+        assertThat(response.incidentId()).isEqualTo(1L);
         verifyNoInteractions(technicianAccess);
     }
 
@@ -770,6 +773,7 @@ class IncidentServiceTest {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager,
                 LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(currentUserService.currentUserId()).thenReturn(7L);
+        when(reports.findById(1L)).thenReturn(Optional.of(reportOf(7L)));
         when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
         doThrow(new ForbiddenException()).when(currentUserService)
                 .requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
@@ -784,15 +788,15 @@ class IncidentServiceTest {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(repository.findById(1L)).thenReturn(Optional.of(storedIncidentOf(7L)));
         lenient().when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
         lenient().when(technicianAccess.canContribute(8L, 1L)).thenReturn(true);
 
         // when
-        IncidentResponse response = service.findForContribution(1L);
+        IncidentService.Access response = service.findForContribution(1L);
 
         // then
-        assertThat(response.reporterId()).isEqualTo(7L);
+        assertThat(response.incidentId()).isEqualTo(1L);
     }
 
     @Test
@@ -840,15 +844,15 @@ class IncidentServiceTest {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
-        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(repository.findById(1L)).thenReturn(Optional.of(storedIncidentOf(7L)));
         when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
         when(technicianAccess.canContribute(8L, 1L)).thenReturn(true);
 
         // when
-        IncidentResponse response = service.findForContribution(1L);
+        IncidentService.Access response = service.findForContribution(1L);
 
         // then
-        assertThat(response.reporterId()).isEqualTo(7L);
+        assertThat(response.incidentId()).isEqualTo(1L);
     }
 
     @Test
@@ -872,16 +876,16 @@ class IncidentServiceTest {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(currentUserService.currentUserId()).thenReturn(8L);
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
-        when(repository.findById(1L)).thenReturn(Optional.of(incidentOf(7L)));
+        when(repository.findById(1L)).thenReturn(Optional.of(storedIncidentOf(7L)));
         when(technicianAccess.canSee(8L, 1L)).thenReturn(true);
         when(technicianAccess.canContribute(8L, 1L)).thenReturn(true, false);
 
         // when
-        IncidentResponse before = service.findForContribution(1L);
+        IncidentService.Access before = service.findForContribution(1L);
         Throwable after = catchThrowable(() -> service.findForContribution(1L));
 
         // then
-        assertThat(before.reporterId()).isEqualTo(7L);
+        assertThat(before.incidentId()).isEqualTo(1L);
         assertThat(after).isInstanceOf(ForbiddenException.class);
     }
 
@@ -1113,6 +1117,17 @@ class IncidentServiceTest {
         GeoBoundingBox box = GeoBoundingBox.around(new GeoPoint(lat, lon), 100.0);
         verify(repository).findOpenInBoundingBox(999L, since,
                 box.minLatitude(), box.maxLatitude(), box.minLongitude(), box.maxLongitude());
+    }
+
+    // El reporte 1, con el que nació la incidencia 1
+    private static Report reportOf(Long reporterId) {
+        return Report.of(storedIncidentOf(reporterId));
+    }
+
+    private static Incident storedIncidentOf(Long reporterId) {
+        Incident incident = incidentOf(reporterId);
+        ReflectionTestUtils.setField(incident, "id", 1L);
+        return incident;
     }
 
     private static Incident incidentOf(Long reporterId) {

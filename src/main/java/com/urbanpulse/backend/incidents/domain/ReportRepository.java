@@ -9,6 +9,15 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
 
     long countByIncidentId(Long incidentId);
 
+    boolean existsByIdAndReporterId(Long id, Long reporterId);
+
+    boolean existsByIncidentIdAndReporterId(Long incidentId, Long reporterId);
+
+    // Antes de guardar un aporte: bloquea el reporte hasta el final de la transacción, así que una unión o separación
+    // simultánea lo mueve antes (y aquí se lee la incidencia nueva) o después (y se lleva el aporte)
+    @Query(value = "select incident_id from reports where id = :reportId for share", nativeQuery = true)
+    Long lockIncidentOf(@Param("reportId") Long reportId);
+
     // Al unir, los reportes de la absorbida pasan a la superviviente (spec 018). Va antes de mover los aportes: un aporte
     // en curso tiene su reporte bloqueado y así se espera a que confirme
     @Modifying(flushAutomatically = true)
