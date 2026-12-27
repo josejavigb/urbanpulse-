@@ -25,14 +25,16 @@ reglas de unión, permisos, avisos o historial de otros bloques. No se eliminan
 contextos ya existentes al posponer el relleno; se conserva ausencia explícita
 en los que no tengan foto. La deuda se registra en D-UC5.
 
-## Identidad propuesta por Fernando en #391
+## Identidad confirmada por Fernando en #243 (27/12)
 
 - La foto permanece vinculada al id original de incidencia, que coincide con
   el id del reporte. No se mueve ni reescribe al unir.
 - El detalle operativo unido muestra la foto de la incidencia superviviente.
 - Al separar, la operativa nueva muestra la foto del reporte separado; el
   evento propuesto `IncidentReportSplit` lleva reportId/newIncidentId/newUuid.
-  P5 no consulta tablas ni repositorios de incidents para resolver esa referencia.
+  P5 guarda newIncidentId → reportId aunque aún no exista la foto; la resuelve
+  al leer. No consulta tablas ni repositorios de incidents para esa referencia.
+  Si no existe foto, representa ausencia: nunca hereda la del superviviente.
 - Los Long son referencias **internas del monolito**. No salen en el sobre
   externo ni se crea un UUID de reporte: la identidad entre servicios sigue
   siendo la UUID operativa y la identidad durable del evento (ADR-0023).
@@ -40,10 +42,13 @@ en los que no tengan foto. La deuda se registra en D-UC5.
   mediante idOf(uuid absorbida). La nueva operativa necesita su UUID para
   auditoría, separada del origen inmutable de la foto.
 
-[CONFIRMADO] Es la propuesta de Fernando y P5 la considera compatible como
-base de discusión. [PENDIENTE] Nacho/Javier deben confirmar el contrato de
-lectura/selección, ausencia y desorden antes de darla por acuerdo compartido.
-Los eventos de unión/separación aún corresponden a la siguiente entrega de P2;
+[CONFIRMADO] Fernando ha resuelto referencia tras split, foto ausente, eventos
+desordenados y conservación de la foto degradada sin cambios esta entrega.
+Javier confirma que search no consume fotos y acepta esa decisión. No se vuelve
+a pedir ese acuerdo. Fotos F-A/F-B son las instantáneas de cada reporte original,
+con sus propios punto/instante/procedencia y selección histórica, no dos fuentes
+intercambiables. Actualizarlas retroactivamente queda aplazado como D-UC6.
+Los eventos de unión/separación requieren la entrega complementaria de P2;
 no se simula su disponibilidad por estar integrado el modelo inicial #353.
 
 ## Contrato propuesto, todavía no aprobado
@@ -58,10 +63,12 @@ política de versionado deben cerrarse antes del plan y del OpenAPI. Para POST
 se conserva 201/200 de ADR-0023, sin aceptar por accidente el 200/200 del ejemplo
 histórico de DD-002. El X-Request-ID no forma parte de la identidad de entrega.
 
-**Decisión concreta para Nacho/Fernando:** `ServiceDeliveryClient.deliver` solo
+**Conforme por Fernando; pendiente de conformidad de Nacho:** `ServiceDeliveryClient.deliver` solo
 devuelve el estado de entrega, no el cuerpo de resolución. El monolito necesita
 el resultado para guardar la foto en su transacción. Se propone ampliar el
-cliente común para leer una respuesta tipada conservando clasificación de
+cliente común con un **método nuevo** (`deliverAndRead`, nombre propuesto)
+para leer una respuesta tipada. `deliver` no cambia: auditoría y sus consumidores
+conservan firma/comportamiento. El nuevo método reutiliza clasificación de
 errores, circuito, reintentos y failed_events. No se implementa ni se copia un
 cliente alternativo sin su aprobación. Un callback requeriría su propio diseño
 de entrega durable y no se da por existente.
@@ -87,7 +94,9 @@ eventos internos con clave de servicio.
    ausente, eventos desordenados y reentrega; no leer bases ajenas.
 4. Dada una foto ya aceptada, cuando llegan nuevas fuentes o un resultado
    tardío, entonces no se sobrescribe silenciosamente ni se altera la selección.
-   Tests de orden y de la política de revisión que acuerde el equipo.
+   Tests de orden e inmutabilidad: actualizar fotos degradadas queda aplazado
+   como D-UC6. Una referencia cuyo origen aún no llegó puede resolverse después;
+   eso no autoriza reescribir una foto ya aceptada.
 5. Dado el catálogo de distritos versionado, cuando se sincroniza/reinicia o
    cae el servicio, entonces search conserva conjuntos 0/1/N y su fachada
    acotada; tests de paginación, sustitución coherente y última copia válida.
@@ -100,6 +109,24 @@ eventos internos con clave de servicio.
 8. Dada una incidencia antigua sin contexto, cuando se despliega este incremento,
    entonces no se inicia un relleno no aprobado ni se inventa una foto histórica;
    el contrato de lectura representa la ausencia.
+
+## Distritos: respuesta confirmada de Javier
+
+P5 publicará en el monolito un evento público al cambiar el conjunto de distritos:
+`incidentId`, conjunto completo `districtIds` y `occurredAt`. Vacío significa sin
+distrito. Nombre propuesto `IncidentDistrictsChanged`; DTO/nombre exacto se
+cerrarán en el plan sin alterar esa semántica. El consumidor de Javier usa
+`IncidentFactWriter.districts`, reemplaza el conjunto solo por un evento más
+nuevo y tolera repetidos/desorden; P5 no modifica sus tablas ni cierra su D-S3.
+El instante representa el cambio de la proyección, no la fecha de ingesta del
+proveedor. Tests: 0/1/N, conjunto vacío, repetición y orden inverso.
+
+Search elimina la operativa absorbida con `IncidentsMerged` y da de alta la
+separada con `IncidentReportSplit`, sin distrito hasta ese evento. Su relleno
+sigue usando `filterIncidentIdsByDistrict`; no necesita leer tablas de P5.
+La paginación/copia mínima del catálogo externo aún requiere conformidad de
+Nacho; esta respuesta de Javier cierra el contrato de notificación, no inventa
+el transporte ni da por implementadas las fachadas remotas.
 
 ## Datos e impacto
 
@@ -116,17 +143,16 @@ de producción sin acuerdo, ni usar repositorios internos.
 
 ## Preguntas que impiden pasar a plan
 
-1. **Nacho/Javier/Fernando:** confirmar referencia tras split y qué selección
-   se muestra/edita; foto inexistente debe seguir ausente y no heredar la del
-   superviviente. Resolver eventos desordenados sin reescribir el origen.
-2. **Nacho/Fernando:** aprobar la adaptación mínima del cliente para respuesta,
-   identidad persistida al crear el trabajo y DTO/tipo/versión común; confirmar
-   retención de recibos frente al horizonte de reentrega.
-3. **Nacho/Javier:** copia mínima id/nombre/versión de distritos, paginación y
-   sincronización; confirmar extracción sin romper ADR-0015 ni 0/1/N.
-4. **Equipo:** foto inicial degradada inmutable o revisión explícita separada,
-   sin sobrescribir selección; acordar la semántica antes de implementar.
+1. **Nacho:** conformidad al método nuevo del cliente común para devolver cuerpo
+   tipado, sin cambiar `deliver` ni auditoría; identidad persistida una vez,
+   DTO/tipo/versión y retención de recibos frente a reentregas. Fernando ya está
+   conforme con ampliar el cliente de esa forma; no se le vuelve a preguntar.
+2. **Nacho/P5:** copia mínima paginada id/nombre/versión y sincronización de
+   distritos antes de retirar datos locales, conservando ADR-0015 y 0/1/N.
+   Javier ya confirmó el evento de conjunto completo descrito arriba.
+3. **Revisores:** aprobación de esta spec y posterior plan con archivos y
+   pruebas del contrato; no se implementa todavía un DTO o transporte distinto.
 
-El aplazamiento del relleno es conformidad de P5 con la propuesta de Fernando
-para despliegue con datos nuevos; no cambia esa deuda en una funcionalidad
-completada ni permite borrar datos existentes. Se pide ratificación en revisión.
+Relleno retrospectivo aplazado (D-UC5) y revisión de fotos degradadas aplazada
+(D-UC6), por decisión de Fernando compatible con P5. No son preguntas abiertas
+ni funcionalidades completadas. Se conservan todos los datos existentes.

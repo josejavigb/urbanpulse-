@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Propuesta de ingesta/refresco de datos externos (urbancontext/013 y ADR-0017), con política AEMET configurable, muestras oficiales y plan; 014 recoge identidad, ausencia y fotos históricas acordadas (#243). Pendiente de aprobación e implementación.
+
 - Base independiente del servicio de datos externos con PostgreSQL propio, salud, métricas, logs ECS, Compose y CI filtrada por rutas (spec urbancontext/012, #243, ADR-0022/0027), incluido wrapper LF para Windows/Docker. Ingesta/AEMET e integración se agrupan en los borradores 013/014; muestras AEMET reales con atribución y hashes en 013. Todavía no resuelve contexto remoto.
 - Reporte del ciudadano separado de la incidencia operativa, primera entrega (spec `incidents/018`, issue #197, ADR-0029, DD-004). Tabla `reports`: cada alta crea, en la misma transacción, la incidencia y su reporte con el mismo id, y una migración crea el reporte de cada incidencia existente. Los comentarios y adjuntos del reportante guardan su `report_id`; los del personal, nulo. No cambia nada visible: rutas, cursores, UUID, eventos y respuestas siguen igual. Unir, separar y el acceso por reporte llegan en la segunda entrega. La carga de datos por SQL (`scripts/volume-data`) crea los reportes y `verify` los comprueba (regla 8); la versión del script pasa a `3`, así que hay que volver a generar las plantillas.
 - Auditoría de selección de activo con el UUID recibido por evento, conservado en P5; los contextos anteriores permanecen sin UUID y no se rellenan (#243/#360).
