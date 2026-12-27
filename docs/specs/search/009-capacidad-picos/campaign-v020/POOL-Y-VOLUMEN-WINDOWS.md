@@ -3,12 +3,80 @@
 **Actualización 27/12:** Juanjo completó respaldo/aislamiento, verificaciones y
 el piloto fijo de altas; ver [evidencia preliminar](pilot-20261227.md).
 Los comandos se conservan para reproducibilidad, no para repetir lo ya hecho.
-Los pilotos grandes continúan condicionados a Nacho.
+Nacho aprobó el 27/12 k6 4 GiB/2 CPU y VM WSL2 10 GiB para cerrado y
+creciente, con guardas de OOM/swap/generador. Se pueden ejecutar esos dos
+pilotos tras aplicar y comprobar las cuotas; no son mediciones oficiales.
 
 #238/#370. **Pilotos, no resultados oficiales.** Usar el worktree congelado
 existente, v0.2.0/0caed20e, dataset v2, HS256, kit 1.0.0. No generar plantillas
 desde develop: #353 ya usa v3. No ejecutar el `generate` del LEEME adjunto:
 describe procedencia; el pool y la referencia ya existen.
+
+## 0. Reanudar en el ordenador ya preparado (sin repetir respaldo ni pilotos)
+
+Los bloques 1–3 documentan la preparación ya completada por Juanjo. **No repetir
+respaldo, aislamiento, generación de referencia ni piloto fijo.** Ajustar WSL2
+con el procedimiento del bloque 5 y volver al worktree congelado existente en
+Git Bash. No cambiar .env ni contraseñas de los servicios ya configurados.
+
+```bash
+test "$(git rev-parse HEAD)" = 0caed20e6d7322adeb5eec5608a46eb3f54c324b
+test -z "$(git status --porcelain)"
+export MSYS_NO_PATHCONV=1 COMPOSE_PROJECT_NAME=urbanpulse-exp2-v020
+export COMPOSE_PATH_SEPARATOR='|'
+export COMPOSE_FILE='docker-compose.yml|scripts/performance/exp2-capacity/resources.compose.yml|scripts/performance/exp2-capacity/photos.compose.yml'
+export EXP2_BACKEND_CPUS=2 EXP2_BACKEND_MEMORY=2147483648
+export EXP2_POSTGRES_CPUS=2 EXP2_POSTGRES_MEMORY=2147483648
+export EXP2_K6_CPUS=2 EXP2_K6_MEMORY=4294967296
+export ACCOUNTS=volume SIZE=10000 URBANPULSE_CONTEXT_IMPORT_ENABLED=false
+export VOLUME_WORK_DB=urbanpulse_bench VOLUME_DB_SERVICE=postgres
+test "$(docker inspect urbanpulse-backend --format '{{ index .Config.Labels "com.docker.compose.project" }}')" = urbanpulse-exp2-v020
+set +x
+export JWT_SECRET="$(docker inspect urbanpulse-backend --format '{{json .Config.Env}}' | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{const v=JSON.parse(s).find(x=>x.startsWith("JWT_SECRET="));if(!v)process.exit(1);process.stdout.write(v.slice(11));});')"
+test -n "$JWT_SECRET"
+test -f scripts/performance/exp2-capacity/photos.compose.yml
+test "$(docker volume inspect urbanpulse_exp2_v020_photos --format '{{index .Labels "urbanpulse.purpose"}}')" = exp2-v020
+docker compose --profile app --profile observability --profile loadtest config --quiet
+docker info --format 'CPUs={{.NCPU}} RAMbytes={{.MemTotal}}'
+docker inspect urbanpulse-backend urbanpulse-db --format '{{.Name}} NanoCpus={{.HostConfig.NanoCpus}} CpuQuota={{.HostConfig.CpuQuota}} CpuPeriod={{.HostConfig.CpuPeriod}} Memory={{.HostConfig.Memory}} OOM={{.State.OOMKilled}}'
+test "$(docker inspect urbanpulse-backend --format '{{range .Mounts}}{{if eq .Destination "/data/attachments"}}{{.Name}}{{end}}{{end}}')" = urbanpulse_exp2_v020_photos
+printf '%s  %s\n' 49d8611eb6a672ab72f6c3ba1fd419c44ce5de3da0d3843cde7b81b3b490e00c scripts/performance/exp2-capacity/pool-43750.json | sha256sum --check
+docker compose --profile app --profile observability start postgres mailpit prometheus grafana postgres-exporter
+```
+
+La asignación anterior recupera el JWT_SECRET del backend ya existente sin
+mostrarlo; run.sh exige exportarlo incluso si Compose lo lee desde .env. No
+ejecutar con trazas de shell ni publicar la variable. No se genera otra clave.
+`start` reanuda los contenedores existentes tras reiniciar Docker conservando
+su configuración privada; no recrea backend ni volúmenes. Si no existen o el
+proyecto no coincide, parar e identificar la instalación antes de continuar.
+
+Esperado: 8 CPU y RAM real próxima al límite WSL de 10 GiB (no necesariamente
+10 GiB íntegros); backend/PG 2 CPU y 2147483648 bytes RAM cada uno. NanoCpus
+2000000000 indica 2 CPU incluso si CpuQuota=0; en otro formato dividir
+CpuQuota/CpuPeriod si ambos son positivos. No deducir cuota efectiva del CSV.
+El backend observado antes a 242 % exige conservar esta inspección junto al
+meta, no descartar el pico ni afirmar que tiene otra cuota sin comprobarlo.
+
+Durante k6, en **otra terminal Git Bash con MSYS_NO_PATHCONV=1**, capturar el
+CSV como en COMMANDS.md y comprobar el contenedor temporal (el runner usa --rm):
+
+```bash
+K6_ID="$(docker ps --filter label=com.docker.compose.service=k6 --format '{{.ID}}')"
+test -n "$K6_ID"
+docker inspect "$K6_ID" --format '{{.Name}} NanoCpus={{.HostConfig.NanoCpus}} CpuQuota={{.HostConfig.CpuQuota}} CpuPeriod={{.HostConfig.CpuPeriod}} Memory={{.HostConfig.Memory}} OOM={{.State.OOMKilled}}'
+wsl.exe -e sh -c 'free -m; vmstat 1 5'
+```
+
+Esperado k6: 2 CPU y **4294967296 bytes**. Comprobar también RAM/CPU y procesos
+en Docker Desktop/Administrador de tareas; swap ocupado no prueba intercambio
+sostenido: mirar si/so en vmstat durante carga. Si hay varios k6, identificar
+el de este proyecto antes de inspeccionar. Si OOM, swap sostenido o generador
+limitado, detener el piloto, conservar artefactos y comunicarlo; no recortar
+pool o parchear el tag. Los metadatos declarados no sustituyen docker inspect.
+Repetir bloque 4 antes de cada piloto; ejecutar los dos bloques de cerrado y
+creciente del apartado 5 por separado, con CSV distinto. Cada uno dura unos
+470 s más arranque/resto; no repetir la carga fija ni mapa 160/320/640 ya hechos.
 
 ## 1. Respaldo antes de cualquier runner
 
@@ -188,17 +256,18 @@ si se necesita captura directa del bench antes de k6, hacer restore manual con
 backend parado, contar, y dejar que el runner repita la misma restauración. No
 añadir un hook a run.sh ni presentar la cuenta anterior al restore como inicial.
 
-### Cerrado y creciente: NO ejecutar hasta confirmar recursos con Nacho
+### Cerrado y creciente: recursos aprobados el 27/12, comprobar antes de ejecutar
 
 José midió 3,1 GiB con 43750/50 VUs: el límite anterior de 1,5 GiB no sirve.
-Propuesta pendiente: k6 **4 GiB**, 2 CPU; backend y PostgreSQL sin cambios.
+Acuerdo de Nacho: k6 **4 GiB**, 2 CPU; backend y PostgreSQL sin cambios.
 La suma de cuotas RAM pasa de 6,625 a **9,125 GiB** con observabilidad. Docker
 nominal 10 GiB deja menos de 0,875 GiB de margen real; verificar MemTotal, kernel,
 motor y presión del host. En un PC de 15,94 GiB quedan nominalmente 5,94 para
 Windows/resto de aplicaciones. No se garantiza viabilidad por aritmética.
 
-**Después del visto bueno de Nacho**, guardar el trabajo de todas las sesiones
-WSL y cerrar Docker Desktop. En PowerShell (no dentro de Ubuntu):
+**El visto bueno de Nacho ya está recibido.** Guardar el trabajo de todas las sesiones
+WSL y salir de Docker Desktop desde su icono de la bandeja (Quit). En
+PowerShell 5.1, fuera de Ubuntu:
 
 ```powershell
 $config = Join-Path $env:USERPROFILE '.wslconfig'
@@ -229,7 +298,8 @@ prescindibles; vigilar OOM, swap/presión del host, CPU/RAM k6 durante todo el
 ensayo. Si el generador queda limitado, invalidar por censura del generador,
 conservar artefactos y revisar recursos antes de continuar. No subirlos a ciegas.
 
-Después de repetir el bloque 4, monitor activo, ejecutar **uno cada vez**:
+Después de repetir el bloque 4 y comprobar las cuotas con el bloque de
+reanudación siguiente, monitor activo, ejecutar **uno cada vez**:
 
 ```bash
 PROFILE=scripts/performance/exp2-capacity/profiles/create-closed.json
@@ -260,3 +330,25 @@ tres repeticiones oficiales. El mapa 160/320/640 sigue
 en CONTINUAR-PILOTOS.md: añadirle siempre aislamiento y huella de esta guía.
 Conservar los dos pilotos del 19/12 y sus cuotas originales; cambios de RAM/VM
 son condiciones nuevas registradas, no repeticiones comparables de aquellos.
+
+## 6. Mapa: compartir cuentas necesita una decisión de versión
+
+Nacho confirma que un JWT sin estado permite compartir las diez cuentas.
+Pero la referencia **v0.2.0** tiene dos restricciones comprobadas:
+
+1. `block2/kit-execution.mjs::capacityExecution` rechaza budget > 10 para mapa.
+2. `block2/capacity.js::setup` solicita `binding.budget` operadores a accountSet;
+   quitar solo la protección intentaría autenticar cuentas inexistentes.
+
+`kit/auth.js::tokenFor` ya distribuye tokens por módulo de la lista mediante
+accountFor. Por tanto el cambio mínimo versionado necesitaría separar presupuesto
+VU de número de cuentas en el adaptador/setup y probarlo; no cambiar JWT/backend
+ni fabricar cuentas. **No se ha implementado** ni se puede activar solo con JSON.
+
+Solicitado a Nacho: acordar explícitamente si Exp2 conserva v0.2.0/kit 1.0.0 con
+10 VUs y declara censura, o autoriza una referencia nueva del script/kit con la
+misma aplicación/dataset, comparación de línea base e informe del cambio. Hasta
+resolverlo no subir maxVUs, copiar kit 1.1.0 ni SharedArray al worktree congelado.
+La propuesta de SharedArray de Nacho corresponde a v0.2.1, no a parchear v0.2.0.
+Los resultados previos y sus cuotas permanecen intactos. Tasas oficiales aún
+por cerrar después de separar esta censura del comportamiento del servidor.

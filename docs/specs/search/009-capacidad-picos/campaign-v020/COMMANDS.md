@@ -4,9 +4,10 @@
 
 Para el ordenador ya preparado, seguir primero [POOL-Y-VOLUMEN-WINDOWS.md](POOL-Y-VOLUMEN-WINDOWS.md).
 Sustituye los pasos de preparación inicial siguientes: no regenerar la referencia
-existente, aislar `/data/attachments` antes del runner y confirmar con Nacho
-4 GiB k6 / ~10 GiB Docker antes de cerrado/creciente. José entregó el pool y
-confirmó N=10000/v2/seed42/2026-11-01; queda el límite geográfico documentado.
+existente ni repetir respaldo/aislamiento ya completados. Nacho aprobó el
+27/12 k6 4 GiB/2 CPU y Docker/WSL2 10 GiB para cerrado/creciente con guardas
+de recursos, y aceptó la limitación geográfica sintética. José confirmó
+N=10000/v2/seed42/2026-11-01 y entregó el pool. Usar apartado 0 de esa guía.
 
 Exp2 (#238), una máquina por experimento (#369). **Sin resultados oficiales.**
 El ensayo preliminar no entra en las tres repeticiones de la campaña.
@@ -38,8 +39,10 @@ pp. 2 y 4, pide cerrado creciente, llegada fija y llegada creciente, datos
 representativos, ≥3 repeticiones, variabilidad y descartes. Los 10/25/50/100 VUs
 son **orientativos**: aquí hay 10/25/50 de altas y hasta 10 de mapa. El adaptador
 congelado rechaza >50 ciudadanos o >10 operadores: **100 VUs no son ejecutables
-con este contrato**, ni 25/50 de mapa. No quitar esa protección ni compartir
-cuentas. Si se exigen esos niveles, José/Nacho deben acordar referencia/versionado;
+con este contrato**, ni 25/50 de mapa. Nacho admite compartir cuentas, pero
+el adaptador y setup congelados necesitan un cambio versionado para hacerlo.
+Hasta acordarlo no quitar esa protección; véase apartado 6 de la guía vigente.
+Si se exigen esos niveles, Nacho debe acordar referencia/versionado;
 no modificar silenciosamente v0.2.0. Si el presupuesto acaba sin incumplimiento,
 informar capacidad censurada, no que la API tenga capacidad ilimitada.
 
@@ -75,7 +78,8 @@ exige repetir el ensayo y fijarlas antes de las tres repeticiones oficiales.
 El script congelado carga el pool completo en los contextos de k6; varios
 escenarios reservan VUs aunque sus tiempos de carga no se solapen. No se
 presupone que 43.750 muestras quepan con holgura en 1,5 GiB: José midió 3,1 GiB
-en su máquina. Antes de cerrado/creciente se valida la ampliación con Nacho. El ensayo solo
+en su máquina. La ampliación 4 GiB/10 GiB está aprobada por Nacho el 27/12;
+se comprueba su viabilidad real en los dos pilotos pendientes. El ensayo solo
 de mapa de esta guía no acredita esa parte. Si no cabe, acordar con Nacho/José
 un perfil/pool viable antes de medir; no optimizar ni parchear el tag.
 
@@ -178,11 +182,10 @@ no `cmd.exe`. Es un ajuste de invocación local: no cambiar el wrapper ni el tag
 ni omitir `clean` antes de generar la referencia con el código congelado.
 
 Memoria en **bytes** para que el meta de kit 1.0.0 registre números, no `null`
-por `Number("1g")`. `SIZE=10000` sigue pendiente de José. Con muchas altas el
-volumen crece durante la repetición: cuantificarlo, no llamarlo saturación pura
-por concurrencia. José debe confirmar si conviene 100.000 para reducir ese
-sesgo; mantener el tamaño acordado en toda la campaña, sin cambiarlo tras ver
-resultados. El runner original restaura antes de **cada repetición**.
+por `Number("1g")`. `SIZE=10000` fue confirmado por José con v2, semilla 42 y
+fecha 2026-11-01. No volver a generar la referencia existente. Con altas el
+volumen crece durante la repetición: cuantificarlo sin llamarlo saturación pura.
+El runner original restaura antes de **cada repetición**.
 
 Alternativa WSL2: mismo Bash, integración Docker habilitada, Git/Node/Java en
 Ubuntu y checkout en su sistema Linux. No mezclar Windows y WSL entre
@@ -224,8 +227,8 @@ JS
 Revisar summary, muestras comprimidas, autenticación, checks, reposo y consumo
 k6. Una repetición es evidencia insuficiente para el informe oficial. Unos
 2 min 40 s de carga más arranque/restauración/reposo: reservar 10–20 min, aparte
-de generación/build iniciales. **Parar aquí** hasta confirmar recursos/tasas y
-pool con Nacho/José. Los pasos siguientes preparan la campaña, no inventan muestras.
+de generación/build iniciales. Este piloto ya está realizado. Referencia/pool
+y recursos están confirmados; quedan los pilotos grandes y tasas oficiales.
 
 ### Ensayo ya realizado y pilotos que faltan
 
@@ -234,8 +237,9 @@ pilotos: fijo a 10/s y creciente 10/20/40/s, sin errores ni descartes comunicado
 El CSV del segundo confirma máximos observados k6 de 25,81 % CPU y 31,71 MiB,
 sin indicios de saturación del generador en esas muestras. **No son resultados
 oficiales ni acreditan capacidad máxima**. El preflight de mapa propuesto ya se
-ha ejecutado; no repetirlo solo para reunir tres pilotos. Siguen pendientes las
-escrituras con pool validado y la decisión sobre un rango exploratorio mayor.
+ha ejecutado; no repetirlo solo para reunir tres pilotos. La carga fija y el
+mapa 160/320/640 también están realizados (pilot-20261227.md). Quedan solo los
+pilotos de altas cerrado/creciente y la decisión de versión/VUs/tasas del mapa.
 
 En una **segunda ventana de Git Bash**, desde el checkout congelado, comenzar
 el registro antes de lanzar cada piloto. No requiere copiar JWT ni variables
@@ -274,7 +278,7 @@ no convierte 40/s en tasa oficial ni garantiza que no haya descartes. Si k6 se
 acerca a sus límites, revisar antes de atribuir el resultado al servidor. Las
 rampas no acreditan capacidad sostenida; conservar las métricas por meseta.
 
-**Referencia/pool ya recibidos; después de que Nacho confirme recursos/preflight**:
+**Referencia/pool y recursos aprobados; completar preflight efectivo antes**:
 un piloto de `create-closed.json` y otro de `create-ramping.json`, una repetición
 cada uno, con la cuota de generador acordada en la guía de continuación. El cerrado alcanza 50 VUs y el creciente
 reserva más VUs entre escenarios: el piloto de mapa no acredita memoria/coste de
@@ -303,7 +307,8 @@ OOM/fallos de exportación; referencia/pool validados y crecimiento de la BD
 cuantificado; tiempos y disco suficientes. Descartes con k6 holgado pero tope de
 VUs/cuentas se informan como censura, no como prueba de saturación de la API.
 Si hace falta cambiar un perfil o recurso, fijarlo antes de la campaña y repetir
-solo el piloto afectado. Aún faltan las confirmaciones de Nacho y José.
+solo el piloto afectado. Referencia/pool y recursos ya confirmados. Faltan comprobar los dos pilotos
+y cerrar tasas oficiales/versionado de cuentas de mapa con Nacho.
 
 **Rango superior acordado para explorar (Nacho, 24/12):** 160/320/640/s,
 mismos recursos y `maxVUs=10`, sin cambiar los diez perfiles originales. El JSON

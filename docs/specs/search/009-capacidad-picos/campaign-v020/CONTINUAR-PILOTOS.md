@@ -10,7 +10,8 @@ Antes de cualquier runner, seguir el respaldo/aislamiento de fotografías y la
 verificación v2 de [POOL-Y-VOLUMEN-WINDOWS.md](POOL-Y-VOLUMEN-WINDOWS.md).
 Mantener su COMPOSE_FILE de tres archivos; los exports inferiores ya incluyen
 el aislamiento y comprueban que exista.
-El pool ya está entregado; recursos de cerrado/creciente pendientes de Nacho.
+El pool está entregado; recursos de cerrado/creciente aprobados por Nacho el
+27/12. Reanudar con POOL-Y-VOLUMEN-WINDOWS.md, apartado 0.
 
 #370/#238. Nacho aprobó el 24/12 la metodología y propuso explorar
 160/320/640 iteraciones/s. **Es un piloto, no la campaña oficial.** Se mantienen
@@ -140,13 +141,14 @@ se fijan **después** del preflight y antes de ≥3 repeticiones comparables.
 
 José confirmó N10000/v2 y entregó el pool de 43750 y su prefijo de 10000.
 Hashes y aceptación de perfiles comprobados; [ficha del pool](pool-20261226.md).
-La geometría por círculos no está contrastada con el municipio; no se da por
-resuelta esa limitación.
+La geometría por círculos no está contrastada con el municipio; Nacho acepta
+esa limitación explícita para capacidad, sin certificar cobertura geográfica.
 
-Después de confirmar con Nacho la RAM ampliada: pilotos cerrado y creciente con el pool completo,
+Con RAM ampliada ya aprobada por Nacho: pilotos cerrado y creciente con el pool completo,
 monitorizando su coste por VU y el trabajo asíncrono. No fabricar puntos ni reducir
 el archivo del piloto para ocultar presión de memoria. Las instrucciones de
-COMMANDS.md siguen vigentes para esa fase condicionada.
+POOL-Y-VOLUMEN-WINDOWS.md son la continuación vigente. Para subir VUs de mapa
+sigue pendiente la decisión explícita de versión descrita en su apartado 6.
 
 No arrancar todavía la campaña oficial ni mezclar tasas 160/320/640 con las
 configuraciones 10/20/40 de otra repetición. Para #389, la medición final es de
