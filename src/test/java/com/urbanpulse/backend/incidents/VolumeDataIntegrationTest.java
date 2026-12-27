@@ -191,6 +191,8 @@ class VolumeDataIntegrationTest {
         // given: una copia de la segunda generación con una fila estropeada
         String copy = "volume_broken_" + rule;
         psql("postgres", "-c", "create database " + copy + " template " + SECOND_DB);
+        // Solo en esta copia: la regla 5 estropea un historial que la base no deja cambiar (spec lifecycle/023)
+        psql(copy, "-c", "alter table status_changes disable trigger status_changes_append_only");
         psql(copy, "-c", breakOneRow);
 
         // when
