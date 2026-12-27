@@ -5,6 +5,8 @@ Guarda en su propia base de datos (`audit`) los eventos de auditoría que le env
 - **Qué hace y por qué:** spec [`lifecycle/020`](../../docs/specs/lifecycle/020-servicio-auditoria-minimo/spec.md) y [DD-003](../../docs/design-docs/DD-003-servicio-auditoria.md).
 - **Quién le envía los eventos:** la aplicación, con `URBANPULSE_AUDIT_MODE=remote` (spec [`lifecycle/022`](../../docs/specs/lifecycle/022-envio-a-auditoria/spec.md)).
 
+- **Qué calcula con ellos:** tres tablas resumen, que serán la base de los indicadores (spec [`lifecycle/024`](../../docs/specs/lifecycle/024-consultas-de-auditoria/spec.md)). Se actualizan con cada evento nuevo.
+
 ## Tests
 
 Desde este directorio:
@@ -23,6 +25,18 @@ docker compose ps audit-db audit-service
 ```
 
 La API queda en `http://127.0.0.1:8082`. El puerto de gestión (8081) no se publica.
+
+## Reconstruir las tablas resumen
+
+Las vacía y las vuelve a calcular desde el registro, que no se toca. Desde la raíz del repositorio, con la imagen ya construida:
+
+```bash
+docker compose --profile app run --rm audit-service --spring.profiles.active=rebuild
+```
+
+- **Cuándo:** una vez al desplegar la versión que añade estas tablas, para contar los eventos que ya había. Después, solo si cambia cómo se calculan o se detecta un error. Nunca se lanza sola.
+- **Qué pasa mientras tanto:** los eventos nuevos esperan y las consultas ven los datos de antes. Con 550.000 eventos tarda unos segundos ([medición](../../docs/specs/lifecycle/024-consultas-de-auditoria/medicion.md)).
+- **Si falla:** todo queda como estaba y termina con un código distinto de 0. Se puede repetir las veces que haga falta.
 
 ## Probar la ruta
 
