@@ -235,14 +235,15 @@ class PriorityIntegrationTest {
 
     @Test
     void paginacion_history_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
-        // given: spec shared/003, criterio 2. Tres cambios de prioridad con el mismo createdAt (fijado por SQL)
+        // given: spec shared/003, criterio 2. Tres cambios de prioridad con el mismo createdAt (insertados por SQL)
         long incidentId = reportedIncident();
         asUser(Role.OPERATOR);
-        setPriority(incidentId, "HIGH", REASON);
-        setPriority(incidentId, "URGENT", "Peligro en la vía");
-        setPriority(incidentId, "LOW", "Ya no hay peligro");
-        jdbc.update("update priority_changes set created_at = timestamptz '2026-01-01 10:00:00+00' where incident_id = ?",
-                incidentId);
+        jdbc.update("""
+                insert into priority_changes (incident_id, actor_id, old_priority, new_priority, reason, created_at)
+                values (?, 1, null, 'HIGH', 'Afecta al tráfico', '2026-01-01 10:00:00+00'),
+                       (?, 1, 'HIGH', 'URGENT', 'Peligro en la vía', '2026-01-01 10:00:00+00'),
+                       (?, 1, 'URGENT', 'LOW', 'Ya no hay peligro', '2026-01-01 10:00:00+00')""",
+                incidentId, incidentId, incidentId);
         List<Long> expected = jdbc.queryForList(
                 "select id from priority_changes where incident_id = ? order by id desc", Long.class, incidentId);
         assertThat(expected).hasSize(3);

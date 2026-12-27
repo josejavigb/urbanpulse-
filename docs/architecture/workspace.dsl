@@ -54,10 +54,10 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
             // Segunda iteración (DD-001, ADR-0022): dos servicios con su base de datos, cada una en su
             // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.
-            auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir y sirve el panel de auditoría (DD-003)." "Spring Boot (Java 17)" "Futuro"
-            auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y tablas resumen del panel." "PostgreSQL 16" "Database,Futuro"
-            externalDataService = container "Servicio de datos externos" "Importa catálogos urbanos y meteorología, y calcula el contexto de cada incidencia (DD-002)." "Spring Boot (Java 17)" "Futuro"
-            externalDataDb = container "Base de datos de datos externos" "Catálogos urbanos, observaciones meteorológicas y contextos calculados." "PostgreSQL 16" "Database,Futuro"
+            auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir (spec lifecycle/020) y, con el DD-003, servirá el panel de auditoría." "Spring Boot (Java 17)"
+            auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y, con el DD-003, tablas resumen del panel." "PostgreSQL 16" "Database"
+            externalDataService = container "Servicio de datos externos" "Base operativa independiente con salud y métricas (spec urbancontext/012). Ingesta y resolución aún futuras (DD-002)." "Spring Boot (Java 17)"
+            externalDataDb = container "Base de datos de datos externos" "Base propia del servicio, sin tablas de negocio todavía (spec urbancontext/012)." "PostgreSQL 16" "Database"
 
             // Operación (ADR-0027, spec shared/001): perfiles observability y loadtest de Docker Compose
             prometheus = container "Prometheus" "Lee y guarda las métricas del backend y de PostgreSQL, y evalúa las alertas." "Prometheus" "Operación"
@@ -97,15 +97,16 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         # Segunda iteración (DD-001; ADR-0022 y ADR-0023)
         auditor -> urbanPulse.app "Consulta el registro de auditoría (solo lectura) y, con el DD-003, su panel"
         urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, repartido por nginx)" "HTTPS/JSON (REST)" "Futuro"
-        urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
+        urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos (spec lifecycle/022)" "HTTP/JSON (outbox, clave de servicio)"
         urbanPulse.api -> urbanPulse.externalDataService "Pide el contexto de cada incidencia nueva desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
-        urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro y los resúmenes" "JDBC" "Futuro"
-        urbanPulse.externalDataService -> urbanPulse.externalDataDb "Guarda catálogos, observaciones y contextos" "JDBC" "Futuro"
+        urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro" "JDBC"
+        urbanPulse.externalDataService -> urbanPulse.externalDataDb "Conecta con su base y verifica disponibilidad" "JDBC"
         urbanPulse.externalDataService -> datosAbiertos "Refresca distritos, barrios y activos urbanos" "HTTPS (CSV/GeoJSON)" "Futuro"
         urbanPulse.externalDataService -> meteo "Obtiene observaciones meteorológicas" "HTTPS/JSON" "Futuro"
 
         # Operación (ADR-0027)
         urbanPulse.prometheus -> urbanPulse.api "Lee las métricas cada 15 s (/actuator/prometheus, puerto de gestión)" "HTTP"
+        urbanPulse.prometheus -> urbanPulse.externalDataService "Descubre el servicio por DNS y lee sus métricas internas" "HTTP"
         urbanPulse.prometheus -> urbanPulse.postgresExporter "Lee las métricas de PostgreSQL cada 15 s" "HTTP"
         urbanPulse.postgresExporter -> urbanPulse.db "Consulta las estadísticas" "SQL"
         urbanPulse.grafana -> urbanPulse.prometheus "Consulta las series de los paneles" "HTTP (PromQL)"
@@ -140,7 +141,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
 
         urbanPulse.api.urbanContextModule -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
-        urbanPulse.api.identityModule -> urbanPulse.auditService "Envía las AuditableAction con el sobre común (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
+        urbanPulse.api.identityModule -> urbanPulse.auditService "Envía las AuditableAction con el sobre común (ADR-0023, spec lifecycle/022)" "HTTP/JSON (outbox)"
         urbanPulse.api.urbanContextModule -> urbanPulse.externalDataService "Pide el contexto y guarda su foto (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
     }
 
@@ -173,16 +174,20 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         container urbanPulse "ContenedoresPreliminar" "Contenedores de la versión preliminar (v0.1)." {
             title "[Contenedores] UrbanPulse - versión preliminar (v0.1)"
             include *
+            # El servicio de auditoría llegó después de la v0.1
+            exclude urbanPulse.auditService urbanPulse.auditDb
+            exclude urbanPulse.externalDataService urbanPulse.externalDataDb
             exclude "element.tag==Futuro"
             exclude "relationship.tag==Futuro"
             exclude "element.tag==Operación"
             autoLayout lr
         }
 
-        container urbanPulse "Operacion" "Herramientas de operación del monolito (ADR-0027)." {
+        container urbanPulse "Operacion" "Herramientas de operación de los servicios (ADR-0027)." {
             title "[Contenedores] UrbanPulse - observabilidad y pruebas de carga"
             include "element.tag==Operación"
             include urbanPulse.api urbanPulse.db
+            include urbanPulse.externalDataService urbanPulse.externalDataDb
             autoLayout lr
         }
 

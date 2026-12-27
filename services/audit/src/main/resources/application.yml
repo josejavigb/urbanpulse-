@@ -1,0 +1,28 @@
+spring:
+  application:
+    name: audit-service
+  datasource:
+    url: ${AUDIT_DB_URL}
+    username: ${AUDIT_DB_USER}
+    password: ${AUDIT_DB_PASSWORD}
+  flyway:
+    enabled: true
+
+server:
+  port: 8080
+
+logging:
+  pattern:
+    level: "%5p [%X{requestId:-}]" # cada línea de log lleva el X-Request-ID de su petición
+
+management:
+  server:
+    port: ${MANAGEMENT_PORT:8081}
+  endpoints:
+    web:
+      exposure:
+        include: health
+
+audit:
+  # Vacía si falta la variable, para que el servicio no arranque; sin ":" valdría el texto "${AUDIT_SERVICE_KEY}"
+  service-key: ${AUDIT_SERVICE_KEY:}

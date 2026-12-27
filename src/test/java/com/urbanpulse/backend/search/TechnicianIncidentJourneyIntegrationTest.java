@@ -62,11 +62,12 @@ class TechnicianIncidentJourneyIntegrationTest {
         if (!incidents.isEmpty()) {
             var ids = Map.of("ids", incidents);
             sql.update("delete from duplicate_candidates where original_incident_id in (:ids) or duplicate_incident_id in (:ids)", ids);
-            for (String table : List.of("notifications", "status_changes", "priority_changes", "assignments",
-                    "comments", "attachments", "external_observations", "urban_contexts")) {
+            for (String table : List.of("notifications", "assignments", "comments",
+                    "attachments", "external_observations", "urban_contexts", "reports")) {
                 sql.update("delete from " + table + " where incident_id in (:ids)", ids);
             }
-            // audit_logs es append-only: conservar sus registros y sus triggers también en los tests.
+            // audit_logs, status_changes y priority_changes son append-only: conservar sus registros y sus triggers
+            // también en los tests.
             sql.update("delete from incidents where id in (:ids)", ids);
         }
         if (!teams.isEmpty()) {

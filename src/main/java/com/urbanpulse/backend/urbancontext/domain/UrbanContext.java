@@ -9,6 +9,7 @@ import lombok.*;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class UrbanContext {
     @Id private Long incidentId;
+    @Column(updatable = false) private java.util.UUID incidentUuid;
     @Column(nullable = false, columnDefinition = "text") private String snapshotJson;
     @Column(length = 200) private String selectedAssetExternalId;
     @Column(length = 32) private String selectedAssetSource;
