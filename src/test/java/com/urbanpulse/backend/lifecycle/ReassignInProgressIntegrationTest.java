@@ -125,7 +125,7 @@ class ReassignInProgressIntegrationTest {
                 && notices(second, incidentId, TO_DEPARTMENT) == 1
                 && notices(started.reporterId(), incidentId, CITIZEN_ASSIGNED) == 2);
         await().atMost(MAX_WAIT).untilAsserted(() -> assertThat(audit(incidentId))
-                .contains("IN_PROGRESS → ASSIGNED", "Técnico anterior: " + first, REASON));
+                .contains("IN_PROGRESS-ASSIGNED", "Técnico anterior: " + first, REASON));
 
         // when / then: T1 ya no la resuelve (criterio 6); es de otro departamento, así que 404 (spec 023)
         asUser(first, Role.TECHNICIAN);
@@ -318,7 +318,7 @@ class ReassignInProgressIntegrationTest {
     // Detalle de la última entrada de auditoría INCIDENT_ASSIGNED de la incidencia
     private String audit(long incidentId) {
         return jdbc.queryForList("""
-                select detail from audit_logs where action = 'INCIDENT_ASSIGNED' and resource_id = ?
+                select concat(from_status, '-', to_status, ' ', detail) from audit_logs where action = 'INCIDENT_ASSIGNED' and resource_id = ?
                 order by id desc limit 1""", String.class, incidentId).stream().findFirst().orElse("");
     }
 
