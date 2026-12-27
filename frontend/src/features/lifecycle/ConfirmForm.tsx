@@ -6,6 +6,8 @@ import { lifecycleMessages } from './lifecycleMessages'
 
 type Props = {
   title: string
+  /** Lo que se pregunta antes de confirmar; sin ella, "¿Seguro?" */
+  question?: string
   onConfirm: () => Promise<unknown>
   onCancel: () => void
   onDone: () => void
@@ -14,11 +16,11 @@ type Props = {
 }
 
 /**
- * "¿Seguro?" para las acciones sin motivo: "Empezar" del personal (spec frontend/002, decisión 5) y "Sí, está resuelta"
- * del ciudadano (spec lifecycle/016, decisión 9). Un toque por error no cambia el estado: solo "Confirmar"
- * llama a la API.
+ * Confirmación de las acciones sin motivo: "Empezar" del personal (spec frontend/002, decisión 5) y "Sí, está
+ * arreglada" del ciudadano (specs lifecycle/016 y 027). Un toque por error no cambia el estado: solo "Confirmar" llama
+ * a la API.
  */
-export function ConfirmForm({ title, onConfirm, onCancel, onDone, onSending, onRefresh }: Props) {
+export function ConfirmForm({ title, question = '¿Seguro?', onConfirm, onCancel, onDone, onSending, onRefresh }: Props) {
   const [error, setError] = useState<unknown>(null)
   const [sending, setSending] = useState(false)
 
@@ -40,7 +42,7 @@ export function ConfirmForm({ title, onConfirm, onCancel, onDone, onSending, onR
   return (
     <div className="up-lifecycle__form">
       <h3 className="up-lifecycle__form-title">{title}</h3>
-      <p className="up-lifecycle__hint">¿Seguro?</p>
+      <p className="up-lifecycle__hint">{question}</p>
       {error ? (
         <ActionError
           error={error}

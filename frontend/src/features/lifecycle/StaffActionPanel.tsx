@@ -10,6 +10,7 @@ import { AssignForm } from './AssignForm'
 import { ConfirmForm } from './ConfirmForm'
 import { runAction, type LifecycleAction } from './lifecycleApi'
 import { PriorityForm } from './PriorityForm'
+import { READ_BY } from './readers'
 import { ReasonForm } from './ReasonForm'
 import './lifecycle.css'
 
@@ -103,9 +104,9 @@ export function StaffActionPanel({ incidentId, status, priority, actions, disabl
       case 'START':
         return <ConfirmForm title={TITLES[action]} onConfirm={() => runAction(incidentId, action)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
       case 'CLOSE':
-        return <ReasonForm title={TITLES[action]} reasonLabel="Qué has comprobado" notice="Al cerrarla ya no se podrá reabrir." onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
+        return <ReasonForm title={TITLES[action]} reasonLabel="Qué has comprobado" hint={READ_BY.reporter} notice="Al cerrarla ya no se podrá reabrir." onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
       default:
-        return <ReasonForm title={TITLES[action]} onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
+        return <ReasonForm title={TITLES[action]} hint={action === 'VALIDATE' ? READ_BY.staffOnly : READ_BY.reporter} onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
     }
   }
 

@@ -188,6 +188,23 @@ describe('StaffActionPanel: acciones con motivo (criterios 2, 3 y 4)', () => {
     expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['REPORTED', 'Validar', 'Motivo', 'Solo lo ve el personal'],
+    ['VALIDATED', 'Asignar a un departamento', 'Motivo', 'Solo lo ve el personal'],
+    ['REPORTED', 'Cambiar prioridad', 'Motivo', 'Solo lo ve el personal'],
+    ['REPORTED', 'Pedir información', 'Motivo', 'Lo verá quien la reportó'],
+    ['VALIDATED', 'Rechazar', 'Motivo', 'Lo verá quien la reportó'],
+    ['RESOLVED', 'Cerrar', 'Qué has comprobado', 'Lo verá quien la reportó'],
+    ['RESOLVED', 'Reabrir', 'Motivo', 'Lo verá quien la reportó'],
+  ] as const)('en %s, "%s" dice quién leerá lo escrito (spec lifecycle/027, criterio 30)', async (status, label, field, text) => {
+    departmentsRespond([{ id: 4, name: 'Limpieza', active: true }])
+    renderPanel('OPERATOR', status)
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: label }))
+
+    expect(await screen.findByLabelText(field)).toHaveAccessibleDescription(expect.stringContaining(text))
+  })
+
   it('al validar bien lo confirma en una región aria-live', async () => {
     actionsRespond()
     renderPanel('OPERATOR', 'REPORTED')
