@@ -11,9 +11,17 @@
 # Necesita: docker compose --profile app --profile observability up -d, JWT_SECRET exportado (el mismo del backend) y la
 # plantilla urbanpulse_ref_<size> generada y verificada (node scripts/volume-data/volume.mjs generate --size <size>).
 #
+# Una condición puede pedir dos cambios en la base de mediciones, después de restaurarla y antes de arrancar el backend
+# (experimento 4, kit/prepare.mjs): dropQueryIndexes borra los índices de la migración de la 014 y seedC5 siembra los
+# adjuntos y comentarios de C5. Lo que cambió queda en meta.json (databaseChanges). Sin esos campos, todo sigue igual.
+#
 # ACCOUNTS=volume (por defecto) entra con una cuenta generada por VU (las de la carga por SQL que tienen contraseña);
 # ACCOUNTS=dev, con las del perfil dev, compartidas: solo para ensayar. Queda en meta.json.
 set -euo pipefail
+
+# Git Bash en Windows convierte las rutas que empiezan por / (como /scripts/...) en rutas de Windows al llamar a docker, y
+# k6 no encuentra el script. En Linux y macOS no hace nada
+export MSYS_NO_PATHCONV=1
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 cd "$ROOT"
@@ -58,12 +66,14 @@ read_config() { node -e '
   const ops = c.order.filter(o => cond.operations.includes(o) && (!wanted || wanted.includes(o)));
   console.log(c.script); console.log(ops.join(",")); console.log(JSON.stringify(c.parameters || {}));
   console.log(cond.histograms === false ? "false" : "true"); console.log(cond.springApplicationJson || "");
+  console.log(cond.dropQueryIndexes === true ? "true" : "false"); console.log(cond.seedC5 === true ? "true" : "false");
 ' "$CONFIG" "$CONDITION" "$ONLY"; }
 # Sin mapfile, que no existe en el bash 3.2 de macOS
 CFG=()
 while IFS= read -r line; do CFG+=("$line"); done < <(read_config || true)
 [[ ${#CFG[@]} -ge 4 ]] || fail "no se pudo leer $CONFIG"
 SCRIPT="${CFG[0]}"; OPERATIONS="${CFG[1]}"; PARAMS="${CFG[2]}"; HISTOGRAMS="${CFG[3]}"; SPRING_JSON="${CFG[4]:-}"
+DROP_INDEXES="${CFG[5]:-false}"; SEED_C5="${CFG[6]:-false}"
 [[ -n "$OPERATIONS" ]] || fail "ninguna operación que medir"
 
 # Comprobaciones previas: sin ellas no se mide (criterio 8)
@@ -98,6 +108,17 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
 
   docker compose stop backend >/dev/null 2>&1 || true
   node scripts/volume-data/volume.mjs restore "$SIZE" || fail "no se pudo restaurar urbanpulse_ref_$SIZE (¿generada y verificada?)"
+  # Cambios de la condición en la base (experimento 4): después del restore y antes de que arranque el backend
+  PREPARE_ARGS=(); K6_ENV=(); META_CHANGES=()
+  [[ "$DROP_INDEXES" == true ]] && PREPARE_ARGS+=(--drop-indexes)
+  [[ "$SEED_C5" == true ]] && PREPARE_ARGS+=(--seed-c5)
+  if [[ ${#PREPARE_ARGS[@]} -gt 0 ]]; then
+    node scripts/performance/kit/prepare.mjs --database "$DATABASE" "${PREPARE_ARGS[@]}" --out "$DIR/prepared.json" \
+      || fail "no se pudo preparar la base de mediciones (repetición $rep)"
+    while IFS= read -r line; do [[ -n "$line" ]] && K6_ENV+=(-e "${line%$'\r'}"); done \
+      < <(node scripts/performance/kit/prepare.mjs --k6-env "$DIR/prepared.json")
+    META_CHANGES=(--database-changes "$DIR/prepared.json")
+  fi
   BACKEND_DB_NAME="$DATABASE" SPRING_PROFILES_ACTIVE="$PROFILES" SPRING_APPLICATION_JSON="$SPRING_JSON" \
     docker compose --profile app up -d --no-build backend >/dev/null || fail "no se pudo arrancar el backend"
   wait_backend || fail "el backend no responde en $API_URL (docker compose logs backend)"
@@ -105,7 +126,7 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
   node scripts/performance/kit/meta.mjs start "$DIR/meta.json" --experiment "$EXPERIMENT" --condition "$CONDITION" \
     --repetition "$rep" --run-id "$RUN_ID" --size "$SIZE" --database "$DATABASE" --profiles "$PROFILES" \
     --params "$PARAMS" --operations "$OPERATIONS" --spring-application-json "$SPRING_JSON" --accounts "$ACCOUNTS" \
-    || fail "no se pudo escribir meta.json"
+    ${META_CHANGES[@]+"${META_CHANGES[@]}"} || fail "no se pudo escribir meta.json"
 
   IFS=',' read -ra OPS <<< "$OPERATIONS"
   # En la primera espera tras arrancar el backend se comprueba también que la condición se ha aplicado (histogramas)
@@ -113,6 +134,11 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
   for op in "${OPS[@]}"; do
     node scripts/performance/kit/idle.mjs --prometheus "$PROMETHEUS_URL" --since "$(date +%s)" --timeout "$IDLE_TIMEOUT" \
       "${CHECK_HISTOGRAMS[@]}" || fail "sin reposo (o sin la configuración de la condición) antes de $op: no se mide"
+    # Con dropQueryIndexes, también se comprueba una vez que los índices no están (como los histogramas)
+    if [[ ${#CHECK_HISTOGRAMS[@]} -gt 0 && "$DROP_INDEXES" == true ]]; then
+      node scripts/performance/kit/prepare.mjs --check-dropped --database "$DATABASE" \
+        || fail "los índices de la migración siguen en $DATABASE: la condición no se ha aplicado"
+    fi
     CHECK_HISTOGRAMS=()
     mkdir -p "$DIR/$op"
     echo "-- $op"
@@ -120,6 +146,7 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
     docker compose --profile loadtest run --rm --user "$(id -u):$(id -g)" \
       -e MODE=measure -e ACCOUNTS="$ACCOUNTS" -e OPERATION="$op" -e EXPERIMENT="$EXPERIMENT" \
       -e CONDITION="$CONDITION" -e REPETITION="$rep" -e RESULTS_DIR="/results/$REL/$op" \
+      ${K6_ENV[@]+"${K6_ENV[@]}"} \
       k6 run --quiet --out experimental-prometheus-rw --out "json=/results/$REL/$op/samples.json.gz" \
       "/scripts/$EXPERIMENT/$SCRIPT"
     status=$?
