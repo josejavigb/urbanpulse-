@@ -40,7 +40,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - dos páginas seguidas; una página que falla conserva lo cargado;
   - una respuesta tardía de otra dirección se descarta.
 - Verificar: `npx vitest run src/features/lifecycle/audit`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Pantalla y ruta (criterios 3 a 11, 14, 28 y 35)
 
