@@ -12,7 +12,9 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
+import com.urbanpulse.backend.lifecycle.notification.IncidentReturned;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -25,12 +27,15 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Devolver una incidencia en curso de punta a punta (spec lifecycle/027, criterios 7 a 12): HTTP, asignaciones, avisos y
@@ -53,6 +58,12 @@ class ReturnIncidentIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ApplicationEventPublisher events;
+
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @MockitoBean
     private CurrentUserService currentUserService;
@@ -127,6 +138,37 @@ class ReturnIncidentIntegrationTest {
         assertThat(status(action("return", REASON))).isEqualTo(409);
         assertThat(status(start())).isEqualTo(200);
         assertThat(assignments().get(1)).containsEntry("technician_id", technician).containsEntry("ended_at", null);
+    }
+
+    @Test
+    void returningTwice_notifiesTheSameOperatorEachTimeAndNoTechnician() throws Exception {
+        // given (criterios 10 y 11): el aviso de la asignación inicial ya ha llegado
+        await().atMost(MAX_WAIT).until(() -> notices(technician) == 1);
+
+        // when
+        assertThat(status(action("return", REASON))).isEqualTo(200);
+        assertThat(status(start())).isEqualTo(200);
+        assertThat(status(action("return", REASON))).isEqualTo(200);
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> notices(operator) == 2);
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).until(() -> notices(operator) == 2
+                && notices(technician) == 1 && notices(colleague) == 0);
+    }
+
+    @Test
+    void returnedEvent_repeated_doesNotDuplicateTheNotice() {
+        // given (criterio 10)
+        IncidentReturned event = new IncidentReturned(incidentId, operator, Instant.now());
+
+        // when
+        for (int delivery = 0; delivery < 2; delivery++) {
+            new TransactionTemplate(transactionManager).executeWithoutResult(tx -> events.publishEvent(event));
+        }
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> notices(operator) == 1);
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).until(() -> notices(operator) == 1);
     }
 
     @ParameterizedTest
@@ -210,6 +252,11 @@ class ReturnIncidentIntegrationTest {
     // De la más antigua a la más reciente
     private List<Map<String, Object>> assignments() {
         return jdbc.queryForList("select * from assignments where incident_id = ? order by id", incidentId);
+    }
+
+    private int notices(long recipientId) {
+        return jdbc.queryForObject("select count(*) from notifications where recipient_id = ? and incident_id = ?",
+                Integer.class, recipientId, incidentId);
     }
 
     private long department() {

@@ -608,6 +608,23 @@ class NotificationListenerTest {
         assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
     }
 
+    @Test
+    void onIncidentReturned_notifiesOnlyWhoAssignedItWithoutTheReason() {
+        // given (spec lifecycle/027, criterio 10)
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new IncidentReturned(42L, OPERATOR, OCCURRED_AT));
+
+        // then
+        Notification notification = createdNotification();
+        assertThat(notification.getRecipientId()).isEqualTo(OPERATOR);
+        assertThat(notification.getMessage())
+                .isEqualTo("El técnico ha devuelto la incidencia «Farola apagada», que habías asignado");
+        assertThat(notification.getEventKey()).isEqualTo("IncidentReturned:42:2026-10-29T10:00:00.123456Z");
+        verifyNoInteractions(userDirectory);
+    }
+
     private List<Long> recipientsOf(AssignedIncidentRejected event) {
         clearInvocations(notificationRepository);
         listener.on(event);

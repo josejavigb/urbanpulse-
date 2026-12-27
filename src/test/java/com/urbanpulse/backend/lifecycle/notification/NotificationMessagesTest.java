@@ -70,6 +70,13 @@ class NotificationMessagesTest {
     }
 
     @Test
+    void returned_includesTheTitle() {
+        // when / then (spec lifecycle/027)
+        assertThat(NotificationMessages.returned("Farola apagada"))
+                .isEqualTo("El técnico ha devuelto la incidencia «Farola apagada», que habías asignado");
+    }
+
+    @Test
     void assignedToTeam_includesTheTitle() {
         // when / then (spec lifecycle/015, parte B)
         assertThat(NotificationMessages.assignedToTeam("Farola apagada"))

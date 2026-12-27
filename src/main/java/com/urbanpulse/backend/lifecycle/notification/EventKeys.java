@@ -44,6 +44,11 @@ final class EventKeys {
         return "AssignedIncidentRejected:" + event.incidentId() + ":" + event.occurredAt();
     }
 
+    /** Clave única del aviso al operador de una devolución (spec lifecycle/027). */
+    static String of(IncidentReturned event) {
+        return "IncidentReturned:" + event.incidentId() + ":" + event.occurredAt();
+    }
+
     /** Clave única del aviso de un comentario. */
     static String of(CommentAdded event) {
         return "CommentAdded:" + event.commentId();

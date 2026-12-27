@@ -110,6 +110,14 @@ class NotificationListener {
         }
     }
 
+    /** Avisa al operador que la asignó de que el técnico la ha devuelto (spec lifecycle/027, criterio 10). */
+    @ApplicationModuleListener
+    void on(IncidentReturned event) {
+        IncidentResponse incident = incidentService.findById(event.incidentId());
+        writer.insertAndQueueEmail(Notification.create(event.assignedBy(), event.incidentId(),
+                NotificationMessages.returned(incident.title()), EventKeys.of(event), event.occurredAt()));
+    }
+
     /** A quién le toca una asignación: al técnico elegido; si no, al equipo; si no, a todo el departamento. */
     private Set<Long> assigneesOf(Long departmentId, Long technicianId, Long teamId) {
         if (technicianId != null) {

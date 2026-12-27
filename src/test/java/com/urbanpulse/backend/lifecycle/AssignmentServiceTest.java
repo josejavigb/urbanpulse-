@@ -20,6 +20,7 @@ import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
 import com.urbanpulse.backend.lifecycle.notification.AssignmentWithdrawn;
+import com.urbanpulse.backend.lifecycle.notification.IncidentReturned;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -681,6 +682,8 @@ class AssignmentServiceTest {
         assertThat(change.getReason()).isEqualTo("Falta una pieza");
         assertThat(change.getCreatedAt()).isEqualTo(returned.getStartedAt());
         assertThat(published(IncidentAssigned.class)).isEmpty();
+        assertThat(published(IncidentReturned.class))
+                .containsExactly(new IncidentReturned(42L, 5L, returned.getStartedAt()));
         assertThat(published(AuditableAction.class)).singleElement().satisfies(audit -> {
             assertThat(audit.action()).isEqualTo("INCIDENT_RETURNED");
             assertThat(audit.detail()).isEqualTo("Motivo: Falta una pieza");

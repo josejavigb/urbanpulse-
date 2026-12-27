@@ -12,6 +12,7 @@ import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.notification.AssignmentWithdrawn;
+import com.urbanpulse.backend.lifecycle.notification.IncidentReturned;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.hibernate.exception.ConstraintViolationException;
@@ -101,6 +102,7 @@ public class AssignmentService {
                 currentUserService.currentUserId(), transition.fromStatus(), IncidentStatus.ASSIGNED, reason,
                 returned.getStartedAt()));
         eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.RETURN, transition.incident().uuid(), change));
+        eventPublisher.publishEvent(new IncidentReturned(incidentId, returned.getAssignedBy(), returned.getStartedAt()));
         return transition.incident();
     }
 
