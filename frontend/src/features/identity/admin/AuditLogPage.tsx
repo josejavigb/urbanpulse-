@@ -13,7 +13,7 @@ import { TextField } from '../../../ui/TextField'
 import { searchAuditLogs } from './adminApi'
 import type { AuditEntry, AuditFilters } from './adminApi'
 import { auditActions, resourceTypes } from './adminMessages'
-import { startOfMadridDay } from './auditDates'
+import { isDay, startOfMadridDay } from './auditDates'
 import { LoadState } from './CatalogPageState'
 import './admin.css'
 
@@ -35,14 +35,6 @@ function toFilters(form: Form, actorId?: number): AuditFilters {
 }
 
 const POSITIVE_ID = /^[1-9]\d*$/
-
-// Un día AAAA-MM-DD que existe en el calendario
-function isDay(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-}
 
 /**
  * Los filtros aplicados, leídos de la URL (spec frontend/019, criterio 5). La URL se puede editar a mano o venir de un

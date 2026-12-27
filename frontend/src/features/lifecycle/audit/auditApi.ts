@@ -19,6 +19,11 @@ export function auditEventsPath(filters: EventFilters = {}): string {
   return withQuery(`${BASE}/audit-events`, filters)
 }
 
+/** La pantalla con la historia de una incidencia. */
+export function historyPath(incidentUuid: string): string {
+  return withQuery('/audit-panel', { incidentUuid })
+}
+
 function withQuery(path: string, params: Record<string, string | undefined>): string {
   const query = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) if (value) query.set(key, value)

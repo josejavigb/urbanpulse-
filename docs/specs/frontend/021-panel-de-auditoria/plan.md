@@ -46,7 +46,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
 
 - Ficheros:
   - `src/features/lifecycle/audit/AuditPanelPage.tsx`: el título, el aviso de lo que cubre y la historia.
-  - `src/features/lifecycle/audit/AuditHistory.tsx`: filtros, lista, "Ver su historia", "Ver solo sus acciones" y "Cargar más". Los textos de acciones y recursos son los de `adminMessages.ts`.
+  - `src/features/lifecycle/audit/AuditHistory.tsx`: la lista y "Cargar más", con `AuditFilters.tsx` (el formulario), `AuditEventItem.tsx` (un evento y sus botones) y `auditActor.ts` (quién lo hizo). Los textos de acciones y recursos son los de `adminMessages.ts`.
   - `src/features/lifecycle/audit/audit.css`: solo lo que no cubra `admin.css`, con las variables `--up-*`.
   - `src/app/access.ts` y `src/app/routes.tsx`: `/audit-panel`.
   - `src/features/identity/admin/auditDates.ts` y `AuditLogPage.tsx`: `isDay` cambia de sitio, sin cambiar lo que hace. Una fecha imposible en la URL se ignora, en vez de romper la pantalla.
@@ -56,7 +56,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - `src/app/navigation.test.tsx`: acceso denegado para los tres roles, sin peticiones a `/audit/api`; y el 401 que vuelve a la misma dirección.
   - `AuditLogPage.test.tsx`, sin cambios, sigue en verde.
 - Verificar: `npx vitest run src/features/lifecycle/audit src/features/identity/admin src/app`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Accesos y documentos (criterios 1 y 2)
 

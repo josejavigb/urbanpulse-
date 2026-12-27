@@ -144,6 +144,19 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
 
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s ve el aviso de acceso denegado en /audit-panel, sin pedir nada al servicio de auditoría (spec frontend/021, criterio 3)', async role => {
+    let asked = 0
+    server.use(http.get('*/audit/api/*', () => {
+      asked++
+      return HttpResponse.json({ items: [] })
+    }))
+    const router = renderAt('/audit-panel', role)
+
+    expect(await heading('Acceso denegado')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/audit-panel')
+    expect(asked).toBe(0)
+  })
+
   it('el ciudadano llega a Nueva desde la navegación y solo marca esa sección', async () => {
     const router = renderAt('/', 'CITIZEN')
     await heading('Mis incidencias')
@@ -254,6 +267,9 @@ describe('navegación según el rol', () => {
       if (path === '/incidents/:id') {
         server.use(http.get('*/api/v1/incidents/128', () => HttpResponse.json({ code: 'INCIDENT_NOT_FOUND' }, { status: 404 })))
       }
+      if (path === '/audit-panel') {
+        server.use(http.get('*/audit/api/v1/audit-events', () => HttpResponse.json({ items: [] })))
+      }
       renderAt(path.replace(':id', '128'), role)
 
       expect(await heading(path === '/incidents/:id' ? 'Incidencia 128' : screenName)).toBeInTheDocument()
@@ -293,6 +309,25 @@ describe('sesión caducada (spec frontend/019, criterio 6)', () => {
     expect(await heading('Bandeja')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/inbox')
     expect(router.state.location.search).toBe('?statuses=VALIDATED&priority=HIGH')
+  })
+
+  it('el auditor vuelve a la historia con sus filtros después de entrar otra vez (spec frontend/021, criterio 28)', async () => {
+    const search = '?incidentUuid=3f6c2b9e-8a41-4d0e-9c57-1f2a6b7d8e90&type=INCIDENT_STARTED'
+    server.use(http.get('*/audit/api/v1/audit-events', () => HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })))
+    const router = renderAt(`/audit-panel${search}`, 'AUDITOR')
+    expect(await heading('Entrar')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Tu sesión ha caducado. Vuelve a entrar.')
+    server.resetHandlers()
+    server.use(http.get('*/audit/api/v1/audit-events', () => HttpResponse.json({ items: [] })))
+
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Correo electrónico'), users.AUDITOR.email)
+    await user.type(screen.getByLabelText('Contraseña'), PASSWORD)
+    await user.click(screen.getByRole('button', { name: 'Entrar' }))
+
+    expect(await heading('Panel de auditoría')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/audit-panel')
+    expect(router.state.location.search).toBe(search)
   })
 })
 

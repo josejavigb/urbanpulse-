@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { auditEventsPath } from './auditApi'
+import { auditEventsPath, historyPath } from './auditApi'
 
 describe('auditEventsPath', () => {
   it('sin filtros pide la primera página, sin parámetros', () => {
@@ -18,5 +18,11 @@ describe('auditEventsPath', () => {
       ['incidentUuid', 'no es un uuid&x=1'], ['resourceType', 'INCIDENT'], ['actorId', '2'],
       ['from', '2026-12-26T23:00:00.000Z'],
     ])
+  })
+})
+
+describe('historyPath', () => {
+  it('abre el panel con ese UUID, codificado', () => {
+    expect(historyPath('a b&x=1')).toBe('/audit-panel?incidentUuid=a+b%26x%3D1')
   })
 })
