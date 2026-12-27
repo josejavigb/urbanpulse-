@@ -66,18 +66,29 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['/admin', '/inbox', '/map', '/notifications', '/profile'])
   })
 
-  it('el auditor ve Auditoría, Avisos y Perfil, con su rol, y empieza en la auditoría (spec frontend/019, criterios 1 y 2)', async () => {
+  it('el auditor ve Auditoría, Panel, Avisos y Perfil, con su rol, y empieza en la auditoría (spec frontend/019, criterios 1 y 2, y frontend/021, criterio 1)', async () => {
     const router = renderAt('/', 'AUDITOR')
 
     expect(await heading('Auditoría')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/audit-logs')
-    expect(tabs()).toEqual(['/audit-logs', '/notifications', '/profile'])
+    expect(tabs()).toEqual(['/audit-logs', '/audit-panel', '/notifications', '/profile'])
     const nav = within(screen.getByRole('navigation', { name: 'Navegación principal' }))
     for (const name of [/Nueva/, /Bandeja/, /Mapa/, /Administración/]) {
       expect(nav.queryByRole('link', { name })).not.toBeInTheDocument()
       expect(nav.queryByRole('button', { name })).not.toBeInTheDocument()
     }
     expect(nav.getByText('Auditor')).toBeInTheDocument()
+  })
+
+  it('"Panel" abre el panel de auditoría (spec frontend/021, criterio 1)', async () => {
+    server.use(http.get('*/audit/api/v1/audit-events', () => HttpResponse.json({ items: [] })))
+    const router = renderAt('/', 'AUDITOR')
+    await heading('Auditoría')
+
+    await userEvent.click(within(screen.getByRole('navigation', { name: 'Navegación principal' })).getByRole('link', { name: 'Panel' }))
+
+    expect(await heading('Panel de auditoría')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/audit-panel')
   })
 
   it('una ruta que no existe lleva al auditor a la auditoría (spec frontend/019, criterio 1)', async () => {

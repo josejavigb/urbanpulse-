@@ -69,7 +69,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - `navigation.test.tsx`: la cabecera del auditor pasa a `/audit-logs`, `/audit-panel`, `/notifications` y `/profile`. El test cambia porque cambia lo que se espera, y sigue comprobando la lista exacta.
   - `AdminHomePage.test.tsx`: la entrada nueva y su enlace.
 - Verificar: `npm run lint && npx vitest run src/app src/features/identity/admin`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4 bis. Del número a la historia (criterios 32 a 34)
 
