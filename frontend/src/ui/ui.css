@@ -91,7 +91,9 @@ select.up-field__control { cursor: pointer; }
 
 /* Tabla con barras (BarTable): si no cabe, se desplaza ella y no la página */
 .up-bars { min-width: 0; max-height: 360px; overflow: auto; }
-.up-bars table { width: 100%; border-collapse: collapse; }
+/* Las columnas de cifras miden lo mismo: así sus barras se pueden comparar entre sí */
+.up-bars table { width: 100%; min-width: 280px; table-layout: fixed; border-collapse: collapse; }
+.up-bars thead th:first-child { width: 34%; }
 .up-bars th, .up-bars td { padding: 8px 4px; border-bottom: 1px solid var(--up-border); text-align: start; vertical-align: top; }
 .up-bars thead th { position: sticky; top: 0; background: var(--up-surface); color: var(--up-muted); font-size: 13px; }
 .up-bars tbody th { font-weight: 500; }
