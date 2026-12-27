@@ -120,7 +120,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - recargar `/audit-logs` y `/audit-panel`;
   - los cuatro anchos, los dos temas y el teclado.
 - Verificar: `npm run lint && npm run build && npm test`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
