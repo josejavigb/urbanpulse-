@@ -1,5 +1,10 @@
 # Campaña de capacidad · Windows · v0.2.0
 
+**Preflight completado:** seis pilotos preliminares, sin campaña oficial todavía.
+Para continuar usar [CAMPANA-OFICIAL-WINDOWS.md](CAMPANA-OFICIAL-WINDOWS.md).
+Los pasos de preparación/pilotos siguientes se conservan para reproducir, no
+para generar otra referencia ni repetir ensayos ya terminados.
+
 # Continuación vigente con pool y protección de fotos
 
 Para el ordenador ya preparado, seguir primero [POOL-Y-VOLUMEN-WINDOWS.md](POOL-Y-VOLUMEN-WINDOWS.md).

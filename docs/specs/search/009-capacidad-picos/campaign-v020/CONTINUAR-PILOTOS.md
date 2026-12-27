@@ -1,5 +1,9 @@
 # Continuar desde los dos pilotos del 19/12 · Windows / Git Bash
 
+**Actualización final:** seis pilotos completados, incluido creciente
+20261227T231342Z-r1. Los comandos inferiores son históricos, no tareas pendientes.
+Ver [balance](pilot-20261227.md) y [protocolo oficial](CAMPANA-OFICIAL-WINDOWS.md).
+
 **Actualización 27/12:** piloto de mapa 160/320/640 ya ejecutado; ver
 [resultados preliminares](pilot-20261227.md). No repetir automáticamente.
 El cerrado de altas también está completado (20261227T225756Z-r1), sin repetir.

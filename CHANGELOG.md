@@ -17,6 +17,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Balance de los seis pilotos preliminares de Exp2 y guía reproducible de campaña Windows, con cuotas, tres repeticiones, análisis y límites del runner congelado; protocolo oficial aún por cerrar (#238/#370).
+
 - Evidencia preliminar del piloto cerrado de altas de Exp2, con CSV contrastado y continuación al creciente bajo las cuotas aprobadas; sin resultados oficiales ni cambios en la referencia congelada (#238/#370).
 
 - Preparación de capacidad sobre v0.2.0 en el ordenador del responsable (#238/#369): inventario, cuotas, perfiles y pilotos preliminares conservados; pool de José con hashes verificados y guía Windows para respaldar/aislar fotografías, comprobar la referencia v2 y preparar las altas. RAM ampliada pendiente de validación con Nacho; no se modifica la referencia congelada ni se ejecutan mediciones oficiales.

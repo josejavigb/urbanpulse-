@@ -1,5 +1,11 @@
 # Continuar con el pool recibido · Git Bash / Docker Desktop
 
+**Los seis pilotos están completados.** No volver a ejecutar los bloques de
+pilotos por leer esta guía. Resultados en [registro preliminar](pilot-20261227.md);
+siguiente paso en [campaña oficial](CAMPANA-OFICIAL-WINDOWS.md), pendiente de
+cerrar con Nacho perfiles/versionado y protocolo. Se conserva esta preparación
+para verificar referencia/aislamiento y reproducibilidad, sin regenerar nada.
+
 **Actualización 27/12:** Juanjo completó respaldo/aislamiento, verificaciones y
 los pilotos fijo y cerrado de altas; ver [evidencia preliminar](pilot-20261227.md).
 Los comandos se conservan para reproducibilidad, no para repetir lo ya hecho.
