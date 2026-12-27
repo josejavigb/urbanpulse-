@@ -1034,6 +1034,25 @@ class IncidentServiceTest {
     }
 
     @Test
+    void reportsOfAndReporterIdsOf_returnOnlyTheIdsOfEachCurrentReport() {
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
+        when(repository.existsById(1L)).thenReturn(true);
+        when(reports.findByIncidentIdOrderById(1L)).thenReturn(List.of(reportOf(7L)));
+
+        assertThat(service.reportsOf(1L)).containsExactly(new IncidentReport(7L, 1L));
+        assertThat(service.reporterIdsOf(1L)).containsExactly(7L);
+        verifyNoInteractions(currentUserService);
+    }
+
+    @Test
+    void reportsOf_withUnknownIncident_throwsNotFound() {
+        IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
+
+        assertThat(catchThrowable(() -> service.reportsOf(99L))).isInstanceOf(IncidentNotFoundException.class);
+        verifyNoInteractions(reports);
+    }
+
+    @Test
     void findMine_withoutToken_queriesFirstPageWithPageSizePlusOne() {
         // given
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);

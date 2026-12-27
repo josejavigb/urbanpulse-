@@ -333,6 +333,39 @@ class IncidentMergeIntegrationTest {
                 .isInstanceOf(IncidentNotFoundException.class);
     }
 
+    @Test
+    void reportsOfAndReporters_afterMerge_listEveryReportWithoutACurrentUser() {
+        long a = reportedBy(ana);
+        long b = reportedBy(luis);
+        long c = reportedBy(luis);
+        as(operator, Role.OPERATOR);
+        service.merge(a, b, "duplicada", UUID.randomUUID());
+        service.merge(a, c, "duplicada", UUID.randomUUID());
+        org.mockito.Mockito.reset(currentUserService);
+
+        assertThat(service.reportsOf(a)).containsExactly(
+                new IncidentReport(ana, a), new IncidentReport(luis, b), new IncidentReport(luis, c));
+        assertThat(service.reporterIdsOf(a)).containsExactlyInAnyOrder(ana, luis);
+        assertThat(service.reportsOf(b)).isEmpty();
+        assertThatThrownBy(() -> service.reportsOf(999_999_999L)).isInstanceOf(IncidentNotFoundException.class);
+        assertThatThrownBy(() -> service.reporterIdsOf(999_999_999L)).isInstanceOf(IncidentNotFoundException.class);
+        org.mockito.Mockito.verifyNoInteractions(currentUserService);
+    }
+
+    @Test
+    void currentIncidentIdOf_resolvesTheCitizenReportAndKeepsTheStaffId() {
+        long a = reportedBy(ana);
+        long b = reportedBy(luis);
+        as(operator, Role.OPERATOR);
+        service.merge(a, b, "duplicada", UUID.randomUUID());
+
+        assertThat(service.currentIncidentIdOf(a)).isEqualTo(a);
+        assertThatThrownBy(() -> service.currentIncidentIdOf(b)).isInstanceOf(IncidentNotFoundException.class);
+        as(luis, Role.CITIZEN);
+        assertThat(service.currentIncidentIdOf(b)).isEqualTo(a);
+        assertThatThrownBy(() -> service.currentIncidentIdOf(a)).isInstanceOf(IncidentNotFoundException.class);
+    }
+
     private void as(long userId, Role role) {
         when(currentUserService.currentUserId()).thenReturn(userId);
         when(currentUserService.currentUserRoles()).thenReturn(java.util.Set.of(role));

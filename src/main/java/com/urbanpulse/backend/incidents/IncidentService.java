@@ -42,6 +42,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class IncidentService {
@@ -126,6 +127,43 @@ public class IncidentService {
         return incidentRepository.findById(id)
                 .map(this::toResponse)
                 .orElseThrow(() -> new IncidentNotFoundException(id));
+    }
+
+    /**
+     * Reportantes distintos de los reportes vigentes de una incidencia (spec 018, criterio 15). Como reportsOf, no lee
+     * el usuario actual ni exige rol.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> reporterIdsOf(Long incidentId) {
+        return reportsOf(incidentId).stream().map(IncidentReport::reporterId).collect(Collectors.toSet());
+    }
+
+    /**
+     * Los reportes vigentes de una incidencia: cada reportante con el id de su propio reporte, que es el que debe llevar
+     * un enlace hacia él (spec 018, criterio 17). No lee el usuario actual ni exige rol, así que sirve desde un
+     * listener. Una incidencia absorbida no tiene reportes: la lista sale vacía, y idOf(uuid) da la superviviente.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     */
+    @Transactional(readOnly = true)
+    public List<IncidentReport> reportsOf(Long incidentId) {
+        if (!incidentRepository.existsById(incidentId)) {
+            throw new IncidentNotFoundException(incidentId);
+        }
+        return reportRepository.findByIncidentIdOrderById(incidentId).stream()
+                .map(report -> new IncidentReport(report.getReporterId(), report.getId()))
+                .toList();
+    }
+
+    /**
+     * La incidencia operativa vigente de id para el usuario actual (spec 018, criterio 16): para un ciudadano, la de su
+     * reporte; para el personal, el mismo id. No bloquea nada: quien vaya a cambiar la incidencia debe bloquearla con
+     * findByIdForUpdate y volver a resolverla, porque entre medias puede separarse o unirse.
+     * @throws IncidentNotFoundException si no la puede ver o, para el personal, está absorbida
+     */
+    @Transactional(readOnly = true)
+    public Long currentIncidentIdOf(Long id) {
+        return checkAccess(id, false).incident().getId();
     }
 
     /**

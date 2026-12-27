@@ -168,7 +168,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - incidencia inexistente;
   - resolución para el ciudadano y para el personal.
 - **Verificar:** `./mvnw -Dtest='IncidentServiceTest,IncidentMergeIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 12. `GET /incidents/{id}/reports` (criterio 18)
 

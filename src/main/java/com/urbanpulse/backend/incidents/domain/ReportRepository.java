@@ -5,9 +5,13 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
+
 public interface ReportRepository extends JpaRepository<Report, Long> {
 
     long countByIncidentId(Long incidentId);
+
+    List<Report> findByIncidentIdOrderById(Long incidentId);
 
     boolean existsByIdAndReporterId(Long id, Long reporterId);
 
