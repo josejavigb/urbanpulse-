@@ -85,7 +85,7 @@ Cada criterio se convertirá en al menos un test, con la API simulada.
 11. Dado un evento con actor, cuando se pulsa "Ver solo sus acciones", entonces la lista se queda con las de esa persona, junto a los filtros que hubiera, y se puede quitar.
 12. Dado que hay más páginas, cuando se pulsa "Cargar más", entonces las siguientes se añaden al final. En la última, el botón desaparece. Si falla, lo ya cargado se conserva y se puede repetir.
 13. Dado que se cambian los filtros mientras carga una página anterior, entonces la respuesta antigua no se mezcla con la lista nueva.
-14. Dado un UUID mal escrito, entonces el 400 del servicio se explica: "No se ha podido leer la búsqueda. Revisa el UUID."
+14. Dado un UUID mal escrito, entonces el 400 del servicio se explica: "No se ha podido leer la búsqueda. Revisa el UUID." Con las fechas al revés, el 422 también: "Revisa las fechas. "Desde" no puede ser posterior a "Hasta"."
 
 **Indicadores**
 

@@ -230,6 +230,13 @@ describe('Panel de auditoría (spec frontend/021)', () => {
     expect(screen.queryByRole('button', { name: 'Cargar más' })).not.toBeInTheDocument()
   })
 
+  it('con las fechas al revés explica el 422 del servicio (criterio 14)', async () => {
+    respond(() => HttpResponse.json({ code: 'VALIDATION_ERROR' }, { status: 422 }))
+    renderApp('/audit-panel?from=2026-12-10&to=2026-12-01', 'AUDITOR')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Revisa las fechas. "Desde" no puede ser posterior a "Hasta".')
+  })
+
   it('con un UUID mal escrito explica el error y deja corregirlo (criterios 14 y 35)', async () => {
     const requests = respond(params => params.get('incidentUuid') === 'abc'
       ? HttpResponse.json({ code: 'MALFORMED_REQUEST' }, { status: 400 })

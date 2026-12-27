@@ -28,7 +28,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         operador = person "Operador municipal" "Valida, rechaza, clasifica, prioriza y asigna incidencias."
         tecnico = person "Técnico" "Acepta trabajos, actualiza el progreso y documenta la resolución."
         administrador = person "Administrador" "Gestiona usuarios, roles, categorías, departamentos y fuentes."
-        auditor = person "Auditor" "Consulta la auditoría de las incidencias; solo lee (ADR-0021, spec identity/013). El panel de análisis llega con el servicio de auditoría (DD-003)."
+        auditor = person "Auditor" "Consulta la auditoría de las incidencias; solo lee (ADR-0021, spec identity/013). Su panel lee del servicio de auditoría (DD-003)."
 
         # ------------------------------------------------------------------
         # Sistema en alcance
