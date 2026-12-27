@@ -83,7 +83,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - `AuditLogQueryIntegrationTest`: una entrada guardada con UUID lo devuelve.
   - `AuditLogPage.test.tsx`: el enlace con UUID y sin él, para los dos roles; y el recorrido de filtrar por un número, abrir su historia y volver.
 - Verificar: en la raíz, `./mvnw -q -Dtest='AuditLog*Test,OpenApiContractTest' test`; y `npx vitest run src/features/identity/admin src/features/lifecycle/audit`
-- [ ] Hecho
+- [x] Hecho
 
 ## PR 2 · Indicadores
 

@@ -52,7 +52,7 @@ export function AuditEventItem({ event, inHistory, filteredActorId, onOnlyActor 
       {(canSeeHistory || canFilterByActor) && (
         <div className="up-admin__actions">
           {canSeeHistory && (
-            <Link to={historyPath(incidentUuid)} className="up-button up-button--secondary up-audit__link">Ver su historia</Link>
+            <Link to={historyPath(incidentUuid)} className="up-button up-button--secondary up-admin__link">Ver su historia</Link>
           )}
           {canFilterByActor && (
             <Button variant="secondary" aria-label={`Ver solo las acciones de ${who}`}

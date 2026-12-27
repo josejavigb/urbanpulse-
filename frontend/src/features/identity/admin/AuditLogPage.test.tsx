@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
 import { PASSWORD, server, startApiServer, users } from '../../../test/server'
 import type { AuditEntry } from './adminApi'
@@ -359,5 +359,55 @@ describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
     const router = await open('/admin/audit-logs?resourceType=INCIDENT#lista')
 
     expect(router.state.location.hash).toBe('#lista')
+  })
+})
+
+describe('de una entrada a su historia (spec frontend/021, criterios 33 y 34)', () => {
+  const UUID = '3f6c2b9e-8a41-4d0e-9c57-1f2a6b7d8e90'
+  const WITH_UUID = entry(10, { action: 'INCIDENT_VALIDATED', resourceType: 'INCIDENT', resourceId: 120, incidentUuid: UUID })
+
+  it.each(['ADMIN', 'AUDITOR'] as const)('%s ve "Ver su historia" solo en las entradas con UUID', async role => {
+    auditRespond(() => ({ items: [WITH_UUID, CREATED, CLOSED] }))
+    await open('/audit-logs', role)
+
+    const [withUuid, category, closed] = entries()
+    const link = within(withUuid).getByRole('link', { name: 'Ver su historia: Incidencia 120' })
+    expect(link).toHaveTextContent('Ver su historia')
+    expect(link).toHaveAttribute('href', `/audit-panel?incidentUuid=${UUID}`)
+    for (const item of [category, closed]) {
+      expect(within(item).queryByRole('link', { name: /^Ver su historia/ })).not.toBeInTheDocument()
+    }
+  })
+
+  it.each(['ADMIN', 'AUDITOR'] as const)('%s filtra por el número, abre la historia y vuelve a sus filtros, sin escribir el UUID en la consola', async role => {
+    const written = (['log', 'info', 'warn', 'error', 'debug'] as const)
+      .map(method => vi.spyOn(console, method).mockImplementation(() => {}))
+    const requests = auditRespond(() => ({ items: [WITH_UUID] }))
+    const panelRequests: URLSearchParams[] = []
+    server.use(http.get('*/audit/api/v1/audit-events', ({ request }) => {
+      panelRequests.push(new URL(request.url).searchParams)
+      return HttpResponse.json({ items: [] })
+    }))
+    const router = await open('/audit-logs', role)
+    const user = userEvent.setup()
+
+    await user.selectOptions(screen.getByLabelText('Tipo de recurso'), 'Incidencia')
+    await user.type(screen.getByLabelText('Id del recurso'), '120')
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+    await waitFor(() => expect(requests).toHaveLength(2))
+    await user.click(await screen.findByRole('link', { name: 'Ver su historia: Incidencia 120' }))
+
+    expect(await screen.findByRole('heading', { name: `Historia de la incidencia ${UUID}` })).toBeInTheDocument()
+    expect(await screen.findByText('No hay eventos con estos filtros.')).toBeInTheDocument()
+    expect(panelRequests.map(params => Object.fromEntries(params))).toEqual([{ incidentUuid: UUID }])
+
+    await act(() => router.navigate(-1))
+
+    await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    expect(router.state.location.search).toBe('?resourceType=INCIDENT&resourceId=120')
+    expect(screen.getByLabelText('Id del recurso')).toHaveValue('120')
+    expect(written.flatMap(spy => spy.mock.calls).join(' ')).not.toContain(UUID)
+    for (const spy of written) spy.mockRestore()
   })
 })

@@ -5,6 +5,7 @@ import { Page } from '../../../app/Page'
 import { messageForError } from '../../../lib/errors'
 import { relativeTime } from '../../../lib/format'
 import { useSession } from '../../../session/context'
+import { historyPath } from '../../lifecycle/audit/auditApi'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
@@ -208,6 +209,7 @@ export function AuditLogPage() {
             {items.map(entry => {
               const who = actorOf(entry)
               const resource = `${resourceTypes[entry.resourceType] ?? entry.resourceType} ${entry.resourceId ?? ''}`.trim()
+              const canFilterByActor = who.filterable && actorId !== who.filterable.id
               return (
                 <li key={entry.id} className="up-admin__item">
                   <div className="up-admin__item-header">
@@ -224,13 +226,19 @@ export function AuditLogPage() {
                     {' · '}{who.label}
                   </p>
                   {entry.detail && <p className="up-admin__entry up-admin__detail">{entry.detail}</p>}
-                  {who.filterable && actorId !== who.filterable.id && (
+                  {(entry.incidentUuid || canFilterByActor) && (
                     <div className="up-admin__actions">
-                      <Button variant="secondary" aria-label={`Ver solo las acciones de ${who.label}`}
-                        onClick={() => {
-                          setChosenActor(who.filterable)
-                          show(applied, who.filterable?.id)
-                        }}>Ver solo sus acciones</Button>
+                      {entry.incidentUuid && (
+                        <Link to={historyPath(entry.incidentUuid)} className="up-button up-button--secondary up-admin__link"
+                          aria-label={`Ver su historia: ${resource}`}>Ver su historia</Link>
+                      )}
+                      {canFilterByActor && (
+                        <Button variant="secondary" aria-label={`Ver solo las acciones de ${who.label}`}
+                          onClick={() => {
+                            setChosenActor(who.filterable)
+                            show(applied, who.filterable?.id)
+                          }}>Ver solo sus acciones</Button>
+                      )}
                     </div>
                   )}
                 </li>
