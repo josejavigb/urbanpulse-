@@ -130,6 +130,33 @@ public class IncidentService {
     }
 
     /**
+     * Reportes de una incidencia para el personal, del más reciente al más antiguo, paginados por cursor (spec 018,
+     * criterio 18). El acceso es el del detalle. El controlador valida pageSize (1-100).
+     * @throws ForbiddenException si quien pide no es OPERATOR, TECHNICIAN ni ADMIN, aunque la incidencia no exista
+     * @throws IncidentNotFoundException si no existe, está absorbida o queda fuera del ámbito del técnico
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<IncidentReportResponse> findReports(Long id, int pageSize, String pageToken) {
+        // El rol antes que la incidencia: la lista lleva lo que aportaron otros, y el 403 no revela si existe
+        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        Long incidentId = checkAccess(id, false).incident().getId();
+        Limit limit = Limit.of(pageSize + 1);
+        List<Report> fetched = cursor == null
+                ? reportRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
+                : reportRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        return CursorPage.of(fetched, pageSize,
+                report -> new PageCursor(report.getCreatedAt(), report.getId()), IncidentService::toReportResponse);
+    }
+
+    private static IncidentReportResponse toReportResponse(Report report) {
+        return new IncidentReportResponse(report.getId(), report.getReporterId(), report.getTitle(),
+                report.getDescription(), report.getCategoryId(), report.getLatitude(), report.getLongitude(),
+                report.getLocationSource(), report.getAccuracyMeters(), report.getNormalizedAddress(),
+                report.getCreatedAt());
+    }
+
+    /**
      * Reportantes distintos de los reportes vigentes de una incidencia (spec 018, criterio 15). Como reportsOf, no lee
      * el usuario actual ni exige rol.
      * @throws IncidentNotFoundException si no existe la incidencia

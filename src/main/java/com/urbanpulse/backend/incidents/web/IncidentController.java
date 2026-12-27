@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.incidents.web;
 
 import com.urbanpulse.backend.incidents.CitizenReportCriteria;
+import com.urbanpulse.backend.incidents.IncidentReportResponse;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentSplitResponse;
@@ -78,6 +79,22 @@ public class IncidentController {
     @GetMapping("/{id}")
     public IncidentResponse getIncident(@PathVariable Long id) {
         return incidentService.findForCurrentUser(id);
+    }
+
+    /** Reportes de una incidencia, solo para el personal (spec incidents/018): de aquí sale el reportId de :split. */
+    @ApiResponse(responseCode = "200", description = "OK", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "400", description = "pageToken no válido: INVALID_PAGE_TOKEN", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "403", description = "Requiere el rol OPERATOR, TECHNICIAN o ADMIN", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "404", description = "INCIDENT_NOT_FOUND: no existe, está absorbida o queda fuera del ámbito del técnico", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @GetMapping("/{id}/reports")
+    public CursorPage<IncidentReportResponse> findReports(
+            @PathVariable Long id,
+            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int pageSize,
+            @RequestParam(required = false) String pageToken) {
+        return incidentService.findReports(id, pageSize, pageToken);
     }
 
     /**

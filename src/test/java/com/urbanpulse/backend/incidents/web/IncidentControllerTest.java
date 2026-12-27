@@ -14,6 +14,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.urbanpulse.backend.incidents.CitizenReportCriteria;
 import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.incidents.IncidentReportResponse;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentNotSplittableException;
@@ -154,6 +155,50 @@ class IncidentControllerTest {
                 Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"),
                 Arguments.of(new ReportNotFoundException(43L), 404, "REPORT_NOT_FOUND"),
                 Arguments.of(new IncidentNotSplittableException(42L), 409, "INCIDENT_NOT_SPLITTABLE"));
+    }
+
+    @Test
+    void findReports_withDefaults_returns200WithPage() throws Exception {
+        // given
+        var report = new IncidentReportResponse(43L, 7L, "Farola apagada", null, 3L, 36.72, -4.42, LocationSource.MAP,
+                null, null, NOW);
+        when(incidentService.findReports(42L, 20, null)).thenReturn(new CursorPage<>(List.of(report), "tok"));
+
+        // when / then
+        mvc.perform(get("/api/v1/incidents/42/reports"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].id").value(43))
+                .andExpect(jsonPath("$.items[0].reporterId").value(7))
+                .andExpect(jsonPath("$.items[0].createdAt").value("2026-10-24T09:30:00Z"))
+                .andExpect(jsonPath("$.nextPageToken").value("tok"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"0", "101"})
+    void findReports_withPageSizeOutOfRange_returns422WithoutCallingService(String pageSize) throws Exception {
+        mvc.perform(get("/api/v1/incidents/42/reports").param("pageSize", pageSize))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+        verifyNoInteractions(incidentService);
+    }
+
+    @ParameterizedTest
+    @MethodSource("findReportsErrors")
+    void findReports_whenTheServiceRefuses_returnsItsProblemDetail(RuntimeException error, int status, String code)
+            throws Exception {
+        when(incidentService.findReports(42L, 20, "x")).thenThrow(error);
+
+        mvc.perform(get("/api/v1/incidents/42/reports").param("pageToken", "x"))
+                .andExpect(status().is(status))
+                .andExpect(jsonPath("$.code").value(code));
+    }
+
+    private static Stream<Arguments> findReportsErrors() {
+        return Stream.of(
+                Arguments.of(new PageCursor.InvalidPageTokenException("x"), 400, "INVALID_PAGE_TOKEN"),
+                Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
+                Arguments.of(new ForbiddenException(), 403, "FORBIDDEN"),
+                Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"));
     }
 
     @Test

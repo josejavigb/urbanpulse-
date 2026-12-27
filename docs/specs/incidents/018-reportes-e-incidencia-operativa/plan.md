@@ -181,7 +181,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `IncidentReportsIntegrationTest`: dos reportes después de unir, uno en cada incidencia después de separar, paginación con `pageSize=1` y con el mismo `createdAt`, técnico dentro y fuera de su ámbito (200 y 404) y absorbida (404);
   - test web: 400 con un `pageToken` no válido, 401, 403 para `CITIZEN` (también el reportante) y `AUDITOR`, y 422 con `pageSize` fuera de rango.
 - **Verificar:** `./mvnw -Dtest='IncidentReportsIntegrationTest,IncidentControllerTest,PaginationContractTest' test`, y regenerar `OpenApiContractTest -DupdateSnapshot=true`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 13. Cierre de la PR 2
 

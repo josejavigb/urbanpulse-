@@ -476,6 +476,20 @@
         },
         "type": "object"
       },
+      "CursorPageIncidentReportResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentReportResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "CursorPageIncidentSummary": {
         "properties": {
           "items": {
@@ -843,6 +857,56 @@
               "HIGH",
               "URGENT"
             ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "IncidentReportResponse": {
+        "properties": {
+          "accuracyMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "locationSource": {
+            "enum": [
+              "GPS",
+              "MAP",
+              "MANUAL"
+            ],
+            "type": "string"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "normalizedAddress": {
+            "type": "string"
+          },
+          "reporterId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
             "type": "string"
           }
         },
@@ -3464,6 +3528,87 @@
         },
         "tags": [
           "priority-controller"
+        ]
+      }
+    },
+    "/api/v1/incidents/{id}/reports": {
+      "get": {
+        "operationId": "findReports",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageIncidentReportResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "pageToken no válido: INVALID_PAGE_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Requiere el rol OPERATOR, TECHNICIAN o ADMIN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "INCIDENT_NOT_FOUND: no existe, está absorbida o queda fuera del ámbito del técnico"
+          }
+        },
+        "tags": [
+          "incident-controller"
         ]
       }
     },
