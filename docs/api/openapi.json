@@ -213,6 +213,9 @@
           "detail": {
             "type": "string"
           },
+          "fromStatus": {
+            "type": "string"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
@@ -226,6 +229,9 @@
             "type": "integer"
           },
           "resourceType": {
+            "type": "string"
+          },
+          "toStatus": {
             "type": "string"
           }
         },
