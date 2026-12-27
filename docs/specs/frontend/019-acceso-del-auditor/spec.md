@@ -64,6 +64,8 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 
 12. Dado la tabla de rutas, entonces `AUDITOR` solo puede abrir `/audit-logs`, `/notifications` y `/profile`. `/incidents/new` e `/incidents/:id` dejan de estar abiertas a todos los roles y pasan a `CITIZEN` y al personal operativo (`OPERATOR`, `TECHNICIAN` y `ADMIN`), con el mismo comportamiento para ellos. El test de navegación que recorre todas las rutas con su primer rol sigue cubriendo cada una.
    > **Nota (2026-12-12):** [`incidents/017`](../../incidents/017-alta-auditada-y-medida/spec.md) deja el alta solo al ciudadano: `/incidents/new` pasa a `CITIZEN` y el personal ya no ve «Nueva». Afecta a este criterio. Lo de aquí es la decisión original.
+   >
+   > **Nota (2026-12-27):** la spec [`frontend/021`](../021-panel-de-auditoria/spec.md) da al auditor una pantalla más, `/audit-panel`, con su acceso "Panel" en la cabecera. Afecta a este criterio y al 2. Además, las entradas de `/audit-logs` con UUID ganan el botón "Ver su historia".
 
 **General**
 
