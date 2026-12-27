@@ -14,8 +14,8 @@ type Props = {
 }
 
 /**
- * "¿Seguro?" para las acciones sin motivo: "Empezar" y "Cerrar" del personal (spec frontend/002, decisión 5) y "Sí, está
- * resuelta" del ciudadano (spec lifecycle/016, decisión 9). Un toque por error no cambia el estado: solo "Confirmar"
+ * "¿Seguro?" para las acciones sin motivo: "Empezar" del personal (spec frontend/002, decisión 5) y "Sí, está resuelta"
+ * del ciudadano (spec lifecycle/016, decisión 9). Un toque por error no cambia el estado: solo "Confirmar"
  * llama a la API.
  */
 export function ConfirmForm({ title, onConfirm, onCancel, onDone, onSending, onRefresh }: Props) {

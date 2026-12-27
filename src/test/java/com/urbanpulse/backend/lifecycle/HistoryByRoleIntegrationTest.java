@@ -111,7 +111,7 @@ class HistoryByRoleIntegrationTest {
         start = change(technician, "ASSIGNED", "IN_PROGRESS", null);
         reassign = change(operator, "IN_PROGRESS", "ASSIGNED", "Cambio de cuadrilla");
         resolve = change(technician, "IN_PROGRESS", "RESOLVED", "Farola cambiada");
-        close = change(operator, "RESOLVED", "CLOSED", null);
+        close = change(operator, "RESOLVED", "CLOSED", "Comprobado en la zona");
         confirm = change(citizen, "RESOLVED", "CLOSED", "Resolución confirmada por el ciudadano");
         deadline = change(null, "RESOLVED", "CLOSED", "Cierre automático por plazo: 7 días resuelta sin reabrir");
         reopen = change(citizen, "RESOLVED", "REOPENED", "Sigue apagada");
@@ -136,7 +136,7 @@ class HistoryByRoleIntegrationTest {
                 item(reopen, SELF, reopen.reason()),
                 item(deadline, SYSTEM, deadline.reason()),
                 item(confirm, SELF, confirm.reason()),
-                item(close, HIDDEN_STAFF, null),
+                item(close, HIDDEN_STAFF, close.reason()),
                 item(resolve, HIDDEN_STAFF, resolve.reason()),
                 item(reassign, HIDDEN_STAFF, null),
                 item(start, HIDDEN_STAFF, null),
@@ -159,7 +159,7 @@ class HistoryByRoleIntegrationTest {
                 item(reopen, REPORTER, reopen.reason()),
                 item(deadline, SYSTEM, deadline.reason()),
                 item(confirm, REPORTER, confirm.reason()),
-                item(close, HIDDEN_STAFF, null),
+                item(close, HIDDEN_STAFF, close.reason()),
                 item(resolve, technicianName, resolve.reason()),
                 item(reassign, operatorName, reassign.reason()),
                 item(start, technicianName, null),
@@ -190,7 +190,7 @@ class HistoryByRoleIntegrationTest {
                 item(reopen, REPORTER, reopen.reason()),
                 item(deadline, SYSTEM, deadline.reason()),
                 item(confirm, REPORTER, confirm.reason()),
-                item(close, SELF, null),
+                item(close, SELF, close.reason()),
                 item(resolve, technicianActor, resolve.reason()),
                 item(reassign, SELF, reassign.reason()),
                 item(start, technicianActor, null),
@@ -246,7 +246,7 @@ class HistoryByRoleIntegrationTest {
                 item(reopen, REPORTER, reopen.reason()),
                 item(deadline, SYSTEM, deadline.reason()),
                 item(confirm, REPORTER, confirm.reason()),
-                item(close, operatorActor, null),
+                item(close, operatorActor, close.reason()),
                 item(resolve, technicianActor, resolve.reason()),
                 item(reassign, operatorActor, reassign.reason()),
                 item(start, technicianActor, null),

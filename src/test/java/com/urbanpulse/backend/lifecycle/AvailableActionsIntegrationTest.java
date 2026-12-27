@@ -274,7 +274,7 @@ class AvailableActionsIntegrationTest {
             case START -> post(path + "start", incidentId);
             case RESOLVE -> withReason(path + "resolve", incidentId);
             case RETURN -> withReason(path + "return", incidentId);
-            case CLOSE -> post(path + "close", incidentId);
+            case CLOSE -> withReason(path + "close", incidentId);
             case REOPEN -> withReason(path + "reopen", incidentId);
             case CONFIRM -> post(path + "confirm", incidentId);
             case SET_PRIORITY -> post(path + "set-priority", incidentId).contentType(MediaType.APPLICATION_JSON)

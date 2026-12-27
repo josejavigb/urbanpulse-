@@ -721,7 +721,7 @@ class StatusChangeServiceTest {
         assertThat(audit.resourceId()).isEqualTo(42L);
         assertThat(audit.actorId()).isEqualTo(7L);
         assertThat(audit.occurredAt()).isEqualTo(saved.getCreatedAt());
-        // Empezar y cerrar no llevan motivo: sin nada que contar, el texto es nulo
+        // Empezar no lleva motivo: sin nada que contar, el texto es nulo
         assertThat(audit.detail()).isEqualTo(saved.getReason() == null ? null : "Motivo: " + saved.getReason());
         assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
         assertThat(audit.fromStatus()).isEqualTo("REPORTED");
@@ -736,7 +736,7 @@ class StatusChangeServiceTest {
                 .thenThrow(new InvalidStatusTransitionException(IncidentStatus.REPORTED, IncidentStatus.CLOSED));
 
         // when
-        catchThrowableOfType(() -> service.close(42L), InvalidStatusTransitionException.class);
+        catchThrowableOfType(() -> service.close(42L, "Comprobado"), InvalidStatusTransitionException.class);
 
         // then
         verify(eventPublisher, never()).publishEvent(any(AuditableAction.class));
@@ -760,8 +760,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN y SET_PRIORITY son de AssignmentService y PriorityService, con sus propios tests
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
+    // ASSIGN y RETURN son de AssignmentService, y SET_PRIORITY, de PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withAnyRole_requiresTheRolesOfItsLifecycleActionFirst(LifecycleAction action) {
         // given
         givenAnyTransitionAndIncident(action);
@@ -781,8 +781,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN y SET_PRIORITY son de AssignmentService y PriorityService, con sus propios tests
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
+    // ASSIGN y RETURN son de AssignmentService, y SET_PRIORITY, de PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withoutTheRole_propagates403AndTouchesNothing(LifecycleAction action) {
         // given
         doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -797,8 +797,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN y SET_PRIORITY son de AssignmentService y PriorityService, con sus propios tests
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
+    // ASSIGN y RETURN son de AssignmentService, y SET_PRIORITY, de PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withoutSession_propagates401AndTouchesNothing(LifecycleAction action) {
         // given
         doThrow(new UnauthenticatedException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -1056,7 +1056,7 @@ class StatusChangeServiceTest {
     // Métrica de cambios de estado (spec 014)
 
     @ParameterizedTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withTheRole_countsItsTargetStatusAfterSavingTheChange(LifecycleAction action) {
         // given (criterios 1 y 3): requestInfo guarda REPORTED -> REPORTED y cuenta REPORTED
         givenAnyTransitionAndIncident(action);
@@ -1128,7 +1128,7 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "SET_PRIORITY"})
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withoutTheRole_countsNothing(LifecycleAction action) {
         // given (criterio 5, 403)
         doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -1262,7 +1262,7 @@ class StatusChangeServiceTest {
             case REQUEST_INFO -> service.requestInfo(42L, "motivo");
             case START -> service.start(42L);
             case RESOLVE -> service.resolve(42L, "nota");
-            case CLOSE -> service.close(42L);
+            case CLOSE -> service.close(42L, "Comprobado");
             case REOPEN -> service.reopen(42L, "motivo");
             case CONFIRM -> service.confirm(42L);
             default -> throw new IllegalArgumentException("No es de StatusChangeService: " + action);

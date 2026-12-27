@@ -123,10 +123,10 @@ public class StatusChangeService {
         return changeVisible(LifecycleAction.RESOLVE, incidentId, resolutionNote);
     }
 
-    /** Cierra una incidencia RESOLVED (OPERATOR, sin motivo). */
+    /** Cierra una incidencia RESOLVED (OPERATOR); el motivo dice qué ha comprobado (spec 027). */
     @Transactional
-    public IncidentResponse close(Long incidentId) {
-        return change(LifecycleAction.CLOSE, incidentId, null);
+    public IncidentResponse close(Long incidentId, String reason) {
+        return change(LifecycleAction.CLOSE, incidentId, reason);
     }
 
     /**

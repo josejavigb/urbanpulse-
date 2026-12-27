@@ -684,12 +684,37 @@ class AssignmentServiceTest {
         assertThat(published(IncidentAssigned.class)).isEmpty();
         assertThat(published(IncidentReturned.class))
                 .containsExactly(new IncidentReturned(42L, 5L, returned.getStartedAt()));
+        verify(statusChangeMetrics).countAfterCommit(IncidentStatus.ASSIGNED);
         assertThat(published(AuditableAction.class)).singleElement().satisfies(audit -> {
             assertThat(audit.action()).isEqualTo("INCIDENT_RETURNED");
             assertThat(audit.detail()).isEqualTo("Motivo: Falta una pieza");
             assertThat(audit.fromStatus()).isEqualTo("IN_PROGRESS");
             assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
         });
+    }
+
+    @Test
+    void returnToDepartment_withoutTheRole_propagates403AndTouchesNothing() {
+        // given (criterio 9)
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.TECHNICIAN);
+
+        // when / then
+        assertThatThrownBy(() -> service.returnToDepartment(42L, "Falta una pieza"))
+                .isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher,
+                statusChangeMetrics);
+    }
+
+    @Test
+    void returnToDepartment_withoutSession_propagates401AndTouchesNothing() {
+        // given (criterio 9)
+        doThrow(new UnauthenticatedException()).when(currentUserService).requireAnyRole(Role.TECHNICIAN);
+
+        // when / then
+        assertThatThrownBy(() -> service.returnToDepartment(42L, "Falta una pieza"))
+                .isInstanceOf(UnauthenticatedException.class);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher,
+                statusChangeMetrics);
     }
 
     @Test

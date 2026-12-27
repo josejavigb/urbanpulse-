@@ -101,8 +101,9 @@ export function StaffActionPanel({ incidentId, status, priority, actions, disabl
       case 'SET_PRIORITY':
         return <PriorityForm title={TITLES[action]} incidentId={incidentId} priority={priority} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
       case 'START':
-      case 'CLOSE':
         return <ConfirmForm title={TITLES[action]} onConfirm={() => runAction(incidentId, action)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
+      case 'CLOSE':
+        return <ReasonForm title={TITLES[action]} reasonLabel="Qué has comprobado" notice="Al cerrarla ya no se podrá reabrir." onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
       default:
         return <ReasonForm title={TITLES[action]} onSubmit={reason => runAction(incidentId, action, reason)} onCancel={close} onDone={onDone} onSending={setSending} onRefresh={onChanged} />
     }

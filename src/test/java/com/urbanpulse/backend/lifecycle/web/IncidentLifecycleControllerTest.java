@@ -58,12 +58,12 @@ class IncidentLifecycleControllerTest {
 
     private static final String REASON = "Datos completos";
 
-    // Las 7 acciones de la spec lifecycle/001 y :confirm de la 016: :start, :close y :confirm no llevan cuerpo
+    // Las 7 acciones de la spec lifecycle/001 y :confirm de la 016: :start y :confirm no llevan cuerpo
     private static final List<String> ACTIONS =
             List.of("validate", "reject", "request-info", "start", "resolve", "close", "reopen", "confirm");
 
     private static final List<String> ACTIONS_WITH_REASON =
-            List.of("validate", "reject", "request-info", "resolve", "reopen");
+            List.of("validate", "reject", "request-info", "resolve", "close", "reopen");
 
     @Autowired
     private MockMvc mvc;
@@ -278,6 +278,16 @@ class IncidentLifecycleControllerTest {
     }
 
     @Test
+    void close_withoutBody_returns400WithoutCallingService() throws Exception {
+        // when / then (spec lifecycle/027, criterio 15)
+        mvc.perform(post("/api/v1/incidents/42:close"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(statusChanges);
+    }
+
+    @Test
     void return_withReason_returns200WithIncident() throws Exception {
         // given (spec lifecycle/027)
         when(assignments.returnToDepartment(42L, "Falta una pieza")).thenReturn(incident());
@@ -461,7 +471,7 @@ class IncidentLifecycleControllerTest {
             case "request-info" -> target.requestInfo(eq(42L), eq(reason));
             case "start" -> target.start(eq(42L));
             case "resolve" -> target.resolve(eq(42L), eq(reason));
-            case "close" -> target.close(eq(42L));
+            case "close" -> target.close(eq(42L), eq(reason));
             case "reopen" -> target.reopen(eq(42L), eq(reason));
             case "confirm" -> target.confirm(eq(42L));
             default -> throw new IllegalArgumentException(action);

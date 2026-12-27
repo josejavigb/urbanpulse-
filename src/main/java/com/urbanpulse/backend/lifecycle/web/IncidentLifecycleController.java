@@ -161,9 +161,9 @@ public class IncidentLifecycleController {
         return assignments.returnToDepartment(id, request.reason());
     }
 
-    /** Cierra la incidencia (OPERATOR); no lleva motivo. */
+    /** Cierra la incidencia (OPERATOR); el motivo dice qué ha comprobado (spec 027). */
     @ApiResponse(responseCode = "200", description = "OK")
-    @ApiResponse(responseCode = "400", description = "Petición mal formada (id no numérico): MALFORMED_REQUEST", content = @Content(
+    @ApiResponse(responseCode = "400", description = "Petición mal formada (id no numérico o cuerpo que no se puede interpretar): MALFORMED_REQUEST", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
@@ -173,9 +173,11 @@ public class IncidentLifecycleController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409", description = "Transición no permitida o incidencia bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
+    @ApiResponse(responseCode = "422", description = "Petición no válida: VALIDATION_ERROR", content = @Content(
+            mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @PostMapping("/{id}:close")
-    public IncidentResponse close(@PathVariable Long id) {
-        return statusChanges.close(id);
+    public IncidentResponse close(@PathVariable Long id, @Valid @RequestBody StatusChangeRequest request) {
+        return statusChanges.close(id, request.reason());
     }
 
     /** Reabre la incidencia (CITIZEN solo las suyas, u OPERATOR); el motivo es obligatorio. */

@@ -297,7 +297,8 @@ class VolumeDataIntegrationTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RESOLVED"));
         }
         for (Long id : resolved) {
-            mvc.perform(post("/api/v1/incidents/{id}:close", id).header("Authorization", operator))
+            mvc.perform(post("/api/v1/incidents/{id}:close", id).header("Authorization", operator)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Comprobada en la zona\"}"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"));
         }
     }

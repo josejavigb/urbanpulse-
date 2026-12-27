@@ -591,12 +591,32 @@ class StatusChangeIntegrationTest {
     }
 
     @Test
+    void close_withReason_closesAndTheCitizenReadsIt_andWithoutReasonChangesNothing() throws Exception {
+        // given (spec 027, criterios 14 y 15)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedIncidentOf(citizen);
+        asUser(Role.OPERATOR);
+
+        // when / then: sin motivo no se cierra
+        assertThat(action(incidentId, "close", null).getResponse().getStatus()).isEqualTo(422);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(changesOf(incidentId)).isEmpty();
+
+        // when / then: con motivo sí, y el ciudadano lo lee
+        assertThat(action(incidentId, "close", "Comprobado en la zona").getResponse().getStatus()).isEqualTo(200);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.CLOSED);
+        asUser(citizen, Role.CITIZEN);
+        assertThat(JsonPath.<String>read(history(incidentId, null, null).getResponse().getContentAsString(),
+                "$.items[0].reason")).isEqualTo("Comprobado en la zona");
+    }
+
+    @Test
     void confirm_afterTheOperatorCloses_returns409() throws Exception {
         // given (spec 016, criterio 11): el operador cierra con :close, que sigue funcionando desde RESOLVED
         long citizen = NEXT_USER.incrementAndGet();
         long incidentId = resolvedIncidentOf(citizen);
         asUser(Role.OPERATOR);
-        MvcResult close = action(incidentId, "close", null);
+        MvcResult close = action(incidentId, "close", "Comprobado en la zona");
         asUser(citizen, Role.CITIZEN);
 
         // when
@@ -608,7 +628,8 @@ class StatusChangeIntegrationTest {
         assertThat(JsonPath.<String>read(confirm.getResponse().getContentAsString(), "$.code"))
                 .isEqualTo("INVALID_STATUS_TRANSITION");
         assertThat(changesOf(incidentId)).singleElement()
-                .satisfies(change -> assertThat(change).containsEntry("to_status", "CLOSED").containsEntry("reason", null));
+                .satisfies(change -> assertThat(change).containsEntry("to_status", "CLOSED")
+                        .containsEntry("reason", "Comprobado en la zona"));
     }
 
     private long resolvedIncidentOf(long reporterId) {
@@ -655,9 +676,9 @@ class StatusChangeIntegrationTest {
         jdbc.update("update assignments set technician_id = ? where incident_id = ?", technicianId, incidentId);
     }
 
-    // :start, :close y :confirm no llevan motivo; el resto de acciones, sí
+    // :start y :confirm no llevan motivo; el resto de acciones, sí
     private static String reasonFor(String action) {
-        if (List.of("start", "close", "confirm").contains(action)) {
+        if (List.of("start", "confirm").contains(action)) {
             return null;
         }
         return REASON;
@@ -665,7 +686,7 @@ class StatusChangeIntegrationTest {
 
     private MvcResult action(long incidentId, String action, String reason) throws Exception {
         var request = post("/api/v1/incidents/" + incidentId + ":" + action);
-        if (!List.of("start", "close", "confirm").contains(action)) {
+        if (!List.of("start", "confirm").contains(action)) {
             String body = "{}";
             if (reason != null) {
                 body = "{\"reason\":\"" + reason + "\"}";

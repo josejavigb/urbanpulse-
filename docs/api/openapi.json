@@ -3752,6 +3752,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -3771,7 +3781,7 @@
                 }
               }
             },
-            "description": "Petición mal formada (id no numérico): MALFORMED_REQUEST"
+            "description": "Petición mal formada (id no numérico o cuerpo que no se puede interpretar): MALFORMED_REQUEST"
           },
           "401": {
             "content": {
@@ -3812,6 +3822,16 @@
               }
             },
             "description": "Transición no permitida o incidencia bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición no válida: VALIDATION_ERROR"
           }
         },
         "tags": [

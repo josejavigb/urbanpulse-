@@ -26,7 +26,7 @@ class LifecycleActionTest {
                 Arguments.of(LifecycleAction.RESOLVE, IncidentStatus.RESOLVED, Set.of(Role.TECHNICIAN), true),
                 // Spec lifecycle/027: el técnico devuelve la que había empezado
                 Arguments.of(LifecycleAction.RETURN, IncidentStatus.ASSIGNED, Set.of(Role.TECHNICIAN), true),
-                Arguments.of(LifecycleAction.CLOSE, IncidentStatus.CLOSED, Set.of(Role.OPERATOR), false),
+                Arguments.of(LifecycleAction.CLOSE, IncidentStatus.CLOSED, Set.of(Role.OPERATOR), true),
                 Arguments.of(LifecycleAction.REOPEN, IncidentStatus.REOPENED, Set.of(Role.CITIZEN, Role.OPERATOR), true),
                 // Spec lifecycle/016, decisión 3: el ciudadano confirma la resolución
                 Arguments.of(LifecycleAction.CONFIRM, IncidentStatus.CLOSED, Set.of(Role.CITIZEN), false),
