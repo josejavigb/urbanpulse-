@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -36,6 +37,9 @@ import tools.jackson.databind.json.JsonMapper;
 class AuditStatsIntegrationTest {
 
     private static final ZoneId MADRID = ZoneId.of("Europe/Madrid");
+
+    private static final List<String> LIFE_CYCLE = List.of("REPORTED", "VALIDATED", "ASSIGNED", "IN_PROGRESS",
+            "RESOLVED", "REOPENED", "CLOSED", "REJECTED");
 
     @Autowired
     private MockMvc mvc;
@@ -163,7 +167,24 @@ class AuditStatsIntegrationTest {
     }
 
     @Test
-    void medianAndP90AreTheOnesCalculatedByHandInAlphabeticalOrder() throws Exception {
+    void stateDurationsFollowTheLifeCycleAndUnknownStatesGoLastAlphabetically() throws Exception {
+        Instant start = madrid("2045-09-01T00:00:00");
+        for (String status : List.of("ZOMBIE", "CLOSED", "IN_PROGRESS", "REJECTED", "REPORTED", "ARCHIVED",
+                "REOPENED", "ASSIGNED", "RESOLVED", "VALIDATED")) {
+            UUID incident = UUID.randomUUID();
+            // Entra en el estado y sale de él: un único periodo terminado
+            ingest("INCIDENT_STATUS_SET", start, incident, "NONE", status);
+            ingest("INCIDENT_STATUS_SET", start.plus(1, ChronoUnit.HOURS), incident, status, "NONE");
+        }
+
+        assertThat(items("state-durations", "2045-09-01", "2045-09-30", null))
+                .extracting(item -> item.get("status"))
+                .containsExactly("REPORTED", "VALIDATED", "ASSIGNED", "IN_PROGRESS", "RESOLVED", "REOPENED",
+                        "CLOSED", "REJECTED", "ARCHIVED", "ZOMBIE");
+    }
+
+    @Test
+    void medianAndP90AreTheOnesCalculatedByHandInLifeCycleOrder() throws Exception {
         Instant start = madrid("2034-02-01T00:00:00");
         for (int hours : new int[] {10, 1, 4, 2, 3}) {
             reported(start, start.plus(hours, ChronoUnit.HOURS));
@@ -176,10 +197,10 @@ class AuditStatsIntegrationTest {
 
         List<Map<String, Object>> items = items("state-durations", "2034-02-01", "2034-02-28", null);
 
-        assertThat(items).extracting(item -> item.get("status")).containsExactly("ASSIGNED", "REPORTED");
-        assertDuration(items.get(0), 1.5, 1.9, 2);
+        assertThat(items).extracting(item -> item.get("status")).containsExactly("REPORTED", "ASSIGNED");
         // p90 entre el cuarto y el quinto valor: 4 + 0,6 * (10 - 4)
-        assertDuration(items.get(1), 3, 7.6, 5);
+        assertDuration(items.get(0), 3, 7.6, 5);
+        assertDuration(items.get(1), 1.5, 1.9, 2);
     }
 
     private static void assertDuration(Map<String, Object> item, double median, double p90, int sampleSize) {
@@ -302,7 +323,9 @@ class AuditStatsIntegrationTest {
 
         List<Map<String, Object>> items = items("state-durations", from, to, null);
         assertThat(items).isNotEmpty().extracting(item -> item.get("status"))
-                .containsExactlyElementsOf(List.copyOf(hours.keySet()));
+                .containsExactlyElementsOf(hours.keySet().stream()
+                        .sorted(Comparator.comparingInt(LIFE_CYCLE::indexOf))
+                        .toList());
         for (Map<String, Object> item : items) {
             List<Double> sorted = hours.get((String) item.get("status")).stream().sorted().toList();
             assertDuration(item, percentile(sorted, 0.5), percentile(sorted, 0.9), sorted.size());
