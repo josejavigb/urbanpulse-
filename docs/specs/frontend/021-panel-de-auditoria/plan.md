@@ -26,7 +26,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - `src/api/generated.test.ts`: el contrato del servicio tiene `/api/v1/audit-events`. Si no se genera, no compila.
   - `src/api/auditProxy.test.ts`, nuevo: lee la configuración con `resolveConfig` de Vite y comprueba el destino, que se quita el prefijo y que ninguna clave del proxy coincide con `/audit-logs` ni con `/audit-panel`. Con el servicio parado responde 502 y lo que se escribe no lleva el UUID.
 - Verificar: `npm run build && npx vitest run src/api` y, en la raíz, `docker compose --profile app build frontend`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Peticiones y estados (criterios 12, 13 y 23 a 26)
 
