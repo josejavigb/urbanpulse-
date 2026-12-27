@@ -5,6 +5,10 @@ spring:
     url: ${AUDIT_DB_URL}
     username: ${AUDIT_DB_USER}
     password: ${AUDIT_DB_PASSWORD}
+    hikari:
+      # 3 s por una conexión y no 30: menos que los 5 s que la aplicación espera una respuesta (ADR-0025),
+      # así recibe un error claro y reenvía el evento después
+      connection-timeout: 3000
   flyway:
     enabled: true
   cache:
