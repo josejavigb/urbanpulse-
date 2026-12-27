@@ -90,7 +90,15 @@ select.up-field__control { cursor: pointer; }
 
 
 /* Tabla con barras (BarTable): si no cabe, se desplaza ella y no la página */
-.up-bars { min-width: 0; max-height: 360px; overflow: auto; }
+.up-bars-frame { position: relative; min-width: 0; }
+.up-bars { overflow: auto; }
+.up-bars--limited { max-height: 360px; }
+/* Sobre el borde inferior, sin ocupar sitio: en el móvil no se ven las barras de desplazamiento */
+.up-bars__more {
+  position: absolute; inset: auto 0 0; padding-top: 28px; pointer-events: none;
+  background: linear-gradient(transparent, var(--up-surface) 28px);
+  color: var(--up-ink); font-size: 13px; font-weight: 600; text-align: center;
+}
 /* Las columnas de cifras miden lo mismo: así sus barras se pueden comparar entre sí */
 .up-bars table { width: 100%; min-width: 280px; table-layout: fixed; border-collapse: collapse; }
 .up-bars thead th:first-child { width: 34%; }

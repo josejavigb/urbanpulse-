@@ -24,7 +24,7 @@ export function ActivityCard({ list, groupBy }: Props) {
     <IndicatorCard title="Actividad" list={list}>
       <SelectField label="Acción" value={type} onChange={setChosen}
         options={types.map(value => ({ value, label: actionLabel(value) }))} />
-      <BarTable caption={`${actionLabel(type)}, por ${weekly ? 'semana' : 'día'}`} rowHeading={weekly ? 'Semana' : 'Día'}
+      <BarTable limited caption={`${actionLabel(type)}, por ${weekly ? 'semana' : 'día'}`} rowHeading={weekly ? 'Semana' : 'Día'}
         columns={[{ label: 'Acciones' }]}
         rows={items.filter(item => item.type === type).map(item => (
           { id: item.periodStart, label: periodLabel(item.periodStart, groupBy), cells: [countCell(item.count)] }

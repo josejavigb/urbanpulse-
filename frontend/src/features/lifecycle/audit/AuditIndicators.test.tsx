@@ -168,6 +168,24 @@ describe('Indicadores (spec frontend/021)', () => {
     expect(card('Reabiertas y rechazadas')).toHaveTextContent('Cuenta acciones, no incidencias distintas.')
   })
 
+  it('solo las tablas por periodo limitan su altura, y avisan de que hay más filas (criterio 37)', async () => {
+    // jsdom no mide: todas las tablas dicen tener más contenido del que se ve
+    const heights = [
+      vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockReturnValue(800),
+      vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(360),
+    ]
+    respond()
+    await open()
+
+    const hints = (name: string) => within(card(name)).queryAllByText('Más filas ↓')
+    for (const name of ['Actividad', 'Reabiertas y rechazadas']) expect(hints(name)).toHaveLength(1)
+    for (const name of ['Actividad por persona', 'Tiempo en cada estado']) {
+      expect(hints(name)).toHaveLength(0)
+      expect(within(card(name)).getByRole('region')).not.toHaveClass('up-bars--limited')
+    }
+    heights.forEach(spy => spy.mockRestore())
+  })
+
   it('con un 422 explica el periodo una sola vez, sin tarjetas (criterio 22)', async () => {
     const invalid: Answer = params => (params.get('from') ? undefined : failure(422, 'VALIDATION_ERROR')())
     const requests = respond(Object.fromEntries(NAMES.map(name => [name, invalid])))

@@ -12,7 +12,7 @@ export function ReopenedRejectedCard({ list, groupBy }: Props) {
   const weekly = groupBy === 'WEEK'
   return (
     <IndicatorCard title="Reabiertas y rechazadas" list={list}>
-      <BarTable caption={`Reabiertas y rechazadas, por ${weekly ? 'semana' : 'día'}`} rowHeading={weekly ? 'Semana' : 'Día'}
+      <BarTable limited caption={`Reabiertas y rechazadas, por ${weekly ? 'semana' : 'día'}`} rowHeading={weekly ? 'Semana' : 'Día'}
         columns={[{ label: 'Reabiertas' }, { label: 'Rechazadas' }]}
         rows={(list.items ?? []).map(item => ({
           id: item.periodStart,
