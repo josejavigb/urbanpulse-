@@ -323,6 +323,7 @@ Cada spec lleva una nota con fecha que enlaza a esta. Su texto no se cambia.
 | [018](../018-reasignar-en-curso/spec.md) | Fuera de alcance: que el técnico la devuelva | Existe `:return` |
 | [018](../018-reasignar-en-curso/spec.md) | Decisión 2: solo `:assign` lleva a `ASSIGNED` | También `:return`, solo desde en curso |
 | [018](../018-reasignar-en-curso/spec.md) | Decisión 9 y criterio 19: el estado de origen va en el texto de la auditoría | Va en `fromStatus` |
+| [020](../020-servicio-auditoria-minimo/spec.md) | El ejemplo de texto empieza por los dos estados | Van solo en sus campos |
 | [023](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) | Las dos tablas de acciones | Las de esta spec |
 | [023](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) | Una rechazada es siempre 404 para el técnico | La ve, si se rechazó ya asignada a su departamento |
 | [incidents/002](../../incidents/002-api-cambio-estado/spec.md) | Tabla y criterio 1: las transiciones permitidas | Una más, `ASSIGNED → REJECTED` |
