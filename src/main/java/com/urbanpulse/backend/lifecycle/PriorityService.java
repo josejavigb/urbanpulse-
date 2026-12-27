@@ -18,12 +18,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.UUID;
 
 /**
- * Prioridad de una incidencia (spec lifecycle/004, RF10): fijarla con un motivo, a mano o aceptando la sugerida para
- * su categoría (spec lifecycle/012), y consultar su historial. Las reglas de la incidencia (estado final y prioridad
- * repetida) las comprueba IncidentService.changePriority; aquí se exige el rol, se comprueba la sugerencia aceptada,
- * se guarda el PriorityChange, se audita y se publica IncidentPriorityChanged (spec lifecycle/011).
+ * Prioridad de una incidencia, a mano o aceptando la sugerida para su categoría (specs lifecycle/004 y 012, RF10). Las
+ * reglas de la incidencia las comprueba IncidentService.changePriority.
  */
 @Service
 public class PriorityService {
@@ -49,12 +48,8 @@ public class PriorityService {
     }
 
     /**
-     * Fija la prioridad de una incidencia con motivo. El cambio, el historial, la auditoría y el evento van en una
-     * transacción (decisión 8): si falla el guardado del PriorityChange, la prioridad no cambia y no se publica nada.
-     * Orden de errores (decisión 10): rol (401, 403) y después los de changePriority (404, 409). Con
-     * acceptedSuggestion = true (spec lifecycle/012, decisiones 6 y 9), la sugerencia de la categoría se comprueba
-     * después de changePriority y antes de guardar, con la incidencia que devuelve: si no la hay o no coincide, 422, se
-     * deshace todo y no se publica nada. Nulo vale false. El evento sale igual con la prioridad sugerida aceptada.
+     * Fija la prioridad con su motivo. La sugerencia se comprueba después de changePriority porque el 404 y el 409 van
+     * antes que su 422 (spec 012, decisiones 6 y 9); si no coincide, se deshace todo.
      */
     @Transactional
     public IncidentResponse setPriority(Long incidentId, IncidentPriority priority, String reason,
@@ -69,15 +64,19 @@ public class PriorityService {
         }
         PriorityChange saved = priorityChangeRepository.save(PriorityChange.record(incidentId, actorId,
                 change.oldPriority(), priority, reason, assisted, Instant.now()));
-        // El motivo no va en el detalle: ya está en priority_changes (decisión 9)
-        String detail = priorityLabel(saved.getOldPriority()) + " → " + saved.getNewPriority();
-        eventPublisher.publishEvent(AuditableAction.of(actorId, AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE, incidentId,
-                assisted ? detail + ASSISTED_SUFFIX : detail, saved.getCreatedAt())
-                .withIncident(change.incident().uuid()));
-        // Mismos datos e instante que el cambio guardado (spec 011, decisión 2)
+        eventPublisher.publishEvent(auditOf(change.incident().uuid(), saved));
         eventPublisher.publishEvent(new IncidentPriorityChanged(incidentId, saved.getOldPriority(),
                 saved.getNewPriority(), actorId, saved.getCreatedAt()));
         return change.incident();
+    }
+
+    /** La auditoría del cambio, sin el motivo: ya está en priority_changes (decisión 9). */
+    private static AuditableAction auditOf(UUID incidentUuid, PriorityChange change) {
+
+        String detail = priorityLabel(change.getOldPriority()) + " → " + change.getNewPriority()
+                + (change.isAssisted() ? ASSISTED_SUFFIX : "");
+        return AuditableAction.of(change.getActorId(), AUDIT_ACTION, LifecycleAudit.RESOURCE_TYPE,
+                change.getIncidentId(), detail, change.getCreatedAt()).withIncident(incidentUuid);
     }
 
     /** Exige que la categoría tenga sugerencia y que sea la prioridad pedida (spec lifecycle/012, criterios 12 y 13). */
@@ -95,10 +94,7 @@ public class PriorityService {
         }
     }
 
-    /**
-     * Historial de prioridad, del cambio más reciente al más antiguo, paginado por cursor (criterio 7). Solo para el
-     * personal: el CITIZEN recibe 403 (decisión 6). El controlador valida pageSize (1-100).
-     */
+    /** Historial de prioridad, del cambio más reciente al más antiguo. Solo para el personal (decisión 6). */
     @Transactional(readOnly = true)
     public CursorPage<PriorityChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
 
