@@ -2,6 +2,8 @@
 
 Spec: [spec.md](spec.md) · Issue: **#30** (una sola PR con plan, código, tests y documentación, `Closes #30`)
 
+> **Nota (2026-12-27):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) quita los dos estados del texto de la auditoría. Van solo en `fromStatus` y `toStatus`.
+
 ## Contexto
 
 RF11: el operador asigna una incidencia validada a un departamento y la reasigna si hace falta, dejando constancia de quién, cuándo y por qué. El técnico que acepta el trabajo queda guardado y solo él puede resolverla. La spec 002 está en `develop` (#100) y pasa a `aprobada` con este plan.

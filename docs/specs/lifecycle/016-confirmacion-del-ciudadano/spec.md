@@ -10,6 +10,8 @@ fecha: 2026-12-08
 
 Issue: #228 · Cierra la deuda D-L17 · Depende de las specs `lifecycle/001` (cambios de estado), `lifecycle/003` (avisos), `lifecycle/006` (cierre por plazo), `lifecycle/014` (métrica) y `frontend/002` ("Reabrir" del ciudadano), todas implementadas.
 
+> **Nota (2026-12-27):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) cambia la decisión 7: el texto de la auditoría lleva solo el motivo, y los estados van en sus campos.
+
 ## Objetivo
 
 Que el ciudadano que reportó una incidencia pueda decir, cuando está `RESOLVED`, si el problema está arreglado: si lo confirma, se cierra; si no, la reabre con un motivo. Hoy solo puede reabrirla, y la incidencia se cierra sin que confirme nada (D-L17).
