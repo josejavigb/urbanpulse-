@@ -67,6 +67,35 @@ class MetricsIntegrationTest {
     }
 
     @Test
+    void theCacheCountsHitsMissesAndEvictionsAndNoLabelCarriesTheDates() throws Exception {
+        String route = "/api/v1/audit-stats/state-durations?from=2087-03-13&to=2087-04-17";
+        String token = "Bearer " + TestTokens.token("AUDITOR");
+        String before = get(managementPort, "/actuator/prometheus").body();
+
+        assertThat(get(apiPort, route, "Authorization", token).statusCode()).isEqualTo(200);
+        assertThat(get(apiPort, route, "Authorization", token).statusCode()).isEqualTo(200);
+
+        String after = get(managementPort, "/actuator/prometheus").body();
+        assertThat(cacheMetric(after, "cache_gets_total", "result=\"miss\"")
+                - cacheMetric(before, "cache_gets_total", "result=\"miss\"")).isEqualTo(1);
+        assertThat(cacheMetric(after, "cache_gets_total", "result=\"hit\"")
+                - cacheMetric(before, "cache_gets_total", "result=\"hit\"")).isEqualTo(1);
+        assertThat(cacheMetric(after, "cache_evictions_total", "")).isNotNegative();
+        assertThat(cacheMetric(after, "cache_size", "")).isPositive();
+        assertThat(after).doesNotContain("2087-03-13", "2087-04-17");
+    }
+
+    // La única serie de esa métrica en la caché de state-durations; falla si no existe
+    private static double cacheMetric(String metrics, String name, String label) {
+        List<String> lines = metrics.lines()
+                .filter(line -> line.startsWith(name + "{"))
+                .filter(line -> line.contains("cache=\"state-durations\"") && line.contains(label))
+                .toList();
+        assertThat(lines).as("%s %s", name, label).hasSize(1);
+        return Double.parseDouble(lines.get(0).substring(lines.get(0).lastIndexOf(' ') + 1));
+    }
+
+    @Test
     void actuatorOnlyAnswersOnTheManagementPort() throws Exception {
         assertThat(get(managementPort, "/actuator/health").statusCode()).isEqualTo(200);
         assertThat(get(managementPort, "/actuator/prometheus").statusCode()).isEqualTo(200);
