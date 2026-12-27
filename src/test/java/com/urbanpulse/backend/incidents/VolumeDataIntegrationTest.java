@@ -228,6 +228,18 @@ class VolumeDataIntegrationTest {
                 insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
                 select t.incident_id, t.technician_id, 'IN_PROGRESS', 'ASSIGNED', 'Falta una pieza', t.at
                 from target t""");
+        // La asignación del técnico termina y se crea otra en el mismo departamento
+        psql(copy, "-c", """
+                with change as (select incident_id, created_at from status_changes
+                                where from_status = 'IN_PROGRESS' and to_status = 'ASSIGNED')
+                update assignments a set ended_at = c.created_at
+                from change c where a.incident_id = c.incident_id and a.ended_at is null""");
+        psql(copy, "-c", """
+                insert into assignments (incident_id, department_id, assigned_by, started_at)
+                select a.incident_id, a.department_id, a.assigned_by, c.created_at
+                from assignments a
+                         join status_changes c on c.incident_id = a.incident_id and c.created_at = a.ended_at
+                where c.from_status = 'IN_PROGRESS' and c.to_status = 'ASSIGNED'""");
         JdbcTemplate changed = jdbcFor(copy);
         assertThat(changed.queryForObject("""
                 select count(*) from status_changes

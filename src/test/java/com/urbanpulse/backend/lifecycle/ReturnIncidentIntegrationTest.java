@@ -73,6 +73,7 @@ class ReturnIncidentIntegrationTest {
 
     private long department;
     private long operator;
+    private long citizen;
     private long technician;
     private long colleague;
     private long incidentId;
@@ -157,6 +158,37 @@ class ReturnIncidentIntegrationTest {
     }
 
     @Test
+    void return_tellsTheCitizenItIsAssignedAndReachesTheReports() throws Exception {
+        // given: el aviso de la asignación inicial ya ha llegado
+        await().atMost(MAX_WAIT).until(() -> assignedNoticesOfTheCitizen() == 1);
+
+        // when
+        assertThat(status(action("return", REASON))).isEqualTo(200);
+
+        // then (criterio 23): el ciudadano recibe "está asignada" y el panel conserva el departamento
+        await().atMost(MAX_WAIT).until(() -> assignedNoticesOfTheCitizen() == 2);
+        await().atMost(MAX_WAIT).untilAsserted(() -> assertThat(jdbc.queryForMap(
+                "select status, department_id from incident_facts where incident_id = ?", incidentId))
+                .containsEntry("status", "ASSIGNED").containsEntry("department_id", department));
+    }
+
+    @Test
+    void reject_afterReturning_notifiesTheWholeDepartment() throws Exception {
+        // given (criterio 5): devuelta, sin técnico ni equipo, así que le toca a todo el departamento
+        await().atMost(MAX_WAIT).until(() -> notices(technician) == 1);
+        assertThat(status(action("return", REASON))).isEqualTo(200);
+
+        // when
+        as(operator, Role.OPERATOR);
+        assertThat(status(action("reject", "Es privada"))).isEqualTo(200);
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> notices(technician) == 2 && notices(colleague) == 1);
+        assertThat(jdbc.queryForObject("select message from notifications where recipient_id = ?", String.class,
+                colleague)).isEqualTo("Se ha rechazado la incidencia «Farola apagada», que tenías asignada");
+    }
+
+    @Test
     void returnedEvent_repeated_doesNotDuplicateTheNotice() {
         // given (criterio 10)
         IncidentReturned event = new IncidentReturned(incidentId, operator, Instant.now());
@@ -223,7 +255,8 @@ class ReturnIncidentIntegrationTest {
     }
 
     private long report() {
-        when(currentUserService.currentUserId()).thenReturn(NEXT_USER.incrementAndGet());
+        citizen = NEXT_USER.incrementAndGet();
+        when(currentUserService.currentUserId()).thenReturn(citizen);
         return incidentService.create(new ReportIncidentCommand(
                 "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
     }
@@ -257,6 +290,13 @@ class ReturnIncidentIntegrationTest {
     private int notices(long recipientId) {
         return jdbc.queryForObject("select count(*) from notifications where recipient_id = ? and incident_id = ?",
                 Integer.class, recipientId, incidentId);
+    }
+
+    private int assignedNoticesOfTheCitizen() {
+        return jdbc.queryForObject("""
+                select count(*) from notifications
+                where recipient_id = ? and incident_id = ? and message like '%está asignada%'""",
+                Integer.class, citizen, incidentId);
     }
 
     private long department() {

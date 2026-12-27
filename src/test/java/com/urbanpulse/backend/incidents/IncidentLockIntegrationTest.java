@@ -103,7 +103,7 @@ class IncidentLockIntegrationTest {
         CountDownLatch aLocked = new CountDownLatch(1);
         CountDownLatch releaseA = new CountDownLatch(1);
         Future<IncidentStatusTransition> a = inTransaction(() -> {
-            IncidentStatusTransition result = service.changeStatus(id, IncidentStatus.ASSIGNED);
+            IncidentStatusTransition result = service.changeStatus(id, IncidentStatus.REJECTED);
             aLocked.countDown();
             await(releaseA);
             return result;
@@ -111,14 +111,14 @@ class IncidentLockIntegrationTest {
         await(aLocked);
 
         // when: B pide otro destino distinto mientras A tiene la fila
-        Future<IncidentStatusTransition> b = inTransaction(() -> service.changeStatus(id, IncidentStatus.REJECTED));
+        Future<IncidentStatusTransition> b = inTransaction(() -> service.changeStatus(id, IncidentStatus.ASSIGNED));
         awaitAnotherTransactionWaitingForLock();
         releaseA.countDown();
 
-        // then: solo se aplica el primero; B falla porque ya no está en VALIDATED
+        // then: solo se aplica el primero; B falla porque una rechazada ya no se asigna
         a.get(20, TimeUnit.SECONDS);
         assertThat(failureOf(b)).isInstanceOf(InvalidStatusTransitionException.class);
-        assertThat(service.findById(id).status()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(service.findById(id).status()).isEqualTo(IncidentStatus.REJECTED);
     }
 
     @Test
