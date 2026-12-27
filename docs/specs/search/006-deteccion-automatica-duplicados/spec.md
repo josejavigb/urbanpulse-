@@ -11,6 +11,8 @@ fecha: 2026-10-30
 Issue: #56
 
 > Actualizada el 2026-11-05: solo son candidatas las incidencias de la misma categoría (decisión 4 y criterio 8).
+>
+> Actualizada el 2026-12-27: la puntuación suma el parecido del texto (spec `search/014`); la fórmula de la decisión 5 es ahora la cercanía, que pesa 0,6.
 
 ## Objetivo
 
