@@ -41,6 +41,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 @Service
 public class IncidentService {
@@ -229,12 +230,10 @@ public class IncidentService {
 
         PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
         Long reporterId = currentUserService.currentUserId();
-        Limit limit = Limit.of(pageSize + 1);
-        List<Incident> fetched = cursor == null
-                ? incidentRepository.findByReporterIdOrderByCreatedAtDescIdDesc(reporterId, limit)
-                : incidentRepository.findByReporterIdAfter(reporterId, cursor.createdAt(), cursor.id(), limit);
+        List<IncidentSummary> fetched = incidentRepository.findCitizenReports(reporterId,
+                new CitizenReportCriteria(null, null, CitizenReportCriteria.Order.CREATED_AT_DESC), cursor, pageSize + 1);
         return CursorPage.of(fetched, pageSize,
-                incident -> new PageCursor(incident.getCreatedAt(), incident.getId()), this::toSummary);
+                summary -> new PageCursor(summary.createdAt(), summary.id()), Function.identity());
     }
 
     @Transactional(readOnly = true)
@@ -246,14 +245,14 @@ public class IncidentService {
         long reporterId = currentUserService.currentUserId();
         var cursor = new CitizenReportCursor(reporterId, criteria);
         PageCursor after = pageToken == null ? null : cursor.decode(pageToken);
-        List<Incident> fetched = incidentRepository.findCitizenReports(reporterId, criteria, after, pageSize + 1);
+        List<IncidentSummary> fetched =
+                incidentRepository.findCitizenReports(reporterId, criteria, after, pageSize + 1);
         String nextPageToken = null;
         if (fetched.size() > pageSize) {
-            Incident last = fetched.get(pageSize - 1);
-            nextPageToken = cursor.encode(new PageCursor(last.getCreatedAt(), last.getId()));
+            IncidentSummary last = fetched.get(pageSize - 1);
+            nextPageToken = cursor.encode(new PageCursor(last.createdAt(), last.id()));
         }
-        List<IncidentSummary> items = fetched.stream().limit(pageSize).map(this::toSummary).toList();
-        return new CursorPage<>(items, nextPageToken);
+        return new CursorPage<>(fetched.stream().limit(pageSize).toList(), nextPageToken);
     }
 
     /**
@@ -637,19 +636,6 @@ public class IncidentService {
         // El resto de la transaccion del llamante vuelve a esperar como antes
         entityManager.createNativeQuery("set local lock_timeout to default").executeUpdate();
         return incident;
-    }
-
-    private IncidentSummary toSummary(Incident incident) {
-
-        return new IncidentSummary(
-                incident.getId(),
-                incident.getUuid(),
-                incident.getTitle(),
-                incident.getStatus(),
-                incident.getCategoryId(),
-                incident.getCreatedAt(),
-                incident.getUpdatedAt()
-        );
     }
 
     private IncidentSearchCandidate toSearchCandidate(Incident incident) {

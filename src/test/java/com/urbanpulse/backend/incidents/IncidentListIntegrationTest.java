@@ -15,7 +15,6 @@ import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
-import com.urbanpulse.backend.incidents.domain.Incident;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.shared.PageCursor;
 import java.sql.Timestamp;
@@ -36,7 +35,6 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
-import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -104,9 +102,10 @@ class IncidentListIntegrationTest {
         }
 
         // when
-        List<Incident> firstPage = repository.findByReporterIdOrderByCreatedAtDescIdDesc(user, Limit.of(2));
-        List<Incident> afterCursor = repository.findByReporterIdAfter(
-                user, Instant.now().plusSeconds(3600), Long.MAX_VALUE, Limit.of(2));
+        var newestFirst = new CitizenReportCriteria(null, null, CitizenReportCriteria.Order.CREATED_AT_DESC);
+        List<IncidentSummary> firstPage = repository.findCitizenReports(user, newestFirst, null, 2);
+        List<IncidentSummary> afterCursor = repository.findCitizenReports(user, newestFirst,
+                new PageCursor(Instant.now().plusSeconds(3600), Long.MAX_VALUE), 2);
 
         // then
         assertThat(firstPage).hasSize(2);
@@ -361,9 +360,9 @@ class IncidentListIntegrationTest {
         var criteria = new CitizenReportCriteria(IncidentStatus.REPORTED, 7L, CREATED_AT_ASC);
 
         assertThat(repository.findCitizenReports(reporter, criteria, null, 2))
-                .extracting(Incident::getId).containsExactly(first, second);
+                .extracting(IncidentSummary::id).containsExactly(first, second);
         assertThat(repository.findCitizenReports(reporter, criteria, new PageCursor(date, second), 2))
-                .extracting(Incident::getId).containsExactly(third, fourth);
+                .extracting(IncidentSummary::id).containsExactly(third, fourth);
     }
 
     @Test
@@ -448,13 +447,47 @@ class IncidentListIntegrationTest {
                 .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
     }
 
+    // Cada incidencia con su reporte, como las deja el alta (spec 018)
     private long insertFilteredIncident(long reporter, Long categoryId, IncidentStatus status, Instant date) {
         Timestamp timestamp = Timestamp.from(date);
         return jdbc.queryForObject("""
-                INSERT INTO incidents (reporter_id, title, category_id, latitude, longitude, location_source,
-                                       status, created_at, updated_at)
-                VALUES (?, 'Incidencia filtrable', ?, 36.72, -4.42, 'MAP', ?, ?, ?) RETURNING id
+                WITH created AS (
+                    INSERT INTO incidents (reporter_id, title, category_id, latitude, longitude, location_source,
+                                           status, created_at, updated_at)
+                    VALUES (?, 'Incidencia filtrable', ?, 36.72, -4.42, 'MAP', ?, ?, ?) RETURNING *)
+                INSERT INTO reports (id, incident_id, reporter_id, title, category_id, latitude, longitude,
+                                     location_source, created_at)
+                SELECT id, id, reporter_id, title, category_id, latitude, longitude, location_source, created_at
+                FROM created RETURNING id
                 """, Long.class, reporter, categoryId, status.name(), timestamp, timestamp);
+    }
+
+    @Test
+    void findMine_afterMerge_returnsOneRowPerOwnReport() throws Exception {
+        // given: dos reportes propios y uno ajeno, unidos en la incidencia del primero, que pasa a estar en curso
+        long user = nextUser();
+        long first = createFor(user, "Primer reporte");
+        long second = createFor(user, "Segundo reporte");
+        long other = createFor(nextUser(), "Ajeno");
+        as(nextUser(), Role.OPERATOR);
+        service.merge(first, second, "duplicada", UUID.randomUUID());
+        service.merge(first, other, "duplicada", UUID.randomUUID());
+        jdbc.update("update incidents set status = 'IN_PROGRESS' where id = ?", first);
+
+        // when
+        String page = listAs(user, null, null);
+
+        // then: una fila por reporte propio, con su título y el estado de la incidencia vigente
+        assertThat(idsOf(page)).containsExactly(second, first);
+        assertThat(JsonPath.<List<String>>read(page, "$.items[*].title"))
+                .containsExactly("Segundo reporte", "Primer reporte");
+        assertThat(JsonPath.<List<String>>read(page, "$.items[*].status"))
+                .containsExactly("IN_PROGRESS", "IN_PROGRESS");
+        assertThat(JsonPath.<List<String>>read(page, "$.items[*].uuid"))
+                .containsOnly(service.uuidOf(first).toString());
+        var byStatus = new CitizenReportCriteria(IncidentStatus.IN_PROGRESS, null, CREATED_AT_ASC);
+        assertThat(service.findMine(10, null, byStatus).items()).extracting(IncidentSummary::id)
+                .containsExactly(first, second);
     }
 
     private void as(long userId, Role role) {
@@ -483,9 +516,13 @@ class IncidentListIntegrationTest {
 
     private void insertIncident(long userId, String title, Timestamp createdAt) {
         jdbc.update("""
-                INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, status,
-                                       created_at, updated_at)
-                VALUES (?, ?, 36.72, -4.42, 'MAP', 'REPORTED', ?, ?)""",
+                WITH created AS (
+                    INSERT INTO incidents (reporter_id, title, latitude, longitude, location_source, status,
+                                           created_at, updated_at)
+                    VALUES (?, ?, 36.72, -4.42, 'MAP', 'REPORTED', ?, ?) RETURNING *)
+                INSERT INTO reports (id, incident_id, reporter_id, title, latitude, longitude, location_source,
+                                     created_at)
+                SELECT id, id, reporter_id, title, latitude, longitude, location_source, created_at FROM created""",
                 userId, title, createdAt, createdAt);
     }
 

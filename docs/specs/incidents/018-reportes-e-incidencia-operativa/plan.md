@@ -157,7 +157,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
 - **Ficheros:** `IncidentRepository` y `findMine*`. Una fila por reporte propio, con el estado de su incidencia vigente, con el mismo cursor y los mismos filtros.
 - **Test:** `IncidentListIntegrationTest.findMine_afterMerge_returnsOneRowPerOwnReport`. Los tests de las specs 004 y 012 siguen en verde.
 - **Verificar:** `./mvnw -Dtest='IncidentListIntegrationTest,CitizenReportCursorTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 11. `reporterIdsOf`, `reportsOf` y `currentIncidentIdOf` (criterios 15 a 17)
 

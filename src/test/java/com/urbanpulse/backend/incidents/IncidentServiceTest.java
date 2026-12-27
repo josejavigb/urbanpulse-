@@ -31,7 +31,6 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.data.domain.Limit;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import com.urbanpulse.backend.shared.CursorPage;
@@ -1039,8 +1038,8 @@ class IncidentServiceTest {
         // given
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(currentUserService.currentUserId()).thenReturn(7L);
-        when(repository.findByReporterIdOrderByCreatedAtDescIdDesc(7L, Limit.of(3)))
-                .thenReturn(List.of(incidentOf(7L), incidentOf(7L)));
+        when(repository.findCitizenReports(7L, HISTORICAL, null, 3))
+                .thenReturn(List.of(summaryOf(2L), summaryOf(1L)));
 
         // when
         CursorPage<IncidentSummary> page = service.findMine(2, null);
@@ -1051,7 +1050,7 @@ class IncidentServiceTest {
         assertThat(page.items().get(0).categoryId()).isEqualTo(3L);
         assertThat(page.items().get(0).status()).isEqualTo(IncidentStatus.REPORTED);
         assertThat(page.nextPageToken()).isNull();
-        verify(repository).findByReporterIdOrderByCreatedAtDescIdDesc(7L, Limit.of(3));
+        verify(repository).findCitizenReports(7L, HISTORICAL, null, 3);
     }
 
     @Test
@@ -1061,8 +1060,8 @@ class IncidentServiceTest {
         Instant cursorTime = Instant.parse("2026-10-24T18:11:00Z");
         String token = new PageCursor(cursorTime, 37L).encode();
         when(currentUserService.currentUserId()).thenReturn(7L);
-        when(repository.findByReporterIdAfter(7L, cursorTime, 37L, Limit.of(3)))
-                .thenReturn(List.of(incidentOf(7L)));
+        when(repository.findCitizenReports(7L, HISTORICAL, new PageCursor(cursorTime, 37L), 3))
+                .thenReturn(List.of(summaryOf(1L)));
 
         // when
         CursorPage<IncidentSummary> page = service.findMine(2, token);
@@ -1070,8 +1069,7 @@ class IncidentServiceTest {
         // then
         assertThat(page.items()).hasSize(1);
         assertThat(page.nextPageToken()).isNull();
-        verify(repository).findByReporterIdAfter(7L, cursorTime, 37L, Limit.of(3));
-        verify(repository, never()).findByReporterIdOrderByCreatedAtDescIdDesc(any(), any());
+        verify(repository).findCitizenReports(7L, HISTORICAL, new PageCursor(cursorTime, 37L), 3);
     }
 
     @Test
@@ -1117,6 +1115,15 @@ class IncidentServiceTest {
         GeoBoundingBox box = GeoBoundingBox.around(new GeoPoint(lat, lon), 100.0);
         verify(repository).findOpenInBoundingBox(999L, since,
                 box.minLatitude(), box.maxLatitude(), box.minLongitude(), box.maxLongitude());
+    }
+
+    private static final CitizenReportCriteria HISTORICAL =
+            new CitizenReportCriteria(null, null, CitizenReportCriteria.Order.CREATED_AT_DESC);
+
+    private static IncidentSummary summaryOf(long reportId) {
+        Instant created = Instant.parse("2026-10-24T09:30:00Z");
+        return new IncidentSummary(reportId, UUID.randomUUID(), "Farola apagada", IncidentStatus.REPORTED, 3L, created,
+                created);
     }
 
     // El reporte 1, con el que nació la incidencia 1
