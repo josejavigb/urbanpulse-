@@ -194,7 +194,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `./mvnw -B verify`;
   - `spec-verifier` con la ruta de la spec;
   - `/code-review` sobre el diff.
-- [ ] Hecho
+- [x] Hecho (`workspace.dsl`, con la PR de `:merge`)
 
 ## Verificación final
 
