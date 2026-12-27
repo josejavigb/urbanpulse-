@@ -2,6 +2,8 @@
 
 **Actualización 27/12:** piloto de mapa 160/320/640 ya ejecutado; ver
 [resultados preliminares](pilot-20261227.md). No repetir automáticamente.
+El cerrado de altas también está completado (20261227T225756Z-r1), sin repetir.
+Solo queda el piloto creciente; recursos ya aprobados, con guardas del generador.
 Las tasas oficiales siguen por acordar con Nacho por la censura de VUs.
 
 # Paso previo obligatorio

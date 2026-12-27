@@ -239,7 +239,9 @@ sin indicios de saturación del generador en esas muestras. **No son resultados
 oficiales ni acreditan capacidad máxima**. El preflight de mapa propuesto ya se
 ha ejecutado; no repetirlo solo para reunir tres pilotos. La carga fija y el
 mapa 160/320/640 también están realizados (pilot-20261227.md). Quedan solo los
-pilotos de altas cerrado/creciente y la decisión de versión/VUs/tasas del mapa.
+piloto de altas creciente y la decisión de versión/VUs/tasas del mapa. El
+cerrado (20261227T225756Z-r1) ya está registrado en pilot-20261227.md, sin
+repetirlo ni incorporarlo como resultado oficial.
 
 En una **segunda ventana de Git Bash**, desde el checkout congelado, comenzar
 el registro antes de lanzar cada piloto. No requiere copiar JWT ni variables

@@ -1,11 +1,12 @@
 # Continuar con el pool recibido · Git Bash / Docker Desktop
 
 **Actualización 27/12:** Juanjo completó respaldo/aislamiento, verificaciones y
-el piloto fijo de altas; ver [evidencia preliminar](pilot-20261227.md).
+los pilotos fijo y cerrado de altas; ver [evidencia preliminar](pilot-20261227.md).
 Los comandos se conservan para reproducibilidad, no para repetir lo ya hecho.
 Nacho aprobó el 27/12 k6 4 GiB/2 CPU y VM WSL2 10 GiB para cerrado y
 creciente, con guardas de OOM/swap/generador. Se pueden ejecutar esos dos
-pilotos tras aplicar y comprobar las cuotas; no son mediciones oficiales.
+pilotos tras aplicar y comprobar las cuotas; el cerrado ya está completado
+(run 20261227T225756Z-r1), no repetirlo. Solo queda ejecutar el creciente.
 
 #238/#370. **Pilotos, no resultados oficiales.** Usar el worktree congelado
 existente, v0.2.0/0caed20e, dataset v2, HS256, kit 1.0.0. No generar plantillas
@@ -15,7 +16,7 @@ describe procedencia; el pool y la referencia ya existen.
 ## 0. Reanudar en el ordenador ya preparado (sin repetir respaldo ni pilotos)
 
 Los bloques 1–3 documentan la preparación ya completada por Juanjo. **No repetir
-respaldo, aislamiento, generación de referencia ni piloto fijo.** Ajustar WSL2
+respaldo, aislamiento, generación de referencia ni pilotos fijo/cerrado.** Ajustar WSL2
 con el procedimiento del bloque 5 y volver al worktree congelado existente en
 Git Bash. No cambiar .env ni contraseñas de los servicios ya configurados.
 
@@ -74,9 +75,11 @@ sostenido: mirar si/so en vmstat durante carga. Si hay varios k6, identificar
 el de este proyecto antes de inspeccionar. Si OOM, swap sostenido o generador
 limitado, detener el piloto, conservar artefactos y comunicarlo; no recortar
 pool o parchear el tag. Los metadatos declarados no sustituyen docker inspect.
-Repetir bloque 4 antes de cada piloto; ejecutar los dos bloques de cerrado y
-creciente del apartado 5 por separado, con CSV distinto. Cada uno dura unos
-470 s más arranque/resto; no repetir la carga fija ni mapa 160/320/640 ya hechos.
+Repetir bloque 4 antes del piloto creciente, único pendiente del apartado 5,
+con CSV distinto. Dura unos 470 s más arranque/reposo. No repetir cerrado,
+carga fija ni mapa 160/320/640 ya hechos. El cerrado alcanzó 2,933 GiB de
+k6 y cinco picos CPU ≥160 %; el creciente preasigna 50 VUs, así que vigilar
+arranque y mesetas sin asumir idéntico consumo ni ausencia de swap por el CSV.
 
 ## 1. Respaldo antes de cualquier runner
 
@@ -298,8 +301,9 @@ prescindibles; vigilar OOM, swap/presión del host, CPU/RAM k6 durante todo el
 ensayo. Si el generador queda limitado, invalidar por censura del generador,
 conservar artefactos y revisar recursos antes de continuar. No subirlos a ciegas.
 
-Después de repetir el bloque 4 y comprobar las cuotas con el bloque de
-reanudación siguiente, monitor activo, ejecutar **uno cada vez**:
+Después de repetir el bloque 4 y comprobar las cuotas con el apartado 0,
+monitor activo, ejecutar **solo el creciente**. El bloque cerrado siguiente se
+conserva como referencia reproducible: **ya ejecutado, no repetir**.
 
 ```bash
 PROFILE=scripts/performance/exp2-capacity/profiles/create-closed.json
@@ -311,8 +315,9 @@ node scripts/performance/block2/capacity-config.mjs "$PROFILE" scripts/performan
   node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
 ```
 
-Guardar cuentas/recursos/reposo como arriba, repetir la verificación de referencia
-y volver a iniciar monitor con otro CSV antes del segundo piloto:
+El cerrado ya terminó con base 21129 y 7979 filas de candidatos. No continuar
+sobre ese bench: verificar la referencia v2 y dejar que el runner restaure
+10000 antes del creciente. Iniciar un CSV nuevo y ejecutar este bloque:
 
 ```bash
 PROFILE=scripts/performance/exp2-capacity/profiles/create-ramping.json
