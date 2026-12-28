@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada        # borrador | aprobada | implementada
 modulo: incidents
 rf: [RF05, RF02]
 autor: Fernando Pinilla Molina
@@ -101,7 +101,7 @@ Se documentan en `.env.example` y en `docs/deployment.md`, con los permisos mín
 - **Conexiones de la base de datos.** Hoy las tres operaciones retienen una conexión mientras hablan con el almacén (medido el 2026-12-26). Con el disco no se notaba; con un almacén que no responde, unas pocas peticiones dejarían sin conexiones al resto de la aplicación. Hay dos causas:
   - la subida sin clave y la descarga hablan con el almacén dentro de su transacción. Pasan a hacerlo fuera, con el mismo resultado visible: si la fila no se guarda, el objeto se borra;
   - `spring.jpa.open-in-view` está activo por defecto y guarda la conexión hasta el final de la petición. Por eso la retiene también la subida con clave, aunque el ADR-0028 y su Javadoc digan lo contrario. Al desactivarlo, deja de retenerla. Es un ajuste de toda la aplicación, así que lo revisa el equipo y lo cubre la suite completa.
-- **Compose.** Un servicio con `chrislusf/seaweedfs` a versión fija, solo en el perfil `app`, con su volumen y sin puertos abiertos fuera de la máquina. El backend no espera a que esté sano para arrancar.
+- **Compose.** Un servicio con `chrislusf/seaweedfs` a versión fija, solo en el perfil `app`, con su volumen y sin puertos abiertos fuera de la máquina. El backend no espera a que esté sano para arrancar. Crea los depósitos al arrancar: hasta que existe el depósito, SeaweedFS responde `NoSuchBucket` a las lecturas y a los listados, y fallarían la conciliación y los reintentos.
 - **Mediciones.** Hoy `scripts/performance/run.sh` arranca el backend contra `urbanpulse_bench` con el mismo volumen de adjuntos, y la conciliación borra los ficheros de más de 24 h sin fila en esa base de datos. El riesgo ya existe con el disco. La conciliación **no se desactiva**: la línea base de la `v0.2.0` se mide con ella activa, cada 10 minutos, y la versión final tiene que medirse igual (#389). En su lugar, `run.sh` pasa a arrancar el backend con un volumen y un depósito propios de las mediciones, así que solo puede borrar lo suyo.
 - **Tests.** El almacén real se levanta con el `GenericContainer` de Testcontainers, sin módulo nuevo. Los casos con el almacén caído usan fallos de red de verdad (contenedor parado o un puerto que acepta y no responde), no el doble.
 
@@ -131,6 +131,7 @@ La tabla de [deuda](../deuda-tecnica.md) se actualiza en la PR de la implementac
 | D-31 | Sigue abierta. Sin la cabecera, perder la respuesta de una subida que sí terminó todavía puede duplicar el adjunto si el ciudadano la repite |
 | D-41 (nueva) | Los adjuntos anteriores siguen en disco y no se copian. Hay que conservar el volumen, y dos instancias no los comparten. Se revisa si hay que desplegar con datos anteriores |
 | D-42 (nueva) | La descarga lee el fichero entero en memoria. Se revisa si la medición muestra problemas de memoria o un vídeo se descarga muchas veces por partes |
+| D-43 (nueva) | La conciliación y el borrado tras deshacer una subida sin clave todavía esperan al almacén con una conexión. Se revisa al cerrar D-31 |
 
 ## Supuestos
 
