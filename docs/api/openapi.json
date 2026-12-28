@@ -285,6 +285,19 @@
         },
         "type": "object"
       },
+      "CategoryCount": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "CategoryResponse": {
         "properties": {
           "active": {
@@ -620,6 +633,18 @@
             "type": "integer"
           },
           "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DistrictCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "districtId": {
             "type": "string"
           }
         },
@@ -1007,6 +1032,57 @@
         },
         "type": "object"
       },
+      "IndicatorsResponse": {
+        "properties": {
+          "byCategory": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCount"
+            },
+            "type": "array"
+          },
+          "byDistrict": {
+            "description": "Cada incidencia cuenta una vez en cada uno de sus distritos, y en districtId nulo si no tiene ninguno: la suma puede superar totals.incidents",
+            "items": {
+              "$ref": "#/components/schemas/DistrictCount"
+            },
+            "type": "array"
+          },
+          "byPriority": {
+            "items": {
+              "$ref": "#/components/schemas/PriorityCount"
+            },
+            "type": "array"
+          },
+          "byStatus": {
+            "items": {
+              "$ref": "#/components/schemas/StatusCount"
+            },
+            "type": "array"
+          },
+          "dataAsOf": {
+            "description": "Instante del último evento aplicado a la tabla de resumen; nulo si está vacía",
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolutionTime": {
+            "$ref": "#/components/schemas/ResolutionTime"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "series": {
+            "description": "Solo con series=WEEK: una entrada por semana del periodo, de lunes a domingo",
+            "items": {
+              "$ref": "#/components/schemas/WeekPoint"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          }
+        },
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -1110,6 +1186,24 @@
         },
         "type": "object"
       },
+      "PriorityCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PrioritySuggestionResponse": {
         "properties": {
           "categoryId": {
@@ -1189,6 +1283,77 @@
           "statusCode": {
             "format": "int32",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ResolutionTime": {
+        "properties": {
+          "medianHours": {
+            "format": "double",
+            "type": "number"
+          },
+          "p90Hours": {
+            "format": "double",
+            "type": "number"
+          },
+          "sampleSize": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Scope": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "createdTo": {
+            "format": "date",
+            "type": "string"
+          },
+          "departmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "departmentScoped": {
+            "description": "true si solo cuentan las incidencias asignadas ahora a los departamentos del técnico",
+            "type": "boolean"
+          },
+          "districtId": {
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          },
+          "statuses": {
+            "items": {
+              "enum": [
+                "REPORTED",
+                "VALIDATED",
+                "REJECTED",
+                "ASSIGNED",
+                "IN_PROGRESS",
+                "RESOLVED",
+                "REOPENED",
+                "CLOSED"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
           }
         },
         "type": "object"
@@ -1460,6 +1625,28 @@
         },
         "type": "object"
       },
+      "StatusCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "REPORTED",
+              "VALIDATED",
+              "REJECTED",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "REOPENED",
+              "CLOSED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "TeamMembersRequest": {
         "properties": {
           "memberIds": {
@@ -1549,6 +1736,39 @@
           },
           "tokenType": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Totals": {
+        "properties": {
+          "closed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inResolution": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "incidents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "open": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rejected": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resolved": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1737,6 +1957,23 @@
               "type": "integer"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "WeekPoint": {
+        "properties": {
+          "created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resolved": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "weekStart": {
+            "format": "date",
+            "type": "string"
           }
         },
         "type": "object"
@@ -5540,6 +5777,127 @@
         ],
         "tags": [
           "staff-incident-inbox-controller"
+        ]
+      }
+    },
+    "/api/v1/search/indicators": {
+      "get": {
+        "operationId": "indicators",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statuses",
+            "required": false,
+            "schema": {
+              "items": {
+                "enum": [
+                  "REPORTED",
+                  "VALIDATED",
+                  "REJECTED",
+                  "ASSIGNED",
+                  "IN_PROGRESS",
+                  "RESOLVED",
+                  "REOPENED",
+                  "CLOSED"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "enum": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "URGENT"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "districtId",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "departmentId",
+            "required": false,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "series",
+            "required": false,
+            "schema": {
+              "enum": [
+                "WEEK"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "indicators-controller"
         ]
       }
     },
