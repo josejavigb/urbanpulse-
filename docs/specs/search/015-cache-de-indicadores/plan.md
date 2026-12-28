@@ -49,7 +49,7 @@ Sin `recordStats`, las métricas salen a cero.
   - Criterio 4: el primer cálculo se retiene hasta que han salido las 10 peticiones. Un solo cálculo.
   - Criterio 17: se ocupan todas las conexiones y se pide un resultado guardado.
 - Verificar: `./mvnw -q -Dtest='Indicators*Test,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Permisos y ámbito
 

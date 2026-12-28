@@ -2,6 +2,7 @@ package com.urbanpulse.backend.search;
 
 import com.urbanpulse.backend.search.domain.IndicatorsRepository;
 import com.urbanpulse.backend.shared.MalagaDays;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -32,13 +33,17 @@ class IndicatorsCalculator {
         this.repository = repository;
     }
 
-    /** Todas las incidencias que cumplen los filtros, sin límite de departamento. */
+    /**
+     * Todas las incidencias que cumplen los filtros, sin límite de departamento. Es lo único que se guarda en caché
+     * (ADR-0033): la clave son los filtros y no lleva a quién se responde, así que nunca se llama para un técnico.
+     */
+    @Cacheable(cacheNames = "indicators", sync = true)
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public IndicatorsResponse everything(IndicatorsFilters filters) {
         return calculate(filters, false, null);
     }
 
-    /** Solo las incidencias asignadas ahora a los departamentos del técnico, o al del filtro. */
+    /** Solo las incidencias asignadas ahora a los departamentos del técnico, o al del filtro. Sin caché. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public IndicatorsResponse onlyAssigned(IndicatorsFilters filters, Set<Long> incidentIds) {
         return calculate(filters, filters.departmentId() == null, incidentIds);

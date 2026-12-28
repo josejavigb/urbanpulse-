@@ -26,6 +26,13 @@ spring:
     scheduling:
       pool:
         size: 2
+  # Cache de los indicadores del panel (ADR-0033, spec search/015). Los 30 s caben en los 60 que tiene un cambio de estado
+  # para verse, contando el evento y el calculo. Sin recordStats, las metricas saldrian a cero. SPRING_CACHE_TYPE=none la apaga
+  cache:
+    type: caffeine
+    cache-names: indicators
+    caffeine:
+      spec: maximumSize=100,expireAfterWrite=30s,recordStats
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/urbanpulse}
     username: ${DB_USER:urbanpulse}
