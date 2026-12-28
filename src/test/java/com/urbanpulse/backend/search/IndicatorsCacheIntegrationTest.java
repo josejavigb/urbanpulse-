@@ -118,7 +118,7 @@ class IndicatorsCacheIntegrationTest {
     @Test
     void aRepeatedQuery_answersTheSameWithoutReachingTheDatabase() throws Exception {
         String first = indicators(JUNE);
-        // un cambio posterior: si se calculara otra vez, cambiarían dataAsOf y los totales
+        // un cambio posterior: si se calculara otra vez, dataAsOf sería más reciente
         writer.created(LATER, 1L, Instant.now());
 
         assertThat(indicators(JUNE)).isEqualTo(first);

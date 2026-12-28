@@ -39,6 +39,8 @@ services:
       URBANPULSE_DELIVERY_AUDIT_URL: ${URBANPULSE_DELIVERY_AUDIT_URL:-http://audit-service:8080/internal/v1/audit-events}
       AUDIT_SERVICE_KEY: ${AUDIT_SERVICE_KEY:-}
       URBANPULSE_STORAGE_PATH: /data/attachments
+      # none apaga la caché de los indicadores del panel (ADR-0033)
+      SPRING_CACHE_TYPE: ${SPRING_CACHE_TYPE:-caffeine}
       URBANPULSE_CONTEXT_IMPORT_ENABLED: ${URBANPULSE_CONTEXT_IMPORT_ENABLED:-false}
       # Logs en JSON en Docker (ADR-0027, spec shared/001)
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs

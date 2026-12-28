@@ -13,10 +13,6 @@ export const options = {
   scenarios: {
     load: { executor: 'constant-vus', vus: Number(__ENV.VUS), duration: __ENV.DURATION },
   },
-  thresholds: {
-    checks: ['rate==1'],
-    http_req_failed: ['rate==0'],
-  },
   summaryTrendStats: ['p(50)', 'p(95)', 'p(99)', 'max'],
 };
 
@@ -56,8 +52,8 @@ export function handleSummary(data) {
   const duration = data.metrics.http_req_duration.values;
   const summary = {
     requests: data.metrics.http_reqs.values.count,
-    // En una métrica de tipo tasa, "passes" cuenta las veces que fue cierta: aquí, las peticiones fallidas
-    failures: data.metrics.http_req_failed.values.passes,
+    // Lo que no es un 200 con datos. No para la medición: se publica, y run.sh avisa al final
+    failures: data.metrics.checks.values.fails,
     p50: duration['p(50)'],
     p95: duration['p(95)'],
     p99: duration['p(99)'],

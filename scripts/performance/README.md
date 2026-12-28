@@ -61,7 +61,7 @@ Mide en una sola máquina, con lo demás cerrado. `meta.json` anota la máquina 
 
 ```bash
 bash scripts/performance/panel-cache/run.sh --quick   # unos 4 minutos: solo comprueba que funciona
-bash scripts/performance/panel-cache/run.sh           # la medición, alrededor de 1 h 15 min
+bash scripts/performance/panel-cache/run.sh           # la medición, alrededor de 1 h 35 min
 ```
 
 Mide el último commit, no los cambios sin guardar. Conviene no tener nada más en marcha: competiría por la CPU.

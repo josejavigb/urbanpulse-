@@ -150,7 +150,14 @@ load() { # token, modo, peticiones a la vez, segundos
     docker create --name "$K6" --label "$LABEL=true" --network "$NETWORK" --cpus 2 \
     -e TOKEN -e MODE -e VUS -e DURATION -e BASE_URL grafana/k6:1.2.2 run --quiet /tmp/indicators.js >/dev/null
   docker cp "$HERE/indicators.js" "$K6:/tmp/indicators.js" >/dev/null
-  docker start -a "$K6" || fail "k6 ha fallado ($2, $3 a la vez): hay respuestas sin datos o distintas de 200"
+  docker start -a "$K6" || fail "k6 no ha podido medir ($2, $3 a la vez)"
+}
+
+# Si el calentamiento ya falla, el problema es de la preparación: no tiene sentido medir
+warm_up() { # token
+  local result
+  result="$(load "$1" warmup 4 "$WARMUP")"
+  [[ "$result" == *" 0 fallos"* ]] || fail "el calentamiento tiene respuestas sin datos o distintas de 200: $result"
 }
 
 # Contadores de la caché: "aciertos fallos expulsiones", o "- - -" si está apagada
@@ -213,8 +220,8 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
   for cache in $order; do
     start_app "$cache"
     echo "Calentando..."
-    load "$OPERATOR_TOKEN" warmup 4 "$WARMUP" >/dev/null
-    load "$TECHNICIAN_TOKEN" warmup 4 "$WARMUP" >/dev/null
+    warm_up "$OPERATOR_TOKEN"
+    warm_up "$TECHNICIAN_TOKEN"
     for vus in $LOADS; do
       measure "$rep" operator month "$vus" "$cache"
       measure "$rep" operator year "$vus" "$cache"
@@ -228,3 +235,6 @@ done
 echo
 node "$HERE/summary.mjs" "$OUT" "${NOTE}Commit $COMMIT, $SIZE incidencias. Mismos filtros: $SAME s por ejecución. Los demás casos: $SHORT s, y $LONG s con 10 a la vez."
 echo "Ejecuciones: $((SECONDS - began)) s. Resultados en $OUT/"
+if awk -F, 'NR > 1 && $6 > 0 { found = 1 } END { exit !found }' "$CSV"; then
+  fail "hay peticiones fallidas: mira la columna de fallos antes de usar las cifras"
+fi

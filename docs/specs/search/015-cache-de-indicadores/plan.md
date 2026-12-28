@@ -91,7 +91,7 @@ Sin `recordStats`, las métricas salen a cero.
 - **Límites:** 2 CPU para la aplicación, 2 para PostgreSQL y 2 para k6.
 - **Antes y después:** la misma imagen, con `SPRING_CACHE_TYPE=none` y con la caché.
 - **Repeticiones:** tres, una detrás de otra, y se da la mediana y el rango.
-- **Duración:** 70 s por ejecución con los mismos filtros, para que el resultado caduque dos veces. En los demás casos, 20 s con 1 y 4 a la vez y 60 s con 10, porque salen pocas peticiones. En total, alrededor de 1 h 15 min.
+- **Duración:** 70 s por ejecución con los mismos filtros, para que el resultado caduque dos veces. En los demás casos, 20 s con 1 y 4 a la vez y 60 s con 10, porque salen pocas peticiones. En total, alrededor de 1 h 35 min.
 
 | Caso | Qué se pide | Para qué |
 |---|---|---|
@@ -99,7 +99,7 @@ Sin `recordStats`, las métricas salen a cero.
 | Filtros distintos | Operador, unos once meses, con fechas que no se repiten | El peor: cuánto cuesta la caché cuando no ayuda |
 | Técnico | El del departamento con más asignadas, un mes y un año | Que no empeora |
 
-De cada caso se publican p95, p99, peticiones, errores, consultas a la base de datos, aciertos y expulsiones. El porcentaje de aciertos con los mismos filtros no es el que habrá en uso real: ese se mira en Prometheus.
+De cada caso se publican p95, p99, peticiones, errores, cálculos, consultas a la tabla del panel, aciertos y expulsiones. El porcentaje de aciertos con los mismos filtros no es el que habrá en uso real: ese se mira en Prometheus.
 
 ## Verificación final
 

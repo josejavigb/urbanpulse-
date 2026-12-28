@@ -15,7 +15,7 @@ Cada cifra es la mediana de tres repeticiones, con el mínimo y el máximo entre
 
 ## Antes: sin caché
 
-Medido el 28 de diciembre de 2026, con repeticiones de 10 s. Ninguna petición falló.
+Medido el 28 de diciembre de 2026, con repeticiones de 10 s. Ninguna petición falló. Es una medición corta, hecha aparte: el guion enlazado arriba no la repite. Las cifras que se comparan son las de la sección siguiente.
 
 | Consulta | A la vez | p95, ms | p99, ms | Peticiones |
 |---|---|---|---|---|
@@ -36,13 +36,37 @@ Medido el 28 de diciembre de 2026, con repeticiones de 10 s. Ninguna petición f
 - **El técnico tampoco** con 4 a la vez. La caché no le ayuda (deuda [D-S5](../deuda-tecnica.md)).
 - Con 10 a la vez salen pocas peticiones por repetición. Basta para ver que no se cumple, pero la cifra exacta varía.
 
+### Otras medidas de esa pasada
+
+Con los mismos datos. Son las que usa el [ADR-0033](../../../architecture/adrs/0033-guardar-en-cache-los-indicadores-del-panel.md) para elegir los 30 s y comparar opciones.
+
+Lo que tarda un cambio de estado en llegar a la tabla del panel, con 20 cambios:
+
+| | Mediana | Máximo |
+|---|---|---|
+| En reposo | 4 ms | 12 ms |
+| Con 10 consultas de un año a la vez | 588 ms | 4.690 ms |
+
+Las ocho consultas de hoy frente a una sola pasada por la tabla. Solo SQL, con un año y 6 s por caso, así que orienta pero no decide:
+
+| Consulta | A la vez | p95 de hoy, ms | p95 de una pasada, ms |
+|---|---|---|---|
+| Operador | 4 | 1.020 | 696 |
+| Operador | 10 | 2.910 | 3.228 |
+| Técnico | 4 | 1.018 | 420 |
+| Técnico | 10 | 3.630 | 2.396 |
+
+`dataAsOf`, la más rápida de las ocho, tarda unos 8 ms.
+
 ## Después: sin caché y con ella
 
 La misma imagen de la aplicación, con la caché apagada (`SPRING_CACHE_TYPE=none`) y encendida. Las dos se miden en la misma pasada, para compararlas en las mismas condiciones. Las repeticiones duran más que las de antes; cuánto, en el [plan](plan.md#la-medición).
 
+La columna de consultas cuenta solo las que leen la tabla del panel. Las que buscan los departamentos y las asignaciones del técnico no están.
+
 ### Operador, los mismos filtros, un mes
 
-| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la base de datos | Aciertos | Expulsiones |
+| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la tabla del panel | Aciertos | Expulsiones |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | No | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | — | — |
 | 1 | Sí | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ |
@@ -53,7 +77,7 @@ La misma imagen de la aplicación, con la caché apagada (`SPRING_CACHE_TYPE=non
 
 ### Operador, los mismos filtros, un año
 
-| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la base de datos | Aciertos | Expulsiones |
+| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la tabla del panel | Aciertos | Expulsiones |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | No | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | — | — |
 | 1 | Sí | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ |
@@ -66,7 +90,7 @@ La misma imagen de la aplicación, con la caché apagada (`SPRING_CACHE_TYPE=non
 
 Cada petición pide un periodo que no se ha pedido antes en esa ejecución, de entre 8 y 12 meses.
 
-| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la base de datos | Aciertos | Expulsiones |
+| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la tabla del panel | Aciertos | Expulsiones |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | No | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | — | — |
 | 1 | Sí | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ |
@@ -79,7 +103,7 @@ Cada petición pide un periodo que no se ha pedido antes en esa ejecución, de e
 
 No pasa por la caché, así que no tiene aciertos ni expulsiones.
 
-| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la base de datos | Aciertos | Expulsiones |
+| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la tabla del panel | Aciertos | Expulsiones |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | No | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | — | — |
 | 1 | Sí | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | — | — |
@@ -90,7 +114,7 @@ No pasa por la caché, así que no tiene aciertos ni expulsiones.
 
 ### Técnico, un año
 
-| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la base de datos | Aciertos | Expulsiones |
+| A la vez | Caché | p95, ms | p99, ms | Peticiones | Fallos | Cálculos | Consultas a la tabla del panel | Aciertos | Expulsiones |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | No | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | — | — |
 | 1 | Sí | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | _pendiente_ | — | — |
