@@ -130,7 +130,7 @@ Registrar fallos, operaciones pendientes antiguas y resultados de conciliación 
 | Subida y descarga por backend | Control uniforme de acceso y validación | Transferencia adicional en API | Evaluar en el mismo ADR |
 | Conciliación y reintento por archivo | Recuperación de resultados inciertos | Estado persistente y limpieza | Sí, si cambia garantías y operación |
 
-El [ADR-0010](../architecture/adrs/0010-almacenamiento-de-adjuntos-tras-un-puerto.md) sigue aceptado; su sustitución no está aprobada.
+El [ADR-0010](../architecture/adrs/0010-almacenamiento-de-adjuntos-tras-un-puerto.md) queda sustituido por el [ADR-0031](../architecture/adrs/0031-guardar-los-adjuntos-en-un-almacen-de-objetos-privado.md), aceptado el 2026-12-28.
 
 ## 9. Plan de implementación y migración
 
@@ -172,7 +172,7 @@ Son pruebas propuestas, no ejecutadas. La simulación de CI no demuestra disponi
 - **Comentarios de revisión:** Nacho pidió corregir O1, comparar costes y acotar los reintentos. José propuso el almacén local en Compose, la reserva previa y la referencia de privacidad. [Discusión de la PR #213](https://github.com/josejavigb/urbanpulse-/pull/213).
 - **Resolución.** El 29/11 se corrigieron los enlaces y el cálculo de costes de S3 y se justificó la excepción a RQ-04. [Nacho](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104611239), [José](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104716611) y [Juanjo](https://github.com/josejavigb/urbanpulse-/pull/213#pullrequestreview-6104797034) aprobaron la revisión técnica de `3db2277`. Juanjo revisó el contrato de reintento y el acceso desde el detalle. La revisión posterior precisa cómo recuperar el estado si se pierde la respuesta 202. El ensayo con dos instancias en Compose queda pendiente.
 - **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
-- **Decisiones registradas:** ninguna todavía; el ADR que sustituye al ADR-0010 se escribe ahora, tras la validación del 1 de diciembre.
+- **Decisiones registradas:** ADR-0028 (subida con reserva, 2026-12-08) y [ADR-0031](../architecture/adrs/0031-guardar-los-adjuntos-en-un-almacen-de-objetos-privado.md) (almacén de objetos, 2026-12-28), que sustituye al ADR-0010.
 - **Diferencias observadas tras implementar:** no aplica; implementación pendiente.
 
 ## Checklist de aprobación

@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router'
 import { Page } from '../../../app/Page'
 import { messageForError } from '../../../lib/errors'
 import { exactDateTime, relativeTime } from '../../../lib/format'
+import { statusLabels } from '../../../lib/labels'
 import { useSession } from '../../../session/context'
 import { historyPath } from '../../lifecycle/audit/auditApi'
 import { Alert } from '../../../ui/Alert'
@@ -33,6 +34,9 @@ function toFilters(form: Form, actorId?: number): AuditFilters {
     to: form.to ? startOfMadridDay(form.to, 1) : '',
   }
 }
+
+// En el contrato el estado es un texto: uno que la web no conoce se enseña tal cual (spec lifecycle/027)
+const statusLabel = (status: string) => (statusLabels as Record<string, string>)[status] ?? status
 
 const POSITIVE_ID = /^[1-9]\d*$/
 
@@ -224,6 +228,9 @@ export function AuditLogPage() {
                       : resource}
                     {' · '}{who.label}
                   </p>
+                  {entry.fromStatus && entry.toStatus && (
+                    <p className="up-admin__entry">{statusLabel(entry.fromStatus)} → {statusLabel(entry.toStatus)}</p>
+                  )}
                   {entry.detail && <p className="up-admin__entry up-admin__detail">{entry.detail}</p>}
                   {(entry.incidentUuid || canFilterByActor) && (
                     <div className="up-admin__actions">

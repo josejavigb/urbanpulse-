@@ -5,6 +5,7 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
+import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -15,6 +16,8 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -37,6 +40,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -324,6 +328,104 @@ class AssignmentConcurrencyIntegrationTest {
             assertThat(row).containsEntry("technician_id", null);
         });
         assertThat(changesOf(id)).containsExactly("VALIDATED->ASSIGNED", "ASSIGNED->ASSIGNED");
+    }
+
+    // Lo que hace cada persona en la tabla "Si dos personas actúan a la vez" (spec 027)
+    private enum Move { REJECT, START, REASSIGN, RETURN, RESOLVE, CLOSE, REOPEN, CONFIRM }
+
+    // La primera retiene la fila y la segunda decide con el estado que deja; si no le vale, 409
+    @ParameterizedTest(name = "{0}: {1} y después {2} (409: {3})")
+    @CsvSource({
+            "ASSIGNED, REJECT, START, true, REJECTED",
+            "ASSIGNED, START, REJECT, true, IN_PROGRESS",
+            "ASSIGNED, REJECT, REASSIGN, true, REJECTED",
+            "ASSIGNED, REASSIGN, REJECT, false, REJECTED",
+            "IN_PROGRESS, RETURN, RESOLVE, true, ASSIGNED",
+            "IN_PROGRESS, RESOLVE, RETURN, true, RESOLVED",
+            "IN_PROGRESS, RETURN, REASSIGN, false, ASSIGNED",
+            "IN_PROGRESS, REASSIGN, RETURN, true, ASSIGNED",
+            "IN_PROGRESS, RETURN, RETURN, true, ASSIGNED",
+            "RESOLVED, CLOSE, REOPEN, true, CLOSED",
+            "RESOLVED, REOPEN, CLOSE, true, REOPENED",
+            "RESOLVED, CLOSE, CONFIRM, true, CLOSED",
+            "RESOLVED, CONFIRM, CLOSE, true, CLOSED"})
+    void twoPeopleAtOnce_theSecondDecidesWithTheNewStatus(IncidentStatus from, Move first, Move second,
+                                                          boolean secondFails, IncidentStatus finalStatus)
+            throws Exception {
+        // given (spec 027, criterio 17): el ciudadano que la reportó es quien reabre o confirma
+        ThreadLocal<Set<Role>> roles = ThreadLocal.withInitial(() -> Set.of(Role.TECHNICIAN, Role.OPERATOR));
+        when(currentUserService.currentUserRoles()).thenAnswer(invocation -> roles.get());
+        long id = assignedIncidentIn(from);
+        CountDownLatch firstLocked = new CountDownLatch(1);
+        CountDownLatch releaseFirst = new CountDownLatch(1);
+        Future<IncidentResponse> a = inTransaction(() -> {
+            IncidentResponse result = perform(first, id, roles);
+            firstLocked.countDown();
+            await(releaseFirst);
+            return result;
+        });
+        await(firstLocked);
+
+        // when
+        Future<IncidentResponse> b = inTransaction(() -> perform(second, id, roles));
+        awaitAnotherTransactionWaitingForLock();
+        releaseFirst.countDown();
+
+        // then
+        assertThat(failureOf(a)).isNull();
+        if (secondFails) {
+            assertThat(failureOf(b)).isInstanceOf(InvalidStatusTransitionException.class);
+        } else {
+            assertThat(failureOf(b)).isNull();
+        }
+        assertThat(jdbc.queryForObject("select status from incidents where id = ?", String.class, id))
+                .isEqualTo(finalStatus.name());
+        boolean reassigned = first == Move.REASSIGN || (second == Move.REASSIGN && !secondFails);
+        assertThat(activeAssignmentsOf(id)).singleElement().satisfies(row -> assertThat(row)
+                .containsEntry("department_id", reassigned ? otherDepartment : department));
+    }
+
+    @Test
+    void return_afterReassigningToAnotherDepartment_is404() {
+        // given (spec 027, criterio 17): el técnico solo es del departamento que la tenía
+        technicianDepartments.put(USER_ID, Set.of(department));
+        long id = startedIncident();
+        assignmentService.assign(id, otherDepartment, null, null, "Otra");
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+
+        // when / then
+        assertThatThrownBy(() -> assignmentService.returnToDepartment(id, "Falta una pieza"))
+                .isInstanceOf(IncidentNotFoundException.class);
+    }
+
+    private IncidentResponse perform(Move move, long id, ThreadLocal<Set<Role>> roles) {
+        if (move == Move.REOPEN || move == Move.CONFIRM) {
+            roles.set(Set.of(Role.CITIZEN));
+        }
+        return switch (move) {
+            case REJECT -> statusChangeService.reject(id, "No es competencia municipal");
+            case START -> statusChangeService.start(id);
+            case REASSIGN -> assignmentService.assign(id, otherDepartment, null, null, "Otra");
+            case RETURN -> assignmentService.returnToDepartment(id, "Falta una pieza");
+            case RESOLVE -> statusChangeService.resolve(id, "Farola cambiada");
+            case CLOSE -> statusChangeService.close(id, "Comprobado en la zona");
+            case REOPEN -> statusChangeService.reopen(id, "Sigue apagada");
+            case CONFIRM -> statusChangeService.confirm(id);
+        };
+    }
+
+    // Asignada a department y, según el estado, empezada y resuelta por USER_ID
+    private long assignedIncidentIn(IncidentStatus status) {
+        if (status == IncidentStatus.ASSIGNED) {
+            long id = incidentIn(IncidentStatus.VALIDATED);
+            assignmentService.assign(id, department, null, null, "Primera");
+            return id;
+        }
+        long id = startedIncident();
+        if (status == IncidentStatus.RESOLVED) {
+            statusChangeService.resolve(id, "Farola cambiada");
+        }
+        return id;
     }
 
     private long incidentIn(IncidentStatus status) {

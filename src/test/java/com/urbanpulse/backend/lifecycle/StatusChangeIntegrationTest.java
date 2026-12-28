@@ -122,6 +122,64 @@ class StatusChangeIntegrationTest {
     }
 
     @Test
+    void reject_assignedNeverResolved_rejectsAndKeepsTheAssignmentThatLetsTheTechnicianSeeIt() throws Exception {
+        // given (spec 027, criterios 1 y 4)
+        long incidentId = incidentIn(IncidentStatus.ASSIGNED);
+        long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = action(incidentId, "reject", "La farola es privada");
+        asUser(technician, Role.TECHNICIAN);
+        MvcResult seenByTechnician = history(incidentId, null, null);
+        LifecycleTestUsers.removeTechnician(jdbc, technician);
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.REJECTED);
+        assertThat(activeAssignmentsOf(incidentId)).isEqualTo(1);
+        assertThat(seenByTechnician.getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<String>read(seenByTechnician.getResponse().getContentAsString(), "$.items[0].reason"))
+                .isEqualTo("La farola es privada");
+    }
+
+    @Test
+    void reject_assignedThatWasOnceResolved_returns409AndChangesNothing() throws Exception {
+        // given (spec 027, criterio 2): se resolvió, se reabrió y se volvió a asignar
+        long incidentId = incidentIn(IncidentStatus.ASSIGNED);
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, 1, 'IN_PROGRESS', 'RESOLVED', 'Farola cambiada', now())""", incidentId);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = action(incidentId, "reject", "La farola es privada");
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(JsonPath.<String>read(result.getResponse().getContentAsString(), "$.code"))
+                .isEqualTo("INVALID_STATUS_TRANSITION");
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(changesOf(incidentId)).hasSize(1);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = IncidentStatus.class, names = {"IN_PROGRESS", "RESOLVED", "REOPENED"})
+    void reject_afterStarting_returns409(IncidentStatus status) throws Exception {
+        // given (spec 027, criterio 3)
+        long incidentId = incidentIn(status);
+        asUser(Role.OPERATOR);
+
+        // when
+        MvcResult result = action(incidentId, "reject", "La farola es privada");
+
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(409);
+        assertThat(statusOf(incidentId)).isEqualTo(status);
+        assertThat(changesOf(incidentId)).isEmpty();
+    }
+
+    @Test
     void start_fromResolved_returns409AndKeepsStatus() throws Exception {
         // given (criterio 4)
         long incidentId = incidentIn(IncidentStatus.RESOLVED);
@@ -533,12 +591,32 @@ class StatusChangeIntegrationTest {
     }
 
     @Test
+    void close_withReason_closesAndTheCitizenReadsIt_andWithoutReasonChangesNothing() throws Exception {
+        // given (spec 027, criterios 14 y 15)
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedIncidentOf(citizen);
+        asUser(Role.OPERATOR);
+
+        // when / then: sin motivo no se cierra
+        assertThat(action(incidentId, "close", null).getResponse().getStatus()).isEqualTo(422);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.RESOLVED);
+        assertThat(changesOf(incidentId)).isEmpty();
+
+        // when / then: con motivo sí, y el ciudadano lo lee
+        assertThat(action(incidentId, "close", "Comprobado en la zona").getResponse().getStatus()).isEqualTo(200);
+        assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.CLOSED);
+        asUser(citizen, Role.CITIZEN);
+        assertThat(JsonPath.<String>read(history(incidentId, null, null).getResponse().getContentAsString(),
+                "$.items[0].reason")).isEqualTo("Comprobado en la zona");
+    }
+
+    @Test
     void confirm_afterTheOperatorCloses_returns409() throws Exception {
         // given (spec 016, criterio 11): el operador cierra con :close, que sigue funcionando desde RESOLVED
         long citizen = NEXT_USER.incrementAndGet();
         long incidentId = resolvedIncidentOf(citizen);
         asUser(Role.OPERATOR);
-        MvcResult close = action(incidentId, "close", null);
+        MvcResult close = action(incidentId, "close", "Comprobado en la zona");
         asUser(citizen, Role.CITIZEN);
 
         // when
@@ -550,7 +628,8 @@ class StatusChangeIntegrationTest {
         assertThat(JsonPath.<String>read(confirm.getResponse().getContentAsString(), "$.code"))
                 .isEqualTo("INVALID_STATUS_TRANSITION");
         assertThat(changesOf(incidentId)).singleElement()
-                .satisfies(change -> assertThat(change).containsEntry("to_status", "CLOSED").containsEntry("reason", null));
+                .satisfies(change -> assertThat(change).containsEntry("to_status", "CLOSED")
+                        .containsEntry("reason", "Comprobado en la zona"));
     }
 
     private long resolvedIncidentOf(long reporterId) {
@@ -597,9 +676,9 @@ class StatusChangeIntegrationTest {
         jdbc.update("update assignments set technician_id = ? where incident_id = ?", technicianId, incidentId);
     }
 
-    // :start, :close y :confirm no llevan motivo; el resto de acciones, sí
+    // :start y :confirm no llevan motivo; el resto de acciones, sí
     private static String reasonFor(String action) {
-        if (List.of("start", "close", "confirm").contains(action)) {
+        if (List.of("start", "confirm").contains(action)) {
             return null;
         }
         return REASON;
@@ -607,7 +686,7 @@ class StatusChangeIntegrationTest {
 
     private MvcResult action(long incidentId, String action, String reason) throws Exception {
         var request = post("/api/v1/incidents/" + incidentId + ":" + action);
-        if (!List.of("start", "close", "confirm").contains(action)) {
+        if (!List.of("start", "confirm").contains(action)) {
             String body = "{}";
             if (reason != null) {
                 body = "{\"reason\":\"" + reason + "\"}";
@@ -631,6 +710,11 @@ class StatusChangeIntegrationTest {
     private IncidentStatus statusOf(long incidentId) {
         return IncidentStatus.valueOf(
                 jdbc.queryForObject("select status from incidents where id = ?", String.class, incidentId));
+    }
+
+    private int activeAssignmentsOf(long incidentId) {
+        return jdbc.queryForObject("select count(*) from assignments where incident_id = ? and ended_at is null",
+                Integer.class, incidentId);
     }
 
     private List<Map<String, Object>> changesOf(long incidentId) {

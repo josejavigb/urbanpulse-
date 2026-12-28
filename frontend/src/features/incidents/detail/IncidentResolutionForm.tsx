@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ApiError } from '../../../api/client'
 import { messageForError } from '../../../lib/errors'
 import { resolveMessages } from '../../lifecycle/lifecycleMessages'
+import { READ_BY } from '../../lifecycle/readers'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { TextField } from '../../../ui/TextField'
@@ -25,7 +26,7 @@ export function IncidentResolutionForm({ note, onNote, disabled, onCancel, onSub
     finally { sending.current = false; setBusy(false) }
   }
   return <form onSubmit={event => void submit(event)} noValidate>
-    <TextField label="Nota de resolución" value={note} onChange={onNote} multiline maxLength={2000} showCounter error={validation} disabled={disabled || busy} />
+    <TextField label="Nota de resolución" hint={READ_BY.reporter} value={note} onChange={onNote} multiline maxLength={2000} showCounter error={validation} disabled={disabled || busy} />
     <p>La incidencia pasará a Resuelta solo cuando el servicio confirme la operación.</p>
     {error ? <Alert message={messageForError(error, resolveMessages)} /> : null}
     {error instanceof ApiError && error.status === 0 && <p role="status">Comprueba el estado antes de repetir: no se pudo confirmar la respuesta.</p>}

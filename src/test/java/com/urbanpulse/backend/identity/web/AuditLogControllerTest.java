@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.web;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -78,7 +79,8 @@ class AuditLogControllerTest {
                         {"items": [{"id": 9, "occurredAt": "2026-10-28T10:00:00Z", "actorId": 7,
                                     "actorName": "Ana Admin", "action": "CATEGORY_UPDATED",
                                     "resourceType": "CATEGORY", "resourceId": 3, "detail": "Nombre: 'A' → 'B'",
-                                    "incidentUuid": "5f0c2b9e-3a4d-4c1b-9e7a-2d6f8b1a0c3e"}],
+                                    "incidentUuid": "5f0c2b9e-3a4d-4c1b-9e7a-2d6f8b1a0c3e",
+                                    "fromStatus": null, "toStatus": null}],
                          "nextPageToken": null}
                         """, JsonCompareMode.STRICT));
     }
@@ -97,9 +99,27 @@ class AuditLogControllerTest {
                         {"items": [{"id": 9, "occurredAt": "2026-10-28T10:00:00Z", "actorId": 7,
                                     "actorName": "Ana Admin", "action": "CATEGORY_UPDATED",
                                     "resourceType": "CATEGORY", "resourceId": 3, "detail": "Nombre: 'A' → 'B'",
-                                    "incidentUuid": null}],
+                                    "incidentUuid": null, "fromStatus": null, "toStatus": null}],
                          "nextPageToken": null}
                         """, JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void find_returnsTheStatusesOfAStatusChangeAndNullOtherwise() throws Exception {
+        // given: spec lifecycle/027, criterio 20
+        AuditLog closed = entry(9L);
+        ReflectionTestUtils.setField(closed, "fromStatus", "RESOLVED");
+        ReflectionTestUtils.setField(closed, "toStatus", "CLOSED");
+        when(auditLog.find(null, null, null, null, null, 20, null))
+                .thenReturn(new CursorPage<>(List.of(closed, entry(8L)), null));
+
+        // when / then
+        mvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].fromStatus").value("RESOLVED"))
+                .andExpect(jsonPath("$.items[0].toStatus").value("CLOSED"))
+                .andExpect(jsonPath("$.items[1].fromStatus").value(nullValue()))
+                .andExpect(jsonPath("$.items[1].toStatus").value(nullValue()));
     }
 
     @Test

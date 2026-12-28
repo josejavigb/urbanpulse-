@@ -25,7 +25,8 @@ from ordered o
 where o.from_status <> coalesce(o.previous_to, 'REPORTED')
    or (o.from_status, o.to_status) not in (('REPORTED', 'VALIDATED'), ('REPORTED', 'REJECTED'), ('REPORTED', 'REPORTED'),
                                            ('VALIDATED', 'REJECTED'), ('VALIDATED', 'ASSIGNED'),
-                                           ('ASSIGNED', 'IN_PROGRESS'), ('ASSIGNED', 'ASSIGNED'),
+                                           ('ASSIGNED', 'REJECTED'), ('ASSIGNED', 'IN_PROGRESS'),
+                                           ('ASSIGNED', 'ASSIGNED'), ('IN_PROGRESS', 'ASSIGNED'),
                                            ('IN_PROGRESS', 'RESOLVED'), ('RESOLVED', 'CLOSED'),
                                            ('RESOLVED', 'REOPENED'), ('REOPENED', 'ASSIGNED'))
 union all
@@ -92,7 +93,8 @@ from assignments a
 where a.department_id is distinct from c.department_id;
 
 -- 5. Quien reporta es un ciudadano. Cada cambio lo hace el personal con el rol de su acción (LifecycleAction), salvo la
--- reapertura, que también puede hacer el ciudadano que la reportó, y el cierre automático, sin actor ("Sistema")
+-- reapertura, que también puede hacer el ciudadano que la reportó, y el cierre automático, sin actor ("Sistema").
+-- De IN_PROGRESS a ASSIGNED llegan el operador, que reasigna, y el técnico, que devuelve (spec lifecycle/027)
 insert into vd_violations
 select 5, 'incident ' || i.id
 from incidents i
@@ -106,6 +108,7 @@ from status_changes sc
 where not case
               when sc.actor_id is null then sc.to_status = 'CLOSED' and sc.reason like 'Cierre automático por plazo%'
               when sc.to_status in ('IN_PROGRESS', 'RESOLVED') then u.role = 'TECHNICIAN'
+              when sc.from_status = 'IN_PROGRESS' and sc.to_status = 'ASSIGNED' then u.role in ('OPERATOR', 'TECHNICIAN')
               when sc.to_status = 'REOPENED' then u.role = 'OPERATOR' or sc.actor_id = i.reporter_id
               else u.role = 'OPERATOR'
     end;

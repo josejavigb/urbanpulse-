@@ -1,7 +1,9 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useSession } from '../../../session/context'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
+import { Card } from '../../../ui/Card'
 import { StaffActionPanel } from '../../lifecycle/StaffActionPanel'
 import { ReopenAction } from '../../lifecycle/ReopenAction'
 import type { AvailableActions } from '../../lifecycle/useAvailableActions'
@@ -25,10 +27,14 @@ export function IncidentActions({ incident, available, onChanged }: {
     return <StaffActionPanel incidentId={incident.id} status={incident.status} priority={incident.priority ?? undefined}
       actions={available.actions} disabled={loading} onChanged={onChanged} />
   }
-  if (user?.role === 'CITIZEN' && (available.actions.length > 0 || answered)) {
-    // Mantener ReopenAction después del éxito conserva su confirmación hasta salir del detalle.
-    return <ReopenAction incidentId={incident.id} actions={available.actions} disabled={loading}
-      onChanged={() => { setAnswered(true); onChanged() }} onRefresh={onChanged} />
+  if (user?.role === 'CITIZEN') {
+    return <>
+      {/* Mantener ReopenAction después del éxito conserva su confirmación hasta salir del detalle. */}
+      {(available.actions.length > 0 || answered) && <ReopenAction incidentId={incident.id} actions={available.actions} disabled={loading}
+        onChanged={() => { setAnswered(true); onChanged() }} onRefresh={onChanged} />}
+      {(incident.status === 'REJECTED' || incident.status === 'CLOSED') &&
+        <Card><p>Si el problema sigue, <Link to="/incidents/new">puedes crear otro aviso</Link>.</p></Card>}
+    </>
   }
   return null
 }

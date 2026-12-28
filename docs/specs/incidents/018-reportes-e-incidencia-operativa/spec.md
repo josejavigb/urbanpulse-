@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: incidents
 rf: [RF03, RF05, RF06, RF16]
 autor: Fernando Pinilla Molina
@@ -121,7 +121,7 @@ Long currentIncidentIdOf(Long id);
 
 `reportsOf` es lo que pide el DD-004 (§7.3): cada reportante con el id de su propio reporte. `reporterIdsOf` se mantiene porque lo nombra el ADR-0029.
 
-`IncidentResponse` y `IncidentSummary` ganan `reportCount` (solo campo añadido).
+`IncidentResponse` gana `reportCount` (solo campo añadido), que recibe el personal. `IncidentSummary` no lo lleva: solo lo usa «Mis incidencias», del ciudadano, que no sabe cuántos más han reportado.
 
 `GET /incidents/{id}/reports` existe porque `:split` exige un `reportId` y `reportCount` solo da el número: sin la lista, el operador no sabría cuál separar. `IncidentReportResponse` lleva los mismos datos del ciudadano que el personal ya ve en `IncidentResponse`, sin estado ni prioridad, que son de la incidencia. Las fotos y los comentarios se siguen leyendo en sus rutas.
 
@@ -130,7 +130,7 @@ Long currentIncidentIdOf(Long id);
 - **Publica**, en la transacción del cambio:
   - `IncidentsMerged(Long survivorId, UUID survivorUuid, Long absorbedId, UUID absorbedUuid, Long actorId, Instant occurredAt)`;
   - `IncidentReportSplit(Long originId, UUID originUuid, Long newIncidentId, UUID newUuid, Long reportId, Long reporterId, Long actorId, Instant occurredAt)`;
-  - `AuditableAction` `INCIDENT_MERGED` e `INCIDENT_SPLIT` (tipo `INCIDENT`, recurso = la superviviente o el origen, y en el detalle los ids y UUID, sin el motivo).
+  - `AuditableAction` `INCIDENT_MERGED` e `INCIDENT_SPLIT` (tipo `INCIDENT`, recurso = la superviviente o el origen, y en el detalle solo el UUID de la otra incidencia, `absorbedUuid` o `newUuid`, sin ids numéricos (ADR-0023) ni el motivo).
 - **`IncidentCreated` y `CommentAdded`** no cambian.
 - **Entrega:** al menos una vez. Los consumidores deben ser idempotentes.
 - **Consume:** nada nuevo.
@@ -176,7 +176,7 @@ Una migración `V<ts>__incidents_create_reports.sql`:
 - **`urbancontext` (Juanjo):**
   - el contexto sigue por incidencia operativa;
   - la dirección normalizada es del reporte y la escribe el ADR-0030 por id de reporte (`urbancontext/011`, Q-3).
-- **`identity` (Nacho):** acciones de auditoría nuevas, sin cambios en su código.
+- **`identity` (Nacho):** acciones de auditoría nuevas, sin cambios en su backend. En la pantalla de auditoría, que es suya, `auditActions` (`adminMessages.ts`) gana el texto de las dos.
 - **frontend (P2 y P4):** pantallas de unir y separar en una spec propia (#390), que lee los reportes de una incidencia con `GET /incidents/{id}/reports` (criterio 18). «Mis incidencias» y el detalle no cambian de contrato.
 
 ## Supuestos

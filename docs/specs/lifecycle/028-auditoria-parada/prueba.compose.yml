@@ -1,0 +1,83 @@
+# Entorno propio de la prueba con la auditoría parada (spec lifecycle/028). Lo usa prueba.mjs, con un proyecto nuevo en
+# cada ejecución: el nombre del proyecto separa los contenedores y los volúmenes de los de desarrollo.
+# Todos los secretos llegan por el entorno, y sin ellos Docker Compose no arranca nada.
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: urbanpulse_outage
+      POSTGRES_USER: urbanpulse
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # Por TCP: el servidor temporal de la inicialización no escucha ahí
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U urbanpulse -d urbanpulse_outage"]
+      interval: 3s
+      retries: 20
+
+  # No depende de audit-service: al volver a arrancarlo, Docker no debe arrancar también la auditoría
+  backend:
+    image: urbanpulse-outage-backend
+    build: ../../../..
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: dev
+      SPRING_JPA_SHOW_SQL: "false"
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:?}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?}
+      DB_URL: jdbc:postgresql://postgres:5432/urbanpulse_outage
+      DB_USER: urbanpulse
+      DB_PASSWORD: ${DB_PASSWORD:?}
+      URBANPULSE_AUDIT_MODE: remote
+      URBANPULSE_DELIVERY_AUDIT_URL: http://audit-service:8080/internal/v1/audit-events
+      AUDIT_SERVICE_KEY: ${AUDIT_SERVICE_KEY:?}
+      # Sin acciones del sistema: solo cuentan las de la prueba
+      URBANPULSE_CONTEXT_IMPORT_ENABLED: "false"
+      URBANPULSE_AUTO_CLOSE_CRON: "-"
+    ports:
+      - "127.0.0.1:29080:8080"
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
+
+  audit-db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: audit
+      POSTGRES_USER: audit
+      POSTGRES_PASSWORD: ${AUDIT_DB_PASSWORD:?}
+    volumes:
+      - audit_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U audit -d audit"]
+      interval: 3s
+      retries: 20
+
+  audit-service:
+    image: urbanpulse-outage-audit-service
+    build: ../../../../services/audit
+    depends_on:
+      audit-db:
+        condition: service_healthy
+    environment:
+      AUDIT_DB_URL: jdbc:postgresql://audit-db:5432/audit
+      AUDIT_DB_USER: audit
+      AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:?}
+      AUDIT_SERVICE_KEY: ${AUDIT_SERVICE_KEY:?}
+      # Obligatoria cuando el servicio tenga rutas de consulta; hasta entonces no la usa
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:?}
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8081/actuator/health"]
+      interval: 5s
+      start_period: 60s
+      retries: 20
+
+volumes:
+  pgdata:
+  audit_pgdata:

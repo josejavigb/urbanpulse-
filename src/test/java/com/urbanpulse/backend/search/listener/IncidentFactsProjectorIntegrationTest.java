@@ -125,6 +125,39 @@ class IncidentFactsProjectorIntegrationTest {
     }
 
     @Test
+    void rejectingAnAssignedIncident_keepsItsDepartment() {
+        // given (spec lifecycle/027, criterio 23): asignada al departamento 4
+        long id = NEXT_INCIDENT.incrementAndGet();
+        lifeOf(id).subList(0, 5).forEach(this::publish);
+
+        // when
+        publish(new IncidentStatusChanged(id, IncidentStatus.ASSIGNED, IncidentStatus.REJECTED, 1L, T0.plusSeconds(180)));
+
+        // then
+        awaitFact(id, fact -> {
+            assertThat(fact.getStatus()).isEqualTo(IncidentStatus.REJECTED);
+            assertThat(fact.getDepartmentId()).isEqualTo(4L);
+        });
+    }
+
+    @Test
+    void returningAnIncidentInProgress_leavesItAssignedToTheSameDepartment() {
+        // given (spec lifecycle/027, criterio 23): empezada por un técnico del departamento 4
+        long id = NEXT_INCIDENT.incrementAndGet();
+        lifeOf(id).subList(0, 6).forEach(this::publish);
+
+        // when
+        publish(new IncidentStatusChanged(id, IncidentStatus.IN_PROGRESS, IncidentStatus.ASSIGNED, 2L, T0.plusSeconds(240)));
+
+        // then
+        awaitFact(id, fact -> {
+            assertThat(fact.getLastEventAt()).isEqualTo(T0.plusSeconds(240));
+            assertThat(fact.getStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+            assertThat(fact.getDepartmentId()).isEqualTo(4L);
+        });
+    }
+
+    @Test
     void automaticClosureWithoutActor_isApplied() {
         long id = NEXT_INCIDENT.incrementAndGet();
         publish(new IncidentCreated(id, 36.72, -4.42, T0, UUID.randomUUID(), 3L));

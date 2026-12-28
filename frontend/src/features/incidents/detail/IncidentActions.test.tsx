@@ -65,12 +65,12 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
       { actions: changed ? [] : ['REOPEN', 'CONFIRM'], canContribute: true })),
     http.post('*/api/v1/incidents/42\\:reopen', post))
     renderApp('/incidents/42', 'CITIZEN')
-    await userEvent.click(await screen.findByRole('button', { name: 'Reabrir incidencia' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'No, reabrir' }))
     await userEvent.type(screen.getByLabelText('Motivo'), 'Sigue sin funcionar')
     await userEvent.click(screen.getByRole('button', { name: 'Reabrir incidencia' }))
     expect(await screen.findByText('Reabierta', { selector: '.up-badge' })).toBeInTheDocument()
     expect(screen.getAllByText('Incidencia reabierta.')).toHaveLength(1)
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'No, reabrir' })).not.toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
     await waitFor(() => expect(queries).toBe(3))
     expect(screen.getByText('Incidencia reabierta.')).toBeInTheDocument()
@@ -83,19 +83,19 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acciones del personal' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'No, reabrir' })).not.toBeInTheDocument()
   })
   it('el ciudadano no ve reapertura fuera de RESOLVED', async () => {
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status: 'REPORTED' })))
     respondActions([])
     renderApp('/incidents/42', 'CITIZEN')
     await screen.findByLabelText('Nuevo comentario')
-    expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'No, reabrir' })).not.toBeInTheDocument()
   })
-  it('el ciudadano dueño de una RESOLVED ve "Sí, está resuelta" junto a "Reabrir incidencia" (spec lifecycle/016)', async () => {
+  it('el ciudadano dueño de una RESOLVED ve "Sí, está arreglada" junto a "No, reabrir" (spec lifecycle/016)', async () => {
     renderApp('/incidents/42', 'CITIZEN')
-    expect(await screen.findByRole('button', { name: 'Sí, está resuelta' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Reabrir incidencia' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Sí, está arreglada' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'No, reabrir' })).toBeInTheDocument()
   })
   it.each([
     ['CITIZEN', 'IN_PROGRESS', 1, []],
@@ -108,12 +108,12 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     respondActions([...actions])
     renderApp('/incidents/42', role)
     await screen.findByLabelText('Nuevo comentario')
-    expect(screen.queryByRole('button', { name: 'Sí, está resuelta' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Sí, está arreglada' })).not.toBeInTheDocument()
   })
 
   it.each([
-    ['CITIZEN', ['CONFIRM'], ['Sí, está resuelta'], ['Reabrir incidencia']],
-    ['CITIZEN', ['REOPEN'], ['Reabrir incidencia'], ['Sí, está resuelta']],
+    ['CITIZEN', ['CONFIRM'], ['Sí, está arreglada'], ['No, reabrir']],
+    ['CITIZEN', ['REOPEN'], ['No, reabrir'], ['Sí, está arreglada']],
     // Combinaciones que la web no habría ofrecido en una RESOLVED: no decide ella
     ['OPERATOR', ['VALIDATE', 'START'], ['Validar', 'Empezar'], ['Cerrar', 'Reabrir', 'Cambiar prioridad']],
     ['TECHNICIAN', ['CLOSE'], ['Cerrar'], ['Empezar', 'Registrar resolución']],
@@ -155,14 +155,37 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
       { actions: changed ? [] : ['REOPEN', 'CONFIRM'], canContribute: true })),
     http.post('*/api/v1/incidents/42\\:reopen', () => { changed = true; return problem(409, 'INVALID_STATUS_TRANSITION') }))
     renderApp('/incidents/42', 'CITIZEN')
-    await userEvent.click(await screen.findByRole('button', { name: 'Reabrir incidencia' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'No, reabrir' }))
     await userEvent.type(screen.getByLabelText('Motivo'), 'Sigue igual')
     await userEvent.click(screen.getByRole('button', { name: 'Reabrir incidencia' }))
 
     await userEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
 
-    await waitFor(() => expect(screen.queryByRole('heading', { name: '¿Sigue igual?' })).not.toBeInTheDocument())
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '¿Se ha arreglado?' })).not.toBeInTheDocument())
     expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+  })
+  it.each(['REJECTED', 'CLOSED'] as const)('en una %s el ciudadano lee que puede crear otro aviso (spec lifecycle/027, criterio 29)', async status => {
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status })))
+    respondActions([], false)
+    renderApp('/incidents/42', 'CITIZEN')
+    const link = await screen.findByRole('link', { name: 'puedes crear otro aviso' })
+    expect(link).toHaveAttribute('href', '/incidents/new')
+    expect(link.parentElement).toHaveTextContent('Si el problema sigue, puedes crear otro aviso.')
+  })
+  it.each([
+    ['CITIZEN', 'RESOLVED'], ['OPERATOR', 'REJECTED'], ['TECHNICIAN', 'CLOSED'], ['ADMIN', 'CLOSED'],
+  ] as const)('%s en %s no lee que puede crear otro aviso (spec lifecycle/027, criterio 29)', async (role, status) => {
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status })))
+    respondActions([], false)
+    renderApp('/incidents/42', role)
+    await screen.findByText('Los comentarios están disponibles solo para lectura.')
+    expect(screen.queryByRole('link', { name: 'puedes crear otro aviso' })).not.toBeInTheDocument()
+  })
+  it.each([
+    ['CITIZEN', 'Lo verá el personal'], ['OPERATOR', 'Lo verá quien la reportó'],
+  ] as const)('%s lee debajo del comentario "%s" (spec lifecycle/027, criterio 30)', async (role, text) => {
+    renderApp('/incidents/42', role)
+    expect(await screen.findByLabelText('Nuevo comentario')).toHaveAccessibleDescription(expect.stringContaining(text))
   })
   it('al empezar conserva el mensaje y aparece la ficha de intervención', async () => {
     let status = 'ASSIGNED'
