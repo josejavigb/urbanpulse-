@@ -37,7 +37,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `keysOlderThan_moreThanOnePage_returnsEveryKey`, con 1.001 objetos;
   - `delete_whenStorageFails_throwsAttachmentStorageUnavailable` (lo pide D-24).
 - **Verificar:** `./mvnw -Dtest='S3AttachmentStorageContractTest,InMemoryObjectAttachmentStorageContractTest,LocalFileSystemAttachmentStorageContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Fallos definitivos e inciertos, y tiempos de espera (criterios 3 y 14)
 

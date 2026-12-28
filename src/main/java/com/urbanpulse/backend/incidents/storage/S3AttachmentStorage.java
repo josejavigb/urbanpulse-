@@ -1,15 +1,22 @@
 package com.urbanpulse.backend.incidents.storage;
 
 import com.urbanpulse.backend.incidents.domain.StorageLocation;
+import java.io.IOException;
 import java.io.InputStream;
+import java.io.UncheckedIOException;
 import java.net.URI;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.HexFormat;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
@@ -20,12 +27,17 @@ import software.amazon.awssdk.awscore.retry.AwsRetryStrategy;
 import software.amazon.awssdk.core.checksums.RequestChecksumCalculation;
 import software.amazon.awssdk.core.checksums.ResponseChecksumValidation;
 import software.amazon.awssdk.core.client.config.ClientOverrideConfiguration;
+import software.amazon.awssdk.core.exception.SdkException;
+import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.http.SdkHttpClient;
 import software.amazon.awssdk.http.apache5.Apache5HttpClient;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.retries.api.BackoffStrategy;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.S3ClientBuilder;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.model.S3Exception;
+import software.amazon.awssdk.services.s3.model.S3Object;
 
 /**
  * Guarda los adjuntos en un deposito privado compatible con S3 (ADR-0031, spec incidents/019): SeaweedFS en local y
@@ -45,6 +57,9 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
         static final Timeouts DEFAULT = new Timeouts(Duration.ofSeconds(2), Duration.ofSeconds(60),
                 Duration.ofSeconds(5), Duration.ofSeconds(15));
     }
+
+    /** Claves que genera la aplicacion (UUID). Cualquier otra se rechaza sin llamar al almacen y no se lista. */
+    private static final Pattern KEY_SPACE = Pattern.compile("[A-Za-z0-9_-]{1,128}");
 
     private final String bucket;
     private final AwsCredentialsProvider credentials;
@@ -119,29 +134,93 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
         return StorageLocation.OBJECT;
     }
 
+    /** Lee el contenido entero y lo escribe con creacion condicional: el objeto solo se ve cuando esta completo. */
     @Override
     public StoredContent store(String storageKey, InputStream content) {
-        throw new UnsupportedOperationException();
+        requireInKeySpace(storageKey);
+        byte[] bytes;
+        try {
+            bytes = content.readAllBytes();
+        } catch (IOException e) {
+            throw new UncheckedIOException("No se pudo leer el contenido del adjunto", e);
+        }
+        try {
+            writer.putObject(request -> request.bucket(bucket).key(storageKey).ifNoneMatch("*"),
+                    RequestBody.fromBytes(bytes));
+            return describe(bytes);
+        } catch (S3Exception e) {
+            if (e.statusCode() == 412) {
+                throw new AttachmentObjectAlreadyExistsException(storageKey);
+            }
+            throw new AttachmentStorageUnavailableException(e);
+        } catch (SdkException e) {
+            throw new AttachmentStorageUnavailableException(e);
+        }
     }
 
+    /** Lee el objeto entero en memoria (20 MiB como mucho): un fallo salta aqui y el Resource se puede releer (D-42). */
     @Override
     public Resource load(String storageKey) {
-        throw new UnsupportedOperationException();
+        return new ByteArrayResource(read(storageKey)
+                .orElseThrow(() -> new AttachmentContentMissingException(storageKey)));
     }
 
+    /** El tamano y el sha256 salen de los bytes leidos, no del ETag ni de las sumas del proveedor. */
     @Override
     public Optional<StoredContent> inspect(String storageKey) {
-        throw new UnsupportedOperationException();
+        return read(storageKey).map(S3AttachmentStorage::describe);
     }
 
+    /** Recorre todas las paginas antes de volver: un fallo a mitad salta aqui y no al consumir el stream. */
     @Override
     public Stream<String> keysOlderThan(Instant cutoff) {
-        throw new UnsupportedOperationException();
+        try {
+            return reader.listObjectsV2Paginator(request -> request.bucket(bucket)).contents().stream()
+                    .filter(object -> object.lastModified().isBefore(cutoff))
+                    .map(S3Object::key)
+                    .filter(key -> KEY_SPACE.matcher(key).matches())
+                    .toList().stream();
+        } catch (SdkException e) {
+            throw new AttachmentStorageUnavailableException(e);
+        }
     }
 
     @Override
     public void delete(String storageKey) {
-        throw new UnsupportedOperationException();
+        requireInKeySpace(storageKey);
+        try {
+            reader.deleteObject(request -> request.bucket(bucket).key(storageKey));
+        } catch (SdkException e) {
+            throw new AttachmentStorageUnavailableException(e);
+        }
+    }
+
+    /** Vacio solo si falta el objeto: que falte el deposito es un fallo del almacen. */
+    private Optional<byte[]> read(String storageKey) {
+        requireInKeySpace(storageKey);
+        try {
+            return Optional.of(reader.getObjectAsBytes(request -> request.bucket(bucket).key(storageKey))
+                    .asByteArrayUnsafe());
+        } catch (NoSuchKeyException e) {
+            return Optional.empty();
+        } catch (SdkException e) {
+            throw new AttachmentStorageUnavailableException(e);
+        }
+    }
+
+    private static void requireInKeySpace(String storageKey) {
+        if (!KEY_SPACE.matcher(storageKey).matches()) {
+            throw new IllegalArgumentException("Clave de almacenamiento fuera del espacio de claves");
+        }
+    }
+
+    private static StoredContent describe(byte[] bytes) {
+        try {
+            return new StoredContent(bytes.length,
+                    HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 no disponible en la JVM", e);
+        }
     }
 
     @Override
