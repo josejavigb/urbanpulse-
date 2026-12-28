@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { lastThirtyDays, periodLabel } from './auditPeriod'
 
-describe('lastThirtyDays (spec frontend/021, criterio 15)', () => {
+describe('lastThirtyDays (spec frontend/022, criterio 15)', () => {
   it('a las 00:30 de Madrid, hoy es el día de Madrid aunque en UTC sea el anterior', () => {
     expect(lastThirtyDays(new Date('2026-12-27T23:30:00Z'))).toEqual({ from: '2026-11-29', to: '2026-12-28' })
   })

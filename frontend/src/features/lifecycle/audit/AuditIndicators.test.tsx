@@ -61,7 +61,7 @@ async function open(path = PANEL) {
   return router
 }
 
-describe('Indicadores (spec frontend/021)', () => {
+describe('Indicadores (spec frontend/022)', () => {
   it('sin periodo en la URL pide los últimos 30 días de Madrid por semana, y groupBy solo donde se admite (criterios 15 y 16)', async () => {
     const requests = respond()
     await open()
