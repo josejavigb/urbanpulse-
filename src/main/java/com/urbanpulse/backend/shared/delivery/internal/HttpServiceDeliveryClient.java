@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.shared.delivery.internal;
 
+import com.urbanpulse.backend.shared.delivery.DeliveryReply;
 import com.urbanpulse.backend.shared.delivery.DeliveryResult;
 import com.urbanpulse.backend.shared.delivery.DeliveryUnavailableException;
 import com.urbanpulse.backend.shared.delivery.EventEnvelope;
@@ -18,18 +19,26 @@ import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.net.http.HttpHeaders;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -48,6 +57,9 @@ import tools.jackson.databind.json.JsonMapper;
  * </ul>
  * Cada destino tiene su Circuit Breaker: cuentan como fallo los transitorios y los de clave, no los definitivos. El
  * log lleva el eventId, el type, el destino, el código y el requestId; nunca el incidentUuid, la clave ni el cuerpo.
+ * <p>
+ * {@link #deliverAndRead} sigue las mismas reglas y además lee la respuesta del 2xx (spec shared/006): como mucho
+ * {@code max-response-bytes}, dentro del tiempo del intento. Si no se puede leer, es un fallo definitivo con su 2xx.
  */
 @Component
 @EnableConfigurationProperties(DeliveryProperties.class)
@@ -81,6 +93,35 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
 
     @Override
     public DeliveryResult deliver(String destination, EventEnvelope envelope) {
+        Outcome outcome = call(destination, envelope, (request, timeout) -> {
+            HttpResponse<Void> response = http.send(request, HttpResponse.BodyHandlers.discarding());
+            return new Response(response.statusCode(), response.headers(), null);
+        });
+        if (outcome.delivered()) {
+            log.info("Evento entregado eventId={} type={} destino={} codigo={} requestId={}", envelope.eventId(),
+                    envelope.type(), destination, outcome.statusCode(), outcome.requestId());
+        }
+        return new DeliveryResult(outcome.delivered(), outcome.statusCode());
+    }
+
+    @Override
+    public <T> DeliveryReply<T> deliverAndRead(String destination, EventEnvelope envelope, Class<T> responseType) {
+        Outcome outcome = call(destination, envelope, this::sendReading);
+        if (!outcome.delivered()) {
+            return new DeliveryReply<>(false, outcome.statusCode(), null);
+        }
+        T body = read(outcome, responseType);
+        if (body == null) {
+            return unreadable(destination, envelope, outcome);
+        }
+        log.info("Evento entregado y respuesta leida eventId={} type={} destino={} codigo={} bytes={} requestId={}",
+                envelope.eventId(), envelope.type(), destination, outcome.statusCode(), outcome.body().size(),
+                outcome.requestId());
+        return new DeliveryReply<>(true, outcome.statusCode(), body);
+    }
+
+    /** Envía con sus reintentos y su circuito, y clasifica la respuesta. Lo comparten deliver y deliverAndRead. */
+    private Outcome call(String destination, EventEnvelope envelope, Sender sender) {
         DeliveryProperties.Destination target = destinationOf(destination);
         String body = json.writeValueAsString(envelope);
         Instant deadline = clock.instant().plus(properties.totalTimeout());
@@ -89,7 +130,8 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
         // de esta. El plazo de esta llamada viaja en cada TransientFailure
         Retry retry = retries.retry("delivery-" + destination, this::retryConfig);
         try {
-            return retry.executeSupplier(() -> attempt(destination, target, envelope, body, circuit, deadline));
+            return retry.executeSupplier(() -> attempt(destination, target, envelope, body, circuit, deadline,
+                    sender));
         } catch (TransientFailure e) {
             log.warn("Entrega fallida (transitoria) eventId={} type={} destino={} codigo={} requestId={}",
                     envelope.eventId(), envelope.type(), destination, e.statusCode, e.requestId);
@@ -97,8 +139,8 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
         }
     }
 
-    private DeliveryResult attempt(String destination, DeliveryProperties.Destination target, EventEnvelope envelope,
-                                   String body, CircuitBreaker circuit, Instant deadline) {
+    private Outcome attempt(String destination, DeliveryProperties.Destination target, EventEnvelope envelope,
+                            String body, CircuitBreaker circuit, Instant deadline, Sender sender) {
         Duration remaining = Duration.between(clock.instant(), deadline);
         if (remaining.isNegative() || remaining.isZero()) {
             throw new TransientFailure(0, null, null, deadline, false);
@@ -111,10 +153,11 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
             throw new DeliveryUnavailableException("El circuito del destino " + destination + " está abierto");
         }
         String requestId = UUID.randomUUID().toString();
+        Duration timeout = min(properties.readTimeout(), remaining);
         HttpRequest request;
         try {
             request = HttpRequest.newBuilder(URI.create(target.url()))
-                    .timeout(min(properties.readTimeout(), remaining))
+                    .timeout(timeout)
                     .header("Content-Type", "application/json")
                     .header(REQUEST_ID_HEADER, requestId)
                     .POST(HttpRequest.BodyPublishers.ofString(body))
@@ -136,9 +179,9 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
                     + DeliveryProperties.keyVariable(destination));
         }
         long start = System.nanoTime();
-        HttpResponse<Void> response;
+        Response response;
         try {
-            response = http.send(request, HttpResponse.BodyHandlers.discarding());
+            response = sender.send(request, timeout);
         } catch (IllegalArgumentException e) {
             // Por ejemplo, un esquema que el cliente no admite (ftp://…)
             circuit.releasePermission();
@@ -153,12 +196,11 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
             throw new DeliveryUnavailableException("Entrega interrumpida");
         }
         long elapsed = System.nanoTime() - start;
-        int status = response.statusCode();
+        int status = response.status();
         if (status >= 200 && status < 300) {
             circuit.onSuccess(elapsed, TimeUnit.NANOSECONDS);
-            log.info("Evento entregado eventId={} type={} destino={} codigo={} requestId={}", envelope.eventId(),
-                    envelope.type(), destination, status, requestId);
-            return new DeliveryResult(true, status);
+            return new Outcome(true, status, requestId, response.body(),
+                    response.headers().firstValue("Content-Type").orElse(null));
         }
         if (status == 401 || status == 403) {
             circuit.onError(elapsed, TimeUnit.NANOSECONDS, new IllegalStateException("clave"));
@@ -179,7 +221,7 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
         }
         if (isTransient(status)) {
             circuit.onError(elapsed, TimeUnit.NANOSECONDS, new IllegalStateException("" + status));
-            throw new TransientFailure(status, retryAfter(response), requestId, deadline, true);
+            throw new TransientFailure(status, retryAfter(response.headers()), requestId, deadline, true);
         }
         // Fallo definitivo: no cuenta para el circuito. Se guarda antes de dar la entrega por terminada
         circuit.releasePermission();
@@ -187,7 +229,73 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
         meters.counter("sli_failed_events", "destination", destination, "type", envelope.type()).increment();
         log.error("Evento rechazado de forma definitiva eventId={} type={} destino={} codigo={} requestId={}",
                 envelope.eventId(), envelope.type(), destination, status, requestId);
-        return new DeliveryResult(false, status);
+        return new Outcome(false, status, requestId, null, null);
+    }
+
+    /**
+     * Envía y lee el cuerpo, como mucho max-response-bytes, dentro del tiempo del intento: una respuesta que deja de
+     * llegar cuenta como tiempo agotado, igual que si no llegaran las cabeceras.
+     */
+    private Response sendReading(HttpRequest request, Duration timeout) throws IOException, InterruptedException {
+        CompletableFuture<HttpResponse<LimitedBody.Body>> future =
+                http.sendAsync(request, info -> new LimitedBody(properties.maxResponseBytes()));
+        try {
+            HttpResponse<LimitedBody.Body> response = future.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
+            return new Response(response.statusCode(), response.headers(), response.body());
+        } catch (TimeoutException e) {
+            future.cancel(true);
+            throw new HttpTimeoutException("La respuesta no ha llegado entera a tiempo");
+        } catch (InterruptedException e) {
+            future.cancel(true);
+            throw e;
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof IOException failure) {
+                throw failure;
+            }
+            if (e.getCause() instanceof IllegalArgumentException failure) {
+                throw failure;
+            }
+            throw new IOException(e.getCause());
+        }
+    }
+
+    /**
+     * La respuesta leída como el tipo pedido, o null si no se puede: vacía, demasiado grande, sin Content-Type JSON,
+     * mal formada o de otra forma (un array donde va un objeto, un texto donde va un número…). Los campos que el tipo
+     * no tiene se ignoran, y los que faltan quedan vacíos: los valida quien la usa.
+     */
+    private <T> T read(Outcome outcome, Class<T> type) {
+        LimitedBody.Body body = outcome.body();
+        if (body == null || body.tooLarge() || body.size() == 0 || !isJson(outcome.contentType())) {
+            return null;
+        }
+        try {
+            return json.readerFor(type).without(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                    .readValue(body.bytes());
+        } catch (JacksonException e) {
+            return null;
+        }
+    }
+
+    /** Un 2xx que no se puede leer: fallo definitivo, con su código, sin reintentar (spec shared/006, criterio 3). */
+    private <T> DeliveryReply<T> unreadable(String destination, EventEnvelope envelope, Outcome outcome) {
+        failedEvents.record(destination, envelope, outcome.statusCode());
+        meters.counter("sli_failed_events", "destination", destination, "type", envelope.type()).increment();
+        LimitedBody.Body body = outcome.body();
+        log.error("Respuesta ilegible, se guarda como evento fallido eventId={} type={} destino={} codigo={} bytes={} "
+                        + "contentType={} requestId={}", envelope.eventId(), envelope.type(), destination,
+                outcome.statusCode(), body == null ? 0 : body.tooLarge() ? ">" + properties.maxResponseBytes()
+                        : body.size(), outcome.contentType(), outcome.requestId());
+        return new DeliveryReply<>(false, outcome.statusCode(), null);
+    }
+
+    /** application/json o un tipo application/...+json, con o sin parámetros (charset…). */
+    static boolean isJson(String contentType) {
+        if (contentType == null) {
+            return false;
+        }
+        String mime = contentType.split(";", 2)[0].strip().toLowerCase(Locale.ROOT);
+        return mime.equals("application/json") || mime.startsWith("application/") && mime.endsWith("+json");
     }
 
     private DeliveryProperties.Destination destinationOf(String destination) {
@@ -207,8 +315,8 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
         return status == 408 || status == 429 || status >= 500;
     }
 
-    private static Duration retryAfter(HttpResponse<?> response) {
-        return response.headers().firstValue("Retry-After").flatMap(value -> {
+    private static Duration retryAfter(HttpHeaders headers) {
+        return headers.firstValue("Retry-After").flatMap(value -> {
             try {
                 return Optional.of(Duration.ofSeconds(Long.parseLong(value.strip())));
             } catch (NumberFormatException e) {
@@ -254,6 +362,21 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
 
     private static Duration min(Duration a, Duration b) {
         return a.compareTo(b) <= 0 ? a : b;
+    }
+
+    /** Cómo se envía la petición y qué se hace con el cuerpo: deliver lo descarta y deliverAndRead lo lee. */
+    @FunctionalInterface
+    private interface Sender {
+        Response send(HttpRequest request, Duration timeout) throws IOException, InterruptedException;
+    }
+
+    /** La respuesta de un intento; body es null cuando no se lee. */
+    private record Response(int status, HttpHeaders headers, LimitedBody.Body body) {
+    }
+
+    /** Un intento terminado: entregado (2xx) o rechazado de forma definitiva y ya guardado. */
+    private record Outcome(boolean delivered, int statusCode, String requestId, LimitedBody.Body body,
+                           String contentType) {
     }
 
     /** Un fallo transitorio de un intento: lo reintenta Retry, o acaba en DeliveryUnavailableException. */

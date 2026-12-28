@@ -16,4 +16,16 @@ public interface ServiceDeliveryClient {
      *                                      configurado
      */
     DeliveryResult deliver(String destination, EventEnvelope envelope);
+
+    /**
+     * Como {@link #deliver}, y además devuelve la respuesta del 2xx leída como {@code responseType} (spec shared/006).
+     * La lectura ignora los campos que el tipo no tiene. Un 2xx con una respuesta vacía, que no es JSON, que no encaja con
+     * el tipo o que pasa del tamaño máximo es un fallo definitivo: se guarda en los eventos fallidos con su código y no se
+     * reintenta.
+     *
+     * @return entregada con la respuesta leída, o rechazada (definitivo o respuesta ilegible), ya guardada en los
+     * eventos fallidos
+     * @throws DeliveryUnavailableException en los mismos casos que {@link #deliver}
+     */
+    <T> DeliveryReply<T> deliverAndRead(String destination, EventEnvelope envelope, Class<T> responseType);
 }
