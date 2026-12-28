@@ -40,6 +40,19 @@ public class RefreshStateStore {
                 until.atOffset(ZoneOffset.UTC), source.name());
     }
 
+    /** Publica solo escrituras locales, bajo el bloqueo de la reserva. HTTP/esperas deben terminar antes. */
+    @Transactional
+    public boolean publishIfOwned(ExternalSource source, UUID owner, Instant now, Runnable publication) {
+        ensure(source);
+        jdbc.queryForObject("select source from refresh_states where source=? for update", String.class, source.name());
+        Boolean valid = jdbc.queryForObject("""
+                select coalesce(lease_owner=? and lease_until>?,false) from refresh_states where source=?
+                """, Boolean.class, owner, now.atOffset(ZoneOffset.UTC), source.name());
+        if (!Boolean.TRUE.equals(valid)) return false;
+        publication.run();
+        return true;
+    }
+
     @Transactional
     public boolean reserveCall(ExternalSource source, Instant now, int maximumPerHour) {
         if (maximumPerHour < 1) throw new IllegalArgumentException("Presupuesto no válido");

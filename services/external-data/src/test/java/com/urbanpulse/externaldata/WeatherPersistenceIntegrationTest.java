@@ -64,4 +64,15 @@ class WeatherPersistenceIntegrationTest {
                 .isInstanceOf(DataAccessException.class);
         assertThat(store.observations("fixture")).isEmpty();
     }
+
+    @Test
+    void retentionPreservesTheExactBoundaryAndIsIdempotent() {
+        var original = observation("a", 12.0, null, null, 36.7);
+        store.saveAll(List.of(original));
+        assertThat(store.purgeBefore(AT)).isZero();
+        assertThat(store.observations("fixture")).containsExactly(original);
+        assertThat(store.purgeBefore(AT.plusSeconds(1))).isEqualTo(1);
+        assertThat(store.purgeBefore(AT.plusSeconds(1))).isZero();
+        assertThat(store.observations("fixture")).isEmpty();
+    }
 }

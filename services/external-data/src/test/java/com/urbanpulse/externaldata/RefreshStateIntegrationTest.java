@@ -73,4 +73,16 @@ class RefreshStateIntegrationTest {
             assertThat(jdbc.queryForObject("select count(*) from provider_call_reservations", Long.class)).isEqualTo(6);
         } finally { executor.shutdownNow(); }
     }
+
+    @Test
+    void expiredTaskCannotPublishAfterRecoveryByAnotherOwner() {
+        UUID expired = UUID.randomUUID(), recovered = UUID.randomUUID();
+        var writes = new java.util.concurrent.atomic.AtomicInteger();
+        assertThat(store.acquire(ExternalSource.AEMET, expired, AT, Duration.ofMinutes(1))).isTrue();
+        assertThat(store.publishIfOwned(ExternalSource.AEMET, expired, AT.plusSeconds(60), writes::incrementAndGet)).isFalse();
+        assertThat(store.acquire(ExternalSource.AEMET, recovered, AT.plusSeconds(60), Duration.ofMinutes(1))).isTrue();
+        assertThat(store.publishIfOwned(ExternalSource.AEMET, expired, AT.plusSeconds(61), writes::incrementAndGet)).isFalse();
+        assertThat(store.publishIfOwned(ExternalSource.AEMET, recovered, AT.plusSeconds(61), writes::incrementAndGet)).isTrue();
+        assertThat(writes.get()).isEqualTo(1);
+    }
 }

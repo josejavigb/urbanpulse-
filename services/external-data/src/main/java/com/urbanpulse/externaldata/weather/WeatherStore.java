@@ -54,6 +54,12 @@ public class WeatherStore {
                         r.getString("metadata_hash")), stationId);
     }
 
+    /** El límite lo calcula la futura tarea con Clock/configuración; no modifica fotos ni recibos de 014. */
+    @Transactional
+    public int purgeBefore(Instant threshold) {
+        return jdbc.update("delete from weather_observations where observed_at<?", time(java.util.Objects.requireNonNull(threshold)));
+    }
+
     private static OffsetDateTime time(Instant instant) {
         return instant == null ? null : instant.atOffset(ZoneOffset.UTC);
     }
