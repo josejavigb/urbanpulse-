@@ -15,10 +15,8 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
-import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
-import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -27,7 +25,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.LongStream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
@@ -324,4 +321,4 @@ class StatusHistoryServiceTest {
         ReflectionTestUtils.setField(change, "id", id);
         return change;
     }
-}
+}

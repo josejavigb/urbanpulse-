@@ -172,8 +172,8 @@ class AutoCloseTask {
     }
 
     /**
-     * Avisa a los reportantes de los días que le quedan, redondeados hacia arriba (decisión 8). Si falla, se registra con el id
-     * de la incidencia y se sigue; al día siguiente se vuelve a intentar con la misma clave.
+     * Avisa a los reportantes de los días que quedan, redondeados hacia arriba (decisión 8). Si falla, se registra con
+     * el id de la incidencia y se sigue; al día siguiente se vuelve a intentar con la misma clave.
      */
     private Outcome warn(IncidentResponse incident, StatusChange resolved, Instant now, int days) {
 

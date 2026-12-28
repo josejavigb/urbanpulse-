@@ -135,6 +135,21 @@ class NotificationListenerTest {
     }
 
     @Test
+    void onStatusChanged_bySystemWithSeveralReports_notifiesAll() {
+        // given (spec 029, criterio 8): si se cierra por plazo, lo reciben los dos
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT, new IncidentReport(9L, 101L, "Sin luz")));
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, null,
+                OCCURRED_AT));
+
+        // then
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId).containsExactly(CITIZEN, 9L);
+    }
+
+    @Test
     void onStatusChanged_withSeveralReports_notifiesEachReporterWithTheirOwnReport() {
         // given (spec 029, criterios 7 y 11): la persona 8 tiene dos reportes, y van por id
         when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT, new IncidentReport(9L, 101L, "Sin luz"),

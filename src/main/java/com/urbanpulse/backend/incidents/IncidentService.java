@@ -168,8 +168,8 @@ public class IncidentService {
 
     /**
      * Los reportes vigentes de una incidencia: cada reportante con el id de su propio reporte, que es el que debe llevar
-     * un enlace hacia él (spec 018, criterio 17), y su título. No lee el usuario actual ni exige rol, así que sirve desde un
-     * listener. Una incidencia absorbida no tiene reportes: la lista sale vacía, y idOf(uuid) da la superviviente.
+     * un enlace hacia él (spec 018, criterio 17), y su título. No lee el usuario actual ni exige rol, así que sirve
+     * desde un listener. Una incidencia absorbida no tiene reportes: la lista sale vacía, y idOf(uuid) da la superviviente.
      * @throws IncidentNotFoundException si no existe la incidencia
      */
     @Transactional(readOnly = true)

@@ -14,7 +14,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 
 ### 1. La fachada de `incidents`
 
-- `currentIncidentIdOf`: para el ciudadano, una consulta que devuelve solo el `incidentId` de su reporte. Así no usa el reporte que ya está en memoria. El 404 y su registro en el log no cambian.
+- `currentIncidentIdOf`: para el ciudadano, una consulta que devuelve solo el `incidentId` de su reporte. Así no usa el reporte que ya está en memoria. El 404 no cambia. El log anota también el intento sobre un id que no existe.
 - `IncidentReport` gana `title`, y `reportsOf` lo rellena.
 - **Ficheros:** `IncidentService`, `ReportRepository`, `IncidentReport` y el criterio 17 de la spec 018, con una nota fechada.
 - **Se comprueba:** en una misma transacción, resolver, separar desde otra y volver a resolver da la incidencia nueva. Lo mismo al unir. `reportsOf` da a cada uno su título.
@@ -109,9 +109,9 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 ## Verificación final
 
 - [ ] Suite completa en verde en el CI
-- [ ] `docs/api/openapi.json` no cambia: lo confirma `OpenApiContractTest`
-- [ ] `workspace.dsl` no cambia: `lifecycle` ya depende de `incidents`
-- [ ] Cada criterio tiene su test. `LinkedReportersIntegrationTest` y `LinkedReportersConcurrencyIntegrationTest` son nuevos:
+- [x] `docs/api/openapi.json` no cambia: lo confirma `OpenApiContractTest`
+- [x] `workspace.dsl` no cambia: `lifecycle` ya depende de `incidents`
+- [x] Cada criterio tiene su test. `LinkedReportersIntegrationTest` y `LinkedReportersConcurrencyIntegrationTest` son nuevos:
 
 | Criterio | Test |
 |---|---|
@@ -119,7 +119,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 | 4 | `LinkedReportersIntegrationTest` y los tests por rol que ya existen |
 | 5 y 6 | `LinkedReportersConcurrencyIntegrationTest`, `StatusChangeServiceTest` |
 | 7 a 9 y 11 | `NotificationListenerTest`, `LinkedReportersIntegrationTest` |
-| 10 | `AutoCloseWarningsTest`, `AutoCloseIntegrationTest` |
+| 10 | `AutoCloseWarningsTest`, `AutoCloseByCategoryIntegrationTest` |
 | 12 | `NotificationListenerIntegrationTest` |
 | 13 | `EmailNotificationIntegrationTest` |
 | 14 a 16 | `LinkedReportersIntegrationTest`, `NotificationMessagesTest` |

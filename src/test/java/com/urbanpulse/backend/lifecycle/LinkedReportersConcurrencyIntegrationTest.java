@@ -146,6 +146,10 @@ class LinkedReportersConcurrencyIntegrationTest {
         merge.get(20, TimeUnit.SECONDS);
         assertThat(failureOf(request)).isInstanceOf(IncidentNotFoundException.class);
         assertThat(changesOf(incident, luisReport)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from audit_logs where action = 'INCIDENT_INFO_REQUESTED' "
+                + "and resource_id in (?, ?)", Integer.class, incident, luisReport)).isZero();
+        assertThat(jdbc.queryForObject("select count(*) from notifications where recipient_id in (?, ?)",
+                Integer.class, ana, luis)).isZero();
     }
 
     private long reportedBy(long citizen) {
