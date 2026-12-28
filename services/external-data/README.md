@@ -1,13 +1,15 @@
-# Servicio de datos externos · base y persistencia independiente
+# Servicio de datos externos · persistencia e ingesta explícita
 
 Spec/plan [urbancontext/012](../../docs/specs/urbancontext/012-base-servicio-datos-externos/spec.md),
 issue #243, ADR-0022 y ADR-0027. Java 17, Spring Boot 4.0.5 y PostgreSQL 16,
 con datasource y Flyway propios. No importa clases ni consulta bases del monolito
 o auditoría. Reutiliza el patrón del servicio de auditoría integrado en #387.
 
-**Implementado:** base operativa y modelo persistente del paso 2 de 013. Todavía no importa catálogos,
-no consulta AEMET, no recibe eventos ni resuelve contextos. No tiene rutas de
-negocio, usuarios ni API pública. El contexto actual sigue en el monolito.
+**Implementado:** base operativa, persistencia, copia geo/parser equivalente,
+ciclos explícitos de importación municipal/AEMET, selección meteorológica y
+resiliencia de 013, con pruebas simuladas. **No activado:** refresco periódico
+y proveedores reales. No recibe eventos ni resuelve contextos remotos. No tiene
+rutas de negocio, usuarios ni API pública; el contexto actual sigue en el monolito.
 No se declara completado el microservicio obligatorio por arrancar este proceso.
 
 ## Variables
