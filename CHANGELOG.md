@@ -126,7 +126,6 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
-- `spring.jpa.open-in-view: false` en toda la aplicación, y la subida sin clave y la descarga de adjuntos hablan con el almacén fuera de la transacción (spec `incidents/019`, issue #198): una petición ya no retiene una conexión de la base de datos mientras espera al almacén. Leer una relación diferida fuera de su transacción lanza ahora una excepción.
 - Congelación de la `v0.2.0` (issue #234) y decisiones del profesor del 15 de diciembre: la entrega final es como máximo el 10 de enero, y lo que el enunciado marca en rojo (actor analista, modelos, RAG y `KnowledgeDocument`) queda fuera de alcance; RF20 y RF25 se quedan sin modelos. El reparto explica que la `v0.2.0` incluye funcionalidades de la etapa 4 que entraron antes de congelar, y el informe de calidad dice cuáles y que, de lo medido, solo cambia `create_incident`. AGENTS.md, `architecture.md`, `domain.md`, `rf.md` y la plantilla de funcionalidad dejan de dar RF20, RF25 y el RAG como pendientes.
 - Acceso del técnico por asignación (spec `incidents/011`, issue #192, RF02, RF06 y RF11, deuda D-22):
   - **Detalle, comentarios, adjuntos y descarga:** el `TECHNICIAN` solo accede a las incidencias de su ámbito, las asignadas a uno de sus departamentos. Fuera de él recibe el mismo 404 que para una incidencia o un adjunto inexistentes, aunque sea el autor.
@@ -256,7 +255,6 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
-- `spring.jpa.open-in-view: false` en toda la aplicación, y la subida sin clave y la descarga de adjuntos hablan con el almacén fuera de la transacción (spec `incidents/019`, issue #198): una petición ya no retiene una conexión de la base de datos mientras espera al almacén. Leer una relación diferida fuera de su transacción lanza ahora una excepción.
 - Cerrada D-UC3 de P5 tras la validación real de IgnacioUMA en #170: importadas las tres fuentes municipales, 419 barrios, 11 distritos y paradas EMT sin ajustes manuales de certificado ni campos. Documentada la evidencia y diferenciadas la importación confirmada y la comprobación de teselas aún pendiente (#171).
 - Textos más claros en el cliente web: la bandeja dice qué estados ve cada rol si no se marca ninguno; el panel de acciones del personal pierde la línea "Solo aparece lo que puedes hacer con este estado."; y el contexto urbano explica qué son los activos próximos y deja de hablar de "fotografía" y "candidatos".
 - Errores de `lifecycle` en el contrato OpenAPI (issue #150, spec `lifecycle/007`): las 16 operaciones de `lifecycle` documentan en `docs/api/openapi.json` sus respuestas de error (400, 401, 403, 404, 409 y 422 según la spec de cada una) como `application/problem+json` con el nuevo esquema `ProblemDetail`, y cada descripción nombra sus `code`. El 200 y el comportamiento de los endpoints no cambian. Las specs `lifecycle/001` a `005` corrigen su párrafo de errores comunes, y la deuda gana D-L19 (el esquema `ProblemDetail` no nombra `code`, `requestId` ni `errors[]` hasta que `shared` publique uno común).
