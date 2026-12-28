@@ -98,13 +98,13 @@ Una prueba que siempre sale bien no demuestra nada. Se estropea a propósito el 
   - una nota con fecha en el paso 7 del DD-003, con enlace a `prueba.md`. Dice también que la prueba crea sus propias incidencias, y no usa los datos de la demo.
 - Test que lo demuestra: dos ejecuciones seguidas terminan con 0. Se publica la segunda.
 - Verificar: que los enlaces funcionan y que el comando escrito se puede copiar y ejecutar.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
 - [ ] CI en verde
-- [ ] El guion termina con 0 dos veces seguidas
-- [ ] Cada criterio tiene su comprobación:
+- [x] El guion termina con 0 dos veces seguidas
+- [x] Cada criterio tiene su comprobación:
 
 | Criterios | Dónde |
 |---|---|
