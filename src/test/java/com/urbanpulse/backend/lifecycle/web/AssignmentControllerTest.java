@@ -187,15 +187,15 @@ class AssignmentControllerTest {
     void history_returnsTheDesignatedTechnicianAndTeam() throws Exception {
         // given (spec 015, criterio 6)
         when(assignments.history(42L, 20, null)).thenReturn(new CursorPage<>(List.of(
-                new AssignmentResponse(6L, 42L, 3L, null, 7L, NOW, null, 9L, null),
-                new AssignmentResponse(5L, 42L, 3L, null, 7L, NOW, NOW, null, 4L)), null));
+                new AssignmentResponse(6L, 42L, 3L, "Marta Díaz", null, null, NOW, null),
+                new AssignmentResponse(5L, 42L, 3L, null, "Brigada 1", null, NOW, NOW)), null));
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42/assignments"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].designatedTechnicianId").value(9))
-                .andExpect(jsonPath("$.items[0].designatedTeamId").doesNotExist())
-                .andExpect(jsonPath("$.items[1].designatedTeamId").value(4));
+                .andExpect(jsonPath("$.items[0].designatedTechnicianName").value("Marta Díaz"))
+                .andExpect(jsonPath("$.items[0].designatedTeamName").doesNotExist())
+                .andExpect(jsonPath("$.items[1].designatedTeamName").value("Brigada 1"));
     }
 
     @Test
@@ -209,8 +209,9 @@ class AssignmentControllerTest {
                 .andExpect(jsonPath("$.items[0].id").value(5))
                 .andExpect(jsonPath("$.items[0].incidentId").value(42))
                 .andExpect(jsonPath("$.items[0].departmentId").value(3))
-                .andExpect(jsonPath("$.items[0].technicianId").value(9))
-                .andExpect(jsonPath("$.items[0].assignedBy").value(7))
+                .andExpect(jsonPath("$.items[0].acceptedByName").value("Marta Díaz"))
+                .andExpect(jsonPath("$.items[0].technicianId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].assignedBy").doesNotExist())
                 .andExpect(jsonPath("$.items[0].startedAt").value("2026-10-30T09:30:00Z"))
                 .andExpect(jsonPath("$.items[0].endedAt").doesNotExist())
                 .andExpect(jsonPath("$.nextPageToken").doesNotExist());
@@ -272,6 +273,6 @@ class AssignmentControllerTest {
     }
 
     private static AssignmentResponse assignment() {
-        return new AssignmentResponse(5L, 42L, 3L, 9L, 7L, NOW, null, null, null);
+        return new AssignmentResponse(5L, 42L, 3L, null, null, "Marta Díaz", NOW, null);
     }
 }

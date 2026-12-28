@@ -294,9 +294,10 @@ class AutoCloseIntegrationTest {
         // then
         for (String body : List.of(asStaff, asOwner)) {
             assertThat(JsonPath.<String>read(body, "$.items[0].toStatus")).isEqualTo("CLOSED");
-            assertThat(JsonPath.<Object>read(body, "$.items[0].actorId")).isNull();
+            assertThat(JsonPath.<String>read(body, "$.items[0].actor.type")).isEqualTo("SYSTEM");
             assertThat(JsonPath.<String>read(body, "$.items[0].reason")).isEqualTo(REASON);
         }
+        assertThat(lastChangeOf(incidentId)).containsEntry("actor_id", null);
     }
 
     @Test

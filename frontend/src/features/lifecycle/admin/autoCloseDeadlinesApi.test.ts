@@ -27,7 +27,7 @@ function capture(respond: (method: string) => Response): Captured[] {
   return calls
 }
 
-const DEADLINE = { categoryId: 3, days: 15, updatedBy: 4, updatedAt: '2026-12-11T10:00:00Z' }
+const DEADLINE = { categoryId: 3, days: 15 }
 
 describe('llamadas de la pantalla de plazo de cierre (spec lifecycle/017)', () => {
   it('solo tiene las llamadas de auto-close-deadlines: las categorías las pide el cliente del catálogo de identity', () => {

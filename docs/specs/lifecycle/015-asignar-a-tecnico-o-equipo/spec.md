@@ -10,6 +10,8 @@ fecha: 2026-12-07
 
 Issue: #301
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia los criterios 6, 15, 17 y 28 y la decisión Q-5. El historial devuelve el nombre del elegido, quien dejó el departamento recibe 404, y el botón "Empezar" sale de `available-actions`. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 El RF11 pide asignar una incidencia a un "departamento, equipo o técnico". Hoy solo se asigna a un departamento: el técnico queda registrado cuando alguno del departamento la acepta con `:start` (spec 010) y no hay equipos (deuda D-L4).

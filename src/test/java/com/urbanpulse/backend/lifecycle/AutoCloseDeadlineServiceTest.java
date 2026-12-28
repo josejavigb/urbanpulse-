@@ -88,8 +88,8 @@ class AutoCloseDeadlineServiceTest {
         assertThat(result.created()).isTrue();
         assertThat(result.deadline().categoryId()).isEqualTo(CATEGORY_ID);
         assertThat(result.deadline().days()).isEqualTo(15);
-        assertThat(result.deadline().updatedBy()).isEqualTo(ADMIN_ID);
-        assertThat(result.deadline().updatedAt()).isEqualTo(NOW);
+        assertThat(savedDeadline().getUpdatedBy()).isEqualTo(ADMIN_ID);
+        assertThat(savedDeadline().getUpdatedAt()).isEqualTo(NOW);
         AutoCloseDeadline saved = savedDeadline();
         assertThat(saved.getCategoryId()).isEqualTo(CATEGORY_ID);
         assertThat(saved.getDays()).isEqualTo(15);
@@ -117,8 +117,8 @@ class AutoCloseDeadlineServiceTest {
         // then
         assertThat(result.created()).isFalse();
         assertThat(result.deadline().days()).isEqualTo(15);
-        assertThat(result.deadline().updatedBy()).isEqualTo(ADMIN_ID);
-        assertThat(result.deadline().updatedAt()).isEqualTo(NOW);
+        assertThat(savedDeadline().getUpdatedBy()).isEqualTo(ADMIN_ID);
+        assertThat(savedDeadline().getUpdatedAt()).isEqualTo(NOW);
         assertThat(savedDeadline().getDays()).isEqualTo(15);
         assertThat(publishedAudit().detail()).isEqualTo("10 días → 15 días");
     }
@@ -126,7 +126,7 @@ class AutoCloseDeadlineServiceTest {
     @Test
     void set_withTheSameDays_returnsItWithoutSavingOrAuditing() {
         // given (criterio 2): ya es 15
-        givenDeadline(15);
+        AutoCloseDeadline unchanged = givenDeadline(15);
 
         // when
         AutoCloseDeadlineSetResult result = service.set(CATEGORY_ID, 15);
@@ -134,7 +134,7 @@ class AutoCloseDeadlineServiceTest {
         // then: sin cambio no se toca la fila ni updatedAt
         assertThat(result.created()).isFalse();
         assertThat(result.deadline().days()).isEqualTo(15);
-        assertThat(result.deadline().updatedAt()).isEqualTo(EARLIER);
+        assertThat(unchanged.getUpdatedAt()).isEqualTo(EARLIER);
         verify(repository, never()).save(any());
         verifyNoInteractions(eventPublisher);
     }

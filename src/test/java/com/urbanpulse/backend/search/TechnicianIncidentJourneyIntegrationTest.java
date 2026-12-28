@@ -251,16 +251,24 @@ class TechnicianIncidentJourneyIntegrationTest {
     }
 
     private void allowedReads(long id, String token) throws Exception {
-        for (String suffix : new String[] {"", "/comments", "/attachments", "/status-changes", "/assignments", "/priority-changes", "/priority-suggestion"}) {
+        for (String suffix : new String[] {"", "/comments", "/attachments", "/status-changes", "/assignments", "/priority-changes"}) {
             request(get("/api/v1/incidents/" + id + suffix), token).andExpect(status().isOk());
         }
+        deniedSuggestion(id, token);
     }
 
     private void deniedReads(long id, String token) throws Exception {
-        for (String suffix : new String[] {"", "/comments", "/attachments", "/status-changes", "/assignments", "/priority-changes", "/priority-suggestion"}) {
+        for (String suffix : new String[] {"", "/comments", "/attachments", "/status-changes", "/assignments", "/priority-changes"}) {
             request(get("/api/v1/incidents/" + id + suffix), token).andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"));
         }
+        deniedSuggestion(id, token);
+    }
+
+    // El técnico no consulta la sugerencia de ninguna incidencia, suya o no (spec lifecycle/023)
+    private void deniedSuggestion(long id, String token) throws Exception {
+        request(get("/api/v1/incidents/" + id + "/priority-suggestion"), token).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     private ResultActions request(MockHttpServletRequestBuilder request, String token) throws Exception {

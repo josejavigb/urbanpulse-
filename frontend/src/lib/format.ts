@@ -4,6 +4,7 @@ const HOUR = 60 * MINUTE
 
 const dayKey = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
 const fullDate = new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, day: 'numeric', month: 'short', year: 'numeric' })
+const dateAndTime = new Intl.DateTimeFormat('es-ES', { timeZone: TIME_ZONE, dateStyle: 'medium', timeStyle: 'short' })
 
 // Días de calendario entre dos instantes, en hora de Madrid
 function calendarDaysBetween(from: Date, to: Date): number {
@@ -23,4 +24,9 @@ export function relativeTime(instant: string | Date, now: Date = new Date()): st
   if (days <= 1) return 'ayer'
   if (days < 7) return `hace ${days} días`
   return fullDate.format(date)
+}
+
+/** Fecha y hora exactas, en hora de Madrid. */
+export function exactDateTime(instant: string): string {
+  return dateAndTime.format(new Date(instant))
 }

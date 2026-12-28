@@ -10,6 +10,8 @@ fecha: 2026-12-05
 
 Issue: #300 · Depende de la spec `lifecycle/004` (prioridad manual, implementada) · Toca la pantalla de prioridad del panel de acciones del personal (spec `frontend/002`) y añade una pantalla en `/admin` (spec `frontend/008`) · Cierra la deuda D-L6
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia la decisión 5 y los criterios 1 y 8. Solo el operador consulta la sugerencia de una incidencia, y la respuesta por categoría no lleva `updatedBy` ni `updatedAt`. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Que el operador pueda fijar la prioridad de una incidencia partiendo de una prioridad sugerida para su categoría, y que quede constancia de cuándo la decisión fue asistida (RF10, RF18). La sugerencia es una regla fija que decide el `ADMIN`, no una predicción.
