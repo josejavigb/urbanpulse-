@@ -172,7 +172,7 @@ class AutoCloseTask {
     }
 
     /**
-     * Avisa al dueño de los días que le quedan, redondeados hacia arriba (decisión 8). Si falla, se registra con el id
+     * Avisa a los reportantes de los días que le quedan, redondeados hacia arriba (decisión 8). Si falla, se registra con el id
      * de la incidencia y se sigue; al día siguiente se vuelve a intentar con la misma clave.
      */
     private Outcome warn(IncidentResponse incident, StatusChange resolved, Instant now, int days) {
@@ -182,8 +182,7 @@ class AutoCloseTask {
         long daysLeft = Math.max(1, -Math.floorDiv(-nanosLeft, NANOS_PER_DAY));
         try {
             // Solo cuenta si el aviso es nuevo: puede tenerlo ya, o la incidencia ya no seguir resuelta
-            return warnings.warn(incident.reporterId(), incident.id(), incident.title(), resolved.getId(), daysLeft,
-                    now) ? Outcome.WARNED : Outcome.NONE;
+            return warnings.warn(incident.id(), resolved.getId(), daysLeft, now) ? Outcome.WARNED : Outcome.NONE;
         } catch (RuntimeException e) {
             log.warn("Cierre automatico: fallo al avisar de la incidencia {}", incident.id(), e);
             return Outcome.NONE;

@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.BeforeEach;
@@ -184,6 +185,32 @@ class AutoCloseByCategoryIntegrationTest {
     }
 
     @Test
+    void closeExpired_insideTheWarningWindow_warnsEachReporterOnceAndLaterWhoJoins() {
+        // given (spec 029, criterio 10): dos reportantes en la misma incidencia y un tercero que aún no se ha unido
+        long ana = NEXT_USER.incrementAndGet();
+        long luis = NEXT_USER.incrementAndGet();
+        long eva = NEXT_USER.incrementAndGet();
+        long incidentId = resolvedAgo(ana, null, "132 hours");
+        long luisReport = reportOf(luis, "Farola de Luis");
+        long evaReport = reportOf(eva, "Farola de Eva");
+        merge(incidentId, luisReport);
+
+        // when: dos ejecuciones, y la tercera se une entre medias
+        task.closeExpired();
+        assertThat(warningsOf(eva, evaReport)).isEmpty();
+        merge(incidentId, evaReport);
+        task.closeExpired();
+
+        // then: cada persona, un aviso con el id y el título de su reporte
+        assertThat(warningsOf(ana, incidentId)).extracting(warning -> warning.get("message"))
+                .containsExactly(WARNING_IN_TWO_DAYS);
+        assertThat(warningsOf(luis, luisReport)).extracting(warning -> warning.get("message"))
+                .containsExactly(WARNING_IN_TWO_DAYS.replace("Farola apagada", "Farola de Luis"));
+        assertThat(warningsOf(eva, evaReport)).extracting(warning -> warning.get("message"))
+                .containsExactly(WARNING_IN_TWO_DAYS.replace("Farola apagada", "Farola de Eva"));
+    }
+
+    @Test
     void closeExpired_whenItIsDueAlready_closesWithoutTheWarning() {
         // given (criterio 18): resuelta hace 8 días con el general de 7
         long citizen = NEXT_USER.incrementAndGet();
@@ -267,7 +294,7 @@ class AutoCloseByCategoryIntegrationTest {
                 incidentId, citizen, newStatus);
 
         // when
-        boolean created = warnings.warn(citizen, incidentId, "Farola apagada", resolvedChangeId, 2, taskNow);
+        boolean created = warnings.warn(incidentId, resolvedChangeId, 2, taskNow);
 
         // then
         assertThat(created).isFalse();
@@ -296,15 +323,28 @@ class AutoCloseByCategoryIntegrationTest {
 
     // Incidencia del ciudadano en RESOLVED, con su StatusChange IN_PROGRESS -> RESOLVED de hace ese intervalo
     private long resolvedAgo(long reporterId, Long categoryId, String interval) {
-        LifecycleTestUsers.asUser(currentUserService, reporterId, Role.CITIZEN);
-        long incidentId = incidentService.create(new ReportIncidentCommand(
-                "Farola apagada", null, categoryId, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+        long incidentId = reportOf(reporterId, "Farola apagada", categoryId);
         jdbc.update("update incidents set status = 'RESOLVED' where id = ?", incidentId);
         jdbc.update("""
                 insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
                 values (?, 1, 'IN_PROGRESS', 'RESOLVED', 'Farola cambiada', now() - cast(? as interval))""",
                 incidentId, interval);
         return incidentId;
+    }
+
+    private long reportOf(long reporterId, String title) {
+        return reportOf(reporterId, title, null);
+    }
+
+    private long reportOf(long reporterId, String title, Long categoryId) {
+        LifecycleTestUsers.asUser(currentUserService, reporterId, Role.CITIZEN);
+        return incidentService.create(new ReportIncidentCommand(
+                title, null, categoryId, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+    }
+
+    private void merge(long incidentId, long absorbedId) {
+        LifecycleTestUsers.asUser(currentUserService, NEXT_USER.incrementAndGet(), Role.OPERATOR);
+        incidentService.merge(incidentId, absorbedId, "Es la misma", UUID.randomUUID());
     }
 
     private void enableEmail(long userId) {
