@@ -118,7 +118,7 @@ class IncidentMergeIntegrationTest {
             assertThat(audit.resourceId()).isEqualTo(a);
             assertThat(audit.incidentUuid()).isEqualTo(uuidA);
             assertThat(audit.actorId()).isEqualTo(operator);
-            assertThat(audit.detail()).isEqualTo("absorbedId=" + b + ", absorbedUuid=" + uuidB)
+            assertThat(audit.detail()).isEqualTo("absorbedUuid=" + uuidB)
                     .doesNotContain("farola");
         });
     }

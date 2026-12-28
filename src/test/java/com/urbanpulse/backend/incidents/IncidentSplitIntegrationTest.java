@@ -111,7 +111,7 @@ class IncidentSplitIntegrationTest {
             assertThat(audit.resourceId()).isEqualTo(a);
             assertThat(audit.incidentUuid()).isEqualTo(uuidA);
             assertThat(audit.detail())
-                    .isEqualTo("reportId=" + b + ", newIncidentId=" + c + ", newUuid=" + result.newUuid());
+                    .isEqualTo("newUuid=" + result.newUuid());
         });
     }
 
