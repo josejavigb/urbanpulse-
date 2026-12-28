@@ -126,7 +126,6 @@ public class AutoCloseDeadlineService {
     }
 
     private static AutoCloseDeadlineResponse toResponse(AutoCloseDeadline deadline) {
-        return new AutoCloseDeadlineResponse(deadline.getCategoryId(), deadline.getDays(), deadline.getUpdatedBy(),
-                deadline.getUpdatedAt());
+        return new AutoCloseDeadlineResponse(deadline.getCategoryId(), deadline.getDays());
     }
 }

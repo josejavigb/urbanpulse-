@@ -23,7 +23,9 @@ public enum LifecycleAction {
     REOPEN(IncidentStatus.REOPENED, true, "INCIDENT_REOPENED", Role.CITIZEN, Role.OPERATOR),
     // El ciudadano que la reportó confirma la resolución (spec 016, decisión 3); no reutiliza CLOSE por sus roles y su
     // código de auditoría
-    CONFIRM(IncidentStatus.CLOSED, false, "INCIDENT_CONFIRMED", Role.CITIZEN);
+    CONFIRM(IncidentStatus.CLOSED, false, "INCIDENT_CONFIRMED", Role.CITIZEN),
+    // No lleva a ningún estado: cambia la prioridad (spec 004)
+    SET_PRIORITY(null, true, "INCIDENT_PRIORITY_CHANGED", Role.OPERATOR);
 
     private final IncidentStatus targetStatus;
     private final boolean reasonRequired;

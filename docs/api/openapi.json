@@ -1,6 +1,33 @@
 {
   "components": {
     "schemas": {
+      "ActorResponse": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "role": {
+            "enum": [
+              "CITIZEN",
+              "OPERATOR",
+              "TECHNICIAN",
+              "ADMIN",
+              "AUDITOR"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "SELF",
+              "REPORTER",
+              "STAFF",
+              "SYSTEM"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "AssetCandidate": {
         "properties": {
           "distanceMeters": {
@@ -84,21 +111,18 @@
       },
       "AssignmentResponse": {
         "properties": {
-          "assignedBy": {
-            "format": "int64",
-            "type": "integer"
+          "acceptedByName": {
+            "type": "string"
           },
           "departmentId": {
             "format": "int64",
             "type": "integer"
           },
-          "designatedTeamId": {
-            "format": "int64",
-            "type": "integer"
+          "designatedTeamName": {
+            "type": "string"
           },
-          "designatedTechnicianId": {
-            "format": "int64",
-            "type": "integer"
+          "designatedTechnicianName": {
+            "type": "string"
           },
           "endedAt": {
             "format": "date-time",
@@ -115,10 +139,6 @@
           "startedAt": {
             "format": "date-time",
             "type": "string"
-          },
-          "technicianId": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -224,14 +244,6 @@
           "days": {
             "format": "int32",
             "type": "integer"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedBy": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -246,6 +258,45 @@
           },
           "defaultDays": {
             "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "AvailableActionsResponse": {
+        "properties": {
+          "actions": {
+            "items": {
+              "enum": [
+                "VALIDATE",
+                "REJECT",
+                "REQUEST_INFO",
+                "ASSIGN",
+                "START",
+                "RESOLVE",
+                "CLOSE",
+                "REOPEN",
+                "CONFIRM",
+                "SET_PRIORITY"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "canContribute": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "CategoryCount": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "count": {
+            "format": "int64",
             "type": "integer"
           }
         },
@@ -586,6 +637,18 @@
             "type": "integer"
           },
           "name": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "DistrictCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "districtId": {
             "type": "string"
           }
         },
@@ -973,6 +1036,57 @@
         },
         "type": "object"
       },
+      "IndicatorsResponse": {
+        "properties": {
+          "byCategory": {
+            "items": {
+              "$ref": "#/components/schemas/CategoryCount"
+            },
+            "type": "array"
+          },
+          "byDistrict": {
+            "description": "Cada incidencia cuenta una vez en cada uno de sus distritos, y en districtId nulo si no tiene ninguno: la suma puede superar totals.incidents",
+            "items": {
+              "$ref": "#/components/schemas/DistrictCount"
+            },
+            "type": "array"
+          },
+          "byPriority": {
+            "items": {
+              "$ref": "#/components/schemas/PriorityCount"
+            },
+            "type": "array"
+          },
+          "byStatus": {
+            "items": {
+              "$ref": "#/components/schemas/StatusCount"
+            },
+            "type": "array"
+          },
+          "dataAsOf": {
+            "description": "Instante del último evento aplicado a la tabla de resumen; nulo si está vacía",
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolutionTime": {
+            "$ref": "#/components/schemas/ResolutionTime"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          },
+          "series": {
+            "description": "Solo con series=WEEK: una entrada por semana del periodo, de lunes a domingo",
+            "items": {
+              "$ref": "#/components/schemas/WeekPoint"
+            },
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/Totals"
+          }
+        },
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "email": {
@@ -1034,9 +1148,8 @@
       },
       "PriorityChangeResponse": {
         "properties": {
-          "actorId": {
-            "format": "int64",
-            "type": "integer"
+          "actor": {
+            "$ref": "#/components/schemas/ActorResponse"
           },
           "assisted": {
             "type": "boolean"
@@ -1077,6 +1190,24 @@
         },
         "type": "object"
       },
+      "PriorityCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "PrioritySuggestionResponse": {
         "properties": {
           "categoryId": {
@@ -1091,14 +1222,6 @@
               "URGENT"
             ],
             "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedBy": {
-            "format": "int64",
-            "type": "integer"
           }
         },
         "type": "object"
@@ -1164,6 +1287,77 @@
           "statusCode": {
             "format": "int32",
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ResolutionTime": {
+        "properties": {
+          "medianHours": {
+            "format": "double",
+            "type": "number"
+          },
+          "p90Hours": {
+            "format": "double",
+            "type": "number"
+          },
+          "sampleSize": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Scope": {
+        "properties": {
+          "categoryId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "createdFrom": {
+            "format": "date",
+            "type": "string"
+          },
+          "createdTo": {
+            "format": "date",
+            "type": "string"
+          },
+          "departmentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "departmentScoped": {
+            "description": "true si solo cuentan las incidencias asignadas ahora a los departamentos del técnico",
+            "type": "boolean"
+          },
+          "districtId": {
+            "type": "string"
+          },
+          "priority": {
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "URGENT"
+            ],
+            "type": "string"
+          },
+          "statuses": {
+            "items": {
+              "enum": [
+                "REPORTED",
+                "VALIDATED",
+                "REJECTED",
+                "ASSIGNED",
+                "IN_PROGRESS",
+                "RESOLVED",
+                "REOPENED",
+                "CLOSED"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
           }
         },
         "type": "object"
@@ -1388,15 +1582,24 @@
       },
       "StatusChangeResponse": {
         "properties": {
-          "actorId": {
-            "format": "int64",
-            "type": "integer"
+          "actor": {
+            "$ref": "#/components/schemas/ActorResponse"
           },
           "createdAt": {
             "format": "date-time",
             "type": "string"
           },
           "fromStatus": {
+            "enum": [
+              "REPORTED",
+              "VALIDATED",
+              "REJECTED",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "REOPENED",
+              "CLOSED"
+            ],
             "type": "string"
           },
           "id": {
@@ -1411,6 +1614,38 @@
             "type": "string"
           },
           "toStatus": {
+            "enum": [
+              "REPORTED",
+              "VALIDATED",
+              "REJECTED",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "REOPENED",
+              "CLOSED"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "StatusCount": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "REPORTED",
+              "VALIDATED",
+              "REJECTED",
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "RESOLVED",
+              "REOPENED",
+              "CLOSED"
+            ],
             "type": "string"
           }
         },
@@ -1505,6 +1740,39 @@
           },
           "tokenType": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Totals": {
+        "properties": {
+          "closed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "inResolution": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "incidents": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "open": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rejected": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reports": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resolved": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1693,6 +1961,23 @@
               "type": "integer"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "WeekPoint": {
+        "properties": {
+          "created": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "resolved": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "weekStart": {
+            "format": "date",
+            "type": "string"
           }
         },
         "type": "object"
@@ -2936,7 +3221,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND"
           },
           "422": {
             "content": {
@@ -3162,6 +3447,67 @@
         ]
       }
     },
+    "/api/v1/incidents/{id}/available-actions": {
+      "get": {
+        "operationId": "availableActions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvailableActionsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (id no numérico): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La incidencia no existe o el usuario no puede verla: INCIDENT_NOT_FOUND"
+          }
+        },
+        "tags": [
+          "incident-lifecycle-controller"
+        ]
+      }
+    },
     "/api/v1/incidents/{id}/comments": {
       "get": {
         "operationId": "list",
@@ -3335,7 +3681,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND"
           },
           "422": {
             "content": {
@@ -3406,7 +3752,7 @@
                 }
               }
             },
-            "description": "Rol no permitido: FORBIDDEN"
+            "description": "Rol no permitido, solo OPERATOR: FORBIDDEN"
           },
           "404": {
             "content": {
@@ -3416,7 +3762,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND"
           }
         },
         "tags": [
@@ -3489,6 +3835,16 @@
             },
             "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
           },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido (el auditor): FORBIDDEN"
+          },
           "404": {
             "content": {
               "application/problem+json": {
@@ -3497,7 +3853,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o el usuario no puede verla: INCIDENT_NOT_FOUND"
           },
           "422": {
             "content": {
@@ -4154,7 +4510,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o no es de los departamentos del técnico: INCIDENT_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -4336,7 +4692,7 @@
                 }
               }
             },
-            "description": "Rol no permitido, la incidencia no es de uno de sus departamentos o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN"
+            "description": "Rol no permitido, o no es el técnico designado ni un miembro del equipo designado: FORBIDDEN"
           },
           "404": {
             "content": {
@@ -4346,7 +4702,7 @@
                 }
               }
             },
-            "description": "La incidencia no existe: INCIDENT_NOT_FOUND"
+            "description": "La incidencia no existe o no es de los departamentos del técnico: INCIDENT_NOT_FOUND"
           },
           "409": {
             "content": {
@@ -5425,6 +5781,127 @@
         ],
         "tags": [
           "staff-incident-inbox-controller"
+        ]
+      }
+    },
+    "/api/v1/search/indicators": {
+      "get": {
+        "operationId": "indicators",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "createdFrom",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "createdTo",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "statuses",
+            "required": false,
+            "schema": {
+              "items": {
+                "enum": [
+                  "REPORTED",
+                  "VALIDATED",
+                  "REJECTED",
+                  "ASSIGNED",
+                  "IN_PROGRESS",
+                  "RESOLVED",
+                  "REOPENED",
+                  "CLOSED"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "categoryId",
+            "required": false,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "priority",
+            "required": false,
+            "schema": {
+              "enum": [
+                "LOW",
+                "MEDIUM",
+                "HIGH",
+                "URGENT"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "districtId",
+            "required": false,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "departmentId",
+            "required": false,
+            "schema": {
+              "exclusiveMinimum": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "series",
+            "required": false,
+            "schema": {
+              "enum": [
+                "WEEK"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndicatorsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "indicators-controller"
         ]
       }
     },

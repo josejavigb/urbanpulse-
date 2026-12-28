@@ -8,14 +8,14 @@ import { server, startApiServer } from '../../../test/server'
 startApiServer()
 
 type Category = { id: number; name: string; departmentId: number; active: boolean }
-type Suggestion = { categoryId: number; priority: string; updatedBy: number; updatedAt: string }
+type Suggestion = { categoryId: number; priority: string }
 type Failure = { status: number; code: string }
 
 const FUGAS: Category = { id: 10, name: 'Fugas', departmentId: 1, active: true }
 const FAROLAS: Category = { id: 11, name: 'Farolas', departmentId: 2, active: true }
 const BACHES: Category = { id: 12, name: 'Baches', departmentId: 1, active: false }
 const OBRAS: Category = { id: 13, name: 'Obras', departmentId: 1, active: false }
-const suggestionOf = (categoryId: number, priority: string): Suggestion => ({ categoryId, priority, updatedBy: 4, updatedAt: '2026-12-06T10:00:00Z' })
+const suggestionOf = (categoryId: number, priority: string): Suggestion => ({ categoryId, priority })
 
 /**
  * La API simulada con estado, como el backend (spec lifecycle/012): lo que se guarda sale en la siguiente lista.
