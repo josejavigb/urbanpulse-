@@ -42,6 +42,9 @@ spring:
   jpa:
     hibernate:
       ddl-auto: validate # el esquema lo crea Flyway (ADR-0005); Hibernate solo comprueba que coincide
+    # Sin sesion abierta hasta el final de la peticion: retendria su conexion mientras se habla con el almacen de
+    # adjuntos (spec incidents/019, criterio 9)
+    open-in-view: false
     show-sql: false # solo en dev (spec shared/001): escribir cada consulta cuesta en las mediciones
     properties:
       hibernate:
