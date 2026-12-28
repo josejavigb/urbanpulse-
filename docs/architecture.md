@@ -4,7 +4,7 @@ Cómo está construido UrbanPulse y por qué. El **qué** está en el modelo C4 
 
 ## Principio
 
-El proyecto busca **la solución más sencilla que cumpla los atributos de calidad medidos**. Por eso el núcleo de UrbanPulse es un **monolito modular**: una aplicación Spring Boot con su base de datos y el código separado por dominios, con fronteras que se comprueban en cada build. Aparte solo está el servicio de auditoría, con su propia base de datos (ADR-0022). No hay colas ni cachés. Una tecnología nueva necesita un ADR aprobado.
+El proyecto busca **la solución más sencilla que cumpla los atributos de calidad medidos**. Por eso el núcleo de UrbanPulse es un **monolito modular**: una aplicación Spring Boot con su base de datos y el código separado por dominios, con fronteras que se comprueban en cada build. Aparte solo está el servicio de auditoría, con su propia base de datos (ADR-0022). No hay colas, y la única caché es la de los indicadores del panel, en la memoria de la aplicación ([ADR-0033](architecture/adrs/0033-guardar-en-cache-los-indicadores-del-panel.md)). Una tecnología nueva necesita un ADR aprobado.
 
 ## Visión general
 
@@ -223,3 +223,4 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0027 | Observabilidad con Actuator, Micrometer, Prometheus y Grafana, y medición con k6 |
 | 0028 | Subida de adjuntos con reserva, idempotencia por fichero y conciliación |
 | 0029 | Reporte del ciudadano separado de la incidencia operativa |
+| 0033 (propuesto) | Indicadores del panel guardados 30 s en la memoria de la aplicación |

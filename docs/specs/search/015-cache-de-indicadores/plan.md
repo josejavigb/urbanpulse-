@@ -71,7 +71,7 @@ Sin `recordStats`, las métricas salen a cero.
 - Demuestra: criterios 20 y 21.
 - Verificar: `bash scripts/performance/panel-cache/run.sh`
 - **Si no se cumple alguno de los dos, se para** y se decide con las cifras delante.
-- [ ] Hecho
+- [ ] Hecho (falta la medición completa)
 
 ### 6. Documentos
 
@@ -81,7 +81,7 @@ Sin `recordStats`, las métricas salen a cero.
   - `docs/specs/search/deuda-tecnica.md`: D-S5, D-S6 y D-S7
   - `docs/specs/search/spec.md`, `scripts/performance/README.md` y `CHANGELOG.md`
 - Verificar: los enlaces relativos existen.
-- [ ] Hecho
+- [x] Hecho
 
 ## La medición
 

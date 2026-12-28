@@ -69,6 +69,7 @@ Las opciones en negrita.
 - **`postgres_exporter`** (versión fija), uno por base de datos observada, en el perfil `observability`: al menos la del monolito y, para el panel de auditoría, `audit-db` (DD-003).
 - **k6:** la imagen `grafana/k6` con versión fija, en el perfil `loadtest`. Escribe en Prometheus por *remote write* y guarda su resumen JSON y las muestras en bruto. El resumen es la fuente de los percentiles del informe. El kit vive en `scripts/performance/`.
 - **Sin cachés** salvo que una medición lo justifique (con su ADR), y **sin trazas distribuidas ni Loki**: una petición se sigue por `X-Request-ID` con `docker compose logs | jq`.
+  **Nota (2026-12-28):** los indicadores del panel son la primera excepción, con su medición y su [ADR-0033](0033-guardar-en-cache-los-indicadores-del-panel.md).
 - **C4:** Prometheus, Grafana, `postgres_exporter` y k6 se dibujan con el tag `Operación`: son herramientas de operación, no parte de la aplicación.
 
 ## Consecuencias

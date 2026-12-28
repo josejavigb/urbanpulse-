@@ -81,6 +81,8 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
     - 0024: tokens firmados con RS256; `identity` firma con la clave privada y cada servicio verifica con la pública. Cambia la firma HS256 de 0001. Implantado en el monolito (spec `identity/015`); los servicios copian la verificación al crearse.
     - 0025: resiliencia común con Resilience4j (tiempos de espera, *Retry* y *Circuit Breaker*) en el monolito y en datos externos.
     - 0026: cabecera `Idempotency-Key` para repetir sin duplicar las operaciones que la declaren. Complementa 0008.
+- **Propuesto (`proposed`):**
+  - 0033: caché en memoria (Caffeine y Spring Cache) de los indicadores del panel, solo para la consulta sin límite de departamento. `IndicatorsCalculator.everything` es lo único que se guarda: no la llames para un técnico (spec `search/015`).
 - **Rechazadas (`rejected`):**
   - **0007 (Spring Security): no la apliques.** No añadas Spring Security: manda el JWT manual de 0001. Se puede retomar con un ADR nuevo al desplegar en AWS.
 

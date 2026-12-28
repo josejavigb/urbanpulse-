@@ -15,6 +15,7 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 | `exp1-baseline/` | Experimento 1: línea base de las ocho operaciones (Nacho) |
 | `block2/` | Preparación de los experimentos 2 y 3 (Juanjo): escenarios y análisis, sin HTTP |
 | `smoke/` | La prueba de humo del entorno de observabilidad (spec `shared/001`). No usa el kit |
+| `panel-cache/` | Indicadores del panel, sin caché y con ella (spec [`search/015`](../../docs/specs/search/015-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
 | `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales, a `docs/informe-calidad/resultados/` |
 
 ## Medir
@@ -55,6 +56,15 @@ Si algo falla, no mide y dice por qué:
 El código de salida 99 de k6 (algún umbral no se cumple) no es un fallo: es un resultado y queda en `summary.json`.
 
 Mide en una sola máquina, con lo demás cerrado. `meta.json` anota la máquina y los límites de CPU de los contenedores (riesgo R-1 del DD-007).
+
+## Medir la caché del panel
+
+```bash
+bash scripts/performance/panel-cache/run.sh --quick   # unos 4 minutos: solo comprueba que funciona
+bash scripts/performance/panel-cache/run.sh           # la medición, alrededor de 1 h 15 min
+```
+
+Mide el último commit, no los cambios sin guardar. Conviene no tener nada más en marcha: competiría por la CPU.
 
 ## Resultados
 
