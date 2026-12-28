@@ -128,6 +128,7 @@ docker compose --profile app up -d --build
 La web queda en http://localhost:5173 (compilada y servida con `vite preview`, que reenvía `/api` al backend del contenedor), y Swagger y Mailpit siguen en las direcciones de la tabla. El backend usa el perfil `dev`, así que tienes los usuarios de ejemplo.
 
 - No hay recarga en caliente: tras cada cambio de código, vuelve a lanzar el comando con `--build`.
+- Las fotos nuevas van al almacén de objetos `object-store` (SeaweedFS, volumen `urbanpulse_objects`), sin puertos publicados: solo se ven a través del backend. Las anteriores se siguen leyendo del volumen `urbanpulse_attachments`. Fuera de Docker, el backend las guarda en disco, en `./data/attachments`, y no hace falta nada más. Las variables, en [deployment.md](deployment.md#adjuntos).
 - Ocupa los puertos 8080 y 5173, así que no se combina con los pasos 3 y 4.
 - Para pararlo: `docker compose --profile app down` (sin `-v`, conserva los datos). Para vaciar la base de datos, añade `--profile app` también a `docker compose down -v`; sin él, el backend y el frontend siguen en marcha.
 - Si el backend no arranca, mira su log con `docker compose --profile app logs backend`.
@@ -172,7 +173,7 @@ scripts/performance/run.sh exp1-baseline 3                # tres repeticiones de
 node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baseline/base
 ```
 
-`run.sh` restaura la base de referencia en `urbanpulse_bench` antes de cada repetición, arranca el backend contra ella (variable `BACKEND_DB_NAME` de Docker Compose) con `dev,perf`, espera a que no quede trabajo pendiente y deja los resultados en `scripts/performance/results/`, que git ignora. Al terminar, el backend sigue con la configuración de la medición: apunta a `urbanpulse_bench`, con `dev,perf` y, tras la condición `sin-histogramas`, sin histogramas (el panel del p95 del servidor se queda vacío). Para volver al de siempre: `docker compose --profile app up -d backend`. `run.sh` necesita bash (vale el 3.2 de macOS y el de Git Bash en Windows).
+`run.sh` restaura la base de referencia en `urbanpulse_bench` antes de cada repetición, arranca el backend contra ella (variable `BACKEND_DB_NAME` de Docker Compose) con `dev,perf` y con su propio volumen y depósito de adjuntos ([por qué](../scripts/performance/README.md#medir)), espera a que no quede trabajo pendiente y deja los resultados en `scripts/performance/results/`, que git ignora. Al terminar, el backend sigue con la configuración de la medición: apunta a `urbanpulse_bench`, con `dev,perf` y, tras la condición `sin-histogramas`, sin histogramas (el panel del p95 del servidor se queda vacío). Para volver al de siempre: `docker compose --profile app up -d backend`. `run.sh` necesita bash (vale el 3.2 de macOS y el de Git Bash en Windows).
 
 ### Seguir una petición en los logs
 
