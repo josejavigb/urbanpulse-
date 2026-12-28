@@ -103,6 +103,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - Servicio `object-store`: `chrislusf/seaweedfs:4.59`, perfil `app`, volumen `urbanpulse_objects` y sin puertos publicados. El backend no lo espera para arrancar.
   - Arranca con `mini -bucket=…` en lugar de `server -s3`, para que los depósitos existan antes de la primera subida. Los tests usan el mismo modo.
   - El backend recibe `URBANPULSE_STORAGE_ACTIVE_LOCATION` (por defecto `OBJECT`), la dirección, el depósito (`urbanpulse-attachments`) y las credenciales, con valores solo para local, como los de PostgreSQL. Conserva el volumen `urbanpulse_attachments` para los adjuntos anteriores.
+  - **Pendiente:** añadir las variables a `.env.example`. Mientras, están en `docs/deployment.md` y Compose trae valores para local.
 - **Test:** `scripts/performance/kit/compose.test.mjs`, que lee `docker compose config` como ya hace `services/external-data/compose.test.mjs`: sin perfiles solo salen `postgres` y `mailpit`; con `app`, `object-store` tiene versión fija, volumen y ningún puerto. Al estar en `kit/`, el CI ya lo ejecuta.
 - **Verificar:** el test, y a mano: `docker compose --profile app up -d --build`, subir una foto, recrear los contenedores con `docker compose --profile app up -d --force-recreate backend object-store` y descargarla. **Nunca `docker compose down -v`.**
 - **Resultado a mano (2026-12-28):** en un proyecto de Compose aparte, la foto quedó en `OBJECT`, y tras recrear `backend` y `object-store` se descargó con los mismos bytes. El almacén responde 403 sin credenciales.
@@ -130,7 +131,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `docs/specs/incidents/deuda-tecnica.md`: D-12 y D-24 resueltas; D-41, D-42 y D-43 nuevas; D-31 sigue abierta.
   - Javadoc de `AttachmentStorage` y `AttachmentService`, `CHANGELOG.md` y la spec en `implementada`.
 - **Verificar:** la verificación final.
-- [ ] Hecho
+- [x] Hecho
 
 ## Cambios en otros bloques
 
@@ -161,12 +162,12 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] `node --test scripts/performance/kit/compose.test.mjs` en verde
-- [ ] Cada criterio de aceptación tiene su test (tabla anterior)
-- [ ] `docs/api/openapi.json` sin cambios
-- [ ] `workspace.dsl` actualizado
-- [ ] Revisión contra la spec y del diff
+- [x] `./mvnw -B verify` en verde (2026-12-28, con `develop` fusionado: `Tests run: 3189, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`, 31:16 min). Tras los arreglos de la revisión, los tests afectados: `Tests run: 284, Failures: 0, Errors: 0, Skipped: 0`
+- [x] `node --test scripts/performance/kit/compose.test.mjs` en verde
+- [x] Cada criterio de aceptación tiene su test (tabla anterior)
+- [x] `docs/api/openapi.json` sin cambios
+- [x] `workspace.dsl` actualizado
+- [x] Revisión contra la spec y del diff
 
 ## ¿Qué haría fallar esto?
 
