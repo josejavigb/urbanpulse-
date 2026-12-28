@@ -51,7 +51,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             db = container "Base de datos" "Incidencias, usuarios, historial de estados, activos urbanos y contexto." "PostgreSQL 16" "Database"
 
             adjuntos = container "Almacén de adjuntos" "Fotos y vídeos de las incidencias, fuera de la base relacional (RF05)." "Sistema de ficheros (volumen Docker)" "Storage"
-            objetos = container "Almacén de objetos" "Depósito privado con las fotos y los vídeos nuevos; los anteriores se siguen leyendo del disco (ADR-0031 propuesto)." "API S3 (SeaweedFS en local, Amazon S3 en el despliegue)" "Storage,Futuro"
+            objetos = container "Almacén de objetos" "Depósito privado con las fotos y los vídeos nuevos; los anteriores se siguen leyendo del disco (ADR-0031)." "API S3 (SeaweedFS en local, Amazon S3 en el despliegue)" "Storage,Futuro"
 
             // Segunda iteración (DD-001, ADR-0022): dos servicios con su base de datos, cada una en su
             // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.

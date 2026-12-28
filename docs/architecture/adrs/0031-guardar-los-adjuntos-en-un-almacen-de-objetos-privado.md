@@ -1,11 +1,11 @@
 ---
-status: proposed
-date: 2026-12-26
+status: accepted
+date: 2026-12-28
 ---
 
 # Guardar los adjuntos en un almacén de objetos privado compatible con S3
 
-Derivado del [DD-005](../../design-docs/DD-005-imagenes-en-servicio-externo.md). Issue #198, spec [incidents/019](../../specs/incidents/019-almacen-externo-de-adjuntos/spec.md). Al aceptarse sustituirá al [0010](0010-almacenamiento-de-adjuntos-tras-un-puerto.md), que sigue vigente hasta entonces.
+Derivado del [DD-005](../../design-docs/DD-005-imagenes-en-servicio-externo.md). Issue #198, spec [incidents/019](../../specs/incidents/019-almacen-externo-de-adjuntos/spec.md). Sustituye al [0010](0010-almacenamiento-de-adjuntos-tras-un-puerto.md).
 
 ## Contexto
 
@@ -45,7 +45,7 @@ Para la subida se comparan dos caminos:
 - **Lecturas, comprobaciones y borrados.** Siguen la política común del 0025: 2 s para conectar, 5 s para leer, 3 intentos y 15 s en total.
 - **Sin *Circuit Breaker* ni *Bulkhead* por ahora,** como propone el DD-005 (7.4). A cambio, ninguna petición retiene una conexión de la base de datos mientras habla con el almacén. Hoy sí la retienen, y la spec 019 lo corrige.
 - **Configuración.** Dirección, región, depósito y credenciales van en variables de entorno. En AWS las credenciales pueden venir del rol de la instancia.
-- **Un depósito por base de datos.** La conciliación borra los objetos sin fila en su base de datos: dos entornos con el mismo depósito se borrarían las fotos.
+- **Un depósito por base de datos.** La conciliación borra los objetos sin fila en su base de datos: dos entornos con el mismo depósito se borrarían las fotos. Por eso las mediciones usan un volumen y un depósito propios, con la conciliación activa.
 - **Adjuntos anteriores.** Se quedan en disco y se siguen leyendo de ahí por su `storage_location`. Los nuevos van al almacén activo. Volver a `LOCAL` es cambiar una variable, sin perder la lectura de los que ya están en `OBJECT`.
 
 Del 0010 se mantienen, y pasan a esta decisión:
@@ -73,5 +73,5 @@ Del 0010 se mantienen, y pasan a esta decisión:
 
 - `AttachmentStorageContractTest` contra SeaweedFS en Testcontainers, con los mismos casos que el disco y el doble.
 - Prueba con el almacén parado y con el almacén que acepta la conexión y no responde: el alta da 201 y el adjunto se recupera sin duplicarse (spec `incidents/019`).
-- Prueba previa a esta propuesta, el 2026-12-26, con `chrislusf/seaweedfs:4.59` y peticiones firmadas: la segunda escritura de una clave da 412 y no cambia el objeto; de 20 escrituras simultáneas de la misma clave, una da 200 y 19 dan 412; borrar dos veces da 204; y sin credenciales, o con una clave incorrecta, 403.
+- Prueba previa a la decisión, el 2026-12-26, con `chrislusf/seaweedfs:4.59` y peticiones firmadas: la segunda escritura de una clave da 412 y no cambia el objeto; de 20 escrituras simultáneas de la misma clave, una da 200 y 19 dan 412; borrar dos veces da 204; y sin credenciales, o con una clave incorrecta, 403.
 - En el C4, el contenedor "Almacén de objetos", con el tag `Futuro` hasta que exista.
