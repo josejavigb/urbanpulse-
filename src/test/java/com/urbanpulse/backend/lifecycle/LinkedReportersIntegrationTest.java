@@ -9,11 +9,13 @@ import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentReportSplit;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -24,6 +26,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -31,6 +34,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Ana y Luis reportan lo mismo y sus reportes se unen en una incidencia (spec lifecycle/029): cada uno la sigue desde su
@@ -49,6 +53,12 @@ class LinkedReportersIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private ApplicationEventPublisher events;
+
+    @Autowired
+    private TransactionTemplate transaction;
 
     @MockitoBean
     private CurrentUserService currentUserService;
@@ -284,6 +294,81 @@ class LinkedReportersIntegrationTest {
         awaitNotices(ana, "Tu incidencia «Farola de Ana» está validada.");
         awaitNotices(luis, "Tu incidencia «Farola de Luis» está validada.");
         assertThat(linksOf(luis)).containsExactly(luisReport);
+    }
+
+    @Test
+    void split_notifiesOnlyWhoLeavesAndThenEachIncidentNotifiesItsOwn() throws Exception {
+        // given (criterios 14 y 15)
+        as(operator, Role.OPERATOR);
+
+        // when
+        incidentService.split(incident, incident, "Motivo del operador", UUID.randomUUID());
+
+        // then: el aviso no lleva el motivo ni habla de otros reportes
+        String separated = "Tu incidencia «Farola de Ana» se tramita ahora por separado y vuelve a estar registrada. "
+                + "La revisaremos de nuevo.";
+        awaitNotices(ana, separated);
+        assertThat(linksOf(ana)).containsExactly(incident);
+
+        // when: cambian la nueva y la de origen
+        long newIncident = jdbc.queryForObject("select incident_id from reports where id = ?", Long.class, incident);
+        act(newIncident, "validate", "Datos completos");
+        act(incident, "reject", "No procede");
+
+        // then
+        awaitNotices(ana, separated, "Tu incidencia «Farola de Ana» está validada.");
+        awaitNotices(luis, "Tu incidencia «Farola de Luis» está rechazada.");
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2))
+                .until(() -> noticesOf(ana).size() == 2 && noticesOf(luis).size() == 1);
+        assertThat(linksOf(ana)).containsOnly(incident);
+    }
+
+    @Test
+    void split_deliveredTwice_notifiesOnce() {
+        // given (criterio 12)
+        as(operator, Role.OPERATOR);
+        incidentService.split(incident, incident, "No es la misma", UUID.randomUUID());
+        await().atMost(Duration.ofSeconds(10)).until(() -> noticesOf(ana).size() == 1);
+        long newIncident = jdbc.queryForObject("select incident_id from reports where id = ?", Long.class, incident);
+
+        // when
+        transaction.executeWithoutResult(status -> events.publishEvent(new IncidentReportSplit(incident,
+                UUID.randomUUID(), newIncident, UUID.randomUUID(), incident, ana, operator, Instant.now())));
+
+        // then
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).until(() -> noticesOf(ana).size() == 1);
+    }
+
+    @Test
+    void nothingOfOneReporterReachesTheOther() throws Exception {
+        // given (criterio 19): pasa de todo, con textos y motivos distintos
+        as(operator, Role.OPERATOR);
+        act(incident, "request-info", "Falta una foto");
+        awaitNotices(luis, "Te piden más información sobre tu incidencia «Farola de Luis»: Falta una foto");
+        setStatus(incident, "RESOLVED");
+        as(luis, Role.CITIZEN);
+        String luisSees = body(act(luisReport, "reopen", "Motivo de Luis"));
+        await().atMost(Duration.ofSeconds(10)).until(() -> noticesOf(ana).size() == 2);
+        setStatus(incident, "RESOLVED");
+        as(ana, Role.CITIZEN);
+        String anaSees = body(act(incident, "reopen", "Motivo de Ana"));
+        await().atMost(Duration.ofSeconds(10)).until(() -> noticesOf(luis).size() == 2);
+
+        // when: cada uno lee todo lo suyo
+        anaSees += everythingOf(incident);
+        as(luis, Role.CITIZEN);
+        luisSees += everythingOf(luisReport);
+
+        // then
+        assertThat(anaSees).contains("Ana").doesNotContain("Luis").doesNotContain("\"reporterId\":" + luis);
+        assertThat(luisSees).contains("Luis").doesNotContain("Ana").doesNotContain("\"reporterId\":" + ana);
+    }
+
+    // Lo que ve quien está en sesión: detalle, historial, acciones y avisos
+    private String everythingOf(long reportId) throws Exception {
+        return body(mvc.perform(get("/api/v1/incidents/{id}", reportId)).andReturn().getResponse())
+                + body(read(reportId, "status-changes")) + body(read(reportId, "available-actions"))
+                + body(mvc.perform(get("/api/v1/notifications")).andReturn().getResponse());
     }
 
     private static void assertAnonymousReporter(String history) {

@@ -5,6 +5,7 @@ import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.CommentAdded;
 import com.urbanpulse.backend.incidents.IncidentLockedException;
 import com.urbanpulse.backend.incidents.IncidentReport;
+import com.urbanpulse.backend.incidents.IncidentReportSplit;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -649,6 +650,24 @@ class NotificationListenerTest {
         assertThat(notification.getMessage())
                 .isEqualTo("Se ha rechazado la incidencia «Farola apagada», que tenías asignada");
         assertThat(notification.getEventKey()).isEqualTo("AssignedIncidentRejected:42:2026-10-29T10:00:00.123456Z");
+        assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
+    }
+
+    @Test
+    void onIncidentReportSplit_notifiesWhoReportedItWithTheLinkToTheReport() {
+        // given (spec 029, criterio 14): el reporte 41 pasa a la incidencia 42
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new IncidentReportSplit(41L, UUID.randomUUID(), 42L, UUID.randomUUID(), 41L, CITIZEN, OPERATOR,
+                OCCURRED_AT));
+
+        // then
+        Notification notification = createdNotification();
+        assertThat(notification.getRecipientId()).isEqualTo(CITIZEN);
+        assertThat(notification.getIncidentId()).isEqualTo(41L);
+        assertThat(notification.getMessage()).isEqualTo(NotificationMessages.reportSplit("Farola apagada"));
+        assertThat(notification.getEventKey()).isEqualTo("IncidentReportSplit:42");
         assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
     }
 

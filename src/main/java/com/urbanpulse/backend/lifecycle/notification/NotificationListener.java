@@ -4,6 +4,7 @@ import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.CommentAdded;
 import com.urbanpulse.backend.incidents.IncidentReport;
+import com.urbanpulse.backend.incidents.IncidentReportSplit;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -62,6 +63,17 @@ class NotificationListener {
         notifyReporters(event.incidentId(), event.actorId(),
                 title -> NotificationMessages.informationRequested(title, event.reason()), EventKeys.of(event),
                 event.occurredAt());
+    }
+
+    /**
+     * Avisa a quien reportó de que su reporte se tramita aparte (spec 029), sin el motivo del operador. El título es el
+     * de la incidencia nueva, que nace con los datos de ese reporte.
+     */
+    @ApplicationModuleListener
+    void on(IncidentReportSplit event) {
+        IncidentResponse separated = incidentService.findById(event.newIncidentId());
+        writer.insertAndQueueEmail(Notification.create(event.reporterId(), event.reportId(),
+                NotificationMessages.reportSplit(separated.title()), EventKeys.of(event), event.occurredAt()));
     }
 
     /**
