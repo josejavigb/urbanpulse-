@@ -56,7 +56,7 @@ Sin `recordStats`, las métricas salen a cero.
 - Ficheros: `IndicatorsCacheScopeIntegrationTest` (nuevo).
 - Test que lo demuestra: criterios 9 a 14, siempre con el resultado de un operador ya guardado. En el 13 la incidencia se reasigna de verdad con `lifecycle`, sin simular la asignación. En 11, 12 y 14 se comprueba además que el tamaño de la caché no cambia.
 - Verificar: `./mvnw -q -Dtest=IndicatorsCacheScopeIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Caducidad, tamaño, apagado y métricas
 
