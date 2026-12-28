@@ -182,7 +182,7 @@ class AttachmentServiceIdempotentUploadTest {
         Attachment reserved = pending();
         givenReservation(reserved, false);
         when(storage.store(eq(reserved.getStorageKey()), any(InputStream.class)))
-                .thenThrow(new AttachmentObjectAlreadyExistsException(reserved.getStorageKey()));
+                .thenThrow(new AttachmentObjectAlreadyExistsException());
         when(storage.inspect(reserved.getStorageKey())).thenReturn(Optional.of(PREPARED.expected()));
         givenPublishSucceeds(reserved);
 
@@ -201,7 +201,7 @@ class AttachmentServiceIdempotentUploadTest {
         Attachment reserved = pending();
         givenReservation(reserved, false);
         when(storage.store(eq(reserved.getStorageKey()), any(InputStream.class)))
-                .thenThrow(new AttachmentObjectAlreadyExistsException(reserved.getStorageKey()));
+                .thenThrow(new AttachmentObjectAlreadyExistsException());
         when(storage.inspect(reserved.getStorageKey()))
                 .thenReturn(Optional.of(new StoredContent(JPEG.length, "b".repeat(64))));
 

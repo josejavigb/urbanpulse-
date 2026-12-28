@@ -7,7 +7,8 @@ package com.urbanpulse.backend.incidents.storage;
  */
 public class AttachmentContentMissingException extends RuntimeException {
 
-    public AttachmentContentMissingException(String storageKey) {
-        super("El almacen no tiene el contenido del adjunto " + storageKey);
+    /** Sin la clave fisica: un 500 escribe la excepcion en el log (spec incidents/019, criterio 14). */
+    public AttachmentContentMissingException() {
+        super("El almacen no tiene el contenido del adjunto");
     }
 }

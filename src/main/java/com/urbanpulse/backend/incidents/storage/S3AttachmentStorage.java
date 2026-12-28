@@ -4,7 +4,10 @@ import com.urbanpulse.backend.incidents.domain.StorageLocation;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.ConnectException;
+import java.net.NoRouteToHostException;
 import java.net.URI;
+import java.net.UnknownHostException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -13,6 +16,10 @@ import java.util.HexFormat;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
+import org.apache.hc.client5.http.ConnectTimeoutException;
+import org.apache.hc.core5.http.ConnectionRequestTimeoutException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -57,6 +64,8 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
         static final Timeouts DEFAULT = new Timeouts(Duration.ofSeconds(2), Duration.ofSeconds(60),
                 Duration.ofSeconds(5), Duration.ofSeconds(15));
     }
+
+    private static final Logger log = LoggerFactory.getLogger(S3AttachmentStorage.class);
 
     /** Claves que genera la aplicacion (UUID). Cualquier otra se rechaza sin llamar al almacen y no se lista. */
     private static final Pattern KEY_SPACE = Pattern.compile("[A-Za-z0-9_-]{1,128}");
@@ -134,7 +143,11 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
         return StorageLocation.OBJECT;
     }
 
-    /** Lee el contenido entero y lo escribe con creacion condicional: el objeto solo se ve cuando esta completo. */
+    /**
+     * Lee el contenido entero y lo escribe con creacion condicional y un unico intento. Un fallo es definitivo si la
+     * peticion no ha salido o el almacen la ha rechazado; cualquier otro (409, 5xx, plazo agotado o conexion cortada)
+     * es incierto: el objeto puede estar guardado.
+     */
     @Override
     public StoredContent store(String storageKey, InputStream content) {
         requireInKeySpace(storageKey);
@@ -144,25 +157,68 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo leer el contenido del adjunto", e);
         }
+        requireCredentials();
         try {
             writer.putObject(request -> request.bucket(bucket).key(storageKey).ifNoneMatch("*"),
                     RequestBody.fromBytes(bytes));
             return describe(bytes);
-        } catch (S3Exception e) {
-            if (e.statusCode() == 412) {
-                throw new AttachmentObjectAlreadyExistsException(storageKey);
-            }
-            throw new AttachmentStorageUnavailableException(e);
         } catch (SdkException e) {
+            if (e instanceof S3Exception response && response.statusCode() == 412) {
+                throw new AttachmentObjectAlreadyExistsException();
+            }
+            if (rejected(e) || neverSent(e)) {
+                throw unavailable(e);
+            }
+            throw new AttachmentStorageOutcomeUnknownException(e);
+        }
+    }
+
+    /** Se piden antes de escribir: sin credenciales no se envia nada, y el SDK no distingue ese fallo de los demas. */
+    private void requireCredentials() {
+        try {
+            credentials.resolveCredentials();
+        } catch (SdkException e) {
+            log.error("No hay credenciales para el almacen de adjuntos");
             throw new AttachmentStorageUnavailableException(e);
         }
+    }
+
+    /**
+     * El almacen ha contestado que no hace la operacion: credenciales, deposito, demasiadas peticiones... El 409 no
+     * cuenta, porque hay otra operacion en curso sobre la misma clave.
+     */
+    private static boolean rejected(SdkException failure) {
+        return failure instanceof S3Exception response && response.statusCode() < 500 && response.statusCode() != 409;
+    }
+
+    /** No se ha podido conectar, o no habia una conexion libre: la peticion no ha salido. */
+    private static boolean neverSent(Throwable failure) {
+        for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
+            if (cause instanceof ConnectException || cause instanceof NoRouteToHostException
+                    || cause instanceof UnknownHostException || cause instanceof ConnectTimeoutException
+                    || cause instanceof ConnectionRequestTimeoutException) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Un rechazo suele ser un error de configuracion: el log lleva el codigo, no el mensaje, que puede traer la clave. */
+    private static AttachmentStorageUnavailableException unavailable(SdkException failure) {
+        if (rejected(failure)) {
+            S3Exception response = (S3Exception) failure;
+            log.error("El almacen de adjuntos ha rechazado la peticion: {} (HTTP {})",
+                    response.awsErrorDetails() == null ? null : response.awsErrorDetails().errorCode(),
+                    response.statusCode());
+        }
+        return new AttachmentStorageUnavailableException(failure);
     }
 
     /** Lee el objeto entero en memoria (20 MiB como mucho): un fallo salta aqui y el Resource se puede releer (D-42). */
     @Override
     public Resource load(String storageKey) {
         return new ByteArrayResource(read(storageKey)
-                .orElseThrow(() -> new AttachmentContentMissingException(storageKey)));
+                .orElseThrow(AttachmentContentMissingException::new));
     }
 
     /** El tamano y el sha256 salen de los bytes leidos, no del ETag ni de las sumas del proveedor. */
@@ -181,7 +237,7 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
                     .filter(key -> KEY_SPACE.matcher(key).matches())
                     .toList().stream();
         } catch (SdkException e) {
-            throw new AttachmentStorageUnavailableException(e);
+            throw unavailable(e);
         }
     }
 
@@ -191,7 +247,7 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
         try {
             reader.deleteObject(request -> request.bucket(bucket).key(storageKey));
         } catch (SdkException e) {
-            throw new AttachmentStorageUnavailableException(e);
+            throw unavailable(e);
         }
     }
 
@@ -204,7 +260,7 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
         } catch (NoSuchKeyException e) {
             return Optional.empty();
         } catch (SdkException e) {
-            throw new AttachmentStorageUnavailableException(e);
+            throw unavailable(e);
         }
     }
 

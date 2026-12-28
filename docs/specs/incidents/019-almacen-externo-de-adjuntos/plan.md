@@ -54,7 +54,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `store_anyFailure_sendsASingleRequest`;
   - `load_transientFailure_retriesAndReturnsContent` y `load_noResponse_isUnavailableWithinTheLimit`.
 - **Verificar:** `./mvnw -Dtest='S3AttachmentStorage*Test' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. `open-in-view: false` en toda la aplicación (criterio 9)
 
