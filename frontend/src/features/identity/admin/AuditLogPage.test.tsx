@@ -362,7 +362,7 @@ describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
   })
 })
 
-describe('de una entrada a su historia (spec frontend/021, criterios 33 y 34)', () => {
+describe('de una entrada a su historia (spec frontend/022, criterios 33 y 34)', () => {
   const UUID = '3f6c2b9e-8a41-4d0e-9c57-1f2a6b7d8e90'
   const WITH_UUID = entry(10, { action: 'INCIDENT_VALIDATED', resourceType: 'INCIDENT', resourceId: 120, incidentUuid: UUID })
 

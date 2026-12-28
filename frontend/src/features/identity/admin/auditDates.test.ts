@@ -16,7 +16,7 @@ describe('startOfMadridDay (spec frontend/008, criterio 12)', () => {
   })
 })
 
-describe('isDay (spec frontend/021)', () => {
+describe('isDay (spec frontend/022)', () => {
   it('acepta un día del calendario', () => {
     expect(isDay('2028-02-29')).toBe(true)
   })

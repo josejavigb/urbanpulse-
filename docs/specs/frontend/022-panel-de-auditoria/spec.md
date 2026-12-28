@@ -6,7 +6,7 @@ autor: Jose Javier
 fecha: 2026-12-27
 ---
 
-# 021 · Panel de auditoría
+# 022 · Panel de auditoría
 
 ## Objetivo
 
