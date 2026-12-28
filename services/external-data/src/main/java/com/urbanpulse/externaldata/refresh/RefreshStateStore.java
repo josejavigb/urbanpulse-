@@ -69,6 +69,17 @@ public class RefreshStateStore {
         return true;
     }
 
+    /** Una tarea que perdió la reserva no puede seguir gastando llamadas del proveedor. */
+    @Transactional
+    public boolean reserveCallIfOwned(ExternalSource source, UUID owner, Instant now, int maximumPerHour) {
+        ensure(source);
+        jdbc.queryForObject("select source from refresh_states where source=? for update", String.class, source.name());
+        Boolean valid = jdbc.queryForObject("""
+                select coalesce(lease_owner=? and lease_until>?,false) from refresh_states where source=?
+                """, Boolean.class, owner, now.atOffset(ZoneOffset.UTC), source.name());
+        return Boolean.TRUE.equals(valid) && reserveCall(source, now, maximumPerHour);
+    }
+
     private void ensure(ExternalSource source) {
         jdbc.update("insert into refresh_states(source) values (?) on conflict do nothing", source.name());
     }
