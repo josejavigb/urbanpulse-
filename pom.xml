@@ -21,6 +21,11 @@
 		<spring-modulith.version>2.0.9</spring-modulith.version>
 		<!-- Resilience4j para Spring Boot 4 (ADR-0025, spec shared/004): se usa por codigo, sin anotaciones -->
 		<resilience4j.version>2.4.0</resilience4j.version>
+		<!-- SDK de AWS v2: cliente del almacen de adjuntos compatible con S3 (ADR-0031, spec incidents/019) -->
+		<aws-sdk.version>2.61.7</aws-sdk.version>
+		<!-- Las versiones de HttpClient 5 con las que se publica ese SDK; Spring Boot fija otras anteriores -->
+		<httpclient5.version>5.6.4</httpclient5.version>
+		<httpcore5.version>5.4.3</httpcore5.version>
 	</properties>
 
 	<dependencyManagement>
@@ -112,6 +117,24 @@
 			<artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
 			<!-- 3.0.x es la rama para Spring Boot 4.0; la 2.x es para Spring Boot 3 y da 500 en /v3/api-docs -->
 			<version>3.0.3</version>
+		</dependency>
+
+		<!-- Almacen de adjuntos compatible con S3 (ADR-0031): solo el modulo s3, con su cliente HTTP sincrono -->
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>s3</artifactId>
+			<version>${aws-sdk.version}</version>
+			<exclusions>
+				<exclusion>
+					<groupId>software.amazon.awssdk</groupId>
+					<artifactId>netty-nio-client</artifactId>
+				</exclusion>
+			</exclusions>
+		</dependency>
+		<dependency>
+			<groupId>software.amazon.awssdk</groupId>
+			<artifactId>apache5-client</artifactId>
+			<version>${aws-sdk.version}</version>
 		</dependency>
 
 		<!-- Seguridad basica: solo cifrado (hash de contrasenas), sin el framework completo -->
