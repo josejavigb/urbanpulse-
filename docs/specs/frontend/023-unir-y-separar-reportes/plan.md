@@ -68,7 +68,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - «0 / 2000» por defecto y «0 / 500» con `maxLength`;
   - con cada uno de los tres códigos aparece el botón y el motivo sigue escrito; con `IDEMPOTENCY_KEY_IN_PROGRESS`, no aparece.
 - Verificar: `npx vitest run src/features/lifecycle`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Separar (criterios 7 a 13)
 
