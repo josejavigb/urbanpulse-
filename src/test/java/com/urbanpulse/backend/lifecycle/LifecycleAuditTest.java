@@ -36,7 +36,7 @@ class LifecycleAuditTest {
 
     @Test
     void of_withoutReason_hasNoDetailAndKeepsTheStatuses() {
-        // when: :start y :close no llevan motivo
+        // when: :start no lleva motivo
         AuditableAction audit = LifecycleAudit.of(LifecycleAction.START, UUID_42,
                 change(9L, IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS, null));
 

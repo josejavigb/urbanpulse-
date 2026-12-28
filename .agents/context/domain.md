@@ -29,10 +29,11 @@ stateDiagram-v2
     REPORTED --> REPORTED: pedir información
     VALIDATED --> ASSIGNED: asignar a un departamento
     VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> REJECTED: rechazar, si nunca se resolvió
     ASSIGNED --> ASSIGNED: reasignar a otro departamento
     ASSIGNED --> IN_PROGRESS: el técnico empieza
     IN_PROGRESS --> RESOLVED: el técnico resuelve
-    IN_PROGRESS --> ASSIGNED: reasignar en curso
+    IN_PROGRESS --> ASSIGNED: reasignar en curso, o el técnico la devuelve
     RESOLVED --> CLOSED: cerrar, o pasa el plazo
     RESOLVED --> REOPENED: reabrir
     REOPENED --> ASSIGNED: reasignar
@@ -49,6 +50,9 @@ Transiciones que define el enunciado: REPORTED→VALIDATED, REPORTED→REJECTED,
 3. Se puede rechazar tras VALIDATED (VALIDATED→REJECTED), como dice `docs/rf.md`.
 4. El cierre por plazo va en su propia spec (`lifecycle/006`). El operador también cierra a mano (`:close`).
 5. ASSIGNED→ASSIGNED: reasignar a otro departamento no es un estado nuevo, es un `StatusChange` de `ASSIGNED` a `ASSIGNED` con motivo. Una incidencia en `IN_PROGRESS` sí se reasigna y vuelve a `ASSIGNED` (IN_PROGRESS→ASSIGNED): el técnico que la había empezado deja de poder resolverla y el nuevo la empieza con `:start` (spec [`lifecycle/018`](../../docs/specs/lifecycle/018-reasignar-en-curso/spec.md), cierra la D-L7).
+6. ASSIGNED→REJECTED: una asignada se puede rechazar si nunca se resolvió. La asignación sigue activa (spec [`lifecycle/027`](../../docs/specs/lifecycle/027-rechazar-devolver-y-cerrar/spec.md)).
+7. IN_PROGRESS→ASSIGNED con `:return`: el técnico que la empezó la devuelve a su departamento, con motivo (spec `lifecycle/027`).
+8. Cerrar a mano (`:close`) exige decir qué se ha comprobado (spec `lifecycle/027`).
 
 Toda transición no listada devuelve **409** con `code: INVALID_STATUS_TRANSITION`.
 

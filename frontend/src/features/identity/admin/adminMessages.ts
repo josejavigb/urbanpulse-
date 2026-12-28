@@ -80,6 +80,7 @@ export const auditActions: Record<string, string> = {
   INCIDENT_ASSIGNED: 'Incidencia asignada',
   INCIDENT_STARTED: 'Incidencia empezada',
   INCIDENT_RESOLVED: 'Incidencia resuelta',
+  INCIDENT_RETURNED: 'Incidencia devuelta',
   INCIDENT_CLOSED: 'Incidencia cerrada',
   INCIDENT_REOPENED: 'Incidencia reabierta',
   INCIDENT_CONFIRMED: 'Resolución confirmada por el ciudadano',

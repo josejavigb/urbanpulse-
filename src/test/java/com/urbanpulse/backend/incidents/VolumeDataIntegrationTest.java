@@ -199,8 +199,67 @@ class VolumeDataIntegrationTest {
         Map<Integer, Integer> violations = verify(copy);
 
         // then
-        assertThat(violations.entrySet().stream().filter(entry -> entry.getValue() > 0).map(Map.Entry::getKey)
-                .collect(Collectors.toSet())).isEqualTo(Set.of(rule));
+        assertThat(brokenRules(violations)).isEqualTo(Set.of(rule));
+    }
+
+    @Test
+    void verify_acceptsRejectingAnAssignedAndReturningButNotATechnicianAssigning() throws Exception {
+        // given (spec lifecycle/027, criterio 24): en una copia, el operador rechaza una asignada y el técnico
+        // devuelve una en curso, con los mismos cambios que guarda la aplicación
+        String copy = "volume_reject_return";
+        psql("postgres", "-c", "create database " + copy + " template " + SECOND_DB);
+        psql(copy, "-c", """
+                with target as (select i.id, max(sc.created_at) + interval '1 millisecond' as at
+                                from incidents i join status_changes sc on sc.incident_id = i.id
+                                where i.id = (select min(id) from incidents where status = 'ASSIGNED')
+                                group by i.id),
+                     updated as (update incidents i set status = 'REJECTED' from target t where i.id = t.id)
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                select t.id, (select min(id) from users where role = 'OPERATOR'), 'ASSIGNED', 'REJECTED', 'Es privada', t.at
+                from target t""");
+        psql(copy, "-c", """
+                with target as (select a.*, sc.at
+                                from assignments a
+                                         join lateral (select max(created_at) + interval '1 millisecond' as at
+                                                       from status_changes where incident_id = a.incident_id) sc on true
+                                where a.ended_at is null
+                                  and a.incident_id = (select min(id) from incidents where status = 'IN_PROGRESS')),
+                     updated as (update incidents i set status = 'ASSIGNED' from target t where i.id = t.incident_id)
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                select t.incident_id, t.technician_id, 'IN_PROGRESS', 'ASSIGNED', 'Falta una pieza', t.at
+                from target t""");
+        // La asignación del técnico termina y se crea otra en el mismo departamento
+        psql(copy, "-c", """
+                with change as (select incident_id, created_at from status_changes
+                                where from_status = 'IN_PROGRESS' and to_status = 'ASSIGNED')
+                update assignments a set ended_at = c.created_at
+                from change c where a.incident_id = c.incident_id and a.ended_at is null""");
+        psql(copy, "-c", """
+                insert into assignments (incident_id, department_id, assigned_by, started_at)
+                select a.incident_id, a.department_id, a.assigned_by, c.created_at
+                from assignments a
+                         join status_changes c on c.incident_id = a.incident_id and c.created_at = a.ended_at
+                where c.from_status = 'IN_PROGRESS' and c.to_status = 'ASSIGNED'""");
+        JdbcTemplate changed = jdbcFor(copy);
+        assertThat(changed.queryForObject("""
+                select count(*) from status_changes
+                where (from_status, to_status) in (('ASSIGNED', 'REJECTED'), ('IN_PROGRESS', 'ASSIGNED'))""", Long.class))
+                .isEqualTo(2);
+
+        // when / then: solo cambia el recuento de filas de dataset_info (regla 7)
+        assertThat(brokenRules(verify(copy))).isEqualTo(Set.of(7));
+
+        // when / then: un técnico no puede asignar una validada
+        psql(copy, "-c", "alter table status_changes disable trigger status_changes_append_only");
+        psql(copy, "-c", """
+                update status_changes set actor_id = (select min(id) from users where role = 'TECHNICIAN')
+                where id = (select min(id) from status_changes where from_status = 'VALIDATED' and to_status = 'ASSIGNED')""");
+        assertThat(brokenRules(verify(copy))).isEqualTo(Set.of(5, 7));
+    }
+
+    private static Set<Integer> brokenRules(Map<Integer, Integer> violations) {
+        return violations.entrySet().stream().filter(entry -> entry.getValue() > 0).map(Map.Entry::getKey)
+                .collect(Collectors.toSet());
     }
 
     // ---------------------------------------------------------------- criterio 4
@@ -297,7 +356,8 @@ class VolumeDataIntegrationTest {
                     .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("RESOLVED"));
         }
         for (Long id : resolved) {
-            mvc.perform(post("/api/v1/incidents/{id}:close", id).header("Authorization", operator))
+            mvc.perform(post("/api/v1/incidents/{id}:close", id).header("Authorization", operator)
+                            .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Comprobada en la zona\"}"))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CLOSED"));
         }
     }

@@ -7,6 +7,7 @@ import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,12 +24,14 @@ public class ActionRules {
     private final IncidentService incidentService;
     private final CurrentUserService currentUserService;
     private final TechnicianAssignmentRules technicianRules;
+    private final StatusChangeRepository statusChangeRepository;
 
     ActionRules(IncidentService incidentService, CurrentUserService currentUserService,
-                TechnicianAssignmentRules technicianRules) {
+                TechnicianAssignmentRules technicianRules, StatusChangeRepository statusChangeRepository) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
         this.technicianRules = technicianRules;
+        this.statusChangeRepository = statusChangeRepository;
     }
 
     /** Sirve para pintar, no autoriza: cada acción vuelve a comprobarlo. 404 si no puede ver la incidencia. */
@@ -40,7 +43,7 @@ public class ActionRules {
         Set<Role> roles = currentUserService.currentUserRoles();
         return new AvailableActionsResponse(
                 Arrays.stream(LifecycleAction.values())
-                        .filter(action -> allows(action, incident.status()))
+                        .filter(action -> allows(action, incident))
                         .filter(action -> mayDo(action, incidentId, userId, roles))
                         .toList(),
                 canContribute(incident, userId, roles));
@@ -54,7 +57,7 @@ public class ActionRules {
      */
     void require(LifecycleAction action, IncidentResponse locked) {
 
-        if (!allows(action, locked.status())) {
+        if (!allows(action, locked)) {
             throw new InvalidStatusTransitionException(locked.status(), action.targetStatus());
         }
         if (!mayDo(action, locked.id(), currentUserService.currentUserId(), currentUserService.currentUserRoles())) {
@@ -62,14 +65,24 @@ public class ActionRules {
         }
     }
 
-    private static boolean allows(LifecycleAction action, IncidentStatus status) {
+    private boolean allows(LifecycleAction action, IncidentResponse incident) {
+        IncidentStatus status = incident.status();
         return switch (action) {
             // Pedir información no cambia el estado, y reasignar tampoco: no están en la tabla de transiciones
             case REQUEST_INFO -> status == IncidentStatus.REPORTED;
             case ASSIGN -> status == IncidentStatus.ASSIGNED || status.canTransitionTo(action.targetStatus());
             case SET_PRIORITY -> !status.isFinal();
+            // A ASSIGNED también se llega desde validada y reabierta: solo se devuelve lo que está en curso (spec 027)
+            case RETURN -> status == IncidentStatus.IN_PROGRESS;
+            // Una asignada que ya se resolvió no se rechaza: contaría como rechazada (spec 027)
+            case REJECT -> status.canTransitionTo(action.targetStatus())
+                    && !(status == IncidentStatus.ASSIGNED && wasEverResolved(incident.id()));
             default -> status.canTransitionTo(action.targetStatus());
         };
+    }
+
+    private boolean wasEverResolved(Long incidentId) {
+        return statusChangeRepository.existsByIncidentIdAndToStatus(incidentId, IncidentStatus.RESOLVED);
     }
 
     private boolean mayDo(LifecycleAction action, Long incidentId, Long userId, Set<Role> roles) {
@@ -79,7 +92,7 @@ public class ActionRules {
         }
         return switch (action) {
             case START -> technicianRules.canStart(userId, incidentId);
-            case RESOLVE -> technicianRules.isWorkingOn(userId, incidentId);
+            case RESOLVE, RETURN -> technicianRules.isWorkingOn(userId, incidentId);
             default -> true;
         };
     }

@@ -36,6 +36,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -573,6 +575,62 @@ class NotificationListenerTest {
 
         // then
         verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void onAssignedIncidentRejected_notifiesTheSameWhoWereToldOfTheAssignment() {
+        // given (spec lifecycle/027, criterio 5): técnico elegido, equipo y departamento
+        when(incidentService.findById(42L)).thenReturn(incident());
+        when(userDirectory.memberIdsOf(5L)).thenReturn(Set.of(9L, 10L));
+        when(userDirectory.technicianIdsIn(3L)).thenReturn(Set.of(9L, 10L, 11L));
+
+        // when / then
+        assertThat(recipientsOf(new AssignedIncidentRejected(42L, 3L, 9L, null, OCCURRED_AT))).containsExactly(9L);
+        assertThat(recipientsOf(new AssignedIncidentRejected(42L, 3L, null, 5L, OCCURRED_AT)))
+                .containsExactlyInAnyOrder(9L, 10L);
+        assertThat(recipientsOf(new AssignedIncidentRejected(42L, 3L, null, null, OCCURRED_AT)))
+                .containsExactlyInAnyOrder(9L, 10L, 11L);
+    }
+
+    @Test
+    void onAssignedIncidentRejected_saysItWithoutTheReason() {
+        // given
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new AssignedIncidentRejected(42L, 3L, 9L, null, OCCURRED_AT));
+
+        // then
+        Notification notification = createdNotification();
+        assertThat(notification.getMessage())
+                .isEqualTo("Se ha rechazado la incidencia «Farola apagada», que tenías asignada");
+        assertThat(notification.getEventKey()).isEqualTo("AssignedIncidentRejected:42:2026-10-29T10:00:00.123456Z");
+        assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
+    }
+
+    @Test
+    void onIncidentReturned_notifiesOnlyWhoAssignedItWithoutTheReason() {
+        // given (spec lifecycle/027, criterio 10)
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new IncidentReturned(42L, OPERATOR, OCCURRED_AT));
+
+        // then
+        Notification notification = createdNotification();
+        assertThat(notification.getRecipientId()).isEqualTo(OPERATOR);
+        assertThat(notification.getMessage())
+                .isEqualTo("El técnico ha devuelto la incidencia «Farola apagada», que habías asignado");
+        assertThat(notification.getEventKey()).isEqualTo("IncidentReturned:42:2026-10-29T10:00:00.123456Z");
+        verifyNoInteractions(userDirectory);
+    }
+
+    private List<Long> recipientsOf(AssignedIncidentRejected event) {
+        clearInvocations(notificationRepository);
+        listener.on(event);
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, atLeastOnce()).insertIfAbsent(captor.capture());
+        return captor.getAllValues().stream().map(Notification::getRecipientId).toList();
     }
 
     private void givenEmailPreference(long userId, boolean emailEnabled) {
