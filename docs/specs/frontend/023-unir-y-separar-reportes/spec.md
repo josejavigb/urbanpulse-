@@ -215,11 +215,13 @@ Cada fila la revisa su dueño. No se cambia nada suyo que no esté aquí.
 | | 1 | `features/lifecycle/ReasonForm.tsx` | Longitud máxima opcional: 2000 por defecto, como hoy, y 500 al separar |
 | | 1 | `features/lifecycle/lifecycleMessages.ts` | Tres códigos más que ofrecen «Actualizar incidencia» |
 | | 1 | `features/lifecycle/StaffActionPanel.test.tsx` | El texto que esperan cuatro casos |
+| | 1 | `docs/specs/lifecycle/027-rechazar-devolver-y-cerrar/spec.md` | Una nota que enlaza la decisión 6 |
 | **Javi** (P4) | 2 | `features/search/inbox/DuplicateCandidates.tsx` | El botón «Unir» y el formulario |
 | | 2 | `features/search/inbox/InboxPage.tsx` | Quitar la absorbida y mostrar el resultado |
 | | 2 | `features/search/inbox/inboxApi.ts` e `inbox.css` | La llamada y el estilo de la elección |
 | **Juanjo** (P5) | 1 | `features/incidents/detail/`: `IncidentDetailPage.tsx`, `IncidentComments.tsx`, `IncidentHistory.tsx`, `detailActorLabel.ts`, `detailApi.ts` e `incident-detail.css` | La tarjeta, el número y el nombre de los autores |
-| **Nacho** (P1) | 1 | `api/client.ts` | `apiFetch` admite cabeceras |
+| | 1 | En la misma carpeta, `IncidentActions.test.tsx` e `IncidentIntervention.test.tsx` | El texto que esperan |
+| **Nacho** (P1) | 1 | `api/client.ts` y `client.test.ts` | `apiFetch` admite cabeceras |
 
 Los ficheros nuevos son de Fernando: `features/incidents/detail/IncidentReports.tsx`, `lib/idempotencyKey.ts` y, en la carpeta de Javi, `features/search/inbox/MergeForm.tsx`.
 

@@ -29,6 +29,7 @@ La web se abrió por HTTP con la dirección de red del ordenador (`http://<ip-de
 
 - **En un móvil de verdad.** El ancho, el tacto y la página por HTTP se simularon en Chrome de escritorio. Falta abrirla desde un teléfono de la misma red con `npm run dev -- --host`.
 - **Con un lector de pantalla.** Los tests comprueban las regiones `aria-live` y las etiquetas, no lo que se oye.
+- **El aviso «Escribe el motivo.» no va en una región `aria-live`**: el campo común (`TextField`) lo enlaza con `aria-describedby`, como en el resto de formularios. Los errores del servidor y el resultado sí se anuncian.
 - **El historial y los avisos de los ciudadanos tras separar**, que dependen de la deuda D-35 de `incidents` (José).
 
 ## Encontrado

@@ -75,7 +75,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
 - Ficheros:
   - `detail/detailApi.ts` (Juanjo): `split(incidentId, reportId, reason, key)`.
   - `detail/IncidentReports.tsx`:
-    - «Separar reporte» en cada uno, con `aria-label` «Separar el reporte 102», según la decisión 2;
+    - «Separar reporte» en cada uno, con `aria-label` «Separar reporte 102», que contiene el texto visible, según la decisión 2;
     - `ReasonForm` debajo de la lista, con los textos de la spec, la clave creada al abrirlo y el foco en el contenedor;
     - el resultado, con el enlace a la incidencia nueva, en una región `aria-live`.
   - La tarjeta sigue a la vista mientras haya un formulario abierto o un resultado, aunque quede un solo reporte.
@@ -116,7 +116,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
 ### 8. Documentos
 
 - Ficheros, en `../docs/` y la raíz:
-  - `specs/frontend/deuda-tecnica.md`: una entrada nueva, porque la web decide con el estado y el número de reportes si ofrece separar (decisión 2). `D-F5` ya la usa la rama del panel: comprueba el siguiente número libre;
+  - `specs/frontend/deuda-tecnica.md`: dos entradas nuevas: la web decide con el estado y el número de reportes si ofrece separar (decisión 2), y con un solo reporte no reconoce a otro reportante (criterio 6). `D-F5` ya la usa la rama del panel: comprueba el siguiente número libre;
   - `specs/frontend/023-unir-y-separar-reportes/`: este plan con sus pasos marcados. La spec sigue en `aprobada` hasta la entrega 2;
   - `CHANGELOG.md`: entradas en `[Unreleased]`, en *Added* y en *Changed* (el texto de la decisión 6).
 - Verificar, en la raíz: `git diff origin/develop -- CHANGELOG.md | grep '^-[^-]'`, sin resultados

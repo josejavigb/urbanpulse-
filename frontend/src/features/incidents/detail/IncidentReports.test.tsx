@@ -122,6 +122,12 @@ describe('Quién escribió cada comentario (spec frontend/023, criterio 6)', () 
     expect(await authorOf('Soy Ana')).toHaveTextContent(/^Persona que reportó/)
   })
 
+  it('mientras la lista carga, tampoco', async () => {
+    server.use(http.get('*/api/v1/incidents/42/reports', () => delay('infinite')))
+    renderApp('/incidents/42', 'OPERATOR')
+    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Personal o persona que reportó/)
+  })
+
   it('si faltan páginas, tampoco, hasta que se cargan', async () => {
     server.use(http.get('*/api/v1/incidents/42/reports', ({ request }) =>
       HttpResponse.json(new URL(request.url).searchParams.get('pageToken') ? { items: [fromLuis] } : { items: [fromAna], nextPageToken: 'siguiente' })))
@@ -146,7 +152,7 @@ describe('Separar un reporte (spec frontend/023)', () => {
     }))
   }
   const splitDone = () => HttpResponse.json({ originId: 42, newIncidentId: 103, originReportCount: 1 })
-  const openForm = async (reportId = 102) => userEvent.click(await screen.findByRole('button', { name: `Separar el reporte ${reportId}` }))
+  const openForm = async (reportId = 102) => userEvent.click(await screen.findByRole('button', { name: `Separar reporte ${reportId}` }))
   const reason = () => screen.getByLabelText('Motivo')
   const submit = () => userEvent.click(screen.getByRole('button', { name: 'Separar' }))
 
@@ -159,7 +165,7 @@ describe('Separar un reporte (spec frontend/023)', () => {
     expect(document.activeElement).not.toBe(document.body)
     expect(document.activeElement).toContainElement(title)
     // Con uno abierto no se abre otro: se perdería lo escrito
-    expect(screen.getByRole('button', { name: 'Separar el reporte 101' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Separar reporte 101' })).toBeDisabled()
   })
 
   it('criterio 8: sin motivo lo pide y no llama a la API', async () => {
@@ -187,6 +193,8 @@ describe('Separar un reporte (spec frontend/023)', () => {
     expect(await screen.findByText(/· 1 reporte$/)).toBeInTheDocument()
     expect(sent).toEqual([{ body: { reportId: 102, reason: 'Es otra farola' }, key: expect.stringMatching(/^[0-9a-f-]{36}$/) }])
     expect(result.closest('[aria-live]')).toBeInTheDocument()
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toContainElement(result)
     expect(screen.getByRole('link', { name: 'Abrir la incidencia 103' })).toHaveAttribute('href', '/incidents/103')
     expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
     const region = await card()
@@ -231,6 +239,17 @@ describe('Separar un reporte (spec frontend/023)', () => {
     await waitFor(() => expect(reportsRequested).toHaveBeenCalledTimes(2))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(reason()).toHaveValue('Es otra farola')
+    // El botón pulsado ya no está: el foco sigue en el formulario, no al principio de la página
+    expect(document.activeElement).toContainElement(reason())
+    expect(document.activeElement).not.toBe(document.body)
+  })
+
+  it('criterio 15: al cancelar, el foco se queda en la tarjeta', async () => {
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+    expect(await card()).toContainElement(document.activeElement as HTMLElement)
   })
 
   it('criterio 10: el botón general «Actualizar incidencia» tampoco borra el motivo', async () => {
@@ -276,7 +295,7 @@ describe('Separar un reporte (spec frontend/023)', () => {
     respondIncident({ status })
     renderApp('/incidents/42', role)
     expect(await within(await card()).findAllByRole('listitem')).toHaveLength(2)
-    expect(screen.queryAllByRole('button', { name: /^Separar el reporte/ })).toHaveLength(allowed ? 2 : 0)
+    expect(screen.queryAllByRole('button', { name: /^Separar reporte/ })).toHaveLength(allowed ? 2 : 0)
   })
 
   it('criterio 13: mientras se envía no se puede enviar otra vez ni cancelar', async () => {

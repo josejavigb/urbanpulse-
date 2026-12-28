@@ -41,7 +41,7 @@ export function IncidentReports({ incident, isOperator, revision, onReporters, o
   if (count < 2 && !form && !done) return null
   // Solo decide si se ofrece; quien lo permite es el servidor (decisión 2, deuda D-F6)
   const canSplit = isOperator && count >= 2 && !['CLOSED', 'REJECTED'].includes(incident.status)
-  // El botón que tenía el foco desaparece: se queda aquí en vez de volver al principio de la página
+  // El botón que tenía el foco desaparece: se queda aquí, mientras siga la tarjeta, y no al principio de la página
   const close = () => { setForm(undefined); panel.current?.focus() }
   return <Card aria-labelledby="incident-reports"><h2 id="incident-reports">Reportes ({count})</h2>
     <ReportList key={revision} incidentId={incident.id} onReporters={onReporters} splitDisabled={form !== undefined}
@@ -53,7 +53,7 @@ export function IncidentReports({ incident, isOperator, revision, onReporters, o
           const { newIncidentId } = await detailApi.split(incident.id, form.reportId, reason, form.key)
           setDone({ reportId: form.reportId, newIncidentId })
         }}
-        onCancel={close} onDone={() => { close(); onChanged() }} onRefresh={onChanged} />}
+        onCancel={close} onDone={() => { close(); onChanged() }} onRefresh={() => { panel.current?.focus(); onChanged() }} />}
       <div aria-live="polite">{done && <Alert tone="info" message={{ title: `Reporte ${done.reportId} separado.` }}>
         <Link to={`/incidents/${done.newIncidentId}`}>Abrir la incidencia {done.newIncidentId}</Link>
       </Alert>}</div>
@@ -77,7 +77,7 @@ function ReportList({ incidentId, onReporters, onSplit, splitDisabled }: {
       <h3>{report.title}</h3>
       <p className="id-prose">{report.description || 'Sin descripción.'}</p>
       <p className="id-muted id-prose">{report.normalizedAddress || `${report.latitude.toFixed(5)}, ${report.longitude.toFixed(5)}`}</p>
-      {onSplit && <Button variant="secondary" block disabled={splitDisabled} aria-label={`Separar el reporte ${report.id}`} onClick={() => onSplit(report.id)}>Separar reporte</Button>}
+      {onSplit && <Button variant="secondary" block disabled={splitDisabled} aria-label={`Separar reporte ${report.id}`} onClick={() => onSplit(report.id)}>Separar reporte</Button>}
     </li>)}</ul>
     <ListStatus {...list} empty={!list.items.length} label="reportes" />
   </>

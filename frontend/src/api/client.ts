@@ -34,7 +34,7 @@ export function onUnauthorized(listener: Listener): () => void {
 
 type Options = {
   method?: string; body?: unknown; signal?: AbortSignal
-  /** Las de una operación concreta, como Idempotency-Key. No pueden pisar las que pone el cliente. */
+  /** Las de una operación concreta, como Idempotency-Key. No pisan Accept, el token de la sesión ni el Content-Type del JSON. */
   headers?: Record<string, string>
 }
 
