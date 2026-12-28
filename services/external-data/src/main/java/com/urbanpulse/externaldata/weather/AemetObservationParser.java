@@ -30,7 +30,7 @@ public final class AemetObservationParser {
     private static final int MAX_BYTES = 2 * 1024 * 1024;
 
     public Result parse(byte[] bytes, byte[] metadata, Instant ingestedAt) {
-        if (metadata == null || metadata.length > 512 * 1024) throw invalid();
+        if (metadata == null || metadata.length > 256 * 1024) throw invalid();
         JsonNode fields;
         try { fields = JSON.readTree(metadata).get("campos"); }
         catch (RuntimeException e) { throw invalid(); }

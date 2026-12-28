@@ -153,6 +153,29 @@ class AemetRefreshIntegrationTest {
     }
 
     @Test
+    void refresh_metadataTransientFailure_recoversWithinThePersistedBudget() throws Exception {
+        operation(); data();
+        http.expect(requestTo("https://opendata.aemet.es/metadata")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        metadata();
+        var circuit = io.github.resilience4j.circuitbreaker.CircuitBreaker.ofDefaults("aemet");
+        var resilient = new AemetRefreshCoordinator(state, weather, clock,
+                reserve -> new AemetClient(rest, reserve).withResilience(circuit, 1, Duration.ZERO));
+        assertThat(resilient.refresh(List.of("6175X"), "test-key", SETTINGS).result()).isEqualTo(AemetRefreshCoordinator.Result.UPDATED);
+        assertThat(weather.observations("6175X")).hasSize(10);
+        assertThat(jdbc.queryForObject("select count(*) from provider_call_reservations", Long.class)).isEqualTo(4);
+        http.verify();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
+    void refresh_budgetCannotCompleteAllStations_rejectsBeforeHttpOrLease() {
+        assertThatThrownBy(() -> coordinator().refresh(List.of("6175X", "6172X", "fixture"), "test-key", SETTINGS))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(jdbc.queryForObject("select count(*) from provider_call_reservations", Long.class)).isZero();
+        http.verify();
+    }
+
+    @Test
     void refresh_leaseExpiresBetweenCalls_doesNotSpendAnotherReservation() throws Exception {
         operation();
         http.expect(requestTo("https://opendata.aemet.es/data"))

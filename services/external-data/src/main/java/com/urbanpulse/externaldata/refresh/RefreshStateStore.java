@@ -61,6 +61,9 @@ public class RefreshStateStore {
         Boolean paused = jdbc.queryForObject("select coalesce(next_allowed_at>?,false) from refresh_states where source=?",
                 Boolean.class, now.atOffset(ZoneOffset.UTC), source.name());
         if (Boolean.TRUE.equals(paused)) return false;
+        // Solo se purga historia fuera de la ventana; no libera reservas aún activas.
+        jdbc.update("delete from provider_call_reservations where source=? and reserved_at<=?",
+                source.name(), now.minus(Duration.ofHours(1)).atOffset(ZoneOffset.UTC));
         Long count = jdbc.queryForObject("select count(*) from provider_call_reservations where source=? and reserved_at>?",
                 Long.class, source.name(), now.minus(Duration.ofHours(1)).atOffset(ZoneOffset.UTC));
         if (count >= maximumPerHour) return false;

@@ -5,6 +5,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.*;
 
 import java.time.Duration;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -109,6 +110,16 @@ class AemetClientTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("regression")
+    void fetch_metadataAboveSpecLimit_rejectsAt256KiB() {
+        server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/data")).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/metadata")).andRespond(withSuccess("{\"padding\":\"" + "x".repeat(256 * 1024) + "\"}", MediaType.APPLICATION_JSON));
+        assertThatThrownBy(() -> client().fetch("6175X", "key")).isInstanceOf(AemetClient.ProviderException.class);
+        server.verify();
+    }
+
+    @Test
     void secureClient_nonPositiveTimeout_rejects() {
         assertThatThrownBy(() -> AemetClient.secure(Duration.ZERO, Duration.ofSeconds(5), () -> true))
                 .isInstanceOf(IllegalArgumentException.class);
@@ -151,5 +162,48 @@ class AemetClientTest {
         assertThat(failure.transientFailure()).isFalse();
         assertThat(failure.getCause()).isNull();
         server.verify();
+    }
+
+    @Test
+    void fetch_transientFailure_retriesOnceAndReservesEachAttempt() {
+        server.expect(requestTo(OPERATION)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/data")).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/metadata")).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        client().withResilience(CircuitBreaker.ofDefaults("aemet"), 1, Duration.ZERO).fetch("6175X", "key");
+        assertThat(reserved.get()).isEqualTo(4);
+        server.verify();
+    }
+
+    @Test
+    void fetch_persistentFailure_stopsAfterOneRetry() {
+        server.expect(requestTo(OPERATION)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        server.expect(requestTo(OPERATION)).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+        assertThatThrownBy(() -> client().withResilience(CircuitBreaker.ofDefaults("aemet"), 1, Duration.ZERO)
+                .fetch("6175X", "key")).isInstanceOf(AemetClient.ProviderException.class);
+        assertThat(reserved.get()).isEqualTo(2);
+        server.verify();
+    }
+
+    @Test
+    void fetch_openCircuit_doesNotSpendBudgetOrReachHttp() {
+        var circuit = CircuitBreaker.ofDefaults("aemet");
+        circuit.transitionToOpenState();
+        assertThatThrownBy(() -> client().withResilience(circuit, 1, Duration.ZERO).fetch("6175X", "key"))
+                .isInstanceOf(AemetClient.ProviderException.class);
+        assertThat(reserved.get()).isZero();
+        server.verify();
+    }
+
+    @Test
+    void fetch_nonTransientFailure_isNotRetriedByResiliencePolicy() {
+        for (var status : new HttpStatus[]{HttpStatus.UNAUTHORIZED, HttpStatus.FORBIDDEN, HttpStatus.TOO_MANY_REQUESTS}) {
+            server.reset();
+            server.expect(requestTo(OPERATION)).andRespond(withStatus(status));
+            assertThatThrownBy(() -> client().withResilience(CircuitBreaker.ofDefaults("aemet"), 1, Duration.ZERO)
+                    .fetch("6175X", "key")).isInstanceOf(AemetClient.ProviderException.class);
+            server.verify();
+        }
+        assertThat(reserved.get()).isEqualTo(3);
     }
 }

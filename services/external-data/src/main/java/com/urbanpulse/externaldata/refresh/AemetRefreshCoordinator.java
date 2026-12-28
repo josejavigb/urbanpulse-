@@ -45,6 +45,9 @@ public final class AemetRefreshCoordinator {
         List<String> stations = List.copyOf(stationIds);
         if (stations.isEmpty() || stations.stream().anyMatch(s -> !s.matches("[A-Za-z0-9]{1,32}"))
                 || stations.stream().distinct().count() != stations.size()) throw new IllegalArgumentException("Invalid AEMET stations");
+        if (3L * stations.size() > settings.maximumCallsPerHour()) {
+            throw new IllegalArgumentException("AEMET budget cannot complete all configured stations");
+        }
         UUID owner = UUID.randomUUID();
         if (!state.acquire(ExternalSource.AEMET, owner, clock.instant(), settings.leaseLifetime())) {
             return new Outcome(Result.SKIPPED, 0, 0);

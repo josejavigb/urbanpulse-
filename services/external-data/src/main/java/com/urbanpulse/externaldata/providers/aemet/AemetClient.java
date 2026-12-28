@@ -8,6 +8,11 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Objects;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryConfig;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.ResourceAccessException;
@@ -23,6 +28,8 @@ public final class AemetClient {
             .enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();
     private final RestClient rest;
     private final BooleanSupplier reserveCall;
+    private final Retry retry;
+    private final CircuitBreaker circuit;
 
     public record Download(byte[] data, byte[] metadata, String metadataHash) {
         public Download { data = data.clone(); metadata = metadata.clone(); }
@@ -50,8 +57,24 @@ public final class AemetClient {
     }
 
     AemetClient(RestClient rest, BooleanSupplier reserveCall) {
+        this(rest, reserveCall, null, null);
+    }
+
+    private AemetClient(RestClient rest, BooleanSupplier reserveCall, Retry retry, CircuitBreaker circuit) {
         this.rest = Objects.requireNonNull(rest);
         this.reserveCall = Objects.requireNonNull(reserveCall);
+        this.retry = retry;
+        this.circuit = circuit;
+    }
+
+    /** Circuito compartido entre ciclos, configurado por el futuro arranque; nunca se crea un hilo propio. */
+    public AemetClient withResilience(CircuitBreaker circuit, int maximumRetries, Duration wait) {
+        Objects.requireNonNull(circuit);
+        if (maximumRetries < 0 || maximumRetries > 1 || wait == null || wait.isNegative()
+                || wait.compareTo(Duration.ofSeconds(5)) > 0) throw new IllegalArgumentException("Invalid AEMET retry policy");
+        Retry retry = Retry.of("aemet", RetryConfig.custom().maxAttempts(maximumRetries + 1).waitDuration(wait)
+                .retryOnException(error -> error instanceof ProviderException failure && failure.transientFailure()).build());
+        return new AemetClient(rest, reserveCall, retry, circuit);
     }
 
     public static AemetClient secure(Duration connectTimeout, Duration readTimeout, BooleanSupplier reserveCall) {
@@ -76,12 +99,20 @@ public final class AemetClient {
         URI dataUri = destination(node.get("datos"));
         URI metadataUri = destination(node.get("metadatos"));
         byte[] data = get(dataUri, null, 2 * 1024 * 1024);
-        byte[] metadata = get(metadataUri, null, 512 * 1024);
+        byte[] metadata = get(metadataUri, null, 256 * 1024);
         if (!tree(data).isArray() || !tree(metadata).isObject()) throw new ProviderException(0, null);
         return new Download(data, metadata, hash(metadata));
     }
 
     private byte[] get(URI uri, String key, int maximumBytes) {
+        Supplier<byte[]> call = () -> getOnce(uri, key, maximumBytes);
+        if (retry != null) call = Retry.decorateSupplier(retry, call);
+        if (circuit != null) call = CircuitBreaker.decorateSupplier(circuit, call);
+        try { return call.get(); }
+        catch (CallNotPermittedException e) { throw new ProviderException(0, null); }
+    }
+
+    private byte[] getOnce(URI uri, String key, int maximumBytes) {
         if (!reserveCall.getAsBoolean()) throw new ProviderException(0, null);
         try {
             var request = rest.get().uri(uri);

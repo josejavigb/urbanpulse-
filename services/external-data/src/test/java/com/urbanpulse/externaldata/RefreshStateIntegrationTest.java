@@ -42,12 +42,14 @@ class RefreshStateIntegrationTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("regression")
     void aNewInstanceStillSeesThePersistedBudgetAndItsExactHourlyBoundary() {
         for (int i = 0; i < 6; i++) assertThat(store.reserveCall(ExternalSource.AEMET, AT, 6)).isTrue();
         Boolean seventh = new TransactionTemplate(transactions).execute(status ->
                 new RefreshStateStore(jdbc).reserveCall(ExternalSource.AEMET, AT.plusSeconds(3599), 6));
         assertThat(seventh).isFalse();
         assertThat(store.reserveCall(ExternalSource.AEMET, AT.plusSeconds(3600), 6)).isTrue();
+        assertThat(jdbc.queryForObject("select count(*) from provider_call_reservations", Long.class)).isEqualTo(1);
     }
 
     @Test
