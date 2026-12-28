@@ -7,7 +7,7 @@ Fuente: enunciado del proyecto y propuesta de reparto v12. **La lista oficial de
 | Español (docs) | Código / JSON | Nota |
 |---|---|---|
 | Incidencia | `Incident` | Entidad central, con ciclo de vida auditable |
-| Adjunto, evidencia | `Attachment` | Binario fuera de la BD; en la BD solo metadatos (ADR-0010) |
+| Adjunto, evidencia | `Attachment` | Binario fuera de la BD; en la BD solo metadatos (ADR-0031) |
 | Cambio de estado | `StatusChange` | Actor, instante, motivo y datos. Solo se añaden, nunca se modifican |
 | Asignación | `Assignment` | Temporal: una incidencia puede tener varias a lo largo del tiempo (`startedAt`/`endedAt`) |
 | Notificación | `Notification` | Derivada de un evento, con su estado de entrega |

@@ -64,7 +64,6 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0012: frontend web React + TypeScript + Vite con mapas Leaflet. Sustituye a 0009 y a la parte de cliente de 0011.
   - 0004: eventos de dominio en proceso, con el registro JDBC de Spring Modulith.
   - 0006: cálculo geoespacial en la aplicación (`shared.geo`), sin PostGIS.
-  - 0010: adjuntos en disco detrás del puerto `AttachmentStorage`.
   - 0013: correo como segundo canal de notificaciones, con Spring Mail por SMTP y Mailpit en local.
   - 0019: `search` solo puede usar de `lifecycle` `AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07 y ámbito del técnico en el panel), escuchar sus eventos de estado, prioridad y asignación para la tabla de resumen del panel (DD-006) y leer con el método paginado del relleno las fechas de resolución y cierre y el departamento activo. Sustituye a 0014.
   - 0015: `search` puede listar distritos y filtrar lotes acotados de incidencias mediante `urbancontext.UrbanContextService` (RF07).
@@ -73,6 +72,7 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0028: subida de adjuntos con reserva `PENDING`, `Idempotency-Key` por fichero (opcional por ahora, deuda D-31 de `incidents`), 202 si el resultado es incierto, conciliación periódica, cuotas y fotos sin EXIF. Amplía los formatos de 0010 con MOV.
   - 0027: observabilidad con Actuator y Micrometer en un puerto de gestión interno, logs JSON con `requestId`, Prometheus, Grafana y `postgres_exporter` (perfil `observability`) y k6 en contenedor (perfil `loadtest`).
   - 0029: el reporte del ciudadano se separa de la incidencia operativa: tabla `reports`, varios reportes por incidencia, unión decidida por un operador desde un candidato de `search` (`IncidentService.merge`) y separación reversible con `POST /incidents/{id}:split`. El id de `/incidents/{id}` es el del reporte para el ciudadano y el de la incidencia operativa para el personal (spec `incidents/018`, en dos PR).
+  - 0031: adjuntos nuevos en un almacén de objetos privado compatible con S3 (SeaweedFS en local, Amazon S3 en el despliegue), con subida y descarga por el backend, detrás del puerto `AttachmentStorage`. Sustituye a 0010. Aprobado y sin implantar (spec `incidents/019`): hasta entonces, los adjuntos siguen en disco.
   - Segunda iteración, que se implanta en la etapa 4 (`workspace.dsl` los dibuja como `Futuro` hasta que existan):
     - 0020: servicio de auditoría con su propia base de datos (`audit-db`), registro de solo añadir y tablas resumen, alimentado desde el registro de eventos del monolito.
     - 0021: rol `AUDITOR`, que solo lee la auditoría y no hereda permisos.
