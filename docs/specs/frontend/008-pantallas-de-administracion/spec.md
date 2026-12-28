@@ -10,6 +10,8 @@ fecha: 2026-11-05
 
 Issue: #167
 
+> **Nota (2026-12-27):** la spec [`lifecycle/027`](../../lifecycle/027-rechazar-devolver-y-cerrar/spec.md) añade a cada entrada de la auditoría los dos estados en español, si la acción cambia el estado.
+
 ## Objetivo
 
 El rol `ADMIN` ya puede gestionar las categorías y los departamentos (spec `identity/006`) y consultar el registro de auditoría (spec `identity/008`), pero solo por la API: en el cliente web no tiene ninguna pantalla propia y su navegación es la del resto del personal. Esta spec le da tres pantallas para hacerlo desde la aplicación.

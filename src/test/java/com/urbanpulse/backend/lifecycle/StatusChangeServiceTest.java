@@ -18,6 +18,7 @@ import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
+import com.urbanpulse.backend.lifecycle.notification.AssignedIncidentRejected;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
@@ -94,8 +95,12 @@ class StatusChangeServiceTest {
     @BeforeEach
     void setUp() {
         service = new StatusChangeService(incidentService, currentUserService, repository, assignmentRepository,
-                eventPublisher, userDirectory,
-                new StatusChangeRecorder(repository, statusChangeMetrics, eventPublisher));
+                eventPublisher,
+                new StatusChangeRecorder(repository, statusChangeMetrics, eventPublisher),
+                new ActionRules(incidentService, currentUserService,
+                        new TechnicianAssignmentRules(assignmentRepository, userDirectory), repository));
+        // requireAnyRole es un mock que deja pasar: los roles que mira ActionRules acompañan
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR, Role.TECHNICIAN, Role.CITIZEN));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(repository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         activeAssignment = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
@@ -125,7 +130,7 @@ class StatusChangeServiceTest {
 
     @Test
     void start_technicianOfAnotherDepartment_throwsForbiddenAndChangesNothing() {
-        // given (spec 010, criterio 2): la asignación es del 3 y el técnico solo es del 4
+        // given (spec 023, criterio 18): pasó la lectura del ámbito y, ya bloqueada, la asignación no es suya
         Assignment withoutTechnician = Assignment.start(42L, 3L, 5L, Instant.parse("2026-10-30T09:00:00Z"));
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(withoutTechnician));
         when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(4L));
@@ -422,9 +427,26 @@ class StatusChangeServiceTest {
         // then
         InOrder order = inOrder(currentUserService, incidentService, userDirectory);
         order.verify(currentUserService).requireAnyRole(Role.TECHNICIAN);
+        order.verify(incidentService).findForCurrentUser(42L);
         order.verify(incidentService).findByIdForUpdate(42L);
         order.verify(userDirectory).departmentIdsOf(7L);
         order.verify(incidentService).changeStatus(42L, IncidentStatus.IN_PROGRESS);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = LifecycleAction.class, names = {"START", "RESOLVE"})
+    void startAndResolve_outsideTheScope_propagate404WithoutLockingOrChanging(LifecycleAction action) {
+        // given (spec 023, criterios 15 y 16)
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when
+        Throwable thrown = catchThrowable(() -> perform(action));
+
+        // then
+        assertThat(thrown).isInstanceOf(IncidentNotFoundException.class);
+        verify(incidentService, never()).findByIdForUpdate(any());
+        verify(incidentService, never()).changeStatus(any(), any());
+        verifyNoInteractions(repository, assignmentRepository, userDirectory, eventPublisher);
     }
 
     @Test
@@ -466,6 +488,35 @@ class StatusChangeServiceTest {
         assertThat(saved.getToStatus()).isEqualTo(IncidentStatus.REJECTED);
         assertThat(saved.getReason()).isEqualTo("Duplicada de la 41");
         assertThat(publishedEvent().toStatus()).isEqualTo(IncidentStatus.REJECTED);
+    }
+
+    @Test
+    void reject_fromAssigned_keepsTheAssignmentAndTellsWhoHadIt() {
+        // given (spec 027, criterios 1 y 5): asignada al equipo 5 del departamento 3
+        Assignment assignment = givenActiveAssignmentDesignating(null, 5L);
+        givenTransition(IncidentStatus.ASSIGNED, IncidentStatus.REJECTED);
+
+        // when
+        IncidentResponse rejected = service.reject(42L, "La farola es privada");
+
+        // then
+        assertThat(assignment.isActive()).isTrue();
+        assertThat(published(AssignedIncidentRejected.class))
+                .isEqualTo(new AssignedIncidentRejected(42L, 3L, null, 5L, rejected.updatedAt()));
+        assertThat(publishedEvent().fromStatus()).isEqualTo(IncidentStatus.ASSIGNED);
+    }
+
+    @Test
+    void reject_beforeAssigning_tellsNobodyInTheStaff() {
+        // given (spec 027, criterio 6)
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.empty());
+        givenTransition(IncidentStatus.VALIDATED, IncidentStatus.REJECTED);
+
+        // when
+        service.reject(42L, "Duplicada de la 41");
+
+        // then
+        verify(eventPublisher, never()).publishEvent(any(AssignedIncidentRejected.class));
     }
 
     @Test
@@ -540,6 +591,7 @@ class StatusChangeServiceTest {
         // then
         InOrder order = inOrder(currentUserService, incidentService);
         order.verify(currentUserService).requireAnyRole(Role.TECHNICIAN);
+        order.verify(incidentService).findForCurrentUser(42L);
         order.verify(incidentService).findByIdForUpdate(42L);
         order.verify(incidentService).changeStatus(42L, IncidentStatus.RESOLVED);
         assertThat(response.status()).isEqualTo(IncidentStatus.RESOLVED);
@@ -584,8 +636,7 @@ class StatusChangeServiceTest {
     @Test
     void transition_notAllowed_propagates409AndSavesAndPublishesNothing() {
         // given (criterio 4)
-        when(incidentService.changeStatus(42L, IncidentStatus.IN_PROGRESS))
-                .thenThrow(new InvalidStatusTransitionException(IncidentStatus.RESOLVED, IncidentStatus.IN_PROGRESS));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
 
         // when
         InvalidStatusTransitionException exception = catchThrowableOfType(
@@ -632,7 +683,7 @@ class StatusChangeServiceTest {
         });
         assertThat(published.getAllValues().get(1)).isInstanceOfSatisfying(AuditableAction.class, audit -> {
             assertThat(audit.action()).isEqualTo("INCIDENT_INFO_REQUESTED");
-            assertThat(audit.detail()).isEqualTo("REPORTED → REPORTED. Motivo: Falta una foto");
+            assertThat(audit.detail()).isEqualTo("Motivo: Falta una foto");
         });
     }
 
@@ -653,8 +704,8 @@ class StatusChangeServiceTest {
     @EnumSource(value = LifecycleAction.class, names = {"VALIDATE", "REJECT", "START", "RESOLVE", "CLOSE", "REOPEN"})
     void transition_withTheRole_auditsAfterSavingTheChange(LifecycleAction action) {
         // given (RF18, spec 002, decisión 14)
-        givenAnyTransitionAndIncident();
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        givenAnyTransitionAndIncident(action);
+        givenRoleFor(action);
 
         // when
         perform(action);
@@ -670,7 +721,8 @@ class StatusChangeServiceTest {
         assertThat(audit.resourceId()).isEqualTo(42L);
         assertThat(audit.actorId()).isEqualTo(7L);
         assertThat(audit.occurredAt()).isEqualTo(saved.getCreatedAt());
-        assertThat(audit.detail()).startsWith("REPORTED → " + action.targetStatus());
+        // Empezar no lleva motivo: sin nada que contar, el texto es nulo
+        assertThat(audit.detail()).isEqualTo(saved.getReason() == null ? null : "Motivo: " + saved.getReason());
         assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
         assertThat(audit.fromStatus()).isEqualTo("REPORTED");
         assertThat(audit.toStatus()).isEqualTo(action.targetStatus().name());
@@ -679,11 +731,12 @@ class StatusChangeServiceTest {
     @Test
     void transition_notAllowed_auditsNothing() {
         // given: la acción no cambia nada, así que no se audita
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.REPORTED));
         when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
                 .thenThrow(new InvalidStatusTransitionException(IncidentStatus.REPORTED, IncidentStatus.CLOSED));
 
         // when
-        catchThrowableOfType(() -> service.close(42L), InvalidStatusTransitionException.class);
+        catchThrowableOfType(() -> service.close(42L, "Comprobado"), InvalidStatusTransitionException.class);
 
         // then
         verify(eventPublisher, never()).publishEvent(any(AuditableAction.class));
@@ -707,12 +760,12 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    // ASSIGN y RETURN son de AssignmentService, y SET_PRIORITY, de PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withAnyRole_requiresTheRolesOfItsLifecycleActionFirst(LifecycleAction action) {
         // given
-        givenAnyTransitionAndIncident();
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        givenAnyTransitionAndIncident(action);
+        givenRoleFor(action);
 
         // when
         perform(action);
@@ -728,8 +781,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    // ASSIGN y RETURN son de AssignmentService, y SET_PRIORITY, de PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withoutTheRole_propagates403AndTouchesNothing(LifecycleAction action) {
         // given
         doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -744,8 +797,8 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    // ASSIGN es de AssignmentService (spec 002) y lo prueba AssignmentServiceTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    // ASSIGN y RETURN son de AssignmentService, y SET_PRIORITY, de PriorityService, con sus propios tests
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withoutSession_propagates401AndTouchesNothing(LifecycleAction action) {
         // given
         doThrow(new UnauthenticatedException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -849,7 +902,9 @@ class StatusChangeServiceTest {
         assertThat(audit.action()).isEqualTo("INCIDENT_CONFIRMED");
         assertThat(audit.actorId()).isEqualTo(7L);
         assertThat(audit.resourceId()).isEqualTo(42L);
-        assertThat(audit.detail()).isEqualTo("RESOLVED → CLOSED. Motivo: Resolución confirmada por el ciudadano");
+        assertThat(audit.detail()).isEqualTo("Motivo: Resolución confirmada por el ciudadano");
+        assertThat(audit.fromStatus()).isEqualTo("RESOLVED");
+        assertThat(audit.toStatus()).isEqualTo("CLOSED");
     }
 
     @Test
@@ -872,6 +927,7 @@ class StatusChangeServiceTest {
     void confirm_outsideResolved_propagates409AndSavesNothing() {
         // given (spec 016, criterio 5): changeStatus rechaza IN_PROGRESS -> CLOSED
         when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
         when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
                 .thenThrow(new InvalidStatusTransitionException(IncidentStatus.IN_PROGRESS, IncidentStatus.CLOSED));
 
@@ -883,135 +939,6 @@ class StatusChangeServiceTest {
         assertThat(exception).isNotNull();
         verify(repository, never()).save(any());
         verifyNoInteractions(eventPublisher, statusChangeMetrics);
-    }
-
-    @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "ADMIN"})
-    void history_asOperatorOrAdmin_returnsFirstPageWithoutCheckingOwnership(Role role) {
-        // given (criterio 6)
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
-        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
-                .thenReturn(List.of(changeOf(2L), changeOf(1L)));
-
-        // when
-        CursorPage<StatusChangeResponse> page = service.history(42L, 2, null);
-
-        // then
-        verify(currentUserService).requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
-        verify(incidentService, never()).findForCurrentUser(any());
-        assertThat(page.items()).extracting(StatusChangeResponse::id).containsExactly(2L, 1L);
-        assertThat(page.items().get(0).fromStatus()).isEqualTo("REPORTED");
-        assertThat(page.items().get(0).toStatus()).isEqualTo("VALIDATED");
-        assertThat(page.nextPageToken()).isNull();
-    }
-
-    @Test
-    void history_asTechnicianInScope_readsTheIncidentWithItsScopeAndReturnsThePage() {
-        // given (spec incidents/011): el técnico lee por la lectura que aplica su ámbito, no por findById
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
-        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
-                .thenReturn(List.of(changeOf(2L), changeOf(1L)));
-
-        // when
-        CursorPage<StatusChangeResponse> page = service.history(42L, 2, null);
-
-        // then
-        verify(incidentService, never()).findById(any());
-        assertThat(page.items()).extracting(StatusChangeResponse::id).containsExactly(2L, 1L);
-    }
-
-    @Test
-    void history_asTechnicianOutOfScope_throwsNotFoundAndReadsNothing() {
-        // given: fuera de su ámbito, igual que una incidencia inexistente
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
-
-        // when
-        IncidentNotFoundException exception = catchThrowableOfType(() -> service.history(42L, 2, null),
-                IncidentNotFoundException.class);
-
-        // then
-        assertThat(exception).isNotNull();
-        verifyNoInteractions(repository);
-    }
-
-    @Test
-    void history_asCitizen_checksOwnership() {
-        // given
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
-        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(21))).thenReturn(List.of());
-
-        // when
-        service.history(42L, 20, null);
-
-        // then
-        verify(incidentService).findForCurrentUser(42L);
-        verify(incidentService, never()).findById(any());
-    }
-
-    @Test
-    void history_asCitizenOnOthersIncident_propagates404() {
-        // given
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
-
-        // when
-        IncidentNotFoundException exception = catchThrowableOfType(
-                () -> service.history(42L, 20, null), IncidentNotFoundException.class);
-
-        // then
-        assertThat(exception).isNotNull();
-        verifyNoInteractions(repository);
-    }
-
-    @Test
-    void history_withToken_queriesAfterCursor() {
-        // given
-        Instant cursorTime = Instant.parse("2026-10-28T10:00:00Z");
-        String token = new PageCursor(cursorTime, 10L).encode();
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.VALIDATED));
-        when(repository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
-                .thenReturn(List.of(changeOf(9L), changeOf(8L), changeOf(7L)));
-
-        // when
-        CursorPage<StatusChangeResponse> page = service.history(42L, 2, token);
-
-        // then
-        assertThat(page.items()).hasSize(2);
-        assertThat(page.nextPageToken()).isNotNull();
-    }
-
-    @Test
-    void history_withUndecodableToken_throws400WithoutReadingIncidentOrHistory() {
-        // given
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
-
-        // when
-        PageCursor.InvalidPageTokenException exception = catchThrowableOfType(
-                () -> service.history(42L, 20, "%%%"), PageCursor.InvalidPageTokenException.class);
-
-        // then
-        assertThat(exception).isNotNull();
-        verifyNoInteractions(incidentService, repository);
-    }
-
-    @Test
-    void history_withoutTheRole_propagates403BeforeReadingAnything() {
-        // given
-        doThrow(new ForbiddenException()).when(currentUserService)
-                .requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
-
-        // when
-        ForbiddenException exception = catchThrowableOfType(
-                () -> service.history(42L, 20, null), ForbiddenException.class);
-
-        // then
-        assertThat(exception).isNotNull();
-        verifyNoInteractions(incidentService, repository);
     }
 
     @Test
@@ -1075,7 +1002,7 @@ class StatusChangeServiceTest {
         assertThat(audit.fromStatus()).isEqualTo("RESOLVED");
         assertThat(audit.toStatus()).isEqualTo("CLOSED");
         assertThat(audit.detail())
-                .isEqualTo("RESOLVED → CLOSED. Motivo: Cierre automático por plazo: 3 días resuelta sin reabrir");
+                .isEqualTo("Motivo: Cierre automático por plazo: 3 días resuelta sin reabrir");
     }
 
     @Test
@@ -1129,11 +1056,11 @@ class StatusChangeServiceTest {
     // Métrica de cambios de estado (spec 014)
 
     @ParameterizedTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withTheRole_countsItsTargetStatusAfterSavingTheChange(LifecycleAction action) {
         // given (criterios 1 y 3): requestInfo guarda REPORTED -> REPORTED y cuenta REPORTED
-        givenAnyTransitionAndIncident();
-        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        givenAnyTransitionAndIncident(action);
+        givenRoleFor(action);
 
         // when
         perform(action);
@@ -1177,6 +1104,7 @@ class StatusChangeServiceTest {
     @Test
     void transition_notAllowed_countsNothing() {
         // given (criterio 5, 409)
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.CLOSED));
         when(incidentService.changeStatus(42L, IncidentStatus.VALIDATED))
                 .thenThrow(new InvalidStatusTransitionException(IncidentStatus.CLOSED, IncidentStatus.VALIDATED));
 
@@ -1200,7 +1128,7 @@ class StatusChangeServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = "ASSIGN")
+    @EnumSource(value = LifecycleAction.class, mode = EnumSource.Mode.EXCLUDE, names = {"ASSIGN", "RETURN", "SET_PRIORITY"})
     void action_withoutTheRole_countsNothing(LifecycleAction action) {
         // given (criterio 5, 403)
         doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(action.allowedRoles());
@@ -1334,9 +1262,10 @@ class StatusChangeServiceTest {
             case REQUEST_INFO -> service.requestInfo(42L, "motivo");
             case START -> service.start(42L);
             case RESOLVE -> service.resolve(42L, "nota");
-            case CLOSE -> service.close(42L);
+            case CLOSE -> service.close(42L, "Comprobado");
             case REOPEN -> service.reopen(42L, "motivo");
             case CONFIRM -> service.confirm(42L);
+            default -> throw new IllegalArgumentException("No es de StatusChangeService: " + action);
         }
     }
 
@@ -1346,16 +1275,29 @@ class StatusChangeServiceTest {
         when(repository.isLastChangeOf(42L, IncidentStatus.RESOLVED, CUTOFF)).thenReturn(true);
     }
 
+    // La fila bloqueada está en el estado de origen de la transición
     private void givenTransition(IncidentStatus from, IncidentStatus to) {
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(from));
         when(incidentService.changeStatus(42L, to)).thenReturn(new IncidentStatusTransition(from, incident(to)));
     }
 
-    private void givenAnyTransitionAndIncident() {
-        for (LifecycleAction action : LifecycleAction.values()) {
-            givenTransition(IncidentStatus.REPORTED, action.targetStatus());
-        }
+    // La transición simulada parte siempre de REPORTED; la fila bloqueada, de un estado que admite la acción
+    private void givenAnyTransitionAndIncident(LifecycleAction action) {
+        givenTransition(IncidentStatus.REPORTED, action.targetStatus());
+        IncidentStatus locked = switch (action) {
+            case START -> IncidentStatus.ASSIGNED;
+            case RESOLVE -> IncidentStatus.IN_PROGRESS;
+            case CLOSE, REOPEN, CONFIRM -> IncidentStatus.RESOLVED;
+            default -> IncidentStatus.REPORTED;
+        };
         when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.REPORTED));
-        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.REPORTED));
+        when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(locked));
+    }
+
+    // Con un solo rol, como en un token real; al reabrir, el de operador, que no comprueba la propiedad
+    private void givenRoleFor(LifecycleAction action) {
+        Role role = action == LifecycleAction.REOPEN ? Role.OPERATOR : action.allowedRoles()[0];
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
     }
 
     private StatusChange savedChange() {

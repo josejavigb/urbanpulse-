@@ -1,9 +1,7 @@
 package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
-import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
-import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -14,6 +12,7 @@ import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.lifecycle.notification.AssignedIncidentRejected;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,16 +24,14 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Qué transición es válida lo decide
- * IncidentService.changeStatus: aquí no se repite la tabla.
+ * Fachada del ciclo de vida de una incidencia (spec lifecycle/001, RF09 y RF12). Quién puede hacer cada acción y en qué
+ * estado lo decide ActionRules (spec lifecycle/023).
  */
 @Service
 public class StatusChangeService {
 
     /** Motivo del StatusChange cuando el ciudadano confirma la resolución (spec 016, decisión 6). */
     static final String CONFIRMATION_REASON = "Resolución confirmada por el ciudadano";
-
-    private static final Role[] HISTORY_ROLES = {Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN};
 
     /** Máximo de incidencias por página de resolutionDates (spec 013, decisión 6). */
     private static final int MAX_RESOLUTION_DATES_PAGE_SIZE = 1000;
@@ -44,49 +41,51 @@ public class StatusChangeService {
     private final StatusChangeRepository statusChangeRepository;
     private final AssignmentRepository assignmentRepository;
     private final ApplicationEventPublisher eventPublisher;
-    private final UserDirectory userDirectory;
     private final StatusChangeRecorder statusChangeRecorder;
+    private final ActionRules actionRules;
 
     public StatusChangeService(IncidentService incidentService, CurrentUserService currentUserService,
                                StatusChangeRepository statusChangeRepository,
                                AssignmentRepository assignmentRepository,
-                               ApplicationEventPublisher eventPublisher, UserDirectory userDirectory,
-                               StatusChangeRecorder statusChangeRecorder) {
+                               ApplicationEventPublisher eventPublisher,
+                               StatusChangeRecorder statusChangeRecorder, ActionRules actionRules) {
         this.incidentService = incidentService;
         this.currentUserService = currentUserService;
         this.statusChangeRepository = statusChangeRepository;
         this.assignmentRepository = assignmentRepository;
         this.eventPublisher = eventPublisher;
-        this.userDirectory = userDirectory;
         this.statusChangeRecorder = statusChangeRecorder;
+        this.actionRules = actionRules;
     }
 
     /** Valida una incidencia en REPORTED (OPERATOR, con motivo; RF09). */
     @Transactional
     public IncidentResponse validate(Long incidentId, String reason) {
-        return applyAsCurrentUser(LifecycleAction.VALIDATE, incidentId, reason);
-    }
-
-    /** Rechaza una incidencia en REPORTED o VALIDATED (OPERATOR, con motivo; RF09). */
-    @Transactional
-    public IncidentResponse reject(Long incidentId, String reason) {
-        return applyAsCurrentUser(LifecycleAction.REJECT, incidentId, reason);
+        return change(LifecycleAction.VALIDATE, incidentId, reason);
     }
 
     /**
-     * Pide información sin cambiar el estado, así que no pasa por changeStatus (decisión 2). Bloquea la fila para no
-     * coincidir con un :validate simultáneo (spec 002).
-     *
-     * @throws InvalidStatusTransitionException si la incidencia no está en REPORTED
+     * Rechaza una incidencia sin empezar que nunca se ha resuelto (OPERATOR, con motivo; RF09). Si estaba asignada, la
+     * asignación sigue activa: el técnico la puede abrir (spec 027).
      */
+    @Transactional
+    public IncidentResponse reject(Long incidentId, String reason) {
+        IncidentResponse rejected = change(LifecycleAction.REJECT, incidentId, reason);
+        // Sin asignar no hay a quién avisar en el personal
+        assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).ifPresent(assignment ->
+                eventPublisher.publishEvent(new AssignedIncidentRejected(incidentId, assignment.getDepartmentId(),
+                        assignment.getDesignatedTechnicianId(), assignment.getDesignatedTeamId(),
+                        rejected.updatedAt())));
+        return rejected;
+    }
+
+    /** Pide información sin cambiar el estado, así que no pasa por changeStatus (decisión 2). */
     @Transactional
     public IncidentResponse requestInfo(Long incidentId, String reason) {
 
         currentUserService.requireAnyRole(LifecycleAction.REQUEST_INFO.allowedRoles());
         IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
-        if (incident.status() != IncidentStatus.REPORTED) {
-            throw new InvalidStatusTransitionException(incident.status(), IncidentStatus.REPORTED);
-        }
+        actionRules.require(LifecycleAction.REQUEST_INFO, incident);
         Long actorId = currentUserService.currentUserId();
         StatusChange saved = statusChangeRecorder.record(StatusChange.record(incidentId, actorId,
                 IncidentStatus.REPORTED, IncidentStatus.REPORTED, reason, Instant.now()));
@@ -95,41 +94,21 @@ public class StatusChangeService {
         return incident;
     }
 
-    /**
-     * Un técnico del departamento asignado, o el designado, acepta el trabajo (specs 010 y 015). Bloquea antes de
-     * comprobar el departamento, para que una reasignación simultánea no deje empezar con el antiguo.
-     */
+    /** Un técnico del departamento asignado, o el designado, acepta el trabajo (specs 010 y 015). */
     @Transactional
     public IncidentResponse start(Long incidentId) {
 
         currentUserService.requireAnyRole(LifecycleAction.START.allowedRoles());
+        // Fuera de sus departamentos, 404 en cualquier estado: un 403 o un 409 le diría que existe (spec 023)
+        incidentService.findForCurrentUser(incidentId);
         IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
+        // Se lee antes de comprobar: una ASSIGNED sin asignación está rota y tiene que fallar así, no con un 403
+        Assignment active = incident.status() == IncidentStatus.ASSIGNED ? activeAssignmentOf(incidentId) : null;
+        actionRules.require(LifecycleAction.START, incident);
         Long technicianId = currentUserService.currentUserId();
-        Assignment active = null;
-        if (incident.status() == IncidentStatus.ASSIGNED) {
-            active = activeAssignmentOf(incidentId);
-            if (!userDirectory.departmentIdsOf(technicianId).contains(active.getDepartmentId())
-                    || !isDesignee(active, technicianId)) {
-                throw new ForbiddenException();
-            }
-        }
         IncidentResponse started = applyTransition(LifecycleAction.START, technicianId, incidentId, null);
-        if (active == null) {
-            active = activeAssignmentOf(incidentId);
-        }
         active.acceptBy(technicianId);
         return started;
-    }
-
-    /** Sin designación, cualquiera del departamento; si no, el técnico designado o un miembro actual del equipo (spec 015). */
-    private boolean isDesignee(Assignment active, Long technicianId) {
-        if (active.getDesignatedTechnicianId() != null) {
-            return active.getDesignatedTechnicianId().equals(technicianId);
-        }
-        if (active.getDesignatedTeamId() != null) {
-            return userDirectory.memberIdsOf(active.getDesignatedTeamId()).contains(technicianId);
-        }
-        return true;
     }
 
     /** La asignación activa de la incidencia; si falta, es un fallo. */
@@ -138,31 +117,16 @@ public class StatusChangeService {
                 .orElseThrow(() -> new IllegalStateException("La incidencia " + incidentId + " no tiene asignacion activa"));
     }
 
-    /**
-     * Solo resuelve el técnico que la aceptó (spec 002, decisión 6). Fuera de IN_PROGRESS no se comprueba el técnico:
-     * el error es el 409 de changeStatus, no un 403.
-     */
+    /** Solo resuelve quien la empezó y sigue siendo del departamento (specs 002 y 023). */
     @Transactional
     public IncidentResponse resolve(Long incidentId, String resolutionNote) {
-
-        currentUserService.requireAnyRole(LifecycleAction.RESOLVE.allowedRoles());
-        IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
-        if (incident.status() == IncidentStatus.IN_PROGRESS) {
-            Long currentUserId = currentUserService.currentUserId();
-            boolean acceptedByCurrentUser = assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId)
-                    .map(assignment -> currentUserId.equals(assignment.getTechnicianId()))
-                    .orElse(false);
-            if (!acceptedByCurrentUser) {
-                throw new ForbiddenException();
-            }
-        }
-        return applyTransition(LifecycleAction.RESOLVE, currentUserService.currentUserId(), incidentId, resolutionNote);
+        return changeVisible(LifecycleAction.RESOLVE, incidentId, resolutionNote);
     }
 
-    /** Cierra una incidencia RESOLVED (OPERATOR, sin motivo). */
+    /** Cierra una incidencia RESOLVED (OPERATOR); el motivo dice qué ha comprobado (spec 027). */
     @Transactional
-    public IncidentResponse close(Long incidentId) {
-        return applyAsCurrentUser(LifecycleAction.CLOSE, incidentId, null);
+    public IncidentResponse close(Long incidentId, String reason) {
+        return change(LifecycleAction.CLOSE, incidentId, reason);
     }
 
     /**
@@ -192,35 +156,13 @@ public class StatusChangeService {
         if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
             incidentService.findForCurrentUser(incidentId);
         }
-        return applyTransition(LifecycleAction.REOPEN, currentUserService.currentUserId(), incidentId, reason);
+        return lockAndApply(LifecycleAction.REOPEN, incidentId, reason);
     }
 
     /** El ciudadano que la reportó confirma la resolución y se cierra (spec 016); 404 si es ajena. */
     @Transactional
     public IncidentResponse confirm(Long incidentId) {
-
-        currentUserService.requireAnyRole(LifecycleAction.CONFIRM.allowedRoles());
-        incidentService.findForCurrentUser(incidentId);
-        return applyTransition(LifecycleAction.CONFIRM, currentUserService.currentUserId(), incidentId,
-                CONFIRMATION_REASON);
-    }
-
-    /** Historial, del cambio más reciente al más antiguo. El ciudadano solo ve el de las suyas (criterio 6). */
-    @Transactional(readOnly = true)
-    public CursorPage<StatusChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
-
-        currentUserService.requireAnyRole(HISTORY_ROLES);
-        PageCursor cursor = CursorPages.decode(pageToken);
-        if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
-            incidentService.findForCurrentUser(incidentId);
-        } else {
-            HistoryRoles.readIncident(currentUserService, incidentService, incidentId);
-        }
-        return CursorPages.fetch(cursor, pageSize,
-                limit -> statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
-                (after, limit) -> statusChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
-                        after.id(), limit),
-                change -> new PageCursor(change.getCreatedAt(), change.getId()), this::toResponse);
+        return changeVisible(LifecycleAction.CONFIRM, incidentId, CONFIRMATION_REASON);
     }
 
     /**
@@ -249,10 +191,25 @@ public class StatusChangeService {
                 row.firstResolvedAt(), row.closedAt(), row.departmentId())).toList(), nextPageToken);
     }
 
-    /** Exige el rol de la acción y aplica la transición con el usuario actual como actor. */
-    private IncidentResponse applyAsCurrentUser(LifecycleAction action, Long incidentId, String reason) {
+    /** Exige el rol de la acción antes de leer nada. */
+    private IncidentResponse change(LifecycleAction action, Long incidentId, String reason) {
 
         currentUserService.requireAnyRole(action.allowedRoles());
+        return lockAndApply(action, incidentId, reason);
+    }
+
+    /** Como change, para quien solo actúa sobre lo que puede ver: lo ajeno es 404 antes que 409 o 403. */
+    private IncidentResponse changeVisible(LifecycleAction action, Long incidentId, String reason) {
+
+        currentUserService.requireAnyRole(action.allowedRoles());
+        incidentService.findForCurrentUser(incidentId);
+        return lockAndApply(action, incidentId, reason);
+    }
+
+    /** Comprueba la acción con la fila bloqueada y la aplica con el usuario actual como actor. */
+    private IncidentResponse lockAndApply(LifecycleAction action, Long incidentId, String reason) {
+
+        actionRules.require(action, incidentService.findByIdForUpdate(incidentId));
         return applyTransition(action, currentUserService.currentUserId(), incidentId, reason);
     }
 
@@ -264,19 +221,5 @@ public class StatusChangeService {
                 transition.fromStatus(), action.targetStatus(), reason, Instant.now()));
         eventPublisher.publishEvent(LifecycleAudit.of(action, transition.incident().uuid(), saved));
         return transition.incident();
-    }
-
-    /** Convierte un StatusChange en su respuesta de historial. */
-    private StatusChangeResponse toResponse(StatusChange change) {
-
-        return new StatusChangeResponse(
-                change.getId(),
-                change.getIncidentId(),
-                change.getActorId(),
-                change.getFromStatus().name(),
-                change.getToStatus().name(),
-                change.getReason(),
-                change.getCreatedAt()
-        );
     }
 }

@@ -34,16 +34,16 @@ describe('llamadas de la pantalla de prioridad sugerida (spec lifecycle/012)', (
 
   it('lista las sugerencias con el token', async () => {
     saveSession(tokenOf(users.ADMIN), 3600)
-    const calls = capture(() => HttpResponse.json([{ categoryId: 3, priority: 'HIGH', updatedBy: 4, updatedAt: '2026-12-06T10:00:00Z' }]))
+    const calls = capture(() => HttpResponse.json([{ categoryId: 3, priority: 'HIGH' }]))
 
     const suggestions = await listPrioritySuggestions()
 
     expect(calls).toMatchObject([{ method: 'GET', path: '/api/v1/priority-suggestions', search: '', authorization: 'Bearer token-4' }])
-    expect(suggestions).toEqual([{ categoryId: 3, priority: 'HIGH', updatedBy: 4, updatedAt: '2026-12-06T10:00:00Z' }])
+    expect(suggestions).toEqual([{ categoryId: 3, priority: 'HIGH' }])
   })
 
   it('fija una sugerencia con PUT y la prioridad en el cuerpo', async () => {
-    const calls = capture(() => HttpResponse.json({ categoryId: 3, priority: 'URGENT', updatedBy: 4, updatedAt: '2026-12-06T10:00:00Z' }, { status: 201 }))
+    const calls = capture(() => HttpResponse.json({ categoryId: 3, priority: 'URGENT' }, { status: 201 }))
 
     const saved = await putPrioritySuggestion(3, 'URGENT')
 

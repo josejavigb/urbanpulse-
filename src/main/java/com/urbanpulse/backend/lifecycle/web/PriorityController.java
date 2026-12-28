@@ -57,22 +57,25 @@ public class PriorityController {
         return priorities.setPriority(id, request.priority(), request.reason(), request.acceptedSuggestion());
     }
 
-    /** Prioridad sugerida para la incidencia por su categoría, para el personal (spec lifecycle/012, criterio 8). */
+    /** Prioridad sugerida para la incidencia por su categoría, solo para el OPERATOR (spec lifecycle/023). */
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "Petición mal formada (id no numérico): MALFORMED_REQUEST", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401", description = "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "403", description = "Rol no permitido: FORBIDDEN", content = @Content(
+    @ApiResponse(responseCode = "403", description = "Rol no permitido, solo OPERATOR: FORBIDDEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "404", description = "La incidencia no existe: INCIDENT_NOT_FOUND", content = @Content(
+    @ApiResponse(responseCode = "404", description = "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @GetMapping("/{id}/priority-suggestion")
     public IncidentPrioritySuggestionResponse prioritySuggestion(@PathVariable Long id) {
         return suggestions.forIncident(id);
     }
 
-    /** Historial de prioridad, del cambio más reciente al más antiguo, paginado por cursor (criterio 7). */
+    /**
+     * Historial de prioridad, del cambio más reciente al más antiguo, paginado por cursor. El técnico recibe solo el
+     * último, sin paginar (spec lifecycle/023).
+     */
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "Petición mal formada (id o pageSize no numéricos) o token de página no válido: MALFORMED_REQUEST, INVALID_PAGE_TOKEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
@@ -80,7 +83,7 @@ public class PriorityController {
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403", description = "Rol no permitido: FORBIDDEN", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "404", description = "La incidencia no existe: INCIDENT_NOT_FOUND", content = @Content(
+    @ApiResponse(responseCode = "404", description = "La incidencia no existe o no la puede ver: INCIDENT_NOT_FOUND", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "422", description = "pageSize fuera de rango: VALIDATION_ERROR", content = @Content(
             mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE, schema = @Schema(implementation = ProblemDetail.class)))

@@ -108,26 +108,30 @@ class ReassignInProgressIntegrationTest {
         // then: el historial por la API (criterio 4)
         String history = getJson("/api/v1/incidents/" + incidentId + "/assignments");
         assertThat(JsonPath.<List<Object>>read(history, "$.items")).hasSize(2);
-        assertThat(JsonPath.<Integer>read(history, "$.items[1].technicianId").longValue()).isEqualTo(first);
-        assertThat(JsonPath.<Object>read(history, "$.items[0].technicianId")).isNull();
+        assertThat(JsonPath.<String>read(history, "$.items[1].acceptedByName")).isEqualTo("Técnico de prueba");
+        assertThat(JsonPath.<Object>read(history, "$.items[0].acceptedByName")).isNull();
+        assertThat(history).doesNotContain("technicianId", "assignedBy");
         String changes = getJson("/api/v1/incidents/" + incidentId + "/status-changes");
         assertThat(JsonPath.<String>read(changes, "$.items[0].fromStatus")).isEqualTo("IN_PROGRESS");
         assertThat(JsonPath.<String>read(changes, "$.items[0].toStatus")).isEqualTo("ASSIGNED");
         assertThat(JsonPath.<String>read(changes, "$.items[0].reason")).isEqualTo(REASON);
-        assertThat(JsonPath.<Integer>read(changes, "$.items[0].actorId").longValue()).isEqualTo(operator);
+        assertThat(JsonPath.<String>read(changes, "$.items[0].actor.type")).isEqualTo("SELF");
+        assertThat(jdbc.queryForObject("""
+                select actor_id from status_changes where incident_id = ?
+                order by created_at desc, id desc limit 1""", Long.class, incidentId)).isEqualTo(operator);
 
         // then: avisos de retirada a T1, de asignación a T2 y de "asignada" al ciudadano (criterios 15 y 18)
         await().atMost(MAX_WAIT).until(() -> notices(first, incidentId, WITHDRAWN) == 1
                 && notices(second, incidentId, TO_DEPARTMENT) == 1
                 && notices(started.reporterId(), incidentId, CITIZEN_ASSIGNED) == 2);
         await().atMost(MAX_WAIT).untilAsserted(() -> assertThat(audit(incidentId))
-                .contains("IN_PROGRESS → ASSIGNED", "Técnico anterior: " + first, REASON));
+                .contains("IN_PROGRESS-ASSIGNED", "Técnico anterior: " + first, REASON));
 
-        // when / then: T1 ya no la resuelve (criterio 6)
+        // when / then: T1 ya no la resuelve (criterio 6); es de otro departamento, así que 404 (spec 023)
         asUser(first, Role.TECHNICIAN);
         MvcResult byFirst = action(incidentId, "resolve", "Farola cambiada");
-        assertThat(byFirst.getResponse().getStatus()).isEqualTo(409);
-        assertThat(codeOf(byFirst)).isEqualTo("INVALID_STATUS_TRANSITION");
+        assertThat(byFirst.getResponse().getStatus()).isEqualTo(404);
+        assertThat(codeOf(byFirst)).isEqualTo("INCIDENT_NOT_FOUND");
         assertThat(statusOf(incidentId)).isEqualTo(IncidentStatus.ASSIGNED);
 
         // when / then: T2 la empieza y la resuelve
@@ -314,7 +318,7 @@ class ReassignInProgressIntegrationTest {
     // Detalle de la última entrada de auditoría INCIDENT_ASSIGNED de la incidencia
     private String audit(long incidentId) {
         return jdbc.queryForList("""
-                select detail from audit_logs where action = 'INCIDENT_ASSIGNED' and resource_id = ?
+                select concat(from_status, '-', to_status, ' ', detail) from audit_logs where action = 'INCIDENT_ASSIGNED' and resource_id = ?
                 order by id desc limit 1""", String.class, incidentId).stream().findFirst().orElse("");
     }
 

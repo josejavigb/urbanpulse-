@@ -1,6 +1,9 @@
 package com.urbanpulse.backend.incidents.domain;
 
 import com.urbanpulse.backend.incidents.IncidentNotAcceptingPriorityException;
+import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentNotMergeableException;
+import com.urbanpulse.backend.incidents.IncidentNotSplittableException;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
@@ -88,6 +91,9 @@ public class Incident {
 
     private Instant updatedAt;
 
+    // La incidencia que absorbió a esta, o nulo si sigue vigente (spec incidents/018). Un solo salto: nunca hay cadenas
+    private Long mergedIntoId;
+
     /**
      * Unica forma de crear una incidencia: nace en estado REPORTED.
      * La precision debe ser coherente con el origen de la ubicacion (LocationSource.accepts).
@@ -116,11 +122,44 @@ public class Incident {
     }
 
     /**
+     * La incidencia nueva que sale de separar un reporte (spec incidents/018): nace en REPORTED, sin prioridad y con UUID
+     * propio, con los datos de referencia del reporte, incluida su fecha.
+     */
+    public static Incident splitFrom(Report report, Instant splitAt) {
+        Incident incident = new Incident();
+        incident.uuid = UUID.randomUUID();
+        incident.reporterId = report.getReporterId();
+        incident.title = report.getTitle();
+        incident.description = report.getDescription();
+        incident.categoryId = report.getCategoryId();
+        incident.latitude = report.getLatitude();
+        incident.longitude = report.getLongitude();
+        incident.locationSource = report.getLocationSource();
+        incident.accuracyMeters = report.getAccuracyMeters();
+        incident.normalizedAddress = report.getNormalizedAddress();
+        incident.status = IncidentStatus.REPORTED;
+        incident.createdAt = report.getCreatedAt();
+        incident.updatedAt = splitAt.truncatedTo(ChronoUnit.MICROS);
+        return incident;
+    }
+
+    /**
+     * Comprueba que de esta incidencia, con reportCount reportes, se puede separar uno (spec incidents/018).
+     */
+    public void requireSplittable(long reportCount) {
+        requireCurrent();
+        if (status.isFinal() || reportCount < 2) {
+            throw new IncidentNotSplittableException(id);
+        }
+    }
+
+    /**
      * Cambia el estado si la tabla de transiciones lo permite y actualiza updatedAt
      * (truncado a microsegundos, como en report). Si no lo permite, lanza la excepcion
      * sin modificar nada.
      */
     public void changeStatus(IncidentStatus target, Instant changedAt) {
+        requireCurrent();
         if (!status.canTransitionTo(target)) {
             throw new InvalidStatusTransitionException(status, target);
         }
@@ -135,6 +174,7 @@ public class Incident {
      * Si se rechaza, no modifica nada.
      */
     public void changePriority(IncidentPriority newPriority, Instant changedAt) {
+        requireCurrent();
         if (status.isFinal()) {
             throw new IncidentNotAcceptingPriorityException(id, status);
         }
@@ -143,5 +183,28 @@ public class Incident {
         }
         priority = newPriority;
         updatedAt = changedAt.truncatedTo(ChronoUnit.MICROS);
+    }
+
+    /**
+     * Absorbe other en esta incidencia (spec incidents/018): other deja de estar vigente. Solo se absorbe una incidencia
+     * aún sin asignar (REPORTED o VALIDATED), en una que no esté en un estado final, y ninguna de las dos absorbida.
+     * Quien llama debe tener las dos filas bloqueadas.
+     */
+    public void absorb(Incident other, Instant mergedAt) {
+        boolean absorbable = other.status == IncidentStatus.REPORTED || other.status == IncidentStatus.VALIDATED;
+        if (id.equals(other.id) || mergedIntoId != null || other.mergedIntoId != null
+                || status.isFinal() || !absorbable) {
+            throw new IncidentNotMergeableException(id, other.id);
+        }
+        other.mergedIntoId = id;
+        other.updatedAt = mergedAt.truncatedTo(ChronoUnit.MICROS);
+        updatedAt = other.updatedAt;
+    }
+
+    // Una absorbida ya no se tramita: para quien quiera cambiarla, es como si no existiera
+    private void requireCurrent() {
+        if (mergedIntoId != null) {
+            throw new IncidentNotFoundException(id);
+        }
     }
 }

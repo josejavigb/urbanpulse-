@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
@@ -40,6 +41,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /**
@@ -80,10 +82,10 @@ class AttachmentServiceIdempotentUploadTest {
         when(storage.location()).thenReturn(StorageLocation.OBJECT);
         service = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage), StorageLocation.OBJECT), currentUserService,
-                reservations, quota, Clock.systemUTC());
+                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class));
         // El selector pregunta la ubicacion al construirse; esa llamada no cuenta en los verify.
         clearInvocations(storage);
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse());
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
     }
 
@@ -273,9 +275,8 @@ class AttachmentServiceIdempotentUploadTest {
                 PREPARED.expected(), KEY, PREPARED.receivedSha256(), NOW, NOW.plus(Duration.ofHours(24)), null);
     }
 
-    private static IncidentResponse incidentResponse() {
-        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), 7L, "Farola apagada",
-                "Calle Larios", 3L, 36.7196, -4.4214, LocationSource.MAP, null, null, IncidentStatus.REPORTED, null,
-                NOW, NOW);
+    // La incidencia vigente y sin reporte, como la ve el personal
+    private static IncidentService.Access access(IncidentStatus status) {
+        return new IncidentService.Access(42L, null, status);
     }
 }

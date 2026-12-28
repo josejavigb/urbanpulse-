@@ -12,4 +12,14 @@ public class IdempotencyKeyInProgressException extends DomainException {
         super(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_IN_PROGRESS",
                 "La subida con la clave " + idempotencyKey + " sigue en curso; vuelve a intentarlo mas tarde");
     }
+
+    private IdempotencyKeyInProgressException(String message) {
+        super(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_IN_PROGRESS", message);
+    }
+
+    /** Otra unión o separación con la misma clave sigue en curso (spec incidents/018). */
+    static IdempotencyKeyInProgressException forOperation(UUID idempotencyKey) {
+        return new IdempotencyKeyInProgressException(
+                "La operación con la clave " + idempotencyKey + " sigue en curso; vuelve a intentarlo más tarde");
+    }
 }

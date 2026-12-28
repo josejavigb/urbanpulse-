@@ -8,14 +8,14 @@ import { server, startApiServer } from '../../../test/server'
 startApiServer()
 
 type Category = { id: number; name: string; departmentId: number; active: boolean }
-type Deadline = { categoryId: number; days: number; updatedBy: number; updatedAt: string }
+type Deadline = { categoryId: number; days: number }
 type Failure = { status: number; code: string }
 
 const FUGAS: Category = { id: 10, name: 'Fugas', departmentId: 1, active: true }
 const FAROLAS: Category = { id: 11, name: 'Farolas', departmentId: 2, active: true }
 const BACHES: Category = { id: 12, name: 'Baches', departmentId: 1, active: false }
 const OBRAS: Category = { id: 13, name: 'Obras', departmentId: 1, active: false }
-const deadlineOf = (categoryId: number, days: number): Deadline => ({ categoryId, days, updatedBy: 4, updatedAt: '2026-12-11T10:00:00Z' })
+const deadlineOf = (categoryId: number, days: number): Deadline => ({ categoryId, days })
 
 /**
  * La API simulada con estado, como el backend (spec lifecycle/017): lo que se guarda sale en la siguiente lista.

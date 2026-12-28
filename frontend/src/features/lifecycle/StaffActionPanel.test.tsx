@@ -2,11 +2,12 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { IncidentPriority, IncidentStatus, Role } from '../../lib/labels'
+import type { IncidentPriority, IncidentStatus } from '../../lib/labels'
 import { SessionProvider } from '../../session/SessionProvider'
 import { useSession } from '../../session/context'
 import { renderWithSession } from '../../test/renderWithSession'
-import { server, startApiServer, users } from '../../test/server'
+import { server, startApiServer } from '../../test/server'
+import type { LifecycleAction } from './lifecycleApi'
 import { StaffActionPanel } from './StaffActionPanel'
 
 startApiServer()
@@ -24,20 +25,19 @@ beforeEach(() => {
   )
 })
 
-// La asignación activa de la incidencia 42 es del departamento 2, uno de los de la técnica de prueba: solo así ve
-// "Empezar" (spec lifecycle/010, decisión P-2). Cada test que lo necesite la cambia con server.use.
-beforeEach(() => assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null }]))
+type StaffRole = 'OPERATOR' | 'TECHNICIAN'
 
-// Responde al historial de asignaciones de la incidencia 42 y cuenta cuántas veces se pide
-function assignmentsRespond(items: unknown[] | 'error'): { count: number } {
-  const calls = { count: 0 }
-  server.use(http.get('*/api/v1/incidents/42/assignments', () => {
-    calls.count++
-    return items === 'error'
-      ? HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR', requestId: 'req-test' }, { status: 500 })
-      : HttpResponse.json({ items })
-  }))
-  return calls
+// Lo que responde el servidor simulado en available-actions, a propósito en otro orden que el del panel
+const ANSWERS: Record<StaffRole, Partial<Record<IncidentStatus, LifecycleAction[]>>> = {
+  OPERATOR: {
+    REPORTED: ['SET_PRIORITY', 'REQUEST_INFO', 'REJECT', 'VALIDATE'],
+    VALIDATED: ['REJECT', 'ASSIGN', 'SET_PRIORITY'],
+    ASSIGNED: ['SET_PRIORITY', 'ASSIGN'],
+    IN_PROGRESS: ['ASSIGN', 'SET_PRIORITY'],
+    RESOLVED: ['SET_PRIORITY', 'REOPEN', 'CLOSE'],
+    REOPENED: ['SET_PRIORITY', 'ASSIGN'],
+  },
+  TECHNICIAN: { ASSIGNED: ['START'], IN_PROGRESS: ['RESOLVE'] },
 }
 
 type Call = { path: string; body: unknown }
@@ -61,21 +61,20 @@ function departmentsRespond(list: unknown[]) {
   server.use(http.get('*/api/v1/departments', () => HttpResponse.json(list)))
 }
 
-function renderPanel(role: Role, status: IncidentStatus, priority?: IncidentPriority) {
+function renderPanel(role: StaffRole, status: IncidentStatus, priority?: IncidentPriority, actions = ANSWERS[role][status] ?? []) {
   const onChanged = vi.fn()
-  renderWithSession(<StaffActionPanel incidentId={42} status={status} priority={priority} onChanged={onChanged} />, role)
+  renderWithSession(<StaffActionPanel incidentId={42} status={status} priority={priority} actions={actions} disabled={false} onChanged={onChanged} />, role)
   return onChanged
 }
 
-// Los botones de acción del panel, en orden (sin los de un formulario abierto), cuando ya se sabe si puede empezar
+// Los botones de acción del panel, en orden (sin los de un formulario abierto)
 async function actionButtons(): Promise<string[]> {
   await screen.findByRole('heading', { name: 'Acciones del personal' })
-  await waitFor(() => expect(screen.queryByText('Comprobando tu departamento…')).not.toBeInTheDocument())
-  const list = screen.queryByText('No hay acciones para este estado.') ? null : document.querySelector('.up-lifecycle__actions')
+  const list = screen.queryByText('No tienes acciones en esta incidencia.') ? null : document.querySelector('.up-lifecycle__actions')
   return list ? within(list as HTMLElement).getAllByRole('button').map(button => button.textContent ?? '') : []
 }
 
-describe('StaffActionPanel: acciones por estado y rol (criterio 1)', () => {
+describe('StaffActionPanel: pinta las acciones del servidor, en su orden (criterio 1)', () => {
   it.each([
     ['OPERATOR', 'REPORTED', ['Validar', 'Rechazar', 'Pedir información', 'Cambiar prioridad']],
     ['OPERATOR', 'VALIDATED', ['Asignar a un departamento', 'Rechazar', 'Cambiar prioridad']],
@@ -88,7 +87,6 @@ describe('StaffActionPanel: acciones por estado y rol (criterio 1)', () => {
     ['TECHNICIAN', 'REPORTED', []],
     ['TECHNICIAN', 'VALIDATED', []],
     ['TECHNICIAN', 'ASSIGNED', ['Empezar']],
-    ['TECHNICIAN', 'IN_PROGRESS', ['Resolver']],
     ['TECHNICIAN', 'RESOLVED', []],
     ['TECHNICIAN', 'REOPENED', []],
     ['TECHNICIAN', 'REJECTED', []],
@@ -97,7 +95,7 @@ describe('StaffActionPanel: acciones por estado y rol (criterio 1)', () => {
     renderPanel(role, status)
 
     expect(await actionButtons()).toEqual(expected)
-    if (expected.length === 0) expect(screen.getByText('No hay acciones para este estado.')).toBeInTheDocument()
+    if (expected.length === 0) expect(screen.getByText('No tienes acciones en esta incidencia.')).toBeInTheDocument()
   })
 
   it('muestra el rol con texto, sin una línea de ayuda que no aporta', async () => {
@@ -107,173 +105,51 @@ describe('StaffActionPanel: acciones por estado y rol (criterio 1)', () => {
     expect(screen.queryByText('Solo aparece lo que puedes hacer con este estado.')).not.toBeInTheDocument()
   })
 
-  it.each(['CITIZEN', 'ADMIN'] as const)('%s no ve el panel', async role => {
-    // Una sonda en el mismo SessionProvider dice cuándo ya se ha recuperado la sesión
+  it('pinta solo lo que recibe, aunque no sea lo habitual en el estado (spec lifecycle/023, criterio 20)', async () => {
+    renderPanel('OPERATOR', 'CLOSED', undefined, ['START', 'VALIDATE'])
+
+    expect(await actionButtons()).toEqual(['Validar', 'Empezar'])
+  })
+
+  it('al técnico que abre una incidencia empezada por otra persona le dice que no tiene acciones en ella', async () => {
+    renderPanel('TECHNICIAN', 'IN_PROGRESS', undefined, [])
+
+    expect(await screen.findByText('No tienes acciones en esta incidencia.')).toBeInTheDocument()
+  })
+
+  it('con solo RESOLVE no se pinta: resolver va por la ficha de intervención', async () => {
     function SessionReady() {
       return useSession().user ? <p>sesión lista</p> : null
     }
-    renderWithSession(<><StaffActionPanel incidentId={42} status="RESOLVED" onChanged={vi.fn()} /><SessionReady /></>, role)
+    renderWithSession(<><StaffActionPanel incidentId={42} status="IN_PROGRESS" actions={['RESOLVE']} disabled={false} onChanged={vi.fn()} />
+      <SessionReady /></>, 'TECHNICIAN')
 
     expect(await screen.findByText('sesión lista')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acciones del personal' })).not.toBeInTheDocument()
-    expect(screen.queryAllByRole('button')).toHaveLength(0)
-  })
-})
-
-describe('StaffActionPanel: "Empezar" solo en los departamentos del técnico (spec lifecycle/010, decisión P-2)', () => {
-  it('un técnico de otro departamento no ve "Empezar" (criterio 19)', async () => {
-    assignmentsRespond([{ id: 8, departmentId: 9, technicianId: null, endedAt: null }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual([])
-    expect(screen.getByText('No hay acciones para este estado.')).toBeInTheDocument()
   })
 
-  it('un técnico del departamento ve "Empezar", también si es el segundo de los suyos (criterio 20)', async () => {
-    assignmentsRespond([{ id: 8, departmentId: 1, technicianId: null, endedAt: null }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
+  it('mientras se recargan las acciones los botones están desactivados', async () => {
+    renderWithSession(<StaffActionPanel incidentId={42} status="RESOLVED" actions={['CLOSE', 'REOPEN']} disabled onChanged={vi.fn()} />, 'OPERATOR')
 
-    expect(await actionButtons()).toEqual(['Empezar'])
-  })
-
-  it('un técnico sin departamentos no ve "Empezar" (criterio 21)', async () => {
-    server.use(http.get('*/api/v1/users/me', () => HttpResponse.json({ ...users.TECHNICIAN, departments: [] })))
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual([])
-  })
-
-  it('sin asignación activa no ve "Empezar"', async () => {
-    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: '2026-12-01T10:00:00Z' }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual([])
-  })
-
-  it('mientras carga el departamento no enseña "Empezar"', async () => {
-    let release: () => void = () => {}
-    const pending = new Promise<void>(resolve => { release = resolve })
-    server.use(http.get('*/api/v1/incidents/42/assignments', async () => {
-      await pending
-      return HttpResponse.json({ items: [{ id: 8, departmentId: 2, technicianId: null, endedAt: null }] })
-    }))
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await screen.findByText('Comprobando tu departamento…')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument()
-    release()
-    expect(await screen.findByRole('button', { name: 'Empezar' })).toBeInTheDocument()
-  })
-
-  it('si falla la carga del departamento no enseña "Empezar" y el panel se pinta (criterio 22)', async () => {
-    assignmentsRespond('error')
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual([])
-    expect(screen.getByText('Técnico')).toBeInTheDocument()
-    expect(await screen.findByText('No se ha podido comprobar tu departamento.')).toBeInTheDocument()
-    expect(screen.queryByText('No hay acciones para este estado.')).not.toBeInTheDocument()
-  })
-
-  it('tras un fallo al cargar el departamento, "Reintentar" lo vuelve a pedir', async () => {
-    assignmentsRespond('error')
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-    const user = userEvent.setup()
-    await screen.findByText('No se ha podido comprobar tu departamento.')
-
-    const assignments = assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null }])
-    await user.click(screen.getByRole('button', { name: 'Reintentar' }))
-
-    expect(await screen.findByRole('button', { name: 'Empezar' })).toBeInTheDocument()
-    expect(assignments.count).toBe(1)
-    expect(screen.queryByText('No se ha podido comprobar tu departamento.')).not.toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Cerrar' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Reabrir' })).toBeDisabled()
   })
 
   it('si falla /users/me no pinta nada y no rompe (criterio 22)', async () => {
     server.use(http.get('*/api/v1/users/me', () =>
       HttpResponse.json({ status: 500, code: 'INTERNAL_ERROR', requestId: 'req-test' }, { status: 500 })))
-    const assignments = assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null }])
     function SessionSettled() {
       return useSession().status === 'loading' ? null : <p>sesión resuelta</p>
     }
-    renderWithSession(<><StaffActionPanel incidentId={42} status="ASSIGNED" onChanged={vi.fn()} /><SessionSettled /></>, 'TECHNICIAN')
+    renderWithSession(<><StaffActionPanel incidentId={42} status="ASSIGNED" actions={['START']} disabled={false} onChanged={vi.fn()} />
+      <SessionSettled /></>, 'TECHNICIAN')
 
     expect(await screen.findByText('sesión resuelta')).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acciones del personal' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument()
-    expect(assignments.count).toBe(0)
-  })
-
-  it('el operador en ASSIGNED ve sus acciones sin pedir la asignación', async () => {
-    const assignments = assignmentsRespond([{ id: 8, departmentId: 9, technicianId: null, endedAt: null }])
-    renderPanel('OPERATOR', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual(['Asignar a un departamento', 'Cambiar prioridad'])
-    expect(assignments.count).toBe(0)
-  })
-
-  it('el técnico en otro estado no pide la asignación', async () => {
-    const assignments = assignmentsRespond([{ id: 8, departmentId: 9, technicianId: 3, endedAt: null }])
-    renderPanel('TECHNICIAN', 'IN_PROGRESS')
-
-    expect(await actionButtons()).toEqual(['Resolver'])
-    expect(assignments.count).toBe(0)
-  })
-})
-
-describe('StaffActionPanel: "Empezar" con técnico o equipo designado (spec lifecycle/015, criterio 28 y Q-5)', () => {
-  // La técnica de prueba tiene id 3 y los departamentos 2 y 1
-  function meRespond(teamIds: number[]) {
-    server.use(http.get('*/api/v1/users/me', () => HttpResponse.json({ ...users.TECHNICIAN, teamIds })))
-  }
-
-  it('con otro técnico designado no ve "Empezar", aunque sea del departamento', async () => {
-    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: 99, designatedTeamId: null }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual([])
-  })
-
-  it('si el designado es ella y es del departamento, ve "Empezar"', async () => {
-    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: 3, designatedTeamId: null }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual(['Empezar'])
-  })
-
-  it('si es la designada pero ya no es del departamento, no ve "Empezar"', async () => {
-    assignmentsRespond([{ id: 8, departmentId: 9, technicianId: null, endedAt: null, designatedTechnicianId: 3, designatedTeamId: null }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual([])
-  })
-
-  it('con un equipo designado lo ve si el equipo está en sus teamIds', async () => {
-    meRespond([7, 5])
-    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: null, designatedTeamId: 5 }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual(['Empezar'])
-  })
-
-  it.each([[[]], [[7]]])('con un equipo designado no lo ve un técnico del departamento con teamIds %j', async teamIds => {
-    meRespond(teamIds)
-    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: null, designatedTeamId: 5 }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual([])
-  })
-
-  it('si /users/me llega sin teamIds, con un equipo designado no lo ve', async () => {
-    server.use(http.get('*/api/v1/users/me', () => HttpResponse.json({ ...users.TECHNICIAN, teamIds: undefined })))
-    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: null, designatedTeamId: 5 }])
-    renderPanel('TECHNICIAN', 'ASSIGNED')
-
-    expect(await actionButtons()).toEqual([])
   })
 
   it('un 403 al empezar muestra el error y no rompe la pantalla (el servidor sigue decidiendo)', async () => {
-    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: 3, designatedTeamId: null }])
     actionsRespond({ action: 'start', status: 403, code: 'FORBIDDEN' })
     renderPanel('TECHNICIAN', 'ASSIGNED')
     const user = userEvent.setup()
@@ -291,7 +167,6 @@ describe('StaffActionPanel: acciones con motivo (criterios 2, 3 y 4)', () => {
     ['OPERATOR', 'REPORTED', 'Validar', 'validate'],
     ['OPERATOR', 'REPORTED', 'Rechazar', 'reject'],
     ['OPERATOR', 'REPORTED', 'Pedir información', 'request-info'],
-    ['TECHNICIAN', 'IN_PROGRESS', 'Resolver', 'resolve'],
     ['OPERATOR', 'RESOLVED', 'Reabrir', 'reopen'],
   ] as const)('%s en %s: "%s" no envía sin motivo y con motivo llama a :%s', async (role, status, label, action) => {
     const calls = actionsRespond()
@@ -311,6 +186,23 @@ describe('StaffActionPanel: acciones con motivo (criterios 2, 3 y 4)', () => {
     expect(calls).toEqual([{ path: `/api/v1/incidents/42:${action}`, body: { reason: 'Datos completos' } }])
     expect(screen.getByRole('status')).toBeInTheDocument()
     expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['REPORTED', 'Validar', 'Motivo', 'Solo lo ve el personal'],
+    ['VALIDATED', 'Asignar a un departamento', 'Motivo', 'Solo lo ve el personal'],
+    ['REPORTED', 'Cambiar prioridad', 'Motivo', 'Solo lo ve el personal'],
+    ['REPORTED', 'Pedir información', 'Motivo', 'Lo verá quien la reportó'],
+    ['VALIDATED', 'Rechazar', 'Motivo', 'Lo verá quien la reportó'],
+    ['RESOLVED', 'Cerrar', 'Qué has comprobado', 'Lo verá quien la reportó'],
+    ['RESOLVED', 'Reabrir', 'Motivo', 'Lo verá quien la reportó'],
+  ] as const)('en %s, "%s" dice quién leerá lo escrito (spec lifecycle/027, criterio 30)', async (status, label, field, text) => {
+    departmentsRespond([{ id: 4, name: 'Limpieza', active: true }])
+    renderPanel('OPERATOR', status)
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: label }))
+
+    expect(await screen.findByLabelText(field)).toHaveAccessibleDescription(expect.stringContaining(text))
   })
 
   it('al validar bien lo confirma en una región aria-live', async () => {
@@ -341,7 +233,6 @@ describe('StaffActionPanel: acciones con motivo (criterios 2, 3 y 4)', () => {
     ['validate', 409, 'INVALID_STATUS_TRANSITION', 'OPERATOR', 'REPORTED', 'Validar', 'Recarga y vuelve a intentarlo.'],
     ['validate', 409, 'INCIDENT_LOCKED', 'OPERATOR', 'REPORTED', 'Validar', 'Recarga y vuelve a intentarlo.'],
     ['validate', 404, 'INCIDENT_NOT_FOUND', 'OPERATOR', 'REPORTED', 'Validar', 'No encontramos la incidencia.'],
-    ['resolve', 403, 'FORBIDDEN', 'TECHNICIAN', 'IN_PROGRESS', 'Resolver', 'Solo el técnico que la empezó puede resolverla.'],
     ['reject', 403, 'FORBIDDEN', 'OPERATOR', 'REPORTED', 'Rechazar', 'No tienes permiso.'],
     ['validate', 500, 'ALGO_QUE_NO_CONOCEMOS', 'OPERATOR', 'REPORTED', 'Validar', 'No se ha podido completar.'],
   ] as const)(':%s con %i %s muestra su texto por el code', async (action, status, code, role, incidentStatus, label, text) => {
@@ -386,8 +277,10 @@ describe('StaffActionPanel: errores sin campo y cambios de estado', () => {
 
   it('una acción abierta se cierra si cambia el estado, y no vuelve sola al regresar', async () => {
     const onChanged = vi.fn()
-    const panel = (status: IncidentStatus) => <SessionProvider><StaffActionPanel incidentId={42} status={status} onChanged={onChanged} /></SessionProvider>
-    const { rerender } = renderWithSession(<StaffActionPanel incidentId={42} status="REPORTED" onChanged={onChanged} />, 'OPERATOR')
+    const panel = (status: IncidentStatus) =>
+      <SessionProvider><StaffActionPanel incidentId={42} status={status} actions={ANSWERS.OPERATOR[status]!} disabled={false} onChanged={onChanged} /></SessionProvider>
+    const { rerender } = renderWithSession(
+      <StaffActionPanel incidentId={42} status="REPORTED" actions={ANSWERS.OPERATOR.REPORTED!} disabled={false} onChanged={onChanged} />, 'OPERATOR')
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: 'Rechazar' }))
@@ -401,12 +294,47 @@ describe('StaffActionPanel: errores sin campo y cambios de estado', () => {
     expect(await screen.findByRole('button', { name: 'Rechazar' })).toBeInTheDocument()
     expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
   })
+
+  it('una acción abierta se cierra si deja de venir en la lista, y no vuelve sola al regresar', async () => {
+    const panel = (actions: LifecycleAction[]) =>
+      <SessionProvider><StaffActionPanel incidentId={42} status="REPORTED" actions={actions} disabled={false} onChanged={vi.fn()} /></SessionProvider>
+    const { rerender } = renderWithSession(
+      <StaffActionPanel incidentId={42} status="REPORTED" actions={['VALIDATE', 'REJECT']} disabled={false} onChanged={vi.fn()} />, 'OPERATOR')
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Rechazar' }))
+    rerender(panel(['VALIDATE']))
+    expect(await screen.findByRole('button', { name: 'Validar' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+    rerender(panel(['VALIDATE', 'REJECT']))
+    expect(await screen.findByRole('button', { name: 'Rechazar' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+  })
 })
 
-describe('StaffActionPanel: "Empezar" y "Cerrar" piden confirmación (decisión 5)', () => {
+describe('StaffActionPanel: "Cerrar" pide qué se ha comprobado (spec lifecycle/027, criterio 27)', () => {
+  it('avisa de que no se podrá reabrir, no envía vacío y con texto llama a :close', async () => {
+    const calls = actionsRespond()
+    const onChanged = renderPanel('OPERATOR', 'RESOLVED')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Cerrar' }))
+    expect(screen.getByText('Al cerrarla ya no se podrá reabrir.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(screen.getByLabelText('Qué has comprobado')).toHaveAttribute('aria-invalid', 'true')
+    expect(calls).toHaveLength(0)
+
+    await user.type(screen.getByLabelText('Qué has comprobado'), 'Funciona de noche')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(calls).toEqual([{ path: '/api/v1/incidents/42:close', body: { reason: 'Funciona de noche' } }])
+    expect(screen.getByText('Incidencia cerrada.')).toBeInTheDocument()
+  })
+})
+
+describe('StaffActionPanel: "Empezar" pide confirmación (decisión 5)', () => {
   it.each([
     ['TECHNICIAN', 'ASSIGNED', 'Empezar', 'start'],
-    ['OPERATOR', 'RESOLVED', 'Cerrar', 'close'],
   ] as const)('%s en %s: "%s" no llama a la API sin confirmar; al confirmar llama a :%s sin cuerpo', async (role, status, label, action) => {
     const calls = actionsRespond()
     const onChanged = renderPanel(role, status)
@@ -467,7 +395,7 @@ describe('StaffActionPanel: asignar a un departamento', () => {
   })
 
   it.each([
-    [422, 'INVALID_DEPARTMENT', 'Ese departamento ya no está disponible.'],
+    [422, 'INVALID_DEPARTMENT', 'Ese departamento ya no está disponible. Elige otro.'],
     [409, 'ASSIGNMENT_CONFLICT', 'No se ha podido asignar.'],
   ] as const)('un %i %s muestra su texto', async (status, code, text) => {
     departmentsRespond(DEPARTMENTS)
@@ -480,7 +408,10 @@ describe('StaffActionPanel: asignar a un departamento', () => {
     await user.type(screen.getByLabelText('Motivo'), 'Motivo')
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    // El del departamento se pinta en su campo y el otro en el aviso
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    if (code === 'INVALID_DEPARTMENT') expect(screen.getByLabelText('Departamento')).toHaveAttribute('aria-invalid', 'true')
+    else expect(screen.getByRole('alert')).toHaveTextContent(text)
   })
 
   it('en curso reasigna con el aviso, confirma "Incidencia asignada." y recarga el detalle (spec lifecycle/018, criterio 23)', async () => {
@@ -621,5 +552,107 @@ describe('StaffActionPanel: cambiar la prioridad', () => {
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(text)
+  })
+})
+
+describe('StaffActionPanel: durante un envío (spec lifecycle/023, criterio 25)', () => {
+  // La acción queda pendiente hasta que el test la contesta
+  function pendingAction(): (status: number) => void {
+    let respond: (status: number) => void = () => {}
+    server.use(http.post('*/api/v1/incidents/:action', async () => {
+      const status = await new Promise<number>(resolve => { respond = resolve })
+      return status === 200
+        ? HttpResponse.json({ id: 42, status: 'VALIDATED' })
+        : HttpResponse.json({ status, code: 'INTERNAL_ERROR', requestId: 'req-test' }, { status })
+    }))
+    return status => respond(status)
+  }
+
+  it.each([
+    ['con motivo', 'OPERATOR', 'REPORTED', 'Validar', 'Rechazar', true],
+    ['con "¿Seguro?"', 'OPERATOR', 'ASSIGNED', 'Empezar', 'Rechazar', false, ['START', 'REJECT']],
+    ['al cerrar', 'OPERATOR', 'RESOLVED', 'Cerrar', 'Reabrir', true],
+    ['al cambiar la prioridad', 'OPERATOR', 'REPORTED', 'Cambiar prioridad', 'Rechazar', true],
+    ['al asignar', 'OPERATOR', 'VALIDATED', 'Asignar a un departamento', 'Rechazar', true],
+  ] as [string, StaffRole, IncidentStatus, string, string, boolean, LifecycleAction[]?][])('regression: %s, los otros botones se desactivan mientras se envía y vuelven si falla', async (_, role, status, label, other, withReason, actions?: LifecycleAction[]) => {
+    const reasonLabel = label === 'Cerrar' ? 'Qué has comprobado' : 'Motivo'
+    departmentsRespond([{ id: 4, name: 'Limpieza', active: true }])
+    const respond = pendingAction()
+    renderPanel(role, status, undefined, actions)
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: label }))
+    if (label === 'Cambiar prioridad') await user.selectOptions(screen.getByLabelText('Prioridad'), 'Alta')
+    if (label === 'Asignar a un departamento') await user.selectOptions(await screen.findByLabelText('Departamento'), 'Limpieza')
+    if (withReason) await user.type(screen.getByLabelText(reasonLabel), 'Mi motivo')
+
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(screen.getByRole('button', { name: other })).toBeDisabled()
+    expect(screen.getByRole('button', { name: label })).toBeDisabled()
+    respond(500)
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: other })).toBeEnabled()
+    if (withReason) expect(screen.getByLabelText(reasonLabel)).toHaveValue('Mi motivo')
+  })
+
+  it('regression: si el formulario se cierra por un cambio de estado durante el envío, el panel se desbloquea al responder', async () => {
+    const respond = pendingAction()
+    const panel = (status: IncidentStatus) =>
+      <SessionProvider><StaffActionPanel incidentId={42} status={status} actions={ANSWERS.OPERATOR[status]!} disabled={false} onChanged={vi.fn()} /></SessionProvider>
+    const { rerender } = renderWithSession(
+      <StaffActionPanel incidentId={42} status="REPORTED" actions={ANSWERS.OPERATOR.REPORTED!} disabled={false} onChanged={vi.fn()} />, 'OPERATOR')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Validar' }))
+    await user.type(screen.getByLabelText('Motivo'), 'Motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    rerender(panel('VALIDATED'))
+    expect(await screen.findByRole('button', { name: 'Rechazar' })).toBeDisabled()
+    respond(500)
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Rechazar' })).toBeEnabled())
+  })
+})
+
+describe('StaffActionPanel: otra persona ha cambiado la incidencia (spec lifecycle/023, criterio 26)', () => {
+  it.each(['INVALID_STATUS_TRANSITION', 'INCIDENT_LOCKED', 'ASSIGNMENT_CONFLICT', 'INCIDENT_NOT_ACCEPTING_PRIORITY'])(
+    'regression: un 409 %s ofrece "Actualizar incidencia", que recarga el detalle y conserva el motivo', async code => {
+      actionsRespond({ action: 'validate', status: 409, code })
+      const onChanged = renderPanel('OPERATOR', 'REPORTED')
+      const user = userEvent.setup()
+      await user.click(await screen.findByRole('button', { name: 'Validar' }))
+      await user.type(screen.getByLabelText('Motivo'), 'Mi motivo')
+      await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+      await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+
+      expect(onChanged).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Motivo')).toHaveValue('Mi motivo')
+    })
+
+  it('regression: en el "¿Seguro?" también se puede actualizar', async () => {
+    actionsRespond({ action: 'start', status: 409, code: 'INVALID_STATUS_TRANSITION' })
+    const onChanged = renderPanel('TECHNICIAN', 'ASSIGNED')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Empezar' }))
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await user.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+
+    expect(onChanged).toHaveBeenCalledTimes(1)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(screen.getByText('¿Seguro?')).toBeInTheDocument()
+  })
+
+  it('un 409 PRIORITY_UNCHANGED no ofrece actualizar: la incidencia no ha cambiado', async () => {
+    actionsRespond({ action: 'validate', status: 409, code: 'PRIORITY_UNCHANGED' })
+    renderPanel('OPERATOR', 'REPORTED')
+    const user = userEvent.setup()
+    await user.click(await screen.findByRole('button', { name: 'Validar' }))
+    await user.type(screen.getByLabelText('Motivo'), 'Motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    expect(within(await screen.findByRole('alert')).queryByRole('button')).not.toBeInTheDocument()
   })
 })

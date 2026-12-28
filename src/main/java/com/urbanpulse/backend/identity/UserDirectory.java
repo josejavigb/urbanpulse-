@@ -53,4 +53,10 @@ public interface UserDirectory {
      * es null. Si la consulta falla, lanza la excepción: nunca devuelve vacío por un error.
      */
     Set<Long> memberIdsOf(Long teamId);
+
+    /**
+     * El nombre del equipo, también si está dado de baja, para que el historial siga nombrándolo (spec lifecycle/023).
+     * Vacío si no existe o el id es null. Si la consulta falla, lanza la excepción.
+     */
+    Optional<String> teamNameOf(Long teamId);
 }

@@ -94,6 +94,19 @@ describe('Panel de auditoría (spec frontend/022)', () => {
     expect(none).not.toHaveTextContent('→')
   })
 
+  it.each([
+    ['INCIDENT_MERGED', null, null, ['Incidencias unidas']],
+    ['INCIDENT_SPLIT', null, null, ['Reporte separado']],
+    ['INCIDENT_RETURNED', 'IN_PROGRESS', 'ASSIGNED', ['Incidencia devuelta', 'En curso → Asignada']],
+    ['INCIDENT_REJECTED', 'ASSIGNED', 'REJECTED', ['Incidencia rechazada', 'Asignada → Rechazada']],
+  ])('muestra %s en español (criterio 5)', async (type, fromStatus, toStatus, texts) => {
+    respond(list({ ...STARTED, type, fromStatus, toStatus }))
+    await open()
+
+    for (const text of texts) expect(rows()[0]).toHaveTextContent(text)
+    expect(rows()[0]).not.toHaveTextContent(type)
+  })
+
   it('muestra el texto del evento o "Texto eliminado" (criterio 8)', async () => {
     respond(list(
       event(1, { detail: { text: 'Falta la foto', deleted: false } }),

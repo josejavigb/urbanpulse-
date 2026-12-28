@@ -19,11 +19,16 @@ public enum LifecycleAction {
     START(IncidentStatus.IN_PROGRESS, false, "INCIDENT_STARTED", Role.TECHNICIAN),
     // El motivo es la nota de resolución (decisión 7)
     RESOLVE(IncidentStatus.RESOLVED, true, "INCIDENT_RESOLVED", Role.TECHNICIAN),
-    CLOSE(IncidentStatus.CLOSED, false, "INCIDENT_CLOSED", Role.OPERATOR),
+    // El técnico que la empezó la devuelve a su departamento (spec 027)
+    RETURN(IncidentStatus.ASSIGNED, true, "INCIDENT_RETURNED", Role.TECHNICIAN),
+    // El motivo dice qué ha comprobado el operador (spec 027)
+    CLOSE(IncidentStatus.CLOSED, true, "INCIDENT_CLOSED", Role.OPERATOR),
     REOPEN(IncidentStatus.REOPENED, true, "INCIDENT_REOPENED", Role.CITIZEN, Role.OPERATOR),
     // El ciudadano que la reportó confirma la resolución (spec 016, decisión 3); no reutiliza CLOSE por sus roles y su
     // código de auditoría
-    CONFIRM(IncidentStatus.CLOSED, false, "INCIDENT_CONFIRMED", Role.CITIZEN);
+    CONFIRM(IncidentStatus.CLOSED, false, "INCIDENT_CONFIRMED", Role.CITIZEN),
+    // No lleva a ningún estado: cambia la prioridad (spec 004)
+    SET_PRIORITY(null, true, "INCIDENT_PRIORITY_CHANGED", Role.OPERATOR);
 
     private final IncidentStatus targetStatus;
     private final boolean reasonRequired;

@@ -7,10 +7,12 @@ import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
+import com.urbanpulse.backend.incidents.IncidentStatusTransition;
 import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.notification.AssignmentWithdrawn;
+import com.urbanpulse.backend.lifecycle.notification.IncidentReturned;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.hibernate.exception.ConstraintViolationException;
@@ -36,11 +38,12 @@ public class AssignmentService {
     private final StatusChangeRecorder statusChangeRecorder;
     private final ApplicationEventPublisher eventPublisher;
     private final UserDirectory userDirectory;
+    private final ActionRules actionRules;
 
     public AssignmentService(IncidentService incidentService, CatalogService catalogService,
                              CurrentUserService currentUserService, AssignmentRepository assignmentRepository,
                              StatusChangeRecorder statusChangeRecorder, ApplicationEventPublisher eventPublisher,
-                             UserDirectory userDirectory) {
+                             UserDirectory userDirectory, ActionRules actionRules) {
         this.incidentService = incidentService;
         this.catalogService = catalogService;
         this.currentUserService = currentUserService;
@@ -48,6 +51,7 @@ public class AssignmentService {
         this.statusChangeRecorder = statusChangeRecorder;
         this.eventPublisher = eventPublisher;
         this.userDirectory = userDirectory;
+        this.actionRules = actionRules;
     }
 
     /**
@@ -67,6 +71,7 @@ public class AssignmentService {
         requireTeamOf(departmentId, teamId);
         Long actorId = currentUserService.currentUserId();
         IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
+        actionRules.require(LifecycleAction.ASSIGN, incident);
         IncidentStatus fromStatus = incident.status();
         // Reasignar desde ASSIGNED no cambia el estado, y changeStatus lo rechazaría
         if (fromStatus != IncidentStatus.ASSIGNED) {
@@ -75,6 +80,30 @@ public class AssignmentService {
         recordAssignment(incident, fromStatus, Assignment.start(incidentId, departmentId, actorId, Instant.now(),
                 technicianId, teamId), reason);
         return incident;
+    }
+
+    /**
+     * El técnico que la empezó la devuelve a su departamento, sin técnico ni equipo (spec 027). La asignación nueva
+     * conserva a quien la asignó, para que los avisos siguientes le sigan llegando; el cambio lo firma el técnico.
+     */
+    @Transactional
+    public IncidentResponse returnToDepartment(Long incidentId, String reason) {
+
+        currentUserService.requireAnyRole(LifecycleAction.RETURN.allowedRoles());
+        // Fuera de sus departamentos, 404 en cualquier estado, como al empezar y al resolver (spec 023)
+        incidentService.findForCurrentUser(incidentId);
+        actionRules.require(LifecycleAction.RETURN, incidentService.findByIdForUpdate(incidentId));
+        // require ya ha comprobado que la activa es la suya
+        Assignment started = assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).orElseThrow();
+        IncidentStatusTransition transition = incidentService.changeStatus(incidentId, IncidentStatus.ASSIGNED);
+        Assignment returned = replaceActiveAssignment(Optional.of(started), Assignment.start(incidentId,
+                started.getDepartmentId(), started.getAssignedBy(), Instant.now()));
+        StatusChange change = statusChangeRecorder.record(StatusChange.record(incidentId,
+                currentUserService.currentUserId(), transition.fromStatus(), IncidentStatus.ASSIGNED, reason,
+                returned.getStartedAt()));
+        eventPublisher.publishEvent(LifecycleAudit.of(LifecycleAction.RETURN, transition.incident().uuid(), change));
+        eventPublisher.publishEvent(new IncidentReturned(incidentId, returned.getAssignedBy(), returned.getStartedAt()));
+        return transition.incident();
     }
 
     /** El técnico designado tiene que ser del departamento (spec 015, criterio 8). */
@@ -124,18 +153,35 @@ public class AssignmentService {
         }
     }
 
-    /** Historial de asignaciones, de la más reciente a la más antigua. Solo para el personal (criterios 15 y 16). */
+    /**
+     * Historial de asignaciones, de la más reciente a la más antigua, solo para el personal. El técnico recibe solo la
+     * activa: el pageToken no va firmado y con uno fabricado recorrería el resto, así que ni se lee.
+     */
     @Transactional(readOnly = true)
     public CursorPage<AssignmentResponse> history(Long incidentId, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HistoryRoles.staff());
-        PageCursor cursor = CursorPages.decode(pageToken);
-        HistoryRoles.readIncident(currentUserService, incidentService, incidentId);
+        boolean everything = HistoryRoles.seesEverything(currentUserService.currentUserRoles());
+        PageCursor cursor = everything ? CursorPages.decode(pageToken) : null;
+        incidentService.findForCurrentUser(incidentId);
+        ActorLookup names = new ActorLookup(userDirectory);
+        if (!everything) {
+            return activeAssignment(incidentId, names);
+        }
         return CursorPages.fetch(cursor, pageSize,
                 limit -> assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(incidentId, limit),
                 (after, limit) -> assignmentRepository.findByIncidentIdAfter(incidentId, after.createdAt(), after.id(),
                         limit),
-                assignment -> new PageCursor(assignment.getStartedAt(), assignment.getId()), AssignmentService::toResponse);
+                assignment -> new PageCursor(assignment.getStartedAt(), assignment.getId()),
+                assignment -> toResponse(assignment, names));
+    }
+
+    private CursorPage<AssignmentResponse> activeAssignment(Long incidentId, ActorLookup names) {
+
+        List<AssignmentResponse> active = assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).stream()
+                .map(assignment -> toResponse(assignment, names))
+                .toList();
+        return new CursorPage<>(active, null);
     }
 
     /**
@@ -177,19 +223,18 @@ public class AssignmentService {
         return false;
     }
 
-    /** Convierte una Assignment en su respuesta del historial. */
-    private static AssignmentResponse toResponse(Assignment assignment) {
+    /** Convierte una Assignment en su respuesta del historial, con nombres en vez de ids. */
+    private static AssignmentResponse toResponse(Assignment assignment, ActorLookup names) {
 
         return new AssignmentResponse(
                 assignment.getId(),
                 assignment.getIncidentId(),
                 assignment.getDepartmentId(),
-                assignment.getTechnicianId(),
-                assignment.getAssignedBy(),
+                names.nameOf(assignment.getDesignatedTechnicianId()),
+                names.teamNameOf(assignment.getDesignatedTeamId()),
+                names.nameOf(assignment.getTechnicianId()),
                 assignment.getStartedAt(),
-                assignment.getEndedAt(),
-                assignment.getDesignatedTechnicianId(),
-                assignment.getDesignatedTeamId()
+                assignment.getEndedAt()
         );
     }
 }

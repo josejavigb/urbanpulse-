@@ -190,7 +190,7 @@ class AutoCloseIntegrationTest {
         long closedByOperator = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long operator = asUser(Role.OPERATOR);
-        statusChangeService.close(closedByOperator);
+        statusChangeService.close(closedByOperator, "Comprobado en la zona");
         doReturn(List.of(closedByOperator, other)).when(statusChangeRepository)
                 .findIncidentIdsWhoseLastChangeIs(any(), any());
 
@@ -294,9 +294,10 @@ class AutoCloseIntegrationTest {
         // then
         for (String body : List.of(asStaff, asOwner)) {
             assertThat(JsonPath.<String>read(body, "$.items[0].toStatus")).isEqualTo("CLOSED");
-            assertThat(JsonPath.<Object>read(body, "$.items[0].actorId")).isNull();
+            assertThat(JsonPath.<String>read(body, "$.items[0].actor.type")).isEqualTo("SYSTEM");
             assertThat(JsonPath.<String>read(body, "$.items[0].reason")).isEqualTo(REASON);
         }
+        assertThat(lastChangeOf(incidentId)).containsEntry("actor_id", null);
     }
 
     @Test
@@ -351,7 +352,8 @@ class AutoCloseIntegrationTest {
         await().atMost(MAX_WAIT).until(() -> closedAuditsOf(incidentId).size() == 1);
         Map<String, Object> audit = closedAuditsOf(incidentId).get(0);
         assertThat(audit.get("actor_id")).isNull();
-        assertThat(audit).containsEntry("detail", "RESOLVED → CLOSED. Motivo: " + REASON);
+        assertThat(audit).containsEntry("detail", "Motivo: " + REASON)
+                .containsEntry("from_status", "RESOLVED").containsEntry("to_status", "CLOSED");
     }
 
     @Test
@@ -483,7 +485,7 @@ class AutoCloseIntegrationTest {
 
     private List<Map<String, Object>> closedAuditsOf(long incidentId) {
         return jdbc.queryForList("""
-                select actor_id, detail from audit_logs
+                select actor_id, detail, from_status, to_status from audit_logs
                 where action = 'INCIDENT_CLOSED' and resource_type = 'INCIDENT' and resource_id = ?""", incidentId);
     }
 }

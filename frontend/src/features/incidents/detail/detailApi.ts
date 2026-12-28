@@ -2,17 +2,24 @@ import { apiFetch } from '../../../api/client'
 import type { components } from '../../../api/generated/api'
 import { messageForError } from '../../../lib/errors'
 
-// La prioridad es nula hasta que el operador la fija (spec lifecycle/004).
-export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority'>>
-  & { priority?: components['schemas']['IncidentResponse']['priority'] | null }
+// La prioridad es nula hasta que el operador la fija (spec lifecycle/004); reportCount solo lo recibe el personal (spec incidents/018).
+export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority' | 'reportCount'>>
+  & { priority?: components['schemas']['IncidentResponse']['priority'] | null; reportCount?: number | null }
 export type Comment = Required<components['schemas']['CommentResponse']>
 export type Attachment = Required<components['schemas']['AttachmentResponse']>
-export type StatusChange = Required<components['schemas']['StatusChangeResponse']>
+// El contrato no marca los nulos: el nombre, el rol y el motivo dependen de quién mira (spec lifecycle/023).
+type ActorResponse = components['schemas']['ActorResponse']
+export type ChangeActor = Required<Pick<ActorResponse, 'type'>>
+  & { name?: ActorResponse['name'] | null; role?: ActorResponse['role'] | null }
+type StatusChangeResponse = components['schemas']['StatusChangeResponse']
+export type StatusChange = Required<Omit<StatusChangeResponse, 'actor' | 'reason'>>
+  & { actor: ChangeActor; reason?: StatusChangeResponse['reason'] | null }
 export type Category = components['schemas']['CategoryResponse']
 export type Assignment = components['schemas']['AssignmentResponse']
 export type Department = components['schemas']['DepartmentResponse']
-export type PriorityChange = Required<Omit<components['schemas']['PriorityChangeResponse'], 'oldPriority'>>
-  & { oldPriority?: components['schemas']['PriorityChangeResponse']['oldPriority'] | null }
+type PriorityChangeResponse = components['schemas']['PriorityChangeResponse']
+export type PriorityChange = Required<Omit<PriorityChangeResponse, 'actor' | 'oldPriority' | 'reason'>>
+  & { actor: ChangeActor; oldPriority?: PriorityChangeResponse['oldPriority'] | null; reason?: PriorityChangeResponse['reason'] | null }
 export type CursorResult<T> = Omit<components['schemas']['CursorPageCommentResponse'], 'items'> & { items?: T[] }
 
 // Tipos que admite el backend (JPEG, PNG, MP4); los comparten el detalle y el alta (spec frontend/006).

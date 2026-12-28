@@ -158,6 +158,26 @@ class NotificationListenerIntegrationTest {
     }
 
     @Test
+    void onAssignedIncidentRejected_sameEventTwice_storesOneNoticePerTechnician() {
+        // given (spec 027, criterio 5)
+        long department = NEXT_USER.incrementAndGet();
+        long first = NEXT_USER.incrementAndGet();
+        long second = NEXT_USER.incrementAndGet();
+        when(userDirectory.technicianIdsIn(department)).thenReturn(Set.of(first, second));
+        long incidentId = incidentOf(NEXT_USER.incrementAndGet());
+        AssignedIncidentRejected event = new AssignedIncidentRejected(incidentId, department, null, null, Instant.now());
+
+        // when
+        listener.on(event);
+        listener.on(event);
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> countFor(first) == 1 && countFor(second) == 1);
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2))
+                .until(() -> countFor(first) == 1 && countFor(second) == 1);
+    }
+
+    @Test
     void onIncidentAssigned_afterAFailedAttempt_retryDoesNotDuplicate() {
         // given (spec 010, criterio 17): el primer técnico ya tenía el aviso; después falla la consulta y, al
         // reenviar, el departamento tiene también al segundo

@@ -10,6 +10,8 @@ fecha: 2026-10-29
 
 Issue: #58 · Toca `incidents` (P2): lo revisa su dueño en esta PR
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia la decisión 6, el criterio 7 y `PriorityChangeResponse`. El técnico ve solo el último cambio de prioridad, y la respuesta lleva `actor` en vez de `actorId`. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Que un operador pueda fijar y cambiar la prioridad de una incidencia, dejando siempre constancia de quién la cambió, cuándo y por qué (RF10). La prioridad asistida por un modelo queda fuera de la v1 (RF20).

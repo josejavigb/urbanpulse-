@@ -50,6 +50,7 @@ textarea.up-field__control { min-height: 96px; resize: vertical; }
 select.up-field__control { cursor: pointer; }
 .up-field__control[aria-invalid='true'] { border: 2px solid var(--up-danger); }
 .up-field__error { color: var(--up-danger); font-weight: 600; font-size: 14px; }
+.up-field__hint { color: var(--up-muted); font-size: 14px; }
 .up-field__counter { color: var(--up-muted); font-size: 13px; }
 
 .up-alert { padding: 12px 16px; border-radius: var(--up-radius-sm); border: 1px solid; }
