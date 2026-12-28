@@ -2,6 +2,7 @@ package com.urbanpulse.backend.search;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
@@ -17,6 +18,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -53,6 +55,8 @@ class IncidentFactsBackfillIntegrationTest {
     @BeforeEach
     void setUp() {
         when(currentUserService.currentUserId()).thenReturn(1L);
+        // Validar exige el rol (spec lifecycle/023)
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
     }
 
     private long report() {

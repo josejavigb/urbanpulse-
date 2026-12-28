@@ -10,6 +10,8 @@ fecha: 2026-10-31
 
 Issue: #129
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../../lifecycle/023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia el criterio 1, la decisión 1 y el error `INVALID_DEPARTMENT`. Los botones salen de `available-actions` y no de la tabla por rol y estado, "Resolver" solo le sale a quien la empezó, en la ficha de intervención, y el departamento rechazado se avisa en su campo. También cambia el texto del panel sin acciones. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Las acciones del ciclo de vida (specs `lifecycle/001`, `002` y `004`) ya existen en la API, pero no en el cliente web: el personal no puede gestionar incidencias desde el móvil, y el ciudadano no puede reabrir una incidencia que se dio por resuelta sin estarlo.
@@ -65,7 +67,7 @@ Lo que muestra el panel en cada estado:
 | `REOPENED` | Asignar a un departamento, Cambiar prioridad | — |
 | `REJECTED`, `CLOSED` | — | — |
 
-Con "—", el panel muestra "No hay acciones para este estado."
+Con "—", el panel muestra "No tienes acciones en esta incidencia."
 
 - **Asignar:** selector con los departamentos de `GET /api/v1/departments`, que por defecto solo devuelve los activos.
 - **Prioridad:** selector con las cuatro prioridades.

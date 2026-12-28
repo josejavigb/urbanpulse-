@@ -27,7 +27,9 @@ class LifecycleActionTest {
                 Arguments.of(LifecycleAction.CLOSE, IncidentStatus.CLOSED, Set.of(Role.OPERATOR), false),
                 Arguments.of(LifecycleAction.REOPEN, IncidentStatus.REOPENED, Set.of(Role.CITIZEN, Role.OPERATOR), true),
                 // Spec lifecycle/016, decisión 3: el ciudadano confirma la resolución
-                Arguments.of(LifecycleAction.CONFIRM, IncidentStatus.CLOSED, Set.of(Role.CITIZEN), false));
+                Arguments.of(LifecycleAction.CONFIRM, IncidentStatus.CLOSED, Set.of(Role.CITIZEN), false),
+                // Spec lifecycle/023: la prioridad no lleva a ningún estado
+                Arguments.of(LifecycleAction.SET_PRIORITY, null, Set.of(Role.OPERATOR), true));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -41,9 +43,9 @@ class LifecycleActionTest {
     }
 
     @Test
-    void values_comparedWithSpecTable_haveNineActions() {
-        // when / then: las 7 de la spec 001, la asignación (ASSIGN) de la spec 002 y la confirmación (CONFIRM) de la 016
-        assertThat(LifecycleAction.values()).hasSize(9);
+    void values_comparedWithSpecTable_haveTenActions() {
+        // when / then: las 7 de la spec 001, ASSIGN (spec 002), CONFIRM (spec 016) y SET_PRIORITY (spec 023)
+        assertThat(LifecycleAction.values()).hasSize(10);
     }
 
     @Test
@@ -65,7 +67,8 @@ class LifecycleActionTest {
                 Arguments.of(LifecycleAction.RESOLVE, "INCIDENT_RESOLVED"),
                 Arguments.of(LifecycleAction.CLOSE, "INCIDENT_CLOSED"),
                 Arguments.of(LifecycleAction.REOPEN, "INCIDENT_REOPENED"),
-                Arguments.of(LifecycleAction.CONFIRM, "INCIDENT_CONFIRMED"));
+                Arguments.of(LifecycleAction.CONFIRM, "INCIDENT_CONFIRMED"),
+                Arguments.of(LifecycleAction.SET_PRIORITY, "INCIDENT_PRIORITY_CHANGED"));
     }
 
     @ParameterizedTest(name = "{0}")

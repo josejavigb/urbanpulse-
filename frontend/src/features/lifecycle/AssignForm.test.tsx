@@ -155,8 +155,9 @@ describe('AssignForm: técnico o equipo del departamento (spec lifecycle/015)', 
 
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
-    expect(await screen.findByText(text)).toBeInTheDocument()
-    expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true')
+    // El campo vuelve con la lista recargada (spec lifecycle/023, criterio 27)
+    await waitFor(() => expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true'))
+    expect(screen.getByText(text)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Confirmar' })).toBeInTheDocument()
     expect(onDone).not.toHaveBeenCalled()
   })
@@ -227,5 +228,122 @@ describe('AssignForm: reasignar una incidencia en curso (spec lifecycle/018)', (
     await screen.findByLabelText('Departamento')
     expect(screen.queryByText(NOTICE)).not.toBeInTheDocument()
     expect(document.querySelector('form')).not.toHaveAttribute('aria-describedby')
+  })
+})
+
+describe('AssignForm: el servidor rechaza lo elegido (spec lifecycle/023, criterio 27)', () => {
+  type Answer = () => Response | Promise<Response>
+  const problem = (status: number, code: string) => HttpResponse.json({ status, code, requestId: 'req-test' }, { status })
+
+  // Rechaza el primer :assign con el code pedido y acepta los siguientes
+  function rejectFirst(code: string, afterReject: () => void = () => {}): unknown[] {
+    const bodies: unknown[] = []
+    server.use(http.post('*/api/v1/incidents/:action', async ({ request }) => {
+      bodies.push(await request.json())
+      if (bodies.length > 1) return HttpResponse.json({ id: 42, status: 'ASSIGNED' })
+      afterReject()
+      return problem(422, code)
+    }))
+    return bodies
+  }
+
+  async function submitWith(label: string, option: string) {
+    const user = userEvent.setup()
+    await user.selectOptions(await screen.findByLabelText('Departamento'), 'Alumbrado público')
+    await user.selectOptions(await screen.findByLabelText(label), option)
+    await user.type(screen.getByLabelText('Motivo'), 'Mi motivo')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    return user
+  }
+
+  it.each([
+    ['INVALID_TECHNICIAN', 'Técnico (opcional)', 'Ana Pérez', 'Luis Gómez', { technicianId: 10 }, 'Ese técnico ya no es del departamento. Elige otro.'],
+    ['INVALID_TEAM', 'Equipo (opcional)', 'Cuadrilla norte', 'Cuadrilla sur', { teamId: 6 }, 'Ese equipo ya no está disponible. Elige otro.'],
+  ])('regression: con %s vacía la elección, pide las listas otra vez y conserva el motivo', async (code, label, option, fresh, designee, text) => {
+    const bodies = rejectFirst(code, () => server.use(
+      http.get('*/api/v1/departments/3/technicians', () => {
+        requested.push('technicians otra vez')
+        return HttpResponse.json([{ id: 10, fullName: 'Luis Gómez' }])
+      }),
+      http.get('*/api/v1/departments/3/teams', () => {
+        requested.push('teams otra vez')
+        return HttpResponse.json([{ id: 6, departmentId: 3, name: 'Cuadrilla sur', active: true, members: [] }])
+      }),
+    ))
+    const onDone = renderForm()
+
+    const user = await submitWith(label, option)
+
+    await waitFor(() => expect(optionsOf(label)).toEqual(['Cualquiera del departamento', fresh]))
+    expect(requested).toEqual(expect.arrayContaining(['technicians otra vez', 'teams otra vez']))
+    expect(screen.getByLabelText(label)).toHaveValue('')
+    expect(screen.getByText(text)).toBeInTheDocument()
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Mi motivo')
+
+    await user.selectOptions(screen.getByLabelText(label), fresh)
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(bodies[1]).toEqual({ departmentId: 3, ...designee, reason: 'Mi motivo' })
+  })
+
+  it.each<[string, Answer]>([
+    ['llega vacía', () => HttpResponse.json([])],
+    ['está cargando', () => new Promise<Response>(() => {})],
+    ['falla', () => problem(500, 'INTERNAL_ERROR')],
+  ])('regression: el error del técnico se sigue viendo si la lista nueva %s', async (_, answer) => {
+    let repeated = false
+    rejectFirst('INVALID_TECHNICIAN', () => server.use(http.get('*/api/v1/departments/3/technicians', () => {
+      repeated = true
+      return answer()
+    })))
+    renderForm()
+
+    await submitWith('Técnico (opcional)', 'Ana Pérez')
+
+    await waitFor(() => expect(repeated).toBe(true))
+    await waitFor(() => expect(screen.getByText('Ese técnico ya no es del departamento. Elige otro.')).toBeInTheDocument())
+    // El técnico rechazado no se puede volver a elegir mientras llega la lista nueva
+    expect(screen.queryByRole('option', { name: 'Ana Pérez' })).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Mi motivo')
+  })
+
+  it('regression: con INVALID_DEPARTMENT vacía la elección, pide los departamentos otra vez y lo dice en su campo', async () => {
+    let release: () => void = () => {}
+    const bodies = rejectFirst('INVALID_DEPARTMENT', () => server.use(http.get('*/api/v1/departments', async () => {
+      await new Promise<void>(resolve => { release = resolve })
+      return HttpResponse.json([DEPARTMENTS[1]])
+    })))
+    const onDone = renderForm()
+
+    const user = await submitWith('Técnico (opcional)', 'Ana Pérez')
+
+    expect(await screen.findByText('Ese departamento ya no está disponible. Elige otro.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Departamento')).toHaveValue('')
+    expect(screen.getByLabelText('Departamento')).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.queryByLabelText('Técnico (opcional)')).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    // Mientras llega la lista nueva sigue la antigua y el motivo no se pierde
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Mi motivo')
+    await waitFor(() => { release(); expect(optionsOf('Departamento')).toEqual(['Elige un departamento', 'Limpieza']) })
+
+    await user.selectOptions(screen.getByLabelText('Departamento'), 'Limpieza')
+    await user.selectOptions(await screen.findByLabelText('Técnico (opcional)'), 'Marta Ruiz')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(onDone).toHaveBeenCalled())
+    expect(bodies[1]).toEqual({ departmentId: 4, technicianId: 11, reason: 'Mi motivo' })
+  })
+
+  it.each<[string, Answer, string]>([
+    ['llega vacía', () => HttpResponse.json([]), 'No hay departamentos activos.'],
+    ['falla', () => problem(500, 'INTERNAL_ERROR'), 'No se han podido actualizar los departamentos.'],
+  ])('regression: si la recarga de departamentos %s, lo dice sin perder el motivo', async (_, answer, text) => {
+    rejectFirst('INVALID_DEPARTMENT', () => server.use(http.get('*/api/v1/departments', answer)))
+    renderForm()
+
+    await submitWith('Técnico (opcional)', 'Ana Pérez')
+
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(screen.getByText('Ese departamento ya no está disponible. Elige otro.')).toBeInTheDocument()
+    expect(screen.getByLabelText('Motivo')).toHaveValue('Mi motivo')
   })
 })
