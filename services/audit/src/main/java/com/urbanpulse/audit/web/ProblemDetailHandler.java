@@ -26,7 +26,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 
 /**
  * Traduce los errores de la API a ProblemDetail con code y requestId (ADR-0008): 400 MALFORMED_REQUEST,
- * 422 VALIDATION_ERROR con errors[] y 500 INTERNAL_ERROR sin detalles.
+ * 422 VALIDATION_ERROR con errors[], 500 INTERNAL_ERROR sin detalles y, en una ApiException, su estado y su code.
  */
 @RestControllerAdvice
 class ProblemDetailHandler extends ResponseEntityExceptionHandler {
@@ -47,10 +47,27 @@ class ProblemDetailHandler extends ResponseEntityExceptionHandler {
         return handleExceptionInternal(ex, problem, new HttpHeaders(), HttpStatus.INTERNAL_SERVER_ERROR, request);
     }
 
-    // Cuerpo que incumple Bean Validation: 422 en vez del 400 de Spring
+    @ExceptionHandler(ApiException.class)
+    ResponseEntity<Object> handleApiException(ApiException ex, WebRequest request) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(ex.status(), ex.getMessage());
+        problem.setProperty("code", ex.code());
+        return handleExceptionInternal(ex, problem, new HttpHeaders(), ex.status(), request);
+    }
+
+    // Cuerpo o parámetros que incumplen Bean Validation: 422 en vez del 400 de Spring
     @Override
     protected ResponseEntity<Object> handleMethodArgumentNotValid(
             MethodArgumentNotValidException ex, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        // Un parámetro que no se puede convertir es un 400: el mensaje de Spring enseñaría las clases de Java
+        FieldError unreadable = ex.getBindingResult().getFieldErrors().stream()
+                .filter(FieldError::isBindingFailure)
+                .findFirst()
+                .orElse(null);
+        if (unreadable != null) {
+            ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                    HttpStatus.BAD_REQUEST, "El valor de '" + unreadable.getField() + "' no se puede leer");
+            return handleExceptionInternal(ex, problem, headers, HttpStatus.BAD_REQUEST, request);
+        }
         List<FieldViolation> errors = ex.getBindingResult().getAllErrors().stream()
                 .map(FieldViolation::of)
                 .toList();

@@ -188,6 +188,23 @@ describe('StaffActionPanel: acciones con motivo (criterios 2, 3 y 4)', () => {
     expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['REPORTED', 'Validar', 'Motivo', 'Solo lo ve el personal'],
+    ['VALIDATED', 'Asignar a un departamento', 'Motivo', 'Solo lo ve el personal'],
+    ['REPORTED', 'Cambiar prioridad', 'Motivo', 'Solo lo ve el personal'],
+    ['REPORTED', 'Pedir información', 'Motivo', 'Lo verá quien la reportó'],
+    ['VALIDATED', 'Rechazar', 'Motivo', 'Lo verá quien la reportó'],
+    ['RESOLVED', 'Cerrar', 'Qué has comprobado', 'Lo verá quien la reportó'],
+    ['RESOLVED', 'Reabrir', 'Motivo', 'Lo verá quien la reportó'],
+  ] as const)('en %s, "%s" dice quién leerá lo escrito (spec lifecycle/027, criterio 30)', async (status, label, field, text) => {
+    departmentsRespond([{ id: 4, name: 'Limpieza', active: true }])
+    renderPanel('OPERATOR', status)
+
+    await userEvent.setup().click(await screen.findByRole('button', { name: label }))
+
+    expect(await screen.findByLabelText(field)).toHaveAccessibleDescription(expect.stringContaining(text))
+  })
+
   it('al validar bien lo confirma en una región aria-live', async () => {
     actionsRespond()
     renderPanel('OPERATOR', 'REPORTED')
@@ -294,10 +311,30 @@ describe('StaffActionPanel: errores sin campo y cambios de estado', () => {
   })
 })
 
-describe('StaffActionPanel: "Empezar" y "Cerrar" piden confirmación (decisión 5)', () => {
+describe('StaffActionPanel: "Cerrar" pide qué se ha comprobado (spec lifecycle/027, criterio 27)', () => {
+  it('avisa de que no se podrá reabrir, no envía vacío y con texto llama a :close', async () => {
+    const calls = actionsRespond()
+    const onChanged = renderPanel('OPERATOR', 'RESOLVED')
+    const user = userEvent.setup()
+
+    await user.click(await screen.findByRole('button', { name: 'Cerrar' }))
+    expect(screen.getByText('Al cerrarla ya no se podrá reabrir.')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+    expect(screen.getByLabelText('Qué has comprobado')).toHaveAttribute('aria-invalid', 'true')
+    expect(calls).toHaveLength(0)
+
+    await user.type(screen.getByLabelText('Qué has comprobado'), 'Funciona de noche')
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }))
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalledTimes(1))
+    expect(calls).toEqual([{ path: '/api/v1/incidents/42:close', body: { reason: 'Funciona de noche' } }])
+    expect(screen.getByText('Incidencia cerrada.')).toBeInTheDocument()
+  })
+})
+
+describe('StaffActionPanel: "Empezar" pide confirmación (decisión 5)', () => {
   it.each([
     ['TECHNICIAN', 'ASSIGNED', 'Empezar', 'start'],
-    ['OPERATOR', 'RESOLVED', 'Cerrar', 'close'],
   ] as const)('%s en %s: "%s" no llama a la API sin confirmar; al confirmar llama a :%s sin cuerpo', async (role, status, label, action) => {
     const calls = actionsRespond()
     const onChanged = renderPanel(role, status)
@@ -533,18 +570,20 @@ describe('StaffActionPanel: durante un envío (spec lifecycle/023, criterio 25)'
 
   it.each([
     ['con motivo', 'OPERATOR', 'REPORTED', 'Validar', 'Rechazar', true],
-    ['con "¿Seguro?"', 'OPERATOR', 'RESOLVED', 'Cerrar', 'Reabrir', false],
+    ['con "¿Seguro?"', 'OPERATOR', 'ASSIGNED', 'Empezar', 'Rechazar', false, ['START', 'REJECT']],
+    ['al cerrar', 'OPERATOR', 'RESOLVED', 'Cerrar', 'Reabrir', true],
     ['al cambiar la prioridad', 'OPERATOR', 'REPORTED', 'Cambiar prioridad', 'Rechazar', true],
     ['al asignar', 'OPERATOR', 'VALIDATED', 'Asignar a un departamento', 'Rechazar', true],
-  ] as const)('regression: %s, los otros botones se desactivan mientras se envía y vuelven si falla', async (_, role, status, label, other, withReason) => {
+  ] as [string, StaffRole, IncidentStatus, string, string, boolean, LifecycleAction[]?][])('regression: %s, los otros botones se desactivan mientras se envía y vuelven si falla', async (_, role, status, label, other, withReason, actions?: LifecycleAction[]) => {
+    const reasonLabel = label === 'Cerrar' ? 'Qué has comprobado' : 'Motivo'
     departmentsRespond([{ id: 4, name: 'Limpieza', active: true }])
     const respond = pendingAction()
-    renderPanel(role, status)
+    renderPanel(role, status, undefined, actions)
     const user = userEvent.setup()
     await user.click(await screen.findByRole('button', { name: label }))
     if (label === 'Cambiar prioridad') await user.selectOptions(screen.getByLabelText('Prioridad'), 'Alta')
     if (label === 'Asignar a un departamento') await user.selectOptions(await screen.findByLabelText('Departamento'), 'Limpieza')
-    if (withReason) await user.type(screen.getByLabelText('Motivo'), 'Mi motivo')
+    if (withReason) await user.type(screen.getByLabelText(reasonLabel), 'Mi motivo')
 
     await user.click(screen.getByRole('button', { name: 'Confirmar' }))
 
@@ -553,7 +592,7 @@ describe('StaffActionPanel: durante un envío (spec lifecycle/023, criterio 25)'
     respond(500)
     expect(await screen.findByRole('alert')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: other })).toBeEnabled()
-    if (withReason) expect(screen.getByLabelText('Motivo')).toHaveValue('Mi motivo')
+    if (withReason) expect(screen.getByLabelText(reasonLabel)).toHaveValue('Mi motivo')
   })
 
   it('regression: si el formulario se cierra por un cambio de estado durante el envío, el panel se desbloquea al responder', async () => {

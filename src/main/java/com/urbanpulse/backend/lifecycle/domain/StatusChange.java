@@ -47,7 +47,7 @@ public class StatusChange {
     @Column(nullable = false)
     private IncidentStatus toStatus;
 
-    // Nulo en las acciones sin motivo (:start y :close)
+    // Nulo en las acciones sin motivo (:start), y en los cierres anteriores a la spec 027
     @Column(length = ReasonLimits.MAX_REASON_LENGTH)
     private String reason;
 

@@ -1,6 +1,6 @@
 -- Registro de auditoría de las incidencias generadas (spec incidents/010, "Datos"): una fila por cambio de estado y por
--- cambio de prioridad, con la acción, el detalle y el event_id único que guardaría identity. Los textos son los de
--- LifecycleAudit y PriorityService. audit_logs solo admite INSERT: aquí nunca se actualiza.
+-- cambio de prioridad, con la acción, el detalle y el event_id único que guardaría identity. Los textos llevan los
+-- estados, como los de LifecycleAudit antes de la spec lifecycle/027. audit_logs solo admite INSERT: aquí nunca se actualiza.
 
 begin;
 

@@ -12,6 +12,7 @@ import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.lifecycle.domain.ResolutionDatesRow;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
+import com.urbanpulse.backend.lifecycle.notification.AssignedIncidentRejected;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -63,10 +64,19 @@ public class StatusChangeService {
         return change(LifecycleAction.VALIDATE, incidentId, reason);
     }
 
-    /** Rechaza una incidencia en REPORTED o VALIDATED (OPERATOR, con motivo; RF09). */
+    /**
+     * Rechaza una incidencia sin empezar que nunca se ha resuelto (OPERATOR, con motivo; RF09). Si estaba asignada, la
+     * asignación sigue activa: el técnico la puede abrir (spec 027).
+     */
     @Transactional
     public IncidentResponse reject(Long incidentId, String reason) {
-        return change(LifecycleAction.REJECT, incidentId, reason);
+        IncidentResponse rejected = change(LifecycleAction.REJECT, incidentId, reason);
+        // Sin asignar no hay a quién avisar en el personal
+        assignmentRepository.findByIncidentIdAndEndedAtIsNull(incidentId).ifPresent(assignment ->
+                eventPublisher.publishEvent(new AssignedIncidentRejected(incidentId, assignment.getDepartmentId(),
+                        assignment.getDesignatedTechnicianId(), assignment.getDesignatedTeamId(),
+                        rejected.updatedAt())));
+        return rejected;
     }
 
     /** Pide información sin cambiar el estado, así que no pasa por changeStatus (decisión 2). */
@@ -113,10 +123,10 @@ public class StatusChangeService {
         return changeVisible(LifecycleAction.RESOLVE, incidentId, resolutionNote);
     }
 
-    /** Cierra una incidencia RESOLVED (OPERATOR, sin motivo). */
+    /** Cierra una incidencia RESOLVED (OPERATOR); el motivo dice qué ha comprobado (spec 027). */
     @Transactional
-    public IncidentResponse close(Long incidentId) {
-        return change(LifecycleAction.CLOSE, incidentId, null);
+    public IncidentResponse close(Long incidentId, String reason) {
+        return change(LifecycleAction.CLOSE, incidentId, reason);
     }
 
     /**

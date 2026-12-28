@@ -10,6 +10,8 @@ fecha: 2026-12-26
 
 Issue: [#394](https://github.com/josejavigb/urbanpulse-/issues/394)
 
+> **Nota (2026-12-28):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) cambia las dos tablas de acciones. Además, el técnico ve una rechazada si se rechazó ya asignada a su departamento.
+
 ## Objetivo
 
 Que el servidor decida qué ve y qué puede hacer cada persona en una incidencia. La web solo lo pinta.

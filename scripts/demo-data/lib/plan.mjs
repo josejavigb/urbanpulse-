@@ -126,7 +126,7 @@ function steps(random, finalStatus, owner, operator, technician, departmentId) {
   if (random.chance(STAFF_COMMENT_SHARE)) add('comment', tech, { body: reason(random, 'staffComment') })
   if (finalStatus === 'IN_PROGRESS') return list
   add('resolve', tech, { reason: reason(random, 'resolve') })
-  if (finalStatus === 'CLOSED') add('close', op)
+  if (finalStatus === 'CLOSED') add('close', op, { reason: reason(random, 'close') })
   if (finalStatus === 'REOPENED') add('reopen', random.chance(0.5) ? citizen : op, { reason: reason(random, 'reopen') })
   return list
 }

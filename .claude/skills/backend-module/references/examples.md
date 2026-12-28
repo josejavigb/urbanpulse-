@@ -32,7 +32,7 @@ class IncidentLifecycleController {
 record StatusChangeRequest(@NotBlank @Size(max = 2000) String reason) {}
 ```
 
-La forma sale de la spec `lifecycle/001`: `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba en el servicio con `CurrentUserService.requireAnyRole(...)`; sin `@PreAuthorize`, porque ADR-0007 está rechazado.
+La forma sale de las specs `lifecycle/001`, `016` y `027`: `:start` y `:confirm` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve`, `:return`, `:close` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba en el servicio con `CurrentUserService.requireAnyRole(...)`; sin `@PreAuthorize`, porque ADR-0007 está rechazado.
 
 Comprueba con un test web que `POST /api/v1/incidents/7:validate` llega a este método (ADR-0008, consecuencias).
 
@@ -193,7 +193,7 @@ public IncidentResponse changePriority(Long incidentId, Priority priority, Strin
 
 - Se publica **después** de guardar y dentro de la transacción: si la acción falla o se deshace, no queda entrada.
 - `AuditableAction` valida al construirse (códigos en `MAYUSCULAS_SNAKE` de 64 caracteres como mucho, detalle de 2000 como mucho): un error ahí es de programación y lo detectan tus tests.
-- Si la acción es sobre una incidencia, añade su UUID con `withIncident(uuid)`; si cambia su estado, también `withStatusChange(origen, destino)` (los dos estados en `MAYUSCULAS_SNAKE`, por ejemplo `"REPORTED"`, `"VALIDATED"`). Los usa el servicio de auditoría (DD-003, spec `shared/005`).
+- Si la acción es sobre una incidencia, añade su UUID con `withIncident(uuid)`; si cambia su estado, también `withStatusChange(origen, destino)` (los dos estados en `MAYUSCULAS_SNAKE`, por ejemplo `"REPORTED"`, `"VALIDATED"`). Los usa el servicio de auditoría (DD-003, spec `shared/005`) y los enseña `/audit-logs`: no los repitas en el detalle (spec `lifecycle/027`).
 - En los tests del servicio, comprueba con `verify(events).publishEvent(...)` que se publica, y que no se publica si la acción no cambia nada.
 
 ## 9. Entregar un evento a otro servicio (spec shared/004)

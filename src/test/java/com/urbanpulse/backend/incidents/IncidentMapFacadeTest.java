@@ -2,7 +2,10 @@ package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
+import com.urbanpulse.backend.incidents.domain.CommentRepository;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.metrics.IncidentCreationMetrics;
 import com.urbanpulse.backend.shared.geo.GeoBoundingBox;
 import jakarta.persistence.EntityManager;
@@ -30,7 +33,9 @@ class IncidentMapFacadeTest {
         var events = mock(ApplicationEventPublisher.class);
         var access = mock(TechnicianIncidentAccess.class);
         var service = new IncidentService(repository, identity, events, mock(EntityManager.class),
-                Duration.ofSeconds(3), mock(CatalogService.class), mock(IncidentCreationMetrics.class), access);
+                Duration.ofSeconds(3), mock(CatalogService.class), mock(IncidentCreationMetrics.class), access,
+                mock(ReportRepository.class), mock(AttachmentRepository.class), mock(CommentRepository.class),
+                mock(IncidentOperations.class));
         var bounds = new GeoBoundingBox(36.5, 37, -4.5, -4);
         var filters = new IncidentSearchCriteria(EnumSet.allOf(IncidentStatus.class), null, null, null, null);
         var candidates = IntStream.range(0, count).mapToObj(i -> new IncidentMapCandidate((long) i,

@@ -6,6 +6,7 @@ import { fetchDepartmentTechnicians } from '../identity/admin/adminApi'
 import { DesigneeField } from './DesigneeField'
 import { assign, fetchActiveDepartmentTeams } from './lifecycleApi'
 import type { Designee } from './lifecycleApi'
+import { READ_BY } from './readers'
 import { ReasonForm } from './ReasonForm'
 import { useActiveDepartments, useDepartmentList } from './useAssignLists'
 
@@ -76,6 +77,7 @@ export function AssignForm({ title, incidentId, inProgress = false, onCancel, on
   return (
     <ReasonForm
       title={title}
+      hint={READ_BY.staffOnly}
       extraFields={(
         <>
           <SelectField

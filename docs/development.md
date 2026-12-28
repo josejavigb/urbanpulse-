@@ -119,6 +119,8 @@ node -e "console.log('AUDIT_SERVICE_KEY=' + crypto.randomUUID())" | Add-Content 
 
 Sin Node, escribe la línea a mano con un valor largo que te inventes.
 
+El servicio de auditoría comprueba los tokens con la misma `JWT_PUBLIC_KEY` de tu `.env`. Cómo consultarlo, en [su README](../services/audit/README.md#consultar).
+
 ```bash
 docker compose --profile app up -d --build
 ```
@@ -193,7 +195,7 @@ Uno por rol, y más personal para repartir el trabajo de la demo. Todos tienen l
 |---|---|---|
 | `ciudadano@urbanpulse.dev` | `CITIZEN` | Crear incidencias, adjuntar fotos, comentar, consultar las suyas y reabrirlas |
 | `operador@urbanpulse.dev` | `OPERATOR` | Validar, rechazar, pedir información, asignar, priorizar y cerrar |
-| `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar y resolver las incidencias asignadas |
+| `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar, resolver y devolver las incidencias asignadas |
 | `admin@urbanpulse.dev` | `ADMIN` | Gestionar categorías, departamentos y los departamentos de los técnicos, y consultar la auditoría |
 | `auditor@urbanpulse.dev` | `AUDITOR` | Consultar la auditoría, solo leerla (spec `identity/013`) |
 | De `operador2@` a `operador4@urbanpulse.dev` | `OPERATOR` | Lo mismo que `operador@` |
