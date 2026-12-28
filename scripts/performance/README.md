@@ -41,7 +41,7 @@ Se mide con `URBANPULSE_AUDIT_MODE=remote`, el valor por defecto en Docker Compo
 En cada repetición:
 
 1. para el backend y restaura `urbanpulse_ref_<size>` en `urbanpulse_bench` (`scripts/volume-data`);
-2. arranca el backend contra esa base con `dev,perf` y la configuración de la condición;
+2. arranca el backend contra esa base con `dev,perf`, la configuración de la condición y un volumen y un depósito de adjuntos propios de las mediciones;
 3. escribe `meta.json`;
 4. por cada operación, espera al reposo (`kit/idle.mjs`) y ejecuta k6. En la primera espera comprueba también que la condición se ha aplicado (histogramas activos o apagados).
 
@@ -52,6 +52,15 @@ Si algo falla, no mide y dice por qué:
 - el backend no arranca;
 - no hay reposo, o la condición no se ha aplicado;
 - la preparación de una operación tuvo errores HTTP.
+
+**Adjuntos de las mediciones.** La conciliación de adjuntos sigue activa, cada 10 minutos, como en la línea base, y borra los ficheros de más de 24 h que no tienen fila en su base de datos. Por eso `run.sh` no usa los adjuntos de siempre. Si arrancas a mano el backend contra `urbanpulse_bench`, pon también estas dos variables; sin ellas, puede borrar los adjuntos de tu base de datos:
+
+```bash
+BACKEND_DB_NAME=urbanpulse_bench \
+BACKEND_ATTACHMENTS_VOLUME=urbanpulse_bench_attachments \
+URBANPULSE_STORAGE_S3_BUCKET=urbanpulse-bench-attachments \
+  docker compose --profile app up -d object-store backend
+```
 
 El código de salida 99 de k6 (algún umbral no se cumple) no es un fallo: es un resultado y queda en `summary.json`.
 
