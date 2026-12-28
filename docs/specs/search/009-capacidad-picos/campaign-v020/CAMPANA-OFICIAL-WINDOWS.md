@@ -4,6 +4,16 @@ Refs #238/#370. **Guía preparada, mediciones oficiales no iniciadas.** Los seis
 pilotos están [registrados](pilot-20261227.md); no cuentan como repeticiones
 oficiales. No tocar main/develop ni modificar el worktree congelado.
 
+**Actualización28/12: NO ejecutar aún los comandos oficiales de esta guía.**
+[Nacho ha respondido](https://github.com/josejavigb/urbanpulse-/pull/370#pullrequestreview-6532092180):
+acepta las altas y el criterio de degradación; pide mapa fijo/creciente a
+40/80/160/320iteraciones/s y compartir las10cuentas mediante una hotfix contra
+main para medir Exp2 en v0.2.1. Esto cambia la referencia exclusiva v0.2.0 y
+la restricción de no tocar main fijadas por Juanjo. Falta su confirmación antes
+de preparar ese cambio de protocolo/rama. No se ha modificado ningún tag,
+kit/adaptador ni entorno. La matriz/comandos siguientes conservan la propuesta
+anterior de v0.2.0; no son todavía el protocolo definitivo aprobado.
+
 ## 1. Qué está acordado y qué falta antes de ejecutar
 
 Acordado: v0.2.0 SHA `0caed20e6d7322adeb5eec5608a46eb3f54c324b`, dataset v2,
@@ -12,20 +22,19 @@ restauración por repetición y pool de José sin reserializar. Su distribución
 sintética está aceptada como limitación, no cobertura municipal. Configuración
 aprobada para pilotos: VM 10 GiB y k6 2 CPU/4 GiB, resto sin cambios.
 
-**Pendiente de confirmación conjunta de Nacho, antes de la campaña:**
+**Respuesta de Nacho y decisiones restantes, antes de la campaña:**
 
-1. Adoptar la matriz siguiente como configuraciones oficiales y las mismas
-   cuotas en TODAS (incluido mapa), o indicar cambios concretos. Los pilotos
-   validan procedimiento/rango, no muestran saturación del servidor. Puede
-   quedar capacidad censurada por el presupuesto del protocolo.
-2. Decidir qué hacer con mapa >10 VUs: el adaptador/setup congelados no admiten
-   compartir las diez cuentas solo subiendo maxVUs. Cualquier corrección de
-   scripts necesita referencia/versionado y comparabilidad expresos; no se
-   copia kit 1.1.0/SharedArray ni se parchea el tag. Esta guía solo ejecuta el
-   contrato vigente. 160/320/640 no se incorpora automáticamente como oficial.
-3. Confirmar política de degradación K=3 ventanas completas consecutivas de
-   10 s, ≥100 muestras, p95 >2× referencia local y confirmación ≥2/3 repeticiones;
-   SLO del kit son estrictos, no se cambian. Faltas de evidencia: no verificable.
+1. Altas aceptadas como están propuestas. Mapa: solicita fijas y creciente
+   40/80/160/320iteraciones/s, en lugar de10/20/40; no se cambia a posteriori
+   tras ver oficiales ni se declara capacidad si limita el generador.
+2. Para compartir las10cuentas con másVUs propone corregir adaptador/setup en
+   hotfix contra main y medir Exp2 en v0.2.1, con aplicación idéntica y cambio
+   de scripts declarado. Falta confirmación de Juanjo al cambio de referencia;
+   después habrá que fijar SHA/kit, verificar diff de aplicación vacío y
+   cualificar el adaptador corregido. No mezclar versiones ni parchear v0.2.0.
+3. Política de degradación CONFIRMADA: K=3ventanas completas consecutivas de
+   10s, ≥100muestras, p95>2×referencia local y confirmación en2/3repeticiones.
+   SLO estrictos sin cambios; faltas de evidencia siguen siendo no verificable.
 **Crecimiento/reposo resuelto con José en #238 el 28/12:** no hace falta
 modificar runner. Inicial N10000 por referencia restaurada/huella y reposo
 previo; finales r1/r2 derivados de todas las altas con 201 (warmup, rampas,
@@ -35,7 +44,8 @@ acreditar reposo previo. Eso no afirma drenaje posterior de r1/r2. Procedimiento
 comprobado por Juanjo sobre tres archivos originales: 1230/11129/9189 altas201,
 coincidentes con SQL final−10000; [registro](pilot-20261227.md#comprobacion-del-crecimiento-sin-modificar-el-runner).
 El conteo no fue repetido aquí sin los samples originales. Faltan únicamente
-los acuerdos de perfiles/cuotas oficiales, política temporal y versión/VUs de Nacho.
+la autorización al cambio de referencia y la adaptación/verificación del nuevo
+protocolo. Ya no falta la respuesta de Nacho sobre matriz/degradación/versionado.
 
 No hay otra aprobación de memoria pendiente para pilotos ni otro piloto
 programado. La ralentización ligera de Windows se conserva como observación,
