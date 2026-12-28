@@ -354,6 +354,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "fromReporter": {
+            "type": "boolean"
+          },
           "id": {
             "format": "int64",
             "type": "integer"
