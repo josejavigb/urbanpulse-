@@ -57,7 +57,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `src/features/lifecycle/StaffActionPanel.test.tsx` (José), cuatro casos;
   - `detail/IncidentActions.test.tsx` y `detail/IncidentIntervention.test.tsx` (Juanjo), un caso y dos comprobaciones.
 - Verificar: `npx vitest run src/features/lifecycle src/features/incidents/detail` y `grep -rn "quien la reportó" src`, sin resultados
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. El formulario del motivo, reutilizable al separar (criterios 8 y 10)
 

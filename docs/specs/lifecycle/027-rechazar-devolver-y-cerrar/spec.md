@@ -131,6 +131,8 @@ Sustituye a las tablas de la spec 023. En **negrita**, lo que cambia. "Aporta" q
 | "Solo lo ve el personal" | Validar, asignar, devolver y cambiar la prioridad |
 | "Lo verá el personal" | Reabrir y comentar, cuando escribe el ciudadano |
 
+> Desde la spec [`frontend/023`](../../frontend/023-unir-y-separar-reportes/spec.md) (decisión 6), el primer texto es "Lo verán todas las personas que la hayan reportado": una incidencia puede venir de varios reportes.
+
 **Auditoría**
 
 12. **El texto deja de llevar los estados.** Queda "Departamento: 3. Motivo: …", o vacío si no hay nada que contar, como al empezar.

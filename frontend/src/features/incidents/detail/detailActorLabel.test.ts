@@ -9,8 +9,8 @@ describe('detailActorLabel (spec frontend/023, criterio 6)', () => {
   it.each([
     ['tú', ME, all, 'Tú'],
     ['tú, aunque también la hayas reportado', ME, { ids: [ME], complete: true }, 'Tú'],
-    ['quien la reportó', ANA, all, 'Persona que reportó'],
-    ['otra persona que la reportó', LUIS, all, 'Persona que reportó'],
+    ['un reportante', ANA, all, 'Persona que reportó'],
+    ['otro reportante', LUIS, all, 'Persona que reportó'],
     ['el personal', STAFF, all, 'Personal'],
     ['el sistema', null, all, 'Sistema'],
     ['un reportante conocido con la lista a medias', ANA, partial, 'Persona que reportó'],
