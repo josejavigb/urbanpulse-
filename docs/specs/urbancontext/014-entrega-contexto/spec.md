@@ -48,8 +48,15 @@ Javier confirma que search no consume fotos y acepta esa decisión. No se vuelve
 a pedir ese acuerdo. Fotos F-A/F-B son las instantáneas de cada reporte original,
 con sus propios punto/instante/procedencia y selección histórica, no dos fuentes
 intercambiables. Actualizarlas retroactivamente queda aplazado como D-UC6.
-Los eventos de unión/separación requieren la entrega complementaria de P2;
-no se simula su disponibilidad por estar integrado el modelo inicial #353.
+Los eventos están publicados en la PR #407 (head b5418f70), aún no integrada:
+IncidentsMerged(survivorId/survivorUuid,absorbedId/absorbedUuid,actorId,occurredAt)
+y IncidentReportSplit(originId/originUuid,newIncidentId/newUuid,reportId,
+reporterId,actorId,occurredAt). Son eventos internos del monolito, no el sobre
+HTTP externo. Split NO publica IncidentCreated. P5 revisó el contrato y ejecutó
+41 tests de P2/modularidad, sin afirmar implementado el consumidor de 014.
+Se persistirá referencia aunque llegue antes que la foto. No usar idOf(UUID
+absorbida), que redirige, para reidentificar historia. La PR mantiene pendientes
+D-39 (auditoría) y complemento lifecycle; no se simula su integración.
 
 ## Contrato propuesto, todavía no aprobado
 

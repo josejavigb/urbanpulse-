@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: urbancontext
 rf: [RF21, RF22, RF23, RF26]
 autor: Juanjo
@@ -9,9 +9,11 @@ fecha: 2026-12-27
 # 013 · Fuentes urbanas y AEMET con persistencia y refresco
 
 Refs #243, DD-002, ADR-0017 (propuesto), ADR-0022/0025/0027 (aceptados).
-Propuesta concreta para aprobación humana; [plan propuesto](plan.md), sin
-iniciar implementación. Fernando delegó los límites configurables en #243
-el 27/12. Se mantienen los dos incrementos agrupados 013 y 014.
+Spec y [plan](plan.md) aprobados por Fernando en [#402](https://github.com/josejavigb/urbanpulse-/pull/402#pullrequestreview-6528910636), 28/12/2026.
+Autoriza empezar por el paso 2, independiente de la biblioteca compartida aún
+pendiente de Nacho. Ese modelo persistente está implementado y probado; el
+resto no se declara completado. ADR-0017 conserva proposed hasta las dos
+aprobaciones que exige su proceso; no se activa AEMET. Se mantienen 013 y 014.
 
 ## Objetivo y límites
 
@@ -146,9 +148,12 @@ Sin rutas de negocio nuevas: OpenAPI externo conserva únicamente lo implementad
   para geo/parser puros; fachada/adaptador actual conserva API del monolito.
   El pom raíz sigue siendo aplicación. Plan declara compilación previa y
   cambios CI/Docker para revisión de Nacho/Fernando; no se mueve código aún.
-- [PENDIENTE] Aprobación humana de esta spec/ADR-0017 y del plan propuesto.
-  El plan se presenta junto por petición expresa, no se declara aprobado ni
-  se ejecuta mientras queden decisiones de empaquetado abiertas.
+- [CONFIRMADO] Fernando aprueba spec/plan y ADR-0017 el 28/12 en #402 y
+  autoriza expresamente comenzar por paso 2 sin esperar la biblioteca. Solo se
+  implementa la persistencia independiente. El ADR necesita otra aprobación
+  para aceptación formal y no se cambia a accepted unilateralmente.
+- [PENDIENTE] Nacho: conformidad del empaquetado compartido antes de paso 1.
+  No se copia ni reimplementa geo/parser mientras tanto.
 - [VALIDACIÓN EXTERNA] No se acredita cuota contractual ni plazo de URLs con
   estas muestras. La consulta de documentación pública desde esta comprobación
   quedó bloqueada por la pasarela de red (CONNECT 403), no por AEMET. El límite

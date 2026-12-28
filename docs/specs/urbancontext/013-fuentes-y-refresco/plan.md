@@ -1,9 +1,11 @@
 # Plan propuesto · 013 · Fuentes y refresco
 
-Spec: [spec.md](spec.md). Refs #243. **Pendiente de aprobación**, no iniciado.
-Se presenta junto a la spec por petición del responsable; no habilita build
-antes de aprobar spec/ADR-0017, empaquetado compartido y este plan (AGENTS.md).
-Pasos pequeños; cada paso termina compilando y en verde.
+Spec: [spec.md](spec.md). Refs #243. Aprobado por Fernando en
+[#402](https://github.com/josejavigb/urbanpulse-/pull/402#pullrequestreview-6528910636)
+el 28/12/2026, con autorización explícita de comenzar por **paso 2** si sigue
+pendiente la conformidad de Nacho a la biblioteca. Paso 1 sigue pendiente, sin
+mover código; ADR-0017 no se marca accepted con una sola aprobación. No se
+activa ningún proveedor ni se implementan contratos de 014 por esta excepción.
 
 ## 1. Único núcleo geo/parser y compilación reproducible
 
@@ -37,7 +39,24 @@ Pasos pequeños; cada paso termina compilando y en verde.
   `WeatherPersistenceIntegrationTest`, `RefreshStateIntegrationTest` con
   PostgreSQL 16: rollback, unicidad, corrección, repetición y dos propietarios.
 - Verificar: `./mvnw -f services/external-data/pom.xml -B -Dtest=CatalogPersistenceIntegrationTest,WeatherPersistenceIntegrationTest,RefreshStateIntegrationTest test`.
-- [ ] Hecho.
+- [x] Hecho: migración nueva `V202612281500__external_data_persistence.sql`,
+  `ExternalSource`, `catalog/CatalogStore`, `weather/WeatherStore` y
+  `refresh/RefreshStateStore`, exclusivamente en services/external-data.
+  Las tablas son catalog_sources/catalog_versions/catalog_entries,
+  weather_observations, refresh_states y provider_call_reservations.
+  Índices únicamente de PK/unicidad necesarios para identidad/integridad.
+- Evidencia: test inicial de esquema rojo (catalog_sources inexistente);
+  test del intervalo de lluvia rojo ante NULL, corregido con CHECK IS TRUE;
+  suite completa del servicio: **24 tests, 0 fallos/errores/skips**, BUILD SUCCESS.
+  Integración PostgreSQL: rollback de copia parcial, hash repetido/corrección,
+  ausencia vs cero, dos propietarios, publicación concurrente y presupuesto
+  de última hora (6), pausa persistida y otra instancia sobre la misma base.
+  No equivale a reiniciar un proceso completo ni a probar descargas/scheduler.
+- Se preserva ingestedAt/procedencia; un import antiguo no mueve el puntero
+  activo hacia atrás. La reserva se confirma en una transacción corta, antes
+  del futuro HTTP, y no contiene claves/URLs. El refresco real/reintentos/purga
+  y la comprobación de propiedad de la tarea durante la orquestación se cierran
+  en pasos 3/6, no por crear estas tablas.
 
 ## 3. Importación municipal con publicación atómica
 

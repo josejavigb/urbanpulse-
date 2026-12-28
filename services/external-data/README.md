@@ -1,11 +1,11 @@
-# Servicio de datos externos · base independiente
+# Servicio de datos externos · base y persistencia independiente
 
 Spec/plan [urbancontext/012](../../docs/specs/urbancontext/012-base-servicio-datos-externos/spec.md),
 issue #243, ADR-0022 y ADR-0027. Java 17, Spring Boot 4.0.5 y PostgreSQL 16,
 con datasource y Flyway propios. No importa clases ni consulta bases del monolito
 o auditoría. Reutiliza el patrón del servicio de auditoría integrado en #387.
 
-**Esta entrega solo implementa la base operativa.** Todavía no importa catálogos,
+**Implementado:** base operativa y modelo persistente del paso 2 de 013. Todavía no importa catálogos,
 no consulta AEMET, no recibe eventos ni resuelve contextos. No tiene rutas de
 negocio, usuarios ni API pública. El contexto actual sigue en el monolito.
 No se declara completado el microservicio obligatorio por arrancar este proceso.
@@ -40,8 +40,8 @@ efímero con Testcontainers; no usan la base local. La prueba de caída detiene
 
 La instantánea propia está en `docs/openapi.json`, sin endpoints de negocio.
 Su prueba exige que siga vacía y compara el contrato completo. No regenerar el
-OpenAPI del monolito por este servicio. Las migraciones de datos se añadirán al
-aprobar su modelo; no copiar migraciones ni tablas de otros servicios.
+OpenAPI del monolito por este servicio. La migración propia V202612281500 crea el modelo aprobado de 013;
+no copiar migraciones ni tablas de otros servicios.
 
 Desde la raíz, `node --test services/external-data/compose.test.mjs` comprueba
 dependencia exclusiva, volúmenes separados, perfil y ausencia de puertos al host.
@@ -86,7 +86,28 @@ campaña Exp2 se mantiene separada en v0.2.0 y no usa este Compose.
 
 ## Siguientes incrementos
 
-Dos borradores por revisar, sin implementar contratos pendientes:
+013 está aprobada por Fernando y tiene su paso 2 implementado; biblioteca
+compartida pendiente de Nacho. 014 sigue borrador, sin implementar contratos pendientes:
 [013 · Fuentes/AEMET/refresco](../../docs/specs/urbancontext/013-fuentes-y-refresco/spec.md)
 y [014 · Entrega/identidad/distritos](../../docs/specs/urbancontext/014-entrega-contexto/spec.md).
 Las muestras AEMET se sanean antes de versionarlas; nunca incluir la clave.
+
+## Persistencia de 013, paso 2
+
+- Catálogos: versiones por fuente/huella, entradas normalizadas con geometría
+  JSON WGS84 y puntero activo. Publicar una copia es transaccional; un lote
+  inválido conserva la anterior y una huella repetida no duplica versiones.
+  La validación geo completa pertenece al parser compartido pendiente, no a
+  un algoritmo copiado en este servicio. La base comprueba estructura mínima.
+- Observaciones: identidad estación/instante, coordenadas, unidades, intervalo
+  de lluvia, hashes de datos/metadatos e ingesta. Opcionales nulos y cero son
+  distintos; corregir la copia importada no crea ni sobrescribe fotos de 014.
+- Refresco: exclusión con propietario/caducidad, pausa persistida y reservas
+  del presupuesto de la última hora, serializadas por fuente. Para AEMET hay
+  una fuente lógica global, sin guardar la clave. Son primitivas de persistencia,
+  **no** un scheduler/cliente HTTP operativo. No se consumen nuevas variables.
+
+Tests: PersistenceSchemaIntegrationTest, CatalogPersistenceIntegrationTest,
+WeatherPersistenceIntegrationTest y RefreshStateIntegrationTest, con PostgreSQL16.
+No se han añadido rutas, dependencias, tablas ajenas ni índices de rendimiento.
+Muestras AEMET originales, OpenAPI y geometría del monolito permanecen intactos.
