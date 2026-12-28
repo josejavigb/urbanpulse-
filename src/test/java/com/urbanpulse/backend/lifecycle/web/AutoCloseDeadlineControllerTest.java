@@ -22,7 +22,6 @@ import com.urbanpulse.backend.lifecycle.AutoCloseDeadlineService;
 import com.urbanpulse.backend.lifecycle.AutoCloseDeadlineSetResult;
 import com.urbanpulse.backend.lifecycle.AutoCloseDeadlinesResponse;
 import com.urbanpulse.backend.shared.DomainException;
-import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -44,7 +43,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @WebMvcTest(AutoCloseDeadlineController.class)
 class AutoCloseDeadlineControllerTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
 
     @Autowired
     private MockMvc mvc;
@@ -63,8 +61,8 @@ class AutoCloseDeadlineControllerTest {
                 .andExpect(header().string("Location", "http://localhost/api/v1/auto-close-deadlines/3"))
                 .andExpect(jsonPath("$.categoryId").value(3))
                 .andExpect(jsonPath("$.days").value(15))
-                .andExpect(jsonPath("$.updatedBy").value(9))
-                .andExpect(jsonPath("$.updatedAt").value("2026-12-11T10:00:00Z"));
+                .andExpect(jsonPath("$.updatedBy").doesNotExist())
+                .andExpect(jsonPath("$.updatedAt").doesNotExist());
     }
 
     @Test
@@ -203,6 +201,6 @@ class AutoCloseDeadlineControllerTest {
     }
 
     private static AutoCloseDeadlineResponse response(Long categoryId, int days) {
-        return new AutoCloseDeadlineResponse(categoryId, days, 9L, NOW);
+        return new AutoCloseDeadlineResponse(categoryId, days);
     }
 }

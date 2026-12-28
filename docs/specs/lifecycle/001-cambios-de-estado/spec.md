@@ -8,6 +8,8 @@ fecha: 2026-10-16
 
 # 001 · Cambios de estado de una incidencia
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia la decisión 5 y el contrato del historial. Cada rol ve solo lo que le toca, el auditor recibe 403, la respuesta lleva `actor` en vez de `actorId` y los estados son un enumerado. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Gestionar las transiciones del ciclo de vida de una `Incident` (validar, rechazar, solicitar información, avanzar hasta el cierre) dejando cada cambio auditado: quién lo hizo, cuándo y por qué (RF09, RF12).

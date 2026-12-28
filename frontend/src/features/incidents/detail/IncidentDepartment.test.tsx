@@ -28,7 +28,29 @@ describe('Departamento del detalle', () => {
       http.get('*/api/v1/departments/7', catalog))
     render(<IncidentDepartment incidentId={42} />)
     expect(await screen.findByText('Sin departamento asignado')).toBeInTheDocument()
+    expect(screen.queryByText(/Encargada a/)).not.toBeInTheDocument()
     expect(catalog).not.toHaveBeenCalled()
+  })
+  it.each([
+    [{ designatedTechnicianName: 'Luis Gómez' }, 'Encargada a: Luis Gómez'],
+    [{ designatedTeamName: 'Brigada Norte' }, 'Encargada a: Brigada Norte'],
+    [{ designatedTechnicianName: null, designatedTeamName: null }, 'Encargada a: Cualquiera del departamento'],
+    [{}, 'Encargada a: Cualquiera del departamento'],
+  ])('dice a quién está encargada (%j)', async (designee, text) => {
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ ...assignment, ...designee }] })),
+      http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Alumbrado' })))
+    render(<IncidentDepartment incidentId={42} />)
+    expect(screen.getByRole('heading', { name: 'Asignación' })).toBeInTheDocument()
+    expect(await screen.findByText(text)).toBeInTheDocument()
+    expect(screen.queryByText(/La empezó/)).not.toBeInTheDocument()
+  })
+  it('dice quién la empezó', async () => {
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [
+      { ...assignment, designatedTeamName: 'Brigada Norte', acceptedByName: 'Luis Gómez' },
+    ] })), http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Alumbrado' })))
+    render(<IncidentDepartment incidentId={42} />)
+    expect(await screen.findByText('La empezó: Luis Gómez')).toBeInTheDocument()
+    expect(screen.getByText('Encargada a: Brigada Norte')).toBeInTheDocument()
   })
   it('error del nombre conserva el ID y reintenta solo el nombre', async () => {
     const assignments = vi.fn(() => HttpResponse.json({ items: [assignment] }))
