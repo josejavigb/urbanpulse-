@@ -6,6 +6,7 @@ import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
 import com.urbanpulse.backend.incidents.domain.PhotoMetadataStripper;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.storage.AttachmentObjectAlreadyExistsException;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorageOutcomeUnknownException;
@@ -49,11 +50,12 @@ public class AttachmentService {
     private final AttachmentReservations reservations;
     private final AttachmentQuota quota;
     private final Clock clock;
+    private final ReportRepository reportRepository;
 
     public AttachmentService(IncidentService incidentService, AttachmentRepository attachmentRepository,
                              AttachmentStorageSelector storages, CurrentUserService currentUserService,
                              AttachmentReservations reservations, AttachmentQuota quota,
-                             @Qualifier("incidentsClock") Clock clock) {
+                             @Qualifier("incidentsClock") Clock clock, ReportRepository reportRepository) {
         this.incidentService = incidentService;
         this.attachmentRepository = attachmentRepository;
         this.storages = storages;
@@ -61,6 +63,7 @@ public class AttachmentService {
         this.reservations = reservations;
         this.quota = quota;
         this.clock = clock;
+        this.reportRepository = reportRepository;
     }
 
     /**
@@ -83,12 +86,13 @@ public class AttachmentService {
     public AttachmentUploadResponse upload(Long incidentId, String declaredContentType, InputStream content,
                                            UUID idempotencyKey) {
 
-        PreparedUpload prepared = prepare(incidentId, declaredContentType, content);
-        AttachmentReservations.Reservation reservation = reservations.reserve(incidentId,
+        Upload upload = prepare(incidentId, declaredContentType, content);
+        PreparedUpload prepared = upload.prepared();
+        AttachmentReservations.Reservation reservation = reservations.reserve(upload.operationalIncidentId(),
                 currentUserService.currentUserId(), idempotencyKey, prepared, storages.activeLocation());
         Attachment attachment = reservation.attachment();
         if (attachment.getStatus() == AttachmentStatus.AVAILABLE) {
-            return uploadResponse(idempotencyKey, attachment);
+            return uploadResponse(idempotencyKey, attachment, incidentId);
         }
         // La escritura y la comprobacion van al almacen de la reserva, aunque el activo haya cambiado entre intentos
         AttachmentStorage storage = storages.forLocation(attachment.getStorageLocation());
@@ -99,10 +103,10 @@ public class AttachmentService {
                 log.error("El objeto del adjunto {} no coincide con lo reservado y no se publica", attachment.getId());
                 throw new AttachmentStorageUnavailableException();
             }
-            return uploadResponse(idempotencyKey, reservations.publish(attachment.getId()));
+            return uploadResponse(idempotencyKey, reservations.publish(attachment.getId()), incidentId);
         } catch (AttachmentStorageOutcomeUnknownException e) {
             // Puede estar guardado o no: la fila sigue PENDING y la conciliacion o el reintento lo resuelven
-            return uploadResponse(idempotencyKey, attachment);
+            return uploadResponse(idempotencyKey, attachment, incidentId);
         } catch (AttachmentStorageUnavailableException e) {
             reservations.fail(attachment.getId());
             throw e;
@@ -121,8 +125,11 @@ public class AttachmentService {
 
         // Sin sesion: 401 antes de revelar si la subida existe
         Long uploaderId = currentUserService.currentUserId();
-        return attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(uploaderId, incidentId, idempotencyKey)
-                .map(attachment -> uploadResponse(idempotencyKey, attachment))
+        // incidentId es el reporte del ciudadano, aunque ya esté en otra incidencia, o la incidencia del personal
+        return attachmentRepository.findByUploaderIdAndReportIdAndIdempotencyKey(uploaderId, incidentId, idempotencyKey)
+                .or(() -> attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(
+                        uploaderId, incidentId, idempotencyKey))
+                .map(attachment -> uploadResponse(idempotencyKey, attachment, incidentId))
                 .orElseThrow(() -> new AttachmentUploadNotFoundException(idempotencyKey));
     }
 
@@ -140,10 +147,11 @@ public class AttachmentService {
     @Transactional
     public AttachmentResponse upload(Long incidentId, String declaredContentType, InputStream content) {
 
-        PreparedUpload prepared = prepare(incidentId, declaredContentType, content);
+        Upload upload = prepare(incidentId, declaredContentType, content);
+        PreparedUpload prepared = upload.prepared();
         Long uploaderId = currentUserService.currentUserId();
         // Las cuotas se comprueban despues del tipo y antes de contactar con el almacen
-        quota.require(incidentId, uploaderId, prepared.expected().sizeBytes());
+        quota.require(upload.operationalIncidentId(), uploaderId, prepared.expected().sizeBytes());
 
         String storageKey = UUID.randomUUID().toString();
         // Se escribe en el almacen activo y el rollback borra de ese mismo, aunque el activo cambie entre medias.
@@ -159,10 +167,13 @@ public class AttachmentService {
             }
         });
 
+        // El reporte se bloquea despues de escribir el fichero, para no retenerlo mientras tanto
+        Long targetId = prepared.reportId() == null
+                ? upload.operationalIncidentId() : reportRepository.lockIncidentOf(prepared.reportId());
         Attachment saved = attachmentRepository.save(Attachment.store(
-                incidentId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant(),
+                targetId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant(),
                 prepared.reportId()));
-        return toResponse(saved);
+        return toResponse(saved, incidentId);
     }
 
     /**
@@ -174,13 +185,26 @@ public class AttachmentService {
     public CursorPage<AttachmentResponse> findForIncident(Long incidentId, int pageSize, String pageToken) {
 
         PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
-        incidentService.findForCurrentUser(incidentId);
+        IncidentService.Access access = incidentService.findForReading(incidentId);
         Limit limit = Limit.of(pageSize + 1);
-        List<Attachment> fetched = cursor == null
-                ? attachmentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
-                : attachmentRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        List<Attachment> fetched = fetch(access, cursor, limit);
         return CursorPage.of(fetched, pageSize,
-                attachment -> new PageCursor(attachment.getCreatedAt(), attachment.getId()), this::toResponse);
+                attachment -> new PageCursor(attachment.getCreatedAt(), attachment.getId()),
+                attachment -> toResponse(attachment, incidentId));
+    }
+
+    // El personal ve todos; el ciudadano, los de su reporte y los del personal (spec incidents/018)
+    private List<Attachment> fetch(IncidentService.Access access, PageCursor cursor, Limit limit) {
+        Long incidentId = access.incidentId();
+        Long reportId = access.reportId();
+        if (reportId == null) {
+            return cursor == null
+                    ? attachmentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
+                    : attachmentRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        }
+        return cursor == null
+                ? attachmentRepository.findForReport(incidentId, reportId, limit)
+                : attachmentRepository.findForReportAfter(incidentId, reportId, cursor.createdAt(), cursor.id(), limit);
     }
 
     /**
@@ -200,7 +224,7 @@ public class AttachmentService {
             throw new AttachmentNotFoundException(attachmentId);
         }
         try {
-            incidentService.findForCurrentUser(attachment.getIncidentId());
+            incidentService.requireVisible(attachment.getIncidentId(), attachment.getReportId());
         } catch (IncidentNotFoundException e) {
             // La misma regla que el detalle; un ciudadano recibe ATTACHMENT_NOT_FOUND, igual que si no existiera
             // (spec 008, criterio 9)
@@ -214,11 +238,11 @@ public class AttachmentService {
     }
 
     // Comun a los dos caminos: acceso, estado de la incidencia, tipo real, saneado de metadatos y huellas
-    private PreparedUpload prepare(Long incidentId, String declaredContentType, InputStream content) {
+    private Upload prepare(Long incidentId, String declaredContentType, InputStream content) {
 
-        IncidentResponse incident = incidentService.findForContribution(incidentId);
-        if (incident.status().isFinal()) {
-            throw new IncidentNotAcceptingAttachmentsException(incidentId, incident.status());
+        IncidentService.Access access = incidentService.findForContribution(incidentId);
+        if (access.status().isFinal()) {
+            throw new IncidentNotAcceptingAttachmentsException(incidentId, access.status());
         }
 
         byte[] received = readAll(content);
@@ -227,8 +251,12 @@ public class AttachmentService {
                 .filter(detected -> detected.matchesDeclared(declaredContentType))
                 .orElseThrow(() -> new AttachmentTypeNotAllowedException(declaredContentType));
         // La huella del objeto es la de los bytes saneados; la de lo recibido identifica la subida al repetir la clave
-        return PreparedUpload.of(type, received, PhotoMetadataStripper.strip(type, received))
-                .forReport(IncidentService.reportOf(incident, currentUserService.currentUserId()));
+        return new Upload(access.incidentId(), PreparedUpload.of(type, received,
+                PhotoMetadataStripper.strip(type, received)).forReport(access.reportId()));
+    }
+
+    // Lo que se va a guardar y en qué incidencia vigente
+    private record Upload(Long operationalIncidentId, PreparedUpload prepared) {
     }
 
     private static byte[] readAll(InputStream content) {
@@ -256,9 +284,9 @@ public class AttachmentService {
         }
     }
 
-    private AttachmentUploadResponse uploadResponse(UUID idempotencyKey, Attachment attachment) {
+    private AttachmentUploadResponse uploadResponse(UUID idempotencyKey, Attachment attachment, Long incidentId) {
         AttachmentResponse response = attachment.getStatus() == AttachmentStatus.AVAILABLE
-                ? toResponse(attachment) : null;
+                ? toResponse(attachment, incidentId) : null;
         String code = attachment.getStatus() == AttachmentStatus.FAILED ? "ATTACHMENT_UPLOAD_FAILED" : null;
         return new AttachmentUploadResponse(idempotencyKey, attachment.getStatus(), response, code);
     }
@@ -271,11 +299,12 @@ public class AttachmentService {
                 .extension();
     }
 
-    private AttachmentResponse toResponse(Attachment attachment) {
+    // incidentId es el de la petición: para el ciudadano, su reporte
+    private AttachmentResponse toResponse(Attachment attachment, Long incidentId) {
 
         return new AttachmentResponse(
                 attachment.getId(),
-                attachment.getIncidentId(),
+                incidentId,
                 attachment.getUploaderId(),
                 attachment.getContentType(),
                 attachment.getSizeBytes(),

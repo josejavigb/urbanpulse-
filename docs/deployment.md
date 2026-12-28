@@ -51,7 +51,7 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `DB_NAME` | `urbanpulse` | Nombre de la base de datos del contenedor. Si lo cambias, cambia también `DB_URL` |
 | `SERVER_PORT` | `8080` | Puerto HTTP del backend |
 | `JWT_PRIVATE_KEY` | **ninguno: obligatorio** | Clave privada RSA de 2048 bits o más que firma los tokens (ADR-0024), en PEM o en Base64 en una línea. Solo la tiene el monolito. Se genera con `node scripts/jwt-keys.mjs`. Sin ella, el backend no arranca |
-| `JWT_PUBLIC_KEY` | **ninguno: obligatorio** | Clave pública del mismo par, que verifica los tokens. La tienen el monolito y cada servicio que verifique tokens. Si no es pareja de la privada, el backend no arranca. Los tests generan su propio par en memoria, así que el CI no necesita ninguna de las dos |
+| `JWT_PUBLIC_KEY` | **ninguno: obligatorio** | Clave pública del mismo par, que verifica los tokens. La tienen el monolito y cada servicio que verifique tokens. Si no es pareja de la privada, el backend no arranca. El servicio de auditoría tampoco arranca sin ella. Los tests generan su propio par en memoria, así que el CI no necesita ninguna de las dos |
 | `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos (se crea al arrancar). Fuera de local, en un volumen persistente (deuda D-13) |
 | `URBANPULSE_AUTO_CLOSE_DAYS` | `7` | Días que una incidencia sigue en `RESOLVED` sin reabrir antes de cerrarse sola (spec `lifecycle/006`). Es el plazo general: el `ADMIN` puede fijar otro por categoría (spec `lifecycle/017`) |
 | `URBANPULSE_AUTO_CLOSE_WARNING_DAYS` | `2` | Días antes del cierre automático en que se avisa al ciudadano, en la app y, si lo tiene activo, por correo (spec `lifecycle/017`); `0` desactiva el aviso. Con un valor negativo el backend no arranca. Con 3 o más, una categoría con el plazo mínimo (3 días) recibe el aviso en la primera ejecución después de resolverse, sin el día de margen de la decisión 2 de la spec |
@@ -72,7 +72,7 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `GRAFANA_ADMIN_PASSWORD` | **ninguno: obligatorio con `--profile observability`** | Contraseña del usuario `admin` de Grafana. Sin ella, Grafana no arranca. Es un secreto: solo en `.env` |
 | `URBANPULSE_ATTACHMENTS_RECONCILE_CRON` | `0 */10 * * * *` | Cuándo corre la conciliación de adjuntos (spec `incidents/016`): cron de Spring; `-` la desactiva. Las demás propiedades de `urbanpulse.incidents.attachments.*` (`upload-in-progress-timeout` 2m, `reservation-ttl` 24h, `max-per-incident` 10, `max-bytes-per-user-per-day` 200MB, `reconcile-after` 15m, `orphan-grace` 24h) solo se cambian en `application.yml` |
 
-Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `AUDIT_SERVICE_KEY` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le pone el perfil `dev`, salvo que `.env` traiga otro en `SPRING_PROFILES_ACTIVE` (por ejemplo, `dev,perf` para medir). Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
+Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose --profile app`, Compose pasa al contenedor del backend `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` y `AUDIT_SERVICE_KEY` de ese `.env` (la `DB_URL` la fija `docker-compose.yml`, apuntando al servicio `postgres`) y le pone el perfil `dev`, salvo que `.env` traiga otro en `SPRING_PROFILES_ACTIVE` (por ejemplo, `dev,perf` para medir). Al servicio de auditoría le pasa `JWT_PUBLIC_KEY`, `AUDIT_SERVICE_KEY` y, si están, `AUDIT_DB_USER` y `AUDIT_DB_PASSWORD`. Fuera de Docker, exporta las variables en tu terminal o configúralas en el IDE.
 
 ### Perfiles
 
@@ -87,7 +87,7 @@ Docker Compose lee automáticamente un `.env` en la raíz. Con `docker compose -
 
 Métricas, alertas y paneles del monolito (ADR-0027, spec `shared/001`). Cómo usarlos en local: [development.md](development.md#observabilidad-prometheus-grafana-y-k6).
 
-- **Puerto de gestión:** Actuator responde en `MANAGEMENT_PORT` (8081), no en el de la API, y solo con `health` y `prometheus`. El *healthcheck* del backend en Docker Compose usa `/actuator/health`. La salud no depende del correo: un SMTP caído no marca el backend como caído.
+- **Puerto de gestión:** Actuator responde en `MANAGEMENT_PORT` (8081), no en el de la API, y solo con `health` y `prometheus`. El *healthcheck* del backend en Docker Compose usa `/actuator/health`. El servicio de auditoría tiene el suyo, en el mismo puerto y también sin publicar; Prometheus lo lee como `job="audit"`. La salud no depende del correo: un SMTP caído no marca el backend como caído.
 - **Perfiles de Docker Compose:**
   - `observability`: Prometheus (`prom/prometheus:v3.5.0`, 15 días de retención), Grafana (`grafana/grafana:12.1.1`) y el exportador de PostgreSQL (`prometheuscommunity/postgres-exporter:v0.17.1`). Prometheus y Grafana solo escuchan en `127.0.0.1`; el exportador no publica puertos.
   - `loadtest`: k6 (`grafana/k6:1.2.2`), que envía sus métricas a Prometheus por *remote write*.
@@ -134,7 +134,7 @@ Qué hace con cada respuesta del receptor: un 2xx es entregado; 400, 409, 422 y 
 
 ### Antes de desplegar fuera de local
 
-- **`JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY`:** un par propio, generado para ese entorno y guardado como secreto. La privada solo en el monolito. Cambiar el par cierra todas las sesiones (ADR-0024).
+- **`JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY`:** un par propio, generado para ese entorno y guardado como secreto. La privada solo en el monolito; la pública, también en el servicio de auditoría. Cambiar el par cierra todas las sesiones (ADR-0024).
 - **Base de datos:** credenciales propias, y backups de PostgreSQL.
 - **Adjuntos:** `URBANPULSE_STORAGE_PATH` en un volumen que sobreviva a los reinicios.
 - **Correo:** las variables `SPRING_MAIL_*` de un SMTP real, o asumir que no se envía correo.
@@ -143,6 +143,7 @@ Qué hace con cada respuesta del receptor: un 2xx es entregado; 400, 409, 422 y 
 - **Perfil:** nunca el perfil `dev`.
 - **Observabilidad:** el puerto de gestión, Prometheus y Grafana nunca abiertos a internet, y `GRAFANA_ADMIN_PASSWORD` como secreto del entorno.
 - **Entrega a los servicios:** `AUDIT_SERVICE_KEY` y `EXTERNAL_DATA_SERVICE_KEY` como secretos del entorno, distintas en cada entorno.
+- **Tablas resumen de la auditoría:** al desplegar la versión que las añade, se reconstruyen una vez ([cómo](../services/audit/README.md#reconstruir-las-tablas-resumen)). Hasta entonces, los indicadores solo cuentan lo recibido desde el despliegue.
 
 ## Integración y entrega continuas
 

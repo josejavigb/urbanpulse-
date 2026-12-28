@@ -32,7 +32,7 @@ record PreparedUpload(AttachmentType type, byte[] bytes, StoredContent expected,
         return new PreparedUpload(type, bytes, expected, receivedSha256, reportId);
     }
 
-    private static String sha256Of(byte[] bytes) {
+    static String sha256Of(byte[] bytes) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException e) {

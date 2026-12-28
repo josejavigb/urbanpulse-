@@ -51,16 +51,17 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             db = container "Base de datos" "Incidencias, usuarios, historial de estados, activos urbanos y contexto." "PostgreSQL 16" "Database"
 
             adjuntos = container "Almacén de adjuntos" "Fotos y vídeos de las incidencias, fuera de la base relacional (RF05)." "Sistema de ficheros (volumen Docker)" "Storage"
+            objetos = container "Almacén de objetos" "Depósito privado con las fotos y los vídeos nuevos; los anteriores se siguen leyendo del disco (ADR-0031)." "API S3 (SeaweedFS en local, Amazon S3 en el despliegue)" "Storage,Futuro"
 
             // Segunda iteración (DD-001, ADR-0022): dos servicios con su base de datos, cada una en su
             // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.
-            auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir (spec lifecycle/020) y, con el DD-003, servirá el panel de auditoría." "Spring Boot (Java 17)"
-            auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y, con el DD-003, tablas resumen del panel." "PostgreSQL 16" "Database"
+            auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir (spec lifecycle/020) y sirve sus consultas e indicadores al auditor y al administrador (spec lifecycle/024)." "Spring Boot (Java 17)"
+            auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y tablas resumen de los indicadores." "PostgreSQL 16" "Database"
             externalDataService = container "Servicio de datos externos" "Base operativa independiente con salud y métricas (spec urbancontext/012). Ingesta y resolución aún futuras (DD-002)." "Spring Boot (Java 17)"
             externalDataDb = container "Base de datos de datos externos" "Base propia del servicio, sin tablas de negocio todavía (spec urbancontext/012)." "PostgreSQL 16" "Database"
 
             // Operación (ADR-0027, spec shared/001): perfiles observability y loadtest de Docker Compose
-            prometheus = container "Prometheus" "Lee y guarda las métricas del backend y de PostgreSQL, y evalúa las alertas." "Prometheus" "Operación"
+            prometheus = container "Prometheus" "Lee y guarda las métricas del backend, del servicio de auditoría y de PostgreSQL, y evalúa las alertas." "Prometheus" "Operación"
             grafana = container "Grafana" "Paneles del servicio, de la base de datos y de la resiliencia." "Grafana" "Operación"
             postgresExporter = container "Exportador de PostgreSQL" "Traduce las estadísticas de PostgreSQL a métricas de Prometheus." "postgres_exporter" "Operación"
             k6 = container "k6" "Genera carga contra la API y envía sus métricas de cliente a Prometheus." "k6" "Operación"
@@ -89,6 +90,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.app -> urbanPulse.api "Envía peticiones de la aplicación" "HTTPS/JSON (REST)"
         urbanPulse.api -> urbanPulse.db "Lee y escribe incidencias, usuarios e historial" "JDBC"
         urbanPulse.api -> urbanPulse.adjuntos "Guarda y recupera fotos y vídeos" "E/S de ficheros"
+        urbanPulse.api -> urbanPulse.objetos "Guarda y recupera fotos y vídeos" "HTTPS (API S3)" "Futuro"
 
         urbanPulse.api -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api -> correo "Solicita el envío de notificaciones de cambio de estado" "SMTP"
@@ -99,13 +101,14 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, repartido por nginx)" "HTTPS/JSON (REST)" "Futuro"
         urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos (spec lifecycle/022)" "HTTP/JSON (outbox, clave de servicio)"
         urbanPulse.api -> urbanPulse.externalDataService "Pide el contexto de cada incidencia nueva desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
-        urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro" "JDBC"
+        urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro y lee las tablas resumen" "JDBC"
         urbanPulse.externalDataService -> urbanPulse.externalDataDb "Conecta con su base y verifica disponibilidad" "JDBC"
         urbanPulse.externalDataService -> datosAbiertos "Refresca distritos, barrios y activos urbanos" "HTTPS (CSV/GeoJSON)" "Futuro"
         urbanPulse.externalDataService -> meteo "Obtiene observaciones meteorológicas" "HTTPS/JSON" "Futuro"
 
         # Operación (ADR-0027)
         urbanPulse.prometheus -> urbanPulse.api "Lee las métricas cada 15 s (/actuator/prometheus, puerto de gestión)" "HTTP"
+        urbanPulse.prometheus -> urbanPulse.auditService "Lee las métricas cada 15 s (/actuator/prometheus, puerto de gestión)" "HTTP"
         urbanPulse.prometheus -> urbanPulse.externalDataService "Descubre el servicio por DNS y lee sus métricas internas" "HTTP"
         urbanPulse.prometheus -> urbanPulse.postgresExporter "Lee las métricas de PostgreSQL cada 15 s" "HTTP"
         urbanPulse.postgresExporter -> urbanPulse.db "Consulta las estadísticas" "SQL"
@@ -138,6 +141,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api.searchModule -> urbanPulse.db "Consulta incidencias y guarda candidatos a duplicado" "JDBC"
         urbanPulse.api.urbanContextModule -> urbanPulse.db "Lee y escribe activos, contexto y observaciones" "JDBC"
         urbanPulse.api.incidentsModule -> urbanPulse.adjuntos "Guarda y recupera fotos y vídeos" "E/S de ficheros"
+        urbanPulse.api.incidentsModule -> urbanPulse.objetos "Guarda y recupera fotos y vídeos" "HTTPS (API S3)" "Futuro"
 
         urbanPulse.api.urbanContextModule -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
@@ -186,7 +190,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         container urbanPulse "Operacion" "Herramientas de operación de los servicios (ADR-0027)." {
             title "[Contenedores] UrbanPulse - observabilidad y pruebas de carga"
             include "element.tag==Operación"
-            include urbanPulse.api urbanPulse.db
+            include urbanPulse.api urbanPulse.db urbanPulse.auditService
             include urbanPulse.externalDataService urbanPulse.externalDataDb
             autoLayout lr
         }

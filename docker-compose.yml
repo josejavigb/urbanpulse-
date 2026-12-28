@@ -71,7 +71,8 @@ services:
       interval: 3s
       retries: 20
 
-  # API en http://127.0.0.1:8082. AUDIT_SERVICE_KEY va en .env o en el entorno; sin ella, el servicio no arranca
+  # API en http://127.0.0.1:8082. AUDIT_SERVICE_KEY y JWT_PUBLIC_KEY van en .env o en el entorno; sin ellas, el servicio
+  # no arranca. La clave privada no llega aquí
   audit-service:
     profiles: [app]
     build: ./services/audit
@@ -84,6 +85,7 @@ services:
       AUDIT_DB_USER: ${AUDIT_DB_USER:-audit}
       AUDIT_DB_PASSWORD: ${AUDIT_DB_PASSWORD:-audit}
       AUDIT_SERVICE_KEY: ${AUDIT_SERVICE_KEY:-}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       # Logs en JSON en Docker (ADR-0027, spec shared/001)
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
     # Solo la API. El puerto de gestión (8081) no se publica

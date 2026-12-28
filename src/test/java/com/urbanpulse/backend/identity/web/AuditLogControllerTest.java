@@ -1,5 +1,6 @@
 package com.urbanpulse.backend.identity.web;
 
+import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -58,6 +59,24 @@ class AuditLogControllerTest {
                 .andExpect(jsonPath("$.items[0].resourceId").value(3))
                 .andExpect(jsonPath("$.items[0].detail").value("Nombre: 'A' → 'B'"))
                 .andExpect(jsonPath("$.nextPageToken").value("siguiente"));
+    }
+
+    @Test
+    void find_returnsTheStatusesOfAStatusChangeAndNullOtherwise() throws Exception {
+        // given: spec lifecycle/027, criterio 20
+        AuditLog closed = entry(9L);
+        ReflectionTestUtils.setField(closed, "fromStatus", "RESOLVED");
+        ReflectionTestUtils.setField(closed, "toStatus", "CLOSED");
+        when(auditLog.find(null, null, null, null, null, 20, null))
+                .thenReturn(new CursorPage<>(List.of(closed, entry(8L)), null));
+
+        // when / then
+        mvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].fromStatus").value("RESOLVED"))
+                .andExpect(jsonPath("$.items[0].toStatus").value("CLOSED"))
+                .andExpect(jsonPath("$.items[1].fromStatus").value(nullValue()))
+                .andExpect(jsonPath("$.items[1].toStatus").value(nullValue()));
     }
 
     @Test
