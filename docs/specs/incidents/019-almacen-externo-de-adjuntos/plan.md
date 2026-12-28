@@ -61,7 +61,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
 - **Ficheros:** `application.yml` (`spring.jpa.open-in-view: false`). Va en su propio commit, para poder revertirlo solo.
 - **Test:** `AttachmentConnectionUsageIntegrationTest.keyedUpload_whileStorageIsWriting_holdsNoConnection`: por HTTP, con el doble detenido dentro de `store`, el pool no tiene conexiones en uso. En rojo antes del cambio.
 - **Verificar:** el test y después `./mvnw -B verify` completo, que pidieron Nacho y Juanjo: buscar `LazyInitializationException` en la salida. Si falla otro módulo, se corrige con su dueño; no se arregla aquí.
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Subida sin clave y descarga sin retener la conexión (criterio 9)
 
