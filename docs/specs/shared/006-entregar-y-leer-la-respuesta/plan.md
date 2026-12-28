@@ -93,7 +93,7 @@ Todo el cambio vive en `shared.delivery`. `deliver` no cambia de comportamiento:
 - [x] `docs/api/openapi.json` no cambia (no hay rutas nuevas)
 - [x] `ModularityTests` en verde (`DeliveryReply` en el paquete público de `shared.delivery`)
 - [x] Subagente `spec-verifier`: listo, sin bloqueantes; sus menores, corregidos
-- [ ] `/code-review` sobre el diff
+- [x] `/code-review` sobre el diff: encontró que un 4xx con el cuerpo lento se reintentaba como transitorio; arreglado (solo se lee el cuerpo de los 2xx) con su regresión, `deliverAndRead_withASlowErrorBody_classifiesByTheStatusLikeDeliver`
 
 ## ¿Qué haría fallar esto?
 

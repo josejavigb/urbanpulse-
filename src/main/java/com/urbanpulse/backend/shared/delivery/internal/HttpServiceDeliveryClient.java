@@ -233,12 +233,14 @@ class HttpServiceDeliveryClient implements ServiceDeliveryClient {
     }
 
     /**
-     * Envía y lee el cuerpo, como mucho max-response-bytes, dentro del tiempo del intento: una respuesta que deja de
-     * llegar cuenta como tiempo agotado, igual que si no llegaran las cabeceras.
+     * Envía y lee el cuerpo de un 2xx, como mucho max-response-bytes, dentro del tiempo del intento: una respuesta que
+     * deja de llegar cuenta como tiempo agotado, igual que si no llegaran las cabeceras. El de cualquier otro código no
+     * se lee: se decide con el código, como en deliver.
      */
     private Response sendReading(HttpRequest request, Duration timeout) throws IOException, InterruptedException {
         CompletableFuture<HttpResponse<LimitedBody.Body>> future =
-                http.sendAsync(request, info -> new LimitedBody(properties.maxResponseBytes()));
+                http.sendAsync(request, info -> info.statusCode() >= 200 && info.statusCode() < 300
+                        ? new LimitedBody(properties.maxResponseBytes()) : LimitedBody.skipped());
         try {
             HttpResponse<LimitedBody.Body> response = future.get(timeout.toNanos(), TimeUnit.NANOSECONDS);
             return new Response(response.statusCode(), response.headers(), response.body());

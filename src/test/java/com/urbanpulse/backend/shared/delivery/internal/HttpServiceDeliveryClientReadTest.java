@@ -24,6 +24,7 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -241,6 +242,28 @@ class HttpServiceDeliveryClientReadTest {
         assertThat(reply).isEqualTo(new DeliveryReply<Context>(false, status, null));
         assertThat(receiver.received()).hasSize(1);
         verify(failedEvents).record("external-data", envelope, status);
+    }
+
+    @Test
+    @Tag("regression")
+    void deliverAndRead_withASlowErrorBody_classifiesByTheStatusLikeDeliver() {
+        // given: un 422 y un 401 cuyas cabeceras llegan a tiempo y el cuerpo no; 500 ms por intento
+        HttpServiceDeliveryClient client = client(properties(Duration.ofMillis(500), Duration.ofSeconds(2), 262_144));
+        EventEnvelope rejected = envelope();
+        receiver.reply(Reply.stalledBody(422, Duration.ofSeconds(5)));
+
+        // when / then: criterio 6, el 422 es un rechazo definitivo, no un tiempo agotado
+        assertThat(client.deliverAndRead("external-data", rejected, Context.class))
+                .isEqualTo(new DeliveryReply<Context>(false, 422, null));
+        verify(failedEvents).record("external-data", rejected, 422);
+        assertThat(receiver.received()).hasSize(1);
+
+        // and: criterio 5, el 401 cuenta como error de clave y no se reintenta
+        receiver.reply(Reply.stalledBody(401, Duration.ofSeconds(5)));
+        assertThatThrownBy(() -> client.deliverAndRead("external-data", envelope(), Context.class))
+                .isInstanceOf(DeliveryUnavailableException.class).hasMessageContaining("clave");
+        assertThat(receiver.received()).hasSize(2);
+        assertThat(meters.counter("sli_outbox_auth_errors", "destination", "external-data").count()).isEqualTo(1.0);
     }
 
     @Test

@@ -36,6 +36,40 @@ final class LimitedBody implements HttpResponse.BodySubscriber<LimitedBody.Body>
         this.maxBytes = maxBytes;
     }
 
+    /**
+     * Para las respuestas que no son 2xx: no lee el cuerpo y termina en cuanto llegan las cabeceras, así que un cuerpo
+     * lento no cambia la decisión, que se toma con el código (spec shared/006, criterios 5 y 6).
+     */
+    static HttpResponse.BodySubscriber<Body> skipped() {
+        return new HttpResponse.BodySubscriber<>() {
+
+            @Override
+            public CompletionStage<Body> getBody() {
+                return CompletableFuture.completedFuture(null);
+            }
+
+            @Override
+            public void onSubscribe(Flow.Subscription subscription) {
+                subscription.cancel();
+            }
+
+            @Override
+            public void onNext(List<ByteBuffer> items) {
+                // nada que leer
+            }
+
+            @Override
+            public void onError(Throwable failure) {
+                // ya está terminado
+            }
+
+            @Override
+            public void onComplete() {
+                // ya está terminado
+            }
+        };
+    }
+
     @Override
     public CompletionStage<Body> getBody() {
         return result;
