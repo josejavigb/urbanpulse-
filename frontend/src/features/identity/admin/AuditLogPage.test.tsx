@@ -75,6 +75,21 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(screen.queryByText('FAILED_EVENT_RESENT')).not.toBeInTheDocument()
   })
 
+  it('muestra en texto las acciones de unir y separar (spec incidents/018)', async () => {
+    const merged = entry(12, { action: 'INCIDENT_MERGED', resourceType: 'INCIDENT', resourceId: 120, actorId: 8, actorName: 'Olga Operadora', detail: 'absorbedUuid=0f8fad5b-d9cb-469f-a165-70867728950e' })
+    const split = entry(13, { action: 'INCIDENT_SPLIT', resourceType: 'INCIDENT', resourceId: 120, actorId: 8, actorName: 'Olga Operadora', detail: 'newUuid=7c9e6679-7425-40de-944b-e07fc1f90ae7' })
+    auditRespond(() => ({ items: [split, merged] }))
+    await open('/audit-logs')
+
+    const [first, second] = entries()
+    expect(first).toHaveTextContent('Reporte separado')
+    expect(first).toHaveTextContent('newUuid=7c9e6679-7425-40de-944b-e07fc1f90ae7')
+    expect(second).toHaveTextContent('Incidencias unidas')
+    expect(second).toHaveTextContent('Incidencia 120 · Olga Operadora')
+    expect(screen.queryByText('INCIDENT_MERGED')).not.toBeInTheDocument()
+    expect(screen.queryByText('INCIDENT_SPLIT')).not.toBeInTheDocument()
+  })
+
   it('muestra en texto las acciones del plazo de cierre en /audit-logs (spec lifecycle/017, criterio 30)', async () => {
     const set = entry(7, { action: 'AUTO_CLOSE_DEADLINE_SET', actorId: 7, actorName: 'Ana Admin', detail: 'plazo general → 15 días' })
     const removed = entry(8, { action: 'AUTO_CLOSE_DEADLINE_REMOVED', actorId: 7, actorName: 'Ana Admin', detail: '15 días → plazo general' })
