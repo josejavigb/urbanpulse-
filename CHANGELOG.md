@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Pantallas para unir, ver y separar reportes, diseño en borrador (spec `frontend/023`, issue #390, F3): el personal verá de qué reportes viene una incidencia, y el operador podrá separar uno desde el detalle y unir dos desde los posibles duplicados. En dos entregas, cada una con su plan. Sin código todavía.
 - Indicadores de trabajo en `/audit-panel`: actividad, tiempo en cada estado, actividad por persona y reabiertas y rechazadas, con su periodo (spec `frontend/022`, issue #206).
 - Panel de auditoría con la historia de cada incidencia, en `/audit-panel`, para `AUDITOR` y `ADMIN` (spec `frontend/022`, issue #206). Se abre desde la cabecera del auditor, desde Administración o desde una entrada de `/audit-logs`.
 - Qué puede hacer cada persona en una incidencia lo dice el servidor (spec `lifecycle/023`, issue #394): `GET /api/v1/incidents/{id}/available-actions` devuelve sus acciones y si puede comentar y adjuntar. La web pinta esa respuesta y deja de tener su propia copia de las reglas. `UserDirectory.teamNameOf` da el nombre de un equipo.
