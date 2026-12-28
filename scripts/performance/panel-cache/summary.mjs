@@ -32,10 +32,11 @@ const COLUMNS = ['peticiones', 'fallos', 'p95_ms', 'p99_ms', 'calculos', 'consul
 const out = ['# Indicadores del panel, sin caché y con ella', '', description,
   'Cada cifra es la mediana (mínimo–máximo) de las repeticiones.', ''];
 for (const [name, title] of Object.entries(TITLES)) {
+  const ofCase = rows.filter((row) => row.caso === name);
+  if (ofCase.length === 0) continue;
   out.push(`## ${title}`, '',
     '| A la vez | Caché | Peticiones | Fallos | p95 ms | p99 ms | Cálculos | Consultas | ms de base | Aciertos % | Expulsiones |',
     '|---|---|---|---|---|---|---|---|---|---|---|');
-  const ofCase = rows.filter((row) => row.caso === name);
   for (const vus of new Set(ofCase.map((row) => row.a_la_vez))) {
     for (const cache of ['off', 'on']) {
       const group = ofCase.filter((row) => row.a_la_vez === vus && row.cache === cache);

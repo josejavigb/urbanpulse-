@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Mide los indicadores del panel sin caché y con ella (spec search/015).
 #
-#   bash scripts/performance/panel-cache/run.sh [--quick]
+#   bash scripts/performance/panel-cache/run.sh [--quick] [--distinct]
 #
 # Necesita Docker, Node, curl y git. Usa sus propios contenedores, red y volumen, sin Docker Compose.
 # Mide la aplicación tal como está en el último commit (HEAD), no el árbol de trabajo.
 # --quick solo comprueba que el guion funciona, con 1.000 incidencias: sus cifras no valen.
+# --distinct mide solo el operador con filtros distintos, el caso en el que la caché no ayuda.
 set -euo pipefail
 # Git Bash convierte en rutas de Windows lo que parece una ruta, también las de dentro de los contenedores
 export MSYS_NO_PATHCONV=1
@@ -16,13 +17,15 @@ fail() { echo "run.sh: $*" >&2; exit 1; }
 
 # SAME: segundos con los mismos filtros, para que un resultado de 30 s caduque dos veces.
 # SHORT y LONG: segundos de los demás casos; con 10 a la vez salen pocas peticiones, así que se mide más rato
-SIZE=100000 REPETITIONS=3 LOADS="1 4 10" WARMUP=30 SAME=70 SHORT=20 LONG=60 NOTE=""
-case "${1:-}" in
-  "") ;;
-  --quick) SIZE=1000 REPETITIONS=1 LOADS="4" WARMUP=3 SAME=4 SHORT=4 LONG=4
-    NOTE="**Pasada corta (--quick): solo comprueba que el guion funciona. Sus cifras no valen.** " ;;
-  *) fail "opción desconocida: $1" ;;
-esac
+SIZE=100000 REPETITIONS=3 LOADS="1 4 10" WARMUP=30 SAME=70 SHORT=20 LONG=60 NOTE="" ONLY_DISTINCT=false
+for option in "$@"; do
+  case "$option" in
+    --quick) SIZE=1000 REPETITIONS=1 LOADS="4" WARMUP=3 SAME=4 SHORT=4 LONG=4
+      NOTE="**Pasada corta (--quick): solo comprueba que el guion funciona. Sus cifras no valen.** " ;;
+    --distinct) ONLY_DISTINCT=true ;;
+    *) fail "opción desconocida: $option" ;;
+  esac
+done
 
 HERE=scripts/performance/panel-cache
 LABEL=urbanpulse.panel-cache-bench
@@ -221,6 +224,10 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
     start_app "$cache"
     echo "Calentando..."
     warm_up "$OPERATOR_TOKEN"
+    if [[ $ONLY_DISTINCT == true ]]; then
+      for vus in $LOADS; do measure "$rep" operator distinct "$vus" "$cache"; done
+      continue
+    fi
     warm_up "$TECHNICIAN_TOKEN"
     for vus in $LOADS; do
       measure "$rep" operator month "$vus" "$cache"
@@ -233,7 +240,9 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
 done
 
 echo
-node "$HERE/summary.mjs" "$OUT" "${NOTE}Commit $COMMIT, $SIZE incidencias. Mismos filtros: $SAME s por ejecución. Los demás casos: $SHORT s, y $LONG s con 10 a la vez."
+SECONDS_NOTE="Mismos filtros: $SAME s por ejecución. Los demás casos: $SHORT s, y $LONG s con 10 a la vez."
+if [[ $ONLY_DISTINCT == true ]]; then SECONDS_NOTE="Solo filtros distintos: $SHORT s por ejecución, y $LONG s con 10 a la vez."; fi
+node "$HERE/summary.mjs" "$OUT" "${NOTE}Commit $COMMIT, $SIZE incidencias. $SECONDS_NOTE"
 echo "Ejecuciones: $((SECONDS - began)) s. Resultados en $OUT/"
 if awk -F, 'NR > 1 && $6 > 0 { found = 1 } END { exit !found }' "$CSV"; then
   fail "hay peticiones fallidas: mira la columna de fallos antes de usar las cifras"
