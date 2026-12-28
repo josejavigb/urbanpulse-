@@ -95,7 +95,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - Los dos últimos usan un proxy TCP mínimo en el test, que reenvía la petición a SeaweedFS y corta antes de devolver la respuesta.
   - Frontend: comprobar que un test ya cubre el aviso del fichero que ha fallado y el enlace al detalle; si no, añadirlo.
 - **Verificar:** `./mvnw -Dtest='S3StorageOutageIntegrationTest,AttachmentReconciliation*Test' test` y `cd frontend && npm test -- --run NewIncidentPage`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. SeaweedFS en Docker Compose (criterio 12)
 

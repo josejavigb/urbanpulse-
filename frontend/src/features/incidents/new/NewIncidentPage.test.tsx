@@ -385,6 +385,7 @@ describe('Nueva incidencia: envío y subidas', () => {
   it.each([
     [409, 'INCIDENT_NOT_ACCEPTING_ATTACHMENTS', 'Esta incidencia ya no admite archivos.'],
     [500, 'INTERNAL_ERROR', 'Ha fallado algo en el servidor.'],
+    [503, 'ATTACHMENT_STORAGE_UNAVAILABLE', 'El almacén de archivos no está disponible.'],
   ])('criterio 9: una subida con %s indica su motivo en el resumen', async (status, code, reason) => {
     const { bodies } = mockCreate(() => problem(status, code))
     await renderPage()

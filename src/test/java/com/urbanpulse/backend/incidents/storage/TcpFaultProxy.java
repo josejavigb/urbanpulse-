@@ -22,7 +22,9 @@ public final class TcpFaultProxy implements AutoCloseable {
         /** Acepta la conexion y no responde nunca. */
         HANG,
         /** Reenvia la peticion y corta cuando llega la respuesta, sin devolverla: el almacen ya ha hecho el trabajo. */
-        CUT_RESPONSE
+        CUT_RESPONSE,
+        /** No escucha: las conexiones se rechazan, como con el almacen parado. */
+        REFUSE
     }
 
     private final String upstreamHost;
@@ -31,12 +33,12 @@ public final class TcpFaultProxy implements AutoCloseable {
     private final Set<Socket> open = ConcurrentHashMap.newKeySet();
     private final AtomicInteger accepted = new AtomicInteger();
     private volatile Mode mode = Mode.FORWARD;
-    private final ServerSocket server;
+    private ServerSocket server;
 
     public TcpFaultProxy(String upstreamHost, int upstreamPort) {
         this.upstreamHost = upstreamHost;
         this.upstreamPort = upstreamPort;
-        this.server = listen();
+        this.server = listen(0);
         this.port = server.getLocalPort();
     }
 
@@ -44,10 +46,21 @@ public final class TcpFaultProxy implements AutoCloseable {
         return "http://127.0.0.1:" + port;
     }
 
-    /** Cambia el modo y corta las conexiones abiertas, para que las guardadas por el cliente no sigan en el anterior. */
-    public void mode(Mode newMode) {
+    /**
+     * Cambia el modo y corta las conexiones abiertas, para que las guardadas por el cliente no sigan en el anterior.
+     *
+     * @return si ha cortado alguna
+     */
+    public synchronized boolean mode(Mode newMode) {
         mode = newMode;
+        if (newMode == Mode.REFUSE) {
+            closeQuietly(server);
+        } else if (server.isClosed()) {
+            server = listen(port);
+        }
+        boolean anyOpen = !open.isEmpty();
         cutAll();
+        return anyOpen;
     }
 
     /** Conexiones aceptadas desde que se creo. */
@@ -58,14 +71,13 @@ public final class TcpFaultProxy implements AutoCloseable {
     /** Deja de escuchar: las conexiones nuevas se rechazan. */
     @Override
     public void close() {
-        closeQuietly(server);
-        cutAll();
+        mode(Mode.REFUSE);
     }
 
-    private ServerSocket listen() {
+    private ServerSocket listen(int onPort) {
         try {
             ServerSocket socket = new ServerSocket();
-            socket.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0), 200);
+            socket.bind(new InetSocketAddress(InetAddress.getByName("127.0.0.1"), onPort), 200);
             daemon(() -> accept(socket));
             return socket;
         } catch (IOException e) {
