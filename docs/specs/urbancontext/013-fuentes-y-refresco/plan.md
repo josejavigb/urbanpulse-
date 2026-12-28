@@ -9,6 +9,15 @@ activa ningún proveedor ni se implementan contratos de 014 por esta excepción.
 
 ## 1. Único núcleo geo/parser y compilación reproducible
 
+**Revisión pendiente del paso1 (28/12):** Nacho ha rechazado `libs/urban-data`
+en [su revisión](https://github.com/josejavigb/urbanpulse-/pull/402#pullrequestreview-6531910680)
+por el impacto en los builds. Propone copia por proceso y equivalencia con los
+mismos fixtures/tests, con actualización de ADR-0006 y AGENTS.md por él. No se
+acepta unilateralmente esa excepción ni se copia código: faltan acuerdo con
+Fernando y formalización de la regla. El diseño de biblioteca siguiente queda
+como propuesta anterior sin autorización de ejecución. Los pasos independientes
+ya aprobados no requieren mover el núcleo para continuar.
+
 - Ficheros propuestos: `libs/urban-data/pom.xml`, `libs/urban-data/src/main/java/`
   con las cuatro clases puras de `shared.geo` y núcleo del parser municipal;
   sus tests. Mantener nombres públicos geo; `package-info` Modulith sigue en
@@ -121,6 +130,27 @@ activa ningún proveedor ni se implementan contratos de 014 por esta excepción.
 
 ## 6. Presupuesto, refresco, retención y concurrencia
 
+- Ciclo explícito implementado en `refresh/AemetRefreshCoordinator`: conecta
+  las reservas persistidas, el cliente restringido, metadatos/normalización,
+  publicación y purga en una transacción final. La tanda configurada se publica
+  solo si todas sus descargas/validaciones han terminado y conserva la copia
+  anterior ante un fallo; no hace selección por distancia ni emite contexto.
+  Cada HTTP comprueba también propietario vigente antes de gastar presupuesto.
+  HTTP queda fuera de las transacciones; no se añade bean/scheduler ni se activa
+  AEMET. El ciclo realiza un intento; el retry/circuito común sigue pendiente.
+- `AemetRefreshIntegrationTest`:10tests correctos con PostgreSQL16/HTTP simulado,
+  reloj controlado y nuevas instancias. Cadencia/presupuesto persistidos,
+  429 y recuperación al vencer la pausa, 401 sin bucle, reserva abandonada,
+  caducidad entre llamadas y antes de publicar, descarga/metadatos incompletos
+  y rollback de escrituras parciales ante fallo SQL. No equivale a matar y
+  reiniciar una JVM ni a consumir cuota real.
+- Antes de cablear retry/circuito: el POM externo todavía no incluye
+  Resilience4j aunque el monolito usa2.4.0. El paso5 dice «sin dependencia nueva».
+  Se propone aclarar y aprobar en este plan la incorporación acotada de
+  `resilience4j-circuitbreaker` y `resilience4j-retry`2.4.0 en el POM propio,
+  reutilizando ADR-0025. No se añade esa dependencia ni se crea un circuito
+  artesanal mientras esta discrepancia del plan no esté resuelta.
+
 - Primitivas independientes añadidas: `RefreshPolicy` interpreta Retry-After
   (segundos/fecha HTTP, fallback próximo ciclo al menos1h) y limita un retry
   transitorio; `RefreshStateStore.publishIfOwned` impide publicar desde una
@@ -176,17 +206,18 @@ registrar comandos/salida reales; no marcar CA por preparar esta tabla.
 
 ### Verificación del incremento independiente · 28/12/2026
 
-- Suite completa actual del servicio: **58 tests, 0 fallos/errores/skips**,
+- Suite completa actual del servicio: **68 tests, 0 fallos/errores/skips**,
   `./mvnw -f services/external-data/pom.xml -B verify`, BUILD SUCCESS.
 - Incluye 9 de normalización AEMET,3 de edad,12 de cliente AEMET,4 de descarga
-  municipal y1 de SSL bundle,3 de política y regresiones PostgreSQL/operación.
+  municipal y1 de SSL bundle,3 de política,10 del ciclo/recuperación y regresiones
+  PostgreSQL/operación.
   Cuatro comprobaciones Node de Compose/wrapper correctas.
 - TDD: compilación roja por ausencia inicial de parser/clientes, después verde.
   Sin clave real ni solicitudes de red a proveedores. Fixtures y certificado
   copiados byte a byte; huellas comparadas con originales versionados.
 - No se modifican fuentes/pom/OpenAPI del monolito ni se repiten sus2986tests
   anteriores sin cambios. No se declaran completos CA1/3/5/6/7/8: faltan el
-  núcleo geo/parser, la orquestación/configuración, resiliencia y métricas
+  núcleo geo/parser, la orquestación programada/configuración, resiliencia y métricas
   de negocio, así como pruebas de recuperación completa y validación real.
 
 P5 toca geo/parser propios y servicio nuevo. Cambios de build compartidos

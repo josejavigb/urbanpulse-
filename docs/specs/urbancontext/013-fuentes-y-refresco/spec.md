@@ -152,8 +152,11 @@ Sin rutas de negocio nuevas: OpenAPI externo conserva únicamente lo implementad
   autoriza expresamente comenzar por paso 2 sin esperar la biblioteca. Solo se
   implementa la persistencia independiente. El ADR necesita otra aprobación
   para aceptación formal y no se cambia a accepted unilateralmente.
-- [PENDIENTE] Nacho: conformidad del empaquetado compartido antes de paso 1.
-  No se copia ni reimplementa geo/parser mientras tanto.
+- [REVISIÓN PENDIENTE] Nacho rechazó libs/urban-data el28/12 en
+  [#402](https://github.com/josejavigb/urbanpulse-/pull/402#pullrequestreview-6531910680)
+  y propone una copia por proceso con fixtures/tests equivalentes y cambio de
+  ADR-0006/AGENTS.md. Es una alternativa, no una regla ya aceptada. Falta acuerdo
+  con Fernando y formalización antes de revisar/ejecutar paso1; no se copia geo/parser.
 - [VALIDACIÓN EXTERNA] No se acredita cuota contractual ni plazo de URLs con
   estas muestras. La consulta de documentación pública desde esta comprobación
   quedó bloqueada por la pasarela de red (CONNECT 403), no por AEMET. El límite

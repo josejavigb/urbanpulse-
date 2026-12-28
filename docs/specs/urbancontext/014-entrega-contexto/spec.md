@@ -48,15 +48,16 @@ Javier confirma que search no consume fotos y acepta esa decisión. No se vuelve
 a pedir ese acuerdo. Fotos F-A/F-B son las instantáneas de cada reporte original,
 con sus propios punto/instante/procedencia y selección histórica, no dos fuentes
 intercambiables. Actualizarlas retroactivamente queda aplazado como D-UC6.
-Los eventos están publicados en la PR #407 (head b5418f70), aún no integrada:
+Los eventos están publicados en la PR #407 (head revisado e5cd66ee), aún no integrada:
 IncidentsMerged(survivorId/survivorUuid,absorbedId/absorbedUuid,actorId,occurredAt)
 y IncidentReportSplit(originId/originUuid,newIncidentId/newUuid,reportId,
 reporterId,actorId,occurredAt). Son eventos internos del monolito, no el sobre
 HTTP externo. Split NO publica IncidentCreated. P5 revisó el contrato y ejecutó
 41 tests de P2/modularidad, sin afirmar implementado el consumidor de 014.
 Se persistirá referencia aunque llegue antes que la foto. No usar idOf(UUID
-absorbida), que redirige, para reidentificar historia. La PR mantiene pendientes
-D-39 (auditoría) y complemento lifecycle; no se simula su integración.
+absorbida), que redirige, para reidentificar historia. La corrección de D-39
+fue verificada/aprobada desde P5 con29tests de unión/split y26 de auditoría UI.
+El complemento lifecycle sigue pendiente; no se simula la integración de la PR.
 
 ## Contrato propuesto, todavía no aprobado
 
@@ -70,14 +71,18 @@ política de versionado deben cerrarse antes del plan y del OpenAPI. Para POST
 se conserva 201/200 de ADR-0023, sin aceptar por accidente el 200/200 del ejemplo
 histórico de DD-002. El X-Request-ID no forma parte de la identidad de entrega.
 
-**Conforme por Fernando; pendiente de conformidad de Nacho:** `ServiceDeliveryClient.deliver` solo
+**Conforme por Fernando y Nacho (28/12, revisión de #402):** `ServiceDeliveryClient.deliver` solo
 devuelve el estado de entrega, no el cuerpo de resolución. El monolito necesita
 el resultado para guardar la foto en su transacción. Se propone ampliar el
 cliente común con un **método nuevo** (`deliverAndRead`, nombre propuesto)
 para leer una respuesta tipada. `deliver` no cambia: auditoría y sus consumidores
 conservan firma/comportamiento. El nuevo método reutiliza clasificación de
-errores, circuito, reintentos y failed_events. No se implementa ni se copia un
-cliente alternativo sin su aprobación. Un callback requeriría su propio diseño
+errores, circuito, reintentos y failed_events. Nacho implementa la ampliación
+en su módulo/spec; P5 no modifica shared.delivery. Condiciones confirmadas:
+2xx cuyo cuerpo no puede leerse se conserva en failed_events, sin reintento
+infinito, y límite máximo de respuesta. DTO/versión y valor del límite se
+cerrarán en la spec antes del plan; el cliente común debe ser genérico para
+no depender de clases P5. Un callback requeriría su propio diseño
 de entrega durable y no se da por existente.
 
 La instantánea externa declarará únicamente rutas implementadas. Las rutas
@@ -150,10 +155,12 @@ de producción sin acuerdo, ni usar repositorios internos.
 
 ## Preguntas que impiden pasar a plan
 
-1. **Nacho:** conformidad al método nuevo del cliente común para devolver cuerpo
-   tipado, sin cambiar `deliver` ni auditoría; identidad persistida una vez,
-   DTO/tipo/versión y retención de recibos frente a reentregas. Fernando ya está
-   conforme con ampliar el cliente de esa forma; no se le vuelve a preguntar.
+1. **Nacho/P5:** la conformidad al método nuevo ya está confirmada; no se vuelve
+   a solicitar. Falta concretar DTO/tipo/versión, límite de respuesta y retención
+   de recibos frente a reentregas. El contenido propuesto procede de la sección
+   «Respuesta de resolución» de DD-002: UUID, versión, punto/instante originales,
+   fechas/procedencia/calidad, territorios, candidatos acotados y weather opcional;
+   sin Long internos. No es todavía un record/contrato aprobado.
 2. **Nacho/P5:** copia mínima paginada id/nombre/versión y sincronización de
    distritos antes de retirar datos locales, conservando ADR-0015 y 0/1/N.
    Javier ya confirmó el evento de conjunto completo descrito arriba.

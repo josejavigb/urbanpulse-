@@ -86,8 +86,9 @@ campaña Exp2 se mantiene separada en v0.2.0 y no usa este Compose.
 
 ## Siguientes incrementos
 
-013 está aprobada por Fernando y tiene su paso 2 implementado; biblioteca
-compartida pendiente de Nacho. 014 sigue borrador, sin implementar contratos pendientes:
+013 está aprobada por Fernando y tiene su paso 2 implementado; el empaquetado
+geo/parser debe revisarse tras el rechazo de la biblioteca por Nacho y su
+propuesta de copia por proceso, aún sin formalizar. 014 sigue borrador:
 [013 · Fuentes/AEMET/refresco](../../docs/specs/urbancontext/013-fuentes-y-refresco/spec.md)
 y [014 · Entrega/identidad/distritos](../../docs/specs/urbancontext/014-entrega-contexto/spec.md).
 Las muestras AEMET se sanean antes de versionarlas; nunca incluir la clave.
@@ -120,7 +121,7 @@ intervalo de lluvia y hashes; un dato ausente no se convierte en cero. Unidades
 o descripciones no reconocidas fallan de forma conservadora. Las fixtures de
 tests son copias exactas de las [muestras y atribución AEMET](../../docs/specs/urbancontext/013-fuentes-y-refresco/samples/README.md).
 `WeatherObservationAge` comprueba edad/futuro; la distancia y selección final
-esperan la biblioteca geo compartida.
+esperan el acuerdo y formalización del núcleo geo/parser por proceso.
 
 `AemetClient` realiza operación autenticada y descargas restringidas, con TLS,
 sin redirecciones, límites de cuerpo y tiempos finitos. Reserva cada llamada
@@ -145,3 +146,21 @@ con validación TLS y de hostname y sin seguir redirecciones. No está registrad
 como bean ni descarga al arrancar. La normalización y publicación atómica del
 lote municipal requieren todavía el parser compartido pendiente; la descarga
 aislada no acredita la importación completa ni una validación de red real.
+
+## Ciclo AEMET explícito y recuperación (013)
+
+`AemetRefreshCoordinator` conecta las primitivas ya implementadas sin registrarse
+como bean ni programar tareas. Recibe Clock, configuración y fábrica del cliente;
+no conserva la clave. Solo una tarea con reserva vigente puede gastar llamadas y
+publicar. HTTP se ejecuta fuera de transacciones. La tanda de estaciones se
+normaliza antes de publicar; publicación, purga y próxima fecha se confirman
+juntas. Una descarga/metadatos inválidos o fallo de BD conservan la copia anterior.
+
+Cadencia, presupuesto y pausas429 están en PostgreSQL y sobreviven a nuevas
+instancias del coordinador. Una reserva abandonada permite recuperar el trabajo
+al caducar; la tarea antigua no puede seguir descargando ni publicar después.
+Los tests prueban estas condiciones sin llamadas reales ni reinicio completo de
+JVM. Este ciclo hace un intento, no incorpora todavía el retry/circuito común.
+El plan identifica la aclaración pendiente del POM para reutilizar Resilience4j.
+La programación/configuración final y la activación del proveedor siguen pendientes;
+no hay que introducir una clave ni ejecutar una importación manual por este cambio.
