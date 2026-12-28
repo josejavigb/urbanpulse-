@@ -25,6 +25,7 @@ import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -99,8 +100,11 @@ class AssignmentServiceTest {
     @BeforeEach
     void setUp() {
         service = new AssignmentService(incidentService, catalogService, currentUserService, assignmentRepository,
-                statusChangeRepository, eventPublisher, statusChangeMetrics, userDirectory);
+                new StatusChangeRecorder(statusChangeRepository, statusChangeMetrics, eventPublisher), eventPublisher,
+                userDirectory, new ActionRules(incidentService, currentUserService,
+                        new TechnicianAssignmentRules(assignmentRepository, userDirectory)));
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
+        givenRole(Role.OPERATOR);
         when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(true);
         when(statusChangeRepository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(assignmentRepository.saveAndFlush(any(Assignment.class)))
@@ -495,10 +499,11 @@ class AssignmentServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    @EnumSource(value = Role.class, names = {"OPERATOR", "ADMIN"})
     void history_asStaff_returnsNewestFirst(Role role) {
         // given (criterio 15)
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        givenRole(role);
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
         when(assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(42L, Limit.of(3)))
                 .thenReturn(List.of(assignmentOf(2L), assignmentOf(1L)));
 
@@ -515,9 +520,10 @@ class AssignmentServiceTest {
     @Test
     void history_withToken_queriesAfterCursor() {
         // given
+        givenRole(Role.OPERATOR);
         Instant cursorTime = Instant.parse("2026-10-30T10:00:00Z");
         String token = new PageCursor(cursorTime, 10L).encode();
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
         when(assignmentRepository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
                 .thenReturn(List.of(assignmentOf(9L), assignmentOf(8L), assignmentOf(7L)));
 
@@ -547,7 +553,8 @@ class AssignmentServiceTest {
     @Test
     void history_onMissingIncident_propagates404() {
         // given (criterio 17)
-        when(incidentService.findById(42L)).thenThrow(new IncidentNotFoundException(42L));
+        givenRole(Role.OPERATOR);
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(
@@ -560,6 +567,9 @@ class AssignmentServiceTest {
 
     @Test
     void history_withUndecodableToken_throws400WithoutReadingIncidentOrHistory() {
+        // given
+        givenRole(Role.OPERATOR);
+
         // when
         PageCursor.InvalidPageTokenException exception = catchThrowableOfType(
                 () -> service.history(42L, 20, "%%%"), PageCursor.InvalidPageTokenException.class);
@@ -567,6 +577,55 @@ class AssignmentServiceTest {
         // then
         assertThat(exception).isNotNull();
         verifyNoInteractions(incidentService, assignmentRepository);
+    }
+
+    @Test
+    @Tag("regression")
+    void history_asTechnician_returnsOnlyTheActiveAssignmentAndIgnoresTheToken() {
+        // given (spec lifecycle/023, criterio 6)
+        givenRole(Role.TECHNICIAN);
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(assignmentOf(2L)));
+
+        // when
+        CursorPage<AssignmentResponse> page = service.history(42L, 20, "%%%");
+
+        // then
+        assertThat(page.items()).extracting(AssignmentResponse::id).containsExactly(2L);
+        assertThat(page.nextPageToken()).isNull();
+        verify(assignmentRepository).findByIncidentIdAndEndedAtIsNull(42L);
+        verifyNoMoreInteractions(assignmentRepository);
+    }
+
+    @Test
+    void history_withRepeatedPeopleAndTeams_looksEachUpOnce() {
+        // given (spec lifecycle/023, criterio 5)
+        givenRole(Role.OPERATOR);
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        Instant start = Instant.parse("2026-10-30T10:00:00Z");
+        Assignment first = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, start, null, 5L);
+        Assignment second = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, start, null, 5L);
+        first.acceptBy(9L);
+        second.acceptBy(9L);
+        ReflectionTestUtils.setField(first, "id", 1L);
+        ReflectionTestUtils.setField(second, "id", 2L);
+        when(assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(42L, Limit.of(21)))
+                .thenReturn(List.of(second, first));
+        when(userDirectory.nameOf(9L)).thenReturn(Optional.of("Marta Díaz"));
+        when(userDirectory.teamNameOf(5L)).thenReturn(Optional.of("Brigada 1"));
+
+        // when
+        CursorPage<AssignmentResponse> page = service.history(42L, 20, null);
+
+        // then
+        assertThat(page.items()).extracting(AssignmentResponse::acceptedByName).containsOnly("Marta Díaz");
+        assertThat(page.items()).extracting(AssignmentResponse::designatedTeamName).containsOnly("Brigada 1");
+        verify(userDirectory).nameOf(9L);
+        verify(userDirectory).teamNameOf(5L);
+    }
+
+    private void givenRole(Role role) {
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
     }
 
     @Test

@@ -125,10 +125,12 @@ class StatusChangeIntegrationTest {
     void start_fromResolved_returns409AndKeepsStatus() throws Exception {
         // given (criterio 4)
         long incidentId = incidentIn(IncidentStatus.RESOLVED);
-        asUser(Role.TECHNICIAN);
+        long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);
+        LifecycleTestUsers.asUser(currentUserService, technician, Role.TECHNICIAN);
 
         // when
         MvcResult result = action(incidentId, "start", null);
+        LifecycleTestUsers.removeTechnician(jdbc, technician);
 
         // then
         assertThat(result.getResponse().getStatus()).isEqualTo(409);
@@ -178,14 +180,15 @@ class StatusChangeIntegrationTest {
 
     @Test
     void paginacion_history_withTiedCreatedAt_walksEveryPageWithoutRepeatsOrGaps() throws Exception {
-        // given: spec shared/003, criterio 2. Tres cambios de estado con el mismo createdAt (fijado por SQL)
+        // given: spec shared/003, criterio 2. Tres cambios de estado con el mismo createdAt (insertados por SQL)
         long incidentId = reportedIncident();
         asUser(Role.OPERATOR);
-        action(incidentId, "request-info", "Falta una foto");
-        action(incidentId, "validate", REASON);
-        action(incidentId, "reject", "Duplicada");
-        jdbc.update("update status_changes set created_at = timestamptz '2026-01-01 10:00:00+00' where incident_id = ?",
-                incidentId);
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, 1, 'REPORTED', 'REPORTED', 'Falta una foto', '2026-01-01 10:00:00+00'),
+                       (?, 1, 'REPORTED', 'VALIDATED', 'Datos completos', '2026-01-01 10:00:00+00'),
+                       (?, 1, 'VALIDATED', 'REJECTED', 'Duplicada', '2026-01-01 10:00:00+00')""",
+                incidentId, incidentId, incidentId);
         List<Long> expected = jdbc.queryForList(
                 "select id from status_changes where incident_id = ? order by id desc", Long.class, incidentId);
         assertThat(expected).hasSize(3);
@@ -209,7 +212,8 @@ class StatusChangeIntegrationTest {
     void resolve_withoutNote_returns422AndWithNoteRecordsIt() throws Exception {
         // given (criterio 7)
         long incidentId = incidentIn(IncidentStatus.IN_PROGRESS);
-        long technician = asUser(Role.TECHNICIAN);
+        long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);
+        LifecycleTestUsers.asUser(currentUserService, technician, Role.TECHNICIAN);
         // desde la spec 002 solo resuelve el técnico que aceptó la incidencia con :start
         acceptedBy(incidentId, technician);
 
@@ -217,6 +221,7 @@ class StatusChangeIntegrationTest {
         int withoutNote = action(incidentId, "resolve", null).getResponse().getStatus();
         IncidentStatus afterRejected = statusOf(incidentId);
         int withNote = action(incidentId, "resolve", "Farola cambiada").getResponse().getStatus();
+        LifecycleTestUsers.removeTechnician(jdbc, technician);
 
         // then
         assertThat(withoutNote).isEqualTo(422);
@@ -300,6 +305,27 @@ class StatusChangeIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         assertThat(JsonPath.<List<String>>read(result.getResponse().getContentAsString(), "$.items[*].toStatus"))
                 .containsExactly("VALIDATED");
+    }
+
+    @Test
+    void history_asOwnerCitizen_hidesTheReasonThatTheTableKeeps() throws Exception {
+        // given (spec lifecycle/023, criterio 10): el motivo de validar no llega al ciudadano
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = reportedIncidentOf(citizen);
+        long operator = asUser(Role.OPERATOR);
+        action(incidentId, "validate", REASON);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        String body = history(incidentId, null, null).getResponse().getContentAsString();
+
+        // then
+        assertThat(JsonPath.<Object>read(body, "$.items[0].reason")).isNull();
+        assertThat(changesOf(incidentId)).singleElement()
+                .satisfies(change -> {
+                    assertThat(((Number) change.get("actor_id")).longValue()).isEqualTo(operator);
+                    assertThat(change).containsEntry("reason", REASON);
+                });
     }
 
     @Test
@@ -568,9 +594,7 @@ class StatusChangeIntegrationTest {
 
     // Asignación activa aceptada por el técnico, como la deja :start (spec 002, decisión 6)
     private void acceptedBy(long incidentId, long technicianId) {
-        jdbc.update("""
-                insert into assignments (incident_id, department_id, technician_id, assigned_by, started_at)
-                values (?, 1, ?, 1, now())""", incidentId, technicianId);
+        jdbc.update("update assignments set technician_id = ? where incident_id = ?", technicianId, incidentId);
     }
 
     // :start, :close y :confirm no llevan motivo; el resto de acciones, sí

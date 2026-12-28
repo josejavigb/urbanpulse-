@@ -273,6 +273,9 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 | `staff_activity_by_day` | Cuántas acciones de cada tipo hizo cada persona del personal cada día | Actividad por persona |
 
 - Los cuatro indicadores salen de tres tablas, porque reabiertas y rechazadas son dos tipos de acción que ya cuenta la primera.
+- *(26 de diciembre de 2026)* Al implementarlas ([spec `lifecycle/024`](../specs/lifecycle/024-consultas-de-auditoria/spec.md)), dos diferencias:
+  - `staff_activity_by_day` no guarda el tipo de acción, porque ninguna ruta lo lee. Tiene una fila por día y persona.
+  - `incident_state_periods` solo guarda periodos terminados. Los de una incidencia se recalculan todos con cada cambio de estado.
 - Las dos tablas de contadores se actualizan sumando con cada evento. La de periodos no guarda nada ya calculado, porque la mediana y el p90 no se pueden ir sumando: se calculan al consultar. Para que esa consulta no recorra toda la tabla, se propone un índice por estado y fecha de salida, y el periodo está acotado a un año. Cada evento añade una sola fila, así que el índice apenas encarece las escrituras. El índice se confirma con `EXPLAIN ANALYZE` al medir el RQ-5 con datos representativos (sección 10): si no aporta, se quita, porque todo índice cuesta espacio y escrituras.
 - Solo cuentan los periodos que ya han terminado dentro del intervalo. Una incidencia que sigue en un estado todavía no tiene duración, y si se contara, la cifra cambiaría en cada consulta.
 - Las fechas se guardan en UTC. El día de los contadores se calcula en hora de Madrid al actualizarlos, así que los cambios de hora no descuadran nada.
@@ -303,6 +306,7 @@ Algunas acciones llevan un texto que escribe una persona: el motivo de un rechaz
 
 - **Eventos repetidos** (patrón *Idempotent Consumer*): el evento se inserta en el registro solo si su identificador no existe ya. Las tablas resumen se actualizan en la misma transacción y solo si la inserción ha sido nueva, así que un evento repetido no cuenta dos veces.
 - **Eventos desordenados:** con los reintentos, un evento puede llegar después que otro posterior. Los resúmenes se calculan siempre con el momento en que pasó la acción (`occurredAt`), no con el de llegada. Si llega un cambio de estado anterior al último que ya se tenía, se recalculan los periodos de esa incidencia a partir del registro; es solo una incidencia, así que es barato.
+  - *(26 de diciembre de 2026)* Se recalculan siempre, no solo si el evento llega desordenado: un solo camino, y el orden de llegada da igual ([spec `lifecycle/024`](../specs/lifecycle/024-consultas-de-auditoria/spec.md)).
 - **Reconstrucción:** si cambia cómo se calcula un indicador o se detecta un error, las tablas resumen se vacían y se vuelven a calcular a partir del registro. Por eso el registro es la fuente de verdad y nunca se toca.
 - **Qué pasa si algo falla:**
 

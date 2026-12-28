@@ -4,9 +4,9 @@ import { ApiError } from '../../api/client'
 import type { FieldViolation } from '../../api/client'
 import { messageForError } from '../../lib/errors'
 import type { UserMessage } from '../../lib/errors'
-import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { TextField } from '../../ui/TextField'
+import { ActionError } from './ActionError'
 import { lifecycleMessages } from './lifecycleMessages'
 
 const MAX_REASON = 2000
@@ -30,6 +30,10 @@ type Props = {
   onSubmit: (reason: string) => Promise<unknown>
   onCancel: () => void
   onDone: () => void
+  /** true mientras la petición está en vuelo, para que quien lo contiene no ofrezca otra */
+  onSending?: (sending: boolean) => void
+  /** Recarga la incidencia cuando otra persona la ha cambiado */
+  onRefresh?: () => void
 }
 
 /**
@@ -37,12 +41,12 @@ type Props = {
  * caracteres con contador, y los errores por code, nunca por el texto del servidor.
  */
 export function ReasonForm({
-  title, confirmLabel = 'Confirmar', messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, notice, onSubmit, onCancel, onDone,
+  title, confirmLabel = 'Confirmar', messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, notice, onSubmit, onCancel, onDone, onSending, onRefresh,
 }: Props) {
   const noticeId = useId()
   const [reason, setReason] = useState('')
   const [reasonError, setReasonError] = useState<string>()
-  const [error, setError] = useState<UserMessage | null>(null)
+  const [error, setError] = useState<{ cause: unknown; message: UserMessage } | null>(null)
   const [sending, setSending] = useState(false)
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -52,6 +56,7 @@ export function ReasonForm({
     setReasonError(reasonOk ? undefined : 'Escribe el motivo.')
     if (!reasonOk || !extraOk) return
     setSending(true)
+    onSending?.(true)
     setError(null)
     try {
       await onSubmit(reason.trim())
@@ -64,9 +69,13 @@ export function ReasonForm({
       // Los que no tienen un campo donde pintarse (field nulo o desconocido) van en el aviso
       const leftover = onFieldErrors ? onFieldErrors(others) : others
       const message = messageForError(caught, messages)
-      setError(leftover.length ? { ...message, detail: leftover.map(violation => violation.message).join(' ') } : message)
+      setError({
+        cause: caught,
+        message: leftover.length ? { ...message, detail: leftover.map(violation => violation.message).join(' ') } : message,
+      })
     } finally {
       setSending(false)
+      onSending?.(false)
     }
   }
 
@@ -75,7 +84,16 @@ export function ReasonForm({
       {title ? <h3 className="up-lifecycle__form-title">{title}</h3> : null}
       {extraFields}
       <TextField label="Motivo" value={reason} onChange={setReason} error={reasonError} multiline showCounter maxLength={MAX_REASON} />
-      {error ? <Alert message={error} /> : null}
+      {error ? (
+        <ActionError
+          error={error.cause}
+          message={error.message}
+          onRefresh={onRefresh && (() => {
+            setError(null)
+            onRefresh()
+          })}
+        />
+      ) : null}
       {notice ? <p id={noticeId} className="up-lifecycle__hint">{notice}</p> : null}
       <div className="up-lifecycle__buttons">
         <Button variant="secondary" onClick={onCancel} disabled={sending}>Cancelar</Button>

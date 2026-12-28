@@ -62,11 +62,12 @@ class TechnicianIncidentJourneyIntegrationTest {
         if (!incidents.isEmpty()) {
             var ids = Map.of("ids", incidents);
             sql.update("delete from duplicate_candidates where original_incident_id in (:ids) or duplicate_incident_id in (:ids)", ids);
-            for (String table : List.of("notifications", "status_changes", "priority_changes", "assignments",
-                    "comments", "attachments", "external_observations", "urban_contexts", "reports")) {
+            for (String table : List.of("notifications", "assignments", "comments",
+                    "attachments", "external_observations", "urban_contexts", "reports")) {
                 sql.update("delete from " + table + " where incident_id in (:ids)", ids);
             }
-            // audit_logs es append-only: conservar sus registros y sus triggers también en los tests.
+            // audit_logs, status_changes y priority_changes son append-only: conservar sus registros y sus triggers
+            // también en los tests.
             sql.update("delete from incidents where id in (:ids)", ids);
         }
         if (!teams.isEmpty()) {
@@ -250,16 +251,24 @@ class TechnicianIncidentJourneyIntegrationTest {
     }
 
     private void allowedReads(long id, String token) throws Exception {
-        for (String suffix : new String[] {"", "/comments", "/attachments", "/status-changes", "/assignments", "/priority-changes", "/priority-suggestion"}) {
+        for (String suffix : new String[] {"", "/comments", "/attachments", "/status-changes", "/assignments", "/priority-changes"}) {
             request(get("/api/v1/incidents/" + id + suffix), token).andExpect(status().isOk());
         }
+        deniedSuggestion(id, token);
     }
 
     private void deniedReads(long id, String token) throws Exception {
-        for (String suffix : new String[] {"", "/comments", "/attachments", "/status-changes", "/assignments", "/priority-changes", "/priority-suggestion"}) {
+        for (String suffix : new String[] {"", "/comments", "/attachments", "/status-changes", "/assignments", "/priority-changes"}) {
             request(get("/api/v1/incidents/" + id + suffix), token).andExpect(status().isNotFound())
                     .andExpect(jsonPath("$.code").value("INCIDENT_NOT_FOUND"));
         }
+        deniedSuggestion(id, token);
+    }
+
+    // El técnico no consulta la sugerencia de ninguna incidencia, suya o no (spec lifecycle/023)
+    private void deniedSuggestion(long id, String token) throws Exception {
+        request(get("/api/v1/incidents/" + id + "/priority-suggestion"), token).andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     private ResultActions request(MockHttpServletRequestBuilder request, String token) throws Exception {

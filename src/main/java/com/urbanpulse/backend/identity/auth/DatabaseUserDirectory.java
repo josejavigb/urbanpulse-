@@ -2,6 +2,7 @@ package com.urbanpulse.backend.identity.auth;
 
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
+import com.urbanpulse.backend.identity.domain.Team;
 import com.urbanpulse.backend.identity.domain.TeamMemberRepository;
 import com.urbanpulse.backend.identity.domain.TeamRepository;
 import com.urbanpulse.backend.identity.domain.User;
@@ -89,5 +90,13 @@ class DatabaseUserDirectory implements UserDirectory {
             return Set.of();
         }
         return Set.copyOf(teamMemberRepository.findActiveMemberIds(teamId, Role.TECHNICIAN));
+    }
+
+    @Override
+    public Optional<String> teamNameOf(Long teamId) {
+        if (teamId == null) {
+            return Optional.empty();
+        }
+        return teamRepository.findById(teamId).map(Team::getName);
     }
 }

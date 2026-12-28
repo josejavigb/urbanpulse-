@@ -8,6 +8,8 @@ fecha: 2026-10-28
 
 # 002 · Asignación de una incidencia a un departamento
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia las decisiones 6 y 11, el criterio 15 y `AssignmentResponse`. El técnico recibe solo la asignación activa, la respuesta lleva nombres en vez de ids, y quien resuelve fuera de sus departamentos recibe 404. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Que el operador asigne una incidencia validada a un departamento, y la reasigne si hace falta, dejando constancia de quién lo hizo, cuándo y por qué (RF11). El técnico que acepta el trabajo queda guardado en la asignación, y solo él puede resolverla.

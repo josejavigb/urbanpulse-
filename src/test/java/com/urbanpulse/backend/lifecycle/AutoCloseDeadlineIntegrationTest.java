@@ -74,9 +74,9 @@ class AutoCloseDeadlineIntegrationTest {
         String body = result.getResponse().getContentAsString();
         assertThat(JsonPath.<Number>read(body, "$.categoryId").longValue()).isEqualTo(categoryId);
         assertThat(JsonPath.<Integer>read(body, "$.days")).isEqualTo(15);
-        assertThat(JsonPath.<Number>read(body, "$.updatedBy").longValue()).isEqualTo(admin);
-        assertThat(JsonPath.<String>read(body, "$.updatedAt")).isNotBlank();
-        assertThat(deadlineOf(categoryId)).containsEntry("days", 15).containsEntry("updated_by", admin);
+        assertThat(body).doesNotContain("updatedBy", "updatedAt");
+        assertThat(deadlineOf(categoryId)).containsEntry("days", 15).containsEntry("updated_by", admin)
+                .doesNotContainEntry("updated_at", null);
         assertThat(auditsOf(categoryId)).singleElement().satisfies(audit -> {
             assertThat(audit.action()).isEqualTo("AUTO_CLOSE_DEADLINE_SET");
             assertThat(audit.resourceType()).isEqualTo("CATEGORY");
@@ -263,7 +263,7 @@ class AutoCloseDeadlineIntegrationTest {
     }
 
     private Map<String, Object> deadlineOf(long categoryId) {
-        return jdbc.queryForMap("select days, updated_by from auto_close_deadlines where category_id = ?", categoryId);
+        return jdbc.queryForMap("select days, updated_by, updated_at from auto_close_deadlines where category_id = ?", categoryId);
     }
 
     private int countDeadlines(long categoryId) {

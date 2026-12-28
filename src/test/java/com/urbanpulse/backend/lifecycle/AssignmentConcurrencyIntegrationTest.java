@@ -2,6 +2,8 @@ package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
@@ -83,6 +85,8 @@ class AssignmentConcurrencyIntegrationTest {
     @BeforeEach
     void setUp() {
         when(currentUserService.currentUserId()).thenReturn(USER_ID);
+        // :start y :resolve leen la incidencia con el ámbito del técnico, y :assign exige el de operador (spec 023)
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN, Role.OPERATOR));
         pool = Executors.newFixedThreadPool(2);
         List<Long> active = jdbc.queryForList("select id from departments where active order by id limit 2", Long.class);
         department = active.get(0);
@@ -289,6 +293,37 @@ class AssignmentConcurrencyIntegrationTest {
         assertThat(failureOf(b)).isInstanceOf(InvalidStatusTransitionException.class);
         assertThat(activeAssignmentsOf(id)).singleElement()
                 .satisfies(row -> assertThat(row).containsEntry("technician_id", first));
+    }
+
+    @Test
+    void start_whileReassignToAnotherDepartmentHoldsTheLock_waitsAndFails() throws Exception {
+        // given (spec 023, criterio 18): el técnico solo es del departamento que la tiene antes de reasignar
+        technicianDepartments.put(USER_ID, Set.of(department));
+        long id = incidentIn(IncidentStatus.VALIDATED);
+        assignmentService.assign(id, department, null, null, "Primera");
+        CountDownLatch aLocked = new CountDownLatch(1);
+        CountDownLatch releaseA = new CountDownLatch(1);
+        Future<IncidentResponse> reassign = inTransaction(() -> {
+            IncidentResponse result = assignmentService.assign(id, otherDepartment, null, null, "Otra");
+            aLocked.countDown();
+            await(releaseA);
+            return result;
+        });
+        await(aLocked);
+
+        // when: pasa la lectura del ámbito, que aún ve la asignación anterior, y espera el bloqueo
+        Future<IncidentResponse> start = inTransaction(() -> statusChangeService.start(id));
+        awaitAnotherTransactionWaitingForLock();
+        releaseA.countDown();
+
+        // then: con la fila bloqueada ya ve la asignación nueva y no la empieza
+        assertThat(reassign.get(20, TimeUnit.SECONDS).status()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(failureOf(start)).isInstanceOf(ForbiddenException.class);
+        assertThat(activeAssignmentsOf(id)).singleElement().satisfies(row -> {
+            assertThat(row).containsEntry("department_id", otherDepartment);
+            assertThat(row).containsEntry("technician_id", null);
+        });
+        assertThat(changesOf(id)).containsExactly("VALIDATED->ASSIGNED", "ASSIGNED->ASSIGNED");
     }
 
     private long incidentIn(IncidentStatus status) {

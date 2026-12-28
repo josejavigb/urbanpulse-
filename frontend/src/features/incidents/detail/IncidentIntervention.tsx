@@ -5,13 +5,13 @@ import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
 import { TextField } from '../../../ui/TextField'
 import { runAction } from '../../lifecycle/lifecycleApi'
+import type { AvailableActions } from '../../lifecycle/useAvailableActions'
 import { errorMessage, type Incident } from './detailApi'
 import { IncidentResolutionForm } from './IncidentResolutionForm'
 import { useInterventionDraft } from './useInterventionDraft'
-import type { TechnicianAssignment } from './useTechnicianAssignment'
 
-export function IncidentIntervention({ incident, userId, ready, assignment, onChanged }: {
-  incident: Incident; userId: number; ready: boolean; assignment: TechnicianAssignment; onChanged: () => void
+export function IncidentIntervention({ incident, userId, ready, available, onChanged }: {
+  incident: Incident; userId: number; ready: boolean; available: AvailableActions; onChanged: () => void
 }) {
   const [resolution, setResolution] = useState<{ before: string; confirmed?: string }>()
   // Mantener la confirmación durante el refresco pendiente, no para versiones posteriores del trabajo.
@@ -20,18 +20,20 @@ export function IncidentIntervention({ incident, userId, ready, assignment, onCh
   const [resolutionOpen, setResolutionOpen] = useState(false)
   const [note, setNote] = useState('')
   const [blocked, setBlocked] = useState(false)
-  const allowed = ready && incident.status === 'IN_PROGRESS' && assignment.status === 'own' && !resolvedHere
+  const canResolve = available.actions.includes('RESOLVE')
+  const allowed = ready && available.status === 'ready' && canResolve && !resolvedHere
+  const lost = available.status === 'ready' && !canResolve
   const draft = useInterventionDraft(incident.id, userId, allowed, onChanged)
   const fieldId = useId()
   const input = useRef<HTMLInputElement>(null)
   const mounted = useRef(false)
   useEffect(() => { mounted.current = true; return () => { mounted.current = false } }, [])
   useEffect(() => { if (!draft.file && input.current) input.current.value = '' }, [draft.file])
-  if (incident.status !== 'IN_PROGRESS' && !resolvedHere && !draft.hasDraft && !resolutionOpen && !note) return null
+  if (!canResolve && !resolvedHere && !draft.hasDraft && !resolutionOpen && !note) return null
   async function resolve(reason: string) {
     if (!allowed || draft.hasDraft || draft.busy) return
     try {
-      const result = await runAction(incident.id, 'resolve', reason)
+      const result = await runAction(incident.id, 'RESOLVE', reason)
       if (!mounted.current) return
       setResolution({ before: incident.updatedAt, confirmed: result.updatedAt }); setResolutionOpen(false); onChanged()
     } catch (failure) {
@@ -42,13 +44,8 @@ export function IncidentIntervention({ incident, userId, ready, assignment, onCh
   return <Card className="id-intervention" aria-labelledby="incident-intervention"><h2 id="incident-intervention">Ficha de intervención</h2>
     {resolvedHere ? <Alert tone="info" message={{ title: 'Incidencia resuelta.' }} /> : <>
       <div aria-live="polite">
-        {assignment.status === 'loading' && <p role="status">Comprobando asignación…</p>}
-        {assignment.status === 'unavailable' && <p role="status">{ready && incident.status !== 'IN_PROGRESS'
-          ? 'El trabajo ya no está en curso. El borrador se conserva sin enviarlo.'
-          : 'Espera a que se valide el detalle del trabajo.'}</p>}
-        {assignment.status === 'other' && <p>Este trabajo no está aceptado por tu usuario.</p>}
-        {assignment.status === 'error' && <Alert message={errorMessage(assignment.error)}>
-          <Button variant="secondary" onClick={assignment.retry}>Reintentar asignación del trabajo</Button></Alert>}
+        {available.status === 'loading' && <p role="status">Comprobando si puedes seguir con este trabajo…</p>}
+        {lost && <p role="status">Ya no puedes actuar en este trabajo. El borrador se conserva sin enviarlo.</p>}
       </div>
       {resolutionOpen ? <IncidentResolutionForm note={note} onNote={setNote} disabled={!allowed} onCancel={() => setResolutionOpen(false)} onSubmit={resolve} /> : <>
         <form onSubmit={event => { event.preventDefault(); void draft.save() }} noValidate>
@@ -68,7 +65,7 @@ export function IncidentIntervention({ incident, userId, ready, assignment, onCh
           setBlocked(false); setResolutionOpen(true)
         }}>Registrar resolución</Button>
       </>}
-      {!resolutionOpen && incident.status !== 'IN_PROGRESS' && note && <p className="id-prose">Nota conservada: {note}</p>}
+      {!resolutionOpen && lost && note && <p className="id-prose">Nota conservada: {note}</p>}
       {draft.hasDraft && <Button variant="secondary" disabled={draft.busy} onClick={() => { draft.discard(); setBlocked(false) }}>Descartar borrador</Button>}
       <div aria-live="polite">
         {blocked && <p role="status">Guarda o descarta el borrador antes de registrar la resolución.</p>}

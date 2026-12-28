@@ -43,6 +43,24 @@ public class IncidentFactWriter {
         }
     }
 
+    /**
+     * Lo que el relleno lee de una incidencia en el instante {@code readAt}: categoría, creación, estado y prioridad.
+     * El estado y la prioridad cuentan como de {@code readAt}, así que un evento posterior a la lectura gana y uno
+     * anterior no la pisa (criterio 20). A diferencia de {@link #status}, no toca las fechas de resolución y cierre:
+     * esas salen del historial ({@link #resolutionDates}).
+     */
+    @Transactional
+    public void snapshot(long incidentId, Long categoryId, Instant createdAt, IncidentStatus status,
+                         IncidentPriority priority, Instant readAt) {
+        Objects.requireNonNull(createdAt, "createdAt");
+        Objects.requireNonNull(status, "status");
+        Objects.requireNonNull(readAt, "readAt");
+        repository.insertIfAbsent(incidentId);
+        repository.applyCreated(incidentId, categoryId, createdAt);
+        repository.applyStatus(incidentId, status.name(), readAt);
+        repository.applyPriority(incidentId, priority == null ? null : priority.name(), readAt);
+    }
+
     /** Fechas leídas del historial en el relleno: solo adelantan, nunca retrasan, las que ya hubiera. */
     @Transactional
     public void resolutionDates(long incidentId, Instant firstResolvedAt, Instant closedAt) {
