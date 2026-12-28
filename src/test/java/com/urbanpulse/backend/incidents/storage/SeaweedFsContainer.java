@@ -11,7 +11,7 @@ import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 
 /**
- * SeaweedFS real para los tests (ADR-0031), con la misma version que docker-compose.yml. Los tests que no lo paran
+ * SeaweedFS real para los tests (ADR-0031), con la misma version y el mismo modo que docker-compose.yml. Los tests que no lo paran
  * comparten shared(): cada uno usa un deposito nuevo.
  */
 public final class SeaweedFsContainer extends GenericContainer<SeaweedFsContainer> {
@@ -24,7 +24,7 @@ public final class SeaweedFsContainer extends GenericContainer<SeaweedFsContaine
 
     public SeaweedFsContainer() {
         super("chrislusf/seaweedfs:4.59");
-        withCommand("server", "-s3", "-dir=/data");
+        withCommand("mini", "-dir=/data", "-webdav=false", "-admin.ui=false", "-master.telemetry=false");
         withEnv("AWS_ACCESS_KEY_ID", ACCESS_KEY);
         withEnv("AWS_SECRET_ACCESS_KEY", SECRET_KEY);
         withExposedPorts(S3_PORT);
@@ -41,12 +41,6 @@ public final class SeaweedFsContainer extends GenericContainer<SeaweedFsContaine
             shared = container;
         }
         return shared;
-    }
-
-    /** Usa siempre el mismo puerto de la maquina, para que siga siendo el mismo tras parar y arrancar el contenedor. */
-    public SeaweedFsContainer onHostPort(int hostPort) {
-        addFixedExposedPort(hostPort, S3_PORT);
-        return this;
     }
 
     public int s3Port() {
