@@ -8,6 +8,8 @@ fecha: 2026-12-18
 
 # 020 · Servicio de auditoría mínimo
 
+> **Nota (2026-12-27):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) quita los dos estados del texto. Llegan solo en `fromStatus` y `toStatus`.
+
 ## Objetivo
 
 Crear el servicio de auditoría: una aplicación aparte, con su propia base de datos, que recibe cada acción y la guarda **una sola vez**.

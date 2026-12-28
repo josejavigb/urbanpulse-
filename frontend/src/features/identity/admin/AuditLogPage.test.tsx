@@ -64,6 +64,28 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(within(created).getByText(/5 nov 2026/)).toBeInTheDocument()
   })
 
+  it('muestra los dos estados en español, y el texto como se guardó (spec lifecycle/027, criterio 21)', async () => {
+    const incident = (id: number, fields: Partial<AuditEntry>) => entry(id, { resourceType: 'INCIDENT', resourceId: 120, ...fields })
+    auditRespond(() => ({ items: [
+      incident(20, { action: 'INCIDENT_CLOSED', fromStatus: 'RESOLVED', toStatus: 'CLOSED', detail: 'Motivo: Comprobado' }),
+      incident(21, { action: 'INCIDENT_CLOSED', fromStatus: 'RESOLVED', toStatus: 'CLOSED', detail: 'RESOLVED → CLOSED. Motivo: Antiguo' }),
+      incident(22, { action: 'INCIDENT_CLOSED', detail: 'RESOLVED → CLOSED. Motivo: Más antiguo' }),
+      incident(23, { action: 'INCIDENT_INFO_REQUESTED', detail: 'Motivo: Falta una foto' }),
+      incident(24, { action: 'INCIDENT_VALIDATED', fromStatus: 'REPORTED', toStatus: 'SOMETHING_NEW' }),
+    ] }))
+    await open()
+
+    const [current, withFields, withoutFields, sameStatus, unknown] = entries()
+    expect(within(current).getByText('Resuelta → Cerrada')).toBeInTheDocument()
+    expect(within(current).getByText('Motivo: Comprobado')).toBeInTheDocument()
+    expect(within(withFields).getByText('Resuelta → Cerrada')).toBeInTheDocument()
+    expect(within(withFields).getByText('RESOLVED → CLOSED. Motivo: Antiguo')).toBeInTheDocument()
+    expect(within(withoutFields).getByText('RESOLVED → CLOSED. Motivo: Más antiguo')).toBeInTheDocument()
+    expect(withoutFields).not.toHaveTextContent('Resuelta')
+    expect(sameStatus).not.toHaveTextContent('→')
+    expect(within(unknown).getByText('Reportada → SOMETHING_NEW')).toBeInTheDocument()
+  })
+
   it('muestra en texto el reenvío de un evento fallido (spec shared/004, criterio 15)', async () => {
     const resent = entry(9, { action: 'FAILED_EVENT_RESENT', resourceType: 'FAILED_EVENT', resourceId: undefined, actorId: 7, actorName: 'Ana Admin', detail: 'destino=audit, resultado=entregado (201)' })
     auditRespond(() => ({ items: [resent] }))

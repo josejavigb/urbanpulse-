@@ -365,7 +365,7 @@ Se hace en la etapa 4 del reparto, después de terminar la primera versión y de
 4. **Tablas resumen, rutas de consulta y reconstrucción**, con sus pruebas. *Se puede enseñar:* los indicadores por la API, y que salen iguales después de reconstruir.
 5. **El panel en la aplicación web** (issue #206) y el acceso del auditor. *Se puede enseñar:* el escenario de uso de la sección 3, entrando como auditor.
 6. **Traspaso:** se copia `audit_logs` al servicio, la pantalla de auditoría del administrador pasa a leer del servicio y se retira la tabla local con una migración nueva. *Se puede enseñar:* la historia anterior de la demo dentro del panel nuevo.
-7. **Pruebas de resiliencia** con el servicio caído (sección 10). *Se puede enseñar:* parar el servicio, seguir usando la aplicación y ver que al volver no falta ningún registro.
+7. **Pruebas de resiliencia** con el servicio caído (sección 10). *Se puede enseñar:* parar el servicio, seguir usando la aplicación y ver que al volver no falta ningún registro. *(28 de diciembre)* Hecha: con 100 acciones durante la caída, no falta ni se repite ninguna ([resultado](../specs/lifecycle/028-auditoria-parada/prueba.md)). La prueba crea sus propias incidencias y no usa los datos de la demo.
 
 Todos los pasos son de la etapa 4 del reparto. Fecha objetivo: la entrega final, a principios de enero, sin entregas intermedias (confirmado por el profesor).
 

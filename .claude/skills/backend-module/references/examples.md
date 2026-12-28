@@ -193,7 +193,7 @@ public IncidentResponse changePriority(Long incidentId, Priority priority, Strin
 
 - Se publica **después** de guardar y dentro de la transacción: si la acción falla o se deshace, no queda entrada.
 - `AuditableAction` valida al construirse (códigos en `MAYUSCULAS_SNAKE` de 64 caracteres como mucho, detalle de 2000 como mucho): un error ahí es de programación y lo detectan tus tests.
-- Si la acción es sobre una incidencia, añade su UUID con `withIncident(uuid)`; si cambia su estado, también `withStatusChange(origen, destino)` (los dos estados en `MAYUSCULAS_SNAKE`, por ejemplo `"REPORTED"`, `"VALIDATED"`). Los usa el servicio de auditoría (DD-003, spec `shared/005`).
+- Si la acción es sobre una incidencia, añade su UUID con `withIncident(uuid)`; si cambia su estado, también `withStatusChange(origen, destino)` (los dos estados en `MAYUSCULAS_SNAKE`, por ejemplo `"REPORTED"`, `"VALIDATED"`). Los usa el servicio de auditoría (DD-003, spec `shared/005`) y los enseña `/audit-logs`: no los repitas en el detalle (spec `lifecycle/027`).
 - En los tests del servicio, comprueba con `verify(events).publishEvent(...)` que se publica, y que no se publica si la acción no cambia nada.
 
 ## 9. Entregar un evento a otro servicio (spec shared/004)
