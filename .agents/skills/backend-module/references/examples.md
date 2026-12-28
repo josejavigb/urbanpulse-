@@ -229,7 +229,7 @@ record ContextResolution(String district, List<String> assets) {}
 
 DeliveryReply<ContextResolution> reply = client.deliverAndRead("external-data", envelope, ContextResolution.class);
 if (reply.delivered()) {
-    // reply.body() trae la respuesta leída; los campos que falten llegan a null, compruébalos
+    // reply.body() trae la respuesta leída; los campos que falten llegan vacíos (null, o 0 y false en los primitivos): compruébalos
 } else {
     // rechazada o ilegible, ya guardada en failed_events: deja el dato como no disponible (RF26)
 }

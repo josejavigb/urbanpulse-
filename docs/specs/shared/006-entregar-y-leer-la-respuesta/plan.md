@@ -14,7 +14,7 @@ Todo el cambio vive en `shared.delivery`. `deliver` no cambia de comportamiento:
   - `src/test/.../shared/delivery/internal/FakeReceiver.java`: que pueda responder con un cuerpo, un `Content-Type` y, para el paso 4, enviar las cabeceras y quedarse callado.
 - Test que lo demuestra: compila, y `FakeReceiver` sigue sirviendo a los tests que ya lo usan.
 - Verificar: `./mvnw -Dtest='HttpServiceDeliveryClientTest,DeliveryRecoveryIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Leer un 2xx legible (criterios 1, 2 y 8)
 
@@ -28,7 +28,7 @@ Todo el cambio vive en `shared.delivery`. `deliver` no cambia de comportamiento:
   - `deliverAndRead_ignoresUnknownFields`.
   - `deliverAndRead_neverLogsTheBody` (con un `ListAppender` de Logback, el cuerpo de prueba no aparece en ninguna línea).
 - Verificar: `./mvnw -Dtest=HttpServiceDeliveryClientTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Un 2xx ilegible es un fallo definitivo (criterio 3)
 
@@ -43,7 +43,7 @@ Todo el cambio vive en `shared.delivery`. `deliver` no cambia de comportamiento:
   - `deliverAndRead_withJsonOfAnotherShape_recordsAFailedEvent`
   - `deliverAndRead_aboveMaxResponseBytes_recordsAFailedEvent` (y uno justo en el límite, que sí se lee)
 - Verificar: `./mvnw -Dtest=HttpServiceDeliveryClientTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Las mismas reglas que `deliver` (criterios 4, 5, 6 y 9)
 
@@ -56,14 +56,14 @@ Todo el cambio vive en `shared.delivery`. `deliver` no cambia de comportamiento:
   - `deliverAndRead_withoutConfiguredDestination_throws`.
   - `deliverAndRead_andDeliver_shareTheCircuit` (abre el circuito con uno y el otro lo encuentra abierto).
 - Verificar: `./mvnw -Dtest=HttpServiceDeliveryClientTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. `deliver` sigue igual (criterio 7)
 
 - Ficheros: ninguno nuevo. Si alguno de estos tests necesita cambiar una aserción, se para y se revisa el paso 2.
 - Test que lo demuestra: los que ya existen, sin tocar sus aserciones: `HttpServiceDeliveryClientTest` (los de `deliver`), `DeliveryRecoveryIntegrationTest`, `FailedEventsIntegrationTest`, `FailedEventAdminIntegrationTest` y los de la auditoría (`AuditDeliveryIntegrationTest`, `AuditDeliveryLocalModeTest`).
 - Verificar: `./mvnw -Dtest='HttpServiceDeliveryClientTest,DeliveryRecoveryIntegrationTest,FailedEventsIntegrationTest,FailedEventAdminIntegrationTest,AuditDelivery*' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Documentación
 
@@ -75,24 +75,25 @@ Todo el cambio vive en `shared.delivery`. `deliver` no cambia de comportamiento:
   - La spec pasa a `implementada`.
 - Test que lo demuestra: el job `build` comprueba que `.claude/` coincide con `sync-claude`.
 - Verificar: `bash .agents/scripts/sync-claude.sh && git status --short`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `./mvnw -B verify` en verde: 3019 tests, 0 fallos, 0 errores, 0 saltados
+- [x] Cada criterio de aceptación tiene su test (en `HttpServiceDeliveryClientReadTest`, una clase aparte para no tocar los tests de `deliver`):
   - Criterio 1 → `HttpServiceDeliveryClientTest.deliverAndRead_withReadableJson_returnsTheBody`
   - Criterio 2 → `deliverAndRead_ignoresUnknownFields`
-  - Criterio 3 → los cinco `deliverAndRead_with…_recordsAFailedEvent` del paso 3
+  - Criterio 3 → `deliverAndRead_withUnreadableBody_recordsAFailedEventWithoutRetrying` (siete casos) y `deliverAndRead_aboveMaxResponseBytes_recordsAFailedEvent_andAtTheLimitReadsIt`
   - Criterio 4 → `deliverAndRead_retriesTransientFailures_thenThrows` y `deliverAndRead_withSlowBody_countsAgainstTheAttemptTimeout`
-  - Criterio 5 → `deliverAndRead_withAuthError_throwsAndCounts` y `deliverAndRead_withoutConfiguredDestination_throws`
+  - Criterio 5 → `deliverAndRead_withAuthError_throwsAndCounts`, `deliverAndRead_withoutConfiguredDestination_throws` y `deliverAndRead_findsTheCircuitOpenedByDeliver`
   - Criterio 6 → `deliverAndRead_withPermanentRejection_recordsAFailedEvent`
   - Criterio 7 → los tests del paso 5, sin cambios en sus aserciones
   - Criterio 8 → `deliverAndRead_neverLogsTheBody`
-  - Criterio 9 → `deliverAndRead_andDeliver_shareTheCircuit`
-- [ ] `docs/api/openapi.json` no cambia (no hay rutas nuevas)
-- [ ] `ModularityTests` en verde (`DeliveryReply` en el paquete público de `shared.delivery`)
-- [ ] Subagente `spec-verifier` y `/code-review` sobre el diff
+  - Criterio 9 → `deliverAndRead_andDeliver_shareTheCircuit` y `deliverAndRead_findsTheCircuitOpenedByDeliver`
+- [x] `docs/api/openapi.json` no cambia (no hay rutas nuevas)
+- [x] `ModularityTests` en verde (`DeliveryReply` en el paquete público de `shared.delivery`)
+- [x] Subagente `spec-verifier`: listo, sin bloqueantes; sus menores, corregidos
+- [ ] `/code-review` sobre el diff
 
 ## ¿Qué haría fallar esto?
 

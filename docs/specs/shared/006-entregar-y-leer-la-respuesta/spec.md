@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: shared
 rf: [RF21, RF22, RF23, RF24, RF26]
 autor: Nacho
@@ -93,7 +93,7 @@ Ninguna tabla ni columna nueva. `failed_events` guarda el código de la respuest
 - `[CONFIRMADO]` El servicio es idempotente por `eventId` y repite la misma respuesta (criterio 2 de `urbancontext/014`). Si el monolito falla después de leerla, el reenvío obtiene el mismo contexto.
 - `[INFERIDO]` Una respuesta ilegible es un fallo definitivo, no transitorio: repetir la misma petición daría la misma respuesta, y reintentarla sin fin llenaría el registro de eventos.
 - `[INFERIDO]` 256 KiB basta para un contexto con sus activos cercanos, y protege de una respuesta enorme por error. Juanjo lo confirma con el tamaño real de una foto.
-- `[INFERIDO]` El reenvío desde `/api/v1/failed-events` usa `deliver`, así que en un evento que necesitaba leer la respuesta solo vuelve a entregar: la foto no se guarda en el monolito. Para el contexto es aceptable (degradación controlada, RF26), y se dice en `urbancontext/014`. Si hace falta, se amplía después.
+- `[INFERIDO]` El reenvío desde `/api/v1/failed-events` usa `deliver`, así que en un evento que necesitaba leer la respuesta solo vuelve a entregar: la foto no se guarda en el monolito. Para el contexto es aceptable (degradación controlada, RF26), y se dice en `urbancontext/014`. Queda registrado como deuda D-SH1 (`docs/specs/shared/deuda-tecnica.md`).
 
 ## Preguntas abiertas
 

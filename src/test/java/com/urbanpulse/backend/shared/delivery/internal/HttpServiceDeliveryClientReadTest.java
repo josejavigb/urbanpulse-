@@ -103,7 +103,7 @@ class HttpServiceDeliveryClientReadTest {
         client(fast()).deliverAndRead("external-data", envelope, Context.class);
 
         // then: el eventId y el tamaño, nunca el contenido ni la clave
-        assertThat(output).contains(envelope.eventId().toString(), "bytes=")
+        assertThat(output).contains(envelope.eventId().toString(), "bytes=", "codigo=201", "type=INCIDENT_CREATED")
                 .doesNotContain("texto-que-no-sale-en-el-log").doesNotContain(KEY);
     }
 
@@ -136,7 +136,8 @@ class HttpServiceDeliveryClientReadTest {
         verify(failedEvents).record("external-data", envelope, 200);
         assertThat(meters.counter("sli_failed_events", "destination", "external-data", "type", "INCIDENT_CREATED")
                 .count()).isEqualTo(1.0);
-        assertThat(output).contains("Respuesta ilegible", envelope.eventId().toString());
+        assertThat(output).contains("Respuesta ilegible", envelope.eventId().toString(), "codigo=200",
+                "type=INCIDENT_CREATED").doesNotContain("\"district\":\"Centro\"").doesNotContain(KEY);
     }
 
     @Test
@@ -155,6 +156,9 @@ class HttpServiceDeliveryClientReadTest {
         assertThat(client.deliverAndRead("external-data", envelope, Context.class))
                 .isEqualTo(new DeliveryReply<Context>(false, 201, null));
         verify(failedEvents).record("external-data", envelope, 201);
+        assertThat(receiver.received()).hasSize(2);
+        assertThat(meters.counter("sli_failed_events", "destination", "external-data", "type", "INCIDENT_CREATED")
+                .count()).isEqualTo(1.0);
     }
 
     @ParameterizedTest
@@ -254,6 +258,24 @@ class HttpServiceDeliveryClientReadTest {
         assertThatThrownBy(() -> client.deliver("external-data", envelope()))
                 .isInstanceOf(DeliveryUnavailableException.class).hasMessageContaining("circuito");
         assertThat(receiver.received()).hasSize(callsBefore);
+    }
+
+    @Test
+    void deliverAndRead_findsTheCircuitOpenedByDeliver() {
+        // given: deliver abre el circuito del destino
+        HttpServiceDeliveryClient client = client(fast());
+        receiver.replyAlways(Reply.status(503));
+        for (int i = 0; i < 2; i++) {
+            assertThatThrownBy(() -> client.deliver("external-data", envelope()))
+                    .isInstanceOf(DeliveryUnavailableException.class);
+        }
+        int callsBefore = receiver.received().size();
+
+        // when / then: criterios 5 y 9, deliverAndRead lo encuentra abierto y no llama al receptor
+        assertThatThrownBy(() -> client.deliverAndRead("external-data", envelope(), Context.class))
+                .isInstanceOf(DeliveryUnavailableException.class).hasMessageContaining("circuito");
+        assertThat(receiver.received()).hasSize(callsBefore);
+        verify(failedEvents, never()).record(any(), any(), anyInt());
     }
 
     @ParameterizedTest
