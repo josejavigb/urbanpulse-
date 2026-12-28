@@ -25,7 +25,7 @@ describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
 
     const link = screen.getByRole('link', { name: /^Panel de auditoría/ })
     expect(link).toHaveAttribute('href', '/audit-panel')
-    expect(link).toHaveTextContent('La historia de cada incidencia, según el servicio de auditoría.')
+    expect(link).toHaveTextContent('La historia de cada incidencia y los indicadores de trabajo, según el servicio de auditoría.')
     const hrefs = screen.getAllByRole('link').map(item => item.getAttribute('href'))
     expect(hrefs.indexOf('/audit-panel')).toBe(hrefs.indexOf('/audit-logs') + 1)
 

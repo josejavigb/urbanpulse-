@@ -87,12 +87,13 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
 
 ## PR 2 · Indicadores
 
-### 5. Tabla con barras (criterio 21)
+### 5. Tabla con barras (criterios 21 y 37)
 
-- Ficheros: `src/ui/BarTable.tsx` y `src/ui/ui.css`. Recibe el título, las columnas y las filas con sus cifras ya formateadas. Todas las barras de una tabla comparten escala. Si hay muchas filas, se desplaza dentro de su tarjeta, también con el teclado.
-- Test que lo demuestra: `src/ui/BarTable.test.tsx`: es una tabla con título y cabeceras, cada cifra está en texto, la barra lleva `aria-hidden`, la mayor ocupa todo el ancho y con todo a cero no falla.
+- Ficheros: `src/ui/BarTable.tsx` y `src/ui/ui.css`. Recibe el título, las columnas y las filas con sus cifras ya formateadas. Todas las barras de una tabla comparten escala. Si no cabe a lo ancho, se desplaza dentro de su tarjeta, también con el teclado. No tiene altura máxima salvo que se pida con `limited`: entonces avisa con "Más filas ↓" mientras queden filas debajo.
+- Test que lo demuestra: `src/ui/BarTable.test.tsx`: es una tabla con título y cabeceras, cada cifra está en texto, la barra lleva `aria-hidden`, la mayor ocupa todo el ancho y con todo a cero no falla. Con `limited`, el aviso sale solo si quedan filas debajo, y se revisa al desplazar, al cambiar las filas y al cambiar el tamaño.
+  - `AuditIndicators.test.tsx`: solo las dos tablas por periodo tienen límite y aviso.
 - Verificar: `npx vitest run src/ui/BarTable.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Los cuatro indicadores (criterios 15 a 20, 22, 24 y 27)
 
@@ -108,7 +109,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - los cuatro responden 422 y el aviso sale una vez;
   - con "Historia" abierta no se pide ningún indicador.
 - Verificar: `npx vitest run src/features/lifecycle/audit`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Comprobación con el servicio real y cierre (criterio 31)
 
@@ -120,7 +121,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
   - recargar `/audit-logs` y `/audit-panel`;
   - los cuatro anchos, los dos temas y el teclado.
 - Verificar: `npm run lint && npm run build && npm test`
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
@@ -136,6 +137,7 @@ La PR 1 necesita en `develop` las consultas del servicio (spec `lifecycle/024`, 
 | 24 | `AuditHistory.test.tsx`, `AuditIndicators.test.tsx` |
 | 15 a 20, 22, 27 | `AuditIndicators.test.tsx` |
 | 21 | `BarTable.test.tsx` |
+| 37 | `BarTable.test.tsx`, `AuditIndicators.test.tsx` |
 | 29, 30 | `auditProxy.test.ts`, `generated.test.ts` y la imagen de Docker |
 | 31 | A mano, paso 7 |
 | 32 | `AuditLogControllerTest`, `AuditLogQueryIntegrationTest`, `OpenApiContractTest` |

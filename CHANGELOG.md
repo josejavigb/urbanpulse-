@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Indicadores de trabajo en `/audit-panel`: actividad, tiempo en cada estado, actividad por persona y reabiertas y rechazadas, con su periodo (spec `frontend/022`, issue #206).
 - Panel de auditoría con la historia de cada incidencia, en `/audit-panel`, para `AUDITOR` y `ADMIN` (spec `frontend/022`, issue #206). Se abre desde la cabecera del auditor, desde Administración o desde una entrada de `/audit-logs`.
 - Qué puede hacer cada persona en una incidencia lo dice el servidor (spec `lifecycle/023`, issue #394): `GET /api/v1/incidents/{id}/available-actions` devuelve sus acciones y si puede comentar y adjuntar. La web pinta esa respuesta y deja de tener su propia copia de las reglas. `UserDirectory.teamNameOf` da el nombre de un equipo.
 - Base independiente del servicio de datos externos con PostgreSQL propio, salud, métricas, logs ECS, Compose y CI filtrada por rutas (spec urbancontext/012, #243, ADR-0022/0027), incluido wrapper LF para Windows/Docker. Ingesta/AEMET e integración se agrupan en los borradores 013/014; muestras AEMET reales con atribución y hashes en 013. Todavía no resuelve contexto remoto.

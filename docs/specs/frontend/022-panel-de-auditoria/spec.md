@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada        # borrador | aprobada | implementada
 modulo: frontend        # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF02, RF12, RF18]
 autor: Jose Javier
@@ -123,6 +123,10 @@ Cada criterio se convertirá en al menos un test, con la API simulada.
 34. Dado el filtro de `/audit-logs` por el número de una incidencia, cuando se pulsa "Ver su historia", entonces se ve su historia, y "Atrás" vuelve al registro con su filtro.
 35. Dada una dirección con un identificador que no es un UUID, entonces se ve el mensaje del criterio 14 y la pantalla sigue funcionando: se puede corregir el filtro.
 36. Dada cualquier petición del panel, también con el servicio caído, entonces ningún código nuevo escribe el UUID en los logs del servidor ni en la consola del navegador. El proxy de Vite escribe la dirección de cada petición que falla: en `/audit/api`, sin sus parámetros.
+
+**Tablas largas**
+
+37. Dadas las tablas por periodo ("Actividad" y "Reabiertas y rechazadas") con filas por debajo de lo visible, entonces su borde inferior muestra "Más filas ↓" hasta llegar al final. "Actividad por persona" y "Tiempo en cada estado" enseñan todas sus filas, sin altura máxima.
 
 ## Contrato (ADR-0008)
 
