@@ -20,7 +20,8 @@ export function capacityExecution(profile, tags = {}) {
   const original = plan.scenarios.capacity;
   const budget = profile.model === 'ramping-vus'
     ? Math.max(profile.startVUs, ...profile.stages.map(s => s.target)) : profile.maxVUs;
-  if (budget > (profile.operation === 'map' ? 10 : 50)) throw new TypeError('Insufficient distinct volume accounts');
+  if (profile.operation === 'create' && budget > 50) throw new TypeError('Insufficient distinct volume accounts');
+  const accountCount = profile.operation === 'map' ? Math.min(budget, 10) : budget;
   const warmup = profile.warmupSeconds ?? 30;
   if (!Number.isSafeInteger(warmup) || warmup < 0) throw new TypeError('Invalid warmup');
   let elapsed = warmup ? warmup + profile.gracefulStopSeconds : 0;
@@ -53,6 +54,7 @@ export function capacityExecution(profile, tags = {}) {
     previous = w.target;
   }
   if (elapsed > 3000) throw new TypeError('Kit JWT horizon: maximum 50 minutes');
-  return { scenarios, levels, budget, pacingSeconds: profile.pacingSeconds ?? 0,
+  return { scenarios, levels, budget, accountCount, accountsShared: budget > accountCount,
+    pacingSeconds: profile.pacingSeconds ?? 0,
     warmupPacingSeconds: profile.pacingSeconds ?? 1 };
 }
