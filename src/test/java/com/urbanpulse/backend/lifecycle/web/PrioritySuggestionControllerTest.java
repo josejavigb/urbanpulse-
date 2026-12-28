@@ -21,7 +21,6 @@ import com.urbanpulse.backend.lifecycle.PrioritySuggestionResponse;
 import com.urbanpulse.backend.lifecycle.PrioritySuggestionService;
 import com.urbanpulse.backend.lifecycle.PrioritySuggestionSetResult;
 import com.urbanpulse.backend.shared.DomainException;
-import java.time.Instant;
 import java.util.List;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -41,7 +40,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @WebMvcTest(PrioritySuggestionController.class)
 class PrioritySuggestionControllerTest {
 
-    private static final Instant NOW = Instant.parse("2026-12-06T10:00:00Z");
 
     @Autowired
     private MockMvc mvc;
@@ -61,8 +59,8 @@ class PrioritySuggestionControllerTest {
                 .andExpect(header().string("Location", "http://localhost/api/v1/priority-suggestions/3"))
                 .andExpect(jsonPath("$.categoryId").value(3))
                 .andExpect(jsonPath("$.priority").value("HIGH"))
-                .andExpect(jsonPath("$.updatedBy").value(9))
-                .andExpect(jsonPath("$.updatedAt").value("2026-12-06T10:00:00Z"));
+                .andExpect(jsonPath("$.updatedBy").doesNotExist())
+                .andExpect(jsonPath("$.updatedAt").doesNotExist());
     }
 
     @Test
@@ -187,6 +185,6 @@ class PrioritySuggestionControllerTest {
     }
 
     private static PrioritySuggestionResponse response(Long categoryId, IncidentPriority priority) {
-        return new PrioritySuggestionResponse(categoryId, priority, 9L, NOW);
+        return new PrioritySuggestionResponse(categoryId, priority);
     }
 }

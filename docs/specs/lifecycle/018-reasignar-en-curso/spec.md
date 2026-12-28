@@ -10,6 +10,8 @@ fecha: 2026-12-08
 
 Issue: #226 · Deuda: D-L7 · Depende de: spec [`lifecycle/015`](../015-asignar-a-tecnico-o-equipo/spec.md) (#301, PR #317, ya en `develop`)
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia el criterio 6 y el contrato de `:resolve`. Si la incidencia se reasigna a otro departamento, el técnico anterior recibe 404. Si sigue en el suyo, 409 como hasta ahora. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Hoy `:assign` solo acepta `VALIDATED`, `REOPENED` y `ASSIGNED`. Si el técnico que empezó una incidencia no puede seguir (baja, vacaciones, se equivocó de departamento), la incidencia se queda en `IN_PROGRESS` a su nombre hasta que la resuelva: nadie más puede resolverla y el operador no puede moverla (deuda D-L7).

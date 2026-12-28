@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError } from '../../api/client'
 import { saveSession } from '../../session/storage'
 import { server, startApiServer, tokenOf, users } from '../../test/server'
-import { activeAssignment, assign, fetchActiveDepartments, fetchActiveDepartmentTeams, fetchPrioritySuggestion, runAction, setPriority } from './lifecycleApi'
+import { assign, fetchActiveDepartments, fetchAvailableActions, fetchActiveDepartmentTeams, fetchPrioritySuggestion, runAction, setPriority } from './lifecycleApi'
 
 startApiServer()
 
@@ -30,7 +30,7 @@ describe('llamadas de las acciones del ciclo de vida', () => {
     saveSession(tokenOf(users.OPERATOR), 3600)
     const calls = capture()
 
-    for (const action of ['validate', 'reject', 'request-info', 'resolve', 'reopen'] as const) {
+    for (const action of ['VALIDATE', 'REJECT', 'REQUEST_INFO', 'RESOLVE', 'REOPEN'] as const) {
       await runAction(42, action, 'Motivo de prueba')
     }
 
@@ -46,9 +46,9 @@ describe('llamadas de las acciones del ciclo de vida', () => {
   it(':start, :close y :confirm van sin cuerpo', async () => {
     const calls = capture()
 
-    await runAction(42, 'start')
-    await runAction(42, 'close')
-    await runAction(42, 'confirm')
+    await runAction(42, 'START')
+    await runAction(42, 'CLOSE')
+    await runAction(42, 'CONFIRM')
 
     expect(calls.map(call => [call.path, call.body])).toEqual([
       ['/api/v1/incidents/42:start', undefined],
@@ -160,42 +160,16 @@ describe('llamadas de las acciones del ciclo de vida', () => {
   })
 })
 
-describe('asignación activa (spec lifecycle/010, decisión P-2, y spec lifecycle/015)', () => {
-  function assignmentsRespond(items: unknown[]): { query: string | null } {
-    const seen = { query: null as string | null }
-    server.use(http.get('*/api/v1/incidents/42/assignments', ({ request }) => {
-      seen.query = new URL(request.url).search
-      return HttpResponse.json({ items })
+describe('acciones disponibles (spec lifecycle/023)', () => {
+  it('pide available-actions de la incidencia con el token', async () => {
+    saveSession(tokenOf(users.TECHNICIAN), 3600)
+    let authorization: string | null = null
+    server.use(http.get('*/api/v1/incidents/42/available-actions', ({ request }) => {
+      authorization = request.headers.get('Authorization')
+      return HttpResponse.json({ actions: ['START'], canContribute: false })
     }))
-    return seen
-  }
 
-  it('devuelve el departamento y la designación si la asignación más reciente sigue activa, y pide solo una', async () => {
-    saveSession(tokenOf(users.TECHNICIAN), 3600)
-    const seen = assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: null, designatedTechnicianId: 3 }])
-
-    expect(await activeAssignment(42)).toEqual({ departmentId: 2, designatedTechnicianId: 3, designatedTeamId: null })
-    expect(seen.query).toBe('?pageSize=1')
-  })
-
-  it('devuelve el equipo designado de la asignación activa', async () => {
-    saveSession(tokenOf(users.TECHNICIAN), 3600)
-    assignmentsRespond([{ id: 8, departmentId: 2, endedAt: null, designatedTechnicianId: null, designatedTeamId: 5 }])
-
-    expect(await activeAssignment(42)).toEqual({ departmentId: 2, designatedTechnicianId: null, designatedTeamId: 5 })
-  })
-
-  it('devuelve null si no hay asignaciones', async () => {
-    saveSession(tokenOf(users.TECHNICIAN), 3600)
-    assignmentsRespond([])
-
-    expect(await activeAssignment(42)).toBeNull()
-  })
-
-  it('devuelve null si la más reciente está cerrada', async () => {
-    saveSession(tokenOf(users.TECHNICIAN), 3600)
-    assignmentsRespond([{ id: 8, departmentId: 2, technicianId: null, endedAt: '2026-12-01T10:00:00Z' }])
-
-    expect(await activeAssignment(42)).toBeNull()
+    expect(await fetchAvailableActions(42)).toEqual({ actions: ['START'], canContribute: false })
+    expect(authorization).toBe('Bearer token-3')
   })
 })

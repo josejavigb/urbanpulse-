@@ -10,6 +10,8 @@ fecha: 2026-12-05
 
 Issue: #225
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia los criterios 2, 4, 5, 6 y 19 a 22 y la decisión P-2. Fuera de sus departamentos, `:start` da 404, y el botón "Empezar" sale de `available-actions`. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Hoy cualquier `TECHNICIAN` acepta (`:start`) cualquier incidencia en `ASSIGNED`, y nadie avisa a los técnicos cuando se asigna una incidencia a su departamento (deuda D-L5). La spec `identity/011` (#235, PR #280) ya relaciona técnicos y departamentos y lo expone en `identity.UserDirectory`.

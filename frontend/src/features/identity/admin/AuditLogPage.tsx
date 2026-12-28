@@ -3,7 +3,7 @@ import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Page } from '../../../app/Page'
 import { messageForError } from '../../../lib/errors'
-import { relativeTime } from '../../../lib/format'
+import { exactDateTime, relativeTime } from '../../../lib/format'
 import { useSession } from '../../../session/context'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
@@ -22,7 +22,6 @@ type Actor = { id: number; name: string }
 
 const EMPTY_FORM: Form = { resourceType: '', resourceId: '', from: '', to: '' }
 const FORM_KEYS = ['resourceType', 'resourceId', 'from', 'to'] as const
-const exactDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' })
 
 function toFilters(form: Form, actorId?: number): AuditFilters {
   return {
@@ -221,7 +220,7 @@ export function AuditLogPage() {
                   <div className="up-admin__item-header">
                     <strong>{auditActions[entry.action] ?? entry.action}</strong>
                     <time dateTime={entry.occurredAt} className="up-admin__meta">
-                      {relativeTime(entry.occurredAt)} · {exactDate.format(new Date(entry.occurredAt))}
+                      {relativeTime(entry.occurredAt)} · {exactDateTime(entry.occurredAt)}
                     </time>
                   </div>
                   <p className="up-admin__entry">

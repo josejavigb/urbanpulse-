@@ -17,14 +17,21 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.InvalidTokenException;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.ActionRules;
+import com.urbanpulse.backend.lifecycle.ActorResponse;
+import com.urbanpulse.backend.lifecycle.ActorType;
+import com.urbanpulse.backend.lifecycle.AvailableActionsResponse;
+import com.urbanpulse.backend.lifecycle.LifecycleAction;
 import com.urbanpulse.backend.lifecycle.StatusChangeResponse;
 import com.urbanpulse.backend.lifecycle.StatusChangeService;
+import com.urbanpulse.backend.lifecycle.StatusHistoryService;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import java.time.Instant;
@@ -62,6 +69,51 @@ class IncidentLifecycleControllerTest {
 
     @MockitoBean
     private StatusChangeService statusChanges;
+
+    @MockitoBean
+    private StatusHistoryService statusHistory;
+
+    @MockitoBean
+    private ActionRules actionRules;
+
+    @Test
+    void availableActions_returnsActionsAndCanContribute() throws Exception {
+        when(actionRules.availableTo(42L)).thenReturn(
+                new AvailableActionsResponse(List.of(LifecycleAction.ASSIGN, LifecycleAction.SET_PRIORITY), true));
+
+        mvc.perform(get("/api/v1/incidents/42/available-actions"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.actions[0]").value("ASSIGN"))
+                .andExpect(jsonPath("$.actions[1]").value("SET_PRIORITY"))
+                .andExpect(jsonPath("$.canContribute").value(true));
+    }
+
+    @ParameterizedTest
+    @MethodSource("availableActionsErrors")
+    void availableActions_whenItFails_returnsItsProblem(RuntimeException failure, int code, String problem)
+            throws Exception {
+        when(actionRules.availableTo(42L)).thenThrow(failure);
+
+        mvc.perform(get("/api/v1/incidents/42/available-actions"))
+                .andExpect(status().is(code))
+                .andExpect(jsonPath("$.code").value(problem));
+    }
+
+    static Stream<Arguments> availableActionsErrors() {
+        return Stream.of(
+                Arguments.of(new UnauthenticatedException(), 401, "UNAUTHENTICATED"),
+                Arguments.of(new InvalidTokenException(), 401, "INVALID_TOKEN"),
+                Arguments.of(new IncidentNotFoundException(42L), 404, "INCIDENT_NOT_FOUND"));
+    }
+
+    @Test
+    void availableActions_withNonNumericId_returns400WithoutCallingRules() throws Exception {
+        mvc.perform(get("/api/v1/incidents/abc/available-actions"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("MALFORMED_REQUEST"));
+
+        verifyNoInteractions(actionRules);
+    }
 
     @ParameterizedTest(name = ":{0}")
     @MethodSource("actions")
@@ -224,7 +276,7 @@ class IncidentLifecycleControllerTest {
     @Test
     void history_withDefaults_passesPageSize20AndNullToken() throws Exception {
         // given
-        when(statusChanges.history(42L, 20, null)).thenReturn(new CursorPage<>(List.of(change()), null));
+        when(statusHistory.history(42L, 20, null)).thenReturn(new CursorPage<>(List.of(change()), null));
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42/status-changes"))
@@ -233,6 +285,10 @@ class IncidentLifecycleControllerTest {
                 .andExpect(jsonPath("$.items[0].fromStatus").value("REPORTED"))
                 .andExpect(jsonPath("$.items[0].toStatus").value("VALIDATED"))
                 .andExpect(jsonPath("$.items[0].reason").value(REASON))
+                .andExpect(jsonPath("$.items[0].actor.type").value("STAFF"))
+                .andExpect(jsonPath("$.items[0].actor.name").value("Ana López"))
+                .andExpect(jsonPath("$.items[0].actor.role").value("OPERATOR"))
+                .andExpect(jsonPath("$.items[0].actorId").doesNotExist())
                 .andExpect(jsonPath("$.items[0].createdAt").value("2026-10-29T09:30:00Z"))
                 .andExpect(jsonPath("$.nextPageToken").doesNotExist());
     }
@@ -240,14 +296,14 @@ class IncidentLifecycleControllerTest {
     @Test
     void history_withPageSizeAndToken_passesThem() throws Exception {
         // given
-        when(statusChanges.history(42L, 5, "abc")).thenReturn(new CursorPage<>(List.of(change()), "def"));
+        when(statusHistory.history(42L, 5, "abc")).thenReturn(new CursorPage<>(List.of(change()), "def"));
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42/status-changes?pageSize=5&pageToken=abc"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.nextPageToken").value("def"));
 
-        verify(statusChanges).history(42L, 5, "abc");
+        verify(statusHistory).history(42L, 5, "abc");
     }
 
     @ParameterizedTest
@@ -259,13 +315,13 @@ class IncidentLifecycleControllerTest {
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                 .andExpect(jsonPath("$.errors[0].field").value("pageSize"));
 
-        verifyNoInteractions(statusChanges);
+        verifyNoInteractions(statusHistory);
     }
 
     @Test
     void history_withUndecodableToken_returns400() throws Exception {
         // given
-        when(statusChanges.history(42L, 20, "%%%")).thenThrow(new PageCursor.InvalidPageTokenException("%%%"));
+        when(statusHistory.history(42L, 20, "%%%")).thenThrow(new PageCursor.InvalidPageTokenException("%%%"));
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42/status-changes").param("pageToken", "%%%"))
@@ -276,7 +332,7 @@ class IncidentLifecycleControllerTest {
     @Test
     void history_withoutSession_returns401() throws Exception {
         // given
-        when(statusChanges.history(42L, 20, null)).thenThrow(new UnauthenticatedException());
+        when(statusHistory.history(42L, 20, null)).thenThrow(new UnauthenticatedException());
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42/status-changes"))
@@ -287,7 +343,7 @@ class IncidentLifecycleControllerTest {
     @Test
     void history_withoutTheRole_returns403() throws Exception {
         // given
-        when(statusChanges.history(42L, 20, null)).thenThrow(new ForbiddenException());
+        when(statusHistory.history(42L, 20, null)).thenThrow(new ForbiddenException());
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42/status-changes"))
@@ -298,7 +354,7 @@ class IncidentLifecycleControllerTest {
     @Test
     void history_onMissingOrOthersIncident_returns404() throws Exception {
         // given
-        when(statusChanges.history(42L, 20, null)).thenThrow(new IncidentNotFoundException(42L));
+        when(statusHistory.history(42L, 20, null)).thenThrow(new IncidentNotFoundException(42L));
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42/status-changes"))
@@ -312,7 +368,7 @@ class IncidentLifecycleControllerTest {
         mvc.perform(put("/api/v1/incidents/42/status-changes")).andExpect(status().isMethodNotAllowed());
         mvc.perform(delete("/api/v1/incidents/42/status-changes")).andExpect(status().isMethodNotAllowed());
 
-        verifyNoInteractions(statusChanges);
+        verifyNoInteractions(statusChanges, statusHistory);
     }
 
     private static Stream<String> actions() {
@@ -366,6 +422,7 @@ class IncidentLifecycleControllerTest {
     }
 
     private static StatusChangeResponse change() {
-        return new StatusChangeResponse(9L, 42L, 7L, "REPORTED", "VALIDATED", REASON, NOW);
+        return new StatusChangeResponse(9L, 42L, new ActorResponse(ActorType.STAFF, "Ana López", Role.OPERATOR),
+                IncidentStatus.REPORTED, IncidentStatus.VALIDATED, REASON, NOW);
     }
 }

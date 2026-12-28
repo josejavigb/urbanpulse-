@@ -8,7 +8,7 @@ import { renderApp } from '../../../test/renderApp'
 import { server, startApiServer, users } from '../../../test/server'
 import { SessionContext, type Session } from '../../../session/context'
 import { IncidentDetailPage } from './IncidentDetailPage'
-import { incident, installDetail, problem } from './testFixtures'
+import { incident, installDetail, problem, respondActions } from './testFixtures'
 
 vi.mock('./IncidentLocation', () => ({ IncidentLocation: () => <section aria-label="Ubicación de la incidencia">Málaga</section> }))
 startApiServer()
@@ -16,49 +16,49 @@ beforeEach(async () => {
   const form = await new Response('a=b', { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }).formData()
   vi.stubGlobal('FormData', form.constructor); vi.stubGlobal('File', NodeFile)
   installDetail()
+  respondActions(['RESOLVE'])
   server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status: 'IN_PROGRESS' })),
-    http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 3, departmentId: 7, endedAt: null }] })),
+    http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, departmentId: 7, endedAt: null }] })),
     http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Departamento de prueba' })))
 })
 afterEach(() => vi.unstubAllGlobals())
 describe('Intervención integrada en el detalle', () => {
-  it('regression: un técnico no asignado conserva comentarios y adjuntos sin poder registrar una intervención ni resolver', async () => {
-    const comment = vi.fn(() => HttpResponse.json({ id: 99 }, { status: 201 }))
-    const upload = vi.fn(() => HttpResponse.json({ id: 100 }, { status: 201 }))
-    const resolve = vi.fn(() => problem(403, 'FORBIDDEN'))
-    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 9, departmentId: 7, endedAt: null }] })),
-      http.post(/\/api\/v1\/incidents\/42\/comments$/, comment),
-      http.post(/\/api\/v1\/incidents\/42\/attachments$/, upload),
-      http.post(/\/api\/v1\/incidents\/42:resolve$/, resolve))
+  it('regression: un técnico que no puede aportar no ve formularios ni ficha, y ve el resto del detalle', async () => {
+    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, departmentId: 7, endedAt: null }] })))
+    respondActions([], false)
     renderApp('/incidents/42', 'TECHNICIAN')
-    await screen.findByText('Este trabajo no está aceptado por tu usuario.')
-    expect(screen.getByLabelText('Comentario de intervención')).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeDisabled()
-    await userEvent.type(screen.getByLabelText('Nuevo comentario'), 'Información adicional del personal')
-    await userEvent.click(screen.getByRole('button', { name: 'Enviar comentario' }))
-    await waitFor(() => expect(comment).toHaveBeenCalledTimes(1))
-    await userEvent.upload(screen.getByLabelText('Añadir foto o vídeo'), new NodeFile(['png'], 'evidencia.png', { type: 'image/png' }) as unknown as File)
-    await userEvent.click(screen.getByRole('button', { name: 'Añadir archivo' }))
-    await screen.findByText('Archivo añadido.')
-    expect(upload).toHaveBeenCalledTimes(1)
-    expect(resolve).not.toHaveBeenCalled()
+    await screen.findByText('Los comentarios están disponibles solo para lectura.')
+    expect(screen.queryByRole('heading', { name: 'Ficha de intervención' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Registrar resolución' })).not.toBeInTheDocument()
     expect(screen.getByText('En curso', { selector: '.up-badge' })).toBeInTheDocument()
   })
-  it('regression: un fallo al consultar la asignación no retira los formularios del contrato vigente', async () => {
-    server.use(http.get('*/api/v1/incidents/42/assignments', () => problem(500, 'INTERNAL_ERROR')))
+  it('regression: un fallo al cargar las acciones no retira el borrador de la intervención y se reintenta', async () => {
+    let fail = false
+    server.use(http.get('*/api/v1/incidents/42/available-actions', () => fail ? problem(500, 'INTERNAL_ERROR')
+      : HttpResponse.json({ actions: ['RESOLVE'], canContribute: true })))
     renderApp('/incidents/42', 'TECHNICIAN')
-    await screen.findByRole('button', { name: 'Reintentar asignación del trabajo' })
-    expect(screen.getByLabelText('Nuevo comentario')).toBeEnabled()
-    expect(screen.getByLabelText('Añadir foto o vídeo')).toBeEnabled()
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Borrador conservado')
+    fail = true
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
+    await screen.findByRole('button', { name: 'Reintentar acciones' })
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Borrador conservado')
     expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Registrar resolución' })).toBeDisabled()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar acciones' }))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeEnabled())
+    expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Borrador conservado')
   })
   it('regression: resolver, reabrir, reasignar y empezar permite otra intervención sin salir del detalle', async () => {
     let current = { ...incident, status: 'IN_PROGRESS', updatedAt: '2026-12-04T10:00:00Z' }
     let assignmentId = 8
     // Se reasigna al departamento 2, uno de los de la técnica: solo así ve "Empezar" (spec lifecycle/010)
     let departmentId = 7
-    const assignments = vi.fn(() => HttpResponse.json({ items: [{ id: assignmentId, technicianId: 3, departmentId, endedAt: null }] }))
+    const assignments = vi.fn(() => HttpResponse.json({ items: [{ id: assignmentId, departmentId, endedAt: null }] }))
     const comment = vi.fn(() => HttpResponse.json({ id: 99 }, { status: 201 }))
     const resolve = vi.fn(() => {
       current = { ...current, status: 'RESOLVED', updatedAt: '2026-12-04T10:01:00Z' }
@@ -68,7 +68,13 @@ describe('Intervención integrada en el detalle', () => {
       current = { ...current, status: 'IN_PROGRESS', updatedAt: '2026-12-04T10:04:00Z' }
       return HttpResponse.json(current)
     })
+    // Lo que respondería el servidor a esta técnica en cada estado
+    const offered: Record<string, { actions: string[]; canContribute: boolean }> = {
+      IN_PROGRESS: { actions: ['RESOLVE'], canContribute: true }, RESOLVED: { actions: [], canContribute: true },
+      REOPENED: { actions: [], canContribute: true }, ASSIGNED: { actions: ['START'], canContribute: false },
+    }
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json(current)),
+      http.get('*/api/v1/incidents/42/available-actions', () => HttpResponse.json(offered[current.status])),
       http.get('*/api/v1/incidents/42/assignments', assignments),
       http.post('*/api/v1/incidents/42/comments', comment),
       http.post(/\/api\/v1\/incidents\/42:resolve$/, resolve),
@@ -98,6 +104,7 @@ describe('Intervención integrada en el detalle', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
     await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
     expect(start).toHaveBeenCalledTimes(1)
+    expect(screen.getByText('Incidencia empezada.')).toBeInTheDocument()
     expect(screen.queryByText('Incidencia resuelta.')).not.toBeInTheDocument()
     expect(assignments.mock.calls.length).toBeGreaterThan(1)
     await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Nueva visita tras reapertura')
@@ -161,19 +168,23 @@ describe('Intervención integrada en el detalle', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeEnabled())
     expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('Borrador conservado')
   })
-  it.each([403, 404])('detalle refrescado %s retira el editor sin consultar asignaciones', async status => {
+  it.each([403, 404])('detalle refrescado %s retira el editor sin consultar asignaciones ni acciones', async status => {
     let fail = false
-    const assignments = vi.fn(() => HttpResponse.json({ items: [{ technicianId: 3, endedAt: null }] }))
+    const actions = vi.fn(() => HttpResponse.json({ actions: ['RESOLVE'], canContribute: true }))
+    server.use(http.get('*/api/v1/incidents/42/available-actions', actions))
+    const assignments = vi.fn(() => HttpResponse.json({ items: [{ endedAt: null }] }))
     server.use(http.get('*/api/v1/incidents/42', () => fail ? problem(status, status === 403 ? 'FORBIDDEN' : 'INCIDENT_NOT_FOUND') : HttpResponse.json({ ...incident, status: 'IN_PROGRESS' })),
       http.get('*/api/v1/incidents/42/assignments', assignments))
     renderApp('/incidents/42', 'TECHNICIAN')
     await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
     const before = assignments.mock.calls.length
+    const actionsBefore = actions.mock.calls.length
     fail = true
     await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
     await screen.findByRole('button', { name: 'Reintentar incidencia' })
     expect(screen.queryByLabelText('Comentario de intervención')).not.toBeInTheDocument()
     expect(assignments).toHaveBeenCalledTimes(before)
+    expect(actions).toHaveBeenCalledTimes(actionsBefore)
   })
   it('otra identidad no hereda el borrador ni puede editar el trabajo', async () => {
     const session = (id: number): Session => ({ status: 'authenticated', user: { ...users.TECHNICIAN, id }, notice: null, loggedOut: false,
@@ -182,9 +193,10 @@ describe('Intervención integrada en el detalle', () => {
     const view = render(<SessionContext value={session(3)}><RouterProvider router={router} /></SessionContext>)
     await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
     await userEvent.type(screen.getByLabelText('Comentario de intervención'), 'Borrador privado')
+    respondActions([], false)
     view.rerender(<SessionContext value={session(4)}><RouterProvider router={router} /></SessionContext>)
-    await screen.findByText('Este trabajo no está aceptado por tu usuario.')
-    expect(screen.getByLabelText('Comentario de intervención')).toHaveValue('')
-    expect(screen.getByRole('button', { name: 'Guardar intervención' })).toBeDisabled()
+    await screen.findByText('Los comentarios están disponibles solo para lectura.')
+    expect(screen.queryByLabelText('Comentario de intervención')).not.toBeInTheDocument()
+    expect(screen.queryByDisplayValue('Borrador privado')).not.toBeInTheDocument()
   })
 })

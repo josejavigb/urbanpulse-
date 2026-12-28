@@ -28,8 +28,8 @@ import org.springframework.test.web.servlet.MvcResult;
 
 /**
  * Las lecturas de lifecycle por id de incidencia respetan el ámbito del técnico (spec incidents/011, "Impacto en otros
- * módulos"): los historiales de estados, asignaciones y prioridad y la prioridad sugerida dan el mismo 404 que el detalle
- * fuera de su ámbito. Operador y administrador siguen leyendo cualquiera. HTTP completo, con la interfaz real de lifecycle.
+ * módulos"): los historiales de estados, asignaciones y prioridad dan el mismo 404 que el detalle fuera de su ámbito. La prioridad
+ * sugerida no la lee (403, spec lifecycle/023). Operador y administrador siguen leyendo cualquiera. HTTP completo, con la interfaz real de lifecycle.
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -38,8 +38,8 @@ class TechnicianHistoryScopeIntegrationTest {
 
     private static final AtomicLong NEXT_USER = new AtomicLong(19_000);
     private static final AtomicLong NEXT_NAME = new AtomicLong();
-    private static final List<String> READS = List.of("status-changes", "assignments", "priority-changes",
-            "priority-suggestion");
+    private static final List<String> READS = List.of("status-changes", "assignments", "priority-changes");
+    private static final String SUGGESTION = "priority-suggestion";   // solo OPERATOR (spec lifecycle/023)
 
     @Autowired
     private MockMvc mvc;
@@ -77,7 +77,7 @@ class TechnicianHistoryScopeIntegrationTest {
         LifecycleTestUsers.asUser(currentUserService, NEXT_USER.incrementAndGet(), Role.OPERATOR);
         assignmentService.assign(incidentId, departmentA, null, null, "Es de alumbrado");
 
-        // when / then: fuera de su ámbito, 404 INCIDENT_NOT_FOUND en las cuatro lecturas
+        // when / then: fuera de su ámbito, 404 INCIDENT_NOT_FOUND en las tres lecturas
         LifecycleTestUsers.asUser(currentUserService, outOfScope, Role.TECHNICIAN);
         for (String read : READS) {
             MvcResult result = read(incidentId, read);
@@ -91,6 +91,9 @@ class TechnicianHistoryScopeIntegrationTest {
         for (String read : READS) {
             assertThat(read(incidentId, read).getResponse().getStatus()).as(read).isEqualTo(200);
         }
+        assertThat(read(incidentId, SUGGESTION).getResponse().getStatus()).isEqualTo(403);
+        LifecycleTestUsers.asUser(currentUserService, outOfScope, Role.TECHNICIAN);
+        assertThat(read(incidentId, SUGGESTION).getResponse().getStatus()).isEqualTo(403);
     }
 
     @Test
@@ -104,11 +107,14 @@ class TechnicianHistoryScopeIntegrationTest {
         for (String read : READS) {
             assertThat(read(incidentId, read).getResponse().getStatus()).as(read).isEqualTo(404);
         }
+        assertThat(read(incidentId, SUGGESTION).getResponse().getStatus()).isEqualTo(403);
         for (Role role : new Role[] {Role.OPERATOR, Role.ADMIN}) {
             LifecycleTestUsers.asUser(currentUserService, NEXT_USER.incrementAndGet(), role);
             for (String read : READS) {
                 assertThat(read(incidentId, read).getResponse().getStatus()).as(role + " " + read).isEqualTo(200);
             }
+            assertThat(read(incidentId, SUGGESTION).getResponse().getStatus()).as(role.name())
+                    .isEqualTo(role == Role.OPERATOR ? 200 : 403);
         }
     }
 

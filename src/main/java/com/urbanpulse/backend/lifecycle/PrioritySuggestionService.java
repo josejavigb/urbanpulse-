@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Prioridad sugerida por categoría (spec lifecycle/012, RF10): el ADMIN la lista, la fija y la quita, y el personal
+ * Prioridad sugerida por categoría (spec lifecycle/012, RF10): el ADMIN la lista, la fija y la quita, y el OPERATOR
  * consulta la de una incidencia. Cada cambio se audita (RF18) dentro de la transacción y solo si cambia algo.
  */
 @Service
@@ -101,14 +101,15 @@ public class PrioritySuggestionService {
     }
 
     /**
-     * La sugerencia de la categoría de una incidencia, para el personal (decisión 5). Con la categoría dada de baja
-     * sigue valiendo (decisión 4). Sin categoría o sin sugerencia, suggestedPriority es nula (criterio 9).
+     * La sugerencia de la categoría de una incidencia, solo para quien fija la prioridad (spec lifecycle/023). Con la
+     * categoría dada de baja sigue valiendo (spec lifecycle/012, decisión 4). Sin categoría o sin sugerencia,
+     * suggestedPriority es nula (spec lifecycle/012, criterio 9).
      */
     @Transactional(readOnly = true)
     public IncidentPrioritySuggestionResponse forIncident(Long incidentId) {
 
-        currentUserService.requireAnyRole(HistoryRoles.staff());
-        Long categoryId = HistoryRoles.readIncident(currentUserService, incidentService, incidentId).categoryId();
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        Long categoryId = incidentService.findForCurrentUser(incidentId).categoryId();
         if (categoryId == null) {
             return new IncidentPrioritySuggestionResponse(incidentId, null, null);
         }
@@ -121,7 +122,6 @@ public class PrioritySuggestionService {
     }
 
     private static PrioritySuggestionResponse toResponse(PrioritySuggestion suggestion) {
-        return new PrioritySuggestionResponse(suggestion.getCategoryId(), suggestion.getPriority(),
-                suggestion.getUpdatedBy(), suggestion.getUpdatedAt());
+        return new PrioritySuggestionResponse(suggestion.getCategoryId(), suggestion.getPriority());
     }
 }
