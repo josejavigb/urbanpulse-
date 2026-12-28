@@ -29,6 +29,7 @@ import javax.sql.DataSource;
 import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -40,6 +41,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -63,6 +65,10 @@ class IndicatorsCacheIntegrationTest {
     private static final String JUNE = "createdFrom=2017-06-01&createdTo=2017-06-30";
     private static final long FIRST = 982_001;
     private static final long LATER = 982_002;
+
+    // Huecos internos con la capacidad por defecto de Caffeine (16) y con la de application.yml (1024)
+    private static final int DEFAULT_SLOTS = 32;
+    private static final int CONFIGURED_SLOTS = 2048;
 
     @MockitoBean
     private CurrentUserService currentUserService;
@@ -207,6 +213,59 @@ class IndicatorsCacheIntegrationTest {
                         .anyMatch(frame -> frame.getClassName().equals(CaffeineCache.class.getName())
                                 && frame.getMethodName().equals("get")))
                 .count();
+    }
+
+    @Test
+    void twoFiltersInTheSameDefaultSlot_areCalculatedAtTheSameTime() throws Exception {
+        LocalDate lastDay = LocalDate.of(2017, 6, 30);
+        IndicatorsFilters held = period(LocalDate.of(2017, 6, 1), lastDay);
+        IndicatorsFilters other = Stream.iterate(lastDay, day -> day.minusDays(1)).limit(365)
+                .map(day -> period(day, lastDay))
+                .filter(filters -> !filters.equals(held))
+                .filter(filters -> slot(filters, DEFAULT_SLOTS) == slot(held, DEFAULT_SLOTS))
+                .filter(filters -> slot(filters, CONFIGURED_SLOTS) != slot(held, CONFIGURED_SLOTS))
+                .findFirst().orElseThrow();
+        CountDownLatch calculating = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        doAnswer(invocation -> {
+            calculating.countDown();
+            assertThat(release.await(30, TimeUnit.SECONDS)).isTrue();
+            return invocation.callRealMethod();
+        }).doCallRealMethod().when(repository).totals(any());
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+
+        try {
+            Future<String> first = executor.submit(() -> indicators(query(held)));
+            assertThat(calculating.await(10, TimeUnit.SECONDS)).isTrue();
+
+            // El primero sigue calculando: si el segundo lo esperase, no respondería a tiempo
+            Future<String> second = executor.submit(() -> indicators(query(other)));
+            assertThat(second).succeedsWithin(Duration.ofSeconds(5));
+            assertThat(first).isNotDone();
+
+            release.countDown();
+            assertThat(first).succeedsWithin(Duration.ofSeconds(10));
+        } finally {
+            release.countDown();
+            executor.shutdownNow();
+        }
+
+        // Las claves guardadas son las que se han usado para elegir los dos filtros
+        assertThat(cache().asMap()).containsOnlyKeys(held, other);
+    }
+
+    private static IndicatorsFilters period(LocalDate from, LocalDate to) {
+        return new IndicatorsFilters(from, to, null, null, null, null, null, null);
+    }
+
+    private static String query(IndicatorsFilters filters) {
+        return "createdFrom=" + filters.createdFrom() + "&createdTo=" + filters.createdTo();
+    }
+
+    /** El hueco de una clave en el ConcurrentHashMap que Caffeine usa por dentro, con ese número de huecos. */
+    private static int slot(IndicatorsFilters filters, int slots) {
+        int hash = filters.hashCode();
+        return (hash ^ (hash >>> 16)) & (slots - 1);
     }
 
     @Test
