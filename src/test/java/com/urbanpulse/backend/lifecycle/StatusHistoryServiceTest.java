@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -69,7 +70,8 @@ class StatusHistoryServiceTest {
     void setUp() {
         service = new StatusHistoryService(incidentService, currentUserService, repository, userDirectory);
         when(currentUserService.currentUserId()).thenReturn(VIEWER);
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident());
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
+        when(userDirectory.roleOf(REPORTER)).thenReturn(Optional.of(Role.CITIZEN));
         when(userDirectory.nameOf(EMPLOYEE)).thenReturn(Optional.of("Ana López"));
         when(userDirectory.roleOf(EMPLOYEE)).thenReturn(Optional.of(Role.OPERATOR));
     }
@@ -77,7 +79,7 @@ class StatusHistoryServiceTest {
     @ParameterizedTest
     @EnumSource(value = Role.class, names = {"CITIZEN", "OPERATOR", "TECHNICIAN", "ADMIN"})
     void history_withAnyRole_readsTheIncidentAsTheCurrentUser(Role role) {
-        // given (spec lifecycle/023): findForCurrentUser aplica el ámbito de cada rol y da el reportante
+        // given (spec lifecycle/023): currentIncidentIdOf aplica el ámbito de cada rol
         givenViewer(role);
         givenChanges(3, changeOf(2L), changeOf(1L));
 
@@ -86,7 +88,7 @@ class StatusHistoryServiceTest {
 
         // then
         verify(currentUserService).requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
-        verify(incidentService).findForCurrentUser(42L);
+        verify(incidentService).currentIncidentIdOf(42L);
         verify(incidentService, never()).findById(any());
         assertThat(page.items()).extracting(StatusChangeResponse::id).containsExactly(2L, 1L);
         assertThat(page.items().get(0).fromStatus()).isEqualTo(IncidentStatus.REPORTED);
@@ -99,7 +101,7 @@ class StatusHistoryServiceTest {
     void history_onIncidentTheUserCannotSee_throwsNotFoundAndReadsNothing(Role role) {
         // given: la ajena o la de fuera del ámbito, igual que una inexistente
         givenViewer(role);
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.currentIncidentIdOf(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(() -> service.history(42L, 2, null),
@@ -229,7 +231,7 @@ class StatusHistoryServiceTest {
         };
         assertThat(change.reason()).isEqualTo(visible ? "Motivo" : null);
         assertThat(change.actor()).isEqualTo(new ActorResponse(ActorType.STAFF, null, null));
-        verifyNoInteractions(userDirectory);
+        verify(userDirectory, never()).nameOf(any());
     }
 
     @Tag("regression")
@@ -254,7 +256,24 @@ class StatusHistoryServiceTest {
         };
         assertThat(change.reason()).isEqualTo(reason ? "Motivo" : null);
         assertThat(change.actor()).isEqualTo(new ActorResponse(ActorType.STAFF, name ? "Ana López" : null, null));
-        verify(userDirectory, never()).roleOf(any());
+        verify(userDirectory, times(name ? 1 : 0)).nameOf(any());
+    }
+
+    @Test
+    void history_fromAReportOfAnotherIncident_returnsItsChangesWithTheRequestedId() {
+        // given (spec 029, criterios 2 y 17): el reporte 101 está unido en la incidencia 42
+        givenViewer(Role.CITIZEN);
+        when(incidentService.currentIncidentIdOf(101L)).thenReturn(42L);
+        givenChanges(21, change(2L, REPORTER, IncidentStatus.REOPENED), change(1L, VIEWER, IncidentStatus.REOPENED));
+
+        // when
+        List<StatusChangeResponse> changes = service.history(101L, 20, null).items();
+
+        // then: lo que escribió otro reportante no llega; lo propio, sí
+        assertThat(changes).extracting(StatusChangeResponse::incidentId).containsOnly(101L);
+        assertThat(changes).extracting(change -> change.actor().type())
+                .containsExactly(ActorType.REPORTER, ActorType.SELF);
+        assertThat(changes).extracting(StatusChangeResponse::reason).containsExactly(null, "Motivo");
     }
 
     @ParameterizedTest
@@ -305,11 +324,4 @@ class StatusHistoryServiceTest {
         ReflectionTestUtils.setField(change, "id", id);
         return change;
     }
-
-    private static IncidentResponse incident() {
-        Instant now = Instant.parse("2026-10-28T09:30:00Z");
-        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), REPORTER,
-                "Farola apagada", "Calle Larios", null, 36.7196, -4.4214, LocationSource.MAP, null, null,
-                IncidentStatus.VALIDATED, null, now, now);
-    }
-}
+}

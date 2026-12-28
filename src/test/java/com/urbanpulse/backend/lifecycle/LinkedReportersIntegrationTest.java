@@ -12,6 +12,8 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -128,6 +130,92 @@ class LinkedReportersIntegrationTest {
                 + "and resource_id = ?", Integer.class, luisReport)).isZero();
     }
 
+    @Test
+    void historyAndActions_fromTheAbsorbedReport_areThoseOfTheIncident() throws Exception {
+        // given (criterio 2)
+        change(operator, "IN_PROGRESS", "RESOLVED", "Farola cambiada");
+        setStatus(incident, "RESOLVED");
+        as(luis, Role.CITIZEN);
+
+        // when
+        String history = body(read(luisReport, "status-changes"));
+        String actions = body(read(luisReport, "available-actions"));
+
+        // then
+        assertThat(JsonPath.<List<String>>read(history, "$.items[*].reason")).containsExactly("Farola cambiada");
+        assertThat(JsonPath.<List<Integer>>read(history, "$.items[*].incidentId")).containsExactly((int) luisReport);
+        assertThat(JsonPath.<List<String>>read(actions, "$.actions")).containsExactlyInAnyOrder("REOPEN", "CONFIRM");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"status-changes", "available-actions"})
+    void read_onAnotherCitizensReport_returns404(String resource) throws Exception {
+        // given (criterio 3)
+        as(luis, Role.CITIZEN);
+
+        // when / then
+        assertNotFound(read(incident, resource));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"status-changes", "priority-changes", "assignments", "available-actions"})
+    void read_asStaff_worksOnTheCurrentIncidentAndReturns404OnTheAbsorbedOne(String resource) throws Exception {
+        // given (criterio 4)
+        as(operator, Role.OPERATOR);
+
+        // when / then
+        assertThat(read(incident, resource).getStatus()).isEqualTo(200);
+        assertNotFound(read(luisReport, resource));
+    }
+
+    @Test
+    void history_withAChangeByAnotherReporter_hidesWhoAndWhyFromTheOther() throws Exception {
+        // given (criterio 17)
+        change(luis, "RESOLVED", "REOPENED", "Motivo de Luis");
+
+        // when
+        as(ana, Role.CITIZEN);
+        String seenByAna = body(read(incident, "status-changes"));
+        as(luis, Role.CITIZEN);
+        String seenByLuis = body(read(luisReport, "status-changes"));
+
+        // then
+        assertAnonymousReporter(seenByAna);
+        assertThat(JsonPath.<String>read(seenByAna, "$.items[0].reason")).isNull();
+        assertThat(JsonPath.<Integer>read(seenByAna, "$.items[0].incidentId")).isEqualTo((int) incident);
+        assertThat(seenByAna).doesNotContain("Luis");
+        assertThat(JsonPath.<String>read(seenByLuis, "$.items[0].actor.type")).isEqualTo("SELF");
+        assertThat(JsonPath.<String>read(seenByLuis, "$.items[0].reason")).isEqualTo("Motivo de Luis");
+    }
+
+    @Test
+    void history_afterSplittingWhoReopened_neverNamesThatCitizen() throws Exception {
+        // given (criterio 18): Ana reabrió y después su reporte se separa
+        change(ana, "RESOLVED", "REOPENED", "Motivo de Ana");
+        as(operator, Role.OPERATOR);
+        incidentService.split(incident, incident, "No es la misma", UUID.randomUUID());
+
+        // when
+        String seenByOperator = body(read(incident, "status-changes"));
+        as(luis, Role.CITIZEN);
+        String seenByLuis = body(read(luisReport, "status-changes"));
+        as(ana, Role.CITIZEN);
+        String seenByAna = body(read(incident, "status-changes"));
+
+        // then
+        assertAnonymousReporter(seenByOperator);
+        assertThat(JsonPath.<String>read(seenByOperator, "$.items[0].reason")).isEqualTo("Motivo de Ana");
+        assertAnonymousReporter(seenByLuis);
+        assertThat(seenByLuis).doesNotContain("Ana");
+        // Y la separada empieza sin historial (criterio 16)
+        assertThat(JsonPath.<List<Object>>read(seenByAna, "$.items")).isEmpty();
+    }
+
+    private static void assertAnonymousReporter(String history) {
+        assertThat(JsonPath.<Map<String, Object>>read(history, "$.items[0].actor"))
+                .containsEntry("type", "REPORTER").containsEntry("name", null).containsEntry("role", null);
+    }
+
     private void as(long userId, Role role) {
         LifecycleTestUsers.asUser(currentUserService, userId, role);
     }
@@ -157,6 +245,12 @@ class LinkedReportersIntegrationTest {
         as(citizen, Role.CITIZEN);
         return incidentService.create(new ReportIncidentCommand(title, description, null, 36.7196, -4.4214,
                 LocationSource.MAP, null)).id();
+    }
+
+    private void change(long actorId, String from, String to, String reason) {
+        jdbc.update("""
+                insert into status_changes (incident_id, actor_id, from_status, to_status, reason, created_at)
+                values (?, ?, ?, ?, ?, now())""", incident, actorId, from, to, reason);
     }
 
     private void setStatus(long incidentId, String status) {
