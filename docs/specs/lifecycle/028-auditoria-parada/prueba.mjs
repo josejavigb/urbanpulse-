@@ -138,6 +138,16 @@ async function login(email) {
   return body.accessToken
 }
 
+let placed = 0
+
+/** El siguiente punto de una rejilla de 12 columnas, con unos 440 metros entre puntos. No repite ninguno entre fases. */
+function nextPoint() {
+  const row = Math.floor(placed / 12)
+  const column = placed % 12
+  placed++
+  return { latitude: 36.70 + row * 0.004, longitude: -4.48 + column * 0.005 }
+}
+
 /** Un ciudadano crea incidencias y un operador las valida, de una en una. Apunta lo que tarda cada acción. */
 async function useApplication({ citizen, operator }, incidents) {
   const times = { create: [], validate: [], failures: 0 }
@@ -146,8 +156,7 @@ async function useApplication({ citizen, operator }, incidents) {
       // Repartidas por la ciudad: en el mismo punto, cada alta se compararía con todas las anteriores
       const created = await post('/incidents', {
         title: 'Prueba con la auditoría parada',
-        latitude: 36.70 + Math.random() / 25,
-        longitude: -4.48 + Math.random() / 15,
+        ...nextPoint(),
         locationSource: 'MAP',
       }, citizen)
       if (created.status !== 201) throw new Error('alta')
