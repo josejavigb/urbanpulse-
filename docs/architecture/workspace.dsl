@@ -28,7 +28,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         operador = person "Operador municipal" "Valida, rechaza, clasifica, prioriza y asigna incidencias."
         tecnico = person "Técnico" "Acepta trabajos, actualiza el progreso y documenta la resolución."
         administrador = person "Administrador" "Gestiona usuarios, roles, categorías, departamentos y fuentes."
-        auditor = person "Auditor" "Consulta la auditoría de las incidencias; solo lee (ADR-0021, spec identity/013). El panel de análisis llega con el servicio de auditoría (DD-003)."
+        auditor = person "Auditor" "Consulta la auditoría de las incidencias; solo lee (ADR-0021, spec identity/013). Su panel lee del servicio de auditoría (DD-003)."
 
         # ------------------------------------------------------------------
         # Sistema en alcance
@@ -97,8 +97,8 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         correo -> ciudadano "Entrega avisos de cambio de estado" "Email"
 
         # Segunda iteración (DD-001; ADR-0022 y ADR-0023)
-        auditor -> urbanPulse.app "Consulta el registro de auditoría (solo lectura) y, con el DD-003, su panel"
-        urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, repartido por nginx)" "HTTPS/JSON (REST)" "Futuro"
+        auditor -> urbanPulse.app "Consulta el registro de auditoría y su panel (solo lectura)"
+        urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, que reparte el proxy de la web: Vite en local, nginx en producción)" "HTTPS/JSON (REST)"
         urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos (spec lifecycle/022)" "HTTP/JSON (outbox, clave de servicio)"
         urbanPulse.api -> urbanPulse.externalDataService "Pide el contexto de cada incidencia nueva desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
         urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro y lee las tablas resumen" "JDBC"

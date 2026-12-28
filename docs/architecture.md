@@ -28,6 +28,7 @@ flowchart LR
     ciudadano --> web
     personal --> web
     web -- "REST /api/v1 (JSON, JWT)" --> api
+    web -- "REST /audit/api (JSON, JWT)" --> audit
     web -. mapas .-> osm
     api --> db
     api --> objects
