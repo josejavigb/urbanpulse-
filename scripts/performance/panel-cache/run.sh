@@ -203,6 +203,7 @@ measure() { # repetición, operator | technician, modo, a la vez, off | on
 
   local rate="" evictions=""
   if [[ $cache == on ]]; then
+    if [[ $mode == distinct && $hits1 != "$hits0" ]]; then fail "con filtros distintos no puede haber aciertos: hay $((hits1 - hits0))"; fi
     evictions=$((evictions1 - evictions0))
     rate="$(awk -v h=$((hits1 - hits0)) -v m=$((misses1 - misses0)) 'BEGIN { if (h + m) printf "%.2f", 100 * h / (h + m) }')"
   fi
@@ -225,7 +226,10 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
     echo "Calentando..."
     warm_up "$OPERATOR_TOKEN"
     if [[ $ONLY_DISTINCT == true ]]; then
-      for vus in $LOADS; do measure "$rep" operator distinct "$vus" "$cache"; done
+      for vus in $LOADS; do
+        measure "$rep" operator distinct "$vus" "$cache"
+        sleep 31 # la siguiente empieza por los mismos periodos: que hayan caducado
+      done
       continue
     fi
     warm_up "$TECHNICIAN_TOKEN"
