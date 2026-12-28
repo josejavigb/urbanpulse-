@@ -11,7 +11,7 @@ Spec: [spec.md](spec.md) · Plan: [plan.md](plan.md) · Guion: [prueba.mjs](prue
 | 1 | Con el servicio parado, 50 altas y 50 validaciones | Las 100 responden bien |
 | 2 | Dónde quedan esas acciones | Las 100 en `audit_logs` y pendientes de enviar; ninguna en el servicio |
 | 3 | La aplicación se corta de golpe y vuelve a arrancar | Siguen pendientes las mismas 100 |
-| 4 | El servicio vuelve | Los pendientes llegan a cero solos, en 51 s |
+| 4 | El servicio vuelve | Los pendientes llegan a cero solos, en 53 s |
 | 5 | Qué ha llegado | Exactamente las 100 que estaban pendientes |
 | 6 | Los dos registros completos, con `audit-compare` | Sin diferencias |
 | 7 | Las tablas resumen | Cuadran con las 120 altas y las 120 validaciones de toda la prueba |
@@ -20,7 +20,7 @@ Son 120 y no 100 porque cuentan también 20 incidencias de calentamiento y 50 co
 
 ## Cuánto tarda en ponerse al día
 
-**51 s**, desde que el servicio está listo hasta que no queda ningún envío pendiente. Una ejecución anterior, el mismo día, tardó 46 s.
+**53 s**, desde que el servicio está listo hasta que no queda ningún envío pendiente. Una ejecución anterior, el mismo día, tardó 52 s.
 
 La aplicación reenvía cada 15 s y espera 30 s entre dos intentos del mismo evento. Por eso no es inmediato.
 
@@ -30,10 +30,10 @@ Con el servicio parado, crear y validar no tardaron más:
 
 | Acción | Veces | Mediana (ms) | p95 (ms) | Máximo (ms) |
 |---|---|---|---|---|
-| Crear, auditoría en marcha | 50 | 14,5 | 23,4 | 31,9 |
-| Crear, auditoría parada | 50 | 9,2 | 13,3 | 23,7 |
-| Validar, auditoría en marcha | 50 | 15,9 | 26,6 | 27,5 |
-| Validar, auditoría parada | 50 | 10,3 | 14,8 | 16,5 |
+| Crear, auditoría en marcha | 50 | 12,2 | 18,0 | 23,0 |
+| Crear, auditoría parada | 50 | 9,7 | 14,0 | 14,7 |
+| Validar, auditoría en marcha | 50 | 16,1 | 21,4 | 27,3 |
+| Validar, auditoría parada | 50 | 12,7 | 19,8 | 22,5 |
 
 **No demuestra que la aplicación vaya más rápido sin auditoría.** La fase con el servicio parado va siempre la segunda, con la aplicación más caliente. Son cifras orientativas, sin límite (decisión 7 de la spec).
 
@@ -56,10 +56,12 @@ node docs/specs/lifecycle/028-auditoria-parada/prueba.mjs
 ```
 
 - **Tarda unos 2 minutos**, y más la primera vez, porque construye las imágenes.
-- **Termina con** 0 si todo va bien, 1 si falla alguna comprobación y 70 si no puede acabar.
+- **Termina con** 0 si todo va bien, 1 si falla alguna comprobación y 70 si no puede acabar o quitar sus contenedores.
 - **No toca el entorno de desarrollo.** Crea sus propias incidencias en bases nuevas.
-- **Quita sus contenedores y conserva sus dos volúmenes.** Al final dice cómo se llaman.
+- **Quita sus contenedores y conserva sus dos volúmenes**, también con Ctrl+C. Al final dice cómo se llaman.
 
 ## Dónde se hizo
 
 Portátil con Windows 11, Intel i7-12650H (16 hilos) y 16 GB de memoria. Docker Desktop 4.46 con 16 hilos y 8 GB, y Node 24. Sin otras pruebas en marcha.
+
+Sobre el código de `develop` del 28 de diciembre de 2026, con las acciones por rol (spec `lifecycle/023`) ya integradas.
