@@ -1,10 +1,10 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
 import { server, startApiServer } from '../../../test/server'
-import { incident, installDetail, problem } from './testFixtures'
+import { incident, installDetail, problem, respondActions } from './testFixtures'
 
 vi.mock('./IncidentLocation', () => ({ IncidentLocation: () => <div>Ubicación</div> }))
 vi.mock('../../urbancontext/ContextMap', () => ({ ContextMap: () => <div>Mapa de Málaga</div> }))
@@ -21,13 +21,15 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
   ] as const)('%s actualiza detalle e historial y conserva la confirmación', async (role, initial, button, action, next, badge, confirmation) => {
     let changed = false
     let queries = 0
-    server.use(http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, technicianId: 3, departmentId: 7, endedAt: null }] })),
+    server.use(http.get('*/api/v1/incidents/42/available-actions', () => HttpResponse.json(
+      { actions: changed ? [] : [action === 'resolve' ? 'RESOLVE' : 'VALIDATE'], canContribute: true })),
+    http.get('*/api/v1/incidents/42/assignments', () => HttpResponse.json({ items: [{ id: 8, departmentId: 7, endedAt: null }] })),
       http.get('*/api/v1/departments/7', () => HttpResponse.json({ id: 7, name: 'Departamento de prueba' })),
       http.get('*/api/v1/incidents/42', async () => {
       queries++; if (changed) await delay(50)
       return HttpResponse.json({ ...incident, status: changed ? next : initial, priority: null })
     }), http.get('*/api/v1/incidents/42/status-changes', () => HttpResponse.json({ items: changed ? [
-      { id: 19, fromStatus: initial, toStatus: next, actorId: role === 'OPERATOR' ? 2 : 3, reason: 'Motivo de integración', createdAt: incident.updatedAt },
+      { id: 19, fromStatus: initial, toStatus: next, actor: { type: 'SELF' }, reason: 'Motivo de integración', createdAt: incident.updatedAt },
     ] : [] })), http.post('*/api/v1/incidents/:action', async ({ request }) => {
       expect(new URL(request.url).pathname).toBe(`/api/v1/incidents/42:${action}`)
       expect(request.headers.get('Authorization')).toBe(role === 'OPERATOR' ? 'Bearer token-2' : 'Bearer token-3')
@@ -45,7 +47,7 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     expect(await screen.findByText(badge, { selector: '.up-badge' })).toBeInTheDocument()
     expect(await screen.findByText('Motivo de integración', { selector: '.id-prose' })).toBeInTheDocument()
     expect(screen.getByText(confirmation)).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: button })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: button })).not.toBeInTheDocument())
     expect(queries).toBe(2)
   })
   it('reabrir como ciudadano conserva ReopenAction tras RESOLVED → REOPENED y otra recarga', async () => {
@@ -59,29 +61,35 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     server.use(http.get('*/api/v1/incidents/42', async () => {
       queries++; if (changed) await delay(50)
       return HttpResponse.json({ ...incident, status: changed ? 'REOPENED' : 'RESOLVED' })
-    }), http.post('*/api/v1/incidents/42\\:reopen', post))
+    }), http.get('*/api/v1/incidents/42/available-actions', () => HttpResponse.json(
+      { actions: changed ? [] : ['REOPEN', 'CONFIRM'], canContribute: true })),
+    http.post('*/api/v1/incidents/42\\:reopen', post))
     renderApp('/incidents/42', 'CITIZEN')
     await userEvent.click(await screen.findByRole('button', { name: 'Reabrir incidencia' }))
     await userEvent.type(screen.getByLabelText('Motivo'), 'Sigue sin funcionar')
     await userEvent.click(screen.getByRole('button', { name: 'Reabrir incidencia' }))
     expect(await screen.findByText('Reabierta', { selector: '.up-badge' })).toBeInTheDocument()
     expect(screen.getAllByText('Incidencia reabierta.')).toHaveLength(1)
-    expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument())
     await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
     await waitFor(() => expect(queries).toBe(3))
     expect(screen.getByText('Incidencia reabierta.')).toBeInTheDocument()
     expect(post).toHaveBeenCalledTimes(1)
   })
-  it('ADMIN consulta sin acciones del personal ni reapertura', async () => {
+  it('ADMIN consulta sin acciones del personal, reapertura ni formularios', async () => {
+    respondActions([], false)
     renderApp('/incidents/42', 'ADMIN')
-    await screen.findByRole('heading', { name: incident.title })
+    await screen.findByText('Los comentarios están disponibles solo para lectura.')
+    expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'Acciones del personal' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument()
   })
   it('el ciudadano no ve reapertura fuera de RESOLVED', async () => {
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status: 'REPORTED' })))
+    respondActions([])
     renderApp('/incidents/42', 'CITIZEN')
-    await screen.findByRole('heading', { name: incident.title })
+    await screen.findByLabelText('Nuevo comentario')
     expect(screen.queryByRole('button', { name: 'Reabrir incidencia' })).not.toBeInTheDocument()
   })
   it('el ciudadano dueño de una RESOLVED ve "Sí, está resuelta" junto a "Reabrir incidencia" (spec lifecycle/016)', async () => {
@@ -90,15 +98,84 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     expect(screen.getByRole('button', { name: 'Reabrir incidencia' })).toBeInTheDocument()
   })
   it.each([
-    ['CITIZEN', 'IN_PROGRESS', 1],
-    ['CITIZEN', 'CLOSED', 1],
-    ['CITIZEN', 'RESOLVED', 99],
-    ['OPERATOR', 'RESOLVED', 1],
-    ['ADMIN', 'RESOLVED', 1],
-  ] as const)('%s no ve confirmar en una %s del usuario %i (spec lifecycle/016, criterio 15)', async (role, status, reporterId) => {
+    ['CITIZEN', 'IN_PROGRESS', 1, []],
+    ['CITIZEN', 'CLOSED', 1, []],
+    ['CITIZEN', 'RESOLVED', 99, []],
+    ['OPERATOR', 'RESOLVED', 1, ['CLOSE', 'REOPEN', 'SET_PRIORITY']],
+    ['ADMIN', 'RESOLVED', 1, []],
+  ] as const)('%s no ve confirmar en una %s del usuario %i (spec lifecycle/016, criterio 15)', async (role, status, reporterId, actions) => {
     server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status, reporterId })))
+    respondActions([...actions])
     renderApp('/incidents/42', role)
-    await screen.findByRole('heading', { name: incident.title })
+    await screen.findByLabelText('Nuevo comentario')
     expect(screen.queryByRole('button', { name: 'Sí, está resuelta' })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    ['CITIZEN', ['CONFIRM'], ['Sí, está resuelta'], ['Reabrir incidencia']],
+    ['CITIZEN', ['REOPEN'], ['Reabrir incidencia'], ['Sí, está resuelta']],
+    // Combinaciones que la web no habría ofrecido en una RESOLVED: no decide ella
+    ['OPERATOR', ['VALIDATE', 'START'], ['Validar', 'Empezar'], ['Cerrar', 'Reabrir', 'Cambiar prioridad']],
+    ['TECHNICIAN', ['CLOSE'], ['Cerrar'], ['Empezar', 'Registrar resolución']],
+  ] as const)('%s con %j pinta esos botones y ninguno más (spec lifecycle/023, criterio 20)', async (role, actions, shown, hidden) => {
+    respondActions([...actions])
+    renderApp('/incidents/42', role)
+    for (const name of shown) expect(await screen.findByRole('button', { name })).toBeEnabled()
+    for (const name of hidden) expect(screen.queryByRole('button', { name })).not.toBeInTheDocument()
+  })
+  it('un técnico que no puede aportar no ve formularios de comentario ni de archivo (spec lifecycle/023, criterio 21)', async () => {
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status: 'ASSIGNED' })))
+    respondActions(['START'], false)
+    renderApp('/incidents/42', 'TECHNICIAN')
+    expect(await screen.findByRole('button', { name: 'Empezar' })).toBeInTheDocument()
+    expect(screen.getByText('Los comentarios están disponibles solo para lectura.')).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
+  })
+  it.each(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN'] as const)
+  ('%s: si fallan las acciones se avisa, se reintenta y el resto del detalle se ve (spec lifecycle/023, criterio 24)', async role => {
+    let fail = true
+    server.use(http.get('*/api/v1/incidents/42/available-actions', () => fail ? problem(500, 'INTERNAL_ERROR')
+      : HttpResponse.json({ actions: [], canContribute: true })))
+    renderApp('/incidents/42', role)
+    expect(await screen.findByText('No se han podido cargar las acciones.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: incident.title })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Historial' })).toBeInTheDocument()
+    expect(screen.queryByLabelText('Nuevo comentario')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Añadir foto o vídeo')).not.toBeInTheDocument()
+    expect(screen.queryByText('Los comentarios están disponibles solo para lectura.')).not.toBeInTheDocument()
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Reintentar acciones' }))
+    expect(await screen.findByLabelText('Nuevo comentario')).toBeEnabled()
+    expect(screen.queryByText('No se han podido cargar las acciones.')).not.toBeInTheDocument()
+  })
+  it('regression: al actualizar tras un 409, el ciudadano que se queda sin acciones no ve la tarjeta vacía (spec lifecycle/023, criterio 26)', async () => {
+    let changed = false
+    server.use(http.get('*/api/v1/incidents/42/available-actions', () => HttpResponse.json(
+      { actions: changed ? [] : ['REOPEN', 'CONFIRM'], canContribute: true })),
+    http.post('*/api/v1/incidents/42\\:reopen', () => { changed = true; return problem(409, 'INVALID_STATUS_TRANSITION') }))
+    renderApp('/incidents/42', 'CITIZEN')
+    await userEvent.click(await screen.findByRole('button', { name: 'Reabrir incidencia' }))
+    await userEvent.type(screen.getByLabelText('Motivo'), 'Sigue igual')
+    await userEvent.click(screen.getByRole('button', { name: 'Reabrir incidencia' }))
+
+    await userEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+
+    await waitFor(() => expect(screen.queryByRole('heading', { name: '¿Sigue igual?' })).not.toBeInTheDocument())
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+  })
+  it('al empezar conserva el mensaje y aparece la ficha de intervención', async () => {
+    let status = 'ASSIGNED'
+    server.use(http.get('*/api/v1/incidents/42', () => HttpResponse.json({ ...incident, status })),
+      http.get('*/api/v1/incidents/42/available-actions', () => HttpResponse.json(
+        status === 'ASSIGNED' ? { actions: ['START'], canContribute: false } : { actions: ['RESOLVE'], canContribute: true })),
+      http.post('*/api/v1/incidents/42\\:start', () => { status = 'IN_PROGRESS'; return HttpResponse.json({ ...incident, status }) }))
+    renderApp('/incidents/42', 'TECHNICIAN')
+    await userEvent.click(await screen.findByRole('button', { name: 'Empezar' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
+    expect(screen.getByText('Incidencia empezada.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Empezar' })).not.toBeInTheDocument()
+    expect(screen.queryByText('No tienes acciones en esta incidencia.')).not.toBeInTheDocument()
   })
 })

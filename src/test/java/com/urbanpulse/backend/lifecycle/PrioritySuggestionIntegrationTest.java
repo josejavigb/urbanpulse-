@@ -76,9 +76,9 @@ class PrioritySuggestionIntegrationTest {
         String body = result.getResponse().getContentAsString();
         assertThat(JsonPath.<Number>read(body, "$.categoryId").longValue()).isEqualTo(categoryId);
         assertThat(JsonPath.<String>read(body, "$.priority")).isEqualTo("HIGH");
-        assertThat(JsonPath.<Number>read(body, "$.updatedBy").longValue()).isEqualTo(admin);
-        assertThat(JsonPath.<String>read(body, "$.updatedAt")).isNotBlank();
-        assertThat(suggestionOf(categoryId)).containsEntry("priority", "HIGH").containsEntry("updated_by", admin);
+        assertThat(body).doesNotContain("updatedBy", "updatedAt");
+        assertThat(suggestionOf(categoryId)).containsEntry("priority", "HIGH").containsEntry("updated_by", admin)
+                .doesNotContainEntry("updated_at", null);
         assertThat(auditsOf(categoryId)).singleElement().satisfies(audit -> {
             assertThat(audit.action()).isEqualTo("PRIORITY_SUGGESTION_SET");
             assertThat(audit.resourceType()).isEqualTo("CATEGORY");
@@ -192,31 +192,31 @@ class PrioritySuggestionIntegrationTest {
     }
 
     @Test
-    void forIncident_asStaff_returnsTheSuggestionOfItsCategory() throws Exception {
+    @Tag("regression")
+    void forIncident_returnsTheSuggestionOfItsCategoryOnlyToTheOperator() throws Exception {
         // given (criterio 8)
         long categoryId = activeCategory();
         asUser(Role.ADMIN);
         set(categoryId, "HIGH");
         long incidentId = incidentIn(categoryId);
         long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);   // spec incidents/011
+        asUser(Role.OPERATOR);
 
-        for (Role role : List.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN)) {
-            if (role == Role.TECHNICIAN) {
-                LifecycleTestUsers.asUser(currentUserService, technician, role);
-            } else {
-                asUser(role);
-            }
+        // when
+        MvcResult result = forIncident(incidentId);
 
-            // when
-            MvcResult result = forIncident(incidentId);
+        // then
+        assertThat(result.getResponse().getStatus()).isEqualTo(200);
+        String body = result.getResponse().getContentAsString();
+        assertThat(JsonPath.<Number>read(body, "$.incidentId").longValue()).isEqualTo(incidentId);
+        assertThat(JsonPath.<Number>read(body, "$.categoryId").longValue()).isEqualTo(categoryId);
+        assertThat(JsonPath.<String>read(body, "$.suggestedPriority")).isEqualTo("HIGH");
 
-            // then
-            assertThat(result.getResponse().getStatus()).isEqualTo(200);
-            String body = result.getResponse().getContentAsString();
-            assertThat(JsonPath.<Number>read(body, "$.incidentId").longValue()).isEqualTo(incidentId);
-            assertThat(JsonPath.<Number>read(body, "$.categoryId").longValue()).isEqualTo(categoryId);
-            assertThat(JsonPath.<String>read(body, "$.suggestedPriority")).isEqualTo("HIGH");
-        }
+        // when / then: spec lifecycle/023, el técnico que la ve y el administrador reciben 403
+        LifecycleTestUsers.asUser(currentUserService, technician, Role.TECHNICIAN);
+        assertThat(forIncident(incidentId).getResponse().getStatus()).isEqualTo(403);
+        asUser(Role.ADMIN);
+        assertThat(forIncident(incidentId).getResponse().getStatus()).isEqualTo(403);
         LifecycleTestUsers.removeTechnician(jdbc, technician);
     }
 
@@ -284,7 +284,7 @@ class PrioritySuggestionIntegrationTest {
     }
 
     private Map<String, Object> suggestionOf(long categoryId) {
-        return jdbc.queryForMap("select priority, updated_by from priority_suggestions where category_id = ?",
+        return jdbc.queryForMap("select priority, updated_by, updated_at from priority_suggestions where category_id = ?",
                 categoryId);
     }
 

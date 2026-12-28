@@ -269,6 +269,25 @@ class DatabaseUserDirectoryIntegrationTest {
         assertThat(directory.memberIdsOf(team)).containsExactly(technician);
     }
 
+    @Test
+    void teamNameOf_activeOrDeactivatedTeam_returnsItsName() {
+        // given: spec lifecycle/023, el historial nombra también a los equipos dados de baja
+        Long department = department(true);
+        Long active = team(department, true);
+        Long deactivated = team(department, false);
+
+        // when / then
+        assertThat(directory.teamNameOf(active)).contains(teams.findById(active).orElseThrow().getName());
+        assertThat(directory.teamNameOf(deactivated)).contains(teams.findById(deactivated).orElseThrow().getName());
+    }
+
+    @Test
+    void teamNameOf_unknownIdOrNull_isEmpty() {
+        // when / then: spec lifecycle/023
+        assertThat(directory.teamNameOf(Long.MAX_VALUE)).isEmpty();
+        assertThat(directory.teamNameOf(null)).isEmpty();
+    }
+
     private Long team(Long departmentId, boolean active) {
         Team team = Team.create(departmentId, "Equipo " + UUID.randomUUID());
         if (!active) {

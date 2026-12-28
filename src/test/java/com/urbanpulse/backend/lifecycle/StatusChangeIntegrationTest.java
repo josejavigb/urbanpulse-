@@ -125,10 +125,12 @@ class StatusChangeIntegrationTest {
     void start_fromResolved_returns409AndKeepsStatus() throws Exception {
         // given (criterio 4)
         long incidentId = incidentIn(IncidentStatus.RESOLVED);
-        asUser(Role.TECHNICIAN);
+        long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);
+        LifecycleTestUsers.asUser(currentUserService, technician, Role.TECHNICIAN);
 
         // when
         MvcResult result = action(incidentId, "start", null);
+        LifecycleTestUsers.removeTechnician(jdbc, technician);
 
         // then
         assertThat(result.getResponse().getStatus()).isEqualTo(409);
@@ -210,7 +212,8 @@ class StatusChangeIntegrationTest {
     void resolve_withoutNote_returns422AndWithNoteRecordsIt() throws Exception {
         // given (criterio 7)
         long incidentId = incidentIn(IncidentStatus.IN_PROGRESS);
-        long technician = asUser(Role.TECHNICIAN);
+        long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);
+        LifecycleTestUsers.asUser(currentUserService, technician, Role.TECHNICIAN);
         // desde la spec 002 solo resuelve el técnico que aceptó la incidencia con :start
         acceptedBy(incidentId, technician);
 
@@ -218,6 +221,7 @@ class StatusChangeIntegrationTest {
         int withoutNote = action(incidentId, "resolve", null).getResponse().getStatus();
         IncidentStatus afterRejected = statusOf(incidentId);
         int withNote = action(incidentId, "resolve", "Farola cambiada").getResponse().getStatus();
+        LifecycleTestUsers.removeTechnician(jdbc, technician);
 
         // then
         assertThat(withoutNote).isEqualTo(422);
@@ -301,6 +305,27 @@ class StatusChangeIntegrationTest {
         assertThat(result.getResponse().getStatus()).isEqualTo(200);
         assertThat(JsonPath.<List<String>>read(result.getResponse().getContentAsString(), "$.items[*].toStatus"))
                 .containsExactly("VALIDATED");
+    }
+
+    @Test
+    void history_asOwnerCitizen_hidesTheReasonThatTheTableKeeps() throws Exception {
+        // given (spec lifecycle/023, criterio 10): el motivo de validar no llega al ciudadano
+        long citizen = NEXT_USER.incrementAndGet();
+        long incidentId = reportedIncidentOf(citizen);
+        long operator = asUser(Role.OPERATOR);
+        action(incidentId, "validate", REASON);
+        asUser(citizen, Role.CITIZEN);
+
+        // when
+        String body = history(incidentId, null, null).getResponse().getContentAsString();
+
+        // then
+        assertThat(JsonPath.<Object>read(body, "$.items[0].reason")).isNull();
+        assertThat(changesOf(incidentId)).singleElement()
+                .satisfies(change -> {
+                    assertThat(((Number) change.get("actor_id")).longValue()).isEqualTo(operator);
+                    assertThat(change).containsEntry("reason", REASON);
+                });
     }
 
     @Test
@@ -569,9 +594,7 @@ class StatusChangeIntegrationTest {
 
     // Asignación activa aceptada por el técnico, como la deja :start (spec 002, decisión 6)
     private void acceptedBy(long incidentId, long technicianId) {
-        jdbc.update("""
-                insert into assignments (incident_id, department_id, technician_id, assigned_by, started_at)
-                values (?, 1, ?, 1, now())""", incidentId, technicianId);
+        jdbc.update("update assignments set technician_id = ? where incident_id = ?", technicianId, incidentId);
     }
 
     // :start, :close y :confirm no llevan motivo; el resto de acciones, sí

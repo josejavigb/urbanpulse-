@@ -212,12 +212,8 @@ class PriorityIntegrationTest {
         setPriority(incidentId, "URGENT", "Peligro en la vía");
         long technician = LifecycleTestUsers.technicianInScopeOf(jdbc, incidentId);   // spec incidents/011
 
-        for (Role role : List.of(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN)) {
-            if (role == Role.TECHNICIAN) {
-                asUser(technician, role);
-            } else {
-                asUser(role);
-            }
+        for (Role role : List.of(Role.OPERATOR, Role.ADMIN)) {
+            asUser(role);
 
             // when
             String first = history(incidentId, 1, null).getResponse().getContentAsString();
@@ -230,6 +226,13 @@ class PriorityIntegrationTest {
             assertThat(JsonPath.<List<String>>read(second, "$.items[*].newPriority")).containsExactly("HIGH");
             assertThat(JsonPath.<Object>read(second, "$.nextPageToken")).isNull();
         }
+
+        // spec lifecycle/023: el técnico recibe solo el último cambio, sin paginar
+        asUser(technician, Role.TECHNICIAN);
+        String own = history(incidentId, 1, null).getResponse().getContentAsString();
+        assertThat(JsonPath.<List<String>>read(own, "$.items[*].newPriority")).containsExactly("URGENT");
+        assertThat(JsonPath.<List<String>>read(own, "$.items[*].oldPriority")).containsExactly("HIGH");
+        assertThat(JsonPath.<Object>read(own, "$.nextPageToken")).isNull();
         LifecycleTestUsers.removeTechnician(jdbc, technician);
     }
 
