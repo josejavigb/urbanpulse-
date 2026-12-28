@@ -33,7 +33,8 @@ class IndicatorsServiceTest {
     private final UserDirectory directory = mock(UserDirectory.class);
     private final AssignmentService assignments = mock(AssignmentService.class);
     private final IndicatorsRepository repository = mock(IndicatorsRepository.class);
-    private final IndicatorsService service = new IndicatorsService(currentUser, directory, assignments, repository);
+    private final IndicatorsService service = new IndicatorsService(currentUser, directory, assignments,
+            new IndicatorsCalculator(repository));
 
     private static IndicatorsFilters filters(Long departmentId, IndicatorSeries series) {
         return new IndicatorsFilters(FROM, TO, null, null, null, null, departmentId, series);

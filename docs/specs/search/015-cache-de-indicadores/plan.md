@@ -39,7 +39,7 @@ Sin `recordStats`, las métricas salen a cero.
 - Ficheros: `search/IndicatorsCalculator.java` (nuevo), `search/IndicatorsService.java` e `IndicatorsServiceTest` (solo cómo se construye el servicio).
 - Test que lo demuestra: `IndicatorsConsistencyIntegrationTest` (nuevo), criterio 16. Tras calcular los totales, otra transacción cambia un estado y confirma; los grupos tienen que sumar lo mismo. Con operador y con técnico. Sin `REPEATABLE_READ`, falla.
 - Verificar: `./mvnw -q -Dtest='Indicators*Test' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Guardar el resultado
 
