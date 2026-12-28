@@ -1,6 +1,7 @@
 package com.urbanpulse.externaldata.providers.municipal;
 
 import com.urbanpulse.externaldata.ExternalSource;
+import com.urbanpulse.externaldata.catalog.UrbanSource;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -12,7 +13,6 @@ import org.springframework.web.client.RestClient;
 
 /** Solo descarga acotada; el parser único pendiente validará el lote antes de publicarlo. */
 public final class MunicipalDownloadClient {
-    private static final String ROOT = "https://datosabiertos.malaga.eu/recursos/";
     private static final int MAX_BYTES = 16 * 1024 * 1024;
     private final RestClient rest;
 
@@ -45,11 +45,12 @@ public final class MunicipalDownloadClient {
 
     static URI sourceUri(ExternalSource source) {
         if (source == null) throw new IllegalArgumentException("Municipal source required");
-        return URI.create(ROOT + switch (source) {
-            case NEIGHBOURHOODS -> "urbanismoEInfraestructura/planimetria/callejero/da_cartografiaBarrio-4326.geojson";
-            case DISTRICTS -> "urbanismoEInfraestructura/planimetria/callejero/da_cartografiaDistritoMunicipal-4326.geojson";
-            case BUS_STOPS -> "transporte/EMT/EMTLineasYParadas/lineasyparadas.geojson";
+        UrbanSource municipal = switch (source) {
+            case NEIGHBOURHOODS -> UrbanSource.NEIGHBORHOODS;
+            case DISTRICTS -> UrbanSource.DISTRICTS;
+            case BUS_STOPS -> UrbanSource.BUS_STOPS;
             case AEMET -> throw new IllegalArgumentException("Not a municipal source");
-        });
+        };
+        return URI.create(municipal.url());
     }
 }
