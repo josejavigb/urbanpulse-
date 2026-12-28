@@ -21,7 +21,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `bucketSet_withUnreachableEndpoint_starts` (el adaptador no llama al almacén al arrancar);
   - `onlyOneCredential_failsAtStartup`, sin el valor de la clave en el mensaje.
 - **Verificar:** `./mvnw -Dtest='S3StorageConfigurationTest,AttachmentStorageSelectorTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. El adaptador pasa el contrato contra SeaweedFS (criterios 1, 2 y 4)
 

@@ -144,7 +144,17 @@ urbanpulse:
     # Directorio de los ficheros de los adjuntos (ADR-0010). Se crea al arrancar si no existe.
     path: ${URBANPULSE_STORAGE_PATH:./data/attachments}
     # Almacen donde se escriben los adjuntos nuevos (spec incidents/013): LOCAL (disco) u OBJECT. Cada adjunto se lee del suyo.
-    active-location: LOCAL
+    active-location: ${URBANPULSE_STORAGE_ACTIVE_LOCATION:LOCAL}
+    # Almacen de objetos compatible con S3 (ADR-0031, spec incidents/019). Sin deposito no hay almacen externo. Un
+    # deposito por base de datos: la conciliacion borra los objetos sin fila en la suya
+    s3:
+      bucket: ${URBANPULSE_STORAGE_S3_BUCKET:}
+      # Vacia en AWS: la da la region
+      endpoint: ${URBANPULSE_STORAGE_S3_ENDPOINT:}
+      region: ${URBANPULSE_STORAGE_S3_REGION:us-east-1}
+      # Credenciales: solo por variable de entorno. Vacias en AWS, donde se usan las del rol de la instancia
+      access-key: ${URBANPULSE_STORAGE_S3_ACCESS_KEY:}
+      secret-key: ${URBANPULSE_STORAGE_S3_SECRET_KEY:}
   incidents:
     # Espera maxima del bloqueo de fila en los cambios de estado (spec incidents/007, decision 3). Al agotarse: 409 INCIDENT_LOCKED.
     lock-timeout: 3s
