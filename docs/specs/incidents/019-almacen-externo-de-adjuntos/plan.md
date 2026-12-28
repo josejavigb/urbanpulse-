@@ -82,7 +82,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `download_withRange_returns206` para los dos almacenes;
   - `directRequestWithoutCredentials_returns403`.
 - **Verificar:** `./mvnw -Dtest='S3AttachmentIntegrationTest,AttachmentStorageLocationIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Almacén caído, que no responde o que corta (criterios 8, 9 y 10)
 
