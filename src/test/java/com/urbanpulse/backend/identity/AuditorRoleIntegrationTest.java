@@ -192,6 +192,8 @@ class AuditorRoleIntegrationTest {
         long ownerId = role == Role.AUDITOR ? auditor.getId() : actor.getId();
         String bearer = "Bearer " + (role == Role.AUDITOR ? token : tokenService.issue(actor));
         jdbc.update("update incidents set reporter_id = ? where id = ?", ownerId, incidentId);
+        // El dueño se reconoce por su reporte (spec incidents/018)
+        jdbc.update("update reports set reporter_id = ? where id = ?", ownerId, incidentId);
 
         mvc.perform(json(post("/api/v1/incidents/{id}/comments", incidentId), """
                         {"body":"Comentario denegado"}

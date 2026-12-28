@@ -99,7 +99,7 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
     <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={available.canContribute === true && !working} onChanged={reload} />
     {user.role === 'OPERATOR' ? <SessionUrbanContext incidentId={incident.id} /> : <IncidentLocation incident={incident} />}
     <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} />
-    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} canContribute={working ? undefined : available.canContribute} onChanged={reload} />
+    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} byCitizen={user.role === 'CITIZEN'} canContribute={working ? undefined : available.canContribute} onChanged={reload} />
     <Button variant="secondary" disabled={refreshing} onClick={reload}>Actualizar incidencia</Button>
   </>
 }

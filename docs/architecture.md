@@ -42,7 +42,7 @@ flowchart LR
 | Aplicación web | React 19, TypeScript, Vite, `react-router`, Leaflet | Interfaz mobile-first para todos los roles. Solo pinta y envía datos: las reglas están en el backend | 0012 |
 | Backend API | Spring Boot 4 (Java 17), Spring Modulith | API REST, reglas de negocio, máquina de estados, permisos y tareas programadas | 0001, 0003 |
 | Base de datos | PostgreSQL 16, esquema con Flyway | Todas las entidades y el registro de eventos | 0005 |
-| Adjuntos | Sistema de ficheros, detrás del puerto `AttachmentStorage` | Fotos y vídeos de las incidencias, fuera de la base de datos | 0010 |
+| Adjuntos | Sistema de ficheros, detrás del puerto `AttachmentStorage` | Fotos y vídeos de las incidencias, fuera de la base de datos | 0010; lo sustituye 0031, aún sin implantar |
 | Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
 | Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
 | Servicio de auditoría | Spring Boot 4 (Java 17), con su propia base PostgreSQL 16 | Guarda una copia de cada acción auditada, en un registro que no se modifica. El auditor y el administrador la consultan con su token: la historia de cada incidencia y los indicadores | 0020, 0022 |
@@ -118,10 +118,11 @@ stateDiagram-v2
     REPORTED --> REPORTED: pedir información
     VALIDATED --> ASSIGNED: asignar a un departamento
     VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> REJECTED: rechazar, si nunca se resolvió
     ASSIGNED --> ASSIGNED: reasignar a otro departamento
     ASSIGNED --> IN_PROGRESS: el técnico empieza
     IN_PROGRESS --> RESOLVED: el técnico resuelve
-    IN_PROGRESS --> ASSIGNED: reasignar en curso
+    IN_PROGRESS --> ASSIGNED: reasignar en curso, o el técnico la devuelve
     RESOLVED --> CLOSED: cerrar, o pasa el plazo
     RESOLVED --> REOPENED: reabrir
     REOPENED --> ASSIGNED: reasignar
@@ -203,7 +204,7 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0007 | Spring Security: rechazado para la v1 |
 | 0008 | Convenciones de la API REST y contrato OpenAPI |
 | 0009 | Cliente React Native: sustituido por 0012 |
-| 0010 | Adjuntos en disco detrás de un puerto |
+| 0010 | Adjuntos en disco detrás de un puerto: sustituido por 0031 |
 | 0011 | Estrategia de pruebas e integración continua |
 | 0012 | Cliente web React + TypeScript con Leaflet |
 | 0013 | Correo como segundo canal de notificaciones |
@@ -223,4 +224,5 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0027 | Observabilidad con Actuator, Micrometer, Prometheus y Grafana, y medición con k6 |
 | 0028 | Subida de adjuntos con reserva, idempotencia por fichero y conciliación |
 | 0029 | Reporte del ciudadano separado de la incidencia operativa |
+| 0031 | Adjuntos en un almacén de objetos privado compatible con S3 (sin implantar, spec `incidents/019`) |
 | 0032 (en propuesta) | Caché en memoria para el tiempo en cada estado, en el servicio de auditoría |

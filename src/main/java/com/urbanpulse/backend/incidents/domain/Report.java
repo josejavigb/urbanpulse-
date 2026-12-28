@@ -16,7 +16,7 @@ import java.time.Instant;
 /**
  * Reporte de un ciudadano (spec incidents/018, ADR-0029): lo que aportó al darlo de alta. Su id es el de la incidencia
  * operativa con la que nació y no cambia nunca, así que /incidents/{id} sigue siendo su URL. incidentId es la
- * incidencia operativa vigente: hoy siempre la suya; unir y separar la cambiarán.
+ * incidencia operativa vigente: unir y separar la cambian.
  */
 @Entity
 @Table(name = "reports")
@@ -59,6 +59,11 @@ public class Report {
 
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
+
+    /** El reporte pasa a otra incidencia operativa, al separarlo (spec 018). Su id no cambia. */
+    public void moveTo(Long operationalIncidentId) {
+        incidentId = operationalIncidentId;
+    }
 
     /** El reporte de una incidencia recién guardada: copia lo que aportó el ciudadano y toma su id. */
     public static Report of(Incident incident) {

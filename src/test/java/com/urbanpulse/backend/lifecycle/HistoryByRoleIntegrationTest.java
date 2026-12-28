@@ -111,7 +111,7 @@ class HistoryByRoleIntegrationTest {
         start = change(technician, "ASSIGNED", "IN_PROGRESS", null);
         reassign = change(operator, "IN_PROGRESS", "ASSIGNED", "Cambio de cuadrilla");
         resolve = change(technician, "IN_PROGRESS", "RESOLVED", "Farola cambiada");
-        close = change(operator, "RESOLVED", "CLOSED", null);
+        close = change(operator, "RESOLVED", "CLOSED", "Comprobado en la zona");
         confirm = change(citizen, "RESOLVED", "CLOSED", "Resolución confirmada por el ciudadano");
         deadline = change(null, "RESOLVED", "CLOSED", "Cierre automático por plazo: 7 días resuelta sin reabrir");
         reopen = change(citizen, "RESOLVED", "REOPENED", "Sigue apagada");
@@ -136,7 +136,7 @@ class HistoryByRoleIntegrationTest {
                 item(reopen, SELF, reopen.reason()),
                 item(deadline, SYSTEM, deadline.reason()),
                 item(confirm, SELF, confirm.reason()),
-                item(close, HIDDEN_STAFF, null),
+                item(close, HIDDEN_STAFF, close.reason()),
                 item(resolve, HIDDEN_STAFF, resolve.reason()),
                 item(reassign, HIDDEN_STAFF, null),
                 item(start, HIDDEN_STAFF, null),
@@ -159,7 +159,7 @@ class HistoryByRoleIntegrationTest {
                 item(reopen, REPORTER, reopen.reason()),
                 item(deadline, SYSTEM, deadline.reason()),
                 item(confirm, REPORTER, confirm.reason()),
-                item(close, HIDDEN_STAFF, null),
+                item(close, HIDDEN_STAFF, close.reason()),
                 item(resolve, technicianName, resolve.reason()),
                 item(reassign, operatorName, reassign.reason()),
                 item(start, technicianName, null),
@@ -190,7 +190,7 @@ class HistoryByRoleIntegrationTest {
                 item(reopen, REPORTER, reopen.reason()),
                 item(deadline, SYSTEM, deadline.reason()),
                 item(confirm, REPORTER, confirm.reason()),
-                item(close, SELF, null),
+                item(close, SELF, close.reason()),
                 item(resolve, technicianActor, resolve.reason()),
                 item(reassign, SELF, reassign.reason()),
                 item(start, technicianActor, null),
@@ -198,6 +198,21 @@ class HistoryByRoleIntegrationTest {
                 item(reject, SELF, reject.reason()),
                 item(validate, SELF, validate.reason()),
                 item(requestInfo, SELF, requestInfo.reason())), body);
+    }
+
+    @Test
+    void history_ofAReturnedOne_hidesTheReasonOnlyFromTheCitizen() throws Exception {
+        // given (spec 027, criterio 13)
+        Change returned = change(technician, "IN_PROGRESS", "ASSIGNED", "Falta una pieza");
+
+        // when / then: el técnico ve el nombre, sin el rol, como en el resto del trabajo
+        assertThat(lastSeenBy(citizen, Role.CITIZEN)).isEqualTo(item(returned, HIDDEN_STAFF, null));
+        assertThat(lastSeenBy(otherTechnician, Role.TECHNICIAN))
+                .isEqualTo(item(returned, actor("STAFF", "Marta Díaz", null), "Falta una pieza"));
+        for (Role role : List.of(Role.OPERATOR, Role.ADMIN)) {
+            assertThat(lastSeenBy(role == Role.ADMIN ? admin : otherOperator, role))
+                    .isEqualTo(item(returned, actor("STAFF", "Marta Díaz", "TECHNICIAN"), "Falta una pieza"));
+        }
     }
 
     @Test
@@ -231,7 +246,7 @@ class HistoryByRoleIntegrationTest {
                 item(reopen, REPORTER, reopen.reason()),
                 item(deadline, SYSTEM, deadline.reason()),
                 item(confirm, REPORTER, confirm.reason()),
-                item(close, operatorActor, null),
+                item(close, operatorActor, close.reason()),
                 item(resolve, technicianActor, resolve.reason()),
                 item(reassign, operatorActor, reassign.reason()),
                 item(start, technicianActor, null),
@@ -239,6 +254,12 @@ class HistoryByRoleIntegrationTest {
                 item(reject, operatorActor, reject.reason()),
                 item(validate, operatorActor, validate.reason()),
                 item(requestInfo, operatorActor, requestInfo.reason()));
+    }
+
+    // El elemento más reciente, tal como llega
+    private String lastSeenBy(long userId, Role role) throws Exception {
+        String body = history(userId, role, "?pageSize=1").getResponse().getContentAsString(StandardCharsets.UTF_8);
+        return body.substring(body.indexOf('[') + 1, body.lastIndexOf(']'));
     }
 
     private String historyAs(long userId, Role role) throws Exception {

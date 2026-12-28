@@ -241,6 +241,8 @@ flowchart LR
 | Catálogo y cuentas del personal | Los de hoy, y el alta de cuentas cuando exista | `identity` |
 | Elegir un activo urbano | `URBAN_CONTEXT_ASSET_SELECTED` | `urbancontext` (ya existe) |
 
+> **Nota (2026-12-28):** `lifecycle` publica también `INCIDENT_RETURNED`, cuando el técnico devuelve una incidencia (spec [`lifecycle/027`](../specs/lifecycle/027-rechazar-devolver-y-cerrar/spec.md)).
+
 **Lo que consulta el panel** (solo auditor y administrador, paginado por cursor y con errores ProblemDetail, como el resto de la API, ADR-0008). Las rutas llevan el prefijo `/audit` que pone el proxy (DD-001, 6.4); dentro del servicio son `/api/v1/...`:
 
 | Ruta | Para qué |

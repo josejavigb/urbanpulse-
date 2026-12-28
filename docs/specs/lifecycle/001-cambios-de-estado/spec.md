@@ -10,6 +10,8 @@ fecha: 2026-10-16
 
 > **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia la decisión 5 y el contrato del historial. Cada rol ve solo lo que le toca, el auditor recibe 403, la respuesta lleva `actor` en vez de `actorId` y los estados son un enumerado. Lo demás de esta spec no cambia.
 
+> **Nota (2026-12-28):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) cambia las decisiones 3 y 8a, la tabla de transiciones y el contrato de `:close`. Una asignada también se puede rechazar si nunca se resolvió, el técnico puede devolver la que empezó (`:return`) y cerrar exige un motivo.
+
 ## Objetivo
 
 Gestionar las transiciones del ciclo de vida de una `Incident` (validar, rechazar, solicitar información, avanzar hasta el cierre) dejando cada cambio auditado: quién lo hizo, cuándo y por qué (RF09, RF12).

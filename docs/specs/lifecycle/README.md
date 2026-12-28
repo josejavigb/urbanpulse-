@@ -28,6 +28,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [023 · Qué ve y qué puede hacer cada rol](023-que-ve-y-que-puede-hacer-cada-rol/spec.md) | Los historiales según el rol y sin ids de personas, `available-actions` y los historiales que solo se añaden | RF02, RF09–RF12 | #394 |
 | [024 · Consultas de auditoría](024-consultas-de-auditoria/spec.md) | En el servicio de auditoría: la historia de cada incidencia, cuatro indicadores con sus tablas resumen, y sus métricas. Solo leen el auditor y el administrador | RF02, RF12, RF18 | #244 |
 | [025 · Caché de indicadores](025-cache-de-indicadores/spec.md) | En el servicio de auditoría: el tiempo en cada estado se guarda 60 s en memoria, con sus métricas (ADR-0032) | RF02, RF12, RF18 | #388 |
+| [027 · Rechazar una asignada, devolver y cerrar con motivo](027-rechazar-devolver-y-cerrar/spec.md) | Rechazar una asignada, `:return` del técnico, cerrar con motivo y los estados de la auditoría en sus campos | RF09, RF11, RF12, RF14, RF18 | #400 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -55,9 +56,11 @@ stateDiagram-v2
     REPORTED --> REPORTED: pedir información
     VALIDATED --> ASSIGNED: asignar a un departamento
     VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> REJECTED: rechazar, si nunca se resolvió
     ASSIGNED --> ASSIGNED: reasignar a otro departamento
     ASSIGNED --> IN_PROGRESS: el técnico empieza
     IN_PROGRESS --> RESOLVED: el técnico resuelve
+    IN_PROGRESS --> ASSIGNED: reasignar en curso, o el técnico la devuelve
     RESOLVED --> CLOSED: cerrar, o pasa el plazo
     RESOLVED --> REOPENED: reabrir
     REOPENED --> ASSIGNED: reasignar
@@ -80,6 +83,8 @@ Transiciones:
 11. `RESOLVED` → `REOPENED`: el ciudadano (o un operador) la reabre (`:reopen`).
 12. `REOPENED` → `ASSIGNED`: el operador la asigna de nuevo (`:assign`).
 13. `IN_PROGRESS` → `ASSIGNED`: el operador la reasigna en curso (`:assign`); quien la había empezado deja de poder resolverla y el técnico nuevo tiene que empezarla (spec 018).
+14. `IN_PROGRESS` → `ASSIGNED`: el técnico que la empezó la devuelve a su departamento (`:return`), y cualquiera de él puede empezarla (spec 027).
+15. `ASSIGNED` → `REJECTED`: el operador la rechaza, si nunca se resolvió (`:reject`, spec 027).
 
 `REJECTED` y `CLOSED` son estados finales.
 
@@ -87,21 +92,23 @@ Transiciones:
 - "Pedir información" no es un estado: es un `StatusChange` `REPORTED → REPORTED` con su motivo, y la incidencia sigue en `REPORTED`.
 - Reasignar no cambia el estado: deja un `StatusChange` `ASSIGNED → ASSIGNED` con su motivo, y la incidencia sigue en `ASSIGNED`.
 - Reasignar una incidencia en `IN_PROGRESS` la devuelve a `ASSIGNED` (spec 018): se cierra la asignación del técnico que la empezó, se le avisa de la retirada y el técnico nuevo la empieza con `:start`.
+- Devolver también crea otra asignación: del mismo departamento, sin técnico ni equipo, y conserva quién la asignó.
 
 ## Acciones y rutas
 
-Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la incidencia. El motivo (`reason`) es obligatorio salvo en `:start` y `:close`, y admite hasta 2000 caracteres. `ADMIN` no hace ninguna transición. Cada acción exige su rol en el servicio con `CurrentUserService.requireAnyRole`: 401 sin sesión y 403 `FORBIDDEN` sin el rol. Quien no puede ver la incidencia recibe 404, también el técnico que empieza o resuelve fuera de sus departamentos (spec 023).
+Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la incidencia. El motivo (`reason`) es obligatorio salvo en `:start` y `:confirm`, y admite hasta 2000 caracteres. `ADMIN` no hace ninguna transición. Cada acción exige su rol en el servicio con `CurrentUserService.requireAnyRole`: 401 sin sesión y 403 `FORBIDDEN` sin el rol. Quien no puede ver la incidencia recibe 404, también el técnico que empieza, resuelve o devuelve fuera de sus departamentos (spec 023).
 
 | Método | Ruta | Quién | Cuerpo | Efecto | Spec |
 |---|---|---|---|---|---|
 | POST | `:validate` | `OPERATOR` | `reason` | `REPORTED → VALIDATED` | 001 |
-| POST | `:reject` | `OPERATOR` | `reason` | `REPORTED` o `VALIDATED` → `REJECTED` | 001 |
+| POST | `:reject` | `OPERATOR` | `reason` | `REPORTED`, `VALIDATED` o `ASSIGNED` (si nunca se resolvió) → `REJECTED` | 001, 027 |
 | POST | `:request-info` | `OPERATOR` | `reason` | `REPORTED → REPORTED`, sin cambiar el estado | 001 |
 | POST | `:assign` | `OPERATOR` | `departmentId`, `reason` y, opcional, `technicianId` o `teamId` del departamento (nunca los dos) | `VALIDATED`, `REOPENED` o `IN_PROGRESS` → `ASSIGNED`; en `ASSIGNED`, reasigna | 002, 015, 018 |
 | POST | `:set-priority` | `OPERATOR` | `priority` y `reason` | Fija la prioridad en cualquier estado salvo `REJECTED` y `CLOSED` | 004 |
 | POST | `:start` | `TECHNICIAN` del departamento y, si lo hay, el técnico designado o un miembro actual del equipo designado | — | `ASSIGNED → IN_PROGRESS`; queda como técnico de la asignación activa | 001, 002, 010, 015 |
 | POST | `:resolve` | `TECHNICIAN` que la empezó | `reason` (nota de resolución) | `IN_PROGRESS → RESOLVED` | 001, 002 |
-| POST | `:close` | `OPERATOR` | — | `RESOLVED → CLOSED` | 001 |
+| POST | `:return` | `TECHNICIAN` que la empezó | `reason` | `IN_PROGRESS → ASSIGNED`, en el mismo departamento y sin técnico | 027 |
+| POST | `:close` | `OPERATOR` | `reason` (qué ha comprobado) | `RESOLVED → CLOSED` | 001, 027 |
 | POST | `:reopen` | `CITIZEN` (solo las suyas) u `OPERATOR` | `reason` | `RESOLVED → REOPENED` | 001 |
 | GET | `/api/v1/incidents/{id}/status-changes` | `CITIZEN` (solo las suyas), `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de estados, con los nombres y motivos que puede ver cada rol | 001, 023 |
 | GET | `/api/v1/incidents/{id}/assignments` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Asignaciones, con nombres y sin ids. El técnico recibe solo la activa | 002, 023 |
@@ -113,18 +120,18 @@ Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la 
 
 Los historiales y los avisos van del más reciente al más antiguo, paginados por cursor (`pageSize` de 1 a 100, 20 por defecto; `pageToken`).
 
-### Qué ve y qué puede hacer cada rol (spec 023)
+### Qué ve y qué puede hacer cada rol (specs 023 y 027)
 
 | | Ciudadano (la suya) | Técnico (sus departamentos) | Operador | Administrador |
 |---|---|---|---|---|
-| Quién hizo cada cambio de estado | "Tú", "El personal" o "El sistema" | El nombre, solo al asignar, empezar y resolver | Nombre y rol | Nombre y rol |
+| Quién hizo cada cambio de estado | "Tú", "El personal" o "El sistema" | El nombre, solo al asignar, empezar, resolver y devolver | Nombre y rol | Nombre y rol |
 | Asignaciones | No | La activa | Todas | Todas |
 | Cambios de prioridad | No | El último, sin el nombre | Todos | Todos |
-| Acciones | Reabrir y confirmar, si está resuelta | Empezar, si le toca, y resolver, si la empezó | Validar, rechazar, pedir información, asignar, cerrar, reabrir y cambiar la prioridad, según el estado | Ninguna |
+| Acciones | Reabrir y confirmar, si está resuelta | Empezar, si le toca, y resolver o devolver, si la empezó | Validar, rechazar, pedir información, asignar, cerrar, reabrir y cambiar la prioridad, según el estado | Ninguna |
 
 - La decisión está en un solo sitio, `ActionRules`. La usan `available-actions`, para pintar los botones, y las acciones de estado, para comprobar el permiso con la fila bloqueada.
 - La web pinta lo que responde `available-actions` y no repite ninguna regla.
-- El detalle, cambio a cambio y estado a estado, está en la [spec 023](023-que-ve-y-que-puede-hacer-cada-rol/spec.md).
+- El detalle, cambio a cambio y estado a estado, está en la [spec 023](023-que-ve-y-que-puede-hacer-cada-rol/spec.md), con las acciones de la [spec 027](027-rechazar-devolver-y-cerrar/spec.md).
 
 En qué orden comprueba `:assign` la petición, y qué error da cada paso, está en la [spec 002](002-asignacion/spec.md) (decisión 8 y contrato).
 
@@ -188,9 +195,11 @@ Los módulos se comunican con eventos en proceso (ADR-0004): así los avisos no 
 | `InformationRequested` | "Pedir información" | `NotificationListener` |
 | `IncidentAssigned` | Cada asignación y reasignación, con el departamento y el técnico o el equipo designado, si los hay (specs 010 y 015) | `NotificationListener` |
 | `IncidentPriorityChanged` | Cada cambio real de prioridad (`PriorityService.setPriority`), con los datos e instante del `PriorityChange` guardado (spec 011) | Ninguno todavía: lo consumirá `search` en la tabla de resumen del panel (DD-006, ADR-0019) |
+| `AssignedIncidentRejected` (interno) | Rechazar una asignada | `NotificationListener` |
+| `IncidentReturned` (interno) | `:return`, con quién la había asignado | `NotificationListener` |
 | `incidents.CommentAdded` | `incidents`, al comentar | `NotificationListener` |
 | `NotificationCreated` (interno) | `NotificationListener`, si el destinatario quiere correo | `EmailNotificationListener` |
-| `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría y envío al servicio, [spec 022](022-envio-a-auditoria/spec.md)) |
+| `shared.AuditableAction` | Cada acción que cambia algo: `INCIDENT_VALIDATED`, `INCIDENT_REJECTED`, `INCIDENT_INFO_REQUESTED`, `INCIDENT_ASSIGNED`, `INCIDENT_STARTED`, `INCIDENT_RESOLVED`, `INCIDENT_RETURNED`, `INCIDENT_CLOSED`, `INCIDENT_REOPENED` e `INCIDENT_PRIORITY_CHANGED` | `identity` (registro de auditoría y envío al servicio, [spec 022](022-envio-a-auditoria/spec.md)) |
 
 Los listeners son asíncronos, corren después del commit y son idempotentes: un evento repetido no duplica el aviso.
 
@@ -206,6 +215,8 @@ Hasta aquí cada acción empieza con una petición. Estas cosas ocurren por su c
 | Un operador pide información | Al ciudadano que la reportó |
 | El ciudadano comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
 | Se asigna o reasigna una incidencia | Al técnico designado; si no hay, a cada miembro actual del equipo designado; si no hay ninguno de los dos, a cada técnico del departamento (specs 010 y 015) |
+| Se rechaza una incidencia asignada | A quien le tocaba la asignación, con la misma regla (spec 027) |
+| El técnico devuelve una incidencia | Al operador que la asignó (spec 027) |
 
 Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008). Si la aplicación cae durante el envío, una tarea periódica lo pasa a `FAILED` cuando lleva en `SENDING` más de `urbanpulse.mail.sending-timeout` (10 min), sin reenviarlo (#260).
 

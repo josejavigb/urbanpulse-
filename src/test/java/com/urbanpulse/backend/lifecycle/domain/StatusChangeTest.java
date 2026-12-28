@@ -33,7 +33,7 @@ class StatusChangeTest {
 
     @Test
     void record_withoutReason_keepsReasonNull() {
-        // given: :start y :close no llevan motivo
+        // given: :start no lleva motivo
         // when
         StatusChange change = StatusChange.record(42L, 7L, IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS,
                 null, Instant.parse("2026-10-28T17:00:00Z"));
