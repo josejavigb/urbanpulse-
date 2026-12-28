@@ -54,7 +54,9 @@ class RefreshStateIntegrationTest {
     void retryAfterSurvivesReinstantiationAndCannotBeShortenedByAnOlderResponse() {
         store.deferUntil(ExternalSource.AEMET, AT.plusSeconds(7200));
         store.deferUntil(ExternalSource.AEMET, AT.plusSeconds(60));
-        assertThat(store.reserveCall(ExternalSource.AEMET, AT.plusSeconds(3600), 6)).isFalse();
+        Boolean paused = new TransactionTemplate(transactions).execute(status ->
+                new RefreshStateStore(jdbc).reserveCall(ExternalSource.AEMET, AT.plusSeconds(3600), 6));
+        assertThat(paused).isFalse();
         assertThat(store.acquire(ExternalSource.AEMET, UUID.randomUUID(), AT.plusSeconds(3600), Duration.ofMinutes(1))).isFalse();
         assertThat(store.reserveCall(ExternalSource.AEMET, AT.plusSeconds(7200), 6)).isTrue();
     }
