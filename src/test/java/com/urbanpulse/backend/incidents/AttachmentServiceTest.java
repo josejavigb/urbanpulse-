@@ -1,5 +1,8 @@
 package com.urbanpulse.backend.incidents;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
@@ -26,9 +29,11 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Limit;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
@@ -82,6 +87,9 @@ class AttachmentServiceTest {
     @Mock
     private AttachmentQuota quota;
 
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     private AttachmentService service;
 
     @BeforeEach
@@ -97,7 +105,7 @@ class AttachmentServiceTest {
         AttachmentService created = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage, objectStorage), active), currentUserService,
                 reservations, quota, Clock.systemUTC(), mock(ReportRepository.class),
-                mock(PlatformTransactionManager.class));
+                transactionManager);
         clearInvocations(storage, objectStorage);
         return created;
     }
@@ -249,6 +257,57 @@ class AttachmentServiceTest {
         // then
         verify(storage).delete(keyCaptor.getValue());
         verifyNoInteractions(objectStorage);
+    }
+
+    /** Spring escribe en el log, con su causa, lo que lance afterCompletion: podria llevar la clave fisica (spec 019). */
+    @Test
+    void upload_whenRollbackDeleteFails_logsWithoutThePhysicalKey() {
+        // given
+        givenValidUpload();
+        service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpegBytes()));
+        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(storage).store(keyCaptor.capture(), any(InputStream.class));
+        doThrow(new AttachmentStorageUnavailableException(new IllegalStateException(keyCaptor.getValue())))
+                .when(storage).delete(anyString());
+        Logger logger = (Logger) LoggerFactory.getLogger(AttachmentService.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+
+        // when
+        try {
+            completeTransaction(TransactionSynchronization.STATUS_ROLLED_BACK);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        // then
+        assertThat(logs.list).singleElement().satisfies(event -> {
+            assertThat(event.getFormattedMessage()).contains("LOCAL").doesNotContain(keyCaptor.getValue());
+            assertThat(event.getThrowableProxy()).isNull();
+        });
+    }
+
+    /** Sin conexiones libres, la transaccion no se abre y no hay rollback que borre el fichero ya escrito. */
+    @Test
+    void upload_whenTransactionCannotStart_deletesStoredFile() {
+        // given
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        when(storage.store(anyString(), any(InputStream.class)))
+                .thenReturn(new StoredContent(jpegBytes().length, SHA256));
+        when(transactionManager.getTransaction(any())).thenThrow(new CannotCreateTransactionException("sin conexion"));
+
+        // when
+        CannotCreateTransactionException exception = catchThrowableOfType(
+                () -> service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpegBytes())),
+                CannotCreateTransactionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(storage).store(keyCaptor.capture(), any(InputStream.class));
+        verify(storage).delete(keyCaptor.getValue());
     }
 
     @Test
@@ -458,7 +517,7 @@ class AttachmentServiceTest {
         service = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage), StorageLocation.LOCAL), currentUserService,
                 reservations, quota, Clock.systemUTC(), mock(ReportRepository.class),
-                mock(PlatformTransactionManager.class));
+                transactionManager);
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachmentOf(StorageLocation.OBJECT)));
 
         // when

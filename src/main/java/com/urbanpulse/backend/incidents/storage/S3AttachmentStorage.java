@@ -20,6 +20,7 @@ import org.apache.hc.client5.http.ConnectTimeoutException;
 import org.apache.hc.core5.http.ConnectionRequestTimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.event.Level;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
@@ -169,6 +170,7 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
             if (rejected(e) || neverSent(e)) {
                 throw unavailable(e);
             }
+            logFailure(e);
             throw new AttachmentStorageOutcomeUnknownException(e);
         }
     }
@@ -203,15 +205,28 @@ class S3AttachmentStorage implements AttachmentStorage, AutoCloseable {
         return false;
     }
 
-    /** Un rechazo suele ser un error de configuracion: el log lleva el codigo, no el mensaje, que puede traer la clave. */
     private static AttachmentStorageUnavailableException unavailable(SdkException failure) {
-        if (rejected(failure)) {
-            S3Exception response = (S3Exception) failure;
-            log.error("El almacen de adjuntos ha rechazado la peticion: {} (HTTP {})",
-                    response.awsErrorDetails() == null ? null : response.awsErrorDetails().errorCode(),
-                    response.statusCode());
-        }
+        logFailure(failure);
         return new AttachmentStorageUnavailableException(failure);
+    }
+
+    /**
+     * La respuesta al usuario no dice por que ha fallado el almacen, asi que queda en el log. Lleva el codigo o la clase
+     * del fallo, nunca el mensaje, que puede traer la clave. Un rechazo suele ser un error de configuracion: va en ERROR.
+     */
+    private static void logFailure(SdkException failure) {
+        if (failure instanceof S3Exception response) {
+            log.atLevel(rejected(failure) ? Level.ERROR : Level.WARN)
+                    .log("El almacen de adjuntos ha respondido con un error: {} (HTTP {})",
+                            response.awsErrorDetails() == null ? null : response.awsErrorDetails().errorCode(),
+                            response.statusCode());
+            return;
+        }
+        Throwable root = failure;
+        while (root.getCause() != null) {
+            root = root.getCause();
+        }
+        log.warn("El almacen de adjuntos no ha completado la peticion: {}", root.getClass().getSimpleName());
     }
 
     /** Lee el objeto entero en memoria (20 MiB como mucho): un fallo salta aqui y el Resource se puede releer (D-42). */

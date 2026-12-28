@@ -20,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -162,8 +163,14 @@ public class AttachmentService {
         // Se escribe en el almacen activo y el rollback borra de ese mismo, aunque el activo cambie entre medias.
         AttachmentStorage storage = storages.active();
         StoredContent stored = storage.store(storageKey, new ByteArrayInputStream(prepared.bytes()));
-        return toResponse(transactions.execute(status -> save(upload, uploaderId, storage, storageKey, stored)),
-                incidentId);
+        try {
+            return toResponse(transactions.execute(status -> save(upload, uploaderId, storage, storageKey, stored)),
+                    incidentId);
+        } catch (CannotCreateTransactionException e) {
+            // Sin transaccion no hay rollback que borre el fichero
+            discard(storage, storageKey);
+            throw e;
+        }
     }
 
     private Attachment save(Upload upload, Long uploaderId, AttachmentStorage storage, String storageKey,
@@ -174,7 +181,7 @@ public class AttachmentService {
             @Override
             public void afterCompletion(int status) {
                 if (status == STATUS_ROLLED_BACK) {
-                    storage.delete(storageKey);
+                    discard(storage, storageKey);
                 }
             }
         });
@@ -186,6 +193,16 @@ public class AttachmentService {
         return attachmentRepository.save(Attachment.store(
                 targetId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant(),
                 prepared.reportId()));
+    }
+
+    // Si el borrado falla, el objeto lo quita la conciliacion. La causa no va al log: puede llevar la clave fisica
+    private static void discard(AttachmentStorage storage, String storageKey) {
+        try {
+            storage.delete(storageKey);
+        } catch (AttachmentStorageUnavailableException e) {
+            log.warn("No se pudo borrar del almacen {} el fichero de una subida que no se ha guardado: lo borrara la "
+                    + "conciliacion", storage.location());
+        }
     }
 
     /**

@@ -131,6 +131,7 @@ La tabla de [deuda](../deuda-tecnica.md) se actualiza en la PR de la implementac
 | D-31 | Sigue abierta. Sin la cabecera, perder la respuesta de una subida que sí terminó todavía puede duplicar el adjunto si el ciudadano la repite |
 | D-41 (nueva) | Los adjuntos anteriores siguen en disco y no se copian. Hay que conservar el volumen, y dos instancias no los comparten. Se revisa si hay que desplegar con datos anteriores |
 | D-42 (nueva) | La descarga lee el fichero entero en memoria. Se revisa si la medición muestra problemas de memoria o un vídeo se descarga muchas veces por partes |
+| D-43 (nueva) | La conciliación y el borrado tras deshacer una subida sin clave todavía esperan al almacén con una conexión. Se revisa al cerrar D-31 |
 
 ## Supuestos
 

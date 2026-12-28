@@ -86,6 +86,7 @@ class S3AttachmentStorageFailureTest {
         server.stop(0);
 
         assertDefinitive(storeFailure());
+        assertLogsOneWarningWith("ConnectException");
     }
 
     /** 192.0.2.0/24 esta reservada para documentacion: nadie contesta. */
@@ -107,18 +108,22 @@ class S3AttachmentStorageFailureTest {
     void store_withoutFreeConnection_isUnavailable() {
         // given: las 50 conexiones del cliente HTTP ocupadas por un almacen que no responde
         behaviour = this::neverRespond;
+        // Con plazo de sobra: ninguna libera su conexion antes de la comprobacion, tampoco en una maquina lenta
+        S3AttachmentStorage patient = storageAt("http://127.0.0.1:" + server.getAddress().getPort(),
+                new Timeouts(Duration.ofSeconds(1), Duration.ofMinutes(1), Duration.ofSeconds(1), Duration.ofSeconds(3)));
         ExecutorService uploads = Executors.newFixedThreadPool(50);
         try {
             for (int i = 0; i < 50; i++) {
-                uploads.submit(() -> storeFailure());
+                uploads.submit(() -> storeFailure(patient));
             }
-            await().atMost(Duration.ofSeconds(10)).until(() -> requests.get() == 50);
+            await().atMost(Duration.ofSeconds(30)).until(() -> requests.get() == 50);
 
             // when / then: la siguiente no llega a enviarse
-            assertDefinitive(storeFailure());
+            assertDefinitive(storeFailure(patient));
             assertThat(requests).hasValue(50);
         } finally {
             uploads.shutdownNow();
+            patient.close();
         }
     }
 
@@ -166,6 +171,7 @@ class S3AttachmentStorageFailureTest {
 
         assertThat(storeFailure()).isExactlyInstanceOf(AttachmentStorageOutcomeUnknownException.class);
         assertThat(requests).hasValue(1);
+        assertLogsOneWarningWith(String.valueOf(status));
     }
 
     @Test
@@ -186,6 +192,7 @@ class S3AttachmentStorageFailureTest {
         assertThat(failure).isExactlyInstanceOf(AttachmentStorageOutcomeUnknownException.class);
         assertThat(requests).hasValue(1);
         assertThat(Duration.between(start, Instant.now())).isLessThan(SHORT.writeTotal().plusSeconds(2));
+        assertLogsOneWarningWith("Exception");
     }
 
     // --- Lectura, comprobacion, listado y borrado ---
@@ -215,6 +222,7 @@ class S3AttachmentStorageFailureTest {
 
         assertThat(failure).isExactlyInstanceOf(AttachmentStorageUnavailableException.class);
         assertThat(Duration.between(start, Instant.now())).isLessThan(SHORT.readTotal().plusSeconds(2));
+        assertLogsOneWarningWith("Exception");
     }
 
     /** Que falte el deposito no demuestra que falte el objeto. */
@@ -269,6 +277,15 @@ class S3AttachmentStorageFailureTest {
         assertThat(failure).isExactlyInstanceOf(AttachmentStorageUnavailableException.class);
     }
 
+    /** Un 503 o un 202 no dejan mas rastro que este: sin el, no se sabria por que falla el almacen. */
+    private void assertLogsOneWarningWith(String reason) {
+        assertThat(logs.list).singleElement().satisfies(event -> {
+            assertThat(event.getLevel()).isEqualTo(Level.WARN);
+            assertThat(event.getFormattedMessage()).contains(reason);
+        });
+        assertNothingSecretLogged();
+    }
+
     private void assertNothingSecretLogged() {
         assertThat(logs.list).allSatisfy(event -> {
             assertThat(event.getFormattedMessage()).doesNotContain(KEY, BUCKET, SECRET, "clave-de-acceso");
@@ -277,7 +294,11 @@ class S3AttachmentStorageFailureTest {
     }
 
     private static S3AttachmentStorage storageAt(String endpoint) {
-        return new S3AttachmentStorage(BUCKET, endpoint, "us-east-1", "clave-de-acceso", SECRET, SHORT);
+        return storageAt(endpoint, SHORT);
+    }
+
+    private static S3AttachmentStorage storageAt(String endpoint, Timeouts timeouts) {
+        return new S3AttachmentStorage(BUCKET, endpoint, "us-east-1", "clave-de-acceso", SECRET, timeouts);
     }
 
     private void neverRespond(HttpExchange exchange) {

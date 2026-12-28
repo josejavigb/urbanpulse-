@@ -123,7 +123,7 @@ Las fotos y los vídeos nuevos van a un depósito privado compatible con S3 (ADR
 - **Un depósito por base de datos.** La conciliación borra los objetos de más de 24 h que no tienen fila en su base de datos. Dos bases con el mismo depósito se borrarían las fotos una a la otra. También al restaurar una copia de seguridad en otra base: dale otro depósito, con una copia de los objetos.
 - **Hay que conservar el volumen del disco** (`URBANPULSE_STORAGE_PATH`; en Compose, `urbanpulse_attachments`) mientras queden adjuntos `LOCAL`: no se copian al depósito (deuda D-41). En un despliegue sin datos anteriores está vacío.
 - **Volver al disco:** `URBANPULSE_STORAGE_ACTIVE_LOCATION=LOCAL`, sin quitar las variables del depósito, para que los adjuntos que ya están allí se sigan descargando.
-- **Si el almacén no responde**, las incidencias se crean igual y las subidas y descargas de esos adjuntos responden 503.
+- **Si el almacén no responde**, las incidencias se crean igual y las subidas y descargas de esos adjuntos responden 503. Una subida con `Idempotency-Key` responde 202 si no se sabe si llegó a guardarse, y la conciliación lo resuelve. El motivo del fallo queda en el log del backend, sin la clave del fichero.
 
 ### Datos abiertos
 

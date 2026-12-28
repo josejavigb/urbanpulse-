@@ -23,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -131,11 +132,13 @@ class AttachmentConnectionUsageIntegrationTest {
     }
 
     @Test
+    @Tag("regression")
     void keylessUpload_whileStorageIsWriting_holdsNoConnection() throws Exception {
         assertHoldsNoConnection(upload(), 201);
     }
 
     @Test
+    @Tag("regression")
     void download_whileStorageIsReading_holdsNoConnection() throws Exception {
         String created = mvc.perform(upload()).andReturn().getResponse().getContentAsString();
         long attachmentId = JsonPath.<Number>read(created, "$.id").longValue();

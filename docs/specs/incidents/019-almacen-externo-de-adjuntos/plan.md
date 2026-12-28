@@ -105,6 +105,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - El backend recibe `URBANPULSE_STORAGE_ACTIVE_LOCATION` (por defecto `OBJECT`), la dirección, el depósito (`urbanpulse-attachments`) y las credenciales, con valores solo para local, como los de PostgreSQL. Conserva el volumen `urbanpulse_attachments` para los adjuntos anteriores.
 - **Test:** `scripts/performance/kit/compose.test.mjs`, que lee `docker compose config` como ya hace `services/external-data/compose.test.mjs`: sin perfiles solo salen `postgres` y `mailpit`; con `app`, `object-store` tiene versión fija, volumen y ningún puerto. Al estar en `kit/`, el CI ya lo ejecuta.
 - **Verificar:** el test, y a mano: `docker compose --profile app up -d --build`, subir una foto, recrear los contenedores con `docker compose --profile app up -d --force-recreate backend object-store` y descargarla. **Nunca `docker compose down -v`.**
+- **Resultado a mano (2026-12-28):** en un proyecto de Compose aparte, la foto quedó en `OBJECT`, y tras recrear `backend` y `object-store` se descargó con los mismos bytes. El almacén responde 403 sin credenciales.
 - [x] Hecho
 
 ### 9. Volumen y depósito propios en las mediciones (criterio 13)
@@ -116,6 +117,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - Quien arranque a mano el backend contra `urbanpulse_bench` tiene que poner las mismas dos variables: se explica en el README.
 - **Tests:** en `compose.test.mjs`, con las variables de `run.sh`: `benchBackend_usesItsOwnVolumeAndBucket`, `benchBackend_keepsReconciliationEnabled` y `defaultBackend_usesTheUsualVolumeAndBucket`.
 - **Verificar:** el test y, a mano, con el backend de siempre: subir una foto a cada almacén, envejecer la del disco más de 24 h con `touch`, lanzar `run.sh` con una operación, esperar a una pasada de la conciliación y volver al backend de siempre. Las dos se descargan. Usa la plantilla `urbanpulse_ref_10000` que ya existe, sin regenerarla.
+- **Resultado a mano (2026-12-28):** una foto en cada almacén, la del disco envejecida 3 días. `run.sh` midió `my_incidents` (1.200 peticiones, 0 errores). La pasada de la conciliación borró un fichero sin fila puesto a propósito en el volumen de las mediciones y nada más. De vuelta al backend de siempre, las dos fotos se descargaron con los mismos bytes.
 - [x] Hecho
 
 ### 10. Documentación y cierre (criterio 15)
@@ -125,7 +127,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `docs/development.md`: el almacén local.
   - `workspace.dsl` y `docs/architecture.md`: "Almacén de objetos" pierde el tag `Futuro`.
   - `AGENTS.md`: ADR-0031 implantado.
-  - `docs/specs/incidents/deuda-tecnica.md`: D-12 y D-24 resueltas; D-41 y D-42 nuevas; D-31 sigue abierta.
+  - `docs/specs/incidents/deuda-tecnica.md`: D-12 y D-24 resueltas; D-41, D-42 y D-43 nuevas; D-31 sigue abierta.
   - Javadoc de `AttachmentStorage` y `AttachmentService`, `CHANGELOG.md` y la spec en `implementada`.
 - **Verificar:** la verificación final.
 - [ ] Hecho
