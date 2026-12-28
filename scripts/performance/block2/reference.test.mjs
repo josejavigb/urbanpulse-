@@ -1,6 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { verifyMetadata, verifyCompose, BASE_SHA, DATASET_FINGERPRINT } from './reference.mjs';
+import { verifyMetadata, verifyCompose, protectedChanges, BASE_SHA, DATASET_FINGERPRINT } from './reference.mjs';
+
+test('regression: Exp4 analysis helpers do not masquerade as dataset generator changes', () => {
+  assert.deepEqual(protectedChanges(['scripts/volume-data/README.md', 'scripts/volume-data/explain.mjs',
+    'scripts/volume-data/lib/query-indexes.mjs', 'scripts/volume-data/lib/query-indexes.test.mjs']), []);
+  assert.deepEqual(protectedChanges(['scripts/volume-data/volume.mjs', 'scripts/volume-data/lib/template.mjs',
+    'scripts/volume-data/sql/20-incidents.sql', 'scripts/volume-data/unexpected.mjs']),
+    ['scripts/volume-data/volume.mjs', 'scripts/volume-data/lib/template.mjs', 'scripts/volume-data/sql/20-incidents.sql', 'scripts/volume-data/unexpected.mjs']);
+});
 
 function pair() {
   const baseline = { git: { sha: BASE_SHA, dirty: false }, kitVersion: '1.0.0',

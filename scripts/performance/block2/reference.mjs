@@ -6,6 +6,12 @@ import { fileURLToPath } from 'node:url';
 export const DATASET_FINGERPRINT = '8ff0b4faa780df8c8d20f4352dfca22554bcc95ce55494033173d5ca2dee180f';
 export const BASE_SHA = '0caed20e6d7322adeb5eec5608a46eb3f54c324b';
 const protectedPaths = ['src', 'frontend', 'pom.xml', 'Dockerfile', 'docker-compose.yml', '.env.example', 'observability', 'scripts/volume-data'];
+// Exp4 amplía EXPLAIN, no generate/restore/verify ni sus SQL. Fallar ante cualquier otro cambio de datos.
+const analysisOnly = new Set(['README.md', 'explain.mjs', 'lib/explain.test.mjs', 'lib/query-indexes.mjs', 'lib/query-indexes.test.mjs']);
+export function protectedChanges(paths) {
+  return paths.filter(path => !path.startsWith('scripts/volume-data/')
+    || !analysisOnly.has(path.slice('scripts/volume-data/'.length)));
+}
 const canonical = value => JSON.stringify(value && typeof value === 'object'
   ? Array.isArray(value) ? value.map(v => JSON.parse(canonical(v)))
     : Object.fromEntries(Object.keys(value).sort().map(k => [k, JSON.parse(canonical(value[k]))])) : value);
@@ -55,7 +61,7 @@ export function verifyGit(candidate = 'HEAD') {
   equal(git(['rev-parse', 'v0.2.0^{commit}']), BASE_SHA, 'frozen tag');
   const sha = git(['rev-parse', candidate + '^{commit}']);
   const changed = git(['diff', '--name-only', BASE_SHA, sha, '--', ...protectedPaths]);
-  if (changed) throw new Error('Protected application/dataset/configuration files changed');
+  if (protectedChanges(changed.split('\n').filter(Boolean)).length) throw new Error('Protected application/dataset/configuration files changed');
   if (!git(['show', sha + ':scripts/performance/kit/version.mjs']).includes("KIT_VERSION = '1.1.0'")) {
     throw new Error('Unexpected candidate kit version');
   }

@@ -15,6 +15,13 @@ hotfix de scripts el kit final y comprobarlo en el tag conjunto, sin mezclar
 versiones silenciosamente. La aplicación continúa siendo la de v0.2.0,
 HS256, datasetv2/N10000/semilla42/fecha2026-11-01. No copiar nada de develop/v3.
 
+El kit conjunto incluye también cambios de los otros experimentos, declarados
+en sus PR. El verificador permite los helpers EXPLAIN conocidos de Exp4 y su
+documentación/tests; sigue rechazando cambios en generate/restore/verify, SQL
+del dataset o archivos nuevos no previstos. Las variantes de operaciones de
+Exp4 no cambian los SLO de incident_map/create_incident. No confundir igualdad
+de la aplicación con igualdad binaria de todo el kit entre ambas etiquetas.
+
 | Perfil | Carga | VUs/cuentas | Horizonte por repetición |
 |---|---|---|---:|
 | create-closed | 10/25/50 VUs, pacing1s | máximo50/50 distintas |470s|
