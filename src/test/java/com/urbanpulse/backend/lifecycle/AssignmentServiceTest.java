@@ -142,7 +142,7 @@ class AssignmentServiceTest {
         assertThat(audit.action()).isEqualTo("INCIDENT_ASSIGNED");
         assertThat(audit.resourceType()).isEqualTo("INCIDENT");
         assertThat(audit.resourceId()).isEqualTo(42L);
-        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Motivo: " + REASON);
+        assertThat(audit.detail()).isEqualTo("Departamento: 3. Motivo: " + REASON);
         assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
         assertThat(audit.fromStatus()).isEqualTo("VALIDATED");
         assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
@@ -190,7 +190,11 @@ class AssignmentServiceTest {
         assertThat(change.getReason()).isEqualTo(REASON);
         assertThat(published(IncidentStatusChanged.class)).isEmpty();
         assertThat(published(AuditableAction.class)).singleElement()
-                .satisfies(audit -> assertThat(audit.detail()).startsWith("ASSIGNED → ASSIGNED. Departamento: 3"));
+                .satisfies(audit -> {
+                    assertThat(audit.detail()).startsWith("Departamento: 3");
+                    assertThat(audit.fromStatus()).isNull();
+                    assertThat(audit.toStatus()).isNull();
+                });
         assertThat(response.status()).isEqualTo(IncidentStatus.ASSIGNED);
     }
 
@@ -926,8 +930,11 @@ class AssignmentServiceTest {
             assertThat(event.designatedTechnicianId()).isEqualTo(TECHNICIAN_ID);
             assertThat(event.designatedTeamId()).isNull();
         });
-        assertThat(published(AuditableAction.class).get(0).detail())
-                .isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Técnico: 9. Motivo: " + REASON);
+        assertThat(published(AuditableAction.class)).singleElement().satisfies(audit -> {
+            assertThat(audit.detail()).isEqualTo("Departamento: 3. Técnico: 9. Motivo: " + REASON);
+            assertThat(audit.fromStatus()).isEqualTo("VALIDATED");
+            assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
+        });
     }
 
     @Test
@@ -944,8 +951,11 @@ class AssignmentServiceTest {
             assertThat(event.designatedTeamId()).isEqualTo(TEAM_ID);
             assertThat(event.designatedTechnicianId()).isNull();
         });
-        assertThat(published(AuditableAction.class).get(0).detail())
-                .isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Equipo: 5. Motivo: " + REASON);
+        assertThat(published(AuditableAction.class)).singleElement().satisfies(audit -> {
+            assertThat(audit.detail()).isEqualTo("Departamento: 3. Equipo: 5. Motivo: " + REASON);
+            assertThat(audit.fromStatus()).isEqualTo("VALIDATED");
+            assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
+        });
     }
 
     @Test
@@ -1006,8 +1016,11 @@ class AssignmentServiceTest {
             assertThat(event.toStatus()).isEqualTo(IncidentStatus.ASSIGNED);
             assertThat(event.actorId()).isEqualTo(OPERATOR_ID);
         });
-        assertThat(events.get(1)).isInstanceOfSatisfying(AuditableAction.class, audit -> assertThat(audit.detail())
-                .isEqualTo("IN_PROGRESS → ASSIGNED. Departamento: 3. Técnico anterior: 9. Motivo: " + REASON));
+        assertThat(events.get(1)).isInstanceOfSatisfying(AuditableAction.class, audit -> {
+            assertThat(audit.detail()).isEqualTo("Departamento: 3. Técnico anterior: 9. Motivo: " + REASON);
+            assertThat(audit.fromStatus()).isEqualTo("IN_PROGRESS");
+            assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
+        });
         IncidentAssigned assigned = (IncidentAssigned) events.get(2);
         assertThat(assigned.departmentId()).isEqualTo(DEPARTMENT_ID);
         assertThat(events.get(3)).isEqualTo(new AssignmentWithdrawn(42L, 9L, assigned.occurredAt()));

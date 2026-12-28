@@ -653,7 +653,7 @@ class StatusChangeServiceTest {
         });
         assertThat(published.getAllValues().get(1)).isInstanceOfSatisfying(AuditableAction.class, audit -> {
             assertThat(audit.action()).isEqualTo("INCIDENT_INFO_REQUESTED");
-            assertThat(audit.detail()).isEqualTo("REPORTED → REPORTED. Motivo: Falta una foto");
+            assertThat(audit.detail()).isEqualTo("Motivo: Falta una foto");
         });
     }
 
@@ -691,7 +691,8 @@ class StatusChangeServiceTest {
         assertThat(audit.resourceId()).isEqualTo(42L);
         assertThat(audit.actorId()).isEqualTo(7L);
         assertThat(audit.occurredAt()).isEqualTo(saved.getCreatedAt());
-        assertThat(audit.detail()).startsWith("REPORTED → " + action.targetStatus());
+        // Empezar y cerrar no llevan motivo: sin nada que contar, el texto es nulo
+        assertThat(audit.detail()).isEqualTo(saved.getReason() == null ? null : "Motivo: " + saved.getReason());
         assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
         assertThat(audit.fromStatus()).isEqualTo("REPORTED");
         assertThat(audit.toStatus()).isEqualTo(action.targetStatus().name());
@@ -871,7 +872,9 @@ class StatusChangeServiceTest {
         assertThat(audit.action()).isEqualTo("INCIDENT_CONFIRMED");
         assertThat(audit.actorId()).isEqualTo(7L);
         assertThat(audit.resourceId()).isEqualTo(42L);
-        assertThat(audit.detail()).isEqualTo("RESOLVED → CLOSED. Motivo: Resolución confirmada por el ciudadano");
+        assertThat(audit.detail()).isEqualTo("Motivo: Resolución confirmada por el ciudadano");
+        assertThat(audit.fromStatus()).isEqualTo("RESOLVED");
+        assertThat(audit.toStatus()).isEqualTo("CLOSED");
     }
 
     @Test
@@ -969,7 +972,7 @@ class StatusChangeServiceTest {
         assertThat(audit.fromStatus()).isEqualTo("RESOLVED");
         assertThat(audit.toStatus()).isEqualTo("CLOSED");
         assertThat(audit.detail())
-                .isEqualTo("RESOLVED → CLOSED. Motivo: Cierre automático por plazo: 3 días resuelta sin reabrir");
+                .isEqualTo("Motivo: Cierre automático por plazo: 3 días resuelta sin reabrir");
     }
 
     @Test
