@@ -88,7 +88,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `TECHNICIAN`, `ADMIN`, `CLOSED` y `REJECTED`, sin botón; `RESOLVED`, con botón;
   - al abrir, el foco está en el formulario; al enviar, los dos botones están desactivados.
 - Verificar: `npx vitest run src/features/incidents/detail src/features/lifecycle`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Prueba real y en el móvil (criterios 9, 15 y 16)
 

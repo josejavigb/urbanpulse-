@@ -1,6 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { http, HttpResponse } from 'msw'
+import { delay, http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
 import { server, startApiServer } from '../../../test/server'
@@ -130,5 +130,166 @@ describe('Quién escribió cada comentario (spec frontend/023, criterio 6)', () 
     expect(await authorOf('Soy Luis')).toHaveTextContent(/^Personal o persona que reportó/)
     await userEvent.click(more)
     await waitFor(async () => expect(await authorOf('Soy Luis')).toHaveTextContent(/^Persona que reportó/))
+  })
+})
+
+describe('Separar un reporte (spec frontend/023)', () => {
+  type Sent = { body: unknown; key: string | null }
+  let sent: Sent[]
+  beforeEach(() => { sent = [] })
+
+  /** Responde a :split con cada respuesta en orden; la última se repite. */
+  function respondSplit(...responses: (() => Response)[]) {
+    server.use(http.post('*/api/v1/incidents/42\\:split', async ({ request }) => {
+      sent.push({ body: await request.json(), key: request.headers.get('Idempotency-Key') })
+      return responses[Math.min(sent.length, responses.length) - 1]()
+    }))
+  }
+  const splitDone = () => HttpResponse.json({ originId: 42, newIncidentId: 103, originReportCount: 1 })
+  const openForm = async (reportId = 102) => userEvent.click(await screen.findByRole('button', { name: `Separar el reporte ${reportId}` }))
+  const reason = () => screen.getByLabelText('Motivo')
+  const submit = () => userEvent.click(screen.getByRole('button', { name: 'Separar' }))
+
+  it('criterio 7: abre el formulario con el reporte, el motivo y el aviso, y le da el foco', async () => {
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    const title = screen.getByRole('heading', { name: 'Separar el reporte 102' })
+    expect(reason()).toHaveAccessibleDescription('Por qué es otra avería 0 / 500')
+    expect(screen.getByText(/^Se creará una incidencia nueva, reportada y sin asignar/)).toBeInTheDocument()
+    expect(document.activeElement).not.toBe(document.body)
+    expect(document.activeElement).toContainElement(title)
+    // Con uno abierto no se abre otro: se perdería lo escrito
+    expect(screen.getByRole('button', { name: 'Separar el reporte 101' })).toBeDisabled()
+  })
+
+  it('criterio 8: sin motivo lo pide y no llama a la API', async () => {
+    respondSplit(splitDone)
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    await userEvent.type(reason(), '   ')
+    await submit()
+    expect(reason()).toHaveAccessibleDescription(expect.stringContaining('Escribe el motivo.'))
+    expect(sent).toEqual([])
+  })
+
+  it('criterio 9: separa, lo dice con un enlace a la nueva y actualiza el detalle, aunque quede un solo reporte', async () => {
+    respondSplit(() => {
+      respondIncident({ reportCount: 1 })
+      server.use(http.get('*/api/v1/incidents/42/reports', () => HttpResponse.json({ items: [fromAna] })))
+      return splitDone()
+    })
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    await userEvent.type(reason(), '  Es otra farola ')
+    await submit()
+
+    const result = await screen.findByText('Reporte 102 separado.')
+    expect(await screen.findByText(/· 1 reporte$/)).toBeInTheDocument()
+    expect(sent).toEqual([{ body: { reportId: 102, reason: 'Es otra farola' }, key: expect.stringMatching(/^[0-9a-f-]{36}$/) }])
+    expect(result.closest('[aria-live]')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Abrir la incidencia 103' })).toHaveAttribute('href', '/incidents/103')
+    expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument()
+    const region = await card()
+    expect(within(region).getByRole('heading', { name: 'Reportes (1)' })).toBeInTheDocument()
+    await waitFor(() => expect(within(region).getAllByRole('listitem')).toHaveLength(1))
+    expect(within(region).getByRole('listitem')).toHaveTextContent('Reporte 101')
+    expect(screen.queryByRole('button', { name: /^Separar/ })).not.toBeInTheDocument()
+  })
+
+  it.each([
+    [409, 'INCIDENT_NOT_SPLITTABLE', 'La incidencia está cerrada o rechazada, o solo le queda un reporte.', true],
+    [409, 'INCIDENT_LOCKED', 'Otra persona ha cambiado la incidencia mientras tanto.', true],
+    [409, 'IDEMPOTENCY_KEY_REUSED', 'Ya se había hecho.', true],
+    [409, 'IDEMPOTENCY_KEY_IN_PROGRESS', 'El envío anterior sigue en curso.', false],
+    [404, 'REPORT_NOT_FOUND', 'Ese reporte ya no está en esta incidencia.', true],
+    [404, 'INCIDENT_NOT_FOUND', 'Puede que se haya unido a otra.', false],
+    [0, 'NETWORK_ERROR', 'No hay conexión con el servidor.', false],
+  ] as const)('criterio 10: con %s %s lo explica y conserva el motivo', async (status, code, text, refreshes) => {
+    respondSplit(() => status === 0 ? HttpResponse.error() : problem(status, code))
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    await userEvent.type(reason(), 'Es otra farola')
+    await submit()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(text)
+    expect(alert).not.toHaveTextContent('DETALLE INTERNO')
+    expect(within(alert).queryAllByRole('button', { name: 'Actualizar incidencia' })).toHaveLength(refreshes ? 1 : 0)
+    expect(reason()).toHaveValue('Es otra farola')
+  })
+
+  it('criterio 10: «Actualizar incidencia» recarga y conserva el motivo, aunque ya no se pueda separar', async () => {
+    respondSplit(() => problem(409, 'INCIDENT_NOT_SPLITTABLE'))
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    await userEvent.type(reason(), 'Es otra farola')
+    await submit()
+    const alert = await screen.findByRole('alert')
+    respondIncident({ reportCount: 1, status: 'CLOSED' })
+    await userEvent.click(within(alert).getByRole('button', { name: 'Actualizar incidencia' }))
+
+    expect(await screen.findByText(/· 1 reporte$/)).toBeInTheDocument()
+    await waitFor(() => expect(reportsRequested).toHaveBeenCalledTimes(2))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(reason()).toHaveValue('Es otra farola')
+  })
+
+  it('criterio 10: el botón general «Actualizar incidencia» tampoco borra el motivo', async () => {
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    await userEvent.type(reason(), 'Es otra farola')
+    await userEvent.click(screen.getByRole('button', { name: 'Actualizar incidencia' }))
+    await waitFor(() => expect(reportsRequested).toHaveBeenCalledTimes(2))
+    await waitFor(() => expect(screen.queryByText('Actualizando incidencia…')).not.toBeInTheDocument())
+    expect(reason()).toHaveValue('Es otra farola')
+  })
+
+  it('criterio 11: reintentar usa la misma clave, aunque cambie el motivo; cerrar y abrir usa otra', async () => {
+    respondSplit(() => HttpResponse.error(), () => problem(409, 'INCIDENT_LOCKED'))
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    await userEvent.type(reason(), 'Es otra')
+    await submit()
+    await screen.findByText('No hay conexión con el servidor.')
+    await userEvent.type(reason(), ' farola')
+    await submit()
+    await userEvent.click(within(await screen.findByRole('alert')).getByRole('button', { name: 'Actualizar incidencia' }))
+    await submit()
+    await waitFor(() => expect(sent).toHaveLength(3))
+    await screen.findByRole('alert')
+    await userEvent.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await openForm()
+    expect(reason()).toHaveValue('')
+    await userEvent.type(reason(), 'Es otra farola')
+    await submit()
+    await waitFor(() => expect(sent).toHaveLength(4))
+
+    const keys = sent.map(({ key }) => key)
+    expect(new Set(keys.slice(0, 3)).size).toBe(1)
+    expect(keys[3]).not.toBe(keys[0])
+    expect(keys[3]).toMatch(/^[0-9a-f-]{36}$/)
+  })
+
+  it.each([
+    ['TECHNICIAN', 'VALIDATED', false], ['ADMIN', 'VALIDATED', false],
+    ['OPERATOR', 'CLOSED', false], ['OPERATOR', 'REJECTED', false], ['OPERATOR', 'RESOLVED', true],
+  ] as const)('criterio 12: %s con la incidencia %s, ¿puede separar? %s', async (role, status, allowed) => {
+    respondIncident({ status })
+    renderApp('/incidents/42', role)
+    expect(await within(await card()).findAllByRole('listitem')).toHaveLength(2)
+    expect(screen.queryAllByRole('button', { name: /^Separar el reporte/ })).toHaveLength(allowed ? 2 : 0)
+  })
+
+  it('criterio 13: mientras se envía no se puede enviar otra vez ni cancelar', async () => {
+    let release!: () => void
+    const pending = new Promise<void>(resolve => { release = resolve })
+    server.use(http.post('*/api/v1/incidents/42\\:split', async () => { await pending; await delay(0); return splitDone() }))
+    renderApp('/incidents/42', 'OPERATOR')
+    await openForm()
+    await userEvent.type(reason(), 'Es otra farola')
+    await submit()
+    expect(screen.getByRole('button', { name: 'Enviando…' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled()
+    release()
+    expect(await screen.findByText('Reporte 102 separado.')).toBeInTheDocument()
   })
 })

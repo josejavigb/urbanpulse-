@@ -104,7 +104,7 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
       <IncidentPriorityHistory key={`priority-${revision}`} incident={incident} />
     </>}
     {/* Fuera de staffReady y sin key de revisión: al actualizar se perdería el motivo escrito (spec frontend/023) */}
-    {isStaff && <IncidentReports incident={incident} revision={revision} onReporters={setListed} />}
+    {isStaff && <IncidentReports incident={incident} isOperator={user.role === 'OPERATOR'} revision={revision} onReporters={setListed} onChanged={reload} />}
     <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={available.canContribute === true && !working} onChanged={reload} />
     {user.role === 'OPERATOR' ? <SessionUrbanContext incidentId={incident.id} /> : <IncidentLocation incident={incident} />}
     <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} reporters={reporters} />
