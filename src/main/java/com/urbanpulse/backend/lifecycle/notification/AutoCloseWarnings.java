@@ -38,9 +38,10 @@ public class AutoCloseWarnings {
     /**
      * Avisa a cada reportante, con su propio reporte, de que la incidencia se cerrará dentro de daysLeft días, en su
      * propia transacción: el correo, a quien lo tenga activo, sale después del commit. resolvedChangeId es el
-     * StatusChange a RESOLVED: otra resolución, otro aviso. Antes de crearlo vuelve a comprobar, sin bloqueo, que esa resolución sigue siendo el último cambio: el
-     * ciudadano puede haberla reabierto o confirmado mientras corre la tarea. Devuelve si ha creado alguno: false si ya
-     * no sigue resuelta o si todos lo tenían de una ejecución anterior.
+     * StatusChange a RESOLVED: otra resolución, otro aviso. Antes de crearlo vuelve a comprobar, sin bloqueo, que esa
+     * resolución sigue siendo el último cambio: el ciudadano puede haberla reabierto o confirmado mientras corre la
+     * tarea. Devuelve si ha creado alguno: false si ya no sigue resuelta o si todos lo tenían de una ejecución
+     * anterior.
      */
     @Transactional
     public boolean warn(Long incidentId, Long resolvedChangeId, long daysLeft, Instant now) {
