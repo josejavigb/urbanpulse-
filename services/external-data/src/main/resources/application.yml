@@ -1,4 +1,10 @@
 spring:
+  ssl:
+    bundle:
+      pem:
+        municipal:
+          truststore:
+            certificate: classpath:certificates/municipal-fnmt.pem
   application:
     name: external-data-service
   datasource:
