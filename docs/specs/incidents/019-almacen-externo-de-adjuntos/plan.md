@@ -104,7 +104,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - El backend recibe `URBANPULSE_STORAGE_ACTIVE_LOCATION` (por defecto `OBJECT`), la dirección, el depósito (`urbanpulse-attachments`) y las credenciales, con valores solo para local, como los de PostgreSQL. Conserva el volumen `urbanpulse_attachments` para los adjuntos anteriores.
 - **Test:** `scripts/performance/kit/compose.test.mjs`, que lee `docker compose config` como ya hace `services/external-data/compose.test.mjs`: sin perfiles solo salen `postgres` y `mailpit`; con `app`, `object-store` tiene versión fija, volumen y ningún puerto. Al estar en `kit/`, el CI ya lo ejecuta.
 - **Verificar:** el test, y a mano: `docker compose --profile app up -d --build`, subir una foto, recrear los contenedores con `docker compose --profile app up -d --force-recreate backend object-store` y descargarla. **Nunca `docker compose down -v`.**
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Volumen y depósito propios en las mediciones (criterio 13)
 
