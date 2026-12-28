@@ -12,6 +12,7 @@ import com.urbanpulse.backend.search.domain.IncidentFactWriter;
 import com.urbanpulse.backend.search.domain.IndicatorsRepository;
 import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -216,6 +217,7 @@ class IndicatorsCacheIntegrationTest {
     }
 
     @Test
+    @Tag("regression")
     void twoFiltersInTheSameDefaultSlot_areCalculatedAtTheSameTime() throws Exception {
         LocalDate lastDay = LocalDate.of(2017, 6, 30);
         IndicatorsFilters held = period(LocalDate.of(2017, 6, 1), lastDay);

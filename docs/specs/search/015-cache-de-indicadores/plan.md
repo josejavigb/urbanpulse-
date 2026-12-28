@@ -25,10 +25,11 @@ spring:
     type: caffeine
     cache-names: indicators
     caffeine:
-      spec: maximumSize=100,expireAfterWrite=30s,recordStats
+      spec: initialCapacity=1024,maximumSize=100,expireAfterWrite=30s,recordStats
 ```
 
-Sin `recordStats`, las métricas salen a cero.
+- Sin `recordStats`, las métricas salen a cero.
+- Sin `initialCapacity`, calcular un filtro puede hacer esperar a otro distinto (criterio 21). La causa, en [medicion.md](medicion.md#operador-filtros-distintos).
 
 **Entrega:** una PR con `Refs #388`. Falta la parte de los indicadores de auditoría.
 
@@ -67,11 +68,12 @@ Sin `recordStats`, las métricas salen a cero.
 
 ### 5. Medir antes y después
 
-- Ficheros: `scripts/performance/panel-cache/` y `medicion.md` junto a la spec.
+- Ficheros: `scripts/performance/panel-cache/`, `medicion.md` junto a la spec y `initialCapacity` en `application.yml`.
 - Demuestra: criterios 20 y 21.
-- Verificar: `bash scripts/performance/panel-cache/run.sh`
+- Test que lo demuestra: `IndicatorsCacheIntegrationTest` retiene el cálculo de un filtro y pide otro que con la capacidad por defecto cae en el mismo hueco. Sin `initialCapacity`, falla.
+- Verificar: `bash scripts/performance/panel-cache/run.sh`, y con `--distinct` para repetir solo los filtros distintos
 - **Si no se cumple alguno de los dos, se para** y se decide con las cifras delante.
-- [ ] Hecho (falta la medición completa)
+- [x] Hecho
 
 ### 6. Documentos
 
@@ -115,9 +117,9 @@ De cada caso se publican p95, p99, peticiones, errores, cálculos, consultas a l
 | 16 | `IndicatorsConsistencyIntegrationTest` |
 | 18 | `IndicatorsCacheMetricsIntegrationTest` |
 | 19 | `OpenApiContractTest` |
-| 20 y 21 | `medicion.md` |
+| 20 y 21 | `medicion.md`. Que dos filtros distintos no se esperan, también en `IndicatorsCacheIntegrationTest` |
 
-- [ ] `docs/api/openapi.json` y `workspace.dsl` no cambian
+- [x] `docs/api/openapi.json` y `workspace.dsl` no cambian
 
 ## ¿Qué haría fallar esto?
 
@@ -127,4 +129,4 @@ De cada caso se publican p95, p99, peticiones, errores, cálculos, consultas a l
 | La caché no actúa y nadie lo nota | El criterio 1 cuenta los cálculos |
 | La transacción se abre antes que la caché y las esperas agotan las conexiones | Criterio 17 |
 | Un test ve el resultado guardado por otro | Cada test vacía la caché antes de empezar |
-| Calcular un filtro hace esperar a otro distinto: Caffeine puede bloquear dos claves que caen en el mismo hueco interno | Criterio 21, con filtros distintos |
+| Calcular un filtro hace esperar a otro distinto: Caffeine puede bloquear dos claves que caen en el mismo hueco interno | Criterio 21, con filtros distintos. Pasó en la primera medición, y se evita con `initialCapacity=1024` |

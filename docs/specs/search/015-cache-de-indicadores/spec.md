@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada        # borrador | aprobada | implementada
 modulo: search       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF15, RF17]
 autor: Jose Javier
@@ -51,6 +51,7 @@ Hoy cada petición repite ocho consultas. Con 100.000 incidencias, un año de pe
 8. **Caben 100 resultados.** Hay millones de filtros posibles, y sin límite la memoria crecería con lo que se pida. Si hay más, sale alguno y se vuelve a calcular cuando haga falta.
 9. **Un error no se guarda** (**resiliencia**). La siguiente petición lo intenta de nuevo.
 10. **Se guarda la respuesta entera.** Las consultas rápidas, como `dataAsOf` (8 ms), van con las demás: por separado hablarían de momentos distintos.
+11. **Calcular un filtro no debe hacer esperar a otro distinto** (**rendimiento**). Por eso la caché nace con sitio de sobra (`initialCapacity=1024`): con la capacidad por defecto, dos filtros distintos podían bloquearse, y el p95 empeoraba (criterio 21). Ahora es raro, aunque no imposible. Las cifras, en [medicion.md](medicion.md#operador-filtros-distintos).
 
 ## Criterios de aceptación
 

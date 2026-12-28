@@ -44,6 +44,7 @@ La opción 1, con el patrón **Cache-Aside**: se mira la caché y, si el dato no
 - **Duración:** 30 s desde que se calcula. No se borra antes, aunque lleguen eventos.
 - **Tamaño:** 100 resultados como mucho, en torno a 1 MB (estimación).
 - **Un solo cálculo** cuando varias peticiones piden a la vez lo mismo.
+- **Capacidad inicial:** 1.024. Con la de Caffeine por defecto, calcular un filtro podía hacer esperar a otro distinto; con esta es raro.
 - **Coherencia:** las ocho consultas de un cálculo van en una transacción `REPEATABLE_READ`, así que ven los mismos datos.
 - **Conexiones:** la caché se mira antes de abrir la transacción. Quien acierta o espera no ocupa una conexión.
 - **Configuración externa:** duración y tamaño en `application.yml`. Con `SPRING_CACHE_TYPE=none` se apaga.
@@ -59,11 +60,11 @@ La opción 1, con el patrón **Cache-Aside**: se mira la caché y, si el dato no
 
 ## Consecuencias
 
-- (+) **Rendimiento:** repetir una consulta no llega a la base de datos. Cada filtro se calcula como mucho una vez cada 30 s mientras quepa en la caché.
+- (+) **Rendimiento:** con los mismos filtros, un año y 4 peticiones a la vez, el p95 del operador baja de 1.375 a 3 ms; con 10, de 5.400 a 78 ([medición](../../specs/search/015-cache-de-indicadores/medicion.md)). Repetir una consulta no llega a la base de datos. Cada filtro se calcula como mucho una vez cada 30 s mientras quepa en la caché.
 - (+) **Seguridad:** el resultado de un técnico nunca se guarda, así que no puede llegarle a otro.
 - (+) **Disponibilidad:** no hay otro proceso que pueda caerse.
 - (−) **Rendimiento, sin resolver:** el técnico sigue sin cumplir los 500 ms con 4 peticiones a la vez. La opción 3 es la candidata, en su propio cambio.
-- (−) **Rendimiento, sin resolver:** la primera petición de cada filtro tarda lo mismo que hoy, y muchos filtros distintos a la vez siguen siendo lentos.
+- (−) **Rendimiento, sin resolver:** la primera petición de cada filtro tarda lo mismo que hoy, y muchos filtros distintos a la vez siguen siendo lentos: con 10, el p95 ronda los 4,5 s con caché y sin ella.
 - (−) **Fiabilidad del dato:** la cifra puede ir 30 s por detrás de la tabla. `dataAsOf` dice de cuándo es.
 - (−) **Fiabilidad del dato:** si falla la entrega de un evento, se reenvía entre 30 y 45 s después. En ese caso se pueden pasar los 60 s, como ya puede pasar hoy con un segundo fallo.
 - (−) **Resiliencia:** si la base de datos no responde, las peticiones que esperan el mismo resultado fallan de una en una, y cada una puede esperar una conexión hasta 30 s.
@@ -81,5 +82,5 @@ La opción 1, con el patrón **Cache-Aside**: se mira la caché y, si el dato no
 
 - **Tests de integración:** un solo cálculo al repetir y con peticiones a la vez, filtros distintos por separado, técnicos sin caché, caducidad, y totales y grupos que cuadran con un cambio a mitad del cálculo.
 - **Métricas:** `cache_gets_total` y `cache_evictions_total`, con `cache="indicators"`, en el puerto de gestión.
-- **Medición con k6**, antes y después, con los mismos datos.
+- **Medición con k6**, antes y después, con los mismos datos: [medicion.md](../../specs/search/015-cache-de-indicadores/medicion.md).
 - **C4:** no cambia. La caché es interna a la aplicación.

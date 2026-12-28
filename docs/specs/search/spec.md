@@ -18,5 +18,5 @@ Las especificaciones detalladas, contratos API y planes de implementación de ca
 - **005 · Gestión de candidatos a duplicados:** [`005-gestion-candidatos-duplicados/spec.md`](005-gestion-candidatos-duplicados/spec.md) (implementada en #55, RF16 base).
 - **006 · Generación automática de duplicados:** [`006-deteccion-automatica-duplicados/spec.md`](006-deteccion-automatica-duplicados/spec.md) (implementado; Issue #56).
 - **007 · Bandeja de incidencias del personal (RF07):** [`007-bandeja-personal/spec.md`](007-bandeja-personal/spec.md) (implementada en la PR #152, issue #148).
-- **015 · Caché de los indicadores del panel (RF15 y RF17):** [`015-cache-de-indicadores/spec.md`](015-cache-de-indicadores/spec.md) (aprobada, issue #388, ADR-0033).
+- **015 · Caché de los indicadores del panel (RF15 y RF17):** [`015-cache-de-indicadores/spec.md`](015-cache-de-indicadores/spec.md) (implementada, issue #388, ADR-0033).
 - **RF08 / RF15 / RF17:** *(Se crearán sus specs individuales a medida que se inicien sus respectivas tareas)*.
