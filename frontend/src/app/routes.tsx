@@ -13,6 +13,7 @@ import { IncidentDetailPage } from '../features/incidents/detail/IncidentDetailP
 import { MyIncidentsPage } from '../features/incidents/list/MyIncidentsPage'
 import { NewIncidentPage } from '../features/incidents/new/NewIncidentPage'
 import { AutoCloseDeadlinesPage } from '../features/lifecycle/admin/AutoCloseDeadlinesPage'
+import { AuditPanelPage } from '../features/lifecycle/audit/AuditPanelPage'
 import { PrioritySuggestionsPage } from '../features/lifecycle/admin/PrioritySuggestionsPage'
 import { NotificationsPage } from '../features/lifecycle/notifications/NotificationsPage'
 import { InboxPage } from '../features/search/inbox/InboxPage'
@@ -31,6 +32,7 @@ const screens: Record<(typeof protectedRoutes)[number]['path'], React.ReactNode>
   '/notifications': <NotificationsPage />, // P3
   '/profile': <ProfilePage />, // P1
   '/audit-logs': <AuditLogPage />, // P1
+  '/audit-panel': <AuditPanelPage />, // P3
   '/admin': <AdminHomePage />, // P1
   '/admin/departments': <DepartmentsPage />, // P1
   '/admin/categories': <CategoriesPage />, // P1

@@ -79,7 +79,13 @@ npm ci
 npm run dev
 ```
 
-El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no hace falta CORS. Antes de arrancar genera los tipos de la API desde `docs/api/openapi.json`.
+El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no hace falta CORS. Antes de arrancar genera los tipos de la API desde `docs/api/openapi.json` y `services/audit/docs/openapi.json`.
+
+El panel de auditoría (`/audit-panel`, spec `frontend/022`) lee del servicio de auditoría:
+
+- Vite reenvía `/audit/api` a `localhost:8082`, donde lo publica [Docker Compose](#toda-la-aplicación-con-docker). Para usar otra dirección, `AUDIT_PROXY_TARGET`.
+- Con toda la aplicación en Docker no hay que configurar nada: el backend ya envía los eventos al servicio. Con el backend fuera de Docker hay que activar el envío (`URBANPULSE_AUDIT_MODE` y sus variables, en [deployment.md](deployment.md)).
+- Entra con `auditor@urbanpulse.dev` o `admin@urbanpulse.dev`.
 
 ### Direcciones
 
@@ -315,7 +321,7 @@ En cada PR, GitHub Actions ejecuta `./mvnw -B verify` (job `build`), `npm ci`, `
   ```
 
   Si hay un conflicto en `docs/api/openapi.json`, trae `develop` y vuelve a generarlo; no lo resuelvas a mano (`docs/api/README.md`).
-- **Los tipos TypeScript** de la API se generan solos en `frontend/src/api/generated/` en cada `npm run dev`, `build` y `test`, y no se suben al repositorio. Si cambia `openapi.json`, vuelve a lanzar `npm run dev`.
+- **Los tipos TypeScript** de la API y del servicio de auditoría (`services/audit/docs/openapi.json`) se generan solos en `frontend/src/api/generated/` en cada `npm run dev`, `build` y `test`, y no se suben al repositorio. Si cambia un `openapi.json`, vuelve a lanzar `npm run dev`.
 
 ## Estructura del repositorio
 

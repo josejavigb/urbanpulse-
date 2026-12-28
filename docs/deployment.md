@@ -139,6 +139,7 @@ Qué hace con cada respuesta del receptor: un 2xx es entregado; 400, 409, 422 y 
 - **Adjuntos:** `URBANPULSE_STORAGE_PATH` en un volumen que sobreviva a los reinicios.
 - **Correo:** las variables `SPRING_MAIL_*` de un SMTP real, o asumir que no se envía correo.
 - **Web:** HTTPS, y el proxy de `/api` en el servidor web.
+- **Log de accesos del proxy:** sin los parámetros de la dirección. En `/audit-panel` y `/audit/api` llevan el UUID de la incidencia, que no debe quedar en ningún log (DD-001, 7.5). El formato por defecto de nginx los guarda: usa uno propio con `$uri` en lugar de `$request`, y sin `$http_referer`.
 - **Mapas:** las teselas públicas de OpenStreetMap valen para la v1 y las demos, no para tráfico real (ADR-0012).
 - **Perfil:** nunca el perfil `dev`.
 - **Observabilidad:** el puerto de gestión, Prometheus y Grafana nunca abiertos a internet, y `GRAFANA_ADMIN_PASSWORD` como secreto del entorno.

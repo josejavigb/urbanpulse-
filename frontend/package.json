@@ -10,7 +10,7 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "generate:api": "openapi-typescript ../docs/api/openapi.json -o src/api/generated/api.d.ts",
+    "generate:api": "openapi-typescript ../docs/api/openapi.json -o src/api/generated/api.d.ts && openapi-typescript ../services/audit/docs/openapi.json -o src/api/generated/audit.d.ts",
     "pretest": "npm run generate:api",
     "test": "vitest run",
     "test:urban-context": "vitest run --config vitest.urban-context.config.ts",
