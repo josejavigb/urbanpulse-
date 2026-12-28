@@ -60,8 +60,11 @@ La [guía reproducible de campaña Windows](../specs/search/009-capacidad-picos/
 consolida matriz propuesta, cuotas, restauración, tres repeticiones, monitorización,
 análisis y archivo en E:. Los seis pilotos están terminados y documentados, sin
 resultados oficiales. No regenerar la referencia ni repetir los pilotos. Faltan
-confirmación de perfiles/versionado de cuentas y método de SQL/reposo entre
-repeticiones con Nacho/José. La guía estima 142 min de horizontes k6 para diez
+confirmación de perfiles/versionado de cuentas con Nacho. José resolvió la
+evidencia de crecimiento sin modificar runner: finalesr1/r2 derivados de todas
+las altas201, r3 contrastada por SQL tras reposo, candidatos solo de r3; logs
+del runner para reposo previo. Juanjo contrastó1230/11129/9189 con SQL en los
+tres pilotos, sin nuevas cargas ni acceso adicional aquí a los samples HTTP. La guía estima 142 min de horizontes k6 para diez
 configuraciones × tres repeticiones y 4–6 h con sobrecostes; son estimaciones.
 La ralentización ligera de Windows en el cerrado se registra sin atribuirla
 al swap. La referencia congelada y los originales se conservan.
@@ -70,7 +73,7 @@ Cada perfil ejecuta mapa **o** altas, con condición según la guía. N=10000 es
 
 En llegada fija, agrupar las tres repeticiones de **cada tasa** para `report.mjs`, sin editar runId ni meta. Solo varía `profile.rate`; cambiar duración, presupuesto, dataset o máquina exige otra campaña. En rampas, usar summaries de escenarios estables para comparar niveles.
 
-El runner restaura la referencia y comprueba configuración, autenticación y reposo ANTES de cada operación; no tiene espera posterior ni hook SQL entre repeticiones. La evidencia de SQL/reposo por repetición debe cerrarse según la guía antes de medir. Si falla, invalidar el ensayo. Mantener constantes consumidores, fuentes y SMTP; registrar SHA limpio, versiones, huella, recursos, cuentas y repetición en meta.
+El runner restaura la referencia y comprueba configuración, autenticación y reposo ANTES de cada operación; no tiene espera posterior ni hook SQL entre repeticiones. La guía aplica el método acordado de altas201 para r1/r2 y SQL tras reposo solo de r3, sin afirmar SQL o drenaje posterior de las anteriores. Si falla, invalidar el ensayo. Mantener constantes consumidores, fuentes y SMTP; registrar SHA limpio, versiones, huella, recursos, cuentas y repetición en meta.
 
 Para cada nivel estable se usan el escenario y duración declarados en su meta, nunca el summary global de varias cargas:
 

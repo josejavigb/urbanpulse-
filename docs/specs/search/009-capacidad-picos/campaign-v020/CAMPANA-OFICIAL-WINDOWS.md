@@ -26,14 +26,16 @@ aprobada para pilotos: VM 10 GiB y k6 2 CPU/4 GiB, resto sin cambios.
 3. Confirmar política de degradación K=3 ventanas completas consecutivas de
    10 s, ≥100 muestras, p95 >2× referencia local y confirmación ≥2/3 repeticiones;
    SLO del kit son estrictos, no se cambian. Faltas de evidencia: no verificable.
-4. Acordar con José la evidencia de crecimiento/reposo **por repetición**:
-   run.sh espera reposo ANTES de cada operación, pero no después de k6 ni ofrece
-   hook/start-repetition. Con `3` restaura la siguiente base inmediatamente;
-   no promete capturar SQL final ni drenaje de cada repetición anterior.
-   La guía captura SQL y reposo al terminar la última. Para las anteriores se
-   conservan series/muestras; no inventar sus recuentos finales ni sustituir
-   la BD por un contador sin declarar sus límites. Si se exige SQL/postreposo
-   de las tres, resolver soporte/versionado con Nacho **antes de medir**.
+**Crecimiento/reposo resuelto con José en #238 el 28/12:** no hace falta
+modificar runner. Inicial N10000 por referencia restaurada/huella y reposo
+previo; finales r1/r2 derivados de todas las altas con 201 (warmup, rampas,
+mesetas y grace); r3 después de reposo y SQL para contrastar ese conteo.
+Candidatos SOLO de r3, no medidos en r1/r2. Guardar salida del runner para
+acreditar reposo previo. Eso no afirma drenaje posterior de r1/r2. Procedimiento
+comprobado por Juanjo sobre tres archivos originales: 1230/11129/9189 altas201,
+coincidentes con SQL final−10000; [registro](pilot-20261227.md#comprobacion-del-crecimiento-sin-modificar-el-runner).
+El conteo no fue repetido aquí sin los samples originales. Faltan únicamente
+los acuerdos de perfiles/cuotas oficiales, política temporal y versión/VUs de Nacho.
 
 No hay otra aprobación de memoria pendiente para pilotos ni otro piloto
 programado. La ralentización ligera de Windows se conserva como observación,
@@ -178,7 +180,10 @@ batch fuera del fichero activo ANTES de pasar al siguiente. Los valores ya
 quedan en meta, pero se preserva además la entrada exacta. Después:
 
 ```bash
-scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size 10000
+BATCH_DIR="scripts/performance/exp2-capacity/monitoring/${NAME}-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$BATCH_DIR"
+set -o pipefail
+scripts/performance/run.sh exp2-capacity 3 --condition "$CONDITION" --size 10000 2>&1 | tee "$BATCH_DIR/runner.log"
 ```
 
 No lanzar los diez batches sin supervisar. El runner restaura la referencia
@@ -189,12 +194,13 @@ Tras terminar, esperar reposo del ÚLTIMO ensayo y capturar su estado final:
 ```bash
 node scripts/performance/kit/idle.mjs --since "$(date +%s)" --timeout 300
 # Solo si termina correctamente:
-docker compose exec -T postgres psql -U "${DB_USER:-urbanpulse}" -d urbanpulse_bench -c 'select count(*) as incidents from incidents; select count(*) as candidates from duplicate_candidates;'
+docker compose exec -T postgres psql -U "${DB_USER:-urbanpulse}" -d urbanpulse_bench -c 'select count(*) as incidents from incidents; select count(*) as candidates from duplicate_candidates;' | tee "$BATCH_DIR/final-sql-r3.txt"
 node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDITION"
 ```
 
-No se promete SQL/postreposo de r1/r2 con este runner; resolver decisión del
-apartado 1. No usar `up backend` con el Compose base: mantener aislamiento y bench.
+No se promete SQL/postreposo de r1/r2: sus finales se derivan como indica el
+apartado siguiente, acordado con José. No editar meta ni parchear el runner.
+No usar `up backend` con el Compose base: mantener aislamiento y bench.
 
 ## 6. Validación y análisis de los artefactos, sin cambiar meta
 
@@ -243,6 +249,57 @@ assert.deepEqual([...reps].sort(),[1,2,3]);assert.equal(existsSync(group),false,
 mkdirSync(group,{recursive:true});for(const n of runs)cpSync(join(src,n),join(group,n),{recursive:true,errorOnExist:true,force:false});
 JS
 ```
+
+### Crecimiento por repetición y comprobación final
+
+Para mapas no se crean incidencias: no ejecutar el conteo de altas. Para altas,
+usar el GROUP de tres runs recién validado. La receta original de José para UN
+archivo es `zcat samples.json.gz | grep '"metric":"http_reqs"' | grep '"operation":"create_incident"' | grep -c '"status":"201"'`.
+No filtrar phase=measure: también cuentan calentamiento/rampas/grace.
+
+La variante Node siguiente lee el mismo formato JSON original con gzip (sin
+instalar herramientas), no usa HTTP ni cambia resultados. Exige un punto de
+http_reqs por petición, como en el formato congelado, y no oculta un gzip/JSON
+inválido como cero. GROUP contiene solo la configuración y tres repeticiones:
+
+```bash
+GROUP="scripts/performance/exp2-capacity/analysis/$NAME"
+export GROUP
+node --input-type=module <<'JS' > "$BATCH_DIR/growth-derived.json"
+import {readFileSync,readdirSync,existsSync} from 'node:fs';
+import {gunzipSync} from 'node:zlib';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+const result=[];
+for(const dir of readdirSync(process.env.GROUP)) {
+ const run=join(process.env.GROUP,dir);if(!existsSync(join(run,'meta.json')))continue;
+ const meta=JSON.parse(readFileSync(join(run,'meta.json')));
+ assert.equal(Number(meta.dataset.size),10000);
+ assert.ok(meta.parameters.operations.includes('create_incident'));
+ let created=0;
+ for(const line of gunzipSync(readFileSync(join(run,'create_incident','samples.json.gz'))).toString('utf8').split('\n')) {
+  if(!line.trim())continue;const p=JSON.parse(line);
+  if(p.type==='Point' && p.metric==='http_reqs' && p.data?.tags?.operation==='create_incident' && p.data.tags.status==='201') {
+   assert.equal(p.data.value,1,'Formato distinto: revisar antes de contar');created++;
+  }
+ }
+ result.push({runId:meta.runId,repetition:meta.repetition,initial:10000,successfulCreates201:created,
+   derivedFinal:10000+created,candidates:meta.repetition===3?'consultar SQL final-sql-r3.txt':'no medidos'});
+}
+assert.deepEqual(result.map(r=>r.repetition).sort(),[1,2,3]);
+console.log(JSON.stringify(result.sort((a,b)=>a.repetition-b.repetition),null,2));
+JS
+```
+
+Comparar el derivedFinal de r3 con SQL de incidencias tras reposo: deben coincidir.
+Si coincide y no hay escrituras ajenas/resultados inciertos, se acreditan finales
+DERIVADOS de r1/r2 con el método acordado. Candidatos de r1/r2: **no medidos**,
+nunca cero ni extrapolación. Guardar logs del runner con reposo previo de cada
+operación. Si hay timeouts/errores con posible escritura sin 201 o discordancia
+SQL, el crecimiento derivado no se acredita: conservar evidencia y consultar
+con José. No borrar la repetición ni invalidar automáticamente su resultado
+SLO por haber incumplido: distinguir el resultado de rendimiento de la certeza
+del recuento. El contador de creaciones no sustituye esta comprobación.
 
 No se escribe ningún dato oficial por generar estas copias. Para el grupo:
 

@@ -43,6 +43,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Protocolo Exp2 de crecimiento por repetición acordado con José: altas201 de todas las fases, contraste SQL y candidatos solo de r3, sin cambios al runner congelado (#238/#370).
+
 - Guía Exp2 actualizada con recursos aprobados para los pilotos de altas, comprobación efectiva de cuotas y limitación de cuentas del adaptador congelado; conserva referencia v2, fotos y evidencias previas (#238/#370).
 
 - **Cada rol recibe solo lo que le toca de una incidencia** (spec `lifecycle/023`, issue #394; rompe el contrato anterior). Los historiales de estados, prioridad y asignaciones llevan nombres en vez de ids. El ciudadano deja de recibir los motivos internos, el técnico recibe solo la asignación activa y el último cambio de prioridad, y la sugerencia de una incidencia es solo del operador. Fuera de sus departamentos, el técnico recibe 404 al empezar y al resolver. Las respuestas de los plazos y de las sugerencias pierden `updatedBy` y `updatedAt`.
