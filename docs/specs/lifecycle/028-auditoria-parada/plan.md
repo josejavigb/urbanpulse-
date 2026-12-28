@@ -88,7 +88,7 @@ Una prueba que siempre sale bien no demuestra nada. Se estropea a propósito el 
 
 - Ficheros: ninguno.
 - Verificar: las tres veces termina con 1 y nombra la comprobación.
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. El resultado y los documentos
 
