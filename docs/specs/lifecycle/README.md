@@ -26,6 +26,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
 | [021 · Máximo de cierres por ejecución](021-maximo-de-cierres-por-ejecucion/spec.md) | El cierre automático cierra como mucho 10.000 incidencias por ejecución y deja el resto para las siguientes | RF12 | #384 |
 | [023 · Qué ve y qué puede hacer cada rol](023-que-ve-y-que-puede-hacer-cada-rol/spec.md) | Los historiales según el rol y sin ids de personas, `available-actions` y los historiales que solo se añaden | RF02, RF09–RF12 | #394 |
+| [024 · Consultas de auditoría](024-consultas-de-auditoria/spec.md) | En el servicio de auditoría: la historia de cada incidencia, cuatro indicadores con sus tablas resumen, y sus métricas. Solo leen el auditor y el administrador | RF02, RF12, RF18 | #244 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 

@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF02, RF12, RF18]
 autor: Jose Javier
@@ -49,6 +49,7 @@ El servicio ya guarda cada acción ([spec 022](../022-envio-a-auditoria/spec.md)
      | 10 | 2.493 ms | 1.073 ms |
 
    - **Es una medición previa:** la comparación se repite al medir las consultas, en `medicion.md`, y el RQ-5 se confirma con k6. Con diez a la vez tampoco se cumple; lo más caro son la mediana y el p90, que cubrirá la caché (#388).
+   - *(26 de diciembre de 2026)* Repetida con las consultas definitivas ([medicion.md](medicion.md#calcular-sobre-el-registro-o-leer-las-tablas-resumen)), las tablas resumen son unas cuatro veces más rápidas. Con un año de periodo y cuatro consultas a la vez, el p95 es de 506 ms, en el límite del objetivo.
    - **Coste:** guardar un evento pasa de 0,6 a 2 ms (p95). Nadie espera por ello, porque el envío va aparte.
 2. **Las tablas resumen se actualizan en la misma transacción que el evento, y solo si es nuevo** (**Idempotent Consumer**). Así no pueden contar dos veces un evento repetido ni quedarse sin uno guardado (**fiabilidad**).
 3. **Los periodos de una incidencia se recalculan enteros con cada cambio de estado.**
@@ -99,7 +100,7 @@ El servicio ya guarda cada acción ([spec 022](../022-envio-a-auditoria/spec.md)
 13. Dadas varias acciones, entonces `activity` las cuenta por tipo y por día, o por semana de lunes a domingo. Solo cuentan los días pedidos, aunque la semana empiece antes.
 14. Dada una acción a las 00:30 de Madrid, entonces cuenta en ese día, en horario de verano y en el de invierno.
 15. Dados los dos días de cambio de hora, entonces cada acción cuenta en su día, y un periodo que los cruza dura el tiempo real transcurrido.
-16. Dados varios periodos terminados, entonces `state-durations` da la mediana, el p90 y cuántos son, por estado. Un periodo cuenta si termina dentro del intervalo, aunque empezara antes.
+16. Dados varios periodos terminados, entonces `state-durations` da la mediana, el p90 y cuántos son, por estado. Un periodo cuenta si termina dentro del intervalo, aunque empezara antes. Los estados salen en el orden del ciclo de vida.
 17. Dada una incidencia que sigue en un estado, entonces ese periodo no cuenta.
 18. Dada un alta y su validación, entonces el periodo en `REPORTED` va de una a otra.
 19. Dado un evento que no cambia el estado (pedir información, cambiar la prioridad, reasignar una incidencia ya asignada), entonces no corta ningún periodo. Reasignar una en curso sí cambia el estado, y lo corta.
@@ -181,7 +182,7 @@ record ReopenedRejectedResponse(List<Item> items) {
 }
 ```
 
-`activity` y `reopened-rejected` no se paginan: su tamaño lo acotan los 366 días. `staff-activity` se ordena por `actorId`, que no cambia aunque lleguen eventos entre dos páginas. El rol y el nombre son los del último evento de esa persona.
+`activity` y `reopened-rejected` no se paginan: su tamaño lo acotan los 366 días. `state-durations` sigue el ciclo de vida: `REPORTED`, `VALIDATED`, `ASSIGNED`, `IN_PROGRESS`, `RESOLVED`, `REOPENED`, `CLOSED` y `REJECTED`. Un estado desconocido va al final; si hay varios, por orden alfabético. `staff-activity` se ordena por `actorId`, que no cambia aunque lleguen eventos entre dos páginas. El rol y el nombre son los del último evento de esa persona como personal (`OPERATOR`, `TECHNICIAN`, `ADMIN` o `AUDITOR`): si su cuenta ya no existe, sigue saliendo con su nombre.
 
 **Configuración:** `JWT_PUBLIC_KEY`, la misma variable y el mismo formato que en la aplicación (spec [`identity/015`](../../identity/015-tokens-rs256/spec.md)). La privada nunca llega al servicio.
 

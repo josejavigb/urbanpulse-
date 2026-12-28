@@ -225,6 +225,7 @@ flowchart LR
 - `actor.name` solo va cuando actúa el personal. Si actúa un ciudadano, va vacío; si es una acción del sistema, como el cierre automático, todo `actor` va vacío.
 - `incidentUuid` lo lleva `AuditableAction`, porque el envío sale de `identity` ([ADR-0023](../architecture/adrs/0023-comunicar-servicios-por-http-desde-el-registro-de-eventos.md)). Va vacío cuando la acción no es sobre una incidencia (por ejemplo, editar una categoría); entonces `data` lleva el tipo y el id del recurso.
 - Respuestas: `201` si el evento es nuevo, `200` si ya lo tenía (así el reenvío no da error), `400` si está mal formado (no tiene sentido reintentarlo) y `401` sin la clave de servicio.
+  - *(26 de diciembre de 2026)* También `422`, si el JSON se lee pero algún dato no vale. Tampoco tiene sentido reintentarlo.
 
 **Eventos que se auditan** (los códigos de acción son los de hoy, más los que faltan):
 
@@ -251,6 +252,7 @@ flowchart LR
 | `GET /audit/api/v1/audit-stats/reopened-rejected` | Cuántas incidencias se reabrieron y cuántas se rechazaron por periodo. Los rechazos por duplicado se separan de los demás en cuanto el rechazo indique de qué incidencia es duplicada (deuda D-L18); hasta entonces cuentan todos como rechazos |
 
 - Las estadísticas piden un periodo de como mucho un año, que basta para comparar meses como en el escenario de uso y acota lo que recorre cada consulta. Si se pide más, responden `422`, igual que cualquier parámetro no válido (ADR-0008). El límite se revisa con la medición del RQ-5.
+- *(26 de diciembre de 2026)* `reopened-rejected` cuenta acciones, no incidencias distintas: dos reaperturas de la misma incidencia cuentan dos ([spec `lifecycle/024`](../specs/lifecycle/024-consultas-de-auditoria/spec.md)).
 - Los días se cuentan en hora de Madrid (`Europe/Madrid`), como la bandeja, el mapa y el panel de operación, para que las cifras cuadren entre paneles.
 - El servicio publica su propio contrato OpenAPI y tiene su prueba de contrato, como el monolito.
 
@@ -264,6 +266,8 @@ flowchart LR
 
 Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma protección que tiene hoy `audit_logs`: la base de datos rechaza cualquier modificación o borrado. Cada fila guarda el identificador del evento (único), el tipo, la versión, cuándo pasó y cuándo llegó, el UUID de la incidencia (o el tipo y el id del recurso), quién lo hizo (id, rol y nombre si es personal), los estados de origen y destino si los hay, la huella del texto libre si lo había, y el evento original sin ese texto. Se proponen índices para lo que se consulta: por incidencia y fecha, por fecha y por persona. Como el de la tabla de periodos, se confirman con `EXPLAIN ANALYZE` al medir el RQ-5, y el que no aporte se quita.
 
+*(26 de diciembre de 2026)* El registro no guarda el evento original, sino sus datos propios: lo que tiene columna va en su columna, y `payload` guarda el contenido de `data` sin el texto libre.
+
 **Las tablas resumen**
 
 | Tabla | Qué guarda | Indicador |
@@ -273,9 +277,10 @@ Una tabla `audit_events` en la que solo se pueden añadir filas, con la misma pr
 | `staff_activity_by_day` | Cuántas acciones de cada tipo hizo cada persona del personal cada día | Actividad por persona |
 
 - Los cuatro indicadores salen de tres tablas, porque reabiertas y rechazadas son dos tipos de acción que ya cuenta la primera.
-- *(26 de diciembre de 2026)* Al implementarlas ([spec `lifecycle/024`](../specs/lifecycle/024-consultas-de-auditoria/spec.md)), dos diferencias:
+- *(26 de diciembre de 2026)* Al implementarlas ([spec `lifecycle/024`](../specs/lifecycle/024-consultas-de-auditoria/spec.md)), tres diferencias:
   - `staff_activity_by_day` no guarda el tipo de acción, porque ninguna ruta lo lee. Tiene una fila por día y persona.
   - `incident_state_periods` solo guarda periodos terminados. Los de una incidencia se recalculan todos con cada cambio de estado.
+  - De los índices propuestos no entra el de periodos por estado y fecha de salida: medido, no aporta ([medicion.md](../specs/lifecycle/024-consultas-de-auditoria/medicion.md#índices-de-las-consultas)).
 - Las dos tablas de contadores se actualizan sumando con cada evento. La de periodos no guarda nada ya calculado, porque la mediana y el p90 no se pueden ir sumando: se calculan al consultar. Para que esa consulta no recorra toda la tabla, se propone un índice por estado y fecha de salida, y el periodo está acotado a un año. Cada evento añade una sola fila, así que el índice apenas encarece las escrituras. El índice se confirma con `EXPLAIN ANALYZE` al medir el RQ-5 con datos representativos (sección 10): si no aporta, se quita, porque todo índice cuesta espacio y escrituras.
 - Solo cuentan los periodos que ya han terminado dentro del intervalo. Una incidencia que sigue en un estado todavía no tiene duración, y si se contara, la cifra cambiaría en cada consulta.
 - Las fechas se guardan en UTC. El día de los contadores se calcula en hora de Madrid al actualizarlos, así que los cambios de hora no descuadran nada.

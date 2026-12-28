@@ -45,7 +45,7 @@ flowchart LR
 | Adjuntos | Sistema de ficheros, detrás del puerto `AttachmentStorage` | Fotos y vídeos de las incidencias, fuera de la base de datos | 0010 |
 | Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
 | Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
-| Servicio de auditoría | Spring Boot 4 (Java 17), con su propia base PostgreSQL 16 | Guarda una copia de cada acción auditada, en un registro que no se modifica | 0020, 0022 |
+| Servicio de auditoría | Spring Boot 4 (Java 17), con su propia base PostgreSQL 16 | Guarda una copia de cada acción auditada, en un registro que no se modifica. El auditor y el administrador la consultan con su token: la historia de cada incidencia y los indicadores | 0020, 0022 |
 | Base del servicio de datos externos | Spring Boot 4 (Java 17), PostgreSQL 16 propio | Arranque aislado, salud, métricas y logs; la ingesta/AEMET y el contexto remoto aún no están implementados (spec urbancontext/012) | 0022, 0027 |
 
 La `v0.1.0` dejó fuera el servicio meteorológico, la dirección normalizada y cualquier predicción o modelo. En la entrega final (`v1.0.0`), la meteorología llega con el servicio de datos externos (DD-002) y la dirección normalizada sale del callejero municipal, sin geocodificador externo (RF04, #335); las predicciones, los modelos y el RAG quedan fuera de alcance (lo que el enunciado marca en rojo, decisión del profesor del 2026-12-15), y RF20 y RF25 se quedan en lo que ya hay, sin modelos. En el C4, lo que todavía no existe lleva el tag `Futuro`.

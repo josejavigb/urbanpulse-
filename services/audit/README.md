@@ -1,11 +1,10 @@
 # Servicio de auditoría
 
-Guarda en su propia base de datos (`audit`) los eventos de auditoría que le envía la aplicación. Cada uno se guarda una sola vez, y el registro no se puede modificar.
+Guarda en su propia base de datos (`audit`) los eventos de auditoría que le envía la aplicación, y los sirve al auditor y al administrador. Cada evento se guarda una sola vez, y el registro no se puede modificar.
 
 - **Qué hace y por qué:** spec [`lifecycle/020`](../../docs/specs/lifecycle/020-servicio-auditoria-minimo/spec.md) y [DD-003](../../docs/design-docs/DD-003-servicio-auditoria.md).
 - **Quién le envía los eventos:** la aplicación, con `URBANPULSE_AUDIT_MODE=remote` (spec [`lifecycle/022`](../../docs/specs/lifecycle/022-envio-a-auditoria/spec.md)).
-
-- **Qué calcula con ellos:** tres tablas resumen, que serán la base de los indicadores (spec [`lifecycle/024`](../../docs/specs/lifecycle/024-consultas-de-auditoria/spec.md)). Se actualizan con cada evento nuevo.
+- **Qué se puede consultar:** la historia de cada incidencia y cuatro indicadores (spec [`lifecycle/024`](../../docs/specs/lifecycle/024-consultas-de-auditoria/spec.md)). Los indicadores salen de tres tablas resumen, que se actualizan con cada evento nuevo.
 
 ## Tests
 
@@ -17,14 +16,44 @@ Desde este directorio:
 
 ## Arrancarlo con Docker Compose
 
-Desde la raíz del repositorio. `AUDIT_SERVICE_KEY` va en `.env` o en el entorno; sin ella, el servicio no arranca.
+Desde la raíz del repositorio. `AUDIT_SERVICE_KEY` y `JWT_PUBLIC_KEY` van en `.env` o en el entorno; sin ellas, el servicio no arranca. La clave pública es la misma que usa la aplicación ([cómo generarla](../../docs/development.md#toda-la-aplicación-con-docker)).
 
 ```bash
 docker compose --profile app up -d --build audit-db audit-service
 docker compose ps audit-db audit-service
 ```
 
-La API queda en `http://127.0.0.1:8082`. El puerto de gestión (8081) no se publica.
+La API queda en `http://127.0.0.1:8082`. El puerto de gestión (8081), con la salud y las métricas, no se publica: Prometheus lo lee por la red interna.
+
+## Consultar
+
+Hace falta un token de `AUDITOR` o de `ADMIN`. Lo da la aplicación al iniciar sesión; el servicio lo comprueba por su cuenta. Con los usuarios de ejemplo del perfil `dev`:
+
+```bash
+TOKEN=$(curl -s -X POST http://localhost:8080/api/v1/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"auditor@urbanpulse.dev","password":"urbanpulse-dev"}' | sed -E 's/.*"accessToken":"([^"]+)".*/\1/')
+```
+
+```bash
+# La historia de una incidencia, de lo más reciente a lo más antiguo
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://127.0.0.1:8082/api/v1/audit-events?incidentUuid=0b8f5c52-6d3e-4f57-8c1a-2e9d7a4b6c30"
+
+# Cuánto pasan las incidencias en cada estado
+curl -s -H "Authorization: Bearer $TOKEN" \
+  "http://127.0.0.1:8082/api/v1/audit-stats/state-durations?from=2026-12-01&to=2026-12-31"
+```
+
+| Ruta | Qué da |
+|---|---|
+| `/api/v1/audit-events` | Las acciones, con filtros por incidencia, tipo de recurso, persona, acción y fechas |
+| `/api/v1/audit-stats/activity` | Cuántas acciones de cada tipo hubo, por día o por semana |
+| `/api/v1/audit-stats/reopened-rejected` | Cuántas veces se reabrió y se rechazó, por día o por semana |
+| `/api/v1/audit-stats/state-durations` | Mediana y p90 de las horas en cada estado |
+| `/api/v1/audit-stats/staff-activity` | Cuántas acciones hizo cada persona del personal |
+
+Los indicadores piden `from` y `to`, en días de Madrid y con un máximo de 366. El contrato completo está en [`docs/openapi.json`](docs/openapi.json) y, con el servicio en marcha, en http://127.0.0.1:8082/swagger-ui.html.
 
 ## Reconstruir las tablas resumen
 
