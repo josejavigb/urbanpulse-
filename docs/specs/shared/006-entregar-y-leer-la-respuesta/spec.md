@@ -1,5 +1,5 @@
 ---
-estado: borrador        # borrador | aprobada | implementada
+estado: aprobada        # borrador | aprobada | implementada
 modulo: shared
 rf: [RF21, RF22, RF23, RF24, RF26]
 autor: Nacho
