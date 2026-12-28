@@ -119,6 +119,8 @@ node -e "console.log('AUDIT_SERVICE_KEY=' + crypto.randomUUID())" | Add-Content 
 
 Sin Node, escribe la línea a mano con un valor largo que te inventes.
 
+El servicio de auditoría comprueba los tokens con la misma `JWT_PUBLIC_KEY` de tu `.env`. Cómo consultarlo, en [su README](../services/audit/README.md#consultar).
+
 ```bash
 docker compose --profile app up -d --build
 ```
