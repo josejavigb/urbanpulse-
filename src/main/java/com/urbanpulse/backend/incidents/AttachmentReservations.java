@@ -2,6 +2,7 @@ package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.domain.StorageLocation;
 import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -40,12 +41,14 @@ class AttachmentReservations {
     private final Clock clock;
     private final Duration uploadInProgressTimeout;
     private final Duration reservationTtl;
+    private final ReportRepository reportRepository;
 
     AttachmentReservations(AttachmentRepository attachmentRepository, PlatformTransactionManager transactionManager,
                            AttachmentQuota quota, @Qualifier("incidentsClock") Clock clock,
                            @Value("${urbanpulse.incidents.attachments.upload-in-progress-timeout}")
                            Duration uploadInProgressTimeout,
-                           @Value("${urbanpulse.incidents.attachments.reservation-ttl}") Duration reservationTtl) {
+                           @Value("${urbanpulse.incidents.attachments.reservation-ttl}") Duration reservationTtl,
+                           ReportRepository reportRepository) {
         this.attachmentRepository = attachmentRepository;
         this.transactions = new TransactionTemplate(transactionManager);
         this.transactions.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -53,6 +56,7 @@ class AttachmentReservations {
         this.clock = clock;
         this.uploadInProgressTimeout = uploadInProgressTimeout;
         this.reservationTtl = reservationTtl;
+        this.reportRepository = reportRepository;
     }
 
     /**
@@ -70,12 +74,14 @@ class AttachmentReservations {
                         StorageLocation location) {
         return transactions.execute(status -> {
             Instant now = clock.instant();
-            Optional<Attachment> existing = lockReservation(uploaderId, incidentId, idempotencyKey);
+            // La incidencia vigente del reporte, bloqueado hasta guardar la reserva (spec incidents/018)
+            Long targetId = upload.reportId() == null ? incidentId : reportRepository.lockIncidentOf(upload.reportId());
+            Optional<Attachment> existing = lockReservation(uploaderId, targetId, idempotencyKey);
             if (existing.isPresent()) {
                 return new Reservation(resume(existing.get(), idempotencyKey, upload, now), true);
             }
-            quota.require(incidentId, uploaderId, upload.expected().sizeBytes());
-            Attachment reserved = Attachment.reserve(incidentId, uploaderId, UUID.randomUUID().toString(), location,
+            quota.require(targetId, uploaderId, upload.expected().sizeBytes());
+            Attachment reserved = Attachment.reserve(targetId, uploaderId, UUID.randomUUID().toString(), location,
                     upload.type(), upload.expected(), idempotencyKey, upload.receivedSha256(), now,
                     now.plus(reservationTtl), upload.reportId());
             try {
