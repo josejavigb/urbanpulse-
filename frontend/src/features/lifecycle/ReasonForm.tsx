@@ -15,6 +15,10 @@ type Props = {
   /** Título del formulario; sin él, el de la tarjeta que lo contiene */
   title?: string
   confirmLabel?: string
+  /** Etiqueta del campo; sin ella, "Motivo" */
+  reasonLabel?: string
+  /** Quién leerá el motivo (READ_BY) */
+  hint: string
   /** Textos de los code de error de esta acción */
   messages?: Record<string, UserMessage>
   /** Campos que van antes del motivo (departamento, prioridad) */
@@ -37,11 +41,11 @@ type Props = {
 }
 
 /**
- * El campo "Motivo" de una acción del ciclo de vida (spec frontend/002, criterios 2 y 4): obligatorio, hasta 2000
+ * El campo del motivo de una acción del ciclo de vida (spec frontend/002, criterios 2 y 4): obligatorio, hasta 2000
  * caracteres con contador, y los errores por code, nunca por el texto del servidor.
  */
 export function ReasonForm({
-  title, confirmLabel = 'Confirmar', messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, notice, onSubmit, onCancel, onDone, onSending, onRefresh,
+  title, confirmLabel = 'Confirmar', reasonLabel = 'Motivo', hint, messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, notice, onSubmit, onCancel, onDone, onSending, onRefresh,
 }: Props) {
   const noticeId = useId()
   const [reason, setReason] = useState('')
@@ -83,7 +87,7 @@ export function ReasonForm({
     <form className="up-lifecycle__form" onSubmit={submit} noValidate aria-describedby={notice ? noticeId : undefined}>
       {title ? <h3 className="up-lifecycle__form-title">{title}</h3> : null}
       {extraFields}
-      <TextField label="Motivo" value={reason} onChange={setReason} error={reasonError} multiline showCounter maxLength={MAX_REASON} />
+      <TextField label={reasonLabel} value={reason} onChange={setReason} error={reasonError} hint={hint} multiline showCounter maxLength={MAX_REASON} />
       {error ? (
         <ActionError
           error={error.cause}

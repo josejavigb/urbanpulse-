@@ -32,7 +32,7 @@ class IncidentLifecycleController {
 record StatusChangeRequest(@NotBlank @Size(max = 2000) String reason) {}
 ```
 
-La forma sale de la spec `lifecycle/001`: `:start` y `:close` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba en el servicio con `CurrentUserService.requireAnyRole(...)`; sin `@PreAuthorize`, porque ADR-0007 está rechazado.
+La forma sale de las specs `lifecycle/001`, `016` y `027`: `:start` y `:confirm` sin cuerpo; `:validate`, `:reject`, `:request-info`, `:resolve`, `:return`, `:close` y `:reopen` con `StatusChangeRequest`; todas devuelven `IncidentResponse`. El rol se comprueba en el servicio con `CurrentUserService.requireAnyRole(...)`; sin `@PreAuthorize`, porque ADR-0007 está rechazado.
 
 Comprueba con un test web que `POST /api/v1/incidents/7:validate` llega a este método (ADR-0008, consecuencias).
 

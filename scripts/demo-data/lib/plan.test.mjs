@@ -61,7 +61,10 @@ describe('plan de la demo', () => {
           assert.equal(state, 'RESOLVED')
           assert.ok(step.actor.role === 'OPERATOR' || step.actor.index === p.owner)
         }
-        if (step.action === 'close') assert.equal(state, 'RESOLVED')
+        if (step.action === 'close') {
+          assert.equal(state, 'RESOLVED')
+          assert.ok(step.body?.reason, 'cerrar lleva motivo (spec lifecycle/027)')
+        }
         state = { validate: 'VALIDATED', reject: 'REJECTED', assign: 'ASSIGNED', start: 'IN_PROGRESS',
           resolve: 'RESOLVED', close: 'CLOSED', reopen: 'REOPENED' }[step.action] ?? state
       }
