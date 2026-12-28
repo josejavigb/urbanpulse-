@@ -115,7 +115,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - Quien arranque a mano el backend contra `urbanpulse_bench` tiene que poner las mismas dos variables: se explica en el README.
 - **Tests:** en `compose.test.mjs`, con las variables de `run.sh`: `benchBackend_usesItsOwnVolumeAndBucket`, `benchBackend_keepsReconciliationEnabled` y `defaultBackend_usesTheUsualVolumeAndBucket`.
 - **Verificar:** el test y, a mano, con el backend de siempre: subir una foto a cada almacén, envejecer la del disco más de 24 h con `touch`, lanzar `run.sh` con una operación, esperar a una pasada de la conciliación y volver al backend de siempre. Las dos se descargan. Usa la plantilla `urbanpulse_ref_10000` que ya existe, sin regenerarla.
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. Documentación y cierre (criterio 15)
 
