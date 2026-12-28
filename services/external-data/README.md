@@ -86,9 +86,9 @@ campaña Exp2 se mantiene separada en v0.2.0 y no usa este Compose.
 
 ## Siguientes incrementos
 
-013 está aprobada por Fernando y tiene su paso 2 implementado; el empaquetado
-geo/parser debe revisarse tras el rechazo de la biblioteca por Nacho y su
-propuesta de copia por proceso, aún sin formalizar. 014 sigue borrador:
+013 está aprobada por Fernando. Nacho/Fernando aceptan copia geo/parser por
+proceso, verificada con los mismos fixtures/tests; no hay biblioteca ni cambio
+del build del equipo. 014 sigue borrador:
 [013 · Fuentes/AEMET/refresco](../../docs/specs/urbancontext/013-fuentes-y-refresco/spec.md)
 y [014 · Entrega/identidad/distritos](../../docs/specs/urbancontext/014-entrega-contexto/spec.md).
 Las muestras AEMET se sanean antes de versionarlas; nunca incluir la clave.
@@ -98,8 +98,8 @@ Las muestras AEMET se sanean antes de versionarlas; nunca incluir la clave.
 - Catálogos: versiones por fuente/huella, entradas normalizadas con geometría
   JSON WGS84 y puntero activo. Publicar una copia es transaccional; un lote
   inválido conserva la anterior y una huella repetida no duplica versiones.
-  La validación geo completa pertenece al parser compartido pendiente, no a
-  un algoritmo copiado en este servicio. La base comprueba estructura mínima.
+  El parser propio del proceso valida geometría con el mismo núcleo aprobado
+  del monolito. La base comprueba además estructura mínima.
 - Observaciones: identidad estación/instante, coordenadas, unidades, intervalo
   de lluvia, hashes de datos/metadatos e ingesta. Opcionales nulos y cero son
   distintos; corregir la copia importada no crea ni sobrescribe fotos de 014.
@@ -110,7 +110,9 @@ Las muestras AEMET se sanean antes de versionarlas; nunca incluir la clave.
 
 Tests: PersistenceSchemaIntegrationTest, CatalogPersistenceIntegrationTest,
 WeatherPersistenceIntegrationTest y RefreshStateIntegrationTest, con PostgreSQL16.
-No se han añadido rutas, dependencias, tablas ajenas ni índices de rendimiento.
+No se han añadido rutas, tablas ajenas ni índices de rendimiento. Las únicas
+dependencias nuevas propias son Resilience4j retry/circuitbreaker2.4.0, aprobadas
+por Fernando en #402 y ya aceptadas por ADR-0025.
 Muestras AEMET originales, OpenAPI y geometría del monolito permanecen intactos.
 
 ## Normalización y transporte AEMET preparados (013)
@@ -120,15 +122,17 @@ verificado. Conserva estación, coordenadas, fechas UTC, opcionales, unidades,
 intervalo de lluvia y hashes; un dato ausente no se convierte en cero. Unidades
 o descripciones no reconocidas fallan de forma conservadora. Las fixtures de
 tests son copias exactas de las [muestras y atribución AEMET](../../docs/specs/urbancontext/013-fuentes-y-refresco/samples/README.md).
-`WeatherObservationAge` comprueba edad/futuro; la distancia y selección final
-esperan el acuerdo y formalización del núcleo geo/parser por proceso.
+`WeatherEligibility` selecciona la estación más cercana entre las elegibles,
+con edad/distancia inclusivas6h/25km, última observación por estación y
+desempate estable. `WeatherObservationAge` conserva el componente temporal.
 
 `AemetClient` realiza operación autenticada y descargas restringidas, con TLS,
 sin redirecciones, límites de cuerpo y tiempos finitos. Reserva cada llamada
 mediante una función inyectada; no conserva URLs ni propaga la clave a descargas.
 No está registrado como bean ni se invoca desde el arranque. No hay nuevas
-variables consumidas ni llamadas reales. El cableado del presupuesto, circuito,
-reintento y programación periódica siguen pendientes; la activación requiere
+variables consumidas ni llamadas reales. El presupuesto está conectado al ciclo; withResilience incorpora explícitamente
+retry0–1 y circuito compartido, sin duplicar intentos en el coordinador. La
+programación/configuración final siguen pendientes; la activación requiere
 aceptación formal restante del ADR-0017 y comprobación real controlada.
 
 `RefreshPolicy` prepara pausas y límite de reintento sin dormir ni crear hilos.
@@ -143,9 +147,10 @@ Son componentes probados, no una ingesta completa ya operativa.
 solo esas fuentes y limita cada recurso a16MiB. Usa el SSL bundle `municipal`
 con copia exacta del certificado público FNMT ya versionado en el monolito,
 con validación TLS y de hostname y sin seguir redirecciones. No está registrado
-como bean ni descarga al arrancar. La normalización y publicación atómica del
-lote municipal requieren todavía el parser compartido pendiente; la descarga
-aislada no acredita la importación completa ni una validación de red real.
+como bean ni descarga al arrancar. MunicipalRefreshCoordinator conecta el parser con publicación atómica,
+cadencia persistida y reserva por fuente. Normaliza barrios/distritos y EMT
+con los campos verificados. No se acredita validación de red real por probar
+HTTP simulado ni se activa una tarea al arrancar.
 
 ## Ciclo AEMET explícito y recuperación (013)
 
@@ -160,7 +165,9 @@ Cadencia, presupuesto y pausas429 están en PostgreSQL y sobreviven a nuevas
 instancias del coordinador. Una reserva abandonada permite recuperar el trabajo
 al caducar; la tarea antigua no puede seguir descargando ni publicar después.
 Los tests prueban estas condiciones sin llamadas reales ni reinicio completo de
-JVM. Este ciclo hace un intento, no incorpora todavía el retry/circuito común.
-El plan identifica la aclaración pendiente del POM para reutilizar Resilience4j.
+JVM. La fábrica puede aplicar withResilience con un circuito compartido entre
+ciclos. Solo se reintentan fallos transitorios, como máximo una vez por HTTP;
+cada intento consume presupuesto. Metadatos≤256KiB, mínimo3llamadas por estación
+y purga de reservas fuera de la ventana1h están verificados.
 La programación/configuración final y la activación del proveedor siguen pendientes;
 no hay que introducir una clave ni ejecutar una importación manual por este cambio.

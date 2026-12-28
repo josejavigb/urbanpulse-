@@ -10,9 +10,9 @@ fecha: 2026-12-27
 
 Refs #243, DD-002, ADR-0017 (propuesto), ADR-0022/0025/0027 (aceptados).
 Spec y [plan](plan.md) aprobados por Fernando en [#402](https://github.com/josejavigb/urbanpulse-/pull/402#pullrequestreview-6528910636), 28/12/2026.
-Autoriza empezar por el paso 2, independiente de la biblioteca compartida aún
-pendiente de Nacho. Ese modelo persistente está implementado y probado; el
-resto no se declara completado. ADR-0017 conserva proposed hasta las dos
+La autorización inicial permite comenzar por paso2. El acuerdo posterior de
+Nacho/Fernando sustituye la biblioteca por copias equivalentes por proceso y
+aprueba Resilience4j propio; véase el plan actualizado. ADR-0017 conserva proposed hasta las dos
 aprobaciones que exige su proceso; no se activa AEMET. Se mantienen 013 y 014.
 
 ## Objetivo y límites
@@ -72,7 +72,8 @@ AEMET. Activación meteorológica sujeta a aprobación de ese ADR.
 Validar al arrancar: duraciones/distancia/presupuesto positivos, retención no
 inferior a maxAge, estación no vacía, clave no vacía si enabled; desactivado
 no realiza llamadas ni invalida el catálogo urbano. Los valores menores que
-el presupuesto necesario para completar una descarga se rechazan (mínimo 3).
+el presupuesto necesario para completar las estaciones configuradas se
+rechazan antes de HTTP (mínimo3por estación, sin garantizar margen para retries).
 La selección elige la estación más cercana **entre las elegibles**; a igual
 distancia, stationId y observedAt más reciente dan desempate estable. Para cada
 estación se usa la observación elegible más reciente. No usar observaciones o
@@ -111,7 +112,7 @@ URLs temporales. Todas las migraciones son nuevas y solo de la BD externa.
 
 1. **Dadas** las tres fuentes municipales verificadas, **cuando** se importan,
    **entonces** se conservan ids, procedencia, geometrías y deduplicación EMT,
-   con una única implementación de parser/geo compartida, sin dependencia
+   con la misma implementación de parser/geo por proceso y resultados equivalentes, sin dependencia
    del servicio hacia entidades/repositorios del monolito.
 2. **Dadas** las muestras AEMET, **cuando** se normalizan, **entonces** se
    conservan unidades/intervalos/estación/fechas y ausencia, sin ceros falsos
@@ -144,19 +145,16 @@ Sin rutas de negocio nuevas: OpenAPI externo conserva únicamente lo implementad
 - [CONFIRMADO] Fernando delegó edad/distancia/frecuencia; los valores anteriores
   concretan esa autorización. Muestras, operación, fecha/unidades y atribución
   verificadas. No se vuelve a pedir la clave ni esos acuerdos.
-- [PROPUESTO] Biblioteca Java mínima `libs/urban-data`, sin Spring/JPA/HTTP,
-  para geo/parser puros; fachada/adaptador actual conserva API del monolito.
-  El pom raíz sigue siendo aplicación. Plan declara compilación previa y
-  cambios CI/Docker para revisión de Nacho/Fernando; no se mueve código aún.
-- [CONFIRMADO] Fernando aprueba spec/plan y ADR-0017 el 28/12 en #402 y
-  autoriza expresamente comenzar por paso 2 sin esperar la biblioteca. Solo se
-  implementa la persistencia independiente. El ADR necesita otra aprobación
-  para aceptación formal y no se cambia a accepted unilateralmente.
-- [REVISIÓN PENDIENTE] Nacho rechazó libs/urban-data el28/12 en
-  [#402](https://github.com/josejavigb/urbanpulse-/pull/402#pullrequestreview-6531910680)
-  y propone una copia por proceso con fixtures/tests equivalentes y cambio de
-  ADR-0006/AGENTS.md. Es una alternativa, no una regla ya aceptada. Falta acuerdo
-  con Fernando y formalización antes de revisar/ejecutar paso1; no se copia geo/parser.
+- [CONFIRMADO] Fernando aprueba spec/plan y ADR-0017 el28/12; Nacho rechaza
+  libs/urban-data por impacto de build y propone una copia por proceso. Fernando
+  [acepta explícitamente la alternativa y Resilience4j2.4.0](https://github.com/josejavigb/urbanpulse-/pull/402#issuecomment-8155710234).
+  El plan se adapta sin modificar el monolito, crear biblioteca o cambiar CI.
+  Las mismas pruebas/fixtures verifican equivalencia; Nacho formaliza la regla
+  común de ADR-0006/AGENTS.md que ofreció. No se le pide aprobar otra biblioteca.
+- [IMPLEMENTADO] Persistencia, copias geo/parser, descarga/normalización municipal,
+  selección meteorológica y ciclo explícito AEMET con presupuesto, pausa y
+  Resilience4j. No implica programación/activación de proveedores ni entrega014.
+  ADR-0017 sigue proposed hasta la aceptación formal restante.
 - [VALIDACIÓN EXTERNA] No se acredita cuota contractual ni plazo de URLs con
   estas muestras. La consulta de documentación pública desde esta comprobación
   quedó bloqueada por la pasarela de red (CONNECT 403), no por AEMET. El límite
