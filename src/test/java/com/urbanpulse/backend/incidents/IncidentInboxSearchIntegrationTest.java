@@ -127,6 +127,23 @@ class IncidentInboxSearchIntegrationTest {
         assertThat(oldestSecond.hasMore()).isFalse();
     }
 
+    @Test
+    void searchForStaff_inEveryOrder_leavesOutAbsorbedIncidents() {
+        // given: una incidencia absorbida en otra (spec incidents/018)
+        reporterId = NEXT_REPORTER.getAndIncrement();
+        long survivor = insert("survivor", IncidentStatus.REPORTED, 44L, null, BASE_TIME);
+        long absorbed = insert("absorbed", IncidentStatus.REPORTED, 44L, null, BASE_TIME);
+        jdbc.update("update incidents set merged_into_id = ? where id = ?", survivor, absorbed);
+        IncidentSearchCriteria criteria = new IncidentSearchCriteria(
+                EnumSet.of(IncidentStatus.REPORTED), 44L, null, null, null);
+
+        // when / then
+        for (IncidentSearchOrder order : IncidentSearchOrder.values()) {
+            assertThat(incidentService.searchForStaff(criteria, order, null, 10).items())
+                    .as(order.name()).extracting(IncidentSearchCandidate::id).containsExactly(survivor);
+        }
+    }
+
     private long insert(String title, IncidentStatus status, Long categoryId, IncidentPriority priority,
                         Instant createdAt) {
         return jdbc.queryForObject("""

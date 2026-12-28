@@ -84,6 +84,8 @@ export const auditActions: Record<string, string> = {
   INCIDENT_REOPENED: 'Incidencia reabierta',
   INCIDENT_CONFIRMED: 'Resolución confirmada por el ciudadano',
   INCIDENT_PRIORITY_CHANGED: 'Prioridad cambiada',
+  INCIDENT_MERGED: 'Incidencias unidas',
+  INCIDENT_SPLIT: 'Reporte separado',
   URBAN_CONTEXT_ASSET_SELECTED: 'Activo urbano asociado',
   USER_DEPARTMENTS_CHANGED: 'Departamentos del técnico cambiados',
   PRIORITY_SUGGESTION_SET: 'Prioridad sugerida fijada',

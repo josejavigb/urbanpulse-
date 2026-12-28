@@ -2,6 +2,7 @@ package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
 import com.urbanpulse.backend.incidents.domain.StorageLocation;
 import org.hibernate.exception.ConstraintViolationException;
@@ -31,6 +32,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 /** Decisiones de la reserva que no se pueden provocar con una sola base de datos (spec incidents/016, T5). */
@@ -56,7 +58,7 @@ class AttachmentReservationsTest {
     @BeforeEach
     void setUp() {
         reservations = new AttachmentReservations(attachmentRepository, transactionManager, quota,
-                Clock.fixed(NOW, ZoneOffset.UTC), LEASE, TTL);
+                Clock.fixed(NOW, ZoneOffset.UTC), LEASE, TTL, mock(ReportRepository.class));
     }
 
     @Test

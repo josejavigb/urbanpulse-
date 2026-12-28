@@ -97,7 +97,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - una absorbida no sale en `IncidentMapQueryIntegrationTest` (mapa y `findOpenWithinDistance`, la que usa la detección de duplicados de P4) ni en `IncidentInboxSearchIntegrationTest` (bandeja);
   - `IncidentQueryIndexesIntegrationTest` en verde: mismos resultados y el mismo plan `custom`.
 - **Verificar:** `./mvnw -Dtest='IncidentQuerySqlCaptureTest,IncidentQueryIndexesIntegrationTest,IncidentMapQueryIntegrationTest,IncidentInboxSearchIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho. `V202612261400__incidents_add_merge_and_operations.sql` e `Incident.mergedIntoId`. Fallaron antes del filtro `IncidentMapQueryIntegrationTest.findForMap_andOpenWithinDistance_leaveOutAbsorbedIncidents` e `IncidentInboxSearchIntegrationTest.searchForStaff_inEveryOrder_leavesOutAbsorbedIncidents`. SQL capturado de C1 a C4 regenerado: solo añade la columna y el filtro, sin cambiar parámetros. 127 tests en verde, también migraciones, índices y datos de volumen.
 
 ### 7. `IncidentService.merge` (criterios 4 a 8)
 
@@ -115,7 +115,12 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - repunte sin cadenas;
   - `idOf(uuid)` de la absorbida.
 - **Verificar:** `./mvnw -Dtest=IncidentMergeIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho.
+  - La regla está en `Incident.absorb`; `changeStatus` y `changePriority` responden 404 en una absorbida, así que una asignación que esperaba el bloqueo no la asigna.
+  - La idempotencia está en `IncidentOperations`, con un bloqueo consultivo para responder `IDEMPOTENCY_KEY_IN_PROGRESS` (ADR-0026).
+  - Al unir se mueven el reporte y sus aportes; lo que el personal aportó en la absorbida se queda con su id.
+  - `IncidentServiceTest` e `IncidentMapFacadeTest` pasan los colaboradores nuevos al constructor, sin cambiar aserciones.
+  - 101 tests en verde (`IncidentMergeIntegrationTest`, 20), también los de bloqueo y `ModularityTests`.
 
 ### 8. `POST /incidents/{id}:split` (criterios 9 y 10)
 
@@ -128,7 +133,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `IncidentSplitIntegrationTest`: nueva en `REPORTED`, sin técnico y con UUID nuevo; aportes movidos; el origen conserva el resto; único reporte, estado final o reporte ajeno → 409/404; idempotencia;
   - test web: 400 sin clave, 401, 403 para otros roles y 422.
 - **Verificar:** `./mvnw -Dtest='IncidentSplitIntegrationTest,IncidentControllerTest' test`, y regenerar `OpenApiContractTest -DupdateSnapshot=true`.
-- [ ] Hecho
+- [x] Hecho. `IncidentService.split`, `Incident.splitFrom` y `POST /incidents/{id}:split`. La incidencia nueva toma los datos de referencia y la fecha del reporte separado y no publica `IncidentCreated`. `IncidentSplitIntegrationTest` e `IncidentControllerTest`, 49 tests en verde; contrato regenerado.
 
 ### 9. Acceso del ciudadano por reporte (criterios 11, 13 y 14)
 
@@ -145,14 +150,14 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
 
   Los tests de las specs 008, 011 y 017 siguen sin cambios.
 - **Verificar:** `./mvnw -Dtest='CitizenReportAccessIntegrationTest,IncidentServiceTest,CommentIntegrationTest,AttachmentIntegrationTest,IncidentListIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 10. «Mis incidencias» desde `reports` (criterio 12)
 
 - **Ficheros:** `IncidentRepository` y `findMine*`. Una fila por reporte propio, con el estado de su incidencia vigente, con el mismo cursor y los mismos filtros.
 - **Test:** `IncidentListIntegrationTest.findMine_afterMerge_returnsOneRowPerOwnReport`. Los tests de las specs 004 y 012 siguen en verde.
 - **Verificar:** `./mvnw -Dtest='IncidentListIntegrationTest,CitizenReportCursorTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 11. `reporterIdsOf`, `reportsOf` y `currentIncidentIdOf` (criterios 15 a 17)
 
@@ -163,7 +168,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - incidencia inexistente;
   - resolución para el ciudadano y para el personal.
 - **Verificar:** `./mvnw -Dtest='IncidentServiceTest,IncidentMergeIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 12. `GET /incidents/{id}/reports` (criterio 18)
 
@@ -176,7 +181,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `IncidentReportsIntegrationTest`: dos reportes después de unir, uno en cada incidencia después de separar, paginación con `pageSize=1` y con el mismo `createdAt`, técnico dentro y fuera de su ámbito (200 y 404) y absorbida (404);
   - test web: 400 con un `pageToken` no válido, 401, 403 para `CITIZEN` (también el reportante) y `AUDITOR`, y 422 con `pageSize` fuera de rango.
 - **Verificar:** `./mvnw -Dtest='IncidentReportsIntegrationTest,IncidentControllerTest,PaginationContractTest' test`, y regenerar `OpenApiContractTest -DupdateSnapshot=true`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 13. Cierre de la PR 2
 
@@ -189,7 +194,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde.
   - `./mvnw -B verify`;
   - `spec-verifier` con la ruta de la spec;
   - `/code-review` sobre el diff.
-- [ ] Hecho
+- [x] Hecho (`workspace.dsl`, con la PR de `:merge`)
 
 ## Verificación final
 
