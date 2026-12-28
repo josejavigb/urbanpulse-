@@ -60,6 +60,14 @@ activa ningún proveedor ni se implementan contratos de 014 por esta excepción.
 
 ## 3. Importación municipal con publicación atómica
 
+- Descarga independiente implementada: `providers/municipal/MunicipalDownloadClient`,
+  solo URLs fijas verificadas, límite16MiB, tiempos finitos y redirects desactivados.
+  SSL bundle municipal con copia exacta del certificado público FNMT existente;
+  no se desactiva TLS/hostname. Sin bean ni descarga automática. Las pruebas HTTP
+  simuladas conservan bytes EMT y rechazan vacío/exceso/no200; la carga del bundle
+  se comprueba sin red. La normalización/publicación completa sigue pendiente del
+  paso1, sin reimplementar parsers ni presentar el downloader como importación.
+
 - Ficheros: adaptadores propios `catalog`/`providers/municipal`; reutilizar
   TLS FNMT, URLs/fixtures verificadas y núcleo del paso 1. Lectura HTTP fuera
   de transacción; validación completa antes de activar versión.
@@ -69,6 +77,15 @@ activa ningún proveedor ni se implementan contratos de 014 por esta excepción.
 - [ ] Hecho.
 
 ## 4. Normalización meteorológica y elegibilidad
+
+- Incremento independiente implementado: `weather/AemetObservationParser`
+  valida metadatos/unidades y normaliza la muestra real, preservando opcionales,
+  intervalo, offset y huellas. Filas inválidas se cuentan sin perder las válidas;
+  un lote sin filas válidas falla. `WeatherObservationAge` cubre únicamente edad
+  inclusiva y futuro respecto a reportedAt; no implementa distancia/selección.
+  Las fixtures son copias byte a byte de samples/, con atribución en su README.
+  El contrato de metadatos se valida de forma conservadora contra las unidades
+  documentadas; cambios de descripción/unidad no reconocidos requieren revisión.
 
 - Ficheros: `weather/AemetObservationParser`, DTO/value objects y selector
   puro con Clock; tests/fixtures copiadas de las muestras saneadas sin alterar
@@ -82,6 +99,17 @@ activa ningún proveedor ni se implementan contratos de 014 por esta excepción.
 
 ## 5. Cliente AEMET restringido
 
+- Transporte independiente implementado: `providers/aemet/AemetClient`, sin
+  bean, scheduler ni invocación al arrancar. RestClient/JDK ya disponibles,
+  TLS normal, sin redirects y destinos https://opendata.aemet.es:443 sin
+  userinfo/fragmento. Reserva antes de cada HTTP mediante frontera inyectada;
+  el futuro orquestador la conectará al presupuesto persistido. No se afirma
+  todavía ese cableado ni la política completa de Resilience4j.
+- Clave solo en operación; cuerpos limitados, sin guardar URLs temporales;
+  errores sin URL/cuerpo/causa sensible. TLS, validación, presupuesto y 4xx no
+  son transitorios; transporte/5xx pueden serlo. HTTP y sobre se validan por
+  separado. No hay reintento automático oculto ni clave real en los tests.
+
 - Ficheros: `providers/aemet` y configuración propia. Patrón HTTP/TLS y
   Resilience4j aprobado; sin SDK/dependencia nueva ni modificar deliver común.
 - Tests CA4/6: `AemetClientTest`: HTTP y estado del sobre, dos pasos, caducidad,
@@ -92,6 +120,15 @@ activa ningún proveedor ni se implementan contratos de 014 por esta excepción.
 - [ ] Hecho.
 
 ## 6. Presupuesto, refresco, retención y concurrencia
+
+- Primitivas independientes añadidas: `RefreshPolicy` interpreta Retry-After
+  (segundos/fecha HTTP, fallback próximo ciclo al menos1h) y limita un retry
+  transitorio; `RefreshStateStore.publishIfOwned` impide publicar desde una
+  tarea cuya reserva expiró o cambió de propietario, con bloqueo transaccional
+  corto exclusivamente para escrituras. `WeatherStore.purgeBefore` conserva
+  el límite inclusivo de retención sin tocar fotos/recibos. No son un scheduler
+  activo ni acreditan recuperación completa de JVM/HTTP; siguen pendientes
+  el cableado, configuración, reintento/circuito y los tests extremo a extremo.
 
 - Ficheros: orquestadores `refresh`, repositorios/servicios propios,
   programación/configuración `application.yml`; Clock inyectado. Reserva de
@@ -136,6 +173,21 @@ activa ningún proveedor ni se implementan contratos de 014 por esta excepción.
 
 Los nombres nuevos son propuestos, no tests ya ejecutados. Al implementar,
 registrar comandos/salida reales; no marcar CA por preparar esta tabla.
+
+### Verificación del incremento independiente · 28/12/2026
+
+- Suite completa actual del servicio: **58 tests, 0 fallos/errores/skips**,
+  `./mvnw -f services/external-data/pom.xml -B verify`, BUILD SUCCESS.
+- Incluye 9 de normalización AEMET,3 de edad,12 de cliente AEMET,4 de descarga
+  municipal y1 de SSL bundle,3 de política y regresiones PostgreSQL/operación.
+  Cuatro comprobaciones Node de Compose/wrapper correctas.
+- TDD: compilación roja por ausencia inicial de parser/clientes, después verde.
+  Sin clave real ni solicitudes de red a proveedores. Fixtures y certificado
+  copiados byte a byte; huellas comparadas con originales versionados.
+- No se modifican fuentes/pom/OpenAPI del monolito ni se repiten sus2986tests
+  anteriores sin cambios. No se declaran completos CA1/3/5/6/7/8: faltan el
+  núcleo geo/parser, la orquestación/configuración, resiliencia y métricas
+  de negocio, así como pruebas de recuperación completa y validación real.
 
 P5 toca geo/parser propios y servicio nuevo. Cambios de build compartidos
 requieren revisión de Nacho/Fernando. No tocar identity/incidents/lifecycle/search,

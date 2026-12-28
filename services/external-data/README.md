@@ -111,3 +111,37 @@ Tests: PersistenceSchemaIntegrationTest, CatalogPersistenceIntegrationTest,
 WeatherPersistenceIntegrationTest y RefreshStateIntegrationTest, con PostgreSQL16.
 No se han añadido rutas, dependencias, tablas ajenas ni índices de rendimiento.
 Muestras AEMET originales, OpenAPI y geometría del monolito permanecen intactos.
+
+## Normalización y transporte AEMET preparados (013)
+
+`AemetObservationParser` valida el JSON y los metadatos del producto convencional
+verificado. Conserva estación, coordenadas, fechas UTC, opcionales, unidades,
+intervalo de lluvia y hashes; un dato ausente no se convierte en cero. Unidades
+o descripciones no reconocidas fallan de forma conservadora. Las fixtures de
+tests son copias exactas de las [muestras y atribución AEMET](../../docs/specs/urbancontext/013-fuentes-y-refresco/samples/README.md).
+`WeatherObservationAge` comprueba edad/futuro; la distancia y selección final
+esperan la biblioteca geo compartida.
+
+`AemetClient` realiza operación autenticada y descargas restringidas, con TLS,
+sin redirecciones, límites de cuerpo y tiempos finitos. Reserva cada llamada
+mediante una función inyectada; no conserva URLs ni propaga la clave a descargas.
+No está registrado como bean ni se invoca desde el arranque. No hay nuevas
+variables consumidas ni llamadas reales. El cableado del presupuesto, circuito,
+reintento y programación periódica siguen pendientes; la activación requiere
+aceptación formal restante del ADR-0017 y comprobación real controlada.
+
+`RefreshPolicy` prepara pausas y límite de reintento sin dormir ni crear hilos.
+La publicación comprueba la propiedad vigente de la reserva dentro de una
+transacción corta; una tarea expirada no puede publicar tras su sucesora.
+La purga de observaciones es idempotente y no alcanza fotos/recibos históricos.
+Son componentes probados, no una ingesta completa ya operativa.
+
+## Descarga municipal preparada (013)
+
+`MunicipalDownloadClient` conserva las tres URLs oficiales existentes, acepta
+solo esas fuentes y limita cada recurso a16MiB. Usa el SSL bundle `municipal`
+con copia exacta del certificado público FNMT ya versionado en el monolito,
+con validación TLS y de hostname y sin seguir redirecciones. No está registrado
+como bean ni descarga al arrancar. La normalización y publicación atómica del
+lote municipal requieren todavía el parser compartido pendiente; la descarga
+aislada no acredita la importación completa ni una validación de red real.
