@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 
@@ -12,6 +13,7 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -211,6 +213,79 @@ class LinkedReportersIntegrationTest {
         assertThat(JsonPath.<List<Object>>read(seenByAna, "$.items")).isEmpty();
     }
 
+    @Test
+    void statusChangedByStaff_notifiesEachReporterWithTheirOwnReport() throws Exception {
+        // given (criterio 7)
+        as(operator, Role.OPERATOR);
+
+        // when
+        act(incident, "validate", "Datos completos");
+
+        // then: cada uno abre el enlace de su aviso
+        awaitNotices(ana, "Tu incidencia «Farola de Ana» está validada.");
+        awaitNotices(luis, "Tu incidencia «Farola de Luis» está validada.");
+        assertThat(linksOf(ana)).containsExactly(incident);
+        assertThat(linksOf(luis)).containsExactly(luisReport);
+        as(luis, Role.CITIZEN);
+        assertThat(mvc.perform(get("/api/v1/incidents/{id}", luisReport)).andReturn().getResponse().getStatus())
+                .isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"confirm", "reopen"})
+    void changedByAReporter_notifiesTheOtherWithoutSayingWho(String action) throws Exception {
+        // given (criterio 8)
+        setStatus(incident, "RESOLVED");
+        as(luis, Role.CITIZEN);
+
+        // when
+        act(luisReport, action, "Motivo de Luis");
+
+        // then
+        awaitNotices(ana, "Tu incidencia «Farola de Ana» está "
+                + (action.equals("confirm") ? "cerrada." : "reabierta."));
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2)).until(() -> noticesOf(luis).isEmpty());
+    }
+
+    @Test
+    void informationRequested_notifiesBothAndTheAnswerOfEitherNotifiesTheOperator() throws Exception {
+        // given (criterio 9)
+        as(operator, Role.OPERATOR);
+        act(incident, "request-info", "Falta una foto");
+        awaitNotices(ana, "Te piden más información sobre tu incidencia «Farola de Ana»: Falta una foto");
+        awaitNotices(luis, "Te piden más información sobre tu incidencia «Farola de Luis»: Falta una foto");
+
+        // when: comentan el personal y los dos ciudadanos
+        comment(incident, "Lo miro yo");
+        as(luis, Role.CITIZEN);
+        comment(luisReport, "Respuesta de Luis");
+        as(ana, Role.CITIZEN);
+        comment(incident, "Respuesta de Ana");
+
+        // then: dos avisos al operador, uno por ciudadano
+        String answered = "El ciudadano ha respondido a tu solicitud de información sobre la incidencia "
+                + "«Farola de Ana».";
+        awaitNotices(operator, answered, answered);
+        await().during(Duration.ofSeconds(1)).atMost(Duration.ofSeconds(2))
+                .until(() -> noticesOf(operator).size() == 2);
+    }
+
+    @Test
+    void reporterWithTwoReports_getsOneNoticeWithTheLowestId() throws Exception {
+        // given (criterio 11): Luis reporta otra vez y también se une
+        long second = reportedBy(luis, "Otra de Luis", "Otro texto de Luis");
+        as(operator, Role.OPERATOR);
+        incidentService.merge(incident, second, "Es la misma", UUID.randomUUID());
+
+        // when
+        act(incident, "validate", "Datos completos");
+
+        // then
+        awaitNotices(ana, "Tu incidencia «Farola de Ana» está validada.");
+        awaitNotices(luis, "Tu incidencia «Farola de Luis» está validada.");
+        assertThat(linksOf(luis)).containsExactly(luisReport);
+    }
+
     private static void assertAnonymousReporter(String history) {
         assertThat(JsonPath.<Map<String, Object>>read(history, "$.items[0].actor"))
                 .containsEntry("type", "REPORTER").containsEntry("name", null).containsEntry("role", null);
@@ -230,6 +305,27 @@ class LinkedReportersIntegrationTest {
 
     private MockHttpServletResponse read(long id, String resource) throws Exception {
         return mvc.perform(get("/api/v1/incidents/{id}/" + resource, id)).andReturn().getResponse();
+    }
+
+    private void comment(long id, String text) throws Exception {
+        assertThat(mvc.perform(post("/api/v1/incidents/{id}/comments", id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"body\":\"" + text + "\"}")).andReturn().getResponse().getStatus()).isEqualTo(201);
+    }
+
+    // Los avisos se crean en otro hilo después del commit
+    private void awaitNotices(long recipient, String... messages) {
+        await().atMost(Duration.ofSeconds(10))
+                .untilAsserted(() -> assertThat(noticesOf(recipient)).containsExactlyInAnyOrder(messages));
+    }
+
+    private List<String> noticesOf(long recipient) {
+        return jdbc.queryForList("select message from notifications where recipient_id = ? order by id", String.class,
+                recipient);
+    }
+
+    private List<Long> linksOf(long recipient) {
+        return jdbc.queryForList("select incident_id from notifications where recipient_id = ? order by id",
+                Long.class, recipient);
     }
 
     private static String body(MockHttpServletResponse response) throws Exception {
