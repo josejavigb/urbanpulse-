@@ -5,6 +5,10 @@ import { messageForError } from '../../../lib/errors'
 // La prioridad es nula hasta que el operador la fija (spec lifecycle/004); reportCount solo lo recibe el personal (spec incidents/018).
 export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority' | 'reportCount'>>
   & { priority?: components['schemas']['IncidentResponse']['priority'] | null; reportCount?: number | null }
+// El contrato no marca los nulos: un reporte puede no tener descripción ni dirección (spec incidents/018).
+type IncidentReportResponse = components['schemas']['IncidentReportResponse']
+export type Report = Required<Omit<IncidentReportResponse, 'accuracyMeters' | 'description' | 'normalizedAddress'>>
+  & { description?: string | null; normalizedAddress?: string | null }
 export type Comment = Required<components['schemas']['CommentResponse']>
 export type Attachment = Required<components['schemas']['AttachmentResponse']>
 // El contrato no marca los nulos: el nombre, el rol y el motivo dependen de quién mira (spec lifecycle/023).

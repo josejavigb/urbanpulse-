@@ -34,7 +34,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - el ciudadano no ve nada y no se pide la lista;
   - segunda página, error con «Reintentar reportes» y el resto del detalle a la vista.
 - Verificar: `npx vitest run src/features/incidents/detail`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Quién escribió cada comentario (criterio 6)
 
