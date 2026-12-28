@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.incidents.IncidentLockedException;
 import com.urbanpulse.backend.incidents.IncidentNotAcceptingPriorityException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
@@ -19,6 +20,8 @@ import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.LocationSource;
 import com.urbanpulse.backend.incidents.PriorityUnchangedException;
+import com.urbanpulse.backend.lifecycle.ActorResponse;
+import com.urbanpulse.backend.lifecycle.ActorType;
 import com.urbanpulse.backend.lifecycle.IncidentPrioritySuggestionResponse;
 import com.urbanpulse.backend.lifecycle.PriorityChangeResponse;
 import com.urbanpulse.backend.lifecycle.PriorityService;
@@ -50,6 +53,8 @@ class PriorityControllerTest {
     private static final Instant NOW = Instant.parse("2026-10-30T09:30:00Z");
 
     private static final String REASON = "Afecta al tráfico";
+
+    private static final ActorResponse ACTOR = new ActorResponse(ActorType.STAFF, "Ana López", Role.OPERATOR);
 
     @Autowired
     private MockMvc mvc;
@@ -222,7 +227,7 @@ class PriorityControllerTest {
     void history_withAssistedChange_returnsAssisted() throws Exception {
         // given (spec lifecycle/012, criterio 17)
         when(priorities.history(42L, 20, null)).thenReturn(new CursorPage<>(List.of(
-                new PriorityChangeResponse(6L, 42L, 7L, null, IncidentPriority.HIGH, REASON, true, NOW), change()), null));
+                new PriorityChangeResponse(6L, 42L, ACTOR, null, IncidentPriority.HIGH, REASON, true, NOW), change()), null));
 
         // when / then
         mvc.perform(get("/api/v1/incidents/42/priority-changes"))
@@ -240,7 +245,10 @@ class PriorityControllerTest {
         mvc.perform(get("/api/v1/incidents/42/priority-changes"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(5))
-                .andExpect(jsonPath("$.items[0].actorId").value(7))
+                .andExpect(jsonPath("$.items[0].actorId").doesNotExist())
+                .andExpect(jsonPath("$.items[0].actor.type").value("STAFF"))
+                .andExpect(jsonPath("$.items[0].actor.name").value("Ana López"))
+                .andExpect(jsonPath("$.items[0].actor.role").value("OPERATOR"))
                 .andExpect(jsonPath("$.items[0].oldPriority").value("MEDIUM"))
                 .andExpect(jsonPath("$.items[0].newPriority").value("URGENT"))
                 .andExpect(jsonPath("$.items[0].reason").value(REASON))
@@ -300,6 +308,6 @@ class PriorityControllerTest {
     }
 
     private static PriorityChangeResponse change() {
-        return new PriorityChangeResponse(5L, 42L, 7L, IncidentPriority.MEDIUM, IncidentPriority.URGENT, REASON, false, NOW);
+        return new PriorityChangeResponse(5L, 42L, ACTOR, IncidentPriority.MEDIUM, IncidentPriority.URGENT, REASON, false, NOW);
     }
 }

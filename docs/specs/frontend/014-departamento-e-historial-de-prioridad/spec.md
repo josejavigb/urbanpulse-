@@ -12,6 +12,8 @@ Issue [#205](https://github.com/josejavigb/urbanpulse-/issues/205), pendiente V1
 
 Aprobada por Juanjo en la conversación de trabajo del 2026-12-02; plan aprobado por separado el mismo día. Implementación y evidencias en [plan.md](plan.md).
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../../lifecycle/023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia el criterio 3 y el contrato de los dos historiales. El técnico recibe solo la asignación activa y el último cambio de prioridad, y quién hizo cada cambio llega en `actor`, sin ids. La tarjeta se llama "Asignación" y dice también a quién se encargó y quién la empezó. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Que el personal que ya puede leer una incidencia vea su departamento asignado y los cambios de prioridad con sus motivos, usando las API existentes. Completa esa parte de V1-06 sin rehacer el detalle ni anticipar la normalización o AEMET.

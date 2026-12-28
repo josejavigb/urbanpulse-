@@ -12,6 +12,8 @@ Refs [#231](https://github.com/josejavigb/urbanpulse-/issues/231). Diseño aprob
 
 Juanjo aprobó el 2026-12-03 las tres decisiones propuestas al final de esta spec: guardado secuencial con éxito parcial, listas separadas por origen y primera entrega en el detalle actual. El plan se aprobó por separado el mismo día; su paso 0 requiere que #275 llegue primero a `develop`.
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../../lifecycle/023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia el alcance, el criterio 1 y el uso de `/assignments`. La ficha sale si `available-actions` trae `RESOLVE`, sin mirar `technicianId`, y quien no puede aportar no ve los formularios de comentario y archivo. Lo demás de esta spec no cambia.
+
 ## Objetivo
 
 Que el técnico que ya inició un trabajo registre una visita mediante comentario, foto/vídeo o ambos, conservando el estado en curso. Registrar la resolución sigue siendo una acción distinta que confirma el backend.

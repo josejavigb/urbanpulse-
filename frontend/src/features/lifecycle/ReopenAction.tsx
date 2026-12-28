@@ -4,11 +4,18 @@ import { Alert } from '../../ui/Alert'
 import { Button } from '../../ui/Button'
 import { Card } from '../../ui/Card'
 import { ConfirmForm } from './ConfirmForm'
-import { runAction } from './lifecycleApi'
+import { runAction, type LifecycleAction } from './lifecycleApi'
 import { ReasonForm } from './ReasonForm'
 import './lifecycle.css'
 
-type Props = { incidentId: number; onChanged: () => void }
+type Props = {
+  incidentId: number
+  actions: LifecycleAction[]
+  disabled: boolean
+  onChanged: () => void
+  /** Recarga sin haber respondido: otra persona ha cambiado la incidencia */
+  onRefresh: () => void
+}
 
 const DONE: Record<Outcome, UserMessage> = {
   reopened: { title: 'Incidencia reabierta.' },
@@ -19,13 +26,15 @@ type Outcome = 'reopened' | 'confirmed'
 
 /**
  * Tarjeta "¿Sigue igual?" del ciudadano en una incidencia resuelta (spec frontend/002, maqueta 11, y spec
- * lifecycle/016, decisión 9): confirmar la resolución, con el "¿Seguro?" de ConfirmForm, o reabrirla con motivo. El
- * detalle la monta cuando el estado es RESOLVED. El ciudadano solo actúa sobre las suyas: si no lo es, el backend
- * responde 404 y se dice así.
+ * lifecycle/016, decisión 9): confirmar la resolución, con el "¿Seguro?" de ConfirmForm, o reabrirla con motivo. Cada
+ * botón sale solo si available-actions trae su acción (spec lifecycle/023).
  */
-export function ReopenAction({ incidentId, onChanged }: Props) {
+export function ReopenAction({ incidentId, actions, disabled, onChanged, onRefresh }: Props) {
   const [form, setForm] = useState<'reopen' | 'confirm' | null>(null)
   const [done, setDone] = useState<Outcome | null>(null)
+
+  // El formulario abierto se cierra si su acción deja de ofrecerse
+  if (form && !actions.includes(form === 'reopen' ? 'REOPEN' : 'CONFIRM')) setForm(null)
 
   function finish(outcome: Outcome) {
     setForm(null)
@@ -41,23 +50,25 @@ export function ReopenAction({ incidentId, onChanged }: Props) {
       {form === 'reopen' && (
         <ReasonForm
           confirmLabel="Reabrir incidencia"
-          onSubmit={reason => runAction(incidentId, 'reopen', reason)}
+          onSubmit={reason => runAction(incidentId, 'REOPEN', reason)}
           onCancel={() => setForm(null)}
           onDone={() => finish('reopened')}
+          onRefresh={onRefresh}
         />
       )}
       {form === 'confirm' && (
         <ConfirmForm
           title="Sí, está resuelta"
-          onConfirm={() => runAction(incidentId, 'confirm')}
+          onConfirm={() => runAction(incidentId, 'CONFIRM')}
           onCancel={() => setForm(null)}
           onDone={() => finish('confirmed')}
+          onRefresh={onRefresh}
         />
       )}
-      {form === null && !done && (
+      {form === null && (
         <div className="up-lifecycle__buttons">
-          <Button onClick={() => setForm('confirm')}>Sí, está resuelta</Button>
-          <Button variant="secondary" onClick={() => setForm('reopen')}>Reabrir incidencia</Button>
+          {actions.includes('CONFIRM') && <Button disabled={disabled} onClick={() => setForm('confirm')}>Sí, está resuelta</Button>}
+          {actions.includes('REOPEN') && <Button variant="secondary" disabled={disabled} onClick={() => setForm('reopen')}>Reabrir incidencia</Button>}
         </div>
       )}
     </Card>

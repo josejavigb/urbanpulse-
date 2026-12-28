@@ -25,6 +25,7 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [017 · Plazo de cierre por categoría](017-plazo-de-cierre-por-categoria/spec.md) | Plazo de cierre automático por categoría (`/api/v1/auto-close-deadlines`, solo `ADMIN`, y la pantalla `/admin/auto-close-deadlines`) y aviso al ciudadano antes del cierre | RF12, RF14, RF18 | #227 |
 | [018 · Reasignar en curso](018-reasignar-en-curso/spec.md) | Reasignar una incidencia en `IN_PROGRESS`: vuelve a `ASSIGNED` y se avisa al técnico que la había empezado | RF11, RF14 | #226 |
 | [021 · Máximo de cierres por ejecución](021-maximo-de-cierres-por-ejecucion/spec.md) | El cierre automático cierra como mucho 10.000 incidencias por ejecución y deja el resto para las siguientes | RF12 | #384 |
+| [023 · Qué ve y qué puede hacer cada rol](023-que-ve-y-que-puede-hacer-cada-rol/spec.md) | Los historiales según el rol y sin ids de personas, `available-actions` y los historiales que solo se añaden | RF02, RF09–RF12 | #394 |
 | [024 · Consultas de auditoría](024-consultas-de-auditoria/spec.md) | En el servicio de auditoría: la historia de cada incidencia, cuatro indicadores con sus tablas resumen, y sus métricas. Solo leen el auditor y el administrador | RF02, RF12, RF18 | #244 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
@@ -88,7 +89,7 @@ Transiciones:
 
 ## Acciones y rutas
 
-Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la incidencia. El motivo (`reason`) es obligatorio salvo en `:start` y `:close`, y admite hasta 2000 caracteres. `ADMIN` no hace ninguna transición. Cada acción exige su rol en el servicio con `CurrentUserService.requireAnyRole`: 401 sin sesión y 403 `FORBIDDEN` sin el rol.
+Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la incidencia. El motivo (`reason`) es obligatorio salvo en `:start` y `:close`, y admite hasta 2000 caracteres. `ADMIN` no hace ninguna transición. Cada acción exige su rol en el servicio con `CurrentUserService.requireAnyRole`: 401 sin sesión y 403 `FORBIDDEN` sin el rol. Quien no puede ver la incidencia recibe 404, también el técnico que empieza o resuelve fuera de sus departamentos (spec 023).
 
 | Método | Ruta | Quién | Cuerpo | Efecto | Spec |
 |---|---|---|---|---|---|
@@ -101,14 +102,28 @@ Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la 
 | POST | `:resolve` | `TECHNICIAN` que la empezó | `reason` (nota de resolución) | `IN_PROGRESS → RESOLVED` | 001, 002 |
 | POST | `:close` | `OPERATOR` | — | `RESOLVED → CLOSED` | 001 |
 | POST | `:reopen` | `CITIZEN` (solo las suyas) u `OPERATOR` | `reason` | `RESOLVED → REOPENED` | 001 |
-| GET | `/api/v1/incidents/{id}/status-changes` | `CITIZEN` (solo las suyas), `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de estados | 001 |
-| GET | `/api/v1/incidents/{id}/assignments` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de asignaciones | 002 |
-| GET | `/api/v1/incidents/{id}/priority-changes` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de prioridad | 004 |
+| GET | `/api/v1/incidents/{id}/status-changes` | `CITIZEN` (solo las suyas), `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de estados, con los nombres y motivos que puede ver cada rol | 001, 023 |
+| GET | `/api/v1/incidents/{id}/assignments` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Asignaciones, con nombres y sin ids. El técnico recibe solo la activa | 002, 023 |
+| GET | `/api/v1/incidents/{id}/priority-changes` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Cambios de prioridad. El técnico recibe solo el último | 004, 023 |
+| GET | `/api/v1/incidents/{id}/available-actions` | Quien puede ver la incidencia | — | Qué acciones puede hacer y si puede comentar y adjuntar | 023 |
 | GET | `/api/v1/notifications` | Cualquier usuario con sesión (solo los suyos) | — | Mis avisos | 003 |
 | POST | `/api/v1/notifications/{id}:read` | Cualquier usuario con sesión (solo los suyos) | — | Marca un aviso como leído (idempotente) | 003 |
 | GET, PUT | `/api/v1/notification-preferences` | Cualquier usuario con sesión (solo la suya) | `emailEnabled` (en `PUT`) | Recibir también por correo, desactivado por defecto | 005 |
 
 Los historiales y los avisos van del más reciente al más antiguo, paginados por cursor (`pageSize` de 1 a 100, 20 por defecto; `pageToken`).
+
+### Qué ve y qué puede hacer cada rol (spec 023)
+
+| | Ciudadano (la suya) | Técnico (sus departamentos) | Operador | Administrador |
+|---|---|---|---|---|
+| Quién hizo cada cambio de estado | "Tú", "El personal" o "El sistema" | El nombre, solo al asignar, empezar y resolver | Nombre y rol | Nombre y rol |
+| Asignaciones | No | La activa | Todas | Todas |
+| Cambios de prioridad | No | El último, sin el nombre | Todos | Todos |
+| Acciones | Reabrir y confirmar, si está resuelta | Empezar, si le toca, y resolver, si la empezó | Validar, rechazar, pedir información, asignar, cerrar, reabrir y cambiar la prioridad, según el estado | Ninguna |
+
+- La decisión está en un solo sitio, `ActionRules`. La usan `available-actions`, para pintar los botones, y las acciones de estado, para comprobar el permiso con la fila bloqueada.
+- La web pinta lo que responde `available-actions` y no repite ninguna regla.
+- El detalle, cambio a cambio y estado a estado, está en la [spec 023](023-que-ve-y-que-puede-hacer-cada-rol/spec.md).
 
 En qué orden comprueba `:assign` la petición, y qué error da cada paso, está en la [spec 002](002-asignacion/spec.md) (decisión 8 y contrato).
 
@@ -157,7 +172,7 @@ Los avisos van después del commit para que un fallo al avisar o al enviar el co
 ## Relación con otros módulos
 
 - **Usa `incidents` (P2):** `IncidentService.changeStatus`, `findById`, `findByIdForUpdate`, `findForCurrentUser` y `changePriority`, y escucha su evento `CommentAdded`.
-- **Usa `identity` (P1):** `CurrentUserService` (usuario actual y roles), `CatalogService.departmentExists` y `UserDirectory.emailOf`.
+- **Usa `identity` (P1):** `CurrentUserService` (usuario actual y roles), `CatalogService.departmentExists` y `UserDirectory` (correo, nombre, rol y nombre del equipo).
 - **Lo usa `search` (P4)**, solo con estos dos métodos y los eventos de estado, prioridad y asignación (ADR-0019):
   - `AssignmentService.incidentIdsAssignedTo(Long departmentId)`, para filtrar por departamento (RF07) y para el ámbito del técnico en el panel. Devuelve los ids, en orden ascendente, de las incidencias cuya asignación activa es de ese departamento, incluidas las cerradas o rechazadas. No pagina (deuda D-L8), no tiene endpoint ni exige rol, y con `null` devuelve una lista vacía.
   - `StatusChangeService.resolutionDates(int pageSize, String pageToken)`, solo para el relleno del panel (DD-006 7.3, spec `013`). Por incidencia con algún cambio de estado, en orden de `incidentId`: la fecha del primer `RESOLVED`, la del `CLOSED` y el departamento de la asignación activa. Paginado por `incidentId` (de 1 a 1.000 por página), sin endpoint ni rol; medido con 100.000 y 1.000.000 de incidencias (`013-fechas-para-el-relleno-del-panel/medicion.md`).
@@ -195,7 +210,7 @@ Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se env
 
 ### Cierre automático
 
-`AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. Cada ejecución cierra como mucho 10.000 (`urbanpulse.lifecycle.auto-close-max-per-run`), de la resuelta hace más tiempo a la más reciente, y el resto queda para las siguientes (spec 021). El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "Sistema" (`actorLabel`, `frontend/src/lib/actor.ts`).
+`AutoCloseTask` cierra cada día las incidencias cuyo último cambio es `RESOLVED` de hace más de N días. Cada incidencia se cierra en su propia transacción: un 409 se ignora y cualquier otro fallo queda en el log sin detener las demás. Cada ejecución cierra como mucho 10.000 (`urbanpulse.lifecycle.auto-close-max-per-run`), de la resuelta hace más tiempo a la más reciente, y el resto queda para las siguientes (spec 021). El cierre lo hace el sistema: queda con `actorId` nulo en el historial de estados, en `IncidentStatusChanged` y en la auditoría, y el cliente web lo muestra como "El sistema".
 
 El plazo, el horario de la tarea y el correo se configuran con variables de entorno: ver la tabla de configuración de [`docs/deployment.md`](../../deployment.md).
 

@@ -3,8 +3,6 @@ package com.urbanpulse.backend.lifecycle;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -19,9 +17,9 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.LongStream;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
@@ -42,8 +40,13 @@ class AssignmentTechnicianIncidentAccessTest {
     @Mock
     private UserDirectory userDirectory;
 
-    @InjectMocks
     private AssignmentTechnicianIncidentAccess access;
+
+    @BeforeEach
+    void setUp() {
+        access = new AssignmentTechnicianIncidentAccess(assignmentRepository, userDirectory,
+                new TechnicianAssignmentRules(assignmentRepository, userDirectory));
+    }
 
     @Test
     void visibleAmong_moreThanMaxIds_throwsIllegalArgumentWithoutQuerying() {
@@ -124,41 +127,6 @@ class AssignmentTechnicianIncidentAccessTest {
         // when / then
         assertThatThrownBy(() -> access.visibleAmong(TECHNICIAN, List.of(INCIDENT)))
                 .isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    void canContribute_teamQueryFails_throws() {
-        // given
-        Assignment toTeam = Assignment.start(INCIDENT, DEPARTMENT, 1L, Instant.now(), null, 9L);
-        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(INCIDENT)).thenReturn(Optional.of(toTeam));
-        when(userDirectory.departmentIdsOf(TECHNICIAN)).thenReturn(Set.of(DEPARTMENT));
-        when(userDirectory.memberIdsOf(9L)).thenThrow(new IllegalStateException("db caída"));
-
-        // when / then
-        assertThatThrownBy(() -> access.canContribute(TECHNICIAN, INCIDENT)).isInstanceOf(IllegalStateException.class);
-    }
-
-    @Test
-    void canContribute_startedByAnother_isFalseWithoutAskingTheTeamMembers() {
-        // given: empezada por el 8; el 7 es miembro del equipo, pero ya no cuenta
-        Assignment started = Assignment.start(INCIDENT, DEPARTMENT, 1L, Instant.now(), null, 9L);
-        started.acceptBy(8L);
-        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(INCIDENT)).thenReturn(Optional.of(started));
-        when(userDirectory.departmentIdsOf(TECHNICIAN)).thenReturn(Set.of(DEPARTMENT));
-
-        // when / then
-        assertThat(access.canContribute(TECHNICIAN, INCIDENT)).isFalse();
-        verify(userDirectory, never()).memberIdsOf(any());
-    }
-
-    @Test
-    void canContribute_noActiveAssignment_isFalseWithoutAskingIdentity() {
-        // given
-        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(INCIDENT)).thenReturn(Optional.empty());
-
-        // when / then
-        assertThat(access.canContribute(TECHNICIAN, INCIDENT)).isFalse();
-        verifyNoInteractions(userDirectory);
     }
 
     private static Assignment designatedToDepartment() {
