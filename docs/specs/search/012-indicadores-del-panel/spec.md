@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: implementada
 modulo: search
 rf: [RF15, RF17]
 autor: Javi
