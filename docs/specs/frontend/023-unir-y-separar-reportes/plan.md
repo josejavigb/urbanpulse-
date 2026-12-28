@@ -46,7 +46,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `detail/detailActorLabel.test.ts`, nuevo: tú, un reportante, otro reportante, personal, sistema y desconocido con la lista a medias.
   - `detail/IncidentReports.test.tsx`: los comentarios de Ana y de Luis dicen «Persona que reportó» y el del operador, «Personal»; si la lista falla, el de Luis dice «Personal o persona que reportó».
 - Verificar: `npx vitest run src/features/incidents/detail`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. «Lo verán todas las personas que la hayan reportado» (criterio 14)
 

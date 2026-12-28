@@ -98,3 +98,37 @@ describe('Ver los reportes (spec frontend/023)', () => {
     expect(within(region).queryByRole('alert')).not.toBeInTheDocument()
   })
 })
+
+describe('Quién escribió cada comentario (spec frontend/023, criterio 6)', () => {
+  const comment = (id: number, authorId: number, body: string) => ({ id, authorId, body, createdAt: '2026-10-31T10:00:00Z' })
+  const authorOf = async (body: string) => (await screen.findByText(body)).closest('li')!
+  beforeEach(() => server.use(http.get('*/api/v1/incidents/42/comments', () => HttpResponse.json({ items: [
+    comment(1, ANA, 'Soy Ana'), comment(2, LUIS, 'Soy Luis'), comment(3, 3, 'Vamos mañana'),
+  ] }))))
+
+  it('los dos reportantes salen como «Persona que reportó» y el personal, como «Personal»', async () => {
+    renderApp('/incidents/42', 'OPERATOR')
+    await within(await card()).findAllByRole('listitem')
+    await waitFor(async () => expect(await authorOf('Soy Luis')).toHaveTextContent(/^Persona que reportó/))
+    expect(await authorOf('Soy Ana')).toHaveTextContent(/^Persona que reportó/)
+    expect(await authorOf('Vamos mañana')).toHaveTextContent(/^Personal ·/)
+  })
+
+  it('si la lista falla, un autor que no se conoce no sale como «Personal»', async () => {
+    server.use(http.get('*/api/v1/incidents/42/reports', () => problem(500, 'INTERNAL_ERROR')))
+    renderApp('/incidents/42', 'OPERATOR')
+    await within(await card()).findByRole('alert')
+    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Personal o persona que reportó/)
+    expect(await authorOf('Soy Ana')).toHaveTextContent(/^Persona que reportó/)
+  })
+
+  it('si faltan páginas, tampoco, hasta que se cargan', async () => {
+    server.use(http.get('*/api/v1/incidents/42/reports', ({ request }) =>
+      HttpResponse.json(new URL(request.url).searchParams.get('pageToken') ? { items: [fromLuis] } : { items: [fromAna], nextPageToken: 'siguiente' })))
+    renderApp('/incidents/42', 'OPERATOR')
+    const more = await screen.findByRole('button', { name: 'Cargar más reportes' })
+    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Personal o persona que reportó/)
+    await userEvent.click(more)
+    await waitFor(async () => expect(await authorOf('Soy Luis')).toHaveTextContent(/^Persona que reportó/))
+  })
+})

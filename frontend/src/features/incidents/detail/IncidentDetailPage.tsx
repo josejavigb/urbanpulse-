@@ -10,6 +10,7 @@ import { Card } from '../../../ui/Card'
 import { PriorityBadge } from '../../../ui/PriorityBadge'
 import { StatusBadge } from '../../../ui/StatusBadge'
 import { SessionUrbanContext } from '../../urbancontext/SessionUrbanContext'
+import type { Reporters } from './detailActorLabel'
 import { detailApi, errorMessage, type Incident } from './detailApi'
 import { IncidentAttachments } from './IncidentAttachments'
 import { IncidentComments } from './IncidentComments'
@@ -82,6 +83,9 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
   const available = useAvailableActions(incident.id, revision, staffReady)
   // Quien puede resolver comenta y adjunta desde la ficha de intervención, no en los formularios genéricos
   const working = available.actions.includes('RESOLVE')
+  // Con un reporte, o para el ciudadano, no hay lista: basta con el reportante de la incidencia
+  const [listed, setListed] = useState<Reporters>()
+  const reporters = { ids: [incident.reporterId, ...listed?.ids ?? []], complete: listed?.complete ?? (incident.reportCount ?? 1) < 2 }
   const isStaff = ['OPERATOR', 'TECHNICIAN', 'ADMIN'].includes(user.role)
   return <>
     <Card aria-labelledby="incident-title"><h1 id="incident-title">{incident.title}</h1>
@@ -100,11 +104,11 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
       <IncidentPriorityHistory key={`priority-${revision}`} incident={incident} />
     </>}
     {/* Fuera de staffReady y sin key de revisión: al actualizar se perdería el motivo escrito (spec frontend/023) */}
-    {isStaff && <IncidentReports incident={incident} revision={revision} />}
+    {isStaff && <IncidentReports incident={incident} revision={revision} onReporters={setListed} />}
     <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={available.canContribute === true && !working} onChanged={reload} />
     {user.role === 'OPERATOR' ? <SessionUrbanContext incidentId={incident.id} /> : <IncidentLocation incident={incident} />}
-    <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} />
-    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} byCitizen={user.role === 'CITIZEN'} canContribute={working ? undefined : available.canContribute} onChanged={reload} />
+    <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} reporters={reporters} />
+    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporters={reporters} byCitizen={user.role === 'CITIZEN'} canContribute={working ? undefined : available.canContribute} onChanged={reload} />
     <Button variant="secondary" disabled={refreshing} onClick={reload}>Actualizar incidencia</Button>
   </>
 }

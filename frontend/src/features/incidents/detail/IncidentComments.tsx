@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { ApiError } from '../../../api/client'
-import { detailActorLabel } from './detailActorLabel'
+import { detailActorLabel, type Reporters } from './detailActorLabel'
 import { relativeTime } from '../../../lib/format'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
@@ -11,8 +11,8 @@ import { detailApi, errorMessage, type Comment } from './detailApi'
 import { ListStatus } from './ListStatus'
 import { useCursorList } from './useCursorList'
 
-export function IncidentComments({ incidentId, currentUserId, reporterId, byCitizen, canContribute, onChanged }: {
-  incidentId: number; currentUserId: number; reporterId: number; byCitizen: boolean; canContribute: boolean | undefined; onChanged: () => void
+export function IncidentComments({ incidentId, currentUserId, reporters, byCitizen, canContribute, onChanged }: {
+  incidentId: number; currentUserId: number; reporters: Reporters; byCitizen: boolean; canContribute: boolean | undefined; onChanged: () => void
 }) {
   const list = useCursorList<Comment>(`/api/v1/incidents/${incidentId}/comments`)
   const [body, setBody] = useState('')
@@ -39,7 +39,7 @@ export function IncidentComments({ incidentId, currentUserId, reporterId, byCiti
   }
   return <Card aria-labelledby="incident-comments"><h2 id="incident-comments">Comentarios</h2>
     <ul className="id-comments">{list.items.map(comment => <li key={comment.id} className={comment.authorId === currentUserId ? 'id-comment-own' : ''}>
-      <strong>{detailActorLabel(comment.authorId, currentUserId, reporterId)}</strong> · <small><time dateTime={comment.createdAt}>{relativeTime(comment.createdAt)}</time></small>
+      <strong>{detailActorLabel(comment.authorId, currentUserId, reporters)}</strong> · <small><time dateTime={comment.createdAt}>{relativeTime(comment.createdAt)}</time></small>
       <p className="id-prose">{comment.body}</p>
     </li>)}</ul>
     <ListStatus {...list} empty={!list.items.length} label="comentarios" />
