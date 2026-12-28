@@ -18,7 +18,7 @@ describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
     expect(router.state.location.pathname).toBe('/admin/departments')
   })
 
-  it('lleva a Panel de auditoría, después de Auditoría (spec frontend/021, criterio 2)', async () => {
+  it('lleva a Panel de auditoría, después de Auditoría (spec frontend/022, criterio 2)', async () => {
     server.use(http.get('*/audit/api/v1/audit-events', () => HttpResponse.json({ items: [] })))
     const router = renderApp('/admin', 'ADMIN')
     await screen.findByRole('heading', { level: 1, name: 'Administración' })

@@ -204,7 +204,7 @@ class AuditLogQueryIntegrationTest {
 
     @Test
     void find_returnsTheIncidentUuidOnlyWhenTheEntryHasIt() throws Exception {
-        // given: spec frontend/021
+        // given: spec frontend/022
         String type = uniqueType();
         UUID incident = UUID.randomUUID();
         repository.saveAndFlush(AuditLog.from(AuditableAction

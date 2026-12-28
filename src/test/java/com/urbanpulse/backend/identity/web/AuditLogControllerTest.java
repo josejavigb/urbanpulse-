@@ -64,7 +64,7 @@ class AuditLogControllerTest {
 
     @Test
     void find_withIncident_returnsExactlyTheEntryFields() throws Exception {
-        // given: spec frontend/021
+        // given: spec frontend/022
         AuditLog entry = entry(9L);
         ReflectionTestUtils.setField(entry, "incidentUuid", UUID.fromString("5f0c2b9e-3a4d-4c1b-9e7a-2d6f8b1a0c3e"));
         when(auditLog.find(null, null, null, null, null, 20, null))
@@ -85,7 +85,7 @@ class AuditLogControllerTest {
 
     @Test
     void find_withoutIncident_returnsIncidentUuidAsNull() throws Exception {
-        // given: spec frontend/021
+        // given: spec frontend/022
         when(auditLog.find(null, null, null, null, null, 20, null))
                 .thenReturn(new CursorPage<>(List.of(entry(9L)), null));
         when(auditLog.actorNames(List.of(7L))).thenReturn(Map.of(7L, "Ana Admin"));

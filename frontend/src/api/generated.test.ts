@@ -9,7 +9,7 @@ describe('tipos generados de la API', () => {
     expect(login).toBe('/api/v1/auth/login')
   })
 
-  // Lo mismo con services/audit/docs/openapi.json (spec frontend/021, criterio 30)
+  // Lo mismo con services/audit/docs/openapi.json (spec frontend/022, criterio 30)
   it('incluyen las rutas del contrato del servicio de auditoría', () => {
     const events: keyof auditPaths = '/api/v1/audit-events'
     expect(events).toBe('/api/v1/audit-events')

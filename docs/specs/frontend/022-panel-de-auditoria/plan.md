@@ -1,4 +1,4 @@
-# Plan · 021 · Panel de auditoría
+# Plan · 022 · Panel de auditoría
 
 Spec: [spec.md](spec.md) · Issue [#206](https://github.com/josejavigb/urbanpulse-/issues/206)
 

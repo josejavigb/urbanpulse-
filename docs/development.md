@@ -81,7 +81,7 @@ npm run dev
 
 El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no hace falta CORS. Antes de arrancar genera los tipos de la API desde `docs/api/openapi.json` y `services/audit/docs/openapi.json`.
 
-El panel de auditoría (`/audit-panel`, spec `frontend/021`) lee del servicio de auditoría:
+El panel de auditoría (`/audit-panel`, spec `frontend/022`) lee del servicio de auditoría:
 
 - Vite reenvía `/audit/api` a `localhost:8082`, donde lo publica [Docker Compose](#toda-la-aplicación-con-docker). Para usar otra dirección, `AUDIT_PROXY_TARGET`.
 - Con toda la aplicación en Docker no hay que configurar nada: el backend ya envía los eventos al servicio. Con el backend fuera de Docker hay que activar el envío (`URBANPULSE_AUDIT_MODE` y sus variables, en [deployment.md](deployment.md)).

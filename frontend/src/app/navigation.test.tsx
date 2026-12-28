@@ -66,7 +66,7 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['/admin', '/inbox', '/map', '/notifications', '/profile'])
   })
 
-  it('el auditor ve Auditoría, Panel, Avisos y Perfil, con su rol, y empieza en la auditoría (spec frontend/019, criterios 1 y 2, y frontend/021, criterio 1)', async () => {
+  it('el auditor ve Auditoría, Panel, Avisos y Perfil, con su rol, y empieza en la auditoría (spec frontend/019, criterios 1 y 2, y frontend/022, criterio 1)', async () => {
     const router = renderAt('/', 'AUDITOR')
 
     expect(await heading('Auditoría')).toBeInTheDocument()
@@ -80,7 +80,7 @@ describe('navegación según el rol', () => {
     expect(nav.getByText('Auditor')).toBeInTheDocument()
   })
 
-  it('"Panel" abre el panel de auditoría (spec frontend/021, criterio 1)', async () => {
+  it('"Panel" abre el panel de auditoría (spec frontend/022, criterio 1)', async () => {
     server.use(http.get('*/audit/api/v1/audit-events', () => HttpResponse.json({ items: [] })))
     const router = renderAt('/', 'AUDITOR')
     await heading('Auditoría')
@@ -155,7 +155,7 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
 
-  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s ve el aviso de acceso denegado en /audit-panel, sin pedir nada al servicio de auditoría (spec frontend/021, criterio 3)', async role => {
+  it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN'])('%s ve el aviso de acceso denegado en /audit-panel, sin pedir nada al servicio de auditoría (spec frontend/022, criterio 3)', async role => {
     let asked = 0
     server.use(http.get('*/audit/api/*', () => {
       asked++
@@ -322,7 +322,7 @@ describe('sesión caducada (spec frontend/019, criterio 6)', () => {
     expect(router.state.location.search).toBe('?statuses=VALIDATED&priority=HIGH')
   })
 
-  it('el auditor vuelve a la historia con sus filtros después de entrar otra vez (spec frontend/021, criterio 28)', async () => {
+  it('el auditor vuelve a la historia con sus filtros después de entrar otra vez (spec frontend/022, criterio 28)', async () => {
     const search = '?incidentUuid=3f6c2b9e-8a41-4d0e-9c57-1f2a6b7d8e90&type=INCIDENT_STARTED'
     server.use(http.get('*/audit/api/v1/audit-events', () => HttpResponse.json({ status: 401, code: 'UNAUTHENTICATED' }, { status: 401 })))
     const router = renderAt(`/audit-panel${search}`, 'AUDITOR')

@@ -18,7 +18,7 @@ const sections = [
 /**
  * El inicio del administrador (spec frontend/008, criterio 1): accesos a sus pantallas, a Cuentas de personal
  * (spec frontend/017), a Técnicos (spec frontend/016), a Equipos (spec frontend/020), a Prioridad sugerida (spec
- * lifecycle/012), a Plazo de cierre (spec lifecycle/017) y al Panel de auditoría (spec frontend/021).
+ * lifecycle/012), a Plazo de cierre (spec lifecycle/017) y al Panel de auditoría (spec frontend/022).
  */
 export function AdminHomePage() {
   return (

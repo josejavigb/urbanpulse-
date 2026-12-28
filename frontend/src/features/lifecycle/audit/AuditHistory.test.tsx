@@ -43,7 +43,7 @@ async function open(path = '/audit-panel', role: 'ADMIN' | 'AUDITOR' = 'AUDITOR'
   return router
 }
 
-describe('Panel de auditoría (spec frontend/021)', () => {
+describe('Panel de auditoría (spec frontend/022)', () => {
   it.each(['ADMIN', 'AUDITOR'] as const)('%s ve qué cubre el panel, con un enlace a "Auditoría" (criterio 4)', async role => {
     respond()
     await open('/audit-panel', role)
