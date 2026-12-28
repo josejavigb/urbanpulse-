@@ -120,19 +120,19 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `specs/frontend/023-unir-y-separar-reportes/`: este plan con sus pasos marcados. La spec sigue en `aprobada` hasta la entrega 2;
   - `CHANGELOG.md`: entradas en `[Unreleased]`, en *Added* y en *Changed* (el texto de la decisión 6).
 - Verificar, en la raíz: `git diff origin/develop -- CHANGELOG.md | grep '^-[^-]'`, sin resultados
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint && npm run build && npm test` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio tiene su test:
+- [x] `npm run lint && npm run build && npm test` en verde (2026-12-28: lint sin errores, build correcto, `Test Files 77 passed (77)`, `Tests 991 passed (991)`)
+- [x] Cada criterio tiene su test:
   - 1 a 5 → `IncidentReports.test.tsx`
   - 6 → `detailActorLabel.test.ts` e `IncidentReports.test.tsx`
   - 7 a 13 → `IncidentReports.test.tsx` y `ReasonForm.test.tsx`
   - 14 → `StaffActionPanel.test.tsx`, `IncidentActions.test.tsx` e `IncidentIntervention.test.tsx`
   - 15 → prueba a mano, `verificacion.md`
   - 16 → `idempotencyKey.test.ts` y prueba a mano
-- [ ] `docs/api/openapi.json` no cambia, ni nada fuera de `frontend/`, `docs/` y `CHANGELOG.md`
+- [x] `docs/api/openapi.json` no cambia, ni nada fuera de `frontend/`, `docs/` y `CHANGELOG.md`
 - [ ] Revisiones pedidas: José (pasos 4 y 5), Juanjo (`detail/`) y Nacho (`client.ts`)
 
 El backend no cambia, así que no hace falta `./mvnw verify` en local: lo ejecuta el CI.

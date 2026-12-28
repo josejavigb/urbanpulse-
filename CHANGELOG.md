@@ -18,6 +18,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Added
 
 - Pantallas para unir, ver y separar reportes, diseño en borrador (spec `frontend/023`, issue #390, F3): el personal verá de qué reportes viene una incidencia, y el operador podrá separar uno desde el detalle y unir dos desde los posibles duplicados. En dos entregas, cada una con su plan. Sin código todavía.
+- Ver los reportes de una incidencia y separar uno, primera entrega (spec `frontend/023`, issue #390, F3). El detalle del personal dice cuántos reportes tiene y, si son dos o más, los enseña en una tarjeta. El operador separa uno con un motivo, y la pantalla enlaza a la incidencia nueva. Si el envío falla, el motivo sigue escrito y el reintento no separa dos veces. `apiFetch` admite cabeceras. Unir llega en la segunda entrega.
 - Indicadores de trabajo en `/audit-panel`: actividad, tiempo en cada estado, actividad por persona y reabiertas y rechazadas, con su periodo (spec `frontend/022`, issue #206).
 - Panel de auditoría con la historia de cada incidencia, en `/audit-panel`, para `AUDITOR` y `ADMIN` (spec `frontend/022`, issue #206). Se abre desde la cabecera del auditor, desde Administración o desde una entrada de `/audit-logs`.
 - Qué puede hacer cada persona en una incidencia lo dice el servidor (spec `lifecycle/023`, issue #394): `GET /api/v1/incidents/{id}/available-actions` devuelve sus acciones y si puede comentar y adjuntar. La web pinta esa respuesta y deja de tener su propia copia de las reglas. `UserDirectory.teamNameOf` da el nombre de un equipo.
@@ -42,6 +43,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Debajo de los campos que leen los ciudadanos, la web dice «Lo verán todas las personas que la hayan reportado», y los comentarios de todas ellas salen como «Persona que reportó» (spec `frontend/023`, issue #390).
 - `spring.jpa.open-in-view: false` en toda la aplicación, y la subida sin clave y la descarga de adjuntos hablan con el almacén fuera de la transacción (spec `incidents/019`, issue #198): una petición ya no retiene una conexión de la base de datos mientras espera al almacén. Leer una relación diferida fuera de su transacción lanza ahora una excepción.
 - `GET /api/v1/audit-logs` devuelve también `incidentUuid`, nulo si la entrada no lo tiene (spec `frontend/022`).
 - **Rechazar una asignada, devolver y cerrar con motivo** (spec `lifecycle/027`, issue #400; rompe el contrato anterior de `:close`). El operador puede rechazar una asignada que nunca se resolvió, y se avisa a quien la tenía. El técnico que la empezó puede devolverla a su departamento con `POST /api/v1/incidents/{id}:return`, y se avisa a quien la asignó. `:close` exige decir qué se ha comprobado. Debajo de cada campo, la web dice quién lo leerá.
