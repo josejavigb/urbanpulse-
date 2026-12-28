@@ -1,5 +1,5 @@
 /**
- * Quién hizo un cambio o un comentario, para el historial y los comentarios. El contrato solo da el id del actor, sin
+ * Quién escribió un comentario o reportó la incidencia. El contrato solo da su id, sin
  * nombre ni rol: el usuario actual es "Tú", cualquier otro es "Personal" (solo el dueño y el personal intervienen en
  * una incidencia) y un id nulo es "Sistema", el cierre automático por plazo (spec lifecycle/006).
  */

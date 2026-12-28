@@ -68,6 +68,15 @@ class DatabaseUserDirectoryTest {
     }
 
     @Test
+    void teamNameOf_whenTheQueryFails_propagatesTheException() {
+        // given: spec lifecycle/023
+        when(teams.findById(anyLong())).thenThrow(new DataAccessResourceFailureException("base de datos caída"));
+
+        // when / then
+        assertThatThrownBy(() -> directory.teamNameOf(1L)).isInstanceOf(DataAccessResourceFailureException.class);
+    }
+
+    @Test
     void memberIdsOf_whenTheQueryFails_propagatesTheException() {
         // given
         when(teamMembers.findActiveMemberIds(anyLong(), any()))

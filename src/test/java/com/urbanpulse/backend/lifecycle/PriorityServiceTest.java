@@ -3,6 +3,7 @@ package com.urbanpulse.backend.lifecycle;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.incidents.IncidentNotAcceptingPriorityException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
@@ -22,6 +23,7 @@ import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.DomainException;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -43,6 +45,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -80,11 +83,15 @@ class PriorityServiceTest {
     @Mock
     private PrioritySuggestionRepository suggestions;
 
+    @Mock
+    private UserDirectory userDirectory;
+
     private PriorityService service;
 
     @BeforeEach
     void setUp() {
-        service = new PriorityService(incidentService, currentUserService, repository, suggestions, eventPublisher);
+        service = new PriorityService(incidentService, currentUserService, repository, suggestions, eventPublisher,
+                userDirectory);
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
         when(repository.save(any(PriorityChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
     }
@@ -388,7 +395,8 @@ class PriorityServiceTest {
     @Test
     void history_withAssistedAndManualChanges_returnsAssistedOfEach() {
         // given (spec lifecycle/012, criterio 17)
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        givenRole(Role.OPERATOR);
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentPriority.URGENT));
         when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(21)))
                 .thenReturn(List.of(changeOf(2L, true), changeOf(1L)));
 
@@ -400,10 +408,11 @@ class PriorityServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    @EnumSource(value = Role.class, names = {"OPERATOR", "ADMIN"})
     void history_asStaff_returnsNewestFirst(Role role) {
         // given (criterio 7)
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        givenRole(role);
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentPriority.URGENT));
         when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
                 .thenReturn(List.of(changeOf(2L), changeOf(1L)));
 
@@ -421,9 +430,10 @@ class PriorityServiceTest {
     @Test
     void history_withToken_queriesAfterCursor() {
         // given
+        givenRole(Role.OPERATOR);
         Instant cursorTime = Instant.parse("2026-10-30T10:00:00Z");
         String token = new PageCursor(cursorTime, 10L).encode();
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentPriority.URGENT));
         when(repository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
                 .thenReturn(List.of(changeOf(9L), changeOf(8L), changeOf(7L)));
 
@@ -449,7 +459,8 @@ class PriorityServiceTest {
     @Test
     void history_onMissingIncident_propagates404() {
         // given (criterio 7)
-        when(incidentService.findById(42L)).thenThrow(new IncidentNotFoundException(42L));
+        givenRole(Role.OPERATOR);
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when / then
         assertThat(catchThrowable(() -> service.history(42L, 20, null)))
@@ -459,10 +470,37 @@ class PriorityServiceTest {
 
     @Test
     void history_withUndecodableToken_throws400WithoutReadingIncidentOrHistory() {
+        // given
+        givenRole(Role.OPERATOR);
+
         // when / then
         assertThat(catchThrowable(() -> service.history(42L, 20, "%%%")))
                 .isInstanceOf(PageCursor.InvalidPageTokenException.class);
         verifyNoInteractions(incidentService, repository);
+    }
+
+    @Test
+    @Tag("regression")
+    void history_asTechnician_returnsOnlyTheLastChangeWithoutNameAndIgnoresTheToken() {
+        // given (spec lifecycle/023, criterio 6)
+        givenRole(Role.TECHNICIAN);
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(1)))
+                .thenReturn(List.of(changeOf(2L)));
+
+        // when
+        CursorPage<PriorityChangeResponse> page = service.history(42L, 20, "%%%");
+
+        // then
+        assertThat(page.items()).extracting(PriorityChangeResponse::id).containsExactly(2L);
+        assertThat(page.items().get(0).actor().name()).isNull();
+        assertThat(page.items().get(0).actor().role()).isNull();
+        assertThat(page.nextPageToken()).isNull();
+        verifyNoInteractions(userDirectory);
+    }
+
+    private void givenRole(Role role) {
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
     }
 
     private void givenChange(IncidentPriority oldPriority, IncidentPriority newPriority) {

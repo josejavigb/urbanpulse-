@@ -7,16 +7,16 @@ import { IncidentPriorityHistory } from './IncidentPriorityHistory'
 import { incident, problem } from './testFixtures'
 
 startApiServer()
-const change = { id: 2, incidentId: 42, oldPriority: 'LOW', newPriority: 'HIGH', actorId: 3,
+const change = { id: 2, incidentId: 42, oldPriority: 'LOW', newPriority: 'HIGH', actor: { type: 'SELF' }, assisted: false,
   reason: 'Mayor riesgo', createdAt: '2026-12-01T10:00:00Z' }
 const detail = { ...incident, uuid: '3f2b8c1e-5a4d-4e7b-9c1a-2d6e8f0a1b34', status: 'RESOLVED' as const, priority: 'MEDIUM' as const,
   locationSource: 'MANUAL' as const, accuracyMeters: 0, normalizedAddress: 'Calle de prueba' }
-const mount = () => render(<IncidentPriorityHistory incident={detail} currentUserId={3} />)
+const mount = () => render(<IncidentPriorityHistory incident={detail} />)
 
 describe('Prioridad del detalle', () => {
   it('muestra prioridades, motivo seguro, actor y fecha en el orden del servidor', async () => {
     server.use(http.get('*/api/v1/incidents/42/priority-changes', () => HttpResponse.json({ items: [
-      change, { ...change, id: 1, oldPriority: null, actorId: null, reason: '<img src=x onerror=alert(1)>', createdAt: incident.createdAt },
+      change, { ...change, id: 1, oldPriority: null, actor: { type: 'SYSTEM' }, reason: '<img src=x onerror=alert(1)>', createdAt: incident.createdAt },
     ] })))
     mount()
     await screen.findByText('Mayor riesgo')
@@ -26,9 +26,31 @@ describe('Prioridad del detalle', () => {
     expect(within(rows[0]).getByText(/Tú/)).toBeInTheDocument()
     expect(rows[0].querySelector('time')).toHaveAttribute('dateTime', change.createdAt)
     expect(within(rows[1]).getByText('Sin prioridad asignada')).toBeInTheDocument()
-    expect(within(rows[1]).getByText(/Sistema/)).toBeInTheDocument()
+    expect(within(rows[1]).getByText(/El sistema/)).toBeInTheDocument()
     expect(within(rows[1]).getByText('<img src=x onerror=alert(1)>')).toBeInTheDocument()
     expect(rows[1].querySelector('img')).toBeNull()
+  })
+  it.each([
+    [{ type: 'STAFF', name: 'Ana López', role: 'OPERATOR' }, 'Ana López · Operador'],
+    [{ type: 'STAFF', name: null, role: null }, 'El personal'],
+    [{ type: 'STAFF' }, 'El personal'],
+  ])('dice quién la cambió (%j) con la hora exacta', async (actor, label) => {
+    server.use(http.get('*/api/v1/incidents/42/priority-changes', () => HttpResponse.json({ items: [{ ...change, actor }] })))
+    mount()
+    await screen.findByText('Mayor riesgo')
+    const time = screen.getByRole('list', { name: 'Cambios de prioridad' }).querySelector('time')!
+    expect(time).toHaveTextContent('1 dic 2026, 11:00')
+    expect(time.closest('small')).toHaveTextContent(`${label} · `)
+  })
+  it('marca como "Sugerida" solo la prioridad que lo fue', async () => {
+    server.use(http.get('*/api/v1/incidents/42/priority-changes', () => HttpResponse.json({ items: [
+      { ...change, assisted: true }, { ...change, id: 1, reason: 'Inicial' },
+    ] })))
+    mount()
+    await screen.findByText('Mayor riesgo')
+    const rows = within(screen.getByRole('list', { name: 'Cambios de prioridad' })).getAllByRole('listitem')
+    expect(within(rows[0]).getByText('Sugerida')).toBeInTheDocument()
+    expect(within(rows[1]).queryByText('Sugerida')).not.toBeInTheDocument()
   })
   it('pide seis filas, preserva cursor opaco, elimina repetidas y termina la paginación', async () => {
     const queries: URLSearchParams[] = []
