@@ -70,7 +70,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `loadContent`: deja de ser `@Transactional`. Las comprobaciones de estado y de permisos van antes de leer el almacén, como ahora.
 - **Tests:** en la misma clase del paso 4, `keylessUpload_whileStorageIsWriting_holdsNoConnection` y `download_whileStorageIsReading_holdsNoConnection`. Siguen en verde sin cambios `upload_whenTransactionRollsBack_deletesStoredFile` y `upload_withActiveObject_whenTransactionRollsBack_deletesFromObjectStore`.
 - **Verificar:** `./mvnw -Dtest='Attachment*Test,Incident*Test,CitizenReportAccessIntegrationTest,TechnicianIncidentAccess*Test' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. `LOCAL` y `OBJECT` a la vez, y permisos (criterios 5, 6 y 7)
 

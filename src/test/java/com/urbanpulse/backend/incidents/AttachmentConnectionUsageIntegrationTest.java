@@ -3,8 +3,10 @@ package com.urbanpulse.backend.incidents;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
+import com.jayway.jsonpath.JsonPath;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
@@ -28,6 +30,7 @@ import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.Resource;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -76,6 +79,12 @@ class AttachmentConnectionUsageIntegrationTest {
             return super.store(storageKey, content);
         }
 
+        @Override
+        public Resource load(String storageKey) {
+            waitIfPaused();
+            return super.load(storageKey);
+        }
+
         private void waitIfPaused() {
             entered.countDown();
             try {
@@ -119,6 +128,19 @@ class AttachmentConnectionUsageIntegrationTest {
     @Test
     void keyedUpload_whileStorageIsWriting_holdsNoConnection() throws Exception {
         assertHoldsNoConnection(upload().header("Idempotency-Key", UUID.randomUUID().toString()), 201);
+    }
+
+    @Test
+    void keylessUpload_whileStorageIsWriting_holdsNoConnection() throws Exception {
+        assertHoldsNoConnection(upload(), 201);
+    }
+
+    @Test
+    void download_whileStorageIsReading_holdsNoConnection() throws Exception {
+        String created = mvc.perform(upload()).andReturn().getResponse().getContentAsString();
+        long attachmentId = JsonPath.<Number>read(created, "$.id").longValue();
+
+        assertHoldsNoConnection(get("/api/v1/attachments/{id}/content", attachmentId), 200);
     }
 
     private MockMultipartHttpServletRequestBuilder upload() {

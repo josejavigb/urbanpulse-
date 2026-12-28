@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Limit;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -95,7 +96,8 @@ class AttachmentServiceTest {
     private AttachmentService serviceWithActive(StorageLocation active) {
         AttachmentService created = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage, objectStorage), active), currentUserService,
-                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class));
+                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class),
+                mock(PlatformTransactionManager.class));
         clearInvocations(storage, objectStorage);
         return created;
     }
@@ -455,7 +457,8 @@ class AttachmentServiceTest {
         // given: en produccion solo hay disco, y la fila apunta a OBJECT
         service = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage), StorageLocation.LOCAL), currentUserService,
-                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class));
+                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class),
+                mock(PlatformTransactionManager.class));
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachmentOf(StorageLocation.OBJECT)));
 
         // when

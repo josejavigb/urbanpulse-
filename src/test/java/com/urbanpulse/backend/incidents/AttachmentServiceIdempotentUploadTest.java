@@ -19,6 +19,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
@@ -82,7 +83,8 @@ class AttachmentServiceIdempotentUploadTest {
         when(storage.location()).thenReturn(StorageLocation.OBJECT);
         service = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage), StorageLocation.OBJECT), currentUserService,
-                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class));
+                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class),
+                mock(PlatformTransactionManager.class));
         // El selector pregunta la ubicacion al construirse; esa llamada no cuenta en los verify.
         clearInvocations(storage);
         when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
