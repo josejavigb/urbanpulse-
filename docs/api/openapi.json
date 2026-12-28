@@ -220,6 +220,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "incidentUuid": {
+            "format": "uuid",
+            "type": "string"
+          },
           "occurredAt": {
             "format": "date-time",
             "type": "string"

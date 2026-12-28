@@ -37,6 +37,7 @@ const adminItems: Item[] = [
 // El auditor solo lee la auditoría (spec frontend/019)
 const auditorItems: Item[] = [
   { to: '/audit-logs', label: 'Auditoría', Icon: ListIcon },
+  { to: '/audit-panel', label: 'Panel', Icon: ListIcon },
 ]
 
 const itemsOf: Record<Role, Item[]> = {

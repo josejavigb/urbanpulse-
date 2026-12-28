@@ -245,7 +245,9 @@ class IncidentMergeIntegrationTest {
                 .isInstanceOf(IdempotencyKeyInProgressException.class);
 
         release.countDown();
-        assertThat(service.merge(a, b, "duplicada", key)).isNotNull().isEqualTo(first.get(20, TimeUnit.SECONDS));
+        // Espera al commit de la primera: soltar el latch no lo garantiza
+        IncidentMergeResult committed = first.get(20, TimeUnit.SECONDS);
+        assertThat(service.merge(a, b, "duplicada", key)).isNotNull().isEqualTo(committed);
     }
 
     @Test

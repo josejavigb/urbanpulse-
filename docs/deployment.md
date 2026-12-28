@@ -12,7 +12,7 @@ Hoy UrbanPulse **solo se ejecuta en local**: PostgreSQL 16 y Mailpit con Docker 
 
 | Pieza | Qué es | Necesita |
 |---|---|---|
-| Backend | Un `.jar` de Spring Boot (Java 17) | PostgreSQL 16, un directorio para los adjuntos y, para el correo, un servidor SMTP |
+| Backend | Un `.jar` de Spring Boot (Java 17) | PostgreSQL 16, un depósito privado compatible con S3 para los adjuntos nuevos (o un directorio, con `LOCAL`) y, para el correo, un servidor SMTP |
 | Frontend | Ficheros estáticos (`frontend/dist/`) | Un servidor web que los sirva y reenvíe `/api` al backend |
 | Base de datos | PostgreSQL 16 | Nada más: el backend crea y actualiza el esquema al arrancar (Flyway) |
 
@@ -52,7 +52,12 @@ La configuración se lee de variables de entorno (Twelve-Factor). `application.y
 | `SERVER_PORT` | `8080` | Puerto HTTP del backend |
 | `JWT_PRIVATE_KEY` | **ninguno: obligatorio** | Clave privada RSA de 2048 bits o más que firma los tokens (ADR-0024), en PEM o en Base64 en una línea. Solo la tiene el monolito. Se genera con `node scripts/jwt-keys.mjs`. Sin ella, el backend no arranca |
 | `JWT_PUBLIC_KEY` | **ninguno: obligatorio** | Clave pública del mismo par, que verifica los tokens. La tienen el monolito y cada servicio que verifique tokens. Si no es pareja de la privada, el backend no arranca. El servicio de auditoría tampoco arranca sin ella. Los tests generan su propio par en memoria, así que el CI no necesita ninguna de las dos |
-| `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos (se crea al arrancar). Fuera de local, en un volumen persistente (deuda D-13) |
+| `URBANPULSE_STORAGE_PATH` | `./data/attachments` | Directorio de los adjuntos en disco (se crea al arrancar). Fuera de local, en un volumen persistente (deuda D-13) |
+| `URBANPULSE_STORAGE_ACTIVE_LOCATION` | `LOCAL` (en Docker Compose, `OBJECT`) | Dónde se guardan los adjuntos nuevos: `LOCAL`, en disco; `OBJECT`, en el depósito (ver "Adjuntos") |
+| `URBANPULSE_STORAGE_S3_BUCKET` | vacía (en Docker Compose, `urbanpulse-attachments`) | Depósito privado, uno por base de datos. Vacía, no hay almacén externo, y con `OBJECT` el backend no arranca |
+| `URBANPULSE_STORAGE_S3_ENDPOINT` | vacía (en Docker Compose, `http://object-store:8333`) | Dirección del almacén. En AWS, vacía: la da la región |
+| `URBANPULSE_STORAGE_S3_REGION` | `us-east-1` | Región del depósito |
+| `URBANPULSE_STORAGE_S3_ACCESS_KEY` y `URBANPULSE_STORAGE_S3_SECRET_KEY` | vacías (en Docker Compose, `urbanpulse`) | Credenciales del almacén. La segunda es un secreto. En AWS, vacías si la instancia tiene un rol. Con solo una de las dos, el backend no arranca |
 | `URBANPULSE_AUTO_CLOSE_DAYS` | `7` | Días que una incidencia sigue en `RESOLVED` sin reabrir antes de cerrarse sola (spec `lifecycle/006`). Es el plazo general: el `ADMIN` puede fijar otro por categoría (spec `lifecycle/017`) |
 | `URBANPULSE_AUTO_CLOSE_WARNING_DAYS` | `2` | Días antes del cierre automático en que se avisa al ciudadano, en la app y, si lo tiene activo, por correo (spec `lifecycle/017`); `0` desactiva el aviso. Con un valor negativo el backend no arranca. Con 3 o más, una categoría con el plazo mínimo (3 días) recibe el aviso en la primera ejecución después de resolverse, sin el día de margen de la decisión 2 de la spec |
 | `URBANPULSE_AUTO_CLOSE_CRON` | `0 0 3 * * *` | Cuándo corre el cierre automático: cron de Spring (segundo, minuto, hora, día, mes, día de la semana) en la zona horaria del servidor; `-` lo desactiva |
@@ -102,6 +107,24 @@ Las notificaciones se envían también por correo a quien lo activa (ADR-0013, s
 - **Hasta 3 intentos por correo, solo si el servidor rechaza la conexión** (`URBANPULSE_MAIL_MAX_ATTEMPTS`). Cualquier otro fallo queda en `FAILED` sin reintentar, porque el correo podría haber llegado. El envío se reserva (`SENDING`) antes de intentarlo, así que un reenvío del evento no lo duplica (spec `lifecycle/008`).
 - **Tiempos de espera del SMTP:** 5 s para conectar, leer y escribir (`spring.mail.properties.mail.smtp.*` en `application.yml`). Sin ellos, un servidor que no responde dejaría colgado el hilo del envío.
 
+### Adjuntos
+
+Las fotos y los vídeos nuevos van a un depósito privado compatible con S3 (ADR-0031, spec `incidents/019`): SeaweedFS en Docker Compose y Amazon S3 en el despliegue. Siempre se suben y se descargan por el backend, que comprueba los permisos; el depósito no se abre a nadie más.
+
+- **En AWS:** `URBANPULSE_STORAGE_ACTIVE_LOCATION=OBJECT`, el depósito y su región. Si el backend se arranca con `docker-compose.yml`, define también como **vacías** `URBANPULSE_STORAGE_S3_ENDPOINT`, `URBANPULSE_STORAGE_S3_ACCESS_KEY` y `URBANPULSE_STORAGE_S3_SECRET_KEY`: si no están definidas, Compose pone las del almacén local. Con el rol de la instancia y el backend en un contenedor, el límite de saltos de los metadatos de la instancia (IMDSv2) tiene que ser 2.
+- **Permisos mínimos**, para el rol o para las credenciales:
+
+  | Permiso | Sobre | Para |
+  |---|---|---|
+  | `s3:PutObject`, `s3:GetObject` y `s3:DeleteObject` | `arn:aws:s3:::<depósito>/*` | Guardar, descargar y borrar |
+  | `s3:ListBucket` | `arn:aws:s3:::<depósito>` | La conciliación, y que un fichero que no existe responda 404 y no 403 |
+
+- **El depósito se crea antes de arrancar**, privado y con el acceso público bloqueado. El backend no lo crea; si no existe, las subidas responden 503 y el log dice `NoSuchBucket`.
+- **Un depósito por base de datos.** La conciliación borra los objetos de más de 24 h que no tienen fila en su base de datos. Dos bases con el mismo depósito se borrarían las fotos una a la otra. También al restaurar una copia de seguridad en otra base: dale otro depósito, con una copia de los objetos.
+- **Hay que conservar el volumen del disco** (`URBANPULSE_STORAGE_PATH`; en Compose, `urbanpulse_attachments`) mientras queden adjuntos `LOCAL`: no se copian al depósito (deuda D-41). En un despliegue sin datos anteriores está vacío.
+- **Volver al disco:** `URBANPULSE_STORAGE_ACTIVE_LOCATION=LOCAL`, sin quitar las variables del depósito, para que los adjuntos que ya están allí se sigan descargando.
+- **Si el almacén no responde**, las incidencias se crean igual y las subidas y descargas de esos adjuntos responden 503. Una subida con `Idempotency-Key` responde 202 si no se sabe si llegó a guardarse, y la conciliación lo resuelve. El motivo del fallo queda en el log del backend, sin la clave del fichero.
+
 ### Datos abiertos
 
 El contexto urbano usa los catálogos del Ayuntamiento de Málaga: barrios, distritos y paradas de la EMT, con licencia CC BY 4.0 y atribución al Ayuntamiento.
@@ -136,9 +159,10 @@ Qué hace con cada respuesta del receptor: un 2xx es entregado; 400, 409, 422 y 
 
 - **`JWT_PRIVATE_KEY` y `JWT_PUBLIC_KEY`:** un par propio, generado para ese entorno y guardado como secreto. La privada solo en el monolito; la pública, también en el servicio de auditoría. Cambiar el par cierra todas las sesiones (ADR-0024).
 - **Base de datos:** credenciales propias, y backups de PostgreSQL.
-- **Adjuntos:** `URBANPULSE_STORAGE_PATH` en un volumen que sobreviva a los reinicios.
+- **Adjuntos:** un depósito privado propio de ese entorno, con los permisos mínimos y sus variables ([cómo](#adjuntos)). Si hay adjuntos en disco, `URBANPULSE_STORAGE_PATH` en un volumen que sobreviva a los reinicios.
 - **Correo:** las variables `SPRING_MAIL_*` de un SMTP real, o asumir que no se envía correo.
 - **Web:** HTTPS, y el proxy de `/api` en el servidor web.
+- **Log de accesos del proxy:** sin los parámetros de la dirección. En `/audit-panel` y `/audit/api` llevan el UUID de la incidencia, que no debe quedar en ningún log (DD-001, 7.5). El formato por defecto de nginx los guarda: usa uno propio con `$uri` en lugar de `$request`, y sin `$http_referer`.
 - **Mapas:** las teselas públicas de OpenStreetMap valen para la v1 y las demos, no para tráfico real (ADR-0012).
 - **Perfil:** nunca el perfil `dev`.
 - **Observabilidad:** el puerto de gestión, Prometheus y Grafana nunca abiertos a internet, y `GRAFANA_ADMIN_PASSWORD` como secreto del entorno.

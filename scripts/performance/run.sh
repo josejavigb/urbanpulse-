@@ -99,8 +99,11 @@ for ((rep = 1; rep <= REPETITIONS; rep++)); do
 
   docker compose stop backend >/dev/null 2>&1 || true
   node scripts/volume-data/volume.mjs restore "$SIZE" || fail "no se pudo restaurar urbanpulse_ref_$SIZE (¿generada y verificada?)"
+  # Con otra base, también otros adjuntos: la conciliación sigue activa y borra los ficheros sin fila (spec incidents/019)
   BACKEND_DB_NAME="$DATABASE" SPRING_PROFILES_ACTIVE="$PROFILES" SPRING_APPLICATION_JSON="$SPRING_JSON" \
-    docker compose --profile app up -d --no-build backend >/dev/null || fail "no se pudo arrancar el backend"
+  BACKEND_ATTACHMENTS_VOLUME=urbanpulse_bench_attachments \
+  URBANPULSE_STORAGE_S3_BUCKET=urbanpulse-bench-attachments \
+    docker compose --profile app up -d --no-build object-store backend >/dev/null || fail "no se pudo arrancar el backend"
   wait_backend || fail "el backend no responde en $API_URL (docker compose logs backend)"
 
   node scripts/performance/kit/meta.mjs start "$DIR/meta.json" --experiment "$EXPERIMENT" --condition "$CONDITION" \
