@@ -53,7 +53,8 @@ services:
       # Configuración de una condición de medición, p. ej. sin histogramas (spec shared/002, decisión 13); vacía por defecto
       SPRING_APPLICATION_JSON: ${SPRING_APPLICATION_JSON:-}
     volumes:
-      - urbanpulse_attachments:/data/attachments
+      # Las mediciones usan su propio volumen y su propio depósito: la conciliación borra los ficheros sin fila en su base
+      - ${BACKEND_ATTACHMENTS_VOLUME:-urbanpulse_attachments}:/data/attachments
     # Solo la API. El puerto de gestión (8081, métricas y salud) no se publica: Prometheus lo lee por la red interna
     ports:
       - "8080:8080"
@@ -72,7 +73,7 @@ services:
     command:
       - mini
       - -dir=/data
-      - -bucket=urbanpulse-attachments
+      - -bucket=urbanpulse-attachments,urbanpulse-bench-attachments
       - -webdav=false
       - -admin.ui=false
       - -master.telemetry=false
@@ -250,6 +251,7 @@ services:
 volumes:
   urbanpulse_pgdata:
   urbanpulse_attachments:
+  urbanpulse_bench_attachments:
   urbanpulse_objects:
   urbanpulse_audit_pgdata:
   urbanpulse_external_data_pgdata:
