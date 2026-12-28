@@ -63,7 +63,7 @@ Sin `recordStats`, las métricas salen a cero.
 - Ficheros: `IndicatorsCacheLimitsIntegrationTest` (1 s y 2 resultados), `IndicatorsCacheDisabledIntegrationTest` (`spring.cache.type=none`) e `IndicatorsCacheMetricsIntegrationTest`, nuevos.
 - Test que lo demuestra: criterios 7 y 15, el 8 y el 18. El 19, con `OpenApiContractTest` sin regenerar el contrato.
 - Verificar: `./mvnw -q -Dtest='IndicatorsCache*Test,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Medir antes y después
 
