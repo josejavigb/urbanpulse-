@@ -74,7 +74,7 @@ Van en una sola PR, con `Closes #382`. Los comandos se lanzan desde la raíz, en
 - Ficheros: `prueba.mjs`.
 - Test que lo demuestra: el recorrido completo, con los criterios 1 a 7 en verde.
 - Verificar: `node docs/specs/lifecycle/028-auditoria-parada/prueba.mjs; echo $?` da 0
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Que la prueba sabe fallar
 
