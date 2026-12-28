@@ -260,6 +260,8 @@ flowchart LR
 
 **El panel** es una pantalla nueva para el auditor y el administrador, con dos partes: la historia de una incidencia y los cuatro indicadores con su selector de periodo. El servicio solo conoce el UUID, así que se busca por él; si se parte del número de una incidencia, la pantalla saca su UUID del detalle del monolito. La maqueta está en el issue #206.
 
+*(27 de diciembre de 2026)* El UUID no sale del detalle de la incidencia, porque el auditor no puede leerlo. La historia se abre desde un evento del panel o desde el registro de la aplicación (`/audit-logs`), que se filtra por el número y devuelve ya el UUID de cada entrada ([spec `frontend/022`](../specs/frontend/022-panel-de-auditoria/spec.md)).
+
 **Qué enseña cada panel:** el de auditoría muestra la actividad y la trazabilidad (quién hizo qué y cuándo); el de operación (DD-006) muestra cómo va el trabajo. Si los dos enseñan algo parecido, se calcula con la misma definición, para que no salgan dos cifras distintas para lo mismo.
 
 ### 7.3. Modelo y gestión de datos
