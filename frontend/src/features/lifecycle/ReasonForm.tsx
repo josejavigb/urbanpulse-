@@ -9,8 +9,6 @@ import { TextField } from '../../ui/TextField'
 import { ActionError } from './ActionError'
 import { lifecycleMessages } from './lifecycleMessages'
 
-const MAX_REASON = 2000
-
 type Props = {
   /** Título del formulario; sin él, el de la tarjeta que lo contiene */
   title?: string
@@ -19,6 +17,8 @@ type Props = {
   reasonLabel?: string
   /** Quién leerá el motivo (READ_BY) */
   hint: string
+  /** Longitud máxima del motivo; sin ella, la del ciclo de vida */
+  maxLength?: number
   /** Textos de los code de error de esta acción */
   messages?: Record<string, UserMessage>
   /** Campos que van antes del motivo (departamento, prioridad) */
@@ -41,11 +41,11 @@ type Props = {
 }
 
 /**
- * El campo del motivo de una acción del ciclo de vida (spec frontend/002, criterios 2 y 4): obligatorio, hasta 2000
- * caracteres con contador, y los errores por code, nunca por el texto del servidor.
+ * El campo del motivo de una acción del ciclo de vida (spec frontend/002, criterios 2 y 4): obligatorio, con
+ * contador, y los errores por code, nunca por el texto del servidor.
  */
 export function ReasonForm({
-  title, confirmLabel = 'Confirmar', reasonLabel = 'Motivo', hint, messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, notice, onSubmit, onCancel, onDone, onSending, onRefresh,
+  title, confirmLabel = 'Confirmar', reasonLabel = 'Motivo', hint, maxLength = 2000, messages = lifecycleMessages, extraFields, validateExtra, onFieldErrors, onCodeError, notice, onSubmit, onCancel, onDone, onSending, onRefresh,
 }: Props) {
   const noticeId = useId()
   const [reason, setReason] = useState('')
@@ -87,7 +87,7 @@ export function ReasonForm({
     <form className="up-lifecycle__form" onSubmit={submit} noValidate aria-describedby={notice ? noticeId : undefined}>
       {title ? <h3 className="up-lifecycle__form-title">{title}</h3> : null}
       {extraFields}
-      <TextField label={reasonLabel} value={reason} onChange={setReason} error={reasonError} hint={hint} multiline showCounter maxLength={MAX_REASON} />
+      <TextField label={reasonLabel} value={reason} onChange={setReason} error={reasonError} hint={hint} multiline showCounter maxLength={maxLength} />
       {error ? (
         <ActionError
           error={error.cause}

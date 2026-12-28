@@ -192,10 +192,10 @@ describe('StaffActionPanel: acciones con motivo (criterios 2, 3 y 4)', () => {
     ['REPORTED', 'Validar', 'Motivo', 'Solo lo ve el personal'],
     ['VALIDATED', 'Asignar a un departamento', 'Motivo', 'Solo lo ve el personal'],
     ['REPORTED', 'Cambiar prioridad', 'Motivo', 'Solo lo ve el personal'],
-    ['REPORTED', 'Pedir información', 'Motivo', 'Lo verá quien la reportó'],
-    ['VALIDATED', 'Rechazar', 'Motivo', 'Lo verá quien la reportó'],
-    ['RESOLVED', 'Cerrar', 'Qué has comprobado', 'Lo verá quien la reportó'],
-    ['RESOLVED', 'Reabrir', 'Motivo', 'Lo verá quien la reportó'],
+    ['REPORTED', 'Pedir información', 'Motivo', 'Lo verán todas las personas que la hayan reportado'],
+    ['VALIDATED', 'Rechazar', 'Motivo', 'Lo verán todas las personas que la hayan reportado'],
+    ['RESOLVED', 'Cerrar', 'Qué has comprobado', 'Lo verán todas las personas que la hayan reportado'],
+    ['RESOLVED', 'Reabrir', 'Motivo', 'Lo verán todas las personas que la hayan reportado'],
   ] as const)('en %s, "%s" dice quién leerá lo escrito (spec lifecycle/027, criterio 30)', async (status, label, field, text) => {
     departmentsRespond([{ id: 4, name: 'Limpieza', active: true }])
     renderPanel('OPERATOR', status)

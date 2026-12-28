@@ -18,7 +18,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `src/api/client.test.ts`: la cabecera llega, y el token no se puede pisar.
   - `src/lib/idempotencyKey.test.ts`, nuevo: formato UUID v4, dos claves distintas y funciona sin `crypto.randomUUID`.
 - Verificar: `npx vitest run src/api/client.test.ts src/lib/idempotencyKey.test.ts`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Número y lista de reportes (criterios 1 a 5)
 
@@ -34,7 +34,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - el ciudadano no ve nada y no se pide la lista;
   - segunda página, error con «Reintentar reportes» y el resto del detalle a la vista.
 - Verificar: `npx vitest run src/features/incidents/detail`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Quién escribió cada comentario (criterio 6)
 
@@ -46,7 +46,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `detail/detailActorLabel.test.ts`, nuevo: tú, un reportante, otro reportante, personal, sistema y desconocido con la lista a medias.
   - `detail/IncidentReports.test.tsx`: los comentarios de Ana y de Luis dicen «Persona que reportó» y el del operador, «Personal»; si la lista falla, el de Luis dice «Personal o persona que reportó».
 - Verificar: `npx vitest run src/features/incidents/detail`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. «Lo verán todas las personas que la hayan reportado» (criterio 14)
 
@@ -57,7 +57,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `src/features/lifecycle/StaffActionPanel.test.tsx` (José), cuatro casos;
   - `detail/IncidentActions.test.tsx` y `detail/IncidentIntervention.test.tsx` (Juanjo), un caso y dos comprobaciones.
 - Verificar: `npx vitest run src/features/lifecycle src/features/incidents/detail` y `grep -rn "quien la reportó" src`, sin resultados
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. El formulario del motivo, reutilizable al separar (criterios 8 y 10)
 
@@ -68,14 +68,14 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - «0 / 2000» por defecto y «0 / 500» con `maxLength`;
   - con cada uno de los tres códigos aparece el botón y el motivo sigue escrito; con `IDEMPOTENCY_KEY_IN_PROGRESS`, no aparece.
 - Verificar: `npx vitest run src/features/lifecycle`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Separar (criterios 7 a 13)
 
 - Ficheros:
   - `detail/detailApi.ts` (Juanjo): `split(incidentId, reportId, reason, key)`.
   - `detail/IncidentReports.tsx`:
-    - «Separar reporte» en cada uno, con `aria-label` «Separar el reporte 102», según la decisión 2;
+    - «Separar reporte» en cada uno, con `aria-label` «Separar reporte 102», que contiene el texto visible, según la decisión 2;
     - `ReasonForm` debajo de la lista, con los textos de la spec, la clave creada al abrirlo y el foco en el contenedor;
     - el resultado, con el enlace a la incidencia nueva, en una región `aria-live`.
   - La tarjeta sigue a la vista mientras haya un formulario abierto o un resultado, aunque quede un solo reporte.
@@ -88,7 +88,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `TECHNICIAN`, `ADMIN`, `CLOSED` y `REJECTED`, sin botón; `RESOLVED`, con botón;
   - al abrir, el foco está en el formulario; al enviar, los dos botones están desactivados.
 - Verificar: `npx vitest run src/features/incidents/detail src/features/lifecycle`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Prueba real y en el móvil (criterios 9, 15 y 16)
 
@@ -111,28 +111,28 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - 320, 360, 390, 768 y 1366 px, en los dos temas, solo con el teclado, y con un título de 200 caracteres sin espacios;
   - en un móvil de verdad, por `http://<ip-del-ordenador>:5173` (`npm run dev -- --host`).
 - **Sin probar todavía:** el historial y los avisos de los ciudadanos tras separar, que dependen de la deuda D-35 (José).
-- [ ] Hecho
+- [x] Hecho, salvo la prueba en un móvil de verdad, que queda pendiente ([verificacion.md](verificacion.md))
 
 ### 8. Documentos
 
 - Ficheros, en `../docs/` y la raíz:
-  - `specs/frontend/deuda-tecnica.md`: una entrada nueva, porque la web decide con el estado y el número de reportes si ofrece separar (decisión 2). `D-F5` ya la usa la rama del panel: comprueba el siguiente número libre;
+  - `specs/frontend/deuda-tecnica.md`: dos entradas nuevas: la web decide con el estado y el número de reportes si ofrece separar (decisión 2), y con un solo reporte no reconoce a otro reportante (criterio 6). `D-F5` ya la usa la rama del panel: comprueba el siguiente número libre;
   - `specs/frontend/023-unir-y-separar-reportes/`: este plan con sus pasos marcados. La spec sigue en `aprobada` hasta la entrega 2;
   - `CHANGELOG.md`: entradas en `[Unreleased]`, en *Added* y en *Changed* (el texto de la decisión 6).
 - Verificar, en la raíz: `git diff origin/develop -- CHANGELOG.md | grep '^-[^-]'`, sin resultados
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint && npm run build && npm test` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio tiene su test:
+- [x] `npm run lint && npm run build && npm test` en verde (2026-12-28: lint sin errores, build correcto, `Test Files 77 passed (77)`, `Tests 991 passed (991)`)
+- [x] Cada criterio tiene su test:
   - 1 a 5 → `IncidentReports.test.tsx`
   - 6 → `detailActorLabel.test.ts` e `IncidentReports.test.tsx`
   - 7 a 13 → `IncidentReports.test.tsx` y `ReasonForm.test.tsx`
   - 14 → `StaffActionPanel.test.tsx`, `IncidentActions.test.tsx` e `IncidentIntervention.test.tsx`
   - 15 → prueba a mano, `verificacion.md`
   - 16 → `idempotencyKey.test.ts` y prueba a mano
-- [ ] `docs/api/openapi.json` no cambia, ni nada fuera de `frontend/`, `docs/` y `CHANGELOG.md`
+- [x] `docs/api/openapi.json` no cambia, ni nada fuera de `frontend/`, `docs/` y `CHANGELOG.md`
 - [ ] Revisiones pedidas: José (pasos 4 y 5), Juanjo (`detail/`) y Nacho (`client.ts`)
 
 El backend no cambia, así que no hace falta `./mvnw verify` en local: lo ejecuta el CI.
