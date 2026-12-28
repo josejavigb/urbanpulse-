@@ -27,6 +27,7 @@
 .id-reports { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; list-style: none; padding: 0; margin: 0; }
 .id-reports li { background: var(--up-bg); border-radius: var(--up-radius-sm); padding: 16px; }
 .id-reports .up-button { margin-top: 12px; }
+.id-split > [aria-live] > .up-alert { margin-top: 20px; }
 .id-split a { display: flex; align-items: center; min-height: var(--up-tap); }
 .id-reports h3 { margin: 8px 0 0; font-size: 1rem; overflow-wrap: anywhere; }
 .id-gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: start; }

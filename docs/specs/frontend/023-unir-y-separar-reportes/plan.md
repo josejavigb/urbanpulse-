@@ -111,7 +111,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - 320, 360, 390, 768 y 1366 px, en los dos temas, solo con el teclado, y con un título de 200 caracteres sin espacios;
   - en un móvil de verdad, por `http://<ip-del-ordenador>:5173` (`npm run dev -- --host`).
 - **Sin probar todavía:** el historial y los avisos de los ciudadanos tras separar, que dependen de la deuda D-35 (José).
-- [ ] Hecho
+- [x] Hecho, salvo la prueba en un móvil de verdad, que queda pendiente ([verificacion.md](verificacion.md))
 
 ### 8. Documentos
 
