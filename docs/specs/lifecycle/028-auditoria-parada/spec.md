@@ -99,7 +99,7 @@ N son las acciones hechas durante la caída: 50 altas y 50 validaciones, 100 en 
 **El guion**
 
 8. Dada una ejecución, entonces enseña la mediana, el p95 y el máximo de cada acción, con el servicio en marcha y parado, y cuánto ha tardado en ponerse al día.
-9. Dada una comprobación que falla, entonces dice cuál y termina con 1. Si no puede acabar la prueba, termina con 70.
+9. Dada una comprobación que falla, entonces dice cuál y termina con 1. Si no puede acabar la prueba o quitar sus contenedores, termina con 70.
 10. Dado cualquier final, también con Ctrl+C, entonces quita sus contenedores y conserva sus volúmenes, y dice cómo se llaman.
 11. Dada cualquier ejecución, entonces ningún secreto aparece en la salida ni se escribe en un fichero.
 

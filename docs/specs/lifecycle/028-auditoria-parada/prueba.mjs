@@ -2,7 +2,7 @@
 // Prueba con el servicio de auditoría parado (spec lifecycle/028): la aplicación sigue funcionando y, al volver, no
 // falta ni se repite ningún registro. Monta su propio entorno con prueba.compose.yml.
 // Uso: node docs/specs/lifecycle/028-auditoria-parada/prueba.mjs
-// Termina con 0 si todo va bien, 1 si falla alguna comprobación y 70 si no puede terminar.
+// Termina con 0 si todo va bien, 1 si falla alguna comprobación y 70 si no puede terminar o quitar sus contenedores.
 import { spawn, spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { join, resolve } from 'node:path'
@@ -65,7 +65,7 @@ function prepareEnv(project) {
   })
 }
 
-/** Quita los contenedores de este proyecto. Los volúmenes se quedan: borrarlos lo decide la persona. */
+/** Quita los contenedores de este proyecto y dice si ha podido. Los volúmenes se quedan: borrarlos lo decide la persona. */
 function stopEnvironment(project) {
   log(`Quitando los contenedores de ${project}...`)
   const down = spawnSync('docker', ['compose', 'down'], { stdio: 'ignore' })
@@ -73,6 +73,7 @@ function stopEnvironment(project) {
   const volumes = spawnSync('docker', ['volume', 'ls', '-q', '--filter', `label=com.docker.compose.project=${project}`],
     { encoding: 'utf8' }).stdout?.trim().split('\n').filter(Boolean) ?? []
   if (volumes.length > 0) console.log(`Quedan estos volúmenes, por si quieres borrarlos: ${volumes.join(' ')}`)
+  return down.status === 0
 }
 
 // --- Lo que hay en las dos bases: solo lecturas ---
@@ -261,15 +262,15 @@ async function main() {
   // El registro de auditoría no se puede vaciar: cada ejecución, un proyecto y unos volúmenes nuevos
   const project = `urbanpulse-outage-${new Date().toISOString().replace(/\D/g, '').slice(0, 14)}`
   prepareEnv(project)
+  let exitCode = 70
   try {
     console.log(`\n${report(await outage())}\n`)
-    return checks.every(Boolean) ? 0 : 1
+    exitCode = checks.every(Boolean) ? 0 : 1
   } catch (failure) {
     console.error(signal.aborted ? 'Prueba interrumpida.' : `No se ha podido terminar la prueba. ${failure.message}`)
-    return 70
-  } finally {
-    stopEnvironment(project)
   }
+  const removed = stopEnvironment(project)
+  return exitCode === 0 && !removed ? 70 : exitCode
 }
 
 process.exitCode = await main()

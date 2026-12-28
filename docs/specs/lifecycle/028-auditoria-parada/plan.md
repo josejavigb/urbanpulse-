@@ -114,7 +114,7 @@ Una prueba que siempre sale bien no demuestra nada. Se estropea a propósito el 
 | 10 | Paso 1 |
 | 11 | Buscar en la salida del guion cada secreto de esa ejecución, a mano en el paso 1 |
 
-- [ ] `docs/api/openapi.json` y `workspace.dsl`, sin cambios
+- [x] `docs/api/openapi.json` y `workspace.dsl`, sin cambios
 
 ## ¿Qué haría fallar esto?
 
