@@ -18,7 +18,7 @@ Spec: [spec.md](spec.md), criterios 1 a 16 · Issue [#390](https://github.com/jo
   - `src/api/client.test.ts`: la cabecera llega, y el token no se puede pisar.
   - `src/lib/idempotencyKey.test.ts`, nuevo: formato UUID v4, dos claves distintas y funciona sin `crypto.randomUUID`.
 - Verificar: `npx vitest run src/api/client.test.ts src/lib/idempotencyKey.test.ts`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Número y lista de reportes (criterios 1 a 5)
 

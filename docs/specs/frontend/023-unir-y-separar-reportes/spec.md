@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: frontend
 rf: [RF06, RF16]
 autor: Fernando Pinilla Molina
@@ -242,4 +242,4 @@ Los ficheros nuevos son de Fernando: `features/incidents/detail/IncidentReports.
 
 ## Preguntas abiertas
 
-Ninguna impide empezar la entrega 1. Las decisiones 2, 5, 6 y 9 esperan la aprobación de Fernando.
+Ninguna. Fernando aprobó las decisiones el 2026-12-28.
