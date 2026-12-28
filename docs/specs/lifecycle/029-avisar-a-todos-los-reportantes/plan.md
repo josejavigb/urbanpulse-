@@ -24,7 +24,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 ./mvnw -q -Dtest='IncidentServiceTest,IncidentMergeIntegrationTest,IncidentSplitIntegrationTest,CitizenReportAccessIntegrationTest' test
 ```
 
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Confirmar, reabrir y pedir información
 
@@ -39,7 +39,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 ./mvnw -q -Dtest='StatusChangeServiceTest,StatusChangeIntegrationTest,LinkedReportersIntegrationTest,LinkedReportersConcurrencyIntegrationTest' test
 ```
 
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Historiales y acciones disponibles
 
@@ -55,7 +55,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 ./mvnw -q -Dtest='AssignmentAndPriorityByRoleIntegrationTest,AvailableActionsIntegrationTest,TechnicianHistoryScopeIntegrationTest,LinkedReportersIntegrationTest' test
 ```
 
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Avisos de estado, de petición de información y de respuesta
 
@@ -69,7 +69,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 ./mvnw -q -Dtest='NotificationListenerTest,NotificationListenerIntegrationTest,NotificationIntegrationTest,EmailNotificationIntegrationTest,LinkedReportersIntegrationTest' test
 ```
 
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Aviso previo al cierre automático
 
@@ -82,7 +82,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 ./mvnw -q -Dtest='AutoCloseWarningsTest,AutoCloseTaskTest,AutoCloseIntegrationTest,AutoCloseByCategoryIntegrationTest' test
 ```
 
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Aviso de la separación
 
@@ -95,7 +95,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 ./mvnw -q -Dtest='NotificationListenerTest,NotificationMessagesTest,EventKeysTest,LinkedReportersIntegrationTest,ModularityTests,OpenApiContractTest' test
 ```
 
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Documentos
 
@@ -104,7 +104,7 @@ Cada paso deja el proyecto compilando y sus tests en verde. En los pasos 1 a 3, 
 - Nota fechada en las specs 003, 016, 017 y 023, donde hablan de un solo reportante, y en el DD-004: la separada empieza sin historial, y los destinatarios se leen al crear el aviso.
 - `CHANGELOG.md`.
 - **Verificar:** los enlaces abren y las tablas dicen lo mismo que la spec.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
