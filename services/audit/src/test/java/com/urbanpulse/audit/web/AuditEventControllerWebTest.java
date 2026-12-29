@@ -1,9 +1,5 @@
 package com.urbanpulse.audit.web;
 
-import com.urbanpulse.audit.AuditEventController;
-import com.urbanpulse.audit.AuditEventEnvelope;
-import com.urbanpulse.audit.AuditEventIngestion;
-
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -13,7 +9,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.urbanpulse.audit.AuditEventController;
+import com.urbanpulse.audit.AuditEventEnvelope;
+import com.urbanpulse.audit.AuditEventIngestion;
+import com.urbanpulse.audit.TestTokens;
 import java.util.Map;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -23,15 +24,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
-import java.util.stream.Stream;
-
 @WebMvcTest(AuditEventController.class)
 @Import({ServiceKeyFilter.class, RequestIdFilter.class, ProblemDetailHandler.class})
 class AuditEventControllerWebTest {
+
+    @DynamicPropertySource
+    static void jwtPublicKey(DynamicPropertyRegistry registry) {
+        registry.add("audit.jwt-public-key", TestTokens::publicKey);
+    }
 
     private static final String URL = "/internal/v1/audit-events";
     private static final String UUID_1 = "\"eventId\":\"11111111-1111-1111-1111-111111111111\"";

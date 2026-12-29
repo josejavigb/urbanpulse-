@@ -6,7 +6,8 @@ package com.urbanpulse.backend.incidents.storage;
  */
 public class AttachmentObjectAlreadyExistsException extends IllegalStateException {
 
-    public AttachmentObjectAlreadyExistsException(String storageKey) {
-        super("Ya existe un objeto con la clave " + storageKey);
+    /** Sin la clave fisica: un 500 escribe la excepcion en el log (spec incidents/019, criterio 14). */
+    public AttachmentObjectAlreadyExistsException() {
+        super("Ya existe un objeto con esa clave");
     }
 }

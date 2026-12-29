@@ -78,6 +78,7 @@ const REASONS = {
   assign: ['Corresponde a su departamento.', 'Asignada según la categoría.', 'Prioridad del distrito esta semana.'],
   priority: ['Riesgo para los peatones.', 'Afecta a una zona con mucho tránsito.', 'Hay colegios cerca.', 'Puede esperar a la ronda semanal.', 'Varias quejas de vecinos.'],
   resolve: ['Reparado y comprobado en el lugar.', 'Sustituida la pieza dañada.', 'Limpieza completa de la zona.', 'Ajuste realizado; funciona con normalidad.'],
+  close: ['Comprobado en la zona: está arreglado.', 'La reparación aguanta después de una semana.', 'Revisado con la foto del técnico.', 'Sin nuevos avisos en la zona.'],
   reopen: ['Sigue igual que antes.', 'Se ha vuelto a romper a los pocos días.', 'Solo se arregló una parte.'],
   staffComment: ['Revisado en la ronda de esta mañana.', 'Pendiente de material para la reparación.', 'Se programa la intervención para esta semana.', 'Zona señalizada mientras se repara.'],
 }

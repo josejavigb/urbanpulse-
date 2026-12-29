@@ -10,6 +10,10 @@ fecha: 2026-12-08
 
 Issue: #227 · Depende de la spec `lifecycle/006` (cierre automático, implementada), de `lifecycle/003` y `lifecycle/005` (avisos y correo, implementadas) · Sigue el modelo de la spec `lifecycle/012` (tabla de `lifecycle` por `categoryId`, rutas `ADMIN`, auditoría, bloqueo consultivo y pantalla en `/admin`) · Cierra la deuda D-L16
 
+> **Nota (2026-12-26):** la spec [`lifecycle/023`](../023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia el criterio 1. La respuesta no lleva `updatedBy` ni `updatedAt`. Lo demás de esta spec no cambia.
+
+> **Nota (2026-12-29):** la spec [`lifecycle/029`](../029-avisar-a-todos-los-reportantes/spec.md) cambia la decisión 8. El aviso previo al cierre llega a cada ciudadano que la reportó, con su propio reporte.
+
 ## Objetivo
 
 Que el `ADMIN` pueda dar a cada categoría su propio plazo de cierre automático, y que el ciudadano reciba un aviso antes de que su incidencia resuelta se cierre sola, para que sepa que todavía puede reabrirla (RF12, RF14).

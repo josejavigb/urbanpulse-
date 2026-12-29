@@ -24,7 +24,8 @@ La spec `frontend/007` adapta la estructura compartida: la navegación inferior 
 - **Colores, radios, alto mínimo y fuente:** las variables `--up-*` de `frontend/src/ui/tokens.css`. No escribas un color a mano.
 - **Componentes:** `frontend/src/ui/` (`Button`, `TextField`, `SelectField`, `Alert`, `Card`, `AppHeader`, `StatusBadge`, `PriorityBadge`). Una pantalla con sesión va dentro de `Page` (`frontend/src/app/Page.tsx`), que pone la cabecera.
 - **Textos de error:** `messageFor(code)` de `frontend/src/lib/errors.ts`, con los textos de tus propios `code`.
-- **Quién hizo un cambio o un comentario:** `actorLabel(actorId, currentUserId)` de `frontend/src/lib/actor.ts` ("Tú", "Personal" o "Sistema").
+- **Quién hizo un cambio:** `changeActorLabel(actor)` de `features/incidents/detail` ("Tú", "El personal", "El sistema", "Persona que reportó" o el nombre, si el servidor lo envía).
+- **Quién escribió un comentario:** `actorLabel(actorId, currentUserId)` de `frontend/src/lib/actor.ts` ("Tú" o "Personal").
 - **Fechas:** `relativeTime(instant)` de `frontend/src/lib/format.ts` ("hace 2 h", "ayer"), en hora de Madrid.
 
 ### Reglas que seguimos todos
@@ -74,7 +75,7 @@ Quedan estas cosas que el código tiene que tener en cuenta. Revisa la fila de t
 | Maqueta | Qué pasa | Qué hacer |
 |---|---|---|
 | **Prioridad**, posición, categoría y filtros por estado o **"Urgentes"** en la bandeja y el mapa | El listado actual (`IncidentSummary`) no trae ni prioridad ni posición, y solo filtra por `reporter=me`. La bandeja del personal (RF07) y el mapa (RF08) todavía no tienen endpoint. | El endpoint de la bandeja de P4 debería devolver prioridad, categoría y posición, y filtrar por estado y prioridad. |
-| **Quién** hizo un cambio o un comentario ("Tú", "Personal") | El historial y los comentarios solo traen el id del actor. Con el cierre automático por plazo (spec `lifecycle/006`), el actor del historial es nulo. | `actorLabel(actorId, user.id)`: "Tú", "Personal" o "Sistema". El alta de la incidencia ("Incidencia reportada") sale de su `createdAt` y su `reporterId`, no del historial. |
+| **Quién** hizo un cambio o un comentario | El historial trae `actor`, con lo que puede ver cada rol (spec `lifecycle/023`). Los comentarios solo traen el id de su autor. | `changeActorLabel(actor)` en los historiales y `actorLabel(actorId, user.id)` en los comentarios. El alta de la incidencia ("Incidencia reportada") sale de su `createdAt` y su `reporterId`, no del historial. |
 | **Fotos** en el detalle | `GET /attachments/{id}/content` pide el token, y un `<img src>` no lo manda. | `fetchBlob` de `frontend/src/api/client.ts` y `URL.createObjectURL`, con `revokeObjectURL` al desmontar. |
 | **"Contexto urbano"** en el detalle del operador | Puede tardar en calcularse (ADR-0004), y solo lo ve el `OPERATOR`. | Mostrar "Calculando…", no un error. Al ciudadano no se le muestra. |
 | **Categoría** en tarjetas y detalle ("Alumbrado") | Las incidencias solo traen `categoryId`. | Pedir una vez `GET /api/v1/categories` (sin token) y mostrar el nombre. |

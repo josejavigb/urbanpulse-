@@ -45,6 +45,15 @@ final class LifecycleTestUsers {
         return technicianId;
     }
 
+    /** Crea un usuario con ese rol, para los tests que necesitan que el directorio lo encuentre. */
+    static long create(JdbcTemplate jdbc, String fullName, Role role) {
+        return jdbc.queryForObject("""
+                insert into users (email, password_hash, full_name, role, created_at)
+                values (?, ?, ?, ?, now()) returning id""", Long.class,
+                "lifecycle-" + System.nanoTime() + "-" + NEXT_NAME.incrementAndGet() + "@test.urbanpulse.dev",
+                "x".repeat(60), fullName, role.name());
+    }
+
     /** Borra el técnico de {@link #technicianInScopeOf}. */
     static void removeTechnician(JdbcTemplate jdbc, long technicianId) {
         jdbc.update("delete from user_departments where user_id = ?", technicianId);

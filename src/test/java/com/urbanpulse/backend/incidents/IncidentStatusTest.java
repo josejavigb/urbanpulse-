@@ -19,6 +19,7 @@ class IncidentStatusTest {
             "VALIDATED->REJECTED",
             "VALIDATED->ASSIGNED",
             "ASSIGNED->IN_PROGRESS",
+            "ASSIGNED->REJECTED",
             "IN_PROGRESS->RESOLVED",
             "IN_PROGRESS->ASSIGNED",
             "RESOLVED->CLOSED",
@@ -39,8 +40,8 @@ class IncidentStatusTest {
     }
 
     @Test
-    void canTransitionTo_acrossAllPairs_allowsExactlyTen() {
-        // given: IN_PROGRESS -> ASSIGNED es la décima (spec lifecycle/018, reasignar en curso)
+    void canTransitionTo_acrossAllPairs_allowsExactlyEleven() {
+        // given: las diez de lifecycle/001 y lifecycle/018, y ASSIGNED -> REJECTED (spec lifecycle/027)
         long total = allPairs().count();
 
         // when
@@ -51,7 +52,7 @@ class IncidentStatusTest {
 
         // then
         assertThat(total).isEqualTo(64);
-        assertThat(allowed).isEqualTo(10);
+        assertThat(allowed).isEqualTo(11);
     }
 
     @ParameterizedTest

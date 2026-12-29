@@ -20,11 +20,13 @@ import com.urbanpulse.backend.lifecycle.domain.StatusChange;
 import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import com.urbanpulse.backend.lifecycle.metrics.StatusChangeMetrics;
 import com.urbanpulse.backend.lifecycle.notification.AssignmentWithdrawn;
+import com.urbanpulse.backend.lifecycle.notification.IncidentReturned;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -49,6 +51,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
@@ -100,8 +103,10 @@ class AssignmentServiceTest {
     void setUp() {
         service = new AssignmentService(incidentService, catalogService, currentUserService, assignmentRepository,
                 new StatusChangeRecorder(statusChangeRepository, statusChangeMetrics, eventPublisher), eventPublisher,
-                userDirectory);
+                userDirectory, new ActionRules(incidentService, currentUserService,
+                        new TechnicianAssignmentRules(assignmentRepository, userDirectory), statusChangeRepository));
         when(currentUserService.currentUserId()).thenReturn(OPERATOR_ID);
+        givenRole(Role.OPERATOR);
         when(catalogService.departmentExists(DEPARTMENT_ID)).thenReturn(true);
         when(statusChangeRepository.save(any(StatusChange.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(assignmentRepository.saveAndFlush(any(Assignment.class)))
@@ -139,7 +144,7 @@ class AssignmentServiceTest {
         assertThat(audit.action()).isEqualTo("INCIDENT_ASSIGNED");
         assertThat(audit.resourceType()).isEqualTo("INCIDENT");
         assertThat(audit.resourceId()).isEqualTo(42L);
-        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Motivo: " + REASON);
+        assertThat(audit.detail()).isEqualTo("Departamento: 3. Motivo: " + REASON);
         assertThat(audit.incidentUuid()).isEqualTo(UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"));
         assertThat(audit.fromStatus()).isEqualTo("VALIDATED");
         assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
@@ -187,7 +192,11 @@ class AssignmentServiceTest {
         assertThat(change.getReason()).isEqualTo(REASON);
         assertThat(published(IncidentStatusChanged.class)).isEmpty();
         assertThat(published(AuditableAction.class)).singleElement()
-                .satisfies(audit -> assertThat(audit.detail()).startsWith("ASSIGNED → ASSIGNED. Departamento: 3"));
+                .satisfies(audit -> {
+                    assertThat(audit.detail()).startsWith("Departamento: 3");
+                    assertThat(audit.fromStatus()).isNull();
+                    assertThat(audit.toStatus()).isNull();
+                });
         assertThat(response.status()).isEqualTo(IncidentStatus.ASSIGNED);
     }
 
@@ -496,10 +505,11 @@ class AssignmentServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OPERATOR", "TECHNICIAN", "ADMIN"})
+    @EnumSource(value = Role.class, names = {"OPERATOR", "ADMIN"})
     void history_asStaff_returnsNewestFirst(Role role) {
         // given (criterio 15)
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        givenRole(role);
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(42L, Limit.of(3)))
                 .thenReturn(List.of(assignmentOf(2L), assignmentOf(1L)));
 
@@ -516,9 +526,10 @@ class AssignmentServiceTest {
     @Test
     void history_withToken_queriesAfterCursor() {
         // given
+        givenRole(Role.OPERATOR);
         Instant cursorTime = Instant.parse("2026-10-30T10:00:00Z");
         String token = new PageCursor(cursorTime, 10L).encode();
-        when(incidentService.findById(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(assignmentRepository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
                 .thenReturn(List.of(assignmentOf(9L), assignmentOf(8L), assignmentOf(7L)));
 
@@ -548,7 +559,8 @@ class AssignmentServiceTest {
     @Test
     void history_onMissingIncident_propagates404() {
         // given (criterio 17)
-        when(incidentService.findById(42L)).thenThrow(new IncidentNotFoundException(42L));
+        givenRole(Role.OPERATOR);
+        when(incidentService.currentIncidentIdOf(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(
@@ -561,6 +573,9 @@ class AssignmentServiceTest {
 
     @Test
     void history_withUndecodableToken_throws400WithoutReadingIncidentOrHistory() {
+        // given
+        givenRole(Role.OPERATOR);
+
         // when
         PageCursor.InvalidPageTokenException exception = catchThrowableOfType(
                 () -> service.history(42L, 20, "%%%"), PageCursor.InvalidPageTokenException.class);
@@ -568,6 +583,55 @@ class AssignmentServiceTest {
         // then
         assertThat(exception).isNotNull();
         verifyNoInteractions(incidentService, assignmentRepository);
+    }
+
+    @Test
+    @Tag("regression")
+    void history_asTechnician_returnsOnlyTheActiveAssignmentAndIgnoresTheToken() {
+        // given (spec lifecycle/023, criterio 6)
+        givenRole(Role.TECHNICIAN);
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(assignmentOf(2L)));
+
+        // when
+        CursorPage<AssignmentResponse> page = service.history(42L, 20, "%%%");
+
+        // then
+        assertThat(page.items()).extracting(AssignmentResponse::id).containsExactly(2L);
+        assertThat(page.nextPageToken()).isNull();
+        verify(assignmentRepository).findByIncidentIdAndEndedAtIsNull(42L);
+        verifyNoMoreInteractions(assignmentRepository);
+    }
+
+    @Test
+    void history_withRepeatedPeopleAndTeams_looksEachUpOnce() {
+        // given (spec lifecycle/023, criterio 5)
+        givenRole(Role.OPERATOR);
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
+        Instant start = Instant.parse("2026-10-30T10:00:00Z");
+        Assignment first = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, start, null, 5L);
+        Assignment second = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, start, null, 5L);
+        first.acceptBy(9L);
+        second.acceptBy(9L);
+        ReflectionTestUtils.setField(first, "id", 1L);
+        ReflectionTestUtils.setField(second, "id", 2L);
+        when(assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(42L, Limit.of(21)))
+                .thenReturn(List.of(second, first));
+        when(userDirectory.nameOf(9L)).thenReturn(Optional.of("Marta Díaz"));
+        when(userDirectory.teamNameOf(5L)).thenReturn(Optional.of("Brigada 1"));
+
+        // when
+        CursorPage<AssignmentResponse> page = service.history(42L, 20, null);
+
+        // then
+        assertThat(page.items()).extracting(AssignmentResponse::acceptedByName).containsOnly("Marta Díaz");
+        assertThat(page.items()).extracting(AssignmentResponse::designatedTeamName).containsOnly("Brigada 1");
+        verify(userDirectory).nameOf(9L);
+        verify(userDirectory).teamNameOf(5L);
+    }
+
+    private void givenRole(Role role) {
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
     }
 
     @Test
@@ -585,6 +649,85 @@ class AssignmentServiceTest {
         // when / then
         assertThat(service.incidentIdsAssignedTo(null)).isEmpty();
         verifyNoInteractions(assignmentRepository);
+    }
+
+    // --- Devolver (spec lifecycle/027) ---
+
+    @Test
+    void returnToDepartment_byWhoStartedIt_leavesItInItsDepartmentWithoutTechnicianAndKeepsWhoAssigned() {
+        // given (criterio 7): el operador 5 la asignó al técnico 7 y él la empezó
+        givenRole(Role.TECHNICIAN);
+        givenIncidentIn(IncidentStatus.IN_PROGRESS);
+        Assignment started = Assignment.start(42L, DEPARTMENT_ID, 5L, Instant.parse("2026-10-30T09:00:00Z"), 7L, null);
+        started.acceptBy(7L);
+        when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(started));
+        when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(DEPARTMENT_ID));
+
+        // when
+        IncidentResponse response = service.returnToDepartment(42L, "Falta una pieza");
+
+        // then
+        assertThat(response.status()).isEqualTo(IncidentStatus.ASSIGNED);
+        assertThat(started.isActive()).isFalse();
+        assertThat(started.getTechnicianId()).isEqualTo(7L);
+        Assignment returned = createdAssignment();
+        assertThat(returned.isActive()).isTrue();
+        assertThat(returned.getDepartmentId()).isEqualTo(DEPARTMENT_ID);
+        assertThat(returned.getAssignedBy()).isEqualTo(5L);
+        assertThat(returned.getTechnicianId()).isNull();
+        assertThat(returned.getDesignatedTechnicianId()).isNull();
+        assertThat(returned.getDesignatedTeamId()).isNull();
+        StatusChange change = savedChange();
+        assertThat(change.getActorId()).isEqualTo(7L);
+        assertThat(change.getReason()).isEqualTo("Falta una pieza");
+        assertThat(change.getCreatedAt()).isEqualTo(returned.getStartedAt());
+        assertThat(published(IncidentAssigned.class)).isEmpty();
+        assertThat(published(IncidentReturned.class))
+                .containsExactly(new IncidentReturned(42L, 5L, returned.getStartedAt()));
+        verify(statusChangeMetrics).countAfterCommit(IncidentStatus.ASSIGNED);
+        assertThat(published(AuditableAction.class)).singleElement().satisfies(audit -> {
+            assertThat(audit.action()).isEqualTo("INCIDENT_RETURNED");
+            assertThat(audit.detail()).isEqualTo("Motivo: Falta una pieza");
+            assertThat(audit.fromStatus()).isEqualTo("IN_PROGRESS");
+            assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
+        });
+    }
+
+    @Test
+    void returnToDepartment_withoutTheRole_propagates403AndTouchesNothing() {
+        // given (criterio 9)
+        doThrow(new ForbiddenException()).when(currentUserService).requireAnyRole(Role.TECHNICIAN);
+
+        // when / then
+        assertThatThrownBy(() -> service.returnToDepartment(42L, "Falta una pieza"))
+                .isInstanceOf(ForbiddenException.class);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher,
+                statusChangeMetrics);
+    }
+
+    @Test
+    void returnToDepartment_withoutSession_propagates401AndTouchesNothing() {
+        // given (criterio 9)
+        doThrow(new UnauthenticatedException()).when(currentUserService).requireAnyRole(Role.TECHNICIAN);
+
+        // when / then
+        assertThatThrownBy(() -> service.returnToDepartment(42L, "Falta una pieza"))
+                .isInstanceOf(UnauthenticatedException.class);
+        verifyNoInteractions(incidentService, assignmentRepository, statusChangeRepository, eventPublisher,
+                statusChangeMetrics);
+    }
+
+    @Test
+    void returnToDepartment_outsideTheTechnicianScope_is404BeforeLockingTheRow() {
+        // given (criterio 9)
+        givenRole(Role.TECHNICIAN);
+        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+
+        // when / then
+        assertThatThrownBy(() -> service.returnToDepartment(42L, "Falta una pieza"))
+                .isInstanceOf(IncidentNotFoundException.class);
+        verify(incidentService, never()).findByIdForUpdate(any());
+        assertNothingSaved();
     }
 
     // --- Técnico designado (spec lifecycle/015, parte A) ---
@@ -868,8 +1011,11 @@ class AssignmentServiceTest {
             assertThat(event.designatedTechnicianId()).isEqualTo(TECHNICIAN_ID);
             assertThat(event.designatedTeamId()).isNull();
         });
-        assertThat(published(AuditableAction.class).get(0).detail())
-                .isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Técnico: 9. Motivo: " + REASON);
+        assertThat(published(AuditableAction.class)).singleElement().satisfies(audit -> {
+            assertThat(audit.detail()).isEqualTo("Departamento: 3. Técnico: 9. Motivo: " + REASON);
+            assertThat(audit.fromStatus()).isEqualTo("VALIDATED");
+            assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
+        });
     }
 
     @Test
@@ -886,8 +1032,11 @@ class AssignmentServiceTest {
             assertThat(event.designatedTeamId()).isEqualTo(TEAM_ID);
             assertThat(event.designatedTechnicianId()).isNull();
         });
-        assertThat(published(AuditableAction.class).get(0).detail())
-                .isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Equipo: 5. Motivo: " + REASON);
+        assertThat(published(AuditableAction.class)).singleElement().satisfies(audit -> {
+            assertThat(audit.detail()).isEqualTo("Departamento: 3. Equipo: 5. Motivo: " + REASON);
+            assertThat(audit.fromStatus()).isEqualTo("VALIDATED");
+            assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
+        });
     }
 
     @Test
@@ -948,8 +1097,11 @@ class AssignmentServiceTest {
             assertThat(event.toStatus()).isEqualTo(IncidentStatus.ASSIGNED);
             assertThat(event.actorId()).isEqualTo(OPERATOR_ID);
         });
-        assertThat(events.get(1)).isInstanceOfSatisfying(AuditableAction.class, audit -> assertThat(audit.detail())
-                .isEqualTo("IN_PROGRESS → ASSIGNED. Departamento: 3. Técnico anterior: 9. Motivo: " + REASON));
+        assertThat(events.get(1)).isInstanceOfSatisfying(AuditableAction.class, audit -> {
+            assertThat(audit.detail()).isEqualTo("Departamento: 3. Técnico anterior: 9. Motivo: " + REASON);
+            assertThat(audit.fromStatus()).isEqualTo("IN_PROGRESS");
+            assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
+        });
         IncidentAssigned assigned = (IncidentAssigned) events.get(2);
         assertThat(assigned.departmentId()).isEqualTo(DEPARTMENT_ID);
         assertThat(events.get(3)).isEqualTo(new AssignmentWithdrawn(42L, 9L, assigned.occurredAt()));

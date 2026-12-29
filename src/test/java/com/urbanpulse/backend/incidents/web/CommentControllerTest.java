@@ -54,6 +54,8 @@ class CommentControllerTest {
                         .content("{\"body\":\"" + BODY + "\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(header().string("Location", "http://localhost/api/v1/incidents/42/comments/9"))
+                .andExpect(jsonPath("$.fromReporter").value(true))
+                .andExpect(jsonPath("$.reportId").doesNotExist())
                 .andExpect(jsonPath("$.id").value(9))
                 .andExpect(jsonPath("$.incidentId").value(42))
                 .andExpect(jsonPath("$.authorId").value(1))
@@ -142,6 +144,6 @@ class CommentControllerTest {
     }
 
     private static CommentResponse response() {
-        return new CommentResponse(9L, 42L, 1L, BODY, NOW);
+        return new CommentResponse(9L, 42L, 1L, BODY, NOW, true);
     }
 }

@@ -79,7 +79,13 @@ npm ci
 npm run dev
 ```
 
-El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no hace falta CORS. Antes de arrancar genera los tipos de la API desde `docs/api/openapi.json`.
+El servidor de Vite reenvía `/api` al backend (`localhost:8080`), así que no hace falta CORS. Antes de arrancar genera los tipos de la API desde `docs/api/openapi.json` y `services/audit/docs/openapi.json`.
+
+El panel de auditoría (`/audit-panel`, spec `frontend/022`) lee del servicio de auditoría:
+
+- Vite reenvía `/audit/api` a `localhost:8082`, donde lo publica [Docker Compose](#toda-la-aplicación-con-docker). Para usar otra dirección, `AUDIT_PROXY_TARGET`.
+- Con toda la aplicación en Docker no hay que configurar nada: el backend ya envía los eventos al servicio. Con el backend fuera de Docker hay que activar el envío (`URBANPULSE_AUDIT_MODE` y sus variables, en [deployment.md](deployment.md)).
+- Entra con `auditor@urbanpulse.dev` o `admin@urbanpulse.dev`.
 
 ### Direcciones
 
@@ -119,6 +125,8 @@ node -e "console.log('AUDIT_SERVICE_KEY=' + crypto.randomUUID())" | Add-Content 
 
 Sin Node, escribe la línea a mano con un valor largo que te inventes.
 
+El servicio de auditoría comprueba los tokens con la misma `JWT_PUBLIC_KEY` de tu `.env`. Cómo consultarlo, en [su README](../services/audit/README.md#consultar).
+
 ```bash
 docker compose --profile app up -d --build
 ```
@@ -126,6 +134,7 @@ docker compose --profile app up -d --build
 La web queda en http://localhost:5173 (compilada y servida con `vite preview`, que reenvía `/api` al backend del contenedor), y Swagger y Mailpit siguen en las direcciones de la tabla. El backend usa el perfil `dev`, así que tienes los usuarios de ejemplo.
 
 - No hay recarga en caliente: tras cada cambio de código, vuelve a lanzar el comando con `--build`.
+- Las fotos nuevas van al almacén de objetos `object-store` (SeaweedFS, volumen `urbanpulse_objects`), sin puertos publicados: solo se ven a través del backend. Las anteriores se siguen leyendo del volumen `urbanpulse_attachments`. Fuera de Docker, el backend las guarda en disco, en `./data/attachments`, y no hace falta nada más. Las variables, en [deployment.md](deployment.md#adjuntos).
 - Ocupa los puertos 8080 y 5173, así que no se combina con los pasos 3 y 4.
 - Para pararlo: `docker compose --profile app down` (sin `-v`, conserva los datos). Para vaciar la base de datos, añade `--profile app` también a `docker compose down -v`; sin él, el backend y el frontend siguen en marcha.
 - Si el backend no arranca, mira su log con `docker compose --profile app logs backend`.
@@ -170,7 +179,7 @@ scripts/performance/run.sh exp1-baseline 3                # tres repeticiones de
 node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baseline/base
 ```
 
-`run.sh` restaura la base de referencia en `urbanpulse_bench` antes de cada repetición, arranca el backend contra ella (variable `BACKEND_DB_NAME` de Docker Compose) con `dev,perf`, espera a que no quede trabajo pendiente y deja los resultados en `scripts/performance/results/`, que git ignora. Al terminar, el backend sigue con la configuración de la medición: apunta a `urbanpulse_bench`, con `dev,perf` y, tras la condición `sin-histogramas`, sin histogramas (el panel del p95 del servidor se queda vacío). Para volver al de siempre: `docker compose --profile app up -d backend`. `run.sh` necesita bash (vale el 3.2 de macOS y el de Git Bash en Windows).
+`run.sh` restaura la base de referencia en `urbanpulse_bench` antes de cada repetición, arranca el backend contra ella (variable `BACKEND_DB_NAME` de Docker Compose) con `dev,perf` y con su propio volumen y depósito de adjuntos ([por qué](../scripts/performance/README.md#medir)), espera a que no quede trabajo pendiente y deja los resultados en `scripts/performance/results/`, que git ignora. Al terminar, el backend sigue con la configuración de la medición: apunta a `urbanpulse_bench`, con `dev,perf` y, tras la condición `sin-histogramas`, sin histogramas (el panel del p95 del servidor se queda vacío). Para volver al de siempre: `docker compose --profile app up -d backend`. `run.sh` necesita bash (vale el 3.2 de macOS y el de Git Bash en Windows).
 
 ### Seguir una petición en los logs
 
@@ -193,7 +202,7 @@ Uno por rol, y más personal para repartir el trabajo de la demo. Todos tienen l
 |---|---|---|
 | `ciudadano@urbanpulse.dev` | `CITIZEN` | Crear incidencias, adjuntar fotos, comentar, consultar las suyas y reabrirlas |
 | `operador@urbanpulse.dev` | `OPERATOR` | Validar, rechazar, pedir información, asignar, priorizar y cerrar |
-| `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar y resolver las incidencias asignadas |
+| `tecnico@urbanpulse.dev` | `TECHNICIAN` | Empezar, resolver y devolver las incidencias asignadas |
 | `admin@urbanpulse.dev` | `ADMIN` | Gestionar categorías, departamentos y los departamentos de los técnicos, y consultar la auditoría |
 | `auditor@urbanpulse.dev` | `AUDITOR` | Consultar la auditoría, solo leerla (spec `identity/013`) |
 | De `operador2@` a `operador4@urbanpulse.dev` | `OPERATOR` | Lo mismo que `operador@` |
@@ -313,7 +322,7 @@ En cada PR, GitHub Actions ejecuta `./mvnw -B verify` (job `build`), `npm ci`, `
   ```
 
   Si hay un conflicto en `docs/api/openapi.json`, trae `develop` y vuelve a generarlo; no lo resuelvas a mano (`docs/api/README.md`).
-- **Los tipos TypeScript** de la API se generan solos en `frontend/src/api/generated/` en cada `npm run dev`, `build` y `test`, y no se suben al repositorio. Si cambia `openapi.json`, vuelve a lanzar `npm run dev`.
+- **Los tipos TypeScript** de la API y del servicio de auditoría (`services/audit/docs/openapi.json`) se generan solos en `frontend/src/api/generated/` en cada `npm run dev`, `build` y `test`, y no se suben al repositorio. Si cambia un `openapi.json`, vuelve a lanzar `npm run dev`.
 
 ## Estructura del repositorio
 

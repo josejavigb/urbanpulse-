@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada    # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF02, RF09, RF10, RF11, RF12]
 autor: Jose Javier
@@ -9,6 +9,10 @@ fecha: 2026-12-26
 # 023 · Qué ve y qué puede hacer cada rol
 
 Issue: [#394](https://github.com/josejavigb/urbanpulse-/issues/394)
+
+> **Nota (2026-12-28):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) cambia las dos tablas de acciones. Además, el técnico ve una rechazada si se rechazó ya asignada a su departamento.
+
+> **Nota (2026-12-29):** la spec [`lifecycle/029`](../029-avisar-a-todos-los-reportantes/spec.md) cambia los historiales y las acciones del ciudadano, que salen de la incidencia de su reporte. `REPORTER` es cualquier cambio hecho por un ciudadano que no es quien mira, y otro ciudadano no recibe su motivo.
 
 ## Objetivo
 
@@ -121,7 +125,7 @@ El ciudadano que pide una ajena y el auditor reciben 404, como en el detalle.
 6. **Una sola clase, `ActionRules`, decide el botón y el permiso** (**mantenibilidad**). La usan `available-actions` y todas las acciones de estado, que lo comprueban con la fila bloqueada. La tabla de transiciones sigue en `IncidentStatus.canTransitionTo`. En `:set-priority` decide `incidents`, como hoy, para conservar sus códigos de error; el test de la tabla comprueba que coinciden.
 7. **`available-actions` ayuda a pintar, no autoriza.** Si algo cambia entre medias, la acción responde 409, 403 o 404 (**seguridad**).
 8. **Fuera de sus departamentos, el técnico recibe 404 también al empezar y resolver.** Hoy el 403 y el 409 le dicen que la incidencia existe y en qué estado está. Además, hoy puede resolver quien la empezó y ya no está en el departamento.
-9. **Los historiales no se modifican, y lo impide la base de datos.** Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `status_changes` y `priority_changes`. No se pierde trazabilidad: quién y por qué se siguen guardando ahí y en la auditoría.
+9. **Los historiales no se modifican, y lo impide la base de datos.** Un trigger rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `status_changes` y `priority_changes`. No se pierde trazabilidad: quién y por qué se siguen guardando ahí y en la auditoría. El límite: un administrador de la base puede desactivar el trigger a propósito. Protege de errores y de cambios por SQL normales, no de quien administra la base.
 10. **La respuesta de los plazos y de las sugerencias pierde `updatedBy` y `updatedAt`.** Ninguna pantalla los usa, y el dato está en la auditoría.
 
 ## Justificación del diseño
@@ -151,7 +155,7 @@ El ciudadano que pide una ajena y el auditor reciben 404, como en el detalle.
 </tr>
 <tr>
 <td>Trigger en los historiales</td>
-<td>Nadie reescribe quién hizo qué, tampoco por SQL<br>(<b>fiabilidad</b>)</td>
+<td>Nadie reescribe quién hizo qué, tampoco por SQL, salvo un administrador de la base que desactive el trigger a propósito<br>(<b>fiabilidad</b>)</td>
 <td>Corregir un dato exige una migración, y cuatro tests preparan o limpian sus datos de otra forma<br>(<b>mantenibilidad</b>)</td>
 </tr>
 </table>
@@ -270,7 +274,7 @@ Una migración de `lifecycle` añade los triggers a `status_changes` y `priority
 
 ## Qué deja de valer de otras specs
 
-Cada spec lleva una nota con fecha que enlaza a esta. Su texto no se cambia.
+Cada spec lleva una nota con fecha que enlaza a esta. Su texto no se cambia, salvo el mensaje del panel sin acciones en `frontend/002`.
 
 | Spec | Qué decía | Ahora |
 |---|---|---|
@@ -290,6 +294,13 @@ Cada spec lleva una nota con fecha que enlaza a esta. Su texto no se cambia.
 | [015](../015-asignar-a-tecnico-o-equipo/spec.md) | Criterios 15 y 17: el elegido que dejó el departamento recibe 403 | 404 |
 | [015](../015-asignar-a-tecnico-o-equipo/spec.md) | Criterio 28 y Q-5: la web decide "Empezar" con `teamIds` | Lo dice `available-actions` |
 | [017](../017-plazo-de-cierre-por-categoria/spec.md) | Criterio 1: la respuesta lleva `updatedBy` y `updatedAt` | No los lleva |
+| [018](../018-reasignar-en-curso/spec.md) | Criterio 6 y contrato: tras reasignarla en curso, el técnico anterior recibe 409 al resolver | 404 si pasa a otro departamento, y 409 si sigue en el suyo |
+| [frontend/002](../../frontend/002-acciones-del-personal/spec.md) | Criterio 1 y tabla del panel: la web elige los botones por rol y estado | Los dice `available-actions` |
+| [frontend/002](../../frontend/002-acciones-del-personal/spec.md) | Decisión 1: "Resolver" se muestra a todo técnico | Solo a quien la empezó, en la ficha de intervención |
+| [frontend/002](../../frontend/002-acciones-del-personal/spec.md) | Decisión 4: `INVALID_DEPARTMENT` sale en un aviso general | Sale en su campo, y la lista se vuelve a pedir |
+| [frontend/014](../../frontend/014-departamento-e-historial-de-prioridad/spec.md) | Criterio 3 y contrato: el técnico recibe los dos historiales enteros, y cada cambio lleva el id de quien lo hizo | Recibe solo la asignación activa y el último cambio, y llega `actor` |
+| [frontend/015](../../frontend/015-ficha-de-intervencion-tecnica/spec.md) | Alcance, criterio 1 y contrato: la ficha sale si `technicianId` es el usuario actual | Sale si `available-actions` trae `RESOLVE` |
+| [frontend/015](../../frontend/015-ficha-de-intervencion-tecnica/spec.md) | Alcance: los demás técnicos conservan los formularios de comentario y archivo, también si falla la consulta | No los ven si no pueden aportar o si no se sabe |
 
 ## Impacto en otros módulos
 

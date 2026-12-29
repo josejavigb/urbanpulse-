@@ -103,6 +103,8 @@ public CommentResponse add(Long incidentId, AddCommentCommand command);
 public CursorPage<CommentResponse> findForIncident(Long incidentId, int pageSize, String pageToken);
 ```
 
+> Desde el 2026-12-29, `CommentResponse` lleva también `fromReporter`: verdadero si lo escribió quien reportó la incidencia, y falso si es del personal. No se devuelve de qué reporte viene (issue #390, deuda D-F7 de `frontend`).
+
 Ejemplo para el frontend:
 
 ```http

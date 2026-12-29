@@ -6,9 +6,18 @@ import { Button } from '../../ui/Button'
 import { PriorityBadge } from '../../ui/PriorityBadge'
 import { SelectField } from '../../ui/SelectField'
 import { fetchPrioritySuggestion, setPriority } from './lifecycleApi'
+import { READ_BY } from './readers'
 import { ReasonForm } from './ReasonForm'
 
-type Props = { title: string; incidentId: number; priority?: IncidentPriority; onCancel: () => void; onDone: () => void }
+type Props = {
+  title: string
+  incidentId: number
+  priority?: IncidentPriority
+  onCancel: () => void
+  onDone: () => void
+  onSending?: (sending: boolean) => void
+  onRefresh?: () => void
+}
 
 const PRIORITIES = Object.keys(priorityLabels) as IncidentPriority[]
 const SUGGESTION_CHANGED = ['PRIORITY_SUGGESTION_MISMATCH', 'PRIORITY_SUGGESTION_UNAVAILABLE']
@@ -19,7 +28,7 @@ const SUGGESTION_CHANGED = ['PRIORITY_SUGGESTION_MISMATCH', 'PRIORITY_SUGGESTION
  * lifecycle/012, decisión 12), "Usar la sugerida" la elige y la marca como aceptada; cambiar después el selector quita
  * la aceptación. Sin sugerencia, o si falla su consulta, el formulario es el de siempre.
  */
-export function PriorityForm({ title, incidentId, priority, onCancel, onDone }: Props) {
+export function PriorityForm({ title, incidentId, priority, onCancel, onDone, onSending, onRefresh }: Props) {
   const [chosen, setChosen] = useState('')
   const [chosenError, setChosenError] = useState<string>()
   const [suggested, setSuggested] = useState<IncidentPriority>()
@@ -40,6 +49,7 @@ export function PriorityForm({ title, incidentId, priority, onCancel, onDone }: 
   return (
     <ReasonForm
       title={title}
+      hint={READ_BY.staffOnly}
       extraFields={(
         <>
           <p className="up-lifecycle__current">Prioridad actual: {priority ? <PriorityBadge priority={priority} /> : 'Sin prioridad'}</p>
@@ -95,6 +105,8 @@ export function PriorityForm({ title, incidentId, priority, onCancel, onDone }: 
       }}
       onCancel={onCancel}
       onDone={onDone}
+      onSending={onSending}
+      onRefresh={onRefresh}
     />
   )
 }
