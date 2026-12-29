@@ -69,10 +69,34 @@ test('configuration for the shared runner records exact levels and never supplie
   assert.match(capacityConfig(p, samples).parameters.samplesFingerprint, /^[a-f0-9]{64}$/);
   assert.throws(() => capacityConfig({ ...p, samplesPerScenario: 2 }, samples), /Insufficient/);
 });
-test('volume accounts are never silently reused when the VU budget exceeds available distinct accounts', () => {
-  assert.throws(() => capacityExecution({ ...examples.capacityConstant, maxVUs: 11 }), /accounts/);
+test('regression: map VUs share at most ten accounts while write accounts remain distinct', () => {
+  for (const budget of [8, 10, 11, 50, 100]) {
+    const binding = capacityExecution({ ...examples.capacityConstant, maxVUs: budget });
+    assert.equal(binding.budget, budget);
+    assert.equal(binding.accountCount, Math.min(budget, 10));
+    assert.equal(binding.accountsShared, budget > 10);
+  }
   assert.doesNotThrow(() => capacityExecution({ ...examples.capacityConstant, operation: 'create', maxVUs: 50 }));
   assert.throws(() => capacityExecution({ ...examples.capacityConstant, operation: 'create', maxVUs: 51 }), /accounts/);
+  const create = capacityExecution({ ...examples.capacityConstant, operation: 'create', maxVUs: 50 });
+  assert.equal(create.accountCount, 50);
+  assert.equal(create.accountsShared, false);
+});
+test('regression: both ramping models retain their VU budget independently from map accounts', () => {
+  const vus = structuredClone(examples.capacityVus);
+  vus.stages = [{ kind: 'ramp', durationSeconds: 15, target: 100 }, { kind: 'hold', durationSeconds: 120, target: 100 }];
+  const ramping = { ...examples.capacityRamping, preAllocatedVUs: 50, maxVUs: 100 };
+  for (const profile of [vus, ramping]) {
+    const binding = capacityExecution(profile);
+    assert.equal(binding.budget, 100);
+    assert.equal(binding.accountCount, 10);
+    assert.equal(binding.accountsShared, true);
+  }
+});
+test('regression: generated manifest records VU budget and account sharing explicitly', () => {
+  const config = capacityConfig({ ...examples.capacityConstant, maxVUs: 100 });
+  assert.deepEqual(config.parameters.capacity.accounts, { role: 'operator', count: 10, shared: true });
+  assert.equal(config.parameters.capacity.vuBudget, 100);
 });
 test('all stage boundaries include the previous graceful stop and enforce the kit JWT horizon', () => {
   const { scenarios } = capacityExecution(examples.capacityVus);

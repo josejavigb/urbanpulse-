@@ -1,5 +1,29 @@
 # Plan · 009 · Preparación de capacidad y pico
 
+## Corrección autorizada del adaptador · 28/12/2026 · Refs #238
+
+1. Tests rojos del defecto: maxVUs>10 de mapa debe mantener VUs y limitar
+   cuentas a10; setup real debe autenticar diez operadores. Cambiar solo
+   kit-execution.mjs, capacity.js y capacity-config.mjs, conservando altas y
+   helper de auth/runner. Regresiones Node y VM del módulo k6, sin HTTP real.
+2. Incrementar KIT_VERSION a1.1.0 y registrar cuentas/compartición y presupuesto
+   VU en parámetros del manifiesto/meta. No alterar otros experimentos ni kit/SLO.
+3. Publicar once perfiles, guía Windows/protocolo e informe sin resultados.
+   Mapa fijo/creciente40/80/160/320; presupuesto50/100VUs y mapa cerrado
+   10/25/50/100 para revisión de Nacho. Altas permanecen iguales.
+4. Verificar identidad Git de src/frontend/pom/Compose/Dockerfile/observabilidad
+   y scripts/volume-data. Verificador offline de meta/Compose exige evidencia
+   completa, compara cuotas/entorno/volúmenes y no imprime secretos.
+5. Suite Node de scripts/performance, enlaces/Bash/diff y revisión humana.
+   Solo scripts/docs; sin CHANGELOG raíz por restricción expresa de Juanjo.
+   No se repite Maven de aplicación sin cambios ni se instala k6. Preparar una
+   sola cualificación adicional de mapa320 después de revisión/tag del equipo.
+6. PR hotfix contra main con revisión de Nacho. No merge ni etiquetado. v0.2.1
+   debe no existir al proponerla; si aparece antes, coordinar versión sin moverla.
+
+El usuario ha aprobado esta corrección y sus límites; no se crea otra tarea
+provisional. El plan histórico de preparación permanece debajo como trazabilidad.
+
 Spec: [spec.md](spec.md) · Issue #182.
 Hito de preparación autorizado por Juanjo; diseño provisional hasta conectar el kit. Sin mediciones finales.
 
