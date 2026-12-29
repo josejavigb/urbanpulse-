@@ -354,7 +354,7 @@ describe('número de avisos sin leer en la campana (spec frontend/010)', () => {
   const unreadCountIs = (unreadCount: number) =>
     server.use(http.get('*/api/v1/notifications/unread-count', () => HttpResponse.json({ unreadCount })))
   const nav = () => within(screen.getByRole('navigation', { name: 'Navegación principal' }))
-  const homeOf: Record<Role, string> = { CITIZEN: 'Mis incidencias', OPERATOR: 'Bandeja', TECHNICIAN: 'Bandeja', ADMIN: 'Administración', AUDITOR: 'Auditoría' }
+  const homeOf: Record<Role, string> = { CITIZEN: 'Mis incidencias', OPERATOR: 'Panel', TECHNICIAN: 'Panel', ADMIN: 'Administración', AUDITOR: 'Auditoría' }
 
   it.each<Role>(['CITIZEN', 'OPERATOR', 'TECHNICIAN', 'ADMIN', 'AUDITOR'])('%s con 3 sin leer ve "3" y el enlace se anuncia como "Avisos, 3 sin leer" (criterio 1)', async role => {
     unreadCountIs(3)

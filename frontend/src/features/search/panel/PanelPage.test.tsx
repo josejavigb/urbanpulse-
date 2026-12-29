@@ -320,7 +320,7 @@ describe('PanelPage (spec frontend/021)', () => {
       : HttpResponse.json({ items: [POINT], truncated: false }))
     renderApp('/panel?createdFrom=2026-01-01&createdTo=2026-03-31&priority=HIGH&statuses=CLOSED', 'OPERATOR')
 
-    const mapPart = screen.getByRole('tabpanel', { name: 'Mapa y lista' })
+    const mapPart = await screen.findByRole('tabpanel', { name: 'Mapa y lista' })
     expect(within(mapPart).getByRole('heading', { level: 2, name: 'Mapa' })).toBeInTheDocument()
     await waitFor(() => expect(mapRequests).toHaveLength(1))
     expect(mapRequests[0].get('createdFrom')).toBe('2026-01-01')
@@ -344,7 +344,7 @@ describe('PanelPage (spec frontend/021)', () => {
     const mapRequests = mapRespond()
     renderApp(`/panel?createdFrom=${MONTH_FROM}&createdTo=${TODAY}&districtId=district-7`, 'OPERATOR')
 
-    const mapPart = screen.getByRole('tabpanel', { name: 'Mapa y lista' })
+    const mapPart = await screen.findByRole('tabpanel', { name: 'Mapa y lista' })
     expect(within(mapPart).getByText('El mapa no filtra por distrito ni por departamento.')).toBeInTheDocument()
     await waitFor(() => expect(mapRequests).toHaveLength(1))
     expect(mapRequests[0].has('districtId')).toBe(false)
