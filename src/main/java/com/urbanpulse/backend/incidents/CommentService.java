@@ -103,7 +103,8 @@ public class CommentService {
                 incidentId,
                 comment.getAuthorId(),
                 comment.getBody(),
-                comment.getCreatedAt()
+                comment.getCreatedAt(),
+                comment.getReportId() != null
         );
     }
 }

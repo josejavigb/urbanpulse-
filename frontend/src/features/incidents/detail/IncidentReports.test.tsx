@@ -100,43 +100,45 @@ describe('Ver los reportes (spec frontend/023)', () => {
 })
 
 describe('Quién escribió cada comentario (spec frontend/023, criterio 6)', () => {
-  const comment = (id: number, authorId: number, body: string) => ({ id, authorId, body, createdAt: '2026-10-31T10:00:00Z' })
+  const comment = (id: number, authorId: number, body: string, fromReporter = true) => ({ id, authorId, body, fromReporter, createdAt: '2026-10-31T10:00:00Z' })
   const authorOf = async (body: string) => (await screen.findByText(body)).closest('li')!
   beforeEach(() => server.use(http.get('*/api/v1/incidents/42/comments', () => HttpResponse.json({ items: [
-    comment(1, ANA, 'Soy Ana'), comment(2, LUIS, 'Soy Luis'), comment(3, 3, 'Vamos mañana'),
+    comment(1, ANA, 'Soy Ana'), comment(2, LUIS, 'Soy Luis'), comment(3, 3, 'Vamos mañana', false), comment(4, 2, 'Lo reviso yo', false),
   ] }))))
 
   it('los dos reportantes salen como «Persona que reportó» y el personal, como «Personal»', async () => {
     renderApp('/incidents/42', 'OPERATOR')
-    await within(await card()).findAllByRole('listitem')
-    await waitFor(async () => expect(await authorOf('Soy Luis')).toHaveTextContent(/^Persona que reportó/))
+    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Persona que reportó/)
     expect(await authorOf('Soy Ana')).toHaveTextContent(/^Persona que reportó/)
+    expect(await authorOf('Vamos mañana')).toHaveTextContent(/^Personal ·/)
+    expect(await authorOf('Lo reviso yo')).toHaveTextContent(/^Tú ·/)
+  })
+
+  it('regression: tras separar el reporte original, el ciudadano que queda sigue siendo «Persona que reportó» (D-F7)', async () => {
+    // La incidencia conserva el reporterId de Ana, pero solo queda el reporte de Luis
+    respondIncident({ reportCount: 1 })
+    renderApp('/incidents/42', 'OPERATOR')
+    expect(await screen.findByText(/· 1 reporte$/)).toBeInTheDocument()
+    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Persona que reportó/)
+    expect(await authorOf('Vamos mañana')).toHaveTextContent(/^Personal ·/)
+    expect(reportsRequested).not.toHaveBeenCalled()
+  })
+
+  it('el ciudadano sale como «Tú» en los suyos', async () => {
+    respondIncident({ reporterId: 1, reportCount: null })
+    server.use(http.get('*/api/v1/incidents/42/comments', () => HttpResponse.json({ items: [comment(1, 1, 'Soy yo'), comment(2, 3, 'Vamos mañana', false)] })))
+    renderApp('/incidents/42', 'CITIZEN')
+    expect(await authorOf('Soy yo')).toHaveTextContent(/^Tú ·/)
     expect(await authorOf('Vamos mañana')).toHaveTextContent(/^Personal ·/)
   })
 
-  it('si la lista falla, un autor que no se conoce no sale como «Personal»', async () => {
+  it('no depende de la lista de reportes: si falla, salen igual', async () => {
     server.use(http.get('*/api/v1/incidents/42/reports', () => problem(500, 'INTERNAL_ERROR')))
     renderApp('/incidents/42', 'OPERATOR')
     await within(await card()).findByRole('alert')
-    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Personal o persona que reportó/)
-    expect(await authorOf('Soy Ana')).toHaveTextContent(/^Persona que reportó/)
+    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Persona que reportó/)
   })
 
-  it('mientras la lista carga, tampoco', async () => {
-    server.use(http.get('*/api/v1/incidents/42/reports', () => delay('infinite')))
-    renderApp('/incidents/42', 'OPERATOR')
-    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Personal o persona que reportó/)
-  })
-
-  it('si faltan páginas, tampoco, hasta que se cargan', async () => {
-    server.use(http.get('*/api/v1/incidents/42/reports', ({ request }) =>
-      HttpResponse.json(new URL(request.url).searchParams.get('pageToken') ? { items: [fromLuis] } : { items: [fromAna], nextPageToken: 'siguiente' })))
-    renderApp('/incidents/42', 'OPERATOR')
-    const more = await screen.findByRole('button', { name: 'Cargar más reportes' })
-    expect(await authorOf('Soy Luis')).toHaveTextContent(/^Personal o persona que reportó/)
-    await userEvent.click(more)
-    await waitFor(async () => expect(await authorOf('Soy Luis')).toHaveTextContent(/^Persona que reportó/))
-  })
 })
 
 describe('Separar un reporte (spec frontend/023)', () => {
