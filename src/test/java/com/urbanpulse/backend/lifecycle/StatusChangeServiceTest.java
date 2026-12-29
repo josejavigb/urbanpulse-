@@ -5,6 +5,7 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
 import com.urbanpulse.backend.identity.UserDirectory;
+import com.urbanpulse.backend.incidents.IncidentLockedException;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
@@ -110,6 +111,8 @@ class StatusChangeServiceTest {
         // incidencia 42 está en ASSIGNED y el usuario actual es técnico del departamento 3, el de la asignación
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
         when(userDirectory.departmentIdsOf(7L)).thenReturn(Set.of(3L));
+        // Sin unir ni separar, el id de la petición es el de la incidencia
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
     }
 
     @Test
@@ -817,7 +820,6 @@ class StatusChangeServiceTest {
     void reopen_asCitizen_checksOwnershipAfterRoleAndBeforeChangingStatus() {
         // given
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
         givenTransition(IncidentStatus.RESOLVED, IncidentStatus.REOPENED);
 
         // when
@@ -826,7 +828,8 @@ class StatusChangeServiceTest {
         // then
         InOrder order = inOrder(currentUserService, incidentService);
         order.verify(currentUserService).requireAnyRole(Role.CITIZEN, Role.OPERATOR);
-        order.verify(incidentService).findForCurrentUser(42L);
+        order.verify(incidentService).currentIncidentIdOf(42L);
+        order.verify(incidentService).findByIdForUpdate(42L);
         order.verify(incidentService).changeStatus(42L, IncidentStatus.REOPENED);
         assertThat(savedChange().getReason()).isEqualTo("Sigue apagada");
     }
@@ -835,7 +838,7 @@ class StatusChangeServiceTest {
     void reopen_asCitizenOnOthersIncident_propagates404AndChangesNothing() {
         // given
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.CITIZEN));
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.currentIncidentIdOf(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(
@@ -843,29 +846,32 @@ class StatusChangeServiceTest {
 
         // then
         assertThat(exception).isNotNull();
+        verify(incidentService, never()).findByIdForUpdate(any());
         verify(incidentService, never()).changeStatus(any(), any());
         verify(repository, never()).save(any());
         verifyNoInteractions(eventPublisher);
     }
 
     @Test
-    void reopen_asOperator_doesNotCheckOwnership() {
+    void reopen_asOperator_reopensTheIncidentAndReturnsItsDetail() {
         // given
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
         givenTransition(IncidentStatus.RESOLVED, IncidentStatus.REOPENED);
+        IncidentResponse detail = incident(IncidentStatus.REOPENED);
+        when(incidentService.findForCurrentUser(42L)).thenReturn(detail);
 
         // when
-        service.reopen(42L, "La resolución no fue efectiva");
+        IncidentResponse result = service.reopen(42L, "La resolución no fue efectiva");
 
         // then
-        verify(incidentService, never()).findForCurrentUser(any());
+        assertThat(result).isSameAs(detail);
         verify(incidentService).changeStatus(42L, IncidentStatus.REOPENED);
     }
 
     @Test
     void confirm_asOwner_checksTheRoleThenOwnershipThenClosesWithTheFixedReason() {
-        // given (spec 016, criterio 1 y decisiones 4 y 6)
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
+        // given (spec 016, criterio 1 y decisiones 4 y 6): tras el cambio, lee su reporte
+        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.CLOSED));
         givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
 
         // when
@@ -875,8 +881,10 @@ class StatusChangeServiceTest {
         assertThat(result.status()).isEqualTo(IncidentStatus.CLOSED);
         InOrder order = inOrder(currentUserService, incidentService);
         order.verify(currentUserService).requireAnyRole(Role.CITIZEN);
-        order.verify(incidentService).findForCurrentUser(42L);
+        order.verify(incidentService).currentIncidentIdOf(42L);
+        order.verify(incidentService).findByIdForUpdate(42L);
         order.verify(incidentService).changeStatus(42L, IncidentStatus.CLOSED);
+        order.verify(incidentService).findForCurrentUser(42L);
         StatusChange saved = savedChange();
         assertThat(saved.getActorId()).isEqualTo(7L);
         assertThat(saved.getFromStatus()).isEqualTo(IncidentStatus.RESOLVED);
@@ -891,7 +899,6 @@ class StatusChangeServiceTest {
     @Test
     void confirm_asOwner_auditsIncidentConfirmedWithTheCitizen() {
         // given (spec 016, decisión 7)
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.RESOLVED));
         givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
 
         // when
@@ -909,8 +916,8 @@ class StatusChangeServiceTest {
 
     @Test
     void confirm_onOthersOrMissingIncident_propagates404AndChangesNothing() {
-        // given (spec 016, criterio 7): findForCurrentUser da 404 si no existe o es de otro ciudadano
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        // given (spec 016, criterio 7): currentIncidentIdOf da 404 si no existe o es de otro ciudadano
+        when(incidentService.currentIncidentIdOf(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(() -> service.confirm(42L),
@@ -926,7 +933,6 @@ class StatusChangeServiceTest {
     @Test
     void confirm_outsideResolved_propagates409AndSavesNothing() {
         // given (spec 016, criterio 5): changeStatus rechaza IN_PROGRESS -> CLOSED
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident(IncidentStatus.IN_PROGRESS));
         when(incidentService.changeStatus(42L, IncidentStatus.CLOSED))
                 .thenThrow(new InvalidStatusTransitionException(IncidentStatus.IN_PROGRESS, IncidentStatus.CLOSED));
@@ -937,6 +943,41 @@ class StatusChangeServiceTest {
 
         // then
         assertThat(exception).isNotNull();
+        verify(repository, never()).save(any());
+        verifyNoInteractions(eventPublisher, statusChangeMetrics);
+    }
+
+    @Test
+    void confirm_fromAReportOfAnotherIncident_changesThatIncident() {
+        // given (spec 029, criterio 1): el reporte 101 está unido en la incidencia 42
+        when(incidentService.currentIncidentIdOf(101L)).thenReturn(42L);
+        givenTransition(IncidentStatus.RESOLVED, IncidentStatus.CLOSED);
+        IncidentResponse ownReport = incident(IncidentStatus.CLOSED);
+        when(incidentService.findForCurrentUser(101L)).thenReturn(ownReport);
+
+        // when
+        IncidentResponse result = service.confirm(101L);
+
+        // then
+        assertThat(result).isSameAs(ownReport);
+        assertThat(savedChange().getIncidentId()).isEqualTo(42L);
+        assertThat(publishedEvent().incidentId()).isEqualTo(42L);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = LifecycleAction.class, names = {"CONFIRM", "REOPEN", "REQUEST_INFO"})
+    void actionOnTheCurrentIncident_whenItChangedWhileWaitingForTheLock_throws409AndChangesNothing(
+            LifecycleAction action) {
+        // given (spec 029, criterio 5): al volver a resolver, el reporte ya es de la incidencia 43
+        givenAnyTransitionAndIncident(action);
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L, 43L);
+
+        // when
+        Throwable thrown = catchThrowable(() -> perform(action));
+
+        // then
+        assertThat(thrown).isInstanceOf(IncidentLockedException.class);
+        verify(incidentService, never()).changeStatus(any(), any());
         verify(repository, never()).save(any());
         verifyNoInteractions(eventPublisher, statusChangeMetrics);
     }

@@ -1,7 +1,10 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.CommentAdded;
+import com.urbanpulse.backend.incidents.IncidentReport;
+import com.urbanpulse.backend.incidents.IncidentReportSplit;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -17,8 +20,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.modulith.events.ApplicationModuleListener;
 import org.springframework.stereotype.Component;
 
-import java.util.Objects;
+import java.time.Instant;
 import java.util.Set;
+import java.util.function.UnaryOperator;
 
 /**
  * Crea los avisos dentro de la app a partir de los eventos del ciclo de vida y de los comentarios
@@ -45,28 +49,45 @@ class NotificationListener {
         this.userDirectory = userDirectory;
     }
 
-    /** Avisa al ciudadano del estado nuevo, salvo si el cambio lo hizo el mismo (criterios 1 y 2). */
+    /** Avisa a cada reportante del estado nuevo, salvo a quien hizo el cambio (criterios 1 y 2). */
     @ApplicationModuleListener
     void on(IncidentStatusChanged event) {
-        IncidentResponse incident = incidentService.findById(event.incidentId());
-        if (Objects.equals(event.actorId(), incident.reporterId())) {
-            return;
-        }
-        writer.insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
-                NotificationMessages.statusChanged(incident.title(), event.toStatus()), EventKeys.of(event),
-                event.occurredAt()));
+        notifyReporters(event.incidentId(), event.actorId(),
+                title -> NotificationMessages.statusChanged(title, event.toStatus()), EventKeys.of(event),
+                event.occurredAt());
     }
 
-    /** Avisa al ciudadano de que le piden información, con el motivo (criterio 3). */
+    /** Avisa a cada reportante de que se pide información, con el motivo (criterio 3). */
     @ApplicationModuleListener
     void on(InformationRequested event) {
-        IncidentResponse incident = incidentService.findById(event.incidentId());
-        if (Objects.equals(event.actorId(), incident.reporterId())) {
-            return;
+        notifyReporters(event.incidentId(), event.actorId(),
+                title -> NotificationMessages.informationRequested(title, event.reason()), EventKeys.of(event),
+                event.occurredAt());
+    }
+
+    /**
+     * Avisa a quien reportó de que su reporte se tramita aparte (spec 029), sin el motivo del operador. El título es el
+     * de la incidencia nueva, que nace con los datos de ese reporte.
+     */
+    @ApplicationModuleListener
+    void on(IncidentReportSplit event) {
+        IncidentResponse separated = incidentService.findById(event.newIncidentId());
+        writer.insertAndQueueEmail(Notification.create(event.reporterId(), event.reportId(),
+                NotificationMessages.reportSplit(separated.title()), EventKeys.of(event), event.occurredAt()));
+    }
+
+    /**
+     * Un aviso por reporte vigente, con su id y su título, para que nadie reciba los de otro (spec 029). Van por id: si
+     * alguien tiene varios, la clave única le deja solo el del menor.
+     */
+    private void notifyReporters(Long incidentId, Long actorId, UnaryOperator<String> messageOf, String eventKey,
+                                 Instant occurredAt) {
+        for (IncidentReport report : incidentService.reportsOf(incidentId)) {
+            if (!report.reporterId().equals(actorId)) {
+                writer.insertAndQueueEmail(Notification.create(report.reporterId(), report.reportId(),
+                        messageOf.apply(report.title()), eventKey, occurredAt));
+            }
         }
-        writer.insertAndQueueEmail(Notification.create(incident.reporterId(), event.incidentId(),
-                NotificationMessages.informationRequested(incident.title(), event.reason()), EventKeys.of(event),
-                event.occurredAt()));
     }
 
     /**
@@ -139,7 +160,8 @@ class NotificationListener {
     }
 
     /**
-     * Avisa al operador que pidió información cuando el dueño responde (criterio 4).
+     * Avisa al operador que pidió información cuando responde un ciudadano, que solo comenta en lo que reportó (criterio 4
+     * y spec 029).
      * Solo si el último cambio anterior al comentario es una solicitud de información (REPORTED -> REPORTED,
      * decisión 3). Los comentarios del personal no avisan, aunque el personal también puede comentar desde que se
      * cerró la D-18 de incidents.
@@ -149,7 +171,7 @@ class NotificationListener {
     @ApplicationModuleListener
     void on(CommentAdded event) {
         IncidentResponse incident = incidentService.findByIdForUpdate(event.incidentId());
-        if (!Objects.equals(event.authorId(), incident.reporterId())) {
+        if (userDirectory.roleOf(event.authorId()).filter(Role.CITIZEN::equals).isEmpty()) {
             return;
         }
         statusChangeRepository
