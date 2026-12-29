@@ -182,7 +182,7 @@ describe('Montaje de los componentes reales de P3 en P5', () => {
     expect(screen.queryByRole('link', { name: 'puedes crear otro aviso' })).not.toBeInTheDocument()
   })
   it.each([
-    ['CITIZEN', 'Lo verá el personal'], ['OPERATOR', 'Lo verá quien la reportó'],
+    ['CITIZEN', 'Lo verá el personal'], ['OPERATOR', 'Lo verán todas las personas que la hayan reportado'],
   ] as const)('%s lee debajo del comentario "%s" (spec lifecycle/027, criterio 30)', async (role, text) => {
     renderApp('/incidents/42', role)
     expect(await screen.findByLabelText('Nuevo comentario')).toHaveAccessibleDescription(expect.stringContaining(text))
