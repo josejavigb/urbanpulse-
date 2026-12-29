@@ -36,8 +36,8 @@ public class DuplicateDetectionService {
     static final long WINDOW_DAYS = 30;
 
     /** Peso de la cercanía y del texto en la puntuación (spec search/014, decisión 3). */
-    static final double PROXIMITY_WEIGHT = 0.6;
-    static final double TEXT_WEIGHT = 0.4;
+    static final double PROXIMITY_WEIGHT = 0.7;
+    static final double TEXT_WEIGHT = 0.3;
 
     private final IncidentService incidentService;
     private final DuplicateCandidateRepository repository;

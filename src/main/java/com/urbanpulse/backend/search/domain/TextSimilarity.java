@@ -30,12 +30,14 @@ public final class TextSimilarity {
     }
 
     /**
-     * El mayor parecido entre los títulos y entre título y descripción juntos: una descripción larga puede confirmar
-     * el parecido, pero no esconder un título igual (decisión 2). Descripción nula o vacía: solo el título.
+     * Si las dos tienen descripción, el mayor parecido entre los títulos y entre título y descripción juntos: una
+     * descripción larga puede confirmar el parecido, pero no esconder un título igual. Si a cualquiera le falta, solo
+     * los títulos (decisión 2, criterios 5 y 6).
      */
     public static double of(String title, String description, String otherTitle, String otherDescription) {
         double titles = dice(stems(title), stems(otherTitle));
-        double full = dice(stems(join(title, description)), stems(join(otherTitle, otherDescription)));
+        if (isBlank(description) || isBlank(otherDescription)) return titles;
+        double full = dice(stems(title + " " + description), stems(otherTitle + " " + otherDescription));
         return Math.max(titles, full);
     }
 
@@ -57,7 +59,7 @@ public final class TextSimilarity {
         return 2.0 * common / (left.size() + right.size());
     }
 
-    private static String join(String title, String description) {
-        return description == null || description.isBlank() ? title : title + " " + description;
+    private static boolean isBlank(String text) {
+        return text == null || text.isBlank();
     }
 }

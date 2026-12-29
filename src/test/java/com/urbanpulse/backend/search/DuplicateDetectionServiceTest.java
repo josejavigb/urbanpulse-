@@ -111,14 +111,42 @@ class DuplicateDetectionServiceTest {
         // when
         service.processIncidentCreated(event);
 
-        // then: 0,6 · 0,85 + 0,4 · 2/3 frente a 0,6 · 0,85
+        // then: 0,7 · 0,85 + 0,3 · 2/3 frente a 0,7 · 0,85
         ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
         verify(repository, times(2)).save(captor.capture());
         double similarScore = captor.getAllValues().get(0).getSimilarityScore();
         double differentScore = captor.getAllValues().get(1).getSimilarityScore();
         assertThat(similarScore).isGreaterThan(differentScore);
-        assertThat(similarScore).isCloseTo(0.777, within(0.01));
-        assertThat(differentScore).isCloseTo(0.51, within(0.01));
+        assertThat(similarScore).isCloseTo(0.795, within(0.01));
+        assertThat(differentScore).isCloseTo(0.595, within(0.01));
+    }
+
+    @Test
+    void processIncidentCreated_samePointWithOtherWordsScoresAboveSameTextFarAway() {
+        // given: en el mismo punto con otras palabras, y a 90 m con el mismo texto (spec search/014, decisión 3)
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
+        IncidentProximityCandidate samePoint = new IncidentProximityCandidate(
+                10L, 36.7196, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
+        IncidentProximityCandidate farAway = new IncidentProximityCandidate(
+                11L, 36.72041, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(samePoint, farAway));
+        when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(any(), any())).thenReturn(false);
+        givenNewIncident(42L, 1L, "Farola apagada");
+        givenIncidentText(10L, "No luce");
+        givenIncidentText(11L, "Farola apagada");
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then: la cercanía pesa más que el texto (0,70 frente a 0,7 · 0,55 + 0,3 ≈ 0,69)
+        ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
+        verify(repository, times(2)).save(captor.capture());
+        double samePointScore = captor.getAllValues().get(0).getSimilarityScore();
+        double farAwayScore = captor.getAllValues().get(1).getSimilarityScore();
+        assertThat(samePointScore).isCloseTo(0.7, within(1e-9));
+        assertThat(farAwayScore).isCloseTo(0.685, within(0.01));
+        assertThat(samePointScore).isGreaterThan(farAwayScore);
     }
 
     @Test
@@ -139,7 +167,7 @@ class DuplicateDetectionServiceTest {
         // then
         ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
         verify(repository).save(captor.capture());
-        assertThat(captor.getValue().getSimilarityScore()).isCloseTo(0.6, within(1e-9));
+        assertThat(captor.getValue().getSimilarityScore()).isCloseTo(0.7, within(1e-9));
     }
 
     @Test

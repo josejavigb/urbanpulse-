@@ -1,8 +1,11 @@
 package com.urbanpulse.backend.search.domain;
 
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.within;
@@ -44,6 +47,16 @@ class TextSimilarityTest {
         // criterio 5
         assertThat(TextSimilarity.of("Farola apagada", null, "Farola apagada", "  ")).isEqualTo(1.0);
         assertThat(TextSimilarity.of("Farola apagada", "", "Farola apagada", null)).isEqualTo(1.0);
+    }
+
+    @Tag("regression")
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "   "})
+    void unaDescripcionQueSoloTieneUnaNoCuenta(String missing) {
+        // criterio 5: con títulos distintos, que la descripción de una repita el título de la otra no suma (revisión de #403)
+        assertThat(TextSimilarity.of("Farola apagada", missing, "Contenedor roto", "Farola apagada")).isZero();
+        assertThat(TextSimilarity.of("Contenedor roto", "Farola apagada", "Farola apagada", missing)).isZero();
     }
 
     @Test
