@@ -7,7 +7,6 @@ import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
 import { ReasonForm } from '../../lifecycle/ReasonForm'
-import type { Reporters } from './detailActorLabel'
 import { detailApi, type Incident, type Report } from './detailApi'
 import { ListStatus } from './ListStatus'
 import { useCursorList } from './useCursorList'
@@ -26,10 +25,8 @@ const splitMessages: Record<string, UserMessage> = {
  * solo no pinta nada, salvo que haya un formulario abierto o un resultado que leer. Se monta sin key de revisión: al
  * actualizar solo se vacía la lista, y el motivo escrito se conserva.
  */
-export function IncidentReports({ incident, isOperator, revision, onReporters, onChanged }: {
+export function IncidentReports({ incident, isOperator, revision, onChanged }: {
   incident: Incident; isOperator: boolean; revision: number; onChanged: () => void
-  /** Quiénes la reportaron, según la lista cargada; undefined cuando deja de mostrarse */
-  onReporters: (reporters?: Reporters) => void
 }) {
   const count = incident.reportCount ?? 0
   // Una clave por cada vez que se abre: todos los reintentos llevan la misma (ADR-0026)
@@ -44,7 +41,7 @@ export function IncidentReports({ incident, isOperator, revision, onReporters, o
   // El botón que tenía el foco desaparece: se queda aquí, mientras siga la tarjeta, y no al principio de la página
   const close = () => { setForm(undefined); panel.current?.focus() }
   return <Card aria-labelledby="incident-reports"><h2 id="incident-reports">Reportes ({count})</h2>
-    <ReportList key={revision} incidentId={incident.id} onReporters={onReporters} splitDisabled={form !== undefined}
+    <ReportList key={revision} incidentId={incident.id} splitDisabled={form !== undefined}
       onSplit={canSplit ? reportId => { setDone(undefined); setForm({ reportId, key: newIdempotencyKey() }) } : undefined} />
     <div ref={panel} tabIndex={-1} className="id-split">
       {form && <ReasonForm title={`Separar el reporte ${form.reportId}`} confirmLabel="Separar" hint="Por qué es otra avería" maxLength={500} messages={splitMessages}
@@ -61,16 +58,10 @@ export function IncidentReports({ incident, isOperator, revision, onReporters, o
   </Card>
 }
 
-function ReportList({ incidentId, onReporters, onSplit, splitDisabled }: {
-  incidentId: number; onReporters: (reporters?: Reporters) => void; onSplit?: (reportId: number) => void; splitDisabled: boolean
+function ReportList({ incidentId, onSplit, splitDisabled }: {
+  incidentId: number; onSplit?: (reportId: number) => void; splitDisabled: boolean
 }) {
   const list = useCursorList<Report>(`/api/v1/incidents/${incidentId}/reports`, 100)
-  const { items } = list
-  const complete = !list.loading && !list.error && !list.cursor
-  useEffect(() => {
-    onReporters({ ids: items.map(report => report.reporterId), complete })
-    return () => onReporters(undefined)
-  }, [items, complete, onReporters])
   return <>
     <ul className="id-reports">{list.items.map(report => <li key={report.id}>
       <small>Reporte {report.id} · <time dateTime={report.createdAt}>{relativeTime(report.createdAt)}</time></small>
