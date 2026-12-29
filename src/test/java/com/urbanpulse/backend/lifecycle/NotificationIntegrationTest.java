@@ -170,7 +170,7 @@ class NotificationIntegrationTest {
     @Test
     void criterion4_ownerRepliesToPendingRequest_notifiesTheOperatorWhoAsked() throws Exception {
         // given: un operador pide información
-        long citizen = NEXT_USER.incrementAndGet();
+        long citizen = LifecycleTestUsers.create(jdbc, "Ana Ruiz", Role.CITIZEN);
         long incidentId = incidentOf(citizen);
         long operator = NEXT_USER.incrementAndGet();
         asUser(operator, Role.OPERATOR);
@@ -190,7 +190,7 @@ class NotificationIntegrationTest {
     @Test
     void criterion4_twoRepliesToPendingRequest_notifyTheOperatorTwice() throws Exception {
         // given: un operador pide información
-        long citizen = NEXT_USER.incrementAndGet();
+        long citizen = LifecycleTestUsers.create(jdbc, "Ana Ruiz", Role.CITIZEN);
         long incidentId = incidentOf(citizen);
         long operator = NEXT_USER.incrementAndGet();
         asUser(operator, Role.OPERATOR);
@@ -214,7 +214,7 @@ class NotificationIntegrationTest {
     @Test
     void criterion4_commentWithoutPendingRequest_notifiesNobody() throws Exception {
         // given: una incidencia sin solicitud de información
-        long citizen = NEXT_USER.incrementAndGet();
+        long citizen = LifecycleTestUsers.create(jdbc, "Ana Ruiz", Role.CITIZEN);
         long incidentId = incidentOf(citizen);
         asUser(citizen, Role.CITIZEN);
 

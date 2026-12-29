@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import com.urbanpulse.backend.incidents.CommentAdded;
+import com.urbanpulse.backend.incidents.IncidentReportSplit;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
@@ -8,6 +9,7 @@ import com.urbanpulse.backend.lifecycle.InformationRequested;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -127,6 +129,16 @@ class EventKeysTest {
 
         // when / then: event_key es varchar(120)
         assertThat(EventKeys.of(worst)).hasSizeLessThanOrEqualTo(120);
+    }
+
+    @Test
+    void reportSplit_isTheNewIncident() {
+        // given (spec lifecycle/029)
+        IncidentReportSplit event = new IncidentReportSplit(42L, UUID.randomUUID(), 103L, UUID.randomUUID(), 42L, 8L,
+                7L, OCCURRED_AT);
+
+        // when / then
+        assertThat(EventKeys.of(event)).isEqualTo("IncidentReportSplit:103");
     }
 
     @Test

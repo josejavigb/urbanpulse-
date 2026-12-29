@@ -158,12 +158,12 @@ public class AssignmentService {
      * activa: el pageToken no va firmado y con uno fabricado recorrería el resto, así que ni se lee.
      */
     @Transactional(readOnly = true)
-    public CursorPage<AssignmentResponse> history(Long incidentId, int pageSize, String pageToken) {
+    public CursorPage<AssignmentResponse> history(Long id, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HistoryRoles.staff());
         boolean everything = HistoryRoles.seesEverything(currentUserService.currentUserRoles());
         PageCursor cursor = everything ? CursorPages.decode(pageToken) : null;
-        incidentService.findForCurrentUser(incidentId);
+        Long incidentId = incidentService.currentIncidentIdOf(id);
         ActorLookup names = new ActorLookup(userDirectory);
         if (!everything) {
             return activeAssignment(incidentId, names);

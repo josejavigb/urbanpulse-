@@ -65,6 +65,12 @@ final class NotificationMessages {
         return "El técnico ha devuelto la incidencia «" + title + "», que habías asignado";
     }
 
+    /** A quien reportó una incidencia que se separa de otra (spec lifecycle/029). */
+    static String reportSplit(String title) {
+        return "Tu incidencia «" + title + "» se tramita ahora por separado y vuelve a estar registrada. "
+                + "La revisaremos de nuevo.";
+    }
+
     /** Nombre en español del estado, para el texto del aviso. */
     private static String label(IncidentStatus status) {
         return switch (status) {

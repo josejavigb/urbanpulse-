@@ -44,6 +44,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Changed
 
 - Cada comentario dice si lo escribió quien reportó la incidencia: `CommentResponse` gana `fromReporter`, y la web lo usa para «Persona que reportó» (issue #390). Antes, tras separar el reporte con el que nació la incidencia, los comentarios del ciudadano que quedaba salían como «Personal» (cierra la deuda D-F7).
+- **Cada ciudadano sigue su incidencia desde su propio reporte** (spec `lifecycle/029`, issue #385, DD-004). Si varios reportes se unen en una incidencia, todos reciben los avisos y cualquiera puede confirmarla o reabrirla, sin saber quiénes son los demás. Si un reporte se separa, se avisa solo a quien lo presentó. Pedir información sobre una incidencia absorbida da 404. Sin rutas ni migraciones nuevas. Cierra la deuda D-35 de `incidents`.
 - Debajo de los campos que leen los ciudadanos, la web dice «Lo verán todas las personas que la hayan reportado», y los comentarios de todas ellas salen como «Persona que reportó» (spec `frontend/023`, issue #390).
 - `spring.jpa.open-in-view: false` en toda la aplicación, y la subida sin clave y la descarga de adjuntos hablan con el almacén fuera de la transacción (spec `incidents/019`, issue #198): una petición ya no retiene una conexión de la base de datos mientras espera al almacén. Leer una relación diferida fuera de su transacción lanza ahora una excepción.
 - `GET /api/v1/audit-logs` devuelve también `incidentUuid`, nulo si la entrada no lo tiene (spec `frontend/022`).

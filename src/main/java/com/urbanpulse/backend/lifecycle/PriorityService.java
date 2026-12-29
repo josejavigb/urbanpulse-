@@ -103,13 +103,13 @@ public class PriorityService {
      * último: el pageToken no va firmado y con uno fabricado recorrería el resto, así que ni se lee.
      */
     @Transactional(readOnly = true)
-    public CursorPage<PriorityChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
+    public CursorPage<PriorityChangeResponse> history(Long id, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HistoryRoles.staff());
         boolean everything = HistoryRoles.seesEverything(currentUserService.currentUserRoles());
         PageCursor cursor = everything ? CursorPages.decode(pageToken) : null;
-        IncidentResponse incident = incidentService.findForCurrentUser(incidentId);
-        ActorLookup actors = new ActorLookup(userDirectory, currentUserService.currentUserId(), incident.reporterId());
+        Long incidentId = incidentService.currentIncidentIdOf(id);
+        ActorLookup actors = new ActorLookup(userDirectory, currentUserService.currentUserId());
         if (!everything) {
             return latestChange(incidentId, actors);
         }
