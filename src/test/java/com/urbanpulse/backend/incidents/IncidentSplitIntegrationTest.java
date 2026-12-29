@@ -5,6 +5,7 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.shared.AuditableAction;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -23,6 +24,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
@@ -113,6 +115,26 @@ class IncidentSplitIntegrationTest {
             assertThat(audit.detail())
                     .isEqualTo("newUuid=" + result.newUuid());
         });
+    }
+
+    /** Deuda D-F7: reporterId de la incidencia sigue siendo el de Ana, y no dice que Luis también la reportó. */
+    @Test
+    @Tag("regression")
+    void split_theOriginalReport_keepsTheRemainingCitizenCommentsAsFromAReporter() {
+        long a = reportedBy(ana, "La de Ana", 36.70);
+        long b = reportedBy(luis, "La de Luis", 36.71);
+        as(luis, Role.CITIZEN);
+        assertThat(comments.add(b, new AddCommentCommand("de Luis")).fromReporter()).isTrue();
+        as(operator, Role.OPERATOR);
+        service.merge(a, b, "duplicada", UUID.randomUUID());
+        assertThat(comments.add(a, new AddCommentCommand("del personal")).fromReporter()).isFalse();
+
+        service.split(a, a, "no es la misma", UUID.randomUUID());
+
+        assertThat(service.findById(a).reporterId()).isEqualTo(ana);
+        assertThat(comments.findForIncident(a, 20, null).items())
+                .extracting(CommentResponse::body, CommentResponse::fromReporter)
+                .containsExactly(tuple("del personal", false), tuple("de Luis", true));
     }
 
     @Test

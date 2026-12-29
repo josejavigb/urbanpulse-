@@ -34,4 +34,4 @@ La web se abrió por HTTP con la dirección de red del ordenador (`http://<ip-de
 
 ## Encontrado
 
-Si se separa el reporte con el que nació la incidencia, al recargar los comentarios del ciudadano que queda salen como «Personal». Con un solo reporte no se pide la lista, y la API sigue devolviendo como `reporterId` a quien la creó. Es la deuda [D-F7](../deuda-tecnica.md).
+Si se separa el reporte con el que nació la incidencia, al recargar los comentarios del ciudadano que queda salen como «Personal». Con un solo reporte no se pide la lista, y la API sigue devolviendo como `reporterId` a quien la creó. Era la deuda [D-F7](../deuda-tecnica.md), resuelta el 2026-12-29: cada comentario dice si lo escribió un reportante (`fromReporter`).
