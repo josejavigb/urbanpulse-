@@ -6049,7 +6049,6 @@
     },
     "/api/v1/search/duplicates/{id}:merge": {
       "post": {
-        "description": "Une las dos incidencias del candidato en la superviviente elegida (spec search/016, ADR-0029). Se puede unir\ndesde PENDING y CONFIRMED; repetir con la misma Idempotency-Key devuelve el mismo resultado sin unir otra vez.",
         "operationId": "mergeDuplicate",
         "parameters": [
           {

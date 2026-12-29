@@ -213,14 +213,14 @@ class SearchControllerTest {
     @Test
     void merge_withoutTokenOrRole_returns401And403() throws Exception {
         // criterio 6
-        when(service.merge(CANDIDATE_ID, 42L, null, KEY)).thenThrow(new UnauthenticatedException());
+        doThrow(new UnauthenticatedException()).when(service).merge(CANDIDATE_ID, 42L, null, KEY);
         mvc.perform(post("/api/v1/search/duplicates/{id}:merge", CANDIDATE_ID)
                         .header("Idempotency-Key", KEY.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"survivorIncidentId\":42}"))
                 .andExpect(status().isUnauthorized());
 
-        when(service.merge(CANDIDATE_ID, 42L, null, KEY)).thenThrow(new ForbiddenException());
+        doThrow(new ForbiddenException()).when(service).merge(CANDIDATE_ID, 42L, null, KEY);
         mvc.perform(post("/api/v1/search/duplicates/{id}:merge", CANDIDATE_ID)
                         .header("Idempotency-Key", KEY.toString())
                         .contentType(MediaType.APPLICATION_JSON)
