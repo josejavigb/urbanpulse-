@@ -10,6 +10,7 @@ import { Card } from '../../../ui/Card'
 import { PriorityBadge } from '../../../ui/PriorityBadge'
 import { StatusBadge } from '../../../ui/StatusBadge'
 import { SessionUrbanContext } from '../../urbancontext/SessionUrbanContext'
+import type { Reporters } from './detailActorLabel'
 import { detailApi, errorMessage, type Incident } from './detailApi'
 import { IncidentAttachments } from './IncidentAttachments'
 import { IncidentComments } from './IncidentComments'
@@ -17,6 +18,7 @@ import { IncidentHistory } from './IncidentHistory'
 import { IncidentLocation } from './IncidentLocation'
 import { IncidentActions } from './IncidentActions'
 import { IncidentDepartment } from './IncidentDepartment'
+import { IncidentReports } from './IncidentReports'
 import { IncidentPriorityHistory } from './IncidentPriorityHistory'
 import { IncidentIntervention } from './IncidentIntervention'
 import { useAvailableActions, type AvailableActions } from '../../lifecycle/useAvailableActions'
@@ -81,25 +83,32 @@ function DetailContent({ incident, user, reload, revision, refreshing, staffRead
   const available = useAvailableActions(incident.id, revision, staffReady)
   // Quien puede resolver comenta y adjunta desde la ficha de intervención, no en los formularios genéricos
   const working = available.actions.includes('RESOLVE')
+  // Con un reporte, o para el ciudadano, no hay lista: basta con el reportante de la incidencia
+  const [listed, setListed] = useState<Reporters>()
+  const reporters = { ids: [incident.reporterId, ...listed?.ids ?? []], complete: listed?.complete ?? (incident.reportCount ?? 1) < 2 }
+  const isStaff = ['OPERATOR', 'TECHNICIAN', 'ADMIN'].includes(user.role)
   return <>
     <Card aria-labelledby="incident-title"><h1 id="incident-title">{incident.title}</h1>
       <div className="id-badges"><StatusBadge status={incident.status} />
         {incident.priority ? <PriorityBadge priority={incident.priority} /> : <span className="id-muted">Sin prioridad asignada</span>}
       </div>
       <p className="id-prose">{incident.description || 'Sin descripción.'}</p>
-      <p className="id-muted">{incident.categoryId == null ? 'Sin categoría' : category ?? `Categoría ${incident.categoryId}`} · <time dateTime={incident.createdAt}>{relativeTime(incident.createdAt)}</time></p>
+      <p className="id-muted">{incident.categoryId == null ? 'Sin categoría' : category ?? `Categoría ${incident.categoryId}`} · <time dateTime={incident.createdAt}>{relativeTime(incident.createdAt)}</time>
+        {incident.reportCount != null && ` · ${incident.reportCount} ${incident.reportCount === 1 ? 'reporte' : 'reportes'}`}</p>
       {categoryFailed && <p className="id-muted" role="status">No se ha podido consultar el nombre de la categoría.</p>}
     </Card>
     {renderActions?.(incident, reload, available)}
     <IncidentIntervention incident={incident} userId={user.id} ready={staffReady} available={available} onChanged={reload} />
-    {staffReady && ['OPERATOR', 'TECHNICIAN', 'ADMIN'].includes(user.role) && <>
+    {staffReady && isStaff && <>
       <IncidentDepartment key={`department-${revision}`} incidentId={incident.id} />
       <IncidentPriorityHistory key={`priority-${revision}`} incident={incident} />
     </>}
+    {/* Fuera de staffReady y sin key de revisión: al actualizar se perdería el motivo escrito (spec frontend/023) */}
+    {isStaff && <IncidentReports incident={incident} isOperator={user.role === 'OPERATOR'} revision={revision} onReporters={setListed} onChanged={reload} />}
     <IncidentAttachments key={`attachments-${revision}`} incidentId={incident.id} canContribute={available.canContribute === true && !working} onChanged={reload} />
     {user.role === 'OPERATOR' ? <SessionUrbanContext incidentId={incident.id} /> : <IncidentLocation incident={incident} />}
-    <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} />
-    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporterId={incident.reporterId} byCitizen={user.role === 'CITIZEN'} canContribute={working ? undefined : available.canContribute} onChanged={reload} />
+    <IncidentHistory key={`history-${revision}`} incident={incident} currentUserId={user.id} reporters={reporters} />
+    <IncidentComments key={`comments-${revision}`} incidentId={incident.id} currentUserId={user.id} reporters={reporters} byCitizen={user.role === 'CITIZEN'} canContribute={working ? undefined : available.canContribute} onChanged={reload} />
     <Button variant="secondary" disabled={refreshing} onClick={reload}>Actualizar incidencia</Button>
   </>
 }
