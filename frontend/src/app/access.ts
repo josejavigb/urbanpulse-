@@ -40,12 +40,13 @@ export function isNavigationAvailable(path: string): boolean {
 
 /**
  * El inicio de cada rol: el ciudadano, sus incidencias; el administrador, la administración (spec frontend/008); el
- * auditor, la auditoría (spec frontend/019); el resto del personal, la bandeja. Un rol nuevo sin inicio no compila.
+ * auditor, la auditoría (spec frontend/019); el operador y el técnico, el panel (DD-006, spec frontend/021). Un rol
+ * nuevo sin inicio no compila.
  */
 const homes: Record<Role, string> = {
   CITIZEN: '/incidents',
-  OPERATOR: '/inbox',
-  TECHNICIAN: '/inbox',
+  OPERATOR: '/panel',
+  TECHNICIAN: '/panel',
   ADMIN: '/admin',
   AUDITOR: '/audit-logs',
 }

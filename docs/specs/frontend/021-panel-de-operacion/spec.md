@@ -22,11 +22,12 @@ El personal necesita ver de un vistazo cuántas incidencias hay, en qué estado,
   - Periodos rápidos de las vistas aprobadas (#201): 1 día, 1 semana, 1 mes, 6 meses y 1 año, además de fechas a mano.
   - Tarjetas con los totales, barras por estado, prioridad, categoría y distrito, tiempo de resolución y evolución semanal, con componentes propios (DD-006, 6.3 A: sin librería de gráficas).
   - "Datos actualizados hace…" con `dataAsOf` y el botón "Actualizar" (DD-006, N3 y 7.4).
-  - Enlaces "Ver en el mapa" y "Ver en la bandeja" con los mismos filtros.
+  - El mapa dentro del panel, con los mismos filtros y la lista de lo que se ve al lado (DD-006, O1 y 7.1), con el mismo componente que `/map`. En el móvil, pestañas "Indicadores" y "Mapa y lista" (RQ-06).
+  - `/panel` como inicio del `OPERATOR` y del `TECHNICIAN` (DD-006, 7.1).
+  - Enlaces "Ver en el mapa" (a pantalla completa) y "Ver en la bandeja" con los mismos filtros.
   - Devolver el mapa al técnico: `search` ya lo acota a lo suyo (D-S2 cerrada con `incidents/011`), así que vuelve a tener `/map` y "Mapa" en la navegación.
 - Fuera de alcance:
-  - El mapa y la lista dentro del propio panel (DD-006, 7.1). Se pasa a ellos con los mismos filtros; incrustarlos queda como deuda D-F5.
-  - Cambiar la pantalla de inicio del personal (DD-006 propone `/panel`): toca la navegación de P1 (spec `frontend/001`). Queda como pregunta Q-1.
+  - La bandeja completa dentro del panel: se llega con "Ver en la bandeja" y los mismos filtros. Al lado del mapa va la lista de lo que se ve en la zona (decisión 6).
   - Los periodos de 5 años e histórico de las vistas aprobadas: el endpoint admite como mucho 366 días (spec `search/012`, criterio 8).
   - Distinguir reportes de incidencias (DD-004): hasta que `search` lo adapte, `totals.reports` vale lo mismo que `incidents` y no se muestra aparte.
 
@@ -61,10 +62,17 @@ El personal necesita ver de un vistazo cuántas incidencias hay, en qué estado,
 16. Dados los enlaces "Ver en el mapa" y "Ver en la bandeja", entonces llevan los mismos filtros. Sin estados marcados, el panel cuenta todos, así que el enlace los lleva todos explícitos: sin ellos, la bandeja y el mapa aplicarían los de por defecto de cada rol (DD-006, 7.1). El mapa sigue sin filtrar por distrito ni por departamento y lo avisa (D-F3).
 17. Dado un `OPERATOR`, `TECHNICIAN` o `ADMIN`, entonces ve "Panel" en la navegación; un `CITIZEN` o un `AUDITOR` que abre `/panel` ve el aviso de acceso denegado.
 18. Dado un `TECHNICIAN`, entonces vuelve a ver "Mapa" en la navegación y puede abrir `/map` (D-S2 cerrada), y la bandeja le muestra "Ver en el mapa".
+19. Dado un `OPERATOR` o un `TECHNICIAN` que entra, abre `/`, una ruta que no existe o pulsa "Ir a mi área", entonces llega a `/panel`.
+
+**Mapa (DD-006, O1, O5 y RQ-06)**
+
+20. Dado el panel, entonces el mapa de la zona va en la misma pantalla y pide `GET /api/v1/search/map-incidents` con los mismos estados, categoría, prioridad y periodo que los indicadores. Con distrito o departamento, avisa de que el mapa no los aplica (D-F3); los indicadores sí.
+21. Dado un fallo del mapa, entonces se avisa dentro del mapa con "Reintentar", y los indicadores siguen a la vista; y al revés. Al elegir un punto o una fila de la lista de lo que se ve, aparece su ficha con "Ver detalle".
+22. Dada una pantalla de menos de 720 px, entonces "Indicadores" y "Mapa y lista" se alternan con pestañas accesibles (`tablist`, flechas izquierda y derecha); en una más ancha se ven las dos partes. El mapa que se muestra al cambiar de pestaña se recoloca y pide su zona.
 
 ## Contrato
 
-Solo consume `GET /api/v1/search/indicators` (spec `search/012`), `GET /api/v1/categories`, `GET /api/v1/departments` y `GET /api/v1/search/districts`. Tipos generados de `docs/api/openapi.json`. Sin cambios de backend.
+Solo consume `GET /api/v1/search/indicators` (spec `search/012`), `GET /api/v1/search/map-incidents` (spec `search/008`), `GET /api/v1/categories`, `GET /api/v1/departments` y `GET /api/v1/search/districts`. Tipos generados de `docs/api/openapi.json`. Sin cambios de backend.
 
 ## Decisiones de diseño
 
@@ -72,17 +80,19 @@ Solo consume `GET /api/v1/search/indicators` (spec `search/012`), `GET /api/v1/c
 2. **Periodo por días, no por meses de calendario:** 1 día, 7, 30, 182 y 365 días hasta hoy, en Europe/Madrid. Es fácil de explicar, siempre cabe en los 366 días del endpoint y no depende de cuántos días tiene el mes.
 3. **Siempre `series=WEEK`:** con el máximo de un año son 53 puntos, y la gráfica es parte del panel.
 4. **Gráficas propias en CSS y SVG** (DD-006, 6.3 A), con los colores de `tokens.css` y el texto siempre visible. Sin librería nueva (RC-01).
-5. **Sin incrustar el mapa ni la lista** (D-F5): el panel enlaza a `/map` y `/inbox` con los mismos filtros. Incrustarlos exige sacar el mapa de su pantalla y coordinar dos escritores de la URL; se deja para cuando haya tiempo después del 6 de enero.
+5. **Un solo mapa para `/map` y el panel:** el mapa y su lista de lo que se ve salen de `MapPage` a `MapExplorer`, que recibe los filtros. En `/map` la zona y la selección siguen en la URL (spec `frontend/018`); en el panel no, para que la URL tenga solo los filtros y no haya dos escritores. El panel abre en Málaga.
+6. **La lista al lado del mapa es la de la zona**, no la bandeja completa: el DD-006 (7.1) pide "al lado, la lista de lo que hay en la zona". La bandeja sigue a un enlace, con los mismos filtros.
+7. **Dos pestañas en el móvil, no tres:** la lista depende de la zona del mapa, así que va con él en "Mapa y lista". Las partes ocultas se esconden con CSS por debajo de 720 px; el mapa observa su tamaño y Leaflet recoloca la zona cuando se muestra.
 
 ## Impacto en otros módulos
 
-- **Navegación (spec `frontend/001`, P1):** ruta `/panel` en `access.ts`, `routes.tsx` y su tabla; "Panel" en `TopNav` para el personal; `/map` vuelve a admitir `TECHNICIAN`. No cambia el inicio de ningún rol.
+- **Navegación (spec `frontend/001`, P1):** ruta `/panel` en `access.ts`, `routes.tsx` y su tabla; "Panel" en `TopNav` para el personal; `/map` vuelve a admitir `TECHNICIAN`; el inicio del `OPERATOR` y del `TECHNICIAN` pasa a `/panel` (criterio 19), con sus tests de navegación y de entrada, y el de "Ir a mi área" de `MyIncidentsPage` (P2).
 - **Mapa (spec `frontend/018`):** su criterio 8 ("el técnico no ve el mapa") deja de aplicar; se anota en esa spec.
 
 ## Deuda técnica
 
-- **D-F5 (nueva):** el mapa y la lista no están dentro del panel; se llega a ellos con un enlace.
+Ninguna nueva. El mapa sigue sin filtrar por distrito ni por departamento (D-F3), y el panel lo avisa.
 
 ## Preguntas abiertas
 
-- **Q-1 (equipo, Nacho):** ¿pasa `/panel` a ser el inicio del `OPERATOR` y del `TECHNICIAN`, como propone el DD-006? Toca la navegación y sus tests. Mientras no se decida, el inicio sigue siendo `/inbox`.
+Ninguna. Q-1 (el inicio) y D-F5 (el mapa dentro) se cerraron en la revisión de #401: `/panel` es el inicio del personal y el mapa va dentro.

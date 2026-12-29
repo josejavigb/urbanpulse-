@@ -31,19 +31,19 @@ describe('navegación según el rol', () => {
     expect(tabs()).toEqual(['/incidents', '/incidents/new', '/notifications', '/profile'])
   })
 
-  it('el operador ve Bandeja, Panel, Mapa, Avisos y Perfil (spec frontend/018, criterio 14, y frontend/021, criterio 17)', async () => {
+  it('el operador ve Bandeja, Panel, Mapa, Avisos y Perfil, y empieza en el panel (spec frontend/018, criterio 14, y frontend/021, criterios 17 y 19)', async () => {
     const router = renderAt('/', 'OPERATOR')
 
-    expect(await heading('Bandeja')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/inbox')
+    expect(await heading('Panel')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/panel')
     expect(tabs()).toEqual(['/inbox', '/panel', '/map', '/notifications', '/profile'])
   })
 
-  it('el técnico ve Bandeja, Panel, Mapa, Avisos y Perfil, y empieza en la bandeja (spec frontend/021, criterios 17 y 18)', async () => {
+  it('el técnico ve Bandeja, Panel, Mapa, Avisos y Perfil, y empieza en el panel (spec frontend/021, criterios 17 a 19)', async () => {
     const router = renderAt('/', 'TECHNICIAN')
 
-    expect(await heading('Bandeja')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/inbox')
+    expect(await heading('Panel')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/panel')
     expect(tabs()).toEqual(['/inbox', '/panel', '/map', '/notifications', '/profile'])
   })
 
@@ -130,7 +130,7 @@ describe('navegación según el rol', () => {
     expect(await heading('Acceso denegado')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/priority-suggestions')
     await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
-    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Bandeja', '/inbox'], TECHNICIAN: ['Bandeja', '/inbox'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
+    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Panel', '/panel'], TECHNICIAN: ['Panel', '/panel'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
     expect(await heading(home[role as keyof typeof home][0])).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
@@ -147,7 +147,7 @@ describe('navegación según el rol', () => {
     expect(router.state.location.pathname).toBe('/admin/auto-close-deadlines')
     expect(asked).toBe(0)
     await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
-    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Bandeja', '/inbox'], TECHNICIAN: ['Bandeja', '/inbox'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
+    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Panel', '/panel'], TECHNICIAN: ['Panel', '/panel'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
     expect(await heading(home[role as keyof typeof home][0])).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
@@ -158,7 +158,7 @@ describe('navegación según el rol', () => {
     expect(await heading('Acceso denegado')).toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/admin/teams')
     await userEvent.click(screen.getByRole('button', { name: 'Ir a mi área' }))
-    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Bandeja', '/inbox'], TECHNICIAN: ['Bandeja', '/inbox'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
+    const home = { CITIZEN: ['Mis incidencias', '/incidents'], OPERATOR: ['Panel', '/panel'], TECHNICIAN: ['Panel', '/panel'], AUDITOR: ['Auditoría', '/audit-logs'] } as const
     expect(await heading(home[role as keyof typeof home][0])).toBeInTheDocument()
     expect(router.state.location.pathname).toBe(home[role as keyof typeof home][1])
   })
@@ -277,8 +277,8 @@ describe('navegación según el rol', () => {
   it('una ruta que no existe lleva al inicio', async () => {
     const router = renderAt('/no-existe', 'OPERATOR')
 
-    expect(await heading('Bandeja')).toBeInTheDocument()
-    expect(router.state.location.pathname).toBe('/inbox')
+    expect(await heading('Panel')).toBeInTheDocument()
+    expect(router.state.location.pathname).toBe('/panel')
   })
 
   it.each(protectedRoutes.map(route => [route.path, route.screen, route.roles[0]] as const))(

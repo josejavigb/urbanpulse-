@@ -13,6 +13,8 @@ import { useSession } from '../../../session/context'
 import { loadInboxCategories, loadInboxDepartments, loadInboxDistricts } from '../inbox/inboxApi'
 import type { InboxCategory, InboxDepartment, InboxDistrict } from '../inbox/inboxApi'
 import { describeFilters, INBOX_PRIORITIES, INBOX_STATUSES } from '../inbox/inboxQuery'
+import { MapExplorer } from '../map/MapExplorer'
+import { MALAGA_VIEW } from '../map/mapQuery'
 import { loadIndicators, type Indicators } from './panelApi'
 import { BarList, WeeklySeries, type Bar } from './PanelCharts'
 import { formatCount, formatDuration } from './panelFormat'
@@ -27,6 +29,12 @@ const panelErrors: Record<string, UserMessage> = {
   VALIDATION_ERROR: { title: 'Revisa el periodo y los filtros.', detail: 'El periodo no puede pasar de 366 días.' },
   FORBIDDEN: { title: 'No puedes ver esos indicadores.', detail: 'Elige uno de tus departamentos.' },
 }
+
+type PanelTab = 'indicators' | 'map'
+const PANEL_TABS: { key: PanelTab; label: string }[] = [
+  { key: 'indicators', label: 'Indicadores' },
+  { key: 'map', label: 'Mapa y lista' },
+]
 
 const cssStatus = (status: IncidentStatus) => status.toLowerCase().replace('_', '-')
 
@@ -49,6 +57,10 @@ export function PanelPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<unknown>()
   const [revision, setRevision] = useState(0)
+  // En el móvil se alternan los indicadores y el mapa con pestañas (DD-006, RQ-06); en pantallas anchas se ven los dos
+  const [tab, setTab] = useState<PanelTab>('indicators')
+  const [selectedId, setSelectedId] = useState<number>()
+  const mapFilters = useMemo(() => ({ ...applied, order: '' as const }), [applied])
   // Si la URL cambia con el panel abierto, el formulario pasa a sus filtros y los datos viejos se quitan
   const [syncedKey, setSyncedKey] = useState(queryKey)
   if (syncedKey !== queryKey) {
@@ -139,6 +151,7 @@ export function PanelPage() {
     ...filter, without: fromInbox(filter.without),
   }))
   const preset = matchingPreset(filters, today) ?? ''
+  const mapIgnoresFilters = Boolean(applied.districtId || applied.departmentId)
   const links = linkParams(applied).toString()
 
   return (
@@ -228,25 +241,58 @@ export function PanelPage() {
           </p>
         )}
 
-        <div className="up-panel__freshness">
-          <p className="up-panel__muted" role="status">
-            {loading
-              ? 'Cargando indicadores…'
-              : indicators && (indicators.dataAsOf
-                ? `Datos actualizados ${relativeTime(indicators.dataAsOf)}`
-                : 'Todavía no hay datos de indicadores')}
-          </p>
-          <Button type="button" variant="secondary" onClick={reload} disabled={loading}>Actualizar</Button>
+        <div className="up-panel__tabs" role="tablist" aria-label="Partes del panel">
+          {PANEL_TABS.map(option => (
+            <button key={option.key} type="button" role="tab" id={`panel-tab-${option.key}`}
+              aria-selected={tab === option.key} aria-controls={`panel-${option.key}`}
+              tabIndex={tab === option.key ? 0 : -1}
+              className={`up-panel__tab${tab === option.key ? ' up-panel__tab--active' : ''}`}
+              onClick={() => setTab(option.key)}
+              onKeyDown={event => {
+                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+                const next = PANEL_TABS[(PANEL_TABS.indexOf(option) + 1) % PANEL_TABS.length]
+                setTab(next.key)
+                document.getElementById(`panel-tab-${next.key}`)?.focus()
+              }}>
+              {option.label}
+            </button>
+          ))}
         </div>
 
-        {error !== undefined && (
-          <Alert message={messageForError(error, panelErrors)}>
-            <Button type="button" variant="secondary" onClick={reload}>Reintentar</Button>
-          </Alert>
-        )}
+        <div id="panel-indicators" role="tabpanel" aria-labelledby="panel-tab-indicators"
+          className={`up-panel__part${tab === 'indicators' ? '' : ' up-panel__part--hidden'}`}>
+          <div className="up-panel__freshness">
+            <p className="up-panel__muted" role="status">
+              {loading
+                ? 'Cargando indicadores…'
+                : indicators && (indicators.dataAsOf
+                  ? `Datos actualizados ${relativeTime(indicators.dataAsOf)}`
+                  : 'Todavía no hay datos de indicadores')}
+            </p>
+            <Button type="button" variant="secondary" onClick={reload} disabled={loading}>Actualizar</Button>
+          </div>
 
-        {indicators && !loading && <PanelIndicators indicators={indicators} isTechnician={isTechnician}
-          categoryNames={categoryNames} districtNames={districtNames} />}
+          {error !== undefined && (
+            <Alert message={messageForError(error, panelErrors)}>
+              <Button type="button" variant="secondary" onClick={reload}>Reintentar</Button>
+            </Alert>
+          )}
+
+          {indicators && !loading && <PanelIndicators indicators={indicators} isTechnician={isTechnician}
+            categoryNames={categoryNames} districtNames={districtNames} />}
+        </div>
+
+        <section id="panel-map" role="tabpanel" aria-labelledby="panel-tab-map"
+          className={`up-panel__part${tab === 'map' ? '' : ' up-panel__part--hidden'}`}>
+          <h2 className="up-panel__group-title">Mapa</h2>
+          {mapIgnoresFilters && (
+            <Alert tone="info" message={{
+              title: 'El mapa no filtra por distrito ni por departamento.',
+              detail: 'Muestra las incidencias de la zona con el resto de filtros; los indicadores sí los aplican.',
+            }} />
+          )}
+          <MapExplorer filters={mapFilters} initialView={MALAGA_VIEW} selectedId={selectedId} onSelect={setSelectedId} />
+        </section>
       </div>
     </Page>
   )

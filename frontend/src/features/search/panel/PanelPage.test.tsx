@@ -1,11 +1,35 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Role } from '../../../lib/labels'
 import { renderApp } from '../../../test/renderApp'
 import { server, startApiServer } from '../../../test/server'
 import { addDays, todayInMadrid } from './panelQuery'
+
+// Leaflet simulado, como en MapPage.test: una zona fija con tamaño y los puntos como botones
+vi.mock('react-leaflet', () => {
+  const map = {
+    getBounds: () => ({ getSouth: () => 36.70, getNorth: () => 36.74, getWest: () => -4.44, getEast: () => -4.40 }),
+    getCenter: () => ({ lat: 36.72, lng: -4.42 }),
+    getZoom: () => 14,
+    panTo: () => undefined,
+  }
+  const LayersControl = Object.assign(
+    ({ children }: { children: ReactNode }) => <div>{children}</div>,
+    { BaseLayer: ({ children }: { children: ReactNode }) => <div>{children}</div> },
+  )
+  return {
+    MapContainer: ({ children }: { children: ReactNode }) => <div data-testid="map">{children}</div>,
+    LayersControl,
+    TileLayer: () => null,
+    CircleMarker: ({ eventHandlers }: { eventHandlers: { click: () => void } }) =>
+      <button type="button" data-testid="point" onClick={eventHandlers.click} />,
+    useMap: () => map,
+    useMapEvents: () => null,
+  }
+})
 
 startApiServer()
 
@@ -53,6 +77,24 @@ function indicatorsRespond(reply: Reply = () => HttpResponse.json(INDICATORS)) {
   }))
   return requests
 }
+
+const POINT = {
+  id: 42, title: 'Farola apagada en Larios', status: 'ASSIGNED', priority: 'URGENT', categoryId: 2,
+  latitude: 36.7201, longitude: -4.4203, normalizedAddress: 'Calle Marqués de Larios, 1', createdAt: '2026-11-01T10:00:00Z',
+}
+
+function mapRespond(reply: () => Response = () => HttpResponse.json({ items: [], truncated: false })) {
+  const requests: URLSearchParams[] = []
+  server.use(http.get('*/api/v1/search/map-incidents', ({ request }) => {
+    requests.push(new URL(request.url).searchParams)
+    return reply()
+  }))
+  return requests
+}
+
+beforeEach(() => {
+  mapRespond()
+})
 
 const group = (title: string) => screen.getByRole('heading', { level: 2, name: title }).closest('section') as HTMLElement
 const barTexts = (title: string) => within(group(title)).getAllByRole('listitem').map(item => item.textContent)
@@ -267,5 +309,68 @@ describe('PanelPage (spec frontend/021)', () => {
     const rest = 'createdFrom=2026-01-01&createdTo=2026-03-31&priority=HIGH'
     expect(await screen.findByRole('link', { name: 'Ver en el mapa' })).toHaveAttribute('href', `/map?${all}&${rest}`)
     expect(screen.getByRole('link', { name: 'Ver en la bandeja' })).toHaveAttribute('href', `/inbox?${all}&${rest}`)
+  })
+
+  it('el mapa va dentro del panel, con los mismos filtros, y falla por su cuenta (criterios 20 y 21)', async () => {
+    optionsRespond()
+    indicatorsRespond()
+    let fail = true
+    const mapRequests = mapRespond(() => fail
+      ? problem(500, 'INTERNAL_ERROR')
+      : HttpResponse.json({ items: [POINT], truncated: false }))
+    renderApp('/panel?createdFrom=2026-01-01&createdTo=2026-03-31&priority=HIGH&statuses=CLOSED', 'OPERATOR')
+
+    const mapPart = screen.getByRole('tabpanel', { name: 'Mapa y lista' })
+    expect(within(mapPart).getByRole('heading', { level: 2, name: 'Mapa' })).toBeInTheDocument()
+    await waitFor(() => expect(mapRequests).toHaveLength(1))
+    expect(mapRequests[0].get('createdFrom')).toBe('2026-01-01')
+    expect(mapRequests[0].get('createdTo')).toBe('2026-03-31')
+    expect(mapRequests[0].get('priority')).toBe('HIGH')
+    expect(mapRequests[0].getAll('statuses')).toEqual(['CLOSED'])
+
+    // El fallo del mapa no se lleva los indicadores, y se reintenta solo el mapa
+    expect(await within(mapPart).findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
+    expect(await screen.findByRole('list', { name: 'Totales' })).toBeInTheDocument()
+    fail = false
+    await userEvent.click(within(mapPart).getByRole('button', { name: 'Reintentar' }))
+    await userEvent.click(await within(mapPart).findByTestId('point'))
+    expect(within(mapPart).getByRole('link', { name: 'Ver detalle' })).toHaveAttribute('href', '/incidents/42')
+    expect(within(mapPart).getByRole('heading', { name: 'Lista de lo que se ve (1)' })).toBeInTheDocument()
+  })
+
+  it('con distrito o departamento, avisa de que el mapa no los aplica (criterio 20)', async () => {
+    optionsRespond()
+    indicatorsRespond()
+    const mapRequests = mapRespond()
+    renderApp(`/panel?createdFrom=${MONTH_FROM}&createdTo=${TODAY}&districtId=district-7`, 'OPERATOR')
+
+    const mapPart = screen.getByRole('tabpanel', { name: 'Mapa y lista' })
+    expect(within(mapPart).getByText('El mapa no filtra por distrito ni por departamento.')).toBeInTheDocument()
+    await waitFor(() => expect(mapRequests).toHaveLength(1))
+    expect(mapRequests[0].has('districtId')).toBe(false)
+  })
+
+  it('en el móvil, las pestañas alternan los indicadores y el mapa (criterio 22)', async () => {
+    optionsRespond()
+    indicatorsRespond()
+    renderApp('/panel', 'OPERATOR')
+    await screen.findByRole('list', { name: 'Totales' })
+
+    const indicatorsTab = screen.getByRole('tab', { name: 'Indicadores' })
+    const mapTab = screen.getByRole('tab', { name: 'Mapa y lista' })
+    const indicatorsPart = screen.getByRole('tabpanel', { name: 'Indicadores' })
+    const mapPart = screen.getByRole('tabpanel', { name: 'Mapa y lista' })
+    expect(indicatorsTab).toHaveAttribute('aria-selected', 'true')
+    expect(mapPart).toHaveClass('up-panel__part--hidden')
+
+    await userEvent.click(mapTab)
+    expect(mapTab).toHaveAttribute('aria-selected', 'true')
+    expect(indicatorsTab).toHaveAttribute('aria-selected', 'false')
+    expect(mapPart).not.toHaveClass('up-panel__part--hidden')
+    expect(indicatorsPart).toHaveClass('up-panel__part--hidden')
+
+    await userEvent.keyboard('{ArrowRight}')
+    expect(indicatorsTab).toHaveAttribute('aria-selected', 'true')
+    expect(indicatorsTab).toHaveFocus()
   })
 })
