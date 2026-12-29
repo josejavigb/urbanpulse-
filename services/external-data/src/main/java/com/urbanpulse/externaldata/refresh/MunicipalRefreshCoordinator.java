@@ -48,7 +48,7 @@ public final class MunicipalRefreshCoordinator {
             return published ? Result.UPDATED : Result.LOST_LEASE;
         } catch (IOException | IllegalArgumentException | tools.jackson.core.JacksonException e) {
             var failedAt = clock.instant();
-            state.publishIfOwned(source, owner, failedAt, () -> state.deferUntil(source, failedAt.plus(interval)));
+            state.publishIfOwned(source, owner, failedAt, () -> state.deferUntil(source, failedAt.plus(Duration.ofMinutes(15))));
             return Result.FAILED;
         } finally { state.release(source, owner); }
     }

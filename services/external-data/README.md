@@ -5,7 +5,9 @@
 El proceso registra un scheduler de un hilo: primer tick tras1s y después60s
 desde que termina el anterior. No descarga cada minuto: los coordinadores
 consultan cadencia, pausa y reserva duraderas antes de HTTP. MunicipioPT24H,
-AEMETPT1H; una fuente que falla no impide comprobar las restantes. No retiene
+AEMETPT1H; tras fallo de descarga/normalización municipal se reintenta a15min,
+conservando PT24H tras éxito.
+Una fuente que falla no impide comprobar las restantes. No retiene
 JDBC durante HTTP. Otra instancia usa las mismas reservas con vencimiento5min.
 
 Ambos proveedores están **desactivados por defecto**, también en tests/CI:
@@ -50,6 +52,11 @@ no disponibilidad de contexto. La validación real sigue pendiente.
 No hay endpoints de resolución014 ni entregas activadas por este incremento.
 Las secciones siguientes describen la evolución de los componentes; donde
 indican «sin scheduler» corresponde al incremento explícito anterior.
+
+[Comprobación real de cabeceras/codificación AEMET en PowerShell5.1](../../docs/specs/urbancontext/013-fuentes-y-refresco/comprobar-cabeceras-aemet-windows.md):
+clave por diálogo protegido,3solicitudes como máximo, sin guardar/imprimir
+clave, sobre ni URLs temporales. Pendiente de ejecución por el responsable;
+no se relaja Content-Type/codificación sin evidencia. No necesita activar014.
 
 Spec/plan [urbancontext/012](../../docs/specs/urbancontext/012-base-servicio-datos-externos/spec.md),
 issue #243, ADR-0022 y ADR-0027. Java 17, Spring Boot 4.0.5 y PostgreSQL 16,

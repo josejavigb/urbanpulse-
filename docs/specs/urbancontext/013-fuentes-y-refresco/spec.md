@@ -83,6 +83,12 @@ se afirma cobertura de toda Málaga ni meteorología exacta de cada calle.
 
 ## Descarga, persistencia y fiabilidad
 
+Tras fallo municipal, siguiente intento a15min, como confirma Fernando en#402;
+tras éxito se conserva el intervalo municipal configurado (PT24H inicial).
+No se reinicia ni borra una copia válida para forzar descargas. La regresión
+prueba primera descarga fallida,899s sin reintentar,900s recuperable y cadencia
+diaria después del éxito.
+
 Dos pasos: GET autenticado de la operación oficial, validando HTTP y `estado`
 del sobre; descarga inmediata de `datos`/`metadatos`. No se guarda ni reutiliza
 la URL temporal como identidad. TLS verificado y lista permitida inicial

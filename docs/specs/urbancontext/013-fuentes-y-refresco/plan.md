@@ -175,6 +175,14 @@ Nacho ofreció formalizar ADR-0006/AGENTS.md; P5 no edita esos archivos comunes.
 
 ## 7. Operación, contrato y verificación final
 
+Corrección de revisión de Fernando: plazo municipal tras fallo15min, manteniendo
+PT24H tras éxito. MunicipalImportIntegrationTest reproduce en rojo el intento
+omitido a900s y verifica en verde899/900s y la cadencia posterior. Suite completa
+propia **165tests,0fallos/errores/skips**, BUILD SUCCESS. No cambia el parser ni
+se relaja Content-Type/charset de AEMET sin evidencia: instrucciones privadas
+de consulta en comprobar-cabeceras-aemet-windows.md, aún no ejecutadas; este
+entorno no dispone de PowerShell5.1. Clave y URLs temporales no se publican.
+
 Incremento de operación: métricas por proceso de última comprobación/éxito
 con Clock inyectable y cardinalidad fija; UNKNOWN/fechas persistidas de salud
 se mantienen independientes del reinicio de métricas. Guía

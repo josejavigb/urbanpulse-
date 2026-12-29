@@ -59,6 +59,24 @@ class MunicipalImportIntegrationTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Tag("regression")
+    void refresh_failedInitialDownload_retriesAfterFifteenMinutesAndKeepsDailySuccessCadence() {
+        http.expect(requestTo(MunicipalDownloadClient.sourceUri(ExternalSource.DISTRICTS)))
+                .andRespond(withServerError());
+        assertThat(run(ExternalSource.DISTRICTS)).isEqualTo(MunicipalRefreshCoordinator.Result.FAILED);
+        http.verify(); http.reset();
+        now.set(AT.plusSeconds(899));
+        assertThat(run(ExternalSource.DISTRICTS)).isEqualTo(MunicipalRefreshCoordinator.Result.SKIPPED);
+        now.set(AT.plusSeconds(900));
+        expect(ExternalSource.DISTRICTS, area("ID_DISMUNI", "NOMBRE"));
+        assertThat(run(ExternalSource.DISTRICTS)).isEqualTo(MunicipalRefreshCoordinator.Result.UPDATED);
+        now.set(AT.plusSeconds(1800));
+        assertThat(run(ExternalSource.DISTRICTS)).isEqualTo(MunicipalRefreshCoordinator.Result.SKIPPED);
+        assertThat(catalogs.activeEntries(ExternalSource.DISTRICTS)).hasSize(1);
+        http.verify();
+    }
+
+    @Test
     void refresh_defaultsAndEmtMatchVerifiedFormats_withoutCrossSourceBlocking() {
         expect(ExternalSource.NEIGHBOURHOODS, area("ID_BARRIO", "NOMBARRIO"));
         expect(ExternalSource.DISTRICTS, area("ID_DISMUNI", "NOMBRE"));

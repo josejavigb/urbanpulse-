@@ -145,7 +145,8 @@ el transporte ni da por implementadas las fachadas remotas.
 ## Datos e impacto
 
 Base externa: migraciones nuevas de recibos/resultados con eventId único y
-huella, identidad UUID, versión y contenido reproducible; retención por acordar.
+huella, identidad UUID, versión y contenido reproducible; sin purga automática
+de recibos, por confirmación de Fernando en #402.
 Monolito: referencia interna separada del origen de la foto si resulta necesaria,
 con migración **nueva** de P5, nunca alterando migraciones ya integradas.
 
@@ -155,7 +156,7 @@ Javier, detalle y consumo distritos; José, coexistencia con auditoría. Cualqui
 cambio compartido se declarará por fichero en el plan. No cambiar sus módulos
 de producción sin acuerdo, ni usar repositorios internos.
 
-## Preguntas que impiden pasar a plan
+## Acuerdos confirmados y aprobación previa al plan
 
 Actualización29/12: #417 publica `deliverAndRead`/`DeliveryReply<T>` genéricos,
 todavía en revisión. P5 confirma **256KiB** como límite defensivo inicial
@@ -163,20 +164,23 @@ todavía en revisión. P5 confirma **256KiB** como límite defensivo inicial
 catálogo municipal. Un2xx ilegible/excesivo va a failed_events sin reintento
 infinito; el consumidor deberá validar también campos obligatorios del DTO.
 El replay genérico usa deliver y descarta la respuesta: **no recupera la foto
-local**. La deuda D-SH1 del cliente no cierra el criterio de recuperación014;
-queda pendiente aceptar esa degradación o acordar una recuperación por la ruta
-tipada. P5 no añade transporte/callback ni escribe desde el reenviador común.
+local**. Fernando acepta expresamente esa degradación para esta entrega en
+su último comentario de #402; se registra como D-UC7. No se afirma recuperación
+de foto mediante replay genérico. P5 no añade transporte/callback ni escribe
+desde el reenviador común. La recuperación de fallos transitorios/commit por
+el consumidor tipado y la entrega al menos una vez sí siguen siendo obligatorias.
 
-1. **Nacho/P5:** la conformidad al método nuevo ya está confirmada; no se vuelve
-   a solicitar. Falta concretar DTO/tipo/versión y retención
-   de recibos frente a reentregas. El contenido propuesto procede de la sección
+1. **Confirmado por Fernando:** DTO de la sección «Respuesta de resolución» de
+   DD-002, `contextSchemaVersion=1`; recibos sin purga automática. El contenido procede de la sección
    «Respuesta de resolución» de DD-002: UUID, versión, punto/instante originales,
    fechas/procedencia/calidad, territorios, candidatos acotados y weather opcional;
-   sin Long internos. No es todavía un record/contrato aprobado.
-2. **Nacho/P5:** copia mínima paginada id/nombre/versión y sincronización de
+   sin Long internos. El plan detallará los records/tipos anidados sin ampliar
+   ese contenido ni cambiar el sobre común unilateralmente.
+2. **Confirmado por Fernando:** copia mínima paginada id/nombre/versión y sincronización de
    distritos antes de retirar datos locales, conservando ADR-0015 y 0/1/N.
    Javier ya confirmó el evento de conjunto completo descrito arriba.
-3. **Revisores:** aprobación de esta spec y posterior plan con archivos y
+3. **Pendiente:** conformidad restante de Nacho y aprobación formal de esta
+   spec completa; después se redactará/revisará el plan con archivos y
    pruebas del contrato; no se implementa todavía un DTO o transporte distinto.
 
 Relleno retrospectivo aplazado (D-UC5) y revisión de fotos degradadas aplazada

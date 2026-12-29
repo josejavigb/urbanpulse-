@@ -74,6 +74,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- El refresco municipal vuelve a intentarlo a los15min tras un fallo, conservando la cadencia diaria después de un éxito (#243/#402, urbancontext/013).
 - En la web (spec `lifecycle/023`, issue #394): durante un envío se desactivan los demás botones del panel de acciones; si otra persona cambia la incidencia, el aviso ofrece "Actualizar incidencia"; y si se rechaza el técnico, el equipo o el departamento al asignar, las listas se vuelven a pedir y el motivo escrito se conserva.
 
 ## [0.2.0] - 2026-12-15
