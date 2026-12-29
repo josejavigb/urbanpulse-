@@ -20,6 +20,10 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @EnableConfigurationProperties(RefreshSettings.class)
 public class RefreshConfiguration {
     @Bean
+    ProviderHealth providersHealthIndicator(CatalogStore catalogs, org.springframework.jdbc.core.JdbcTemplate jdbc, RefreshSettings settings) {
+        return new ProviderHealth(catalogs, jdbc, settings, Clock.systemUTC());
+    }
+    @Bean
     RefreshScheduler refreshScheduler(RefreshStateStore state, CatalogStore catalogs, WeatherStore weather,
             SslBundles bundles, RefreshSettings settings, MeterRegistry meters) {
         var clock = Clock.systemUTC();

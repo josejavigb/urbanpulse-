@@ -28,8 +28,12 @@ duraciones no positivas y retención inferior a edad máxima.
 cuenta filas rechazadas. Fallos inesperados quedan como FAILED y se conserva
 la copia anterior; logs ECS solo añaden fuente/resultado, sin causa/URL/cuerpo.
 Liveness/readiness siguen midiendo proceso/base, no hacen HTTP al proveedor.
-Estas métricas no certifican frescura: consultar procedencia/fechas persistidas;
-el indicador específico de frescura y la validación real siguen pendientes.
+Estas métricas no certifican frescura. El indicador `providers` consulta solo
+las fechas persistidas: municipio≤48h y observación AEMET≤6h, nunca futuras.
+Con proveedores activos y datos ausentes/caducados o error de lectura devuelve
+UNKNOWN, sin causa sensible ni llamadas externas; readiness/liveness no incluyen
+este indicador. UP con ambos interruptores apagados solo acredita desactivación,
+no disponibilidad de contexto. La validación real sigue pendiente.
 
 No hay endpoints de resolución014 ni entregas activadas por este incremento.
 Las secciones siguientes describen la evolución de los componentes; donde
@@ -119,7 +123,8 @@ para arrancar, ni se cambian los destinos ya existentes.
 
 Para #389, esta base permite medir el coste del proceso y su base; **no** permite
 presentar como medida de F4 una ejecución sin ingesta ni entregas activas. La
-campaña Exp2 se mantiene separada en v0.2.0 y no usa este Compose.
+campaña Exp2 se mantiene en su referencia congelada (pilotosv0.2.0; oficial
+v0.2.1 pendiente de tag) y no usa este Compose de etapa4.
 
 ## Siguientes incrementos
 

@@ -53,6 +53,7 @@ external-data:
     api-key: ${AEMET_API_KEY:}
     stations: ${EXTERNAL_DATA_AEMET_STATIONS:6175X}
     urban-interval: ${EXTERNAL_DATA_URBAN_REFRESH_INTERVAL:PT24H}
+    urban-maximum-age: ${EXTERNAL_DATA_URBAN_MAX_AGE:PT48H}
     lease-lifetime: PT5M
     weather-interval: ${EXTERNAL_DATA_AEMET_REFRESH_INTERVAL:PT1H}
     retention: ${EXTERNAL_DATA_AEMET_RETENTION:P7D}

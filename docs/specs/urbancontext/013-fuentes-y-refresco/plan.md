@@ -184,14 +184,27 @@ solo en el servicio propio de Compose y .env.example, sin clave versionada.
 Métricas de duración/resultados y filas rechazadas; logs redactados. Pruebas
 RefreshSchedulerTest/RefreshSettingsTest cubren desactivación, independencia
 de fuentes, tags acotados, binding/rechazo de configuración y no filtrar claves.
-Faltan indicador específico de frescura, recuperación con proceso desplegado
-y validación real antes de declarar CA7/8 completos. No activa014 ni proveedores.
+ProviderHealth consulta fechas persistidas, sin HTTP ni detalles sensibles:
+municipio≤48h y alguna estación configurada observada≤6h, sin fechas futuras.
+UNKNOWN ante ausencia/caducidad/error; readiness/liveness siguen proceso/BD.
+ProviderHealthTest cubre desactivación, fronteras, futuro y fallo saneado.
+Faltan recuperación con proceso desplegado y validación real antes de declarar
+CA7/8 completos. No activa014 ni proveedores.
 
 Verificación local29/12: suite completa propia **159tests,0fallos/errores/skips**,
 BUILD SUCCESS; tras ajustar el circuito a ADR-0025,7tests específicos de
 configuración/scheduler/TLS correctos. Cuatro comprobaciones Node de Compose
 y `docker compose --profile app config --quiet` correctos. OpenAPI propio
-sin cambios; suite general del monolito en ejecución tras sincronizar#418.
+sin cambios. La CI completa de #370 sobre7840f984 acredita3235tests del
+monolito correctos; fuentes/tests/POM/wrapper/contrato comparados e idénticos
+al monolito de esta rama. Se detuvo la ejecución local redundante al llegar
+esa evidencia; no se presenta como un verify local terminado. #418 ya está
+integrada. El servicio propio sí se verifica completo localmente.
+
+Incremento de frescura: suite completa propia **162tests,0fallos/errores/skips**,
+BUILD SUCCESS, sin clave ni HTTP real. Se añade después el caso de frontera
+meteorológica al test unitario específico; no se presenta esa adición como
+una segunda ejecución completa del servicio. OpenAPI propio permanece idéntico.
 
 - Ficheros: health/métricas propios, tests de logs/configuración,
   `services/external-data/README.md`, `.env.example`, Compose solo variables

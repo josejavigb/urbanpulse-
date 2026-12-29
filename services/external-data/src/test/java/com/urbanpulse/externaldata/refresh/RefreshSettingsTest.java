@@ -19,6 +19,7 @@ class RefreshSettingsTest {
     private ApplicationContextRunner context() {
         return new ApplicationContextRunner().withUserConfiguration(Config.class).withPropertyValues(
                 "external-data.refresh.stations=6175X", "external-data.refresh.urban-interval=PT24H",
+                "external-data.refresh.urban-maximum-age=PT48H",
                 "external-data.refresh.lease-lifetime=PT5M", "external-data.refresh.weather-interval=PT1H",
                 "external-data.refresh.retention=P7D", "external-data.refresh.maximum-age=PT6H",
                 "external-data.refresh.maximum-calls-per-hour=6", "external-data.refresh.connect-timeout=PT2S",

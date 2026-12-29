@@ -7,12 +7,12 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 /** Configuración propia; nunca incluir la clave en toString, errores ni métricas. */
 @ConfigurationProperties("external-data.refresh")
 public record RefreshSettings(boolean urbanEnabled, boolean aemetEnabled, String apiKey,
-        List<String> stations, Duration urbanInterval, Duration leaseLifetime, Duration weatherInterval,
+        List<String> stations, Duration urbanInterval, Duration urbanMaximumAge, Duration leaseLifetime, Duration weatherInterval,
         Duration retention, Duration maximumAge, int maximumCallsPerHour, Duration connectTimeout,
         Duration readTimeout, int maximumRetries) {
     public RefreshSettings {
         stations = stations == null ? List.of() : List.copyOf(stations);
-        for (Duration d : new Duration[]{urbanInterval, leaseLifetime, weatherInterval, retention, maximumAge, connectTimeout, readTimeout}) {
+        for (Duration d : new Duration[]{urbanInterval, urbanMaximumAge, leaseLifetime, weatherInterval, retention, maximumAge, connectTimeout, readTimeout}) {
             if (d == null || d.isZero() || d.isNegative()) throw new IllegalArgumentException("Invalid external refresh duration");
         }
         if (stations.isEmpty() || stations.stream().anyMatch(s -> s == null || !s.matches("[A-Za-z0-9]{1,32}"))
@@ -24,7 +24,7 @@ public record RefreshSettings(boolean urbanEnabled, boolean aemetEnabled, String
     }
     public static RefreshSettings disabled() { return defaults(false, false, ""); }
     static RefreshSettings defaults(boolean urban, boolean weather, String key) {
-        return new RefreshSettings(urban, weather, key, List.of("6175X"), Duration.ofDays(1), Duration.ofMinutes(5),
+        return new RefreshSettings(urban, weather, key, List.of("6175X"), Duration.ofDays(1), Duration.ofDays(2), Duration.ofMinutes(5),
                 Duration.ofHours(1), Duration.ofDays(7), Duration.ofHours(6), 6, Duration.ofSeconds(2), Duration.ofSeconds(5), 1);
     }
     public AemetRefreshCoordinator.Settings weatherSettings() {
