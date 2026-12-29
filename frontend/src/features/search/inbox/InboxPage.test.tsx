@@ -540,4 +540,16 @@ describe('InboxPage (spec search/007)', () => {
     await waitFor(() => expect(requests).toHaveLength(1))
     expect(requests[0].has('order')).toBe(false)
   })
+
+  it('el técnico solo puede filtrar por sus departamentos y un 403 se explica (spec search/017, criterio 5)', async () => {
+    optionsRespond()
+    const requests = inboxRespond(() => problem(403, 'FORBIDDEN'))
+    renderApp('/inbox?departmentId=4', 'TECHNICIAN')
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('No puedes ver las incidencias de ese departamento.')
+    const select = screen.getByLabelText('Departamento')
+    await waitFor(() => expect(within(select).getAllByRole('option').map(option => option.textContent))
+      .toEqual(['Todos mis departamentos', 'Alumbrado público', 'Vía pública']))
+    expect(requests[0].get('departmentId')).toBe('4')
+  })
 })
