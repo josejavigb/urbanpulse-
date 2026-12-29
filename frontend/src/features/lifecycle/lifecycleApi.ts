@@ -12,11 +12,10 @@ export type LifecycleAction = NonNullable<Schemas['AvailableActionsResponse']['a
 
 /**
  * Acciones del ciclo de vida que se hacen con POST /api/v1/incidents/{id}:<acción> (spec frontend/002). Las que llevan
- * motivo (en :resolve, la nota de resolución) lo exigen en la firma; :start, :close y :confirm (spec lifecycle/016) van
- * sin cuerpo.
+ * motivo (en :resolve, la nota de resolución) lo exigen en la firma; :start y :confirm (spec lifecycle/016) van sin cuerpo.
  */
-type ReasonCall = Extract<LifecycleAction, 'VALIDATE' | 'REJECT' | 'REQUEST_INFO' | 'RESOLVE' | 'REOPEN'>
-type PlainCall = Extract<LifecycleAction, 'START' | 'CLOSE' | 'CONFIRM'>
+type ReasonCall = Extract<LifecycleAction, 'VALIDATE' | 'REJECT' | 'REQUEST_INFO' | 'RESOLVE' | 'RETURN' | 'CLOSE' | 'REOPEN'>
+type PlainCall = Extract<LifecycleAction, 'START' | 'CONFIRM'>
 
 export function runAction(incidentId: number, action: ReasonCall, reason: string): Promise<IncidentResponse>
 export function runAction(incidentId: number, action: PlainCall): Promise<IncidentResponse>

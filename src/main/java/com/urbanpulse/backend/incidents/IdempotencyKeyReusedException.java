@@ -12,4 +12,14 @@ public class IdempotencyKeyReusedException extends DomainException {
         super(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED",
                 "La clave " + idempotencyKey + " ya se uso con otro fichero; usa una clave nueva");
     }
+
+    private IdempotencyKeyReusedException(String message) {
+        super(HttpStatus.CONFLICT, "IDEMPOTENCY_KEY_REUSED", message);
+    }
+
+    /** La clave ya se usó para unir o separar con otros datos (spec incidents/018). */
+    static IdempotencyKeyReusedException forOperation(UUID idempotencyKey) {
+        return new IdempotencyKeyReusedException(
+                "La clave " + idempotencyKey + " ya se usó con otros datos; usa una clave nueva");
+    }
 }

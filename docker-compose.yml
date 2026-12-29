@@ -38,14 +38,23 @@ services:
       URBANPULSE_AUDIT_MODE: ${URBANPULSE_AUDIT_MODE:-remote}
       URBANPULSE_DELIVERY_AUDIT_URL: ${URBANPULSE_DELIVERY_AUDIT_URL:-http://audit-service:8080/internal/v1/audit-events}
       AUDIT_SERVICE_KEY: ${AUDIT_SERVICE_KEY:-}
+      # Adjuntos (ADR-0031, spec incidents/019): los nuevos van a object-store; los anteriores se siguen leyendo del volumen
       URBANPULSE_STORAGE_PATH: /data/attachments
+      URBANPULSE_STORAGE_ACTIVE_LOCATION: ${URBANPULSE_STORAGE_ACTIVE_LOCATION:-OBJECT}
+      URBANPULSE_STORAGE_S3_BUCKET: ${URBANPULSE_STORAGE_S3_BUCKET:-urbanpulse-attachments}
+      URBANPULSE_STORAGE_S3_REGION: ${URBANPULSE_STORAGE_S3_REGION:-us-east-1}
+      # Sin los dos puntos: en AWS se dejan definidas y vacías (dirección de la región y credenciales del rol)
+      URBANPULSE_STORAGE_S3_ENDPOINT: ${URBANPULSE_STORAGE_S3_ENDPOINT-http://object-store:8333}
+      URBANPULSE_STORAGE_S3_ACCESS_KEY: ${URBANPULSE_STORAGE_S3_ACCESS_KEY-urbanpulse}
+      URBANPULSE_STORAGE_S3_SECRET_KEY: ${URBANPULSE_STORAGE_S3_SECRET_KEY-urbanpulse}
       URBANPULSE_CONTEXT_IMPORT_ENABLED: ${URBANPULSE_CONTEXT_IMPORT_ENABLED:-false}
       # Logs en JSON en Docker (ADR-0027, spec shared/001)
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
       # Configuración de una condición de medición, p. ej. sin histogramas (spec shared/002, decisión 13); vacía por defecto
       SPRING_APPLICATION_JSON: ${SPRING_APPLICATION_JSON:-}
     volumes:
-      - urbanpulse_attachments:/data/attachments
+      # Las mediciones usan su propio volumen y su propio depósito: la conciliación borra los ficheros sin fila en su base
+      - ${BACKEND_ATTACHMENTS_VOLUME:-urbanpulse_attachments}:/data/attachments
     # Solo la API. El puerto de gestión (8081, métricas y salud) no se publica: Prometheus lo lee por la red interna
     ports:
       - "8080:8080"
@@ -54,6 +63,25 @@ services:
       interval: 5s
       start_period: 60s
       retries: 20
+
+  # Almacén de adjuntos compatible con S3 (ADR-0031, spec incidents/019): solo con --profile app. Sin puertos publicados:
+  # las fotos solo salen por el backend, que no lo espera para arrancar. -bucket crea los depósitos al arrancar
+  object-store:
+    profiles: [app]
+    image: chrislusf/seaweedfs:4.59
+    container_name: urbanpulse-object-store
+    command:
+      - mini
+      - -dir=/data
+      - -bucket=urbanpulse-attachments,urbanpulse-bench-attachments
+      - -webdav=false
+      - -admin.ui=false
+      - -master.telemetry=false
+    environment:
+      AWS_ACCESS_KEY_ID: ${URBANPULSE_STORAGE_S3_ACCESS_KEY:-urbanpulse}
+      AWS_SECRET_ACCESS_KEY: ${URBANPULSE_STORAGE_S3_SECRET_KEY:-urbanpulse}
+    volumes:
+      - urbanpulse_objects:/data
 
   # Servicio de auditoría (spec lifecycle/020): solo con --profile app. Su base de datos es propia y no publica puerto
   audit-db:
@@ -131,7 +159,7 @@ services:
       start_period: 60s
       retries: 20
 
-  # Frontend en http://localhost:5173; reenvia /api al backend
+  # Frontend en http://localhost:5173; reenvia /api al backend y /audit/api al servicio de auditoria
   frontend:
     profiles: [app]
     build:
@@ -142,6 +170,7 @@ services:
       - backend
     environment:
       API_PROXY_TARGET: http://backend:8080
+      AUDIT_PROXY_TARGET: http://audit-service:8080
     ports:
       - "5173:5173"
 
@@ -223,6 +252,8 @@ services:
 volumes:
   urbanpulse_pgdata:
   urbanpulse_attachments:
+  urbanpulse_bench_attachments:
+  urbanpulse_objects:
   urbanpulse_audit_pgdata:
   urbanpulse_external_data_pgdata:
   urbanpulse_prometheus:

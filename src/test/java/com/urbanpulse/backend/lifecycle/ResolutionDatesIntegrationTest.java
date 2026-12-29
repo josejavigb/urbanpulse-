@@ -328,7 +328,7 @@ class ResolutionDatesIntegrationTest {
 
     private Instant close(long incidentId) {
         asUser(Role.OPERATOR);
-        statusChangeService.close(incidentId);
+        statusChangeService.close(incidentId, "Comprobado en la zona");
         return lastChangeAt(incidentId);
     }
 

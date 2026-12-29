@@ -86,7 +86,7 @@ class LocalFileSystemAttachmentStorage implements AttachmentStorage {
         try {
             Files.move(temporary, target);
         } catch (FileAlreadyExistsException e) {
-            throw new AttachmentObjectAlreadyExistsException(storageKey);
+            throw new AttachmentObjectAlreadyExistsException();
         }
     }
 
@@ -99,7 +99,7 @@ class LocalFileSystemAttachmentStorage implements AttachmentStorage {
         } catch (NoSuchFileException e) {
             // Con la raiz rota (no es un directorio) la ausencia del fichero no es una clave desconocida.
             if (Files.isDirectory(root)) {
-                throw new AttachmentContentMissingException(storageKey);
+                throw new AttachmentContentMissingException();
             }
             throw new AttachmentStorageUnavailableException(e);
         } catch (IOException e) {

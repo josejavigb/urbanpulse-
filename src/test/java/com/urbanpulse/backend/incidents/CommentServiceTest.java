@@ -2,6 +2,7 @@ package com.urbanpulse.backend.incidents;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.domain.Comment;
 import com.urbanpulse.backend.incidents.domain.CommentRepository;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -27,6 +28,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -48,13 +50,14 @@ class CommentServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new CommentService(incidentService, commentRepository, currentUserService, eventPublisher);
+        service = new CommentService(incidentService, commentRepository, currentUserService, eventPublisher,
+                mock(ReportRepository.class));
     }
 
     @Test
     void add_onOwnIncident_publishesCommentAddedWithTheSavedComment() {
         // given (spec lifecycle/003): el id sale del comentario guardado
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> {
             Comment comment = invocation.getArgument(0);
@@ -78,7 +81,7 @@ class CommentServiceTest {
     @Test
     void add_onOthersIncident_publishesCommentAddedWithCurrentUserAsAuthor() {
         // given: el personal comenta una incidencia ajena (reporter 8, usuario actual 7)
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(8L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> {
             Comment comment = invocation.getArgument(0);
@@ -100,7 +103,7 @@ class CommentServiceTest {
     @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
     void add_inFinalStatus_publishesNothing(IncidentStatus status) {
         // given
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForContribution(42L)).thenReturn(access(status));
 
         // when
         catchThrowableOfType(() -> service.add(42L, new AddCommentCommand("texto")),
@@ -113,7 +116,7 @@ class CommentServiceTest {
     @Test
     void add_onOwnIncident_savesBodyWithCurrentUserAsAuthor() {
         // given: reporterId distinto del usuario actual, para que el autor solo pueda salir de currentUserId
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(8L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -138,7 +141,7 @@ class CommentServiceTest {
     @EnumSource(value = IncidentStatus.class, mode = EnumSource.Mode.EXCLUDE, names = {"REJECTED", "CLOSED"})
     void add_inNonFinalStatus_saves(IncidentStatus status) {
         // given
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForContribution(42L)).thenReturn(access(status));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(commentRepository.save(any(Comment.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
@@ -153,7 +156,7 @@ class CommentServiceTest {
     @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
     void add_inFinalStatus_throws409AndSavesNothing(IncidentStatus status) {
         // given
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForContribution(42L)).thenReturn(access(status));
 
         // when
         IncidentNotAcceptingCommentsException exception = catchThrowableOfType(
@@ -200,7 +203,7 @@ class CommentServiceTest {
     @Test
     void findForIncident_withoutToken_queriesFirstPageWithPageSizePlusOne() {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForReading(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(commentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
                 .thenReturn(List.of(commentOf(2L), commentOf(1L)));
 
@@ -220,7 +223,7 @@ class CommentServiceTest {
         // given
         Instant cursorTime = Instant.parse("2026-10-25T19:05:00Z");
         String token = new PageCursor(cursorTime, 10L).encode();
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForReading(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(commentRepository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
                 .thenReturn(List.of(commentOf(9L), commentOf(8L), commentOf(7L)));
 
@@ -248,7 +251,7 @@ class CommentServiceTest {
     @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
     void findForIncident_inFinalStatus_returnsPage(IncidentStatus status) {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForReading(42L)).thenReturn(access(status));
         when(commentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(21)))
                 .thenReturn(List.of(commentOf(1L)));
 
@@ -266,9 +269,8 @@ class CommentServiceTest {
         return comment;
     }
 
-    private static IncidentResponse incidentResponse(Long reporterId, IncidentStatus status) {
-        Instant now = Instant.parse("2026-10-24T09:30:00Z");
-        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), reporterId, "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214,
-                LocationSource.MAP, null, null, status, null, now, now);
+    // La incidencia vigente y sin reporte, como la ve el personal
+    private static IncidentService.Access access(IncidentStatus status) {
+        return new IncidentService.Access(42L, null, status);
     }
 }

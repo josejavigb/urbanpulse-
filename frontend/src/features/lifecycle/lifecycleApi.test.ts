@@ -30,29 +30,27 @@ describe('llamadas de las acciones del ciclo de vida', () => {
     saveSession(tokenOf(users.OPERATOR), 3600)
     const calls = capture()
 
-    for (const action of ['VALIDATE', 'REJECT', 'REQUEST_INFO', 'RESOLVE', 'REOPEN'] as const) {
+    for (const action of ['VALIDATE', 'REJECT', 'REQUEST_INFO', 'RESOLVE', 'RETURN', 'CLOSE', 'REOPEN'] as const) {
       await runAction(42, action, 'Motivo de prueba')
     }
 
     expect(calls.map(call => call.path)).toEqual([
       '/api/v1/incidents/42:validate', '/api/v1/incidents/42:reject', '/api/v1/incidents/42:request-info',
-      '/api/v1/incidents/42:resolve', '/api/v1/incidents/42:reopen',
+      '/api/v1/incidents/42:resolve', '/api/v1/incidents/42:return', '/api/v1/incidents/42:close', '/api/v1/incidents/42:reopen',
     ])
     expect(calls.every(call => call.method === 'POST')).toBe(true)
-    expect(calls.map(call => call.body)).toEqual(Array(5).fill({ reason: 'Motivo de prueba' }))
+    expect(calls.map(call => call.body)).toEqual(Array(7).fill({ reason: 'Motivo de prueba' }))
     expect(calls[0].authorization).toBe('Bearer token-2')
   })
 
-  it(':start, :close y :confirm van sin cuerpo', async () => {
+  it(':start y :confirm van sin cuerpo', async () => {
     const calls = capture()
 
     await runAction(42, 'START')
-    await runAction(42, 'CLOSE')
     await runAction(42, 'CONFIRM')
 
     expect(calls.map(call => [call.path, call.body])).toEqual([
       ['/api/v1/incidents/42:start', undefined],
-      ['/api/v1/incidents/42:close', undefined],
       ['/api/v1/incidents/42:confirm', undefined],
     ])
   })

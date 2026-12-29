@@ -357,8 +357,8 @@ describe('Detalle integrado', () => {
   })
   it('identifica al reportante para el personal sin atribuirle un rol desconocido', async () => {
     server.use(http.get('*/api/v1/incidents/42/comments', () => HttpResponse.json({ items: [
-      { id: 5, authorId: 1, body: 'Comentario del reportante', createdAt: incident.createdAt },
-      { id: 6, authorId: 3, body: 'Comentario de personal', createdAt: incident.updatedAt },
+      { id: 5, authorId: 1, body: 'Comentario del reportante', fromReporter: true, createdAt: incident.createdAt },
+      { id: 6, authorId: 3, body: 'Comentario de personal', fromReporter: false, createdAt: incident.updatedAt },
     ] })))
     renderApp('/incidents/42', 'TECHNICIAN')
     const comments = await screen.findByRole('region', { name: 'Comentarios' })

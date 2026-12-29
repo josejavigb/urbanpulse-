@@ -1,7 +1,7 @@
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../../test/renderApp'
 import { PASSWORD, server, startApiServer, users } from '../../../test/server'
 import type { AuditEntry } from './adminApi'
@@ -64,24 +64,27 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(within(created).getByText(/5 nov 2026/)).toBeInTheDocument()
   })
 
-  it('muestra los dos estados en español, y el texto como se guardó (spec lifecycle/027, criterio 21)', async () => {
+  it('muestra los dos estados en español, y el texto como se guardó (spec lifecycle/027, criterios 21 y 22)', async () => {
     const incident = (id: number, fields: Partial<AuditEntry>) => entry(id, { resourceType: 'INCIDENT', resourceId: 120, ...fields })
     auditRespond(() => ({ items: [
       incident(20, { action: 'INCIDENT_CLOSED', fromStatus: 'RESOLVED', toStatus: 'CLOSED', detail: 'Motivo: Comprobado' }),
       incident(21, { action: 'INCIDENT_CLOSED', fromStatus: 'RESOLVED', toStatus: 'CLOSED', detail: 'RESOLVED → CLOSED. Motivo: Antiguo' }),
       incident(22, { action: 'INCIDENT_CLOSED', detail: 'RESOLVED → CLOSED. Motivo: Más antiguo' }),
+      incident(25, { action: 'INCIDENT_RETURNED', fromStatus: 'IN_PROGRESS', toStatus: 'ASSIGNED', detail: 'Motivo: Falta una pieza' }),
       incident(23, { action: 'INCIDENT_INFO_REQUESTED', detail: 'Motivo: Falta una foto' }),
       incident(24, { action: 'INCIDENT_VALIDATED', fromStatus: 'REPORTED', toStatus: 'SOMETHING_NEW' }),
     ] }))
     await open()
 
-    const [current, withFields, withoutFields, sameStatus, unknown] = entries()
+    const [current, withFields, withoutFields, returned, sameStatus, unknown] = entries()
     expect(within(current).getByText('Resuelta → Cerrada')).toBeInTheDocument()
     expect(within(current).getByText('Motivo: Comprobado')).toBeInTheDocument()
     expect(within(withFields).getByText('Resuelta → Cerrada')).toBeInTheDocument()
     expect(within(withFields).getByText('RESOLVED → CLOSED. Motivo: Antiguo')).toBeInTheDocument()
     expect(within(withoutFields).getByText('RESOLVED → CLOSED. Motivo: Más antiguo')).toBeInTheDocument()
     expect(withoutFields).not.toHaveTextContent('Resuelta')
+    expect(returned).toHaveTextContent('Incidencia devuelta')
+    expect(within(returned).getByText('En curso → Asignada')).toBeInTheDocument()
     expect(sameStatus).not.toHaveTextContent('→')
     expect(within(unknown).getByText('Reportada → SOMETHING_NEW')).toBeInTheDocument()
   })
@@ -95,6 +98,21 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(first).toHaveTextContent('Evento fallido reenviado')
     expect(first).toHaveTextContent('destino=audit, resultado=entregado (201)')
     expect(screen.queryByText('FAILED_EVENT_RESENT')).not.toBeInTheDocument()
+  })
+
+  it('muestra en texto las acciones de unir y separar (spec incidents/018)', async () => {
+    const merged = entry(12, { action: 'INCIDENT_MERGED', resourceType: 'INCIDENT', resourceId: 120, actorId: 8, actorName: 'Olga Operadora', detail: 'absorbedUuid=0f8fad5b-d9cb-469f-a165-70867728950e' })
+    const split = entry(13, { action: 'INCIDENT_SPLIT', resourceType: 'INCIDENT', resourceId: 120, actorId: 8, actorName: 'Olga Operadora', detail: 'newUuid=7c9e6679-7425-40de-944b-e07fc1f90ae7' })
+    auditRespond(() => ({ items: [split, merged] }))
+    await open('/audit-logs')
+
+    const [first, second] = entries()
+    expect(first).toHaveTextContent('Reporte separado')
+    expect(first).toHaveTextContent('newUuid=7c9e6679-7425-40de-944b-e07fc1f90ae7')
+    expect(second).toHaveTextContent('Incidencias unidas')
+    expect(second).toHaveTextContent('Incidencia 120 · Olga Operadora')
+    expect(screen.queryByText('INCIDENT_MERGED')).not.toBeInTheDocument()
+    expect(screen.queryByText('INCIDENT_SPLIT')).not.toBeInTheDocument()
   })
 
   it('muestra en texto las acciones del plazo de cierre en /audit-logs (spec lifecycle/017, criterio 30)', async () => {
@@ -381,5 +399,55 @@ describe('Auditoría compartida con el auditor (spec frontend/019)', () => {
     const router = await open('/admin/audit-logs?resourceType=INCIDENT#lista')
 
     expect(router.state.location.hash).toBe('#lista')
+  })
+})
+
+describe('de una entrada a su historia (spec frontend/022, criterios 33 y 34)', () => {
+  const UUID = '3f6c2b9e-8a41-4d0e-9c57-1f2a6b7d8e90'
+  const WITH_UUID = entry(10, { action: 'INCIDENT_VALIDATED', resourceType: 'INCIDENT', resourceId: 120, incidentUuid: UUID })
+
+  it.each(['ADMIN', 'AUDITOR'] as const)('%s ve "Ver su historia" solo en las entradas con UUID', async role => {
+    auditRespond(() => ({ items: [WITH_UUID, CREATED, CLOSED] }))
+    await open('/audit-logs', role)
+
+    const [withUuid, category, closed] = entries()
+    const link = within(withUuid).getByRole('link', { name: 'Ver su historia: Incidencia 120' })
+    expect(link).toHaveTextContent('Ver su historia')
+    expect(link).toHaveAttribute('href', `/audit-panel?incidentUuid=${UUID}`)
+    for (const item of [category, closed]) {
+      expect(within(item).queryByRole('link', { name: /^Ver su historia/ })).not.toBeInTheDocument()
+    }
+  })
+
+  it.each(['ADMIN', 'AUDITOR'] as const)('%s filtra por el número, abre la historia y vuelve a sus filtros, sin escribir el UUID en la consola', async role => {
+    const written = (['log', 'info', 'warn', 'error', 'debug'] as const)
+      .map(method => vi.spyOn(console, method).mockImplementation(() => {}))
+    const requests = auditRespond(() => ({ items: [WITH_UUID] }))
+    const panelRequests: URLSearchParams[] = []
+    server.use(http.get('*/audit/api/v1/audit-events', ({ request }) => {
+      panelRequests.push(new URL(request.url).searchParams)
+      return HttpResponse.json({ items: [] })
+    }))
+    const router = await open('/audit-logs', role)
+    const user = userEvent.setup()
+
+    await user.selectOptions(screen.getByLabelText('Tipo de recurso'), 'Incidencia')
+    await user.type(screen.getByLabelText('Id del recurso'), '120')
+    await user.click(screen.getByRole('button', { name: 'Aplicar filtros' }))
+    await waitFor(() => expect(requests).toHaveLength(2))
+    await user.click(await screen.findByRole('link', { name: 'Ver su historia: Incidencia 120' }))
+
+    expect(await screen.findByRole('heading', { name: `Historia de la incidencia ${UUID}` })).toBeInTheDocument()
+    expect(await screen.findByText('No hay eventos con estos filtros.')).toBeInTheDocument()
+    expect(panelRequests.map(params => Object.fromEntries(params))).toEqual([{ incidentUuid: UUID }])
+
+    await act(() => router.navigate(-1))
+
+    await screen.findByRole('list', { name: 'Entradas de la auditoría' })
+    expect(router.state.location.pathname).toBe('/audit-logs')
+    expect(router.state.location.search).toBe('?resourceType=INCIDENT&resourceId=120')
+    expect(screen.getByLabelText('Id del recurso')).toHaveValue('120')
+    expect(written.flatMap(spy => spy.mock.calls).join(' ')).not.toContain(UUID)
+    for (const spy of written) spy.mockRestore()
   })
 })

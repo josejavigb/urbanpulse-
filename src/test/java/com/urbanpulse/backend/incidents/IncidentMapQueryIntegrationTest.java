@@ -167,6 +167,20 @@ class IncidentMapQueryIntegrationTest {
         assertThat(paged).containsExactlyElementsOf(inOneRead);
     }
 
+    @Test
+    void findForMap_andOpenWithinDistance_leaveOutAbsorbedIncidents() {
+        // given: dos incidencias en el mismo punto, una absorbida en la otra (spec incidents/018)
+        long survivor = insert(36.7, -4.4, "HIGH", "VALIDATED", TIME);
+        long absorbed = insert(36.7, -4.4, "HIGH", "VALIDATED", TIME);
+        jdbc.update("update incidents set merged_into_id = ? where id = ?", survivor, absorbed);
+
+        // when / then
+        assertThat(service.findForMap(criteria(10)).items()).extracting(IncidentMapCandidate::id)
+                .containsExactly(survivor);
+        assertThat(service.findOpenWithinDistance(36.7, -4.4, 10, TIME, -1L))
+                .extracting(IncidentProximityCandidate::id).contains(survivor).doesNotContain(absorbed);
+    }
+
     private List<IncidentMapCandidate> candidatesAfter(IncidentMapCandidate after, int size) {
         IncidentSearchCursor cursor = after == null ? null
                 : new IncidentSearchCursor(after.priority(), after.createdAt(), after.id());

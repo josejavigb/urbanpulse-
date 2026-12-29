@@ -201,7 +201,7 @@ npm test -- src/ui src/features/lifecycle src/features/incidents/detail
 | 26. Devolver en la web | `IncidentIntervention.test.tsx` |
 | 27. Cerrar en la web | `StaffActionPanel.test.tsx` |
 | 28, 29 y 31. Ciudadano | `ReopenAction.test.tsx`, `IncidentActions.test.tsx` |
-| 30. Quién lo leerá | `TextField.test.tsx`, `StaffActionPanel.test.tsx`, `ReopenAction.test.tsx`, `IncidentIntervention.test.tsx` e `IncidentDetailPage.test.tsx` |
+| 30. Quién lo leerá | `TextField.test.tsx`, `StaffActionPanel.test.tsx`, `ReopenAction.test.tsx`, `IncidentIntervention.test.tsx` e `IncidentActions.test.tsx` |
 
 ## ¿Qué haría fallar esto?
 

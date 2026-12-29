@@ -8,8 +8,8 @@ import java.util.stream.Stream;
 import org.springframework.core.io.Resource;
 
 /**
- * Puerto de almacenamiento de los ficheros de los adjuntos (ADR-0010): la base de datos solo guarda metadatos.
- * Hoy disco local; S3 sera otra implementacion.
+ * Puerto de almacenamiento de los ficheros de los adjuntos (ADR-0031): la base de datos solo guarda metadatos.
+ * Lo cumplen el disco local y un almacen de objetos compatible con S3; AttachmentStorageSelector elige cual usar.
  *
  * <p>Contrato (specs incidents/013 e incidents/016, AttachmentStorageContractTest): un fallo del almacen al escribir,
  * leer, comprobar o borrar es un AttachmentStorageUnavailableException; una clave inexistente en load, un
