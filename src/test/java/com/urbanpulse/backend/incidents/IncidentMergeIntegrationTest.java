@@ -245,7 +245,9 @@ class IncidentMergeIntegrationTest {
                 .isInstanceOf(IdempotencyKeyInProgressException.class);
 
         release.countDown();
-        assertThat(service.merge(a, b, "duplicada", key)).isNotNull().isEqualTo(first.get(20, TimeUnit.SECONDS));
+        // Espera al commit de la primera: soltar el latch no lo garantiza
+        IncidentMergeResult committed = first.get(20, TimeUnit.SECONDS);
+        assertThat(service.merge(a, b, "duplicada", key)).isNotNull().isEqualTo(committed);
     }
 
     @Test
@@ -335,16 +337,17 @@ class IncidentMergeIntegrationTest {
 
     @Test
     void reportsOfAndReporters_afterMerge_listEveryReportWithoutACurrentUser() {
-        long a = reportedBy(ana);
-        long b = reportedBy(luis);
-        long c = reportedBy(luis);
+        long a = reportedBy(ana, "La de Ana");
+        long b = reportedBy(luis, "La de Luis");
+        long c = reportedBy(luis, "Otra de Luis");
         as(operator, Role.OPERATOR);
         service.merge(a, b, "duplicada", UUID.randomUUID());
         service.merge(a, c, "duplicada", UUID.randomUUID());
         org.mockito.Mockito.reset(currentUserService);
 
         assertThat(service.reportsOf(a)).containsExactly(
-                new IncidentReport(ana, a), new IncidentReport(luis, b), new IncidentReport(luis, c));
+                new IncidentReport(ana, a, "La de Ana"), new IncidentReport(luis, b, "La de Luis"),
+                new IncidentReport(luis, c, "Otra de Luis"));
         assertThat(service.reporterIdsOf(a)).containsExactlyInAnyOrder(ana, luis);
         assertThat(service.reportsOf(b)).isEmpty();
         assertThatThrownBy(() -> service.reportsOf(999_999_999L)).isInstanceOf(IncidentNotFoundException.class);
@@ -366,14 +369,45 @@ class IncidentMergeIntegrationTest {
         assertThatThrownBy(() -> service.currentIncidentIdOf(a)).isInstanceOf(IncidentNotFoundException.class);
     }
 
+    @Test
+    void currentIncidentIdOf_againInTheSameTransaction_seesAMergeAndASplitJustCommitted() {
+        // given (spec lifecycle/029, criterio 5): quien va a cambiar algo resuelve, bloquea y vuelve a resolver
+        long a = reportedBy(ana);
+        long b = reportedBy(luis);
+        TransactionTemplate transaction = new TransactionTemplate(transactionManager);
+
+        // when / then: al unir, el reporte de Luis pasa a A
+        transaction.executeWithoutResult(status -> {
+            as(luis, Role.CITIZEN);
+            assertThat(service.currentIncidentIdOf(b)).isEqualTo(b);
+            as(operator, Role.OPERATOR);
+            committed(() -> service.merge(a, b, "duplicada", UUID.randomUUID()));
+            as(luis, Role.CITIZEN);
+            assertThat(service.currentIncidentIdOf(b)).isEqualTo(a);
+        });
+
+        // when / then: al separar, a la incidencia nueva
+        transaction.executeWithoutResult(status -> {
+            assertThat(service.currentIncidentIdOf(b)).isEqualTo(a);
+            as(operator, Role.OPERATOR);
+            long c = committed(() -> service.split(a, b, "no es la misma", UUID.randomUUID())).newIncidentId();
+            as(luis, Role.CITIZEN);
+            assertThat(service.currentIncidentIdOf(b)).isEqualTo(c);
+        });
+    }
+
     private void as(long userId, Role role) {
         when(currentUserService.currentUserId()).thenReturn(userId);
         when(currentUserService.currentUserRoles()).thenReturn(java.util.Set.of(role));
     }
 
     private long reportedBy(long citizen) {
+        return reportedBy(citizen, "Farola apagada");
+    }
+
+    private long reportedBy(long citizen, String title) {
         as(citizen, Role.CITIZEN);
-        return service.create(new ReportIncidentCommand("Farola apagada", null, null, 36.7, -4.4,
+        return service.create(new ReportIncidentCommand(title, null, null, 36.7, -4.4,
                 LocationSource.MAP, null)).id();
     }
 
@@ -399,6 +433,15 @@ class IncidentMergeIntegrationTest {
 
     private <T> Future<T> inTransaction(Supplier<T> work) {
         return pool.submit(() -> new TransactionTemplate(transactionManager).execute(status -> work.get()));
+    }
+
+    // En otra transacción, ya confirmada al volver
+    private <T> T committed(Supplier<T> work) {
+        try {
+            return inTransaction(work).get(20, TimeUnit.SECONDS);
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void awaitAnotherTransactionWaitingForLock() {

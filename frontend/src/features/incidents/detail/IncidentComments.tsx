@@ -1,17 +1,18 @@
 import { useRef, useState } from 'react'
 import { ApiError } from '../../../api/client'
-import { detailActorLabel } from './detailActorLabel'
+import { detailActorLabel, type Reporters } from './detailActorLabel'
 import { relativeTime } from '../../../lib/format'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
 import { TextField } from '../../../ui/TextField'
+import { READ_BY } from '../../lifecycle/readers'
 import { detailApi, errorMessage, type Comment } from './detailApi'
 import { ListStatus } from './ListStatus'
 import { useCursorList } from './useCursorList'
 
-export function IncidentComments({ incidentId, currentUserId, reporterId, canContribute, onChanged }: {
-  incidentId: number; currentUserId: number; reporterId: number; canContribute: boolean | undefined; onChanged: () => void
+export function IncidentComments({ incidentId, currentUserId, reporters, byCitizen, canContribute, onChanged }: {
+  incidentId: number; currentUserId: number; reporters: Reporters; byCitizen: boolean; canContribute: boolean | undefined; onChanged: () => void
 }) {
   const list = useCursorList<Comment>(`/api/v1/incidents/${incidentId}/comments`)
   const [body, setBody] = useState('')
@@ -38,12 +39,12 @@ export function IncidentComments({ incidentId, currentUserId, reporterId, canCon
   }
   return <Card aria-labelledby="incident-comments"><h2 id="incident-comments">Comentarios</h2>
     <ul className="id-comments">{list.items.map(comment => <li key={comment.id} className={comment.authorId === currentUserId ? 'id-comment-own' : ''}>
-      <strong>{detailActorLabel(comment.authorId, currentUserId, reporterId)}</strong> · <small><time dateTime={comment.createdAt}>{relativeTime(comment.createdAt)}</time></small>
+      <strong>{detailActorLabel(comment.authorId, currentUserId, reporters)}</strong> · <small><time dateTime={comment.createdAt}>{relativeTime(comment.createdAt)}</time></small>
       <p className="id-prose">{comment.body}</p>
     </li>)}</ul>
     <ListStatus {...list} empty={!list.items.length} label="comentarios" />
     {canContribute && <form onSubmit={event => void submit(event)} noValidate>
-      <TextField label="Nuevo comentario" value={body} onChange={setBody} error={fieldError} multiline maxLength={2000} showCounter disabled={saving} />
+      <TextField label="Nuevo comentario" hint={byCitizen ? READ_BY.staff : READ_BY.reporter} value={body} onChange={setBody} error={fieldError} multiline maxLength={2000} showCounter disabled={saving} />
       <Button type="submit" loading={saving} block>Enviar comentario</Button>
     </form>}
     {canContribute === false && <p className="id-muted">Los comentarios están disponibles solo para lectura.</p>}

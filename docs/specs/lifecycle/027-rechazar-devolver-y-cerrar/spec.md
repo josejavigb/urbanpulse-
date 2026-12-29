@@ -1,5 +1,5 @@
 ---
-estado: aprobada        # borrador | aprobada | implementada
+estado: implementada        # borrador | aprobada | implementada
 modulo: lifecycle       # identity | incidents | lifecycle | search | urbancontext | frontend
 rf: [RF09, RF11, RF12, RF14, RF18]
 autor: Jose Javier
@@ -130,6 +130,8 @@ Sustituye a las tablas de la spec 023. En **negrita**, lo que cambia. "Aporta" q
 | "Lo verá quien la reportó" | Pedir información, rechazar, resolver, cerrar, reabrir (operador) y los comentarios del personal |
 | "Solo lo ve el personal" | Validar, asignar, devolver y cambiar la prioridad |
 | "Lo verá el personal" | Reabrir y comentar, cuando escribe el ciudadano |
+
+> Desde la spec [`frontend/023`](../../frontend/023-unir-y-separar-reportes/spec.md) (decisión 6), el primer texto es "Lo verán todas las personas que la hayan reportado": una incidencia puede venir de varios reportes.
 
 **Auditoría**
 

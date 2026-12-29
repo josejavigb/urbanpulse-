@@ -6,6 +6,7 @@ import { Button } from '../../ui/Button'
 import { PriorityBadge } from '../../ui/PriorityBadge'
 import { SelectField } from '../../ui/SelectField'
 import { fetchPrioritySuggestion, setPriority } from './lifecycleApi'
+import { READ_BY } from './readers'
 import { ReasonForm } from './ReasonForm'
 
 type Props = {
@@ -48,6 +49,7 @@ export function PriorityForm({ title, incidentId, priority, onCancel, onDone, on
   return (
     <ReasonForm
       title={title}
+      hint={READ_BY.staffOnly}
       extraFields={(
         <>
           <p className="up-lifecycle__current">Prioridad actual: {priority ? <PriorityBadge priority={priority} /> : 'Sin prioridad'}</p>

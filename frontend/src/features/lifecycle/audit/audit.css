@@ -1,0 +1,17 @@
+/* Panel de auditoría (spec frontend/022). El resto sale de admin.css y de ui.css */
+.up-audit__story { font-size: 1.1rem; overflow-wrap: anywhere; }
+
+/* Partes del panel: como los destinos de la cabecera */
+.up-audit__parts { display: flex; gap: 8px; }
+.up-audit__parts a {
+  display: flex; flex: 1; align-items: center; justify-content: center; min-height: var(--up-tap);
+  border-radius: var(--up-radius-sm); color: var(--up-ink); text-decoration: none;
+}
+.up-audit__parts a:hover, .up-audit__parts a[aria-current='page'] { background: var(--up-primary-tint); }
+.up-audit__parts a[aria-current='page'] { box-shadow: inset 0 -3px var(--up-primary); }
+
+/* Indicadores: dos columnas cuando caben */
+.up-audit__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 20px; align-items: start; }
+.up-audit__card { display: grid; gap: 12px; align-content: start; min-width: 0; }
+.up-audit__card > * { min-width: 0; }
+.up-audit__card h2 { font-size: 1.1rem; }

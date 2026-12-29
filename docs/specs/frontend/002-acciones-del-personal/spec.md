@@ -12,6 +12,8 @@ Issue: #129
 
 > **Nota (2026-12-26):** la spec [`lifecycle/023`](../../lifecycle/023-que-ve-y-que-puede-hacer-cada-rol/spec.md) cambia el criterio 1, la decisión 1 y el error `INVALID_DEPARTMENT`. Los botones salen de `available-actions` y no de la tabla por rol y estado, "Resolver" solo le sale a quien la empezó, en la ficha de intervención, y el departamento rechazado se avisa en su campo. También cambia el texto del panel sin acciones. Lo demás de esta spec no cambia.
 
+> **Nota (2026-12-28):** la spec [`lifecycle/027`](../../lifecycle/027-rechazar-devolver-y-cerrar/spec.md) cambia la decisión 5 y el criterio 2. Cerrar ya no pide "¿Seguro?", sino qué se ha comprobado.
+
 ## Objetivo
 
 Las acciones del ciclo de vida (specs `lifecycle/001`, `002` y `004`) ya existen en la API, pero no en el cliente web: el personal no puede gestionar incidencias desde el móvil, y el ciudadano no puede reabrir una incidencia que se dio por resuelta sin estarlo.

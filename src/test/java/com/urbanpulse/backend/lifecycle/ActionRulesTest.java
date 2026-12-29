@@ -3,6 +3,7 @@ package com.urbanpulse.backend.lifecycle;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.ASSIGN;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.CLOSE;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.REJECT;
+import static com.urbanpulse.backend.lifecycle.LifecycleAction.RETURN;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.REOPEN;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.REQUEST_INFO;
 import static com.urbanpulse.backend.lifecycle.LifecycleAction.RESOLVE;
@@ -24,6 +25,7 @@ import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.incidents.InvalidStatusTransitionException;
 import com.urbanpulse.backend.incidents.LocationSource;
+import com.urbanpulse.backend.lifecycle.domain.StatusChangeRepository;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
@@ -54,6 +56,9 @@ class ActionRulesTest {
     @Mock
     private TechnicianAssignmentRules technicianRules;
 
+    @Mock
+    private StatusChangeRepository statusChangeRepository;
+
     @InjectMocks
     private ActionRules rules;
 
@@ -67,7 +72,7 @@ class ActionRulesTest {
     @CsvSource({
             "OPERATOR, REPORTED, VALIDATE REJECT REQUEST_INFO SET_PRIORITY, true",
             "OPERATOR, VALIDATED, REJECT ASSIGN SET_PRIORITY, true",
-            "OPERATOR, ASSIGNED, ASSIGN SET_PRIORITY, true",
+            "OPERATOR, ASSIGNED, REJECT ASSIGN SET_PRIORITY, true",
             "OPERATOR, IN_PROGRESS, ASSIGN SET_PRIORITY, true",
             "OPERATOR, RESOLVED, CLOSE REOPEN SET_PRIORITY, true",
             "OPERATOR, REOPENED, ASSIGN SET_PRIORITY, true",
@@ -102,16 +107,27 @@ class ActionRulesTest {
         verifyNoInteractions(technicianRules);
     }
 
+    @Test
+    void reject_assignedThatWasOnceResolved_isNotOfferedAndIs409() {
+        // spec 027, criterio 2
+        givenViewer(Role.OPERATOR, IncidentStatus.ASSIGNED);
+        when(statusChangeRepository.existsByIncidentIdAndToStatus(42L, IncidentStatus.RESOLVED)).thenReturn(true);
+
+        assertThat(rules.availableTo(42L).actions()).containsExactly(ASSIGN, SET_PRIORITY);
+        assertThatThrownBy(() -> rules.require(REJECT, incident(IncidentStatus.ASSIGNED)))
+                .isInstanceOf(InvalidStatusTransitionException.class);
+    }
+
     @ParameterizedTest
     @EnumSource(IncidentStatus.class)
-    void availableTo_technicianWhoMayStartAndIsWorking_getsOnlyTheActionOfTheStatus(IncidentStatus status) {
+    void availableTo_technicianWhoMayStartAndIsWorking_getsOnlyTheActionsOfTheStatus(IncidentStatus status) {
         givenViewer(Role.TECHNICIAN, status);
         when(technicianRules.canStart(7L, 42L)).thenReturn(true);
         when(technicianRules.isWorkingOn(7L, 42L)).thenReturn(true);
 
         List<LifecycleAction> expected = switch (status) {
             case ASSIGNED -> List.of(START);
-            case IN_PROGRESS -> List.of(RESOLVE);
+            case IN_PROGRESS -> List.of(RESOLVE, RETURN);
             default -> List.of();
         };
         assertThat(rules.availableTo(42L).actions()).isEqualTo(expected);
@@ -137,14 +153,14 @@ class ActionRulesTest {
 
     @Test
     void availableTo_incidentThatCannotBeSeen_propagates404() {
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.currentIncidentIdOf(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         assertThatThrownBy(() -> rules.availableTo(42L)).isInstanceOf(IncidentNotFoundException.class);
     }
 
     @ParameterizedTest
     @CsvSource({
-            "VALIDATE, VALIDATED", "REJECT, ASSIGNED", "REQUEST_INFO, VALIDATED", "ASSIGN, REPORTED",
+            "VALIDATE, VALIDATED", "REJECT, IN_PROGRESS", "REJECT, RESOLVED", "REJECT, REOPENED", "REQUEST_INFO, VALIDATED", "ASSIGN, REPORTED",
             "START, IN_PROGRESS", "RESOLVE, ASSIGNED", "CLOSE, IN_PROGRESS", "REOPEN, CLOSED", "CONFIRM, CLOSED",
     })
     void require_statusThatDoesNotAllowIt_is409EvenForSomeoneWhoMayNot(LifecycleAction action, IncidentStatus status) {
@@ -157,7 +173,19 @@ class ActionRulesTest {
     }
 
     @ParameterizedTest
-    @CsvSource({"START, ASSIGNED", "RESOLVE, IN_PROGRESS"})
+    @EnumSource(value = IncidentStatus.class, names = "IN_PROGRESS", mode = EnumSource.Mode.EXCLUDE)
+    void return_outsideInProgress_isNotOfferedAndIs409EvenForWhoStartedIt(IncidentStatus status) {
+        // spec 027, criterio 8: a ASSIGNED también se llega desde validada y reabierta, pero no devolviéndola
+        givenViewer(Role.TECHNICIAN, status);
+        when(technicianRules.isWorkingOn(7L, 42L)).thenReturn(true);
+
+        assertThat(rules.availableTo(42L).actions()).doesNotContain(RETURN);
+        assertThatThrownBy(() -> rules.require(RETURN, incident(status)))
+                .isInstanceOf(InvalidStatusTransitionException.class);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"START, ASSIGNED", "RESOLVE, IN_PROGRESS", "RETURN, IN_PROGRESS"})
     void require_technicianWhoIsNotTheOne_is403(LifecycleAction action, IncidentStatus status) {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
 
@@ -196,7 +224,8 @@ class ActionRulesTest {
 
     private void givenViewer(Role role, IncidentStatus status) {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(status));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
+        when(incidentService.findById(42L)).thenReturn(incident(status));
     }
 
     private static IncidentResponse incident(IncidentStatus status) {

@@ -168,8 +168,8 @@ public class IncidentService {
 
     /**
      * Los reportes vigentes de una incidencia: cada reportante con el id de su propio reporte, que es el que debe llevar
-     * un enlace hacia él (spec 018, criterio 17). No lee el usuario actual ni exige rol, así que sirve desde un
-     * listener. Una incidencia absorbida no tiene reportes: la lista sale vacía, y idOf(uuid) da la superviviente.
+     * un enlace hacia él (spec 018, criterio 17), y su título. No lee el usuario actual ni exige rol, así que sirve
+     * desde un listener. Una incidencia absorbida no tiene reportes: la lista sale vacía, y idOf(uuid) da la superviviente.
      * @throws IncidentNotFoundException si no existe la incidencia
      */
     @Transactional(readOnly = true)
@@ -178,19 +178,25 @@ public class IncidentService {
             throw new IncidentNotFoundException(incidentId);
         }
         return reportRepository.findByIncidentIdOrderById(incidentId).stream()
-                .map(report -> new IncidentReport(report.getReporterId(), report.getId()))
+                .map(report -> new IncidentReport(report.getReporterId(), report.getId(), report.getTitle()))
                 .toList();
     }
 
     /**
      * La incidencia operativa vigente de id para el usuario actual (spec 018, criterio 16): para un ciudadano, la de su
      * reporte; para el personal, el mismo id. No bloquea nada: quien vaya a cambiar la incidencia debe bloquearla con
-     * findByIdForUpdate y volver a resolverla, porque entre medias puede separarse o unirse.
+     * findByIdForUpdate y volver a resolverla, porque entre medias puede separarse o unirse. La segunda vez, en la misma
+     * transacción, ve la unión o la separación ya confirmada.
      * @throws IncidentNotFoundException si no la puede ver o, para el personal, está absorbida
      */
     @Transactional(readOnly = true)
     public Long currentIncidentIdOf(Long id) {
-        return checkAccess(id, false).incident().getId();
+        if (!Collections.disjoint(currentUserService.currentUserRoles(), STAFF)) {
+            return checkAccess(id, false).incident().getId();
+        }
+        Long userId = currentUserService.currentUserId();
+        // No con findById: en la misma transacción devolvería el reporte que ya está en memoria
+        return reportRepository.findIncidentIdOf(id, userId).orElseThrow(() -> denied(id, userId));
     }
 
     /**

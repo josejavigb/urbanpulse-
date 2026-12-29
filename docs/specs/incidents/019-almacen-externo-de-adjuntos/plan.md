@@ -21,7 +21,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `bucketSet_withUnreachableEndpoint_starts` (el adaptador no llama al almacén al arrancar);
   - `onlyOneCredential_failsAtStartup`, sin el valor de la clave en el mensaje.
 - **Verificar:** `./mvnw -Dtest='S3StorageConfigurationTest,AttachmentStorageSelectorTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. El adaptador pasa el contrato contra SeaweedFS (criterios 1, 2 y 4)
 
@@ -37,7 +37,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `keysOlderThan_moreThanOnePage_returnsEveryKey`, con 1.001 objetos;
   - `delete_whenStorageFails_throwsAttachmentStorageUnavailable` (lo pide D-24).
 - **Verificar:** `./mvnw -Dtest='S3AttachmentStorageContractTest,InMemoryObjectAttachmentStorageContractTest,LocalFileSystemAttachmentStorageContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Fallos definitivos e inciertos, y tiempos de espera (criterios 3 y 14)
 
@@ -54,14 +54,14 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `store_anyFailure_sendsASingleRequest`;
   - `load_transientFailure_retriesAndReturnsContent` y `load_noResponse_isUnavailableWithinTheLimit`.
 - **Verificar:** `./mvnw -Dtest='S3AttachmentStorage*Test' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. `open-in-view: false` en toda la aplicación (criterio 9)
 
 - **Ficheros:** `application.yml` (`spring.jpa.open-in-view: false`). Va en su propio commit, para poder revertirlo solo.
 - **Test:** `AttachmentConnectionUsageIntegrationTest.keyedUpload_whileStorageIsWriting_holdsNoConnection`: por HTTP, con el doble detenido dentro de `store`, el pool no tiene conexiones en uso. En rojo antes del cambio.
 - **Verificar:** el test y después `./mvnw -B verify` completo, que pidieron Nacho y Juanjo: buscar `LazyInitializationException` en la salida. Si falla otro módulo, se corrige con su dueño; no se arregla aquí.
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Subida sin clave y descarga sin retener la conexión (criterio 9)
 
@@ -70,7 +70,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `loadContent`: deja de ser `@Transactional`. Las comprobaciones de estado y de permisos van antes de leer el almacén, como ahora.
 - **Tests:** en la misma clase del paso 4, `keylessUpload_whileStorageIsWriting_holdsNoConnection` y `download_whileStorageIsReading_holdsNoConnection`. Siguen en verde sin cambios `upload_whenTransactionRollsBack_deletesStoredFile` y `upload_withActiveObject_whenTransactionRollsBack_deletesFromObjectStore`.
 - **Verificar:** `./mvnw -Dtest='Attachment*Test,Incident*Test,CitizenReportAccessIntegrationTest,TechnicianIncidentAccess*Test' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. `LOCAL` y `OBJECT` a la vez, y permisos (criterios 5, 6 y 7)
 
@@ -82,7 +82,7 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `download_withRange_returns206` para los dos almacenes;
   - `directRequestWithoutCredentials_returns403`.
 - **Verificar:** `./mvnw -Dtest='S3AttachmentIntegrationTest,AttachmentStorageLocationIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Almacén caído, que no responde o que corta (criterios 8, 9 y 10)
 
@@ -95,16 +95,18 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - Los dos últimos usan un proxy TCP mínimo en el test, que reenvía la petición a SeaweedFS y corta antes de devolver la respuesta.
   - Frontend: comprobar que un test ya cubre el aviso del fichero que ha fallado y el enlace al detalle; si no, añadirlo.
 - **Verificar:** `./mvnw -Dtest='S3StorageOutageIntegrationTest,AttachmentReconciliation*Test' test` y `cd frontend && npm test -- --run NewIncidentPage`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. SeaweedFS en Docker Compose (criterio 12)
 
 - **Ficheros:** `docker-compose.yml`, `.env.example`.
   - Servicio `object-store`: `chrislusf/seaweedfs:4.59`, perfil `app`, volumen `urbanpulse_objects` y sin puertos publicados. El backend no lo espera para arrancar.
+  - Arranca con `mini -bucket=…` en lugar de `server -s3`, para que los depósitos existan antes de la primera subida. Los tests usan el mismo modo.
   - El backend recibe `URBANPULSE_STORAGE_ACTIVE_LOCATION` (por defecto `OBJECT`), la dirección, el depósito (`urbanpulse-attachments`) y las credenciales, con valores solo para local, como los de PostgreSQL. Conserva el volumen `urbanpulse_attachments` para los adjuntos anteriores.
 - **Test:** `scripts/performance/kit/compose.test.mjs`, que lee `docker compose config` como ya hace `services/external-data/compose.test.mjs`: sin perfiles solo salen `postgres` y `mailpit`; con `app`, `object-store` tiene versión fija, volumen y ningún puerto. Al estar en `kit/`, el CI ya lo ejecuta.
 - **Verificar:** el test, y a mano: `docker compose --profile app up -d --build`, subir una foto, recrear los contenedores con `docker compose --profile app up -d --force-recreate backend object-store` y descargarla. **Nunca `docker compose down -v`.**
-- [ ] Hecho
+- **Resultado a mano (2026-12-28):** en un proyecto de Compose aparte, la foto quedó en `OBJECT`, y tras recrear `backend` y `object-store` se descargó con los mismos bytes. El almacén responde 403 sin credenciales.
+- [x] Hecho
 
 ### 9. Volumen y depósito propios en las mediciones (criterio 13)
 
@@ -115,7 +117,8 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - Quien arranque a mano el backend contra `urbanpulse_bench` tiene que poner las mismas dos variables: se explica en el README.
 - **Tests:** en `compose.test.mjs`, con las variables de `run.sh`: `benchBackend_usesItsOwnVolumeAndBucket`, `benchBackend_keepsReconciliationEnabled` y `defaultBackend_usesTheUsualVolumeAndBucket`.
 - **Verificar:** el test y, a mano, con el backend de siempre: subir una foto a cada almacén, envejecer la del disco más de 24 h con `touch`, lanzar `run.sh` con una operación, esperar a una pasada de la conciliación y volver al backend de siempre. Las dos se descargan. Usa la plantilla `urbanpulse_ref_10000` que ya existe, sin regenerarla.
-- [ ] Hecho
+- **Resultado a mano (2026-12-28):** una foto en cada almacén, la del disco envejecida 3 días. `run.sh` midió `my_incidents` (1.200 peticiones, 0 errores). La pasada de la conciliación borró un fichero sin fila puesto a propósito en el volumen de las mediciones y nada más. De vuelta al backend de siempre, las dos fotos se descargaron con los mismos bytes.
+- [x] Hecho
 
 ### 10. Documentación y cierre (criterio 15)
 
@@ -124,10 +127,10 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
   - `docs/development.md`: el almacén local.
   - `workspace.dsl` y `docs/architecture.md`: "Almacén de objetos" pierde el tag `Futuro`.
   - `AGENTS.md`: ADR-0031 implantado.
-  - `docs/specs/incidents/deuda-tecnica.md`: D-12 y D-24 resueltas; D-41 y D-42 nuevas; D-31 sigue abierta.
+  - `docs/specs/incidents/deuda-tecnica.md`: D-12 y D-24 resueltas; D-41, D-42 y D-43 nuevas; D-31 sigue abierta.
   - Javadoc de `AttachmentStorage` y `AttachmentService`, `CHANGELOG.md` y la spec en `implementada`.
 - **Verificar:** la verificación final.
-- [ ] Hecho
+- [x] Hecho
 
 ## Cambios en otros bloques
 
@@ -158,12 +161,12 @@ Cada paso empieza con su test en rojo y deja el proyecto compilando y en verde. 
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde (pega aquí el resumen de la salida)
-- [ ] `node --test scripts/performance/kit/compose.test.mjs` en verde
-- [ ] Cada criterio de aceptación tiene su test (tabla anterior)
-- [ ] `docs/api/openapi.json` sin cambios
-- [ ] `workspace.dsl` actualizado
-- [ ] Revisión contra la spec y del diff
+- [x] `./mvnw -B verify` en verde (2026-12-28, con `develop` fusionado: `Tests run: 3189, Failures: 0, Errors: 0, Skipped: 0`, `BUILD SUCCESS`, 31:16 min). Tras los arreglos de la revisión, los tests afectados: `Tests run: 284, Failures: 0, Errors: 0, Skipped: 0`
+- [x] `node --test scripts/performance/kit/compose.test.mjs` en verde
+- [x] Cada criterio de aceptación tiene su test (tabla anterior)
+- [x] `docs/api/openapi.json` sin cambios
+- [x] `workspace.dsl` actualizado
+- [x] Revisión contra la spec y del diff
 
 ## ¿Qué haría fallar esto?
 

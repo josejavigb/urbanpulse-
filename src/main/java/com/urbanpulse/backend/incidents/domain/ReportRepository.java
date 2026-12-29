@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 
 public interface ReportRepository extends JpaRepository<Report, Long> {
 
@@ -25,6 +26,10 @@ public interface ReportRepository extends JpaRepository<Report, Long> {
             order by r.createdAt desc, r.id desc""")
     List<Report> findByIncidentIdAfter(@Param("incidentId") Long incidentId, @Param("createdAt") Instant createdAt,
                                        @Param("id") Long id, Limit limit);
+
+    // La incidencia vigente de un reporte propio. Devuelve el id y no la entidad, así que siempre lee la base de datos
+    @Query("select r.incidentId from Report r where r.id = :id and r.reporterId = :reporterId")
+    Optional<Long> findIncidentIdOf(@Param("id") Long id, @Param("reporterId") Long reporterId);
 
     boolean existsByIdAndReporterId(Long id, Long reporterId);
 

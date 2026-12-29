@@ -17,7 +17,8 @@ flowchart LR
         web["Aplicación web<br/>React + TypeScript + Vite, Leaflet"]
         api["Backend API<br/>Spring Boot 4, Java 17"]
         db[("PostgreSQL 16")]
-        files[("Adjuntos<br/>sistema de ficheros")]
+        objects[("Adjuntos nuevos<br/>almacén de objetos (S3)")]
+        files[("Adjuntos anteriores<br/>sistema de ficheros")]
     end
 
     datos["Datos abiertos<br/>Ayuntamiento de Málaga"]
@@ -27,8 +28,10 @@ flowchart LR
     ciudadano --> web
     personal --> web
     web -- "REST /api/v1 (JSON, JWT)" --> api
+    web -- "REST /audit/api (JSON, JWT)" --> audit
     web -. mapas .-> osm
     api --> db
+    api --> objects
     api --> files
     api -- "eventos de auditoría (HTTP)" --> audit["Servicio de auditoría<br/>Spring Boot 4, Java 17"]
     audit --> auditdb[("PostgreSQL 16<br/>auditoría")]
@@ -42,7 +45,7 @@ flowchart LR
 | Aplicación web | React 19, TypeScript, Vite, `react-router`, Leaflet | Interfaz mobile-first para todos los roles. Solo pinta y envía datos: las reglas están en el backend | 0012 |
 | Backend API | Spring Boot 4 (Java 17), Spring Modulith | API REST, reglas de negocio, máquina de estados, permisos y tareas programadas | 0001, 0003 |
 | Base de datos | PostgreSQL 16, esquema con Flyway | Todas las entidades y el registro de eventos | 0005 |
-| Adjuntos | Sistema de ficheros, detrás del puerto `AttachmentStorage` | Fotos y vídeos de las incidencias, fuera de la base de datos | 0010; lo sustituye 0031, aún sin implantar |
+| Adjuntos | Almacén de objetos privado compatible con S3 (SeaweedFS en local, Amazon S3 en el despliegue), detrás del puerto `AttachmentStorage`. Los anteriores siguen en el sistema de ficheros | Fotos y vídeos de las incidencias, fuera de la base de datos | 0031 |
 | Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
 | Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
 | Servicio de auditoría | Spring Boot 4 (Java 17), con su propia base PostgreSQL 16 | Guarda una copia de cada acción auditada, en un registro que no se modifica. El auditor y el administrador la consultan con su token: la historia de cada incidencia y los indicadores | 0020, 0022 |
@@ -118,10 +121,11 @@ stateDiagram-v2
     REPORTED --> REPORTED: pedir información
     VALIDATED --> ASSIGNED: asignar a un departamento
     VALIDATED --> REJECTED: rechazar
+    ASSIGNED --> REJECTED: rechazar, si nunca se resolvió
     ASSIGNED --> ASSIGNED: reasignar a otro departamento
     ASSIGNED --> IN_PROGRESS: el técnico empieza
     IN_PROGRESS --> RESOLVED: el técnico resuelve
-    IN_PROGRESS --> ASSIGNED: reasignar en curso
+    IN_PROGRESS --> ASSIGNED: reasignar en curso, o el técnico la devuelve
     RESOLVED --> CLOSED: cerrar, o pasa el plazo
     RESOLVED --> REOPENED: reabrir
     REOPENED --> ASSIGNED: reasignar
@@ -223,4 +227,4 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0027 | Observabilidad con Actuator, Micrometer, Prometheus y Grafana, y medición con k6 |
 | 0028 | Subida de adjuntos con reserva, idempotencia por fichero y conciliación |
 | 0029 | Reporte del ciudadano separado de la incidencia operativa |
-| 0031 | Adjuntos en un almacén de objetos privado compatible con S3 (sin implantar, spec `incidents/019`) |
+| 0031 | Adjuntos en un almacén de objetos privado compatible con S3 |

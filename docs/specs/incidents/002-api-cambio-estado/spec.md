@@ -10,6 +10,8 @@ fecha: 2026-10-24
 
 Issue: #18
 
+> **Nota (2026-12-28):** la spec [`lifecycle/027`](../../lifecycle/027-rechazar-devolver-y-cerrar/spec.md) añade una transición a la tabla y al criterio 1: `ASSIGNED → REJECTED`.
+
 ## Objetivo
 
 Dar a `lifecycle` (P3) una operación pública para cambiar el estado de una incidencia respetando las transiciones permitidas. El campo `status` es de `Incident` (P2) y ADR-0003 prohíbe que otro módulo use su entidad o su repositorio, así que el cambio tiene que pasar por la fachada `IncidentService`.

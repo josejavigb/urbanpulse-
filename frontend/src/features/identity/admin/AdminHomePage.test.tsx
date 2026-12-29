@@ -18,6 +18,22 @@ describe('Inicio de administración (spec frontend/008, criterio 1)', () => {
     expect(router.state.location.pathname).toBe('/admin/departments')
   })
 
+  it('lleva a Panel de auditoría, después de Auditoría (spec frontend/022, criterio 2)', async () => {
+    server.use(http.get('*/audit/api/v1/audit-events', () => HttpResponse.json({ items: [] })))
+    const router = renderApp('/admin', 'ADMIN')
+    await screen.findByRole('heading', { level: 1, name: 'Administración' })
+
+    const link = screen.getByRole('link', { name: /^Panel de auditoría/ })
+    expect(link).toHaveAttribute('href', '/audit-panel')
+    expect(link).toHaveTextContent('La historia de cada incidencia y los indicadores de trabajo, según el servicio de auditoría.')
+    const hrefs = screen.getAllByRole('link').map(item => item.getAttribute('href'))
+    expect(hrefs.indexOf('/audit-panel')).toBe(hrefs.indexOf('/audit-logs') + 1)
+
+    await act(() => link.click())
+    expect(router.state.location.pathname).toBe('/audit-panel')
+    expect(await screen.findByRole('heading', { level: 1, name: 'Panel de auditoría' })).toBeInTheDocument()
+  })
+
   it('lleva a Equipos (spec frontend/020, criterio 1)', async () => {
     server.use(http.get('*/api/v1/departments', () => HttpResponse.json([])))
     const router = renderApp('/admin', 'ADMIN')

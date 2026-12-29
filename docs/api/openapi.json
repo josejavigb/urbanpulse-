@@ -220,6 +220,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "incidentUuid": {
+            "format": "uuid",
+            "type": "string"
+          },
           "occurredAt": {
             "format": "date-time",
             "type": "string"
@@ -276,6 +280,7 @@
                 "ASSIGN",
                 "START",
                 "RESOLVE",
+                "RETURN",
                 "CLOSE",
                 "REOPEN",
                 "CONFIRM",
@@ -4180,6 +4185,16 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "content": {
@@ -4199,7 +4214,7 @@
                 }
               }
             },
-            "description": "Petición mal formada (id no numérico): MALFORMED_REQUEST"
+            "description": "Petición mal formada (id no numérico o cuerpo que no se puede interpretar): MALFORMED_REQUEST"
           },
           "401": {
             "content": {
@@ -4240,6 +4255,16 @@
               }
             },
             "description": "Transición no permitida o incidencia bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición no válida: VALIDATION_ERROR"
           }
         },
         "tags": [
@@ -4634,6 +4659,107 @@
     "/api/v1/incidents/{id}:resolve": {
       "post": {
         "operationId": "resolve",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StatusChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncidentResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición mal formada (id no numérico o cuerpo que no se puede interpretar): MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Sin sesión o con un token no válido: UNAUTHENTICATED, INVALID_TOKEN"
+          },
+          "403": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Rol no permitido, o no es el técnico que aceptó el trabajo: FORBIDDEN"
+          },
+          "404": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "La incidencia no existe o no es de los departamentos del técnico: INCIDENT_NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Transición no permitida o incidencia bloqueada: INVALID_STATUS_TRANSITION, INCIDENT_LOCKED"
+          },
+          "422": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetail"
+                }
+              }
+            },
+            "description": "Petición no válida: VALIDATION_ERROR"
+          }
+        },
+        "tags": [
+          "incident-lifecycle-controller"
+        ]
+      }
+    },
+    "/api/v1/incidents/{id}:return": {
+      "post": {
+        "operationId": "returnToDepartment",
         "parameters": [
           {
             "in": "path",

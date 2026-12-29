@@ -20,9 +20,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -51,11 +54,13 @@ public class AttachmentService {
     private final AttachmentQuota quota;
     private final Clock clock;
     private final ReportRepository reportRepository;
+    private final TransactionTemplate transactions;
 
     public AttachmentService(IncidentService incidentService, AttachmentRepository attachmentRepository,
                              AttachmentStorageSelector storages, CurrentUserService currentUserService,
                              AttachmentReservations reservations, AttachmentQuota quota,
-                             @Qualifier("incidentsClock") Clock clock, ReportRepository reportRepository) {
+                             @Qualifier("incidentsClock") Clock clock, ReportRepository reportRepository,
+                             PlatformTransactionManager transactionManager) {
         this.incidentService = incidentService;
         this.attachmentRepository = attachmentRepository;
         this.storages = storages;
@@ -64,6 +69,7 @@ public class AttachmentService {
         this.quota = quota;
         this.clock = clock;
         this.reportRepository = reportRepository;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     /**
@@ -135,7 +141,8 @@ public class AttachmentService {
 
     /**
      * Guarda el fichero y sus metadatos. El tipo se decide por los primeros bytes y debe coincidir con el
-     * Content-Type declarado. El fichero se escribe antes del commit; si la transaccion se deshace, se borra.
+     * Content-Type declarado. El fichero se escribe antes de abrir la transaccion que guarda la fila, para no retener
+     * una conexion mientras tanto (spec incidents/019, criterio 9); si esa transaccion se deshace, se borra.
      *
      * @throws IncidentNotFoundException si la incidencia no existe o, para un ciudadano, es de otra persona
      * @throws ForbiddenException si es personal que solo puede verla (ADMIN)
@@ -144,7 +151,6 @@ public class AttachmentService {
      * @throws AttachmentQuotaExceededException si se supera el maximo de adjuntos de la incidencia o de bytes diarios
      *                                          (se responde antes de escribir en el almacen)
      */
-    @Transactional
     public AttachmentResponse upload(Long incidentId, String declaredContentType, InputStream content) {
 
         Upload upload = prepare(incidentId, declaredContentType, content);
@@ -157,23 +163,46 @@ public class AttachmentService {
         // Se escribe en el almacen activo y el rollback borra de ese mismo, aunque el activo cambie entre medias.
         AttachmentStorage storage = storages.active();
         StoredContent stored = storage.store(storageKey, new ByteArrayInputStream(prepared.bytes()));
-        // No dejar ficheros huerfanos si la transaccion se deshace (spec 005; deuda D-14 para caidas del proceso).
+        try {
+            return toResponse(transactions.execute(status -> save(upload, uploaderId, storage, storageKey, stored)),
+                    incidentId);
+        } catch (CannotCreateTransactionException e) {
+            // Sin transaccion no hay rollback que borre el fichero
+            discard(storage, storageKey);
+            throw e;
+        }
+    }
+
+    private Attachment save(Upload upload, Long uploaderId, AttachmentStorage storage, String storageKey,
+                            StoredContent stored) {
+        // No dejar ficheros huerfanos si la transaccion se deshace (spec 005; deuda D-14 para caidas del proceso). No se
+        // borra ante cualquier excepcion: con el commit en duda, la fila puede existir.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
                 if (status == STATUS_ROLLED_BACK) {
-                    storage.delete(storageKey);
+                    discard(storage, storageKey);
                 }
             }
         });
 
         // El reporte se bloquea despues de escribir el fichero, para no retenerlo mientras tanto
+        PreparedUpload prepared = upload.prepared();
         Long targetId = prepared.reportId() == null
                 ? upload.operationalIncidentId() : reportRepository.lockIncidentOf(prepared.reportId());
-        Attachment saved = attachmentRepository.save(Attachment.store(
+        return attachmentRepository.save(Attachment.store(
                 targetId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant(),
                 prepared.reportId()));
-        return toResponse(saved, incidentId);
+    }
+
+    // Si el borrado falla, el objeto lo quita la conciliacion. La causa no va al log: puede llevar la clave fisica
+    private static void discard(AttachmentStorage storage, String storageKey) {
+        try {
+            storage.delete(storageKey);
+        } catch (AttachmentStorageUnavailableException e) {
+            log.warn("No se pudo borrar del almacen {} el fichero de una subida que no se ha guardado: lo borrara la "
+                    + "conciliacion", storage.location());
+        }
     }
 
     /**
@@ -210,9 +239,9 @@ public class AttachmentService {
     /**
      * Contenido de un adjunto de una incidencia que el usuario actual puede ver: el dueno o el personal (spec 008).
      * Para un ciudadano, 404 igual si no existe o es de otra persona (spec 005, criterio 10); el acceso denegado
-     * lo registra la regla de IncidentService.
+     * lo registra la regla de IncidentService. No es transaccional: no retiene ninguna conexion mientras lee del almacen
+     * (spec incidents/019, criterio 9).
      */
-    @Transactional(readOnly = true)
     public AttachmentContent loadContent(Long attachmentId) {
 
         // Sin sesion: 401 antes de revelar si el adjunto existe

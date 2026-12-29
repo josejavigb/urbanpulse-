@@ -20,8 +20,12 @@ export const lifecycleMessages: Record<string, UserMessage> = {
   AUTO_CLOSE_DEADLINE_NOT_FOUND: { title: 'Esa categoría ya no tiene plazo de cierre propio.' },
 }
 
-/** Los code que significan que otra persona ha cambiado la incidencia: la pantalla ofrece recargarla (spec lifecycle/023) */
-export const STALE_INCIDENT_CODES = new Set(['INVALID_STATUS_TRANSITION', 'INCIDENT_LOCKED', 'ASSIGNMENT_CONFLICT', 'INCIDENT_NOT_ACCEPTING_PRIORITY'])
+/**
+ * Los code que significan que la incidencia ya no es la de la pantalla: se ofrece recargarla (spec lifecycle/023). Los de
+ * la segunda línea son de separar un reporte (spec frontend/023).
+ */
+export const STALE_INCIDENT_CODES = new Set(['INVALID_STATUS_TRANSITION', 'INCIDENT_LOCKED', 'ASSIGNMENT_CONFLICT', 'INCIDENT_NOT_ACCEPTING_PRIORITY',
+  'INCIDENT_NOT_SPLITTABLE', 'REPORT_NOT_FOUND', 'IDEMPOTENCY_KEY_REUSED'])
 
 /** Al resolver, el 403 es casi siempre que la empezó otro técnico (decisión 1, deuda D-F1). */
 export const resolveMessages: Record<string, UserMessage> = {

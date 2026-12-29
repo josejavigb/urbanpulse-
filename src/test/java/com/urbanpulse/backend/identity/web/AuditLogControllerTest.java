@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
@@ -59,6 +61,47 @@ class AuditLogControllerTest {
                 .andExpect(jsonPath("$.items[0].resourceId").value(3))
                 .andExpect(jsonPath("$.items[0].detail").value("Nombre: 'A' → 'B'"))
                 .andExpect(jsonPath("$.nextPageToken").value("siguiente"));
+    }
+
+    @Test
+    void find_withIncident_returnsExactlyTheEntryFields() throws Exception {
+        // given: spec frontend/022
+        AuditLog entry = entry(9L);
+        ReflectionTestUtils.setField(entry, "incidentUuid", UUID.fromString("5f0c2b9e-3a4d-4c1b-9e7a-2d6f8b1a0c3e"));
+        when(auditLog.find(null, null, null, null, null, 20, null))
+                .thenReturn(new CursorPage<>(List.of(entry), null));
+        when(auditLog.actorNames(List.of(7L))).thenReturn(Map.of(7L, "Ana Admin"));
+
+        // when / then: en modo estricto, ni sobra ni falta ningún campo
+        mvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"items": [{"id": 9, "occurredAt": "2026-10-28T10:00:00Z", "actorId": 7,
+                                    "actorName": "Ana Admin", "action": "CATEGORY_UPDATED",
+                                    "resourceType": "CATEGORY", "resourceId": 3, "detail": "Nombre: 'A' → 'B'",
+                                    "incidentUuid": "5f0c2b9e-3a4d-4c1b-9e7a-2d6f8b1a0c3e",
+                                    "fromStatus": null, "toStatus": null}],
+                         "nextPageToken": null}
+                        """, JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void find_withoutIncident_returnsIncidentUuidAsNull() throws Exception {
+        // given: spec frontend/022
+        when(auditLog.find(null, null, null, null, null, 20, null))
+                .thenReturn(new CursorPage<>(List.of(entry(9L)), null));
+        when(auditLog.actorNames(List.of(7L))).thenReturn(Map.of(7L, "Ana Admin"));
+
+        // when / then
+        mvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(content().json("""
+                        {"items": [{"id": 9, "occurredAt": "2026-10-28T10:00:00Z", "actorId": 7,
+                                    "actorName": "Ana Admin", "action": "CATEGORY_UPDATED",
+                                    "resourceType": "CATEGORY", "resourceId": 3, "detail": "Nombre: 'A' → 'B'",
+                                    "incidentUuid": null, "fromStatus": null, "toStatus": null}],
+                         "nextPageToken": null}
+                        """, JsonCompareMode.STRICT));
     }
 
     @Test

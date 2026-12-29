@@ -1,4 +1,4 @@
-import { detailActorLabel } from './detailActorLabel'
+import { detailActorLabel, type Reporters } from './detailActorLabel'
 import { statusLabels } from '../../../lib/labels'
 import { Card } from '../../../ui/Card'
 import { changeActorLabel } from './changeActorLabel'
@@ -7,7 +7,7 @@ import type { Incident, StatusChange } from './detailApi'
 import { ListStatus } from './ListStatus'
 import { useCursorList } from './useCursorList'
 
-export function IncidentHistory({ incident, currentUserId }: { incident: Incident; currentUserId: number }) {
+export function IncidentHistory({ incident, currentUserId, reporters }: { incident: Incident; currentUserId: number; reporters: Reporters }) {
   const list = useCursorList<StatusChange>(`/api/v1/incidents/${incident.id}/status-changes`)
   return <Card aria-labelledby="incident-history"><h2 id="incident-history">Historial</h2>
     <ol className="id-timeline" role="list" aria-label="Historial de la incidencia">{list.items.map(change => <li key={change.id}>
@@ -18,7 +18,7 @@ export function IncidentHistory({ incident, currentUserId }: { incident: Inciden
       {change.reason && <p className="id-prose">{change.reason}</p>}
     </li>)}
     {!list.loading && !list.error && !list.cursor && <li><strong>Incidencia reportada</strong>
-      <small>{detailActorLabel(incident.reporterId, currentUserId, incident.reporterId)} · <ChangeTime instant={incident.createdAt} /></small>
+      <small>{detailActorLabel(incident.reporterId, currentUserId, reporters)} · <ChangeTime instant={incident.createdAt} /></small>
     </li>}</ol>
     <ListStatus {...list} empty={false} label="cambios" />
   </Card>

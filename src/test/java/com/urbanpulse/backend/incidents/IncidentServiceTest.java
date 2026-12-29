@@ -270,7 +270,7 @@ class IncidentServiceTest {
 
         // when
         InvalidStatusTransitionException exception = catchThrowableOfType(
-                () -> service.changeStatus(1L, IncidentStatus.REJECTED), InvalidStatusTransitionException.class);
+                () -> service.changeStatus(1L, IncidentStatus.CLOSED), InvalidStatusTransitionException.class);
 
         // then
         assertThat(exception).isNotNull();
@@ -1034,12 +1034,12 @@ class IncidentServiceTest {
     }
 
     @Test
-    void reportsOfAndReporterIdsOf_returnOnlyTheIdsOfEachCurrentReport() {
+    void reportsOfAndReporterIdsOf_returnOnlyTheIdsAndTitleOfEachCurrentReport() {
         IncidentService service = new IncidentService(repository, currentUserService, eventPublisher, entityManager, LOCK_TIMEOUT, catalogService, creationMetrics, technicianAccess, reports, attachments, comments, operations);
         when(repository.existsById(1L)).thenReturn(true);
         when(reports.findByIncidentIdOrderById(1L)).thenReturn(List.of(reportOf(7L)));
 
-        assertThat(service.reportsOf(1L)).containsExactly(new IncidentReport(7L, 1L));
+        assertThat(service.reportsOf(1L)).containsExactly(new IncidentReport(7L, 1L, "Farola apagada"));
         assertThat(service.reporterIdsOf(1L)).containsExactly(7L);
         verifyNoInteractions(currentUserService);
     }

@@ -22,7 +22,7 @@ Aplicación web React + TypeScript + Vite, mobile-first, con mapas Leaflet (ADR-
 | `npm run lint` | Lint con oxlint |
 | `npm run build` | Comprueba los tipos y compila |
 | `npm test` | Tests con Vitest, Testing Library y MSW, también los de P5 |
-| `npm run generate:api` | Genera los tipos de la API desde `docs/api/openapi.json` |
+| `npm run generate:api` | Genera los tipos de la API desde `docs/api/openapi.json` y `services/audit/docs/openapi.json` |
 
 El CI ejecuta `npm ci`, `npm run lint`, `npm run build` y `npm test`.
 
@@ -34,12 +34,13 @@ Mientras no haya una elección explícita, la aplicación usa el tema del sistem
 
 - Ciudadano: Mis incidencias, Nueva, Avisos y Perfil.
 - Operador: Bandeja, Mapa, Avisos y Perfil. Técnico: Bandeja, Avisos y Perfil. El formulario de alta es de uso ciudadano.
-- Administrador: Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en `/admin` (spec `frontend/008`): departamentos, categorías, cuentas de personal (spec `frontend/017`), técnicos (spec `frontend/016`), equipos de técnicos (`/admin/teams`, spec `frontend/020`) y auditoría.
+- Administrador: Administración, Bandeja, Mapa, Avisos y Perfil, y empieza en `/admin` (spec `frontend/008`): departamentos, categorías, cuentas de personal (spec `frontend/017`), técnicos (spec `frontend/016`), equipos de técnicos (`/admin/teams`, spec `frontend/020`) y auditoría, con su panel.
+- Auditor: Auditoría (`/audit-logs`, spec `frontend/019`), Panel (`/audit-panel`, spec `frontend/022`), Avisos y Perfil. Empieza en Auditoría y solo lee.
 - Mapa (`/map`, spec `frontend/018`) es para `OPERATOR` y `ADMIN`. El técnico no lo tiene hasta que `search` lo limite a sus departamentos (deuda D-S2).
 
 La disponibilidad de un enlace es presentación; no sustituye las guardas de sesión y rol ni los permisos del backend. Las pantallas de negocio, la sesión y los contratos de API conservan sus responsables originales.
 
-**Tipos de la API:** se generan en `src/api/generated/` antes de cada `dev`, `build` y `test`, y no se suben al repositorio. Si alguien cambia `docs/api/openapi.json`, vuelve a lanzar `npm run dev` (o `npm run generate:api`). Si tu código ya no encaja con el contrato, `npm run build` falla.
+**Tipos de la API:** se generan en `src/api/generated/` antes de cada `dev`, `build` y `test`, y no se suben al repositorio. Si alguien cambia `docs/api/openapi.json` o `services/audit/docs/openapi.json`, vuelve a lanzar `npm run dev` (o `npm run generate:api`). Si tu código ya no encaja con el contrato, `npm run build` falla.
 
 ## Estructura de `src/`
 

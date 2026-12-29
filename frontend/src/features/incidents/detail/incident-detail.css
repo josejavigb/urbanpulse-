@@ -6,6 +6,7 @@
 .id-muted, .id-detail small { color: var(--up-muted); }
 .id-prose { white-space: pre-wrap; overflow-wrap: anywhere; margin: 8px 0; }
 .id-detail form { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 12px; margin-top: 20px; }
+.id-intervention-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
 .id-intervention fieldset { display: grid; gap: 12px; min-width: 0; border: 0; margin: 0; padding: 0; }
 .id-detail input[type=file] { min-height: var(--up-tap); max-width: 100%; padding: 10px; border: 1px solid var(--up-border); border-radius: var(--up-radius-sm); box-sizing: border-box; }
 .id-timeline { list-style: none; padding: 0; margin: 0; }
@@ -23,6 +24,12 @@
 .id-comments li { background: var(--up-bg); border-radius: var(--up-radius-sm); padding: 16px; }
 .id-comments li > strong { font-weight: 600; }
 .id-comments .id-comment-own { background: var(--up-primary-tint); }
+.id-reports { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; list-style: none; padding: 0; margin: 0; }
+.id-reports li { background: var(--up-bg); border-radius: var(--up-radius-sm); padding: 16px; }
+.id-reports .up-button { margin-top: 12px; }
+.id-split > [aria-live] > .up-alert { margin-top: 20px; }
+.id-split a { display: flex; align-items: center; min-height: var(--up-tap); }
+.id-reports h3 { margin: 8px 0 0; font-size: 1rem; overflow-wrap: anywhere; }
 .id-gallery { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; align-items: start; }
 .id-media { margin: 0; min-width: 0; }
 .id-media img, .id-media video { width: 100%; aspect-ratio: 4/3; object-fit: contain; border-radius: var(--up-radius-sm); background: var(--up-bg); }

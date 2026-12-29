@@ -190,7 +190,7 @@ class AutoCloseIntegrationTest {
         long closedByOperator = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long other = resolvedDaysAgo(NEXT_USER.incrementAndGet(), 8);
         long operator = asUser(Role.OPERATOR);
-        statusChangeService.close(closedByOperator);
+        statusChangeService.close(closedByOperator, "Comprobado en la zona");
         doReturn(List.of(closedByOperator, other)).when(statusChangeRepository)
                 .findIncidentIdsWhoseLastChangeIs(any(), any());
 
