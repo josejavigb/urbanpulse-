@@ -180,6 +180,18 @@ Con el monitor activo, ejecutar **una vez**:
 run_exp2_batch qualify map-fixed-320
 ```
 
+Al terminar esa única ejecución, conservar el CSV y ejecutar en la primera terminal:
+
+```bash
+QUALIFY_RESULTS=scripts/performance/results/exp2-capacity/qualify-map-fixed-v021
+node scripts/performance/kit/privacy.mjs "$QUALIFY_RESULTS" | tee "$BATCH_DIR/privacy.log"
+node scripts/performance/kit/report.mjs "$QUALIFY_RESULTS" --repetitions 1 > "$BATCH_DIR/qualification.md"
+```
+
+Revisar p50/p95/p99,throughput,HTTP/checks,descartes y logs InsufficientVUs;
+enviar resumen,meta y CSV ya saneados, sin.env ni claves. Con una repetición
+solo se cualifica el adaptador/generador: no se acredita capacidad ni variabilidad.
+
 No pasar a oficiales hasta comprobar diez logins de operador, presupuesto50/100,
 cuotas efectivas y ausencia de Insufficient VUs/OOM/swap sostenido. Guardar
 meta/summary/samples y el intento incluso si falla. Si limita el generador,
