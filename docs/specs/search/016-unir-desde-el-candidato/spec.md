@@ -33,7 +33,7 @@ Issue: #197 · Spec `incidents/018` (decisión 6) · ADR-0029 · DD-004
 
 1. Dado un `OPERATOR` y un candidato `PENDING` o `CONFIRMED`, cuando pide `:merge` con `survivorIncidentId` igual a una de las dos incidencias del candidato y una `Idempotency-Key`, entonces en una sola transacción se llama a `IncidentService.merge(superviviente, la otra, motivo, clave)`, el candidato pasa a `MERGED` con el motivo, y responde 200 con el candidato y el resultado de la unión (`survivorIncidentId`, `absorbedIncidentId`, `reportCount`).
 2. Dado un `survivorIncidentId` que no es ninguna de las dos del candidato, o sin él, entonces 422 `VALIDATION_ERROR` y no se une nada.
-3. Dado un candidato `REJECTED` u `OBSOLETE`, entonces 409 `CANDIDATE_NOT_MERGEABLE` y no se une nada. Un candidato que no existe da 404.
+3. Dado un candidato `REJECTED` u `OBSOLETE`, entonces 409 `DUPLICATE_CANDIDATE_NOT_MERGEABLE` y no se une nada. Un candidato que no existe da 404.
 4. Dado un error de `incidents` (no se puede unir, bloqueo, clave reutilizada con otros datos o en curso), entonces se devuelve su error tal cual y el candidato no cambia: es la misma transacción.
 5. Dada la misma petición repetida con la misma clave después de unir, entonces responde 200 con el mismo resultado, sin volver a unir ni cambiar nada (`incidents` repite su resultado y el candidato ya está `MERGED` con esa superviviente).
 6. Sin `Idempotency-Key`, o si no es un UUID, 400 `MALFORMED_REQUEST`. Sin token, 401; con otro rol, 403.
@@ -50,7 +50,7 @@ Issue: #197 · Spec `incidents/018` (decisión 6) · ADR-0029 · DD-004
 
 **Separar**
 
-11. Dado `IncidentReportSplit`, entonces se buscan candidatos a duplicado para la incidencia nueva con las mismas reglas que al crear una (spec `search/006` y `search/014`), porque la separación no publica `IncidentCreated`.
+11. Dado `IncidentReportSplit`, entonces se buscan candidatos a duplicado para la incidencia nueva con las mismas reglas que al crear una (spec `search/006` y `search/014`), porque la separación no publica `IncidentCreated`. La de origen no se propone: el operador acaba de decidir que no son la misma.
 
 ## Contrato
 
@@ -63,7 +63,7 @@ Idempotency-Key: <uuid>
 ```
 
 - `DuplicateCandidateResponse.status` admite además `MERGED` y `OBSOLETE` (solo valores añadidos).
-- Errores: 400, 401, 403, 404 `CANDIDATE_NOT_FOUND`, 409 `CANDIDATE_NOT_MERGEABLE` y los de `IncidentService.merge`, 422.
+- Errores: 400, 401, 403, 404 `DUPLICATE_CANDIDATE_NOT_FOUND`, 409 `DUPLICATE_CANDIDATE_NOT_MERGEABLE` y los de `IncidentService.merge`, 422.
 
 ## Decisiones de diseño
 
@@ -72,7 +72,7 @@ Idempotency-Key: <uuid>
 3. **`OBSOLETE` por evento, no en la petición:** `IncidentsMerged` llega también si alguien une por otro camino en el futuro, y el listener es idempotente (spec `search/006`, criterio 5). Mientras llega, un candidato con la absorbida puede seguir pendiente unos segundos; si alguien intenta unir con él, `incidents` responde 409 porque la absorbida ya no se puede unir.
 4. **El candidato guarda la superviviente** (`survivor_incident_id`, nula salvo en `MERGED`) para responder igual al repetir y para que quede constancia de qué se eligió.
 5. **El panel se corrige con los eventos** (`IncidentFactWriter`), en la misma línea que el resto de `incident_facts` (spec `search/012`).
-6. **La incidencia nueva de una separación se trata como recién creada** para los duplicados: se leen su posición y su fecha con `IncidentService.findById` y se pasa por `DuplicateDetectionService`.
+6. **La incidencia nueva de una separación se trata como recién creada** para los duplicados: se leen su posición y su fecha con `IncidentService.findById` y se pasa por `DuplicateDetectionService`, sin la de origen, que está en el mismo sitio y volvería a salir como candidata.
 
 ## Impacto en otros módulos
 

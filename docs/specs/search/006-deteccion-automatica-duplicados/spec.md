@@ -11,6 +11,8 @@ fecha: 2026-10-30
 Issue: #56
 
 > Actualizada el 2026-11-05: solo son candidatas las incidencias de la misma categoría (decisión 4 y criterio 8).
+>
+> Actualizada el 2026-12-29: el candidato tiene además los estados `MERGED` y `OBSOLETE`, y la incidencia nueva de una separación también busca candidatos (spec `search/016`).
 
 ## Objetivo
 

@@ -3,6 +3,7 @@ package com.urbanpulse.backend.search;
 import com.urbanpulse.backend.incidents.IncidentCreated;
 import com.urbanpulse.backend.incidents.IncidentProximityCandidate;
 import com.urbanpulse.backend.incidents.IncidentService;
+import com.urbanpulse.backend.search.domain.CandidateStatus;
 import com.urbanpulse.backend.search.domain.DuplicateCandidate;
 import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
 import com.urbanpulse.backend.shared.geo.GeoDistance;
@@ -14,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.EnumSet;
 import java.util.Objects;
 
 /**
@@ -47,6 +49,19 @@ public class DuplicateDetectionService {
      */
     @Transactional
     public void processIncidentCreated(IncidentCreated event) {
+        detect(event, null);
+    }
+
+    /**
+     * Busca candidatos para la incidencia nueva que sale de una separación, como si se acabase de crear, salvo con la
+     * de origen: el operador acaba de decidir que no son la misma (spec search/016, criterio 11).
+     */
+    @Transactional
+    public void processSplitIncident(IncidentCreated incident, Long originIncidentId) {
+        detect(incident, originIncidentId);
+    }
+
+    private void detect(IncidentCreated event, Long excludedIncidentId) {
         GeoPoint center = new GeoPoint(event.latitude(), event.longitude());
         List<IncidentProximityCandidate> candidates = incidentService.findOpenWithinDistance(
                 event.latitude(),
@@ -63,7 +78,7 @@ public class DuplicateDetectionService {
 
         int created = 0;
         for (IncidentProximityCandidate candidate : candidates) {
-            if (!candidate.createdAt().isBefore(event.createdAt())) {
+            if (!candidate.createdAt().isBefore(event.createdAt()) || candidate.id().equals(excludedIncidentId)) {
                 continue;
             }
             // Una farola y un contenedor a pocos metros no son la misma incidencia
@@ -86,6 +101,23 @@ public class DuplicateDetectionService {
         if (created > 0) {
             log.info("Detección de duplicados: {} candidatos creados para la incidencia {}",
                     created, event.incidentId());
+        }
+    }
+
+    /**
+     * Cierra los candidatos PENDING y CONFIRMED en los que está una incidencia absorbida (spec search/016, criterio 8):
+     * ya no se puede unir con ella, y una confirmada como duplicado suyo vuelve a salir en el mapa. Repetirlo no cambia
+     * nada.
+     */
+    @Transactional
+    public void closeCandidatesOf(Long absorbedIncidentId) {
+        List<DuplicateCandidate> open = repository.findInvolving(
+                absorbedIncidentId, EnumSet.of(CandidateStatus.PENDING, CandidateStatus.CONFIRMED));
+        open.forEach(DuplicateCandidate::obsolete);
+        repository.saveAll(open);
+        if (!open.isEmpty()) {
+            log.info("Detección de duplicados: {} candidatos cerrados por la unión de la incidencia {}",
+                    open.size(), absorbedIncidentId);
         }
     }
 }
