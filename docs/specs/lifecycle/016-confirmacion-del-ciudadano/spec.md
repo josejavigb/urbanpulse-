@@ -10,6 +10,12 @@ fecha: 2026-12-08
 
 Issue: #228 · Cierra la deuda D-L17 · Depende de las specs `lifecycle/001` (cambios de estado), `lifecycle/003` (avisos), `lifecycle/006` (cierre por plazo), `lifecycle/014` (métrica) y `frontend/002` ("Reabrir" del ciudadano), todas implementadas.
 
+> **Nota (2026-12-27):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) cambia la decisión 7: el texto de la auditoría lleva solo el motivo, y los estados van en sus campos.
+
+> **Nota (2026-12-28):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) cambia la decisión 9, el criterio 13 y el contrato de `:close`. La tarjeta pregunta "¿Se ha arreglado?", con "Sí, está arreglada" y "No, reabrir". Al confirmar avisa de que ya no se podrá reabrir, y `:close` lleva motivo.
+
+> **Nota (2026-12-29):** la spec [`lifecycle/029`](../029-avisar-a-todos-los-reportantes/spec.md) cambia las decisiones 4 y 5. Puede confirmar cualquier ciudadano con un reporte en la incidencia, y los demás reciben el aviso del cierre. La respuesta trae su propio reporte.
+
 ## Objetivo
 
 Que el ciudadano que reportó una incidencia pueda decir, cuando está `RESOLVED`, si el problema está arreglado: si lo confirma, se cierra; si no, la reabre con un motivo. Hoy solo puede reabrirla, y la incidencia se cierra sin que confirme nada (D-L17).

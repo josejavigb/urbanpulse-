@@ -248,20 +248,20 @@ class IncidentQueryIndexesIntegrationTest {
         var desc = new CitizenReportCriteria(null, null, CitizenReportCriteria.Order.CREATED_AT_DESC);
         var asc = new CitizenReportCriteria(null, null, CitizenReportCriteria.Order.CREATED_AT_ASC);
 
-        List<Incident> descFirst = incidents.findCitizenReports(reporter, desc, null, 21);
-        List<Incident> descCursor = incidents.findCitizenReports(reporter, desc, cursorOf(descFirst.get(PAGE - 1)), 21);
-        List<Incident> descDeep = incidents.findCitizenReports(reporter, desc, cursorOf(descCursor.get(PAGE - 1)), 21);
-        List<Incident> ascFirst = incidents.findCitizenReports(reporter, asc, null, 21);
-        List<Incident> ascCursor = incidents.findCitizenReports(reporter, asc, cursorOf(ascFirst.get(PAGE - 1)), 21);
+        List<IncidentSummary> descFirst = incidents.findCitizenReports(reporter, desc, null, 21);
+        List<IncidentSummary> descCursor = incidents.findCitizenReports(reporter, desc, cursorOf(descFirst.get(PAGE - 1)), 21);
+        List<IncidentSummary> descDeep = incidents.findCitizenReports(reporter, desc, cursorOf(descCursor.get(PAGE - 1)), 21);
+        List<IncidentSummary> ascFirst = incidents.findCitizenReports(reporter, asc, null, 21);
+        List<IncidentSummary> ascCursor = incidents.findCitizenReports(reporter, asc, cursorOf(ascFirst.get(PAGE - 1)), 21);
 
-        results.put("c4-desc-first", ids(descFirst));
-        results.put("c4-desc-cursor", ids(descCursor));
-        results.put("c4-desc-deep-cursor", ids(descDeep));
-        results.put("c4-asc-first", ids(ascFirst));
-        results.put("c4-asc-cursor", ids(ascCursor));
-        results.put("c4-desc-status", ids(incidents.findCitizenReports(reporter,
+        results.put("c4-desc-first", reportIds(descFirst));
+        results.put("c4-desc-cursor", reportIds(descCursor));
+        results.put("c4-desc-deep-cursor", reportIds(descDeep));
+        results.put("c4-asc-first", reportIds(ascFirst));
+        results.put("c4-asc-cursor", reportIds(ascCursor));
+        results.put("c4-desc-status", reportIds(incidents.findCitizenReports(reporter,
                 new CitizenReportCriteria(status, null, CitizenReportCriteria.Order.CREATED_AT_DESC), null, 21)));
-        results.put("c4-asc-status-category", ids(incidents.findCitizenReports(reporter,
+        results.put("c4-asc-status-category", reportIds(incidents.findCitizenReports(reporter,
                 new CitizenReportCriteria(status, category, CitizenReportCriteria.Order.CREATED_AT_ASC), null, 21)));
         assertThat(descFirst).as("C4 primera página").hasSize(21);
         assertThat(descCursor).as("C4 con cursor llena la página").hasSize(21);
@@ -363,6 +363,14 @@ class IncidentQueryIndexesIntegrationTest {
 
     static List<Long> ids(List<Incident> found) {
         return found.stream().map(Incident::getId).toList();
+    }
+
+    static PageCursor cursorOf(IncidentSummary report) {
+        return new PageCursor(report.createdAt(), report.id());
+    }
+
+    static List<Long> reportIds(List<IncidentSummary> found) {
+        return found.stream().map(IncidentSummary::id).toList();
     }
 
     static List<Long> sorted(List<Incident> found) {

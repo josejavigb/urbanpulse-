@@ -3,8 +3,10 @@ import type { FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Page } from '../../../app/Page'
 import { messageForError } from '../../../lib/errors'
-import { relativeTime } from '../../../lib/format'
+import { exactDateTime, relativeTime } from '../../../lib/format'
+import { statusLabels } from '../../../lib/labels'
 import { useSession } from '../../../session/context'
+import { historyPath } from '../../lifecycle/audit/auditApi'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
@@ -13,7 +15,7 @@ import { TextField } from '../../../ui/TextField'
 import { searchAuditLogs } from './adminApi'
 import type { AuditEntry, AuditFilters } from './adminApi'
 import { auditActions, resourceTypes } from './adminMessages'
-import { startOfMadridDay } from './auditDates'
+import { isDay, startOfMadridDay } from './auditDates'
 import { LoadState } from './CatalogPageState'
 import './admin.css'
 
@@ -22,7 +24,6 @@ type Actor = { id: number; name: string }
 
 const EMPTY_FORM: Form = { resourceType: '', resourceId: '', from: '', to: '' }
 const FORM_KEYS = ['resourceType', 'resourceId', 'from', 'to'] as const
-const exactDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' })
 
 function toFilters(form: Form, actorId?: number): AuditFilters {
   return {
@@ -34,15 +35,10 @@ function toFilters(form: Form, actorId?: number): AuditFilters {
   }
 }
 
-const POSITIVE_ID = /^[1-9]\d*$/
+// En el contrato el estado es un texto: uno que la web no conoce se enseña tal cual (spec lifecycle/027)
+const statusLabel = (status: string) => (statusLabels as Record<string, string>)[status] ?? status
 
-// Un día AAAA-MM-DD que existe en el calendario
-function isDay(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
-  const [year, month, day] = value.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day))
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day
-}
+const POSITIVE_ID = /^[1-9]\d*$/
 
 /**
  * Los filtros aplicados, leídos de la URL (spec frontend/019, criterio 5). La URL se puede editar a mano o venir de un
@@ -182,7 +178,7 @@ export function AuditLogPage() {
 
   return (
     <Page title="Auditoría" back={!auditor}>
-      {auditor && <span className="up-admin__tag">Solo lectura</span>}
+      {auditor && <div><span className="up-admin__tag">Solo lectura</span></div>}
       <Card>
         <form className="up-admin__form" onSubmit={applyFilters} noValidate>
           <h2 className="up-admin__title">Filtros</h2>
@@ -216,12 +212,13 @@ export function AuditLogPage() {
             {items.map(entry => {
               const who = actorOf(entry)
               const resource = `${resourceTypes[entry.resourceType] ?? entry.resourceType} ${entry.resourceId ?? ''}`.trim()
+              const canFilterByActor = who.filterable && actorId !== who.filterable.id
               return (
                 <li key={entry.id} className="up-admin__item">
                   <div className="up-admin__item-header">
                     <strong>{auditActions[entry.action] ?? entry.action}</strong>
                     <time dateTime={entry.occurredAt} className="up-admin__meta">
-                      {relativeTime(entry.occurredAt)} · {exactDate.format(new Date(entry.occurredAt))}
+                      {relativeTime(entry.occurredAt)} · {exactDateTime(entry.occurredAt)}
                     </time>
                   </div>
                   <p className="up-admin__entry">
@@ -231,14 +228,23 @@ export function AuditLogPage() {
                       : resource}
                     {' · '}{who.label}
                   </p>
+                  {entry.fromStatus && entry.toStatus && (
+                    <p className="up-admin__entry">{statusLabel(entry.fromStatus)} → {statusLabel(entry.toStatus)}</p>
+                  )}
                   {entry.detail && <p className="up-admin__entry up-admin__detail">{entry.detail}</p>}
-                  {who.filterable && actorId !== who.filterable.id && (
+                  {(entry.incidentUuid || canFilterByActor) && (
                     <div className="up-admin__actions">
-                      <Button variant="secondary" aria-label={`Ver solo las acciones de ${who.label}`}
-                        onClick={() => {
-                          setChosenActor(who.filterable)
-                          show(applied, who.filterable?.id)
-                        }}>Ver solo sus acciones</Button>
+                      {entry.incidentUuid && (
+                        <Link to={historyPath(entry.incidentUuid)} className="up-button up-button--secondary up-admin__link"
+                          aria-label={`Ver su historia: ${resource}`}>Ver su historia</Link>
+                      )}
+                      {canFilterByActor && (
+                        <Button variant="secondary" aria-label={`Ver solo las acciones de ${who.label}`}
+                          onClick={() => {
+                            setChosenActor(who.filterable)
+                            show(applied, who.filterable?.id)
+                          }}>Ver solo sus acciones</Button>
+                      )}
                     </div>
                   )}
                 </li>

@@ -1,6 +1,41 @@
 {
   "components": {
     "schemas": {
+      "ActivityItem": {
+        "properties": {
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "periodStart": {
+            "format": "date",
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "count",
+          "periodStart",
+          "type"
+        ],
+        "type": "object"
+      },
+      "ActivityResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ActivityItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
       "Actor": {
         "properties": {
           "id": {
@@ -21,6 +56,47 @@
         "required": [
           "id",
           "role"
+        ],
+        "type": "object"
+      },
+      "AuditEventActor": {
+        "properties": {
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "AuditEventDetail": {
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          },
+          "text": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "deleted",
+          "text"
         ],
         "type": "object"
       },
@@ -64,9 +140,226 @@
           "version"
         ],
         "type": "object"
+      },
+      "AuditEventResponse": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditEventActor"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "detail": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AuditEventDetail"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "eventId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "fromStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "incidentUuid": {
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resourceId": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "resourceType": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toStatus": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "type": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor",
+          "detail",
+          "eventId",
+          "fromStatus",
+          "incidentUuid",
+          "occurredAt",
+          "resourceId",
+          "resourceType",
+          "toStatus",
+          "type"
+        ],
+        "type": "object"
+      },
+      "CursorPageAuditEventResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditEventResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CursorPageStaffActivityResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StaffActivityResponse"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReopenedRejectedItem": {
+        "properties": {
+          "periodStart": {
+            "format": "date",
+            "type": "string"
+          },
+          "rejected": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "reopened": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "periodStart",
+          "rejected",
+          "reopened"
+        ],
+        "type": "object"
+      },
+      "ReopenedRejectedResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ReopenedRejectedItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
+      },
+      "StaffActivityResponse": {
+        "properties": {
+          "actorId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "count": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "actorId",
+          "count",
+          "name",
+          "role"
+        ],
+        "type": "object"
+      },
+      "StateDurationItem": {
+        "properties": {
+          "medianHours": {
+            "format": "double",
+            "type": "number"
+          },
+          "p90Hours": {
+            "format": "double",
+            "type": "number"
+          },
+          "sampleSize": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "medianHours",
+          "p90Hours",
+          "sampleSize",
+          "status"
+        ],
+        "type": "object"
+      },
+      "StateDurationsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/StateDurationItem"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
+      "bearerAuth": {
+        "bearerFormat": "JWT",
+        "scheme": "bearer",
+        "type": "http"
+      },
       "serviceKey": {
         "in": "header",
         "name": "X-Service-Key",
@@ -80,6 +373,393 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/v1/audit-events": {
+      "get": {
+        "operationId": "find",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "incidentUuid",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "resourceType",
+            "required": false,
+            "schema": {
+              "pattern": "[^\\x00]*",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "actorId",
+            "required": false,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "pattern": "[^\\x00]*",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": false,
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageAuditEventResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "description": "Un valor que no se puede leer (MALFORMED_REQUEST, INVALID_PAGE_TOKEN)"
+          },
+          "401": {
+            "description": "Sin token o con uno no válido (UNAUTHENTICATED, INVALID_TOKEN)"
+          },
+          "403": {
+            "description": "El rol no es AUDITOR ni ADMIN (FORBIDDEN)"
+          },
+          "422": {
+            "description": "Un valor que no vale (VALIDATION_ERROR)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "audit-event-query-controller"
+        ]
+      }
+    },
+    "/api/v1/audit-stats/activity": {
+      "get": {
+        "operationId": "activity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "groupBy",
+            "required": false,
+            "schema": {
+              "default": "DAY",
+              "enum": [
+                "DAY",
+                "WEEK"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "description": "Un valor que no se puede leer (MALFORMED_REQUEST)"
+          },
+          "401": {
+            "description": "Sin token o con uno no válido (UNAUTHENTICATED, INVALID_TOKEN)"
+          },
+          "403": {
+            "description": "El rol no es AUDITOR ni ADMIN (FORBIDDEN)"
+          },
+          "422": {
+            "description": "Un valor que no vale (VALIDATION_ERROR)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "audit-stats-controller"
+        ]
+      }
+    },
+    "/api/v1/audit-stats/reopened-rejected": {
+      "get": {
+        "operationId": "reopenedRejected",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "groupBy",
+            "required": false,
+            "schema": {
+              "default": "DAY",
+              "enum": [
+                "DAY",
+                "WEEK"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReopenedRejectedResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "description": "Un valor que no se puede leer (MALFORMED_REQUEST)"
+          },
+          "401": {
+            "description": "Sin token o con uno no válido (UNAUTHENTICATED, INVALID_TOKEN)"
+          },
+          "403": {
+            "description": "El rol no es AUDITOR ni ADMIN (FORBIDDEN)"
+          },
+          "422": {
+            "description": "Un valor que no vale (VALIDATION_ERROR)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "audit-stats-controller"
+        ]
+      }
+    },
+    "/api/v1/audit-stats/staff-activity": {
+      "get": {
+        "operationId": "staffActivity",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "format": "int32",
+              "maximum": 100,
+              "minimum": 1,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/CursorPageStaffActivityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "description": "Un valor que no se puede leer (MALFORMED_REQUEST, INVALID_PAGE_TOKEN)"
+          },
+          "401": {
+            "description": "Sin token o con uno no válido (UNAUTHENTICATED, INVALID_TOKEN)"
+          },
+          "403": {
+            "description": "El rol no es AUDITOR ni ADMIN (FORBIDDEN)"
+          },
+          "422": {
+            "description": "Un valor que no vale (VALIDATION_ERROR)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "audit-stats-controller"
+        ]
+      }
+    },
+    "/api/v1/audit-stats/state-durations": {
+      "get": {
+        "operationId": "stateDurations",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/StateDurationsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "description": "Un valor que no se puede leer (MALFORMED_REQUEST)"
+          },
+          "401": {
+            "description": "Sin token o con uno no válido (UNAUTHENTICATED, INVALID_TOKEN)"
+          },
+          "403": {
+            "description": "El rol no es AUDITOR ni ADMIN (FORBIDDEN)"
+          },
+          "422": {
+            "description": "Un valor que no vale (VALIDATION_ERROR)"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "audit-stats-controller"
+        ]
+      }
+    },
     "/internal/v1/audit-events": {
       "post": {
         "operationId": "receive",

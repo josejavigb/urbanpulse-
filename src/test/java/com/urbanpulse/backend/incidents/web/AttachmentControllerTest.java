@@ -159,7 +159,9 @@ class AttachmentControllerTest {
     @Test
     void download_whenContentMissing_returns500InternalError() throws Exception {
         // given
-        when(attachmentService.loadContent(7L)).thenThrow(new AttachmentContentMissingException("secret-key-7"));
+        AttachmentContentMissingException missing = new AttachmentContentMissingException();
+        missing.initCause(new IllegalStateException("secret-key-7"));
+        when(attachmentService.loadContent(7L)).thenThrow(missing);
 
         // when / then
         mvc.perform(get("/api/v1/attachments/7/content"))

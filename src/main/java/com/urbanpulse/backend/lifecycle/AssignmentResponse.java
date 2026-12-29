@@ -3,11 +3,11 @@ package com.urbanpulse.backend.lifecycle;
 import java.time.Instant;
 
 /**
- * Una asignación del historial (spec lifecycle/002, criterio 15). technicianId es nulo hasta que un técnico acepta
- * con :start, y endedAt mientras la asignación está activa. designatedTechnicianId y designatedTeamId: el técnico o el
- * equipo que eligió el operador al asignar, o nulos si la asignación es a todo el departamento (spec lifecycle/015).
+ * Una asignación del historial, sin ids de personas ni de equipos (specs lifecycle/002 y 023). Los nombres designados
+ * son nulos si la asignación es a todo el departamento; acceptedByName, hasta que un técnico acepta con :start, y
+ * endedAt mientras la asignación está activa.
  */
-public record AssignmentResponse(Long id, Long incidentId, Long departmentId, Long technicianId, Long assignedBy,
-                                 Instant startedAt, Instant endedAt, Long designatedTechnicianId,
-                                 Long designatedTeamId) {
+public record AssignmentResponse(Long id, Long incidentId, Long departmentId, String designatedTechnicianName,
+                                 String designatedTeamName, String acceptedByName, Instant startedAt,
+                                 Instant endedAt) {
 }

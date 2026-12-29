@@ -12,6 +12,8 @@ Issue: #44
 
 > **Nota (2026-12-15):** la spec [`shared/005`](../../shared/005-auditable-action-ampliada/spec.md) añade a `AuditableAction` y a `audit_logs` la incidencia (`incidentUuid`) y el cambio de estado (`fromStatus`, `toStatus`). Lo demás de esta spec no cambia.
 
+> **Nota (2026-12-27):** la spec [`frontend/022`](../../frontend/022-panel-de-auditoria/spec.md) añade `incidentUuid` a la respuesta de `GET /api/v1/audit-logs`, para abrir la historia de una incidencia desde su número. Es nulo si la entrada no lo tiene. No cambian los filtros ni los permisos.
+
 ## Objetivo
 
 RF18 pide registrar "las acciones administrativas, las decisiones asistidas y los cambios relevantes". Hoy cada bloque guarda su propio historial (por ejemplo, los cambios de estado de `lifecycle`), pero no hay un registro común que el `ADMIN` pueda consultar, y los logs de la aplicación no sirven: no se pueden consultar ni son fiables como registro.

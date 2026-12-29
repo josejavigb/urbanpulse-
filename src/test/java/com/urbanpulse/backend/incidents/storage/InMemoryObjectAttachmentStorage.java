@@ -106,7 +106,7 @@ public class InMemoryObjectAttachmentStorage implements AttachmentStorage {
             throw new AttachmentStorageOutcomeUnknownException(new SocketTimeoutException("Tiempo agotado simulado"));
         }
         if (!created) {
-            throw new AttachmentObjectAlreadyExistsException(storageKey);
+            throw new AttachmentObjectAlreadyExistsException();
         }
         return new StoredContent(bytes.length, sha256Of(bytes));
     }
@@ -116,7 +116,7 @@ public class InMemoryObjectAttachmentStorage implements AttachmentStorage {
         enter(Operation.LOAD, storageKey);
         StoredObject object = objects.get(storageKey);
         if (object == null) {
-            throw new AttachmentContentMissingException(storageKey);
+            throw new AttachmentContentMissingException();
         }
         return new ByteArrayResource(object.bytes());
     }

@@ -32,17 +32,22 @@ export function onUnauthorized(listener: Listener): () => void {
   return () => { unauthorizedListeners.delete(listener) }
 }
 
-type Options = { method?: string; body?: unknown; signal?: AbortSignal }
+type Options = {
+  method?: string; body?: unknown; signal?: AbortSignal
+  /** Las de una operación concreta, como Idempotency-Key. No pisan Accept, el token de la sesión ni el Content-Type del JSON. */
+  headers?: Record<string, string>
+}
 
-async function send(path: string, { method = 'GET', body, signal }: Options, accept: string): Promise<Response> {
+async function send(path: string, { method = 'GET', body, signal, headers: own }: Options, accept: string): Promise<Response> {
   const token = loadSession()?.token
-  const headers: Record<string, string> = { Accept: accept }
-  if (token) headers.Authorization = `Bearer ${token}`
+  const headers = new Headers(own)
+  headers.set('Accept', accept)
+  if (token) headers.set('Authorization', `Bearer ${token}`)
   let payload: BodyInit | undefined
   if (body instanceof FormData) {
     payload = body
   } else if (body !== undefined) {
-    headers['Content-Type'] = 'application/json'
+    headers.set('Content-Type', 'application/json')
     payload = JSON.stringify(body)
   }
   let response: Response

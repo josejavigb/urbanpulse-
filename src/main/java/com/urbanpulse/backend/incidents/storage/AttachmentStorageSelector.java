@@ -23,7 +23,9 @@ public class AttachmentStorageSelector {
                                      @Value("${urbanpulse.storage.active-location:LOCAL}") StorageLocation activeLocation) {
         this.byLocation = storages.stream().collect(Collectors.toMap(AttachmentStorage::location, Function.identity()));
         if (!byLocation.containsKey(activeLocation)) {
-            throw new IllegalStateException("No hay adaptador de almacenamiento para la ubicacion activa " + activeLocation);
+            throw new IllegalStateException("No hay adaptador de almacenamiento para la ubicacion activa "
+                    + activeLocation + (activeLocation == StorageLocation.OBJECT
+                    ? ": falta el deposito en URBANPULSE_STORAGE_S3_BUCKET" : ""));
         }
         this.activeLocation = activeLocation;
     }

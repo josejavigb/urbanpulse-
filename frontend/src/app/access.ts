@@ -20,6 +20,7 @@ export const protectedRoutes = [
   { path: '/notifications', screen: 'Avisos', roles: ALL_ROLES, owner: 'P3' },
   { path: '/profile', screen: 'Perfil', roles: ALL_ROLES, owner: 'P1' },
   { path: '/audit-logs', screen: 'Auditoría', roles: ['AUDITOR', 'ADMIN'], owner: 'P1' },
+  { path: '/audit-panel', screen: 'Panel de auditoría', roles: ['AUDITOR', 'ADMIN'], owner: 'P3' },
   { path: '/admin', screen: 'Administración', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/departments', screen: 'Departamentos', roles: ['ADMIN'], owner: 'P1' },
   { path: '/admin/categories', screen: 'Categorías', roles: ['ADMIN'], owner: 'P1' },

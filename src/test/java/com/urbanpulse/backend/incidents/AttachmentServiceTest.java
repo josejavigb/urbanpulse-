@@ -1,8 +1,12 @@
 package com.urbanpulse.backend.incidents;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
@@ -25,9 +29,12 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Limit;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
@@ -51,6 +58,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -79,6 +87,9 @@ class AttachmentServiceTest {
     @Mock
     private AttachmentQuota quota;
 
+    @Mock
+    private PlatformTransactionManager transactionManager;
+
     private AttachmentService service;
 
     @BeforeEach
@@ -93,7 +104,8 @@ class AttachmentServiceTest {
     private AttachmentService serviceWithActive(StorageLocation active) {
         AttachmentService created = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage, objectStorage), active), currentUserService,
-                reservations, quota, Clock.systemUTC());
+                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class),
+                transactionManager);
         clearInvocations(storage, objectStorage);
         return created;
     }
@@ -107,7 +119,7 @@ class AttachmentServiceTest {
     void upload_validJpeg_storesWithUuidKeyAndSavesDetectedType() {
         // given
         byte[] jpeg = jpegBytes();
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         List<byte[]> storedBytes = new ArrayList<>();
         when(storage.store(anyString(), any(InputStream.class))).thenAnswer(invocation -> {
@@ -150,7 +162,7 @@ class AttachmentServiceTest {
     @MethodSource("rejectedFiles")
     void upload_typeNotAllowedOrMismatchOrEmpty_throws422AndStoresNothing(byte[] content, String declaredContentType) {
         // given
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
 
         // when
         AttachmentTypeNotAllowedException exception = catchThrowableOfType(
@@ -167,7 +179,7 @@ class AttachmentServiceTest {
     void upload_whenQuotaExceeded_throws422BeforeContactingStorage() {
         // given
         byte[] jpeg = jpegBytes();
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         doThrow(new AttachmentQuotaExceededException("cuota")).when(quota).require(42L, 7L, jpeg.length);
 
@@ -186,7 +198,7 @@ class AttachmentServiceTest {
     @EnumSource(value = IncidentStatus.class, names = {"REJECTED", "CLOSED"})
     void upload_inFinalStatus_throws409AndStoresNothing(IncidentStatus status) {
         // given
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, status));
+        when(incidentService.findForContribution(42L)).thenReturn(access(status));
 
         // when
         IncidentNotAcceptingAttachmentsException exception = catchThrowableOfType(
@@ -247,6 +259,57 @@ class AttachmentServiceTest {
         verifyNoInteractions(objectStorage);
     }
 
+    /** Spring escribe en el log, con su causa, lo que lance afterCompletion: podria llevar la clave fisica (spec 019). */
+    @Test
+    void upload_whenRollbackDeleteFails_logsWithoutThePhysicalKey() {
+        // given
+        givenValidUpload();
+        service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpegBytes()));
+        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(storage).store(keyCaptor.capture(), any(InputStream.class));
+        doThrow(new AttachmentStorageUnavailableException(new IllegalStateException(keyCaptor.getValue())))
+                .when(storage).delete(anyString());
+        Logger logger = (Logger) LoggerFactory.getLogger(AttachmentService.class);
+        ListAppender<ILoggingEvent> logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+
+        // when
+        try {
+            completeTransaction(TransactionSynchronization.STATUS_ROLLED_BACK);
+        } finally {
+            logger.detachAppender(logs);
+        }
+
+        // then
+        assertThat(logs.list).singleElement().satisfies(event -> {
+            assertThat(event.getFormattedMessage()).contains("LOCAL").doesNotContain(keyCaptor.getValue());
+            assertThat(event.getThrowableProxy()).isNull();
+        });
+    }
+
+    /** Sin conexiones libres, la transaccion no se abre y no hay rollback que borre el fichero ya escrito. */
+    @Test
+    void upload_whenTransactionCannotStart_deletesStoredFile() {
+        // given
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
+        when(currentUserService.currentUserId()).thenReturn(7L);
+        when(storage.store(anyString(), any(InputStream.class)))
+                .thenReturn(new StoredContent(jpegBytes().length, SHA256));
+        when(transactionManager.getTransaction(any())).thenThrow(new CannotCreateTransactionException("sin conexion"));
+
+        // when
+        CannotCreateTransactionException exception = catchThrowableOfType(
+                () -> service.upload(42L, "image/jpeg", new ByteArrayInputStream(jpegBytes())),
+                CannotCreateTransactionException.class);
+
+        // then
+        assertThat(exception).isNotNull();
+        ArgumentCaptor<String> keyCaptor = ArgumentCaptor.forClass(String.class);
+        verify(storage).store(keyCaptor.capture(), any(InputStream.class));
+        verify(storage).delete(keyCaptor.getValue());
+    }
+
     @Test
     void upload_withActiveObject_storesInObjectAndSavesObjectLocation() {
         // given
@@ -284,7 +347,7 @@ class AttachmentServiceTest {
     @Test
     void upload_whenStoreFails_propagates503AndSavesNothing() {
         // given
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(storage.store(anyString(), any(InputStream.class))).thenThrow(new AttachmentStorageUnavailableException());
 
         // when
@@ -316,7 +379,7 @@ class AttachmentServiceTest {
     @Test
     void findForIncident_withoutToken_queriesFirstPageWithPageSizePlusOne() {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForReading(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(attachmentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
                 .thenReturn(List.of(attachmentOf(), attachmentOf()));
 
@@ -336,7 +399,7 @@ class AttachmentServiceTest {
         // given
         Instant cursorTime = Instant.parse("2026-10-25T13:40:00Z");
         String token = new PageCursor(cursorTime, 37L).encode();
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForReading(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(attachmentRepository.findByIncidentIdAfter(42L, cursorTime, 37L, Limit.of(3)))
                 .thenReturn(List.of(attachmentOf()));
 
@@ -353,7 +416,7 @@ class AttachmentServiceTest {
     @Test
     void findForIncident_withMoreRowsThanPageSize_returnsNextPageToken() {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForReading(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(attachmentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
                 .thenReturn(List.of(attachmentOf(), attachmentOf(), attachmentOf()));
 
@@ -379,7 +442,7 @@ class AttachmentServiceTest {
     @Test
     void findForIncident_onOthersOrMissingIncident_propagatesIncidentNotFound() {
         // given
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.findForReading(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(
@@ -396,11 +459,11 @@ class AttachmentServiceTest {
         Attachment attachment = attachmentOf();
         Resource resource = new ByteArrayResource(new byte[]{1, 2, 3, 4});
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachment));
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
         when(storage.load(attachment.getStorageKey())).thenReturn(resource);
 
         // when
         AttachmentContent content = service.loadContent(5L);
+        verify(incidentService).requireVisible(42L, null);
 
         // then
         assertThat(content.content()).isSameAs(resource);
@@ -414,7 +477,7 @@ class AttachmentServiceTest {
     void loadContent_whenIncidentNotVisible_throwsAttachmentNotFound() {
         // given
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachmentOf()));
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        doThrow(new IncidentNotFoundException(42L)).when(incidentService).requireVisible(42L, null);
 
         // when
         AttachmentNotFoundException exception =
@@ -437,11 +500,11 @@ class AttachmentServiceTest {
         Attachment attachment = attachmentOf(rowLocation);
         Resource resource = new ByteArrayResource(new byte[]{1, 2, 3, 4});
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachment));
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
         when(rowStorage.load(attachment.getStorageKey())).thenReturn(resource);
 
         // when
         AttachmentContent content = service.loadContent(5L);
+        verify(incidentService).requireVisible(42L, null);
 
         // then
         assertThat(content.content()).isSameAs(resource);
@@ -453,9 +516,9 @@ class AttachmentServiceTest {
         // given: en produccion solo hay disco, y la fila apunta a OBJECT
         service = new AttachmentService(incidentService, attachmentRepository,
                 new AttachmentStorageSelector(List.of(storage), StorageLocation.LOCAL), currentUserService,
-                reservations, quota, Clock.systemUTC());
+                reservations, quota, Clock.systemUTC(), mock(ReportRepository.class),
+                transactionManager);
         when(attachmentRepository.findById(5L)).thenReturn(Optional.of(attachmentOf(StorageLocation.OBJECT)));
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
 
         // when
         AttachmentStorageUnavailableException exception =
@@ -502,7 +565,7 @@ class AttachmentServiceTest {
     }
 
     private void givenValidUpload(AttachmentStorage activeStorage) {
-        when(incidentService.findForContribution(42L)).thenReturn(incidentResponse(7L, IncidentStatus.REPORTED));
+        when(incidentService.findForContribution(42L)).thenReturn(access(IncidentStatus.REPORTED));
         when(currentUserService.currentUserId()).thenReturn(7L);
         when(activeStorage.store(anyString(), any(InputStream.class))).thenAnswer(invocation -> {
             invocation.getArgument(1, InputStream.class).readAllBytes();
@@ -546,9 +609,8 @@ class AttachmentServiceTest {
                 new StoredContent(4L, SHA256), Instant.parse("2026-10-25T13:40:00Z"), null);
     }
 
-    private static IncidentResponse incidentResponse(Long reporterId, IncidentStatus status) {
-        Instant now = Instant.parse("2026-10-24T09:30:00Z");
-        return new IncidentResponse(42L, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), reporterId, "Farola apagada", "Calle Larios", 3L, 36.7196, -4.4214,
-                LocationSource.MAP, null, null, status, null, now, now);
+    // La incidencia vigente y sin reporte, como la ve el personal
+    private static IncidentService.Access access(IncidentStatus status) {
+        return new IncidentService.Access(42L, null, status);
     }
 }

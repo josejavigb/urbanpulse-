@@ -69,7 +69,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 9. Dado un usuario dentro, entonces la barra inferior muestra:
    - `CITIZEN`: Mis incidencias, Nueva, Avisos y Perfil;
    - `OPERATOR`, `TECHNICIAN` y `ADMIN`: Bandeja, Mapa, Avisos y Perfil;
-   - `AUDITOR`: Auditoría, Avisos y Perfil (spec `frontend/019`).
+   - `AUDITOR`: Auditoría, Panel, Avisos y Perfil (specs `frontend/019` y `frontend/022`).
 
    Una ruta que su rol no puede ver muestra el aviso "Acceso denegado" con "Ir a mi área", sin cerrar la sesión ni cambiar la URL (spec `frontend/019`; antes llevaba a su inicio).
 10. Dada cualquier ruta de la tabla de "Rutas", cuando se abre directamente (enlace o recarga) o se vuelve con el botón atrás del navegador, entonces muestra su pantalla. Las que aún no existen muestran "En construcción" con el nombre de la pantalla.
@@ -106,6 +106,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/notifications` | Avisos | todos | P3 |
 | `/admin`, `/admin/departments`, `/admin/categories` | Administración: catálogos (spec `frontend/008`) | `ADMIN` | P1 |
 | `/audit-logs` | Auditoría (spec `frontend/008`); el área de solo lectura del auditor (spec `frontend/019`) | `AUDITOR`, `ADMIN` | P1 |
+| `/audit-panel` | Panel de auditoría, con lo que ha recibido el servicio de auditoría (spec `frontend/022`) | `AUDITOR`, `ADMIN` | P3 |
 | `/admin/audit-logs` | Lleva a `/audit-logs` con su consulta (spec `frontend/019`) | `ADMIN` | P1 |
 | `/admin/technicians` | Técnicos y sus departamentos (spec `frontend/016`) | `ADMIN` | P1 |
 | `/admin/teams` | Equipos de técnicos de cada departamento (spec `frontend/020`) | `ADMIN` | P1 |
