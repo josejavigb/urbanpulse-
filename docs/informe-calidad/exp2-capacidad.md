@@ -1,6 +1,6 @@
 # Experimento 2 · Capacidad
 
-**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** v0.2.0 congelada; campaña oficial pendiente de ejecutarse en el ordenador del responsable.
+**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** matriz aprobada por Nacho en #414; campaña v0.2.1 pendiente de tag, cualificación320 y ejecución en el ordenador del responsable. Seis pilotos v0.2.0 preliminares conservados.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
 
@@ -10,7 +10,7 @@ Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), e
 
 Operaciones independientes: `incident_map` (`GET /api/v1/search/map-incidents`, OPERATOR) y `create_incident` (`POST /api/v1/incidents`, CITIZEN). No se mezclan las latencias de ambas ni se consulta el detalle por cada punto. El pico mixto corresponde al experimento 3 de Javier.
 
-Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión actual `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. Se conserva la versión 2026-12-08 del kit 1.0.0 de v0.2.0; no se copia el kit 1.1.0 de #380 ni se modifica el SLO a partir de resultados de otra máquina. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
+Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. El kit conjunto1.1.0 incorpora #373/#380/#414; los SLO de ambas operaciones no cambian frente a kit1.0.0/v0.2.0. Aplicación, dataset y configuración versionada iguales, comprobadas sobre main95200f5e. Falta acreditar configuración efectiva del PC/tag. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
 
 ## 2. Diseño
 
