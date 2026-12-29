@@ -1,6 +1,6 @@
 # Experimento 2 · Capacidad
 
-**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** matriz aprobada por Nacho en #414; campaña v0.2.1 pendiente de tag, cualificación320 y ejecución en el ordenador del responsable. Seis pilotos v0.2.0 preliminares conservados.
+**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** referencia v0.2.1 publicada, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414; pendiente de cualificación320, identidad efectiva y campaña en el ordenador del responsable. Seis pilotos v0.2.0 preliminares conservados.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
 

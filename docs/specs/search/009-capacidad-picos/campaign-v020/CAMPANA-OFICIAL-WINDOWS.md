@@ -3,7 +3,9 @@
 > **Histórico: no ejecutar los comandos v0.2.0 de este documento.** El29/12
 > Nacho aprobó #414 y confirmó matriz y VUs; #373/#414 ya están en main95200f5e.
 > La guía vigente es [campaña v0.2.1](../campaign-v021/README.md), con33ejecuciones
-> y solo una cualificación adicional320/s. Faltan #426/CHANGELOG y tag del equipo.
+> y solo una cualificación adicional320/s. #426 y tagv0.2.1 ya disponibles:
+> SHA9934ae72f2fc80cbfef73350340662218c8049c3,kit1.1.0; oficiales pendientes
+> de cualificación e identidad efectiva del PC.
 > Los seis pilotos y sus hashes/metadatos v0.2.0 se conservan sin reinterpretarlos.
 
 Refs #238/#370. **Guía preparada, mediciones oficiales no iniciadas.** Los seis

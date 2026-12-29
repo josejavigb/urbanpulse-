@@ -2,10 +2,12 @@
 
 Refs #238/#370. Hotfix autorizada por Juanjo tras la
 [revisión de Nacho](https://github.com/josejavigb/urbanpulse-/pull/370#pullrequestreview-6532092180).
-**Actualización 29/12:** #373 y #414 integradas en main95200f5e, CI verde y
-Nacho confirma perfiles y presupuesto en su aprobación de #414. Falta integrar
-la línea de CHANGELOG de #426, publicar la etiqueta v0.2.1 y cualificar el
-adaptador modificado. **No ejecutar aún.** No crear/mover
+**Referencia definitiva:** v0.2.1, SHA
+`9934ae72f2fc80cbfef73350340662218c8049c3`, kit1.1.0, CI verde.
+#373/#414/#426 integradas; Nacho confirma perfiles y presupuesto.
+**Ejecutar inicialmente solo preparación, identidad efectiva y cualificación320.**
+Las33ejecuciones oficiales requieren cualificación válida, sin límite del generador.
+No crear/mover
 etiquetas ni fusionar desde estos comandos. v0.2.0 y sus seis pilotos quedan intactos.
 
 ## Cambio y matriz confirmada por Nacho
@@ -62,7 +64,13 @@ test "$(git rev-parse HEAD)" = 0caed20e6d7322adeb5eec5608a46eb3f54c324b
 test -z "$(git status --porcelain)"
 git fetch origin main --tags
 git rev-parse --verify 'v0.2.1^{commit}'
-git worktree add --detach ../urbanpulse-exp2-v021 v0.2.1
+test "$(git rev-parse 'v0.2.1^{commit}')" = 9934ae72f2fc80cbfef73350340662218c8049c3
+if test -e ../urbanpulse-exp2-v021; then
+  test "$(git -C ../urbanpulse-exp2-v021 rev-parse HEAD)" = 9934ae72f2fc80cbfef73350340662218c8049c3
+  test -z "$(git -C ../urbanpulse-exp2-v021 status --porcelain)"
+else
+  git worktree add --detach ../urbanpulse-exp2-v021 v0.2.1
+fi
 cd ../urbanpulse-exp2-v021
 NEW_WORKTREE="$(pwd -W)"
 test -z "$(git status --porcelain)"
@@ -70,13 +78,20 @@ node scripts/performance/block2/reference.mjs git v0.2.1
 mkdir -p scripts/performance/exp2-capacity
 for f in resources.compose.yml photos.compose.yml pool-43750.json samples-10000.json; do
   test -f "$BASE_WORKTREE/scripts/performance/exp2-capacity/$f"
-  cp "$BASE_WORKTREE/scripts/performance/exp2-capacity/$f" scripts/performance/exp2-capacity/
+  if test -f "scripts/performance/exp2-capacity/$f"; then
+    cmp -s "$BASE_WORKTREE/scripts/performance/exp2-capacity/$f" "scripts/performance/exp2-capacity/$f"
+  else
+    cp "$BASE_WORKTREE/scripts/performance/exp2-capacity/$f" scripts/performance/exp2-capacity/
+  fi
 done
-if test -f "$BASE_WORKTREE/.env"; then cp "$BASE_WORKTREE/.env" .env; fi
+if test -f "$BASE_WORKTREE/.env"; then
+  if test -f .env; then cmp -s "$BASE_WORKTREE/.env" .env; else cp "$BASE_WORKTREE/.env" .env; fi
+fi
 ```
 
-Si ya existe ese worktree, detener el bloque y entrar en él; no borrarlo ni
-sobrescribir archivos. `.env` y las entradas de ensayo son locales/ignoradas:
+Si ya existe ese worktree se comprueba SHA/limpieza y se reutiliza sin sobrescribir
+archivos. Si una copia local difiere, detenerse y contrastarla, nunca reemplazarla
+automáticamente. `.env` y las entradas de ensayo son locales/ignoradas:
 no subirlas. Conservar originales y resultados anteriores en el worktree viejo/E:.
 No ejecutar clean por rutina: el worktree nuevo no arrastra target antiguo.
 Si una corrección local exige limpiar Maven en Windows, usar
@@ -117,11 +132,13 @@ No generar otra plantilla ni ejecutar el generate del LEEME de José.
 Solo tras revisión/tag. No repetir altas ni pilotos anteriores. Este ensayo
 verifica el cambio de cuentas/VUs y el margen real del generador; no es una
 medición oficial ni demuestra capacidad máxima. El bloque siguiente sirve
-también para cada batch oficial, cambiando únicamente las tres primeras líneas.
+también para cada batch oficial. **Antes de invocarlo**, abrir la segunda Git Bash
+y arrancar la monitorización de la sección3; no medir sin el CSV del generador.
 
 ```bash
-RUN_KIND=qualify
-NAME=map-fixed-320
+run_exp2_batch() {
+RUN_KIND="$1"
+NAME="$2"
 PROFILE="docs/specs/search/009-capacidad-picos/campaign-v021/profiles/$NAME.json"
 if [[ "$RUN_KIND" == qualify ]]; then
   test "$NAME" = map-fixed-320
@@ -129,6 +146,7 @@ if [[ "$RUN_KIND" == qualify ]]; then
   REPETITIONS=1
 else
   test "$RUN_KIND" = official
+  test "${EXP2_QUALIFICATION_APPROVED:-no}" = yes
   REPETITIONS=3
   case "$NAME" in
     create-closed|create-ramping|map-closed|map-ramping) CONDITION="official-${NAME}-v021" ;;
@@ -153,6 +171,13 @@ mkdir -p "$BATCH_DIR"
 cp "$PROFILE" "$BATCH_DIR/profile.json"
 cp scripts/performance/exp2-capacity/operations.json "$BATCH_DIR/operations.json"
 scripts/performance/run.sh exp2-capacity "$REPETITIONS" --condition "$CONDITION" --size 10000 2>&1 | tee "$BATCH_DIR/runner.log"
+}
+```
+
+Con el monitor activo, ejecutar **una vez**:
+
+```bash
+run_exp2_batch qualify map-fixed-320
 ```
 
 No pasar a oficiales hasta comprobar diez logins de operador, presupuesto50/100,
@@ -178,6 +203,28 @@ Después de cualificar, usar RUN_KIND=official y cada NAME de la tabla, una
 configuración cada vez y tres repeticiones por invocación. No ejecutar tres
 veces repetición1 ni renombrar meta. Fijas comparten CONDITION por operación
 para comparar tasas; distinguirlas por parameters.profile.rate y conservar33runs.
+
+Solo después de revisar meta/summary/samples/CSV, privacidad e identidad efectiva,
+con generador válido, habilitar este bloque en la terminal que conserva la función:
+
+```bash
+export EXP2_QUALIFICATION_APPROVED=yes
+run_exp2_batch official create-closed
+run_exp2_batch official create-fixed
+run_exp2_batch official create-fixed-20
+run_exp2_batch official create-fixed-40
+run_exp2_batch official create-ramping
+run_exp2_batch official map-closed
+run_exp2_batch official map-fixed-40
+run_exp2_batch official map-fixed-80
+run_exp2_batch official map-fixed-160
+run_exp2_batch official map-fixed-320
+run_exp2_batch official map-ramping
+```
+
+No pegar las once llamadas de golpe: una tanda cada vez, comprobando archivo,
+privacidad, reposo y las evidencias de la sección siguiente antes de continuar.
+Cada llamada oficial ejecuta3repeticiones; no repetir una tanda para elegir la mejor.
 
 En otra Git Bash del worktree nuevo, conservar los mismos exports anteriores:
 
