@@ -175,6 +175,24 @@ Nacho ofreció formalizar ADR-0006/AGENTS.md; P5 no edita esos archivos comunes.
 
 ## 7. Operación, contrato y verificación final
 
+Incremento de operación: métricas por proceso de última comprobación/éxito
+con Clock inyectable y cardinalidad fija; UNKNOWN/fechas persistidas de salud
+se mantienen independientes del reinicio de métricas. Guía
+[validacion-real-y-recuperacion.md](validacion-real-y-recuperacion.md) y overlay
+`services/external-data/compose.validation.yml` aíslan nombres/volumen sin puertos,
+con test Node de configuración. No activan proveedores ni cierran014. Docker
+debe construir con el Dockerfile habitual; no usar una imagen alternativa para
+presentar como validado un build que no se pudo completar.
+
+Verificación del incremento: **164tests completos propios correctos**,
+BUILD SUCCESS;5tests Node de Compose y5bloques Bash de la guía comprobados
+solo sintácticamente. El build Docker de validación falla antes de compilar,
+al descargar Maven3.9.11 desde Maven Central con wget. No se altera wrapper/TLS
+ni se usa una imagen alternativa: arranque/caída/recuperación del despliegue y
+fuentes reales siguen sin ejecutar. La guía permite comprobarlo en el ordenador
+del responsable respetando las puertas de activación. CI completa del head
+anterior e8de389a verde; la del incremento se comprobará tras publicar.
+
 Incremento29/12: RefreshSettings/RefreshConfiguration/RefreshScheduler conectan
 los ciclos existentes. Tick de60s, un hilo, sin HTTP con ambos interruptores
 apagados; intervalo real/exclusión/pausa duraderos en PostgreSQL. Circuito

@@ -27,6 +27,18 @@ duraciones no positivas y retención inferior a edad máxima.
 (cuatro fuentes y resultados cerrados); `external_data.weather.rejected_rows`
 cuenta filas rechazadas. Fallos inesperados quedan como FAILED y se conserva
 la copia anterior; logs ECS solo añaden fuente/resultado, sin causa/URL/cuerpo.
+
+`external_data.source.last_check_timestamp_seconds` y
+`external_data.source.last_success_timestamp_seconds` distinguen intento real
+y éxito por las cuatro fuentes fijas: SKIPPED no mueve ninguno; un fallo mueve
+solo la comprobación. Son métricas del proceso y arrancan en NaN, no fechas
+duraderas ni prueba de que haya llegado a ejecutarse HTTP. ProviderHealth
+consulta las fechas persistidas tras reiniciar.
+
+[Validación real y recuperación aislada](../../docs/specs/urbancontext/013-fuentes-y-refresco/validacion-real-y-recuperacion.md):
+overlay propio, sin puertos al host ni volúmenes del experimento. Las pruebas
+con proveedores activos siguen sujetas a aprobación; la guía no es evidencia
+de ejecución ni habilita014.
 Liveness/readiness siguen midiendo proceso/base, no hacen HTTP al proveedor.
 Estas métricas no certifican frescura. El indicador `providers` consulta solo
 las fechas persistidas: municipio≤48h y observación AEMET≤6h, nunca futuras.

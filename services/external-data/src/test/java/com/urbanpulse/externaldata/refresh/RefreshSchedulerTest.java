@@ -9,6 +9,29 @@ import org.junit.jupiter.api.Test;
 
 class RefreshSchedulerTest {
     @Test
+    void failuresAdvanceLastCheckWithoutClaimingAnotherSuccessAndSkippedCyclesDoNotCount() {
+        var municipal = mock(MunicipalRefreshCoordinator.class);
+        var aemet = mock(AemetRefreshCoordinator.class);
+        when(aemet.refresh(any(), any(), any())).thenReturn(
+                new AemetRefreshCoordinator.Outcome(AemetRefreshCoordinator.Result.UPDATED, 0, 200),
+                new AemetRefreshCoordinator.Outcome(AemetRefreshCoordinator.Result.FAILED, 0, 503),
+                new AemetRefreshCoordinator.Outcome(AemetRefreshCoordinator.Result.SKIPPED, 0, 0));
+        var clock = mock(java.time.Clock.class);
+        when(clock.instant()).thenReturn(java.time.Instant.ofEpochSecond(100), java.time.Instant.ofEpochSecond(200));
+        var meters = new SimpleMeterRegistry();
+        var scheduler = new RefreshScheduler(municipal, aemet, RefreshSettings.defaults(false, true, "test-key"), meters, clock);
+        var success = meters.get("external_data.source.last_success_timestamp_seconds").tag("source", "AEMET").gauge();
+        var checked = meters.get("external_data.source.last_check_timestamp_seconds").tag("source", "AEMET").gauge();
+        assertThat(success.value()).isNaN();
+        scheduler.refresh();
+        assertThat(success.value()).isEqualTo(100);
+        scheduler.refresh();
+        scheduler.refresh();
+        assertThat(checked.value()).isEqualTo(200);
+        assertThat(success.value()).isEqualTo(100);
+        verify(clock, times(2)).instant();
+    }
+    @Test
     void disabledProvidersNeverPerformWork() {
         var municipal = mock(MunicipalRefreshCoordinator.class);
         var aemet = mock(AemetRefreshCoordinator.class);
