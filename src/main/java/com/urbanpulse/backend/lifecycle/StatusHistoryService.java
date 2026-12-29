@@ -3,7 +3,6 @@ package com.urbanpulse.backend.lifecycle;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
-import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.lifecycle.domain.StatusChange;
@@ -47,45 +46,51 @@ public class StatusHistoryService {
         this.userDirectory = userDirectory;
     }
 
-    /** Del cambio más reciente al más antiguo; quien no puede ver la incidencia recibe 404. */
+    /**
+     * Del cambio más reciente al más antiguo; quien no puede ver la incidencia recibe 404. Para el ciudadano, id es su
+     * reporte y recibe los cambios de la incidencia vigente (spec 029).
+     */
     @Transactional(readOnly = true)
-    public CursorPage<StatusChangeResponse> history(Long incidentId, int pageSize, String pageToken) {
+    public CursorPage<StatusChangeResponse> history(Long id, int pageSize, String pageToken) {
 
         currentUserService.requireAnyRole(HISTORY_ROLES);
         PageCursor cursor = CursorPages.decode(pageToken);
-        IncidentResponse incident = incidentService.findForCurrentUser(incidentId);
+        Long incidentId = incidentService.currentIncidentIdOf(id);
         Set<Role> roles = currentUserService.currentUserRoles();
-        ActorLookup actors = new ActorLookup(userDirectory, currentUserService.currentUserId(), incident.reporterId());
+        ActorLookup actors = new ActorLookup(userDirectory, currentUserService.currentUserId());
         return CursorPages.fetch(cursor, pageSize,
                 limit -> statusChangeRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit),
                 (after, limit) -> statusChangeRepository.findByIncidentIdAfter(incidentId, after.createdAt(),
                         after.id(), limit),
                 change -> new PageCursor(change.getCreatedAt(), change.getId()),
-                change -> toResponse(change, roles, actors));
+                change -> toResponse(id, change, roles, actors));
     }
 
-    private static StatusChangeResponse toResponse(StatusChange change, Set<Role> roles, ActorLookup actors) {
+    // id es el de la petición: el de la incidencia puede ser el reporte de otro ciudadano
+    private static StatusChangeResponse toResponse(Long id, StatusChange change, Set<Role> roles, ActorLookup actors) {
 
         IncidentStatus toStatus = change.getToStatus();
+        ActorResponse actor = actors.resolve(change.getActorId(), actorDetail(roles, toStatus));
         return new StatusChangeResponse(
                 change.getId(),
-                change.getIncidentId(),
-                actors.resolve(change.getActorId(), actorDetail(roles, toStatus)),
+                id,
+                actor,
                 change.getFromStatus(),
                 toStatus,
-                showsReason(roles, toStatus) ? change.getReason() : null,
+                showsReason(roles, toStatus, actor.type()) ? change.getReason() : null,
                 change.getCreatedAt()
         );
     }
 
-    private static boolean showsReason(Set<Role> roles, IncidentStatus toStatus) {
+    private static boolean showsReason(Set<Role> roles, IncidentStatus toStatus, ActorType actor) {
         if (HistoryRoles.seesEverything(roles)) {
             return true;
         }
         if (roles.contains(Role.TECHNICIAN)) {
             return TECHNICIAN_REASONS.contains(toStatus);
         }
-        return CITIZEN_REASONS.contains(toStatus);
+        // Lo que escribió otro reportante no se le envía
+        return CITIZEN_REASONS.contains(toStatus) && actor != ActorType.REPORTER;
     }
 
     private static ActorDetail actorDetail(Set<Role> roles, IncidentStatus toStatus) {

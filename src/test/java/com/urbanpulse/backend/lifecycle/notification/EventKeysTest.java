@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import com.urbanpulse.backend.incidents.CommentAdded;
+import com.urbanpulse.backend.incidents.IncidentReportSplit;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
@@ -8,6 +9,7 @@ import com.urbanpulse.backend.lifecycle.InformationRequested;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -97,6 +99,29 @@ class EventKeysTest {
     }
 
     @Test
+    void assignedIncidentRejected_usesIncidentAndInstant() {
+        // when (spec lifecycle/027)
+        String key = EventKeys.of(new AssignedIncidentRejected(42L, 3L, 9L, null, OCCURRED_AT));
+
+        // then
+        assertThat(key).isEqualTo("AssignedIncidentRejected:42:2026-10-29T10:00:00.123456Z");
+        assertThat(EventKeys.of(new AssignedIncidentRejected(Long.MAX_VALUE, 3L, null, null,
+                Instant.parse("2026-10-29T10:00:00.123456789Z")))).hasSizeLessThanOrEqualTo(120);
+    }
+
+    @Test
+    void incidentReturned_twoReturnsOfTheSameIncident_giveDifferentKeys() {
+        // when (spec lifecycle/027)
+        String key = EventKeys.of(new IncidentReturned(42L, 7L, OCCURRED_AT));
+
+        // then
+        assertThat(key).isEqualTo("IncidentReturned:42:2026-10-29T10:00:00.123456Z");
+        assertThat(EventKeys.of(new IncidentReturned(42L, 7L, OCCURRED_AT.plusNanos(1_000)))).isNotEqualTo(key);
+        assertThat(EventKeys.of(new IncidentReturned(Long.MAX_VALUE, 7L,
+                Instant.parse("2026-10-29T10:00:00.123456789Z")))).hasSizeLessThanOrEqualTo(120);
+    }
+
+    @Test
     void longestKey_fitsInTheColumn() {
         // given: los ids más largos posibles y el estado más largo
         IncidentStatusChanged worst = new IncidentStatusChanged(Long.MAX_VALUE, IncidentStatus.ASSIGNED,
@@ -104,6 +129,16 @@ class EventKeysTest {
 
         // when / then: event_key es varchar(120)
         assertThat(EventKeys.of(worst)).hasSizeLessThanOrEqualTo(120);
+    }
+
+    @Test
+    void reportSplit_isTheNewIncident() {
+        // given (spec lifecycle/029)
+        IncidentReportSplit event = new IncidentReportSplit(42L, UUID.randomUUID(), 103L, UUID.randomUUID(), 42L, 8L,
+                7L, OCCURRED_AT);
+
+        // when / then
+        assertThat(EventKeys.of(event)).isEqualTo("IncidentReportSplit:103");
     }
 
     @Test

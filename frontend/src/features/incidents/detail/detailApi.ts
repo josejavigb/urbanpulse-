@@ -2,9 +2,14 @@ import { apiFetch } from '../../../api/client'
 import type { components } from '../../../api/generated/api'
 import { messageForError } from '../../../lib/errors'
 
-// La prioridad es nula hasta que el operador la fija (spec lifecycle/004).
-export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority'>>
-  & { priority?: components['schemas']['IncidentResponse']['priority'] | null }
+// La prioridad es nula hasta que el operador la fija (spec lifecycle/004); reportCount solo lo recibe el personal (spec incidents/018).
+export type Incident = Required<Omit<components['schemas']['IncidentResponse'], 'priority' | 'reportCount'>>
+  & { priority?: components['schemas']['IncidentResponse']['priority'] | null; reportCount?: number | null }
+// El contrato no marca los nulos: un reporte puede no tener descripción ni dirección (spec incidents/018).
+type IncidentReportResponse = components['schemas']['IncidentReportResponse']
+export type Report = Required<Omit<IncidentReportResponse, 'accuracyMeters' | 'description' | 'normalizedAddress'>>
+  & { description?: string | null; normalizedAddress?: string | null }
+export type IncidentSplit = Required<components['schemas']['IncidentSplitResponse']>
 export type Comment = Required<components['schemas']['CommentResponse']>
 export type Attachment = Required<components['schemas']['AttachmentResponse']>
 // El contrato no marca los nulos: el nombre, el rol y el motivo dependen de quién mira (spec lifecycle/023).
@@ -45,6 +50,9 @@ export const detailApi = {
   department: (id: number, signal?: AbortSignal) => apiFetch<Department>(`/api/v1/departments/${id}`, { signal }),
   comment: (id: number, body: string) => apiFetch<Comment>(`/api/v1/incidents/${id}/comments`, {
     method: 'POST', body: { body } satisfies components['schemas']['CommentCreateRequest'],
+  }),
+  split: (id: number, reportId: number, reason: string, key: string) => apiFetch<IncidentSplit>(`/api/v1/incidents/${id}:split`, {
+    method: 'POST', body: { reportId, reason } satisfies components['schemas']['SplitIncidentRequest'], headers: { 'Idempotency-Key': key },
   }),
   upload: (id: number, file: File) => {
     const body = new FormData()

@@ -8,6 +8,8 @@ fecha: 2026-10-27
 
 # 003 · Notificaciones en la app
 
+> **Nota (2026-12-29):** la spec [`lifecycle/029`](../029-avisar-a-todos-los-reportantes/spec.md) cambia los criterios 1 a 4. Una incidencia puede tener varios reportantes: el aviso llega a cada uno con su reporte, salvo a quien hizo el cambio, y el operador recibe la respuesta de cualquiera.
+
 ## Objetivo
 
 Avisar dentro de la app de los cambios relevantes de una incidencia (RF14) sin que la acción que los provoca tenga que esperar: al ciudadano cuando su incidencia cambia de estado o le piden información, y al operador cuando el ciudadano responde a lo que le pidió.

@@ -2,6 +2,7 @@ package com.urbanpulse.backend.identity.audit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.hasEntry;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -199,6 +200,23 @@ class AuditLogQueryIntegrationTest {
                 .andExpect(jsonPath("$.items[*].id").value(ids(first, second)))
                 .andExpect(jsonPath("$.items[0].actorName").doesNotExist())
                 .andExpect(jsonPath("$.items[1].actorName").doesNotExist());
+    }
+
+    @Test
+    void find_returnsTheIncidentUuidOnlyWhenTheEntryHasIt() throws Exception {
+        // given: spec frontend/022
+        String type = uniqueType();
+        UUID incident = UUID.randomUUID();
+        repository.saveAndFlush(AuditLog.from(AuditableAction
+                .of(7L, "TEST_ACTION", type, 1L, null, T0.plusSeconds(1))
+                .withIncident(incident)));
+        save(type, 2L, 7L, T0);
+
+        // when / then
+        mvc.perform(asAdmin(get(PATH).param("resourceType", type)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].incidentUuid").value(incident.toString()))
+                .andExpect(jsonPath("$.items[1]", hasEntry("incidentUuid", null)));
     }
 
     @Test

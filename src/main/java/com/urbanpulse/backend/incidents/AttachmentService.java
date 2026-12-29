@@ -6,6 +6,7 @@ import com.urbanpulse.backend.incidents.domain.Attachment;
 import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
 import com.urbanpulse.backend.incidents.domain.AttachmentType;
 import com.urbanpulse.backend.incidents.domain.PhotoMetadataStripper;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.storage.AttachmentObjectAlreadyExistsException;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorage;
 import com.urbanpulse.backend.incidents.storage.AttachmentStorageOutcomeUnknownException;
@@ -19,9 +20,12 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.CannotCreateTransactionException;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -49,11 +53,14 @@ public class AttachmentService {
     private final AttachmentReservations reservations;
     private final AttachmentQuota quota;
     private final Clock clock;
+    private final ReportRepository reportRepository;
+    private final TransactionTemplate transactions;
 
     public AttachmentService(IncidentService incidentService, AttachmentRepository attachmentRepository,
                              AttachmentStorageSelector storages, CurrentUserService currentUserService,
                              AttachmentReservations reservations, AttachmentQuota quota,
-                             @Qualifier("incidentsClock") Clock clock) {
+                             @Qualifier("incidentsClock") Clock clock, ReportRepository reportRepository,
+                             PlatformTransactionManager transactionManager) {
         this.incidentService = incidentService;
         this.attachmentRepository = attachmentRepository;
         this.storages = storages;
@@ -61,6 +68,8 @@ public class AttachmentService {
         this.reservations = reservations;
         this.quota = quota;
         this.clock = clock;
+        this.reportRepository = reportRepository;
+        this.transactions = new TransactionTemplate(transactionManager);
     }
 
     /**
@@ -83,12 +92,13 @@ public class AttachmentService {
     public AttachmentUploadResponse upload(Long incidentId, String declaredContentType, InputStream content,
                                            UUID idempotencyKey) {
 
-        PreparedUpload prepared = prepare(incidentId, declaredContentType, content);
-        AttachmentReservations.Reservation reservation = reservations.reserve(incidentId,
+        Upload upload = prepare(incidentId, declaredContentType, content);
+        PreparedUpload prepared = upload.prepared();
+        AttachmentReservations.Reservation reservation = reservations.reserve(upload.operationalIncidentId(),
                 currentUserService.currentUserId(), idempotencyKey, prepared, storages.activeLocation());
         Attachment attachment = reservation.attachment();
         if (attachment.getStatus() == AttachmentStatus.AVAILABLE) {
-            return uploadResponse(idempotencyKey, attachment);
+            return uploadResponse(idempotencyKey, attachment, incidentId);
         }
         // La escritura y la comprobacion van al almacen de la reserva, aunque el activo haya cambiado entre intentos
         AttachmentStorage storage = storages.forLocation(attachment.getStorageLocation());
@@ -99,10 +109,10 @@ public class AttachmentService {
                 log.error("El objeto del adjunto {} no coincide con lo reservado y no se publica", attachment.getId());
                 throw new AttachmentStorageUnavailableException();
             }
-            return uploadResponse(idempotencyKey, reservations.publish(attachment.getId()));
+            return uploadResponse(idempotencyKey, reservations.publish(attachment.getId()), incidentId);
         } catch (AttachmentStorageOutcomeUnknownException e) {
             // Puede estar guardado o no: la fila sigue PENDING y la conciliacion o el reintento lo resuelven
-            return uploadResponse(idempotencyKey, attachment);
+            return uploadResponse(idempotencyKey, attachment, incidentId);
         } catch (AttachmentStorageUnavailableException e) {
             reservations.fail(attachment.getId());
             throw e;
@@ -121,14 +131,18 @@ public class AttachmentService {
 
         // Sin sesion: 401 antes de revelar si la subida existe
         Long uploaderId = currentUserService.currentUserId();
-        return attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(uploaderId, incidentId, idempotencyKey)
-                .map(attachment -> uploadResponse(idempotencyKey, attachment))
+        // incidentId es el reporte del ciudadano, aunque ya esté en otra incidencia, o la incidencia del personal
+        return attachmentRepository.findByUploaderIdAndReportIdAndIdempotencyKey(uploaderId, incidentId, idempotencyKey)
+                .or(() -> attachmentRepository.findByUploaderIdAndIncidentIdAndIdempotencyKey(
+                        uploaderId, incidentId, idempotencyKey))
+                .map(attachment -> uploadResponse(idempotencyKey, attachment, incidentId))
                 .orElseThrow(() -> new AttachmentUploadNotFoundException(idempotencyKey));
     }
 
     /**
      * Guarda el fichero y sus metadatos. El tipo se decide por los primeros bytes y debe coincidir con el
-     * Content-Type declarado. El fichero se escribe antes del commit; si la transaccion se deshace, se borra.
+     * Content-Type declarado. El fichero se escribe antes de abrir la transaccion que guarda la fila, para no retener
+     * una conexion mientras tanto (spec incidents/019, criterio 9); si esa transaccion se deshace, se borra.
      *
      * @throws IncidentNotFoundException si la incidencia no existe o, para un ciudadano, es de otra persona
      * @throws ForbiddenException si es personal que solo puede verla (ADMIN)
@@ -137,32 +151,58 @@ public class AttachmentService {
      * @throws AttachmentQuotaExceededException si se supera el maximo de adjuntos de la incidencia o de bytes diarios
      *                                          (se responde antes de escribir en el almacen)
      */
-    @Transactional
     public AttachmentResponse upload(Long incidentId, String declaredContentType, InputStream content) {
 
-        PreparedUpload prepared = prepare(incidentId, declaredContentType, content);
+        Upload upload = prepare(incidentId, declaredContentType, content);
+        PreparedUpload prepared = upload.prepared();
         Long uploaderId = currentUserService.currentUserId();
         // Las cuotas se comprueban despues del tipo y antes de contactar con el almacen
-        quota.require(incidentId, uploaderId, prepared.expected().sizeBytes());
+        quota.require(upload.operationalIncidentId(), uploaderId, prepared.expected().sizeBytes());
 
         String storageKey = UUID.randomUUID().toString();
         // Se escribe en el almacen activo y el rollback borra de ese mismo, aunque el activo cambie entre medias.
         AttachmentStorage storage = storages.active();
         StoredContent stored = storage.store(storageKey, new ByteArrayInputStream(prepared.bytes()));
-        // No dejar ficheros huerfanos si la transaccion se deshace (spec 005; deuda D-14 para caidas del proceso).
+        try {
+            return toResponse(transactions.execute(status -> save(upload, uploaderId, storage, storageKey, stored)),
+                    incidentId);
+        } catch (CannotCreateTransactionException e) {
+            // Sin transaccion no hay rollback que borre el fichero
+            discard(storage, storageKey);
+            throw e;
+        }
+    }
+
+    private Attachment save(Upload upload, Long uploaderId, AttachmentStorage storage, String storageKey,
+                            StoredContent stored) {
+        // No dejar ficheros huerfanos si la transaccion se deshace (spec 005; deuda D-14 para caidas del proceso). No se
+        // borra ante cualquier excepcion: con el commit en duda, la fila puede existir.
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
                 if (status == STATUS_ROLLED_BACK) {
-                    storage.delete(storageKey);
+                    discard(storage, storageKey);
                 }
             }
         });
 
-        Attachment saved = attachmentRepository.save(Attachment.store(
-                incidentId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant(),
+        // El reporte se bloquea despues de escribir el fichero, para no retenerlo mientras tanto
+        PreparedUpload prepared = upload.prepared();
+        Long targetId = prepared.reportId() == null
+                ? upload.operationalIncidentId() : reportRepository.lockIncidentOf(prepared.reportId());
+        return attachmentRepository.save(Attachment.store(
+                targetId, uploaderId, storageKey, storage.location(), prepared.type(), stored, clock.instant(),
                 prepared.reportId()));
-        return toResponse(saved);
+    }
+
+    // Si el borrado falla, el objeto lo quita la conciliacion. La causa no va al log: puede llevar la clave fisica
+    private static void discard(AttachmentStorage storage, String storageKey) {
+        try {
+            storage.delete(storageKey);
+        } catch (AttachmentStorageUnavailableException e) {
+            log.warn("No se pudo borrar del almacen {} el fichero de una subida que no se ha guardado: lo borrara la "
+                    + "conciliacion", storage.location());
+        }
     }
 
     /**
@@ -174,21 +214,34 @@ public class AttachmentService {
     public CursorPage<AttachmentResponse> findForIncident(Long incidentId, int pageSize, String pageToken) {
 
         PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
-        incidentService.findForCurrentUser(incidentId);
+        IncidentService.Access access = incidentService.findForReading(incidentId);
         Limit limit = Limit.of(pageSize + 1);
-        List<Attachment> fetched = cursor == null
-                ? attachmentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
-                : attachmentRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        List<Attachment> fetched = fetch(access, cursor, limit);
         return CursorPage.of(fetched, pageSize,
-                attachment -> new PageCursor(attachment.getCreatedAt(), attachment.getId()), this::toResponse);
+                attachment -> new PageCursor(attachment.getCreatedAt(), attachment.getId()),
+                attachment -> toResponse(attachment, incidentId));
+    }
+
+    // El personal ve todos; el ciudadano, los de su reporte y los del personal (spec incidents/018)
+    private List<Attachment> fetch(IncidentService.Access access, PageCursor cursor, Limit limit) {
+        Long incidentId = access.incidentId();
+        Long reportId = access.reportId();
+        if (reportId == null) {
+            return cursor == null
+                    ? attachmentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
+                    : attachmentRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        }
+        return cursor == null
+                ? attachmentRepository.findForReport(incidentId, reportId, limit)
+                : attachmentRepository.findForReportAfter(incidentId, reportId, cursor.createdAt(), cursor.id(), limit);
     }
 
     /**
      * Contenido de un adjunto de una incidencia que el usuario actual puede ver: el dueno o el personal (spec 008).
      * Para un ciudadano, 404 igual si no existe o es de otra persona (spec 005, criterio 10); el acceso denegado
-     * lo registra la regla de IncidentService.
+     * lo registra la regla de IncidentService. No es transaccional: no retiene ninguna conexion mientras lee del almacen
+     * (spec incidents/019, criterio 9).
      */
-    @Transactional(readOnly = true)
     public AttachmentContent loadContent(Long attachmentId) {
 
         // Sin sesion: 401 antes de revelar si el adjunto existe
@@ -200,7 +253,7 @@ public class AttachmentService {
             throw new AttachmentNotFoundException(attachmentId);
         }
         try {
-            incidentService.findForCurrentUser(attachment.getIncidentId());
+            incidentService.requireVisible(attachment.getIncidentId(), attachment.getReportId());
         } catch (IncidentNotFoundException e) {
             // La misma regla que el detalle; un ciudadano recibe ATTACHMENT_NOT_FOUND, igual que si no existiera
             // (spec 008, criterio 9)
@@ -214,11 +267,11 @@ public class AttachmentService {
     }
 
     // Comun a los dos caminos: acceso, estado de la incidencia, tipo real, saneado de metadatos y huellas
-    private PreparedUpload prepare(Long incidentId, String declaredContentType, InputStream content) {
+    private Upload prepare(Long incidentId, String declaredContentType, InputStream content) {
 
-        IncidentResponse incident = incidentService.findForContribution(incidentId);
-        if (incident.status().isFinal()) {
-            throw new IncidentNotAcceptingAttachmentsException(incidentId, incident.status());
+        IncidentService.Access access = incidentService.findForContribution(incidentId);
+        if (access.status().isFinal()) {
+            throw new IncidentNotAcceptingAttachmentsException(incidentId, access.status());
         }
 
         byte[] received = readAll(content);
@@ -227,8 +280,12 @@ public class AttachmentService {
                 .filter(detected -> detected.matchesDeclared(declaredContentType))
                 .orElseThrow(() -> new AttachmentTypeNotAllowedException(declaredContentType));
         // La huella del objeto es la de los bytes saneados; la de lo recibido identifica la subida al repetir la clave
-        return PreparedUpload.of(type, received, PhotoMetadataStripper.strip(type, received))
-                .forReport(IncidentService.reportOf(incident, currentUserService.currentUserId()));
+        return new Upload(access.incidentId(), PreparedUpload.of(type, received,
+                PhotoMetadataStripper.strip(type, received)).forReport(access.reportId()));
+    }
+
+    // Lo que se va a guardar y en qué incidencia vigente
+    private record Upload(Long operationalIncidentId, PreparedUpload prepared) {
     }
 
     private static byte[] readAll(InputStream content) {
@@ -256,9 +313,9 @@ public class AttachmentService {
         }
     }
 
-    private AttachmentUploadResponse uploadResponse(UUID idempotencyKey, Attachment attachment) {
+    private AttachmentUploadResponse uploadResponse(UUID idempotencyKey, Attachment attachment, Long incidentId) {
         AttachmentResponse response = attachment.getStatus() == AttachmentStatus.AVAILABLE
-                ? toResponse(attachment) : null;
+                ? toResponse(attachment, incidentId) : null;
         String code = attachment.getStatus() == AttachmentStatus.FAILED ? "ATTACHMENT_UPLOAD_FAILED" : null;
         return new AttachmentUploadResponse(idempotencyKey, attachment.getStatus(), response, code);
     }
@@ -271,11 +328,12 @@ public class AttachmentService {
                 .extension();
     }
 
-    private AttachmentResponse toResponse(Attachment attachment) {
+    // incidentId es el de la petición: para el ciudadano, su reporte
+    private AttachmentResponse toResponse(Attachment attachment, Long incidentId) {
 
         return new AttachmentResponse(
                 attachment.getId(),
-                attachment.getIncidentId(),
+                incidentId,
                 attachment.getUploaderId(),
                 attachment.getContentType(),
                 attachment.getSizeBytes(),

@@ -24,7 +24,9 @@ class LifecycleActionTest {
                 Arguments.of(LifecycleAction.ASSIGN, IncidentStatus.ASSIGNED, Set.of(Role.OPERATOR), true),
                 Arguments.of(LifecycleAction.START, IncidentStatus.IN_PROGRESS, Set.of(Role.TECHNICIAN), false),
                 Arguments.of(LifecycleAction.RESOLVE, IncidentStatus.RESOLVED, Set.of(Role.TECHNICIAN), true),
-                Arguments.of(LifecycleAction.CLOSE, IncidentStatus.CLOSED, Set.of(Role.OPERATOR), false),
+                // Spec lifecycle/027: el técnico devuelve la que había empezado
+                Arguments.of(LifecycleAction.RETURN, IncidentStatus.ASSIGNED, Set.of(Role.TECHNICIAN), true),
+                Arguments.of(LifecycleAction.CLOSE, IncidentStatus.CLOSED, Set.of(Role.OPERATOR), true),
                 Arguments.of(LifecycleAction.REOPEN, IncidentStatus.REOPENED, Set.of(Role.CITIZEN, Role.OPERATOR), true),
                 // Spec lifecycle/016, decisión 3: el ciudadano confirma la resolución
                 Arguments.of(LifecycleAction.CONFIRM, IncidentStatus.CLOSED, Set.of(Role.CITIZEN), false),
@@ -43,9 +45,10 @@ class LifecycleActionTest {
     }
 
     @Test
-    void values_comparedWithSpecTable_haveTenActions() {
-        // when / then: las 7 de la spec 001, ASSIGN (spec 002), CONFIRM (spec 016) y SET_PRIORITY (spec 023)
-        assertThat(LifecycleAction.values()).hasSize(10);
+    void values_comparedWithSpecTable_haveElevenActions() {
+        // when / then: las 7 de la spec 001, ASSIGN (spec 002), CONFIRM (spec 016), SET_PRIORITY (spec 023) y
+        // RETURN (spec 027)
+        assertThat(LifecycleAction.values()).hasSize(11);
     }
 
     @Test
@@ -65,6 +68,7 @@ class LifecycleActionTest {
                 Arguments.of(LifecycleAction.ASSIGN, "INCIDENT_ASSIGNED"),
                 Arguments.of(LifecycleAction.START, "INCIDENT_STARTED"),
                 Arguments.of(LifecycleAction.RESOLVE, "INCIDENT_RESOLVED"),
+                Arguments.of(LifecycleAction.RETURN, "INCIDENT_RETURNED"),
                 Arguments.of(LifecycleAction.CLOSE, "INCIDENT_CLOSED"),
                 Arguments.of(LifecycleAction.REOPEN, "INCIDENT_REOPENED"),
                 Arguments.of(LifecycleAction.CONFIRM, "INCIDENT_CONFIRMED"),

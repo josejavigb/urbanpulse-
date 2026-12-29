@@ -4,9 +4,13 @@ import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.domain.AttachmentRepository;
+import com.urbanpulse.backend.incidents.domain.CommentRepository;
 import com.urbanpulse.backend.incidents.domain.Incident;
+import com.urbanpulse.backend.incidents.domain.IncidentOperation;
 import com.urbanpulse.backend.incidents.domain.IncidentRepository;
 import com.urbanpulse.backend.incidents.domain.Report;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.incidents.metrics.IncidentCreationMetrics;
 import com.urbanpulse.backend.shared.AuditableAction;
 import com.urbanpulse.backend.shared.CursorPage;
@@ -30,12 +34,15 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 public class IncidentService {
@@ -54,12 +61,18 @@ public class IncidentService {
     private final CatalogService catalogService;
     private final IncidentCreationMetrics creationMetrics;
     private final TechnicianIncidentAccess technicianAccess;
+    private final ReportRepository reportRepository;
+    private final AttachmentRepository attachmentRepository;
+    private final CommentRepository commentRepository;
+    private final IncidentOperations operations;
 
     public IncidentService(IncidentRepository incidentRepository, CurrentUserService currentUserService,
                            ApplicationEventPublisher eventPublisher, EntityManager entityManager,
                            @Value("${urbanpulse.incidents.lock-timeout}") Duration lockTimeout,
                            CatalogService catalogService, IncidentCreationMetrics creationMetrics,
-                           TechnicianIncidentAccess technicianAccess) {
+                           TechnicianIncidentAccess technicianAccess, ReportRepository reportRepository,
+                           AttachmentRepository attachmentRepository, CommentRepository commentRepository,
+                           IncidentOperations operations) {
         this.incidentRepository = incidentRepository;
         this.currentUserService = currentUserService;
         this.eventPublisher = eventPublisher;
@@ -68,6 +81,10 @@ public class IncidentService {
         this.catalogService = catalogService;
         this.creationMetrics = creationMetrics;
         this.technicianAccess = technicianAccess;
+        this.reportRepository = reportRepository;
+        this.attachmentRepository = attachmentRepository;
+        this.commentRepository = commentRepository;
+        this.operations = operations;
     }
 
     /**
@@ -113,6 +130,76 @@ public class IncidentService {
     }
 
     /**
+     * Reportes de una incidencia para el personal, del más reciente al más antiguo, paginados por cursor (spec 018,
+     * criterio 18). El acceso es el del detalle. El controlador valida pageSize (1-100).
+     * @throws ForbiddenException si quien pide no es OPERATOR, TECHNICIAN ni ADMIN, aunque la incidencia no exista
+     * @throws IncidentNotFoundException si no existe, está absorbida o queda fuera del ámbito del técnico
+     */
+    @Transactional(readOnly = true)
+    public CursorPage<IncidentReportResponse> findReports(Long id, int pageSize, String pageToken) {
+        // El rol antes que la incidencia: la lista lleva lo que aportaron otros, y el 403 no revela si existe
+        currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
+        PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
+        Long incidentId = checkAccess(id, false).incident().getId();
+        Limit limit = Limit.of(pageSize + 1);
+        List<Report> fetched = cursor == null
+                ? reportRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
+                : reportRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        return CursorPage.of(fetched, pageSize,
+                report -> new PageCursor(report.getCreatedAt(), report.getId()), IncidentService::toReportResponse);
+    }
+
+    private static IncidentReportResponse toReportResponse(Report report) {
+        return new IncidentReportResponse(report.getId(), report.getReporterId(), report.getTitle(),
+                report.getDescription(), report.getCategoryId(), report.getLatitude(), report.getLongitude(),
+                report.getLocationSource(), report.getAccuracyMeters(), report.getNormalizedAddress(),
+                report.getCreatedAt());
+    }
+
+    /**
+     * Reportantes distintos de los reportes vigentes de una incidencia (spec 018, criterio 15). Como reportsOf, no lee
+     * el usuario actual ni exige rol.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> reporterIdsOf(Long incidentId) {
+        return reportsOf(incidentId).stream().map(IncidentReport::reporterId).collect(Collectors.toSet());
+    }
+
+    /**
+     * Los reportes vigentes de una incidencia: cada reportante con el id de su propio reporte, que es el que debe llevar
+     * un enlace hacia él (spec 018, criterio 17), y su título. No lee el usuario actual ni exige rol, así que sirve
+     * desde un listener. Una incidencia absorbida no tiene reportes: la lista sale vacía, y idOf(uuid) da la superviviente.
+     * @throws IncidentNotFoundException si no existe la incidencia
+     */
+    @Transactional(readOnly = true)
+    public List<IncidentReport> reportsOf(Long incidentId) {
+        if (!incidentRepository.existsById(incidentId)) {
+            throw new IncidentNotFoundException(incidentId);
+        }
+        return reportRepository.findByIncidentIdOrderById(incidentId).stream()
+                .map(report -> new IncidentReport(report.getReporterId(), report.getId(), report.getTitle()))
+                .toList();
+    }
+
+    /**
+     * La incidencia operativa vigente de id para el usuario actual (spec 018, criterio 16): para un ciudadano, la de su
+     * reporte; para el personal, el mismo id. No bloquea nada: quien vaya a cambiar la incidencia debe bloquearla con
+     * findByIdForUpdate y volver a resolverla, porque entre medias puede separarse o unirse. La segunda vez, en la misma
+     * transacción, ve la unión o la separación ya confirmada.
+     * @throws IncidentNotFoundException si no la puede ver o, para el personal, está absorbida
+     */
+    @Transactional(readOnly = true)
+    public Long currentIncidentIdOf(Long id) {
+        if (!Collections.disjoint(currentUserService.currentUserRoles(), STAFF)) {
+            return checkAccess(id, false).incident().getId();
+        }
+        Long userId = currentUserService.currentUserId();
+        // No con findById: en la misma transacción devolvería el reporte que ya está en memoria
+        return reportRepository.findIncidentIdOf(id, userId).orElseThrow(() -> denied(id, userId));
+    }
+
+    /**
      * UUID estable de una incidencia (spec incidents/015). No lee el usuario actual ni exige rol, así que sirve desde
      * un listener, igual que UserDirectory.
      * @throws IncidentNotFoundException si no existe la incidencia
@@ -125,47 +212,84 @@ public class IncidentService {
     }
 
     /**
-     * Id numérico de la incidencia con ese UUID, el camino inverso de uuidOf (spec incidents/015). No lee el usuario
-     * actual ni exige rol, así que sirve desde un listener.
+     * Id numérico de la incidencia con ese UUID, el camino inverso de uuidOf (spec incidents/015). El UUID de una
+     * incidencia absorbida devuelve la superviviente (spec incidents/018). No lee el usuario actual ni exige rol, así
+     * que sirve desde un listener.
      * @throws IncidentNotFoundException si no existe la incidencia
      */
     @Transactional(readOnly = true)
     public Long idOf(UUID incidentUuid) {
-        return incidentRepository.findByUuid(incidentUuid)
-                .orElseThrow(() -> new IncidentNotFoundException(incidentUuid))
-                .getId();
+        Incident incident = incidentRepository.findByUuid(incidentUuid)
+                .orElseThrow(() -> new IncidentNotFoundException(incidentUuid));
+        return incident.getMergedIntoId() == null ? incident.getId() : incident.getMergedIntoId();
     }
 
     /**
-     * Incidencia que el usuario actual puede ver: la suya o, si es OPERATOR o ADMIN, cualquiera (spec 008); el
-     * TECHNICIAN, solo las de su ámbito vigente (spec 011). Fuera de lo que puede ver: 404 igual que si no existiera,
-     * para no revelar qué ids existen, y el acceso denegado queda en el log (spec 004).
+     * Incidencia que el usuario actual puede ver. Para el ciudadano, id es su reporte (spec 018): ve lo que él aportó al
+     * darlo de alta, con el UUID, el estado y la prioridad de la incidencia vigente. Para el personal, id es la
+     * incidencia operativa: OPERATOR y ADMIN ven cualquiera (spec 008) y el TECHNICIAN, las de su ámbito vigente
+     * (spec 011), con reportCount. Fuera de lo que puede ver, y en una absorbida para el personal: 404 igual que si no
+     * existiera, para no revelar qué ids existen, y el acceso denegado queda en el log (spec 004).
      */
     @Transactional(readOnly = true)
     public IncidentResponse findForCurrentUser(Long id) {
-        return toResponse(checkAccess(id, false));
+        View view = checkAccess(id, false);
+        if (view.report() != null) {
+            return toResponse(view.incident(), view.report());
+        }
+        return toResponse(view.incident(),
+                Math.toIntExact(reportRepository.countByIncidentId(view.incident().getId())));
     }
 
     /**
-     * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 017): un CITIZEN en la suya
-     * y OPERATOR o TECHNICIAN según el ámbito vigente. Solo la usan AttachmentService y
-     * CommentService, del mismo paquete, dentro de su transacción: no forma parte de la fachada pública.
-     * @throws IncidentNotFoundException si no existe, si es de otra persona para un ciudadano o si está fuera del ámbito
-     * de un técnico (spec 011)
+     * Cómo llega el usuario actual a una incidencia, para los adjuntos y comentarios (spec 018): la incidencia vigente,
+     * su estado y el reporte del ciudadano, que limita lo que ve y marca lo que aporta. reportId es nulo para el
+     * personal. Solo la usan AttachmentService y CommentService, del mismo paquete: no forma parte de la fachada pública.
+     */
+    record Access(Long incidentId, Long reportId, IncidentStatus status) {
+    }
+
+    /**
+     * Acceso de lectura a los adjuntos y comentarios de id, con las reglas de findForCurrentUser.
+     * @throws IncidentNotFoundException si el usuario actual no puede verla
+     */
+    Access findForReading(Long id) {
+        return toAccess(checkAccess(id, false));
+    }
+
+    /**
+     * Incidencia en la que el usuario actual puede aportar adjuntos y comentarios (spec 017): un CITIZEN desde su
+     * reporte y OPERATOR o TECHNICIAN según el ámbito vigente.
+     * @throws IncidentNotFoundException si no la puede ver o, para el personal, está absorbida
      * @throws ForbiddenException si puede verla pero no aportar: ADMIN, o un técnico que no la empezó ni está designado
      */
-    IncidentResponse findForContribution(Long id) {
-        return toResponse(checkAccess(id, true));
+    Access findForContribution(Long id) {
+        return toAccess(checkAccess(id, true));
+    }
+
+    private static Access toAccess(View view) {
+        Long reportId = view.report() == null ? null : view.report().getId();
+        return new Access(view.incident().getId(), reportId, view.incident().getStatus());
     }
 
     /**
-     * Reporte desde el que aporta el usuario a una incidencia (spec 018): el suyo si es quien la reportó, o nulo si
-     * aporta el personal.
+     * Comprueba que el usuario actual puede ver un aporte de la incidencia incidentId hecho desde el reporte reportId,
+     * nulo si es del personal (spec 018, criterio 11): el ciudadano ve lo de sus reportes y lo del personal en sus
+     * incidencias, nunca lo de otro reporte; el personal, lo de las incidencias que puede ver.
+     * @throws IncidentNotFoundException si no lo puede ver
      */
-    // ponytail: con un reporte por incidencia, el del reportante tiene el id de la incidencia; la PR 2 de la spec 018
-    // lo busca en reports cuando unir y separar permitan varios
-    static Long reportOf(IncidentResponse incident, Long userId) {
-        return userId.equals(incident.reporterId()) ? incident.id() : null;
+    void requireVisible(Long incidentId, Long reportId) {
+        if (!Collections.disjoint(currentUserService.currentUserRoles(), STAFF)) {
+            checkAccess(incidentId, false);
+            return;
+        }
+        Long userId = currentUserService.currentUserId();
+        boolean visible = reportId == null
+                ? reportRepository.existsByIncidentIdAndReporterId(incidentId, userId)
+                : reportRepository.existsByIdAndReporterId(reportId, userId);
+        if (!visible) {
+            throw denied(incidentId, userId);
+        }
     }
 
     /**
@@ -177,12 +301,10 @@ public class IncidentService {
 
         PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
         Long reporterId = currentUserService.currentUserId();
-        Limit limit = Limit.of(pageSize + 1);
-        List<Incident> fetched = cursor == null
-                ? incidentRepository.findByReporterIdOrderByCreatedAtDescIdDesc(reporterId, limit)
-                : incidentRepository.findByReporterIdAfter(reporterId, cursor.createdAt(), cursor.id(), limit);
+        List<IncidentSummary> fetched = incidentRepository.findCitizenReports(reporterId,
+                new CitizenReportCriteria(null, null, CitizenReportCriteria.Order.CREATED_AT_DESC), cursor, pageSize + 1);
         return CursorPage.of(fetched, pageSize,
-                incident -> new PageCursor(incident.getCreatedAt(), incident.getId()), this::toSummary);
+                summary -> new PageCursor(summary.createdAt(), summary.id()), Function.identity());
     }
 
     @Transactional(readOnly = true)
@@ -194,14 +316,14 @@ public class IncidentService {
         long reporterId = currentUserService.currentUserId();
         var cursor = new CitizenReportCursor(reporterId, criteria);
         PageCursor after = pageToken == null ? null : cursor.decode(pageToken);
-        List<Incident> fetched = incidentRepository.findCitizenReports(reporterId, criteria, after, pageSize + 1);
+        List<IncidentSummary> fetched =
+                incidentRepository.findCitizenReports(reporterId, criteria, after, pageSize + 1);
         String nextPageToken = null;
         if (fetched.size() > pageSize) {
-            Incident last = fetched.get(pageSize - 1);
-            nextPageToken = cursor.encode(new PageCursor(last.getCreatedAt(), last.getId()));
+            IncidentSummary last = fetched.get(pageSize - 1);
+            nextPageToken = cursor.encode(new PageCursor(last.createdAt(), last.id()));
         }
-        List<IncidentSummary> items = fetched.stream().limit(pageSize).map(this::toSummary).toList();
-        return new CursorPage<>(items, nextPageToken);
+        return new CursorPage<>(fetched.stream().limit(pageSize).toList(), nextPageToken);
     }
 
     /**
@@ -394,6 +516,102 @@ public class IncidentService {
     }
 
     /**
+     * Une dos incidencias (spec incidents/018, ADR-0029): los reportes de absorbedId y sus aportes pasan a survivorId,
+     * que conserva su estado, asignación e historial. La llama search dentro de la transacción en la que confirma el
+     * candidato. Repetir la clave con los mismos datos devuelve el mismo resultado sin eventos ni auditoría nuevos.
+     *
+     * @throws ForbiddenException si quien lo pide no es OPERATOR
+     * @throws IncidentNotFoundException si alguna de las dos no existe
+     * @throws IncidentNotMergeableException si la absorbida no está en REPORTED o VALIDATED, la superviviente está en un
+     * estado final, alguna ya está absorbida o son la misma
+     * @throws IncidentLockedException si se agota la espera del bloqueo
+     * @throws IdempotencyKeyReusedException si la clave ya se usó con otros datos
+     * @throws IdempotencyKeyInProgressException si la primera petición con la clave sigue en curso
+     */
+    @Transactional
+    public IncidentMergeResult merge(Long survivorId, Long absorbedId, String reason, UUID idempotencyKey) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        Long actorId = currentUserService.currentUserId();
+        return operations.once(actorId, IncidentOperation.Type.MERGE, idempotencyKey,
+                Arrays.asList(survivorId, absorbedId, reason), IncidentMergeResult.class,
+                () -> absorb(survivorId, absorbedId, actorId));
+    }
+
+    /**
+     * Separa un reporte a una incidencia nueva en REPORTED, sin técnico y con UUID propio (spec incidents/018). El
+     * reporte y sus aportes se van; la de origen conserva lo demás. Repetir la clave con los mismos datos devuelve el
+     * mismo resultado.
+     *
+     * @throws ForbiddenException si quien lo pide no es OPERATOR
+     * @throws IncidentNotFoundException si no existe o está absorbida
+     * @throws ReportNotFoundException si la incidencia no tiene ese reporte
+     * @throws IncidentNotSplittableException si está en un estado final o solo tiene un reporte
+     * @throws IncidentLockedException si se agota la espera del bloqueo
+     * @throws IdempotencyKeyReusedException si la clave ya se usó con otros datos
+     * @throws IdempotencyKeyInProgressException si la primera petición con la clave sigue en curso
+     */
+    @Transactional
+    public IncidentSplitResponse split(Long originId, Long reportId, String reason, UUID idempotencyKey) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        Long actorId = currentUserService.currentUserId();
+        return operations.once(actorId, IncidentOperation.Type.SPLIT, idempotencyKey,
+                Arrays.asList(originId, reportId, reason), IncidentSplitResponse.class,
+                () -> splitOff(originId, reportId, actorId));
+    }
+
+    private IncidentSplitResponse splitOff(Long originId, Long reportId, Long actorId) {
+        Incident origin = lockForUpdate(originId);
+        if (origin.getMergedIntoId() != null) {
+            throw new IncidentNotFoundException(originId);
+        }
+        Report report = reportRepository.findById(reportId)
+                .filter(candidate -> candidate.getIncidentId().equals(originId))
+                .orElseThrow(() -> new ReportNotFoundException(reportId));
+        long reportCount = reportRepository.countByIncidentId(originId);
+        origin.requireSplittable(reportCount);
+
+        Instant now = Instant.now();
+        Incident created = incidentRepository.save(Incident.splitFrom(report, now));
+        // Primero el reporte (se escribe antes de la siguiente consulta): un aporte en curso lo tiene bloqueado
+        report.moveTo(created.getId());
+        attachmentRepository.moveReport(reportId, created.getId());
+        commentRepository.moveReport(reportId, created.getId());
+
+        eventPublisher.publishEvent(new IncidentReportSplit(originId, origin.getUuid(), created.getId(),
+                created.getUuid(), reportId, report.getReporterId(), actorId, now));
+        eventPublisher.publishEvent(AuditableAction.of(actorId, "INCIDENT_SPLIT", "INCIDENT", originId,
+                        "newUuid=" + created.getUuid(), now)
+                .withIncident(origin.getUuid()));
+        return new IncidentSplitResponse(originId, origin.getUuid(), created.getId(), created.getUuid(),
+                Math.toIntExact(reportCount - 1));
+    }
+
+    private IncidentMergeResult absorb(Long survivorId, Long absorbedId, Long actorId) {
+        // Las dos filas en orden de id, para que dos uniones cruzadas no se interbloqueen (spec incidents/007)
+        Incident first = lockForUpdate(Math.min(survivorId, absorbedId));
+        Incident second = lockForUpdate(Math.max(survivorId, absorbedId));
+        Incident survivor = first.getId().equals(survivorId) ? first : second;
+        Incident absorbed = first.getId().equals(absorbedId) ? first : second;
+        Instant now = Instant.now();
+        survivor.absorb(absorbed, now);
+
+        // Primero los reportes: un aporte en curso tiene el suyo bloqueado, así que se le espera antes de mover aportes
+        reportRepository.moveAll(absorbedId, survivorId);
+        attachmentRepository.releaseClashingKeys(absorbedId, survivorId);
+        attachmentRepository.moveReportContributions(absorbedId, survivorId);
+        commentRepository.moveReportContributions(absorbedId, survivorId);
+        incidentRepository.repointAbsorbed(absorbedId, survivorId);
+
+        eventPublisher.publishEvent(new IncidentsMerged(survivorId, survivor.getUuid(), absorbedId,
+                absorbed.getUuid(), actorId, now));
+        eventPublisher.publishEvent(AuditableAction.of(actorId, "INCIDENT_MERGED", "INCIDENT", survivorId,
+                        "absorbedUuid=" + absorbed.getUuid(), now)
+                .withIncident(survivor.getUuid()));
+        return new IncidentMergeResult(survivorId, survivor.getUuid(), absorbedId, absorbed.getUuid(),
+                Math.toIntExact(reportRepository.countByIncidentId(survivorId)));
+    }
+
+    /**
      * Devuelve incidencias abiertas en un radio geográfico creadas a partir de una fecha (spec search/006).
      * Se usa para la detección automática de duplicados de P4.
      */
@@ -417,41 +635,54 @@ public class IncidentService {
                 .toList();
     }
 
-    // La lectura conserva el acceso por propiedad. La contribución exige además un rol de escritura.
-    // Para el técnico decide solo su ámbito, también si reportó la incidencia (spec 011).
-    private Incident checkAccess(Long id, boolean contribution) {
+    // La incidencia vigente y, para el ciudadano, su reporte
+    private record View(Incident incident, Report report) {
+    }
+
+    // El ciudadano entra por su reporte y el personal por la incidencia operativa (spec 018). La contribución exige además
+    // un rol de escritura. Para el técnico decide solo su ámbito, también si reportó la incidencia (spec 011).
+    private View checkAccess(Long id, boolean contribution) {
         Long userId = currentUserService.currentUserId();
+        // El id de un reporte es el de la incidencia con la que nació, que no se borra: si no existe, 404 para todos
         Incident incident = incidentRepository.findById(id)
                 .orElseThrow(() -> new IncidentNotFoundException(id));
         Set<Role> roles = currentUserService.currentUserRoles();
+        if (Collections.disjoint(roles, STAFF)) {
+            // Ciudadano: un reporte ajeno da 404, igual que si no existiera (decision 2)
+            Report report = reportRepository.findById(id)
+                    .filter(candidate -> candidate.getReporterId().equals(userId))
+                    .orElseThrow(() -> denied(id, userId));
+            if (contribution) {
+                currentUserService.requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
+            }
+            if (!report.getIncidentId().equals(id)) {
+                incident = incidentRepository.findById(report.getIncidentId())
+                        .orElseThrow(() -> new IncidentNotFoundException(id));
+            }
+            return new View(incident, report);
+        }
+        if (incident.getMergedIntoId() != null) {
+            throw new IncidentNotFoundException(id);
+        }
         if (roles.contains(Role.TECHNICIAN)) {
             if (!technicianAccess.canSee(userId, id)) {
                 // Fuera de su ámbito: 404, igual que si no existiera (criterio 1)
-                log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
-                throw new IncidentNotFoundException(id);
+                throw denied(id, userId);
             }
             if (contribution && !technicianAccess.canContribute(userId, id)) {
                 // La ve pero no la empezó ni está designado: ya sabe que existe (criterio 6)
                 throw new ForbiddenException();
             }
-            return incident;
-        }
-        if (incident.getReporterId().equals(userId)) {
-            if (contribution) {
-                currentUserService.requireAnyRole(Role.CITIZEN, Role.OPERATOR, Role.TECHNICIAN);
-            }
-            return incident;
-        }
-        if (Collections.disjoint(roles, STAFF)) {
-            // Ciudadano: 404, igual que si no existiera (decision 2)
-            log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
-            throw new IncidentNotFoundException(id);
-        }
-        if (contribution && Collections.disjoint(roles, CONTRIBUTORS)) {
+        } else if (contribution && Collections.disjoint(roles, CONTRIBUTORS)) {
             // Personal que solo puede ver (ADMIN al aportar): ya sabe que existe
             throw new ForbiddenException();
         }
-        return incident;
+        return new View(incident, null);
+    }
+
+    private static IncidentNotFoundException denied(Long id, Long userId) {
+        log.warn("Acceso denegado a la incidencia {} para el usuario {}", id, userId);
+        return new IncidentNotFoundException(id);
     }
 
     // Unica lectura con bloqueo (spec 007, decision 5). refresh vuelve a leer la fila con FOR UPDATE aunque la incidencia
@@ -477,19 +708,6 @@ public class IncidentService {
         return incident;
     }
 
-    private IncidentSummary toSummary(Incident incident) {
-
-        return new IncidentSummary(
-                incident.getId(),
-                incident.getUuid(),
-                incident.getTitle(),
-                incident.getStatus(),
-                incident.getCategoryId(),
-                incident.getCreatedAt(),
-                incident.getUpdatedAt()
-        );
-    }
-
     private IncidentSearchCandidate toSearchCandidate(Incident incident) {
         return new IncidentSearchCandidate(
                 incident.getId(),
@@ -502,6 +720,10 @@ public class IncidentService {
     }
 
     private IncidentResponse toResponse(Incident incident) {
+        return toResponse(incident, (Integer) null);
+    }
+
+    private IncidentResponse toResponse(Incident incident, Integer reportCount) {
 
         return new IncidentResponse(
                 incident.getId(),
@@ -518,7 +740,16 @@ public class IncidentService {
                 incident.getStatus(),
                 incident.getPriority(),
                 incident.getCreatedAt(),
-                incident.getUpdatedAt()
+                incident.getUpdatedAt(),
+                reportCount
         );
+    }
+
+    // Lo que ve el ciudadano: su reporte, con el UUID, el estado y la prioridad de la incidencia vigente (spec 018)
+    private static IncidentResponse toResponse(Incident incident, Report report) {
+        return new IncidentResponse(report.getId(), incident.getUuid(), report.getReporterId(), report.getTitle(),
+                report.getDescription(), report.getCategoryId(), report.getLatitude(), report.getLongitude(),
+                report.getLocationSource(), report.getAccuracyMeters(), report.getNormalizedAddress(),
+                incident.getStatus(), incident.getPriority(), report.getCreatedAt(), incident.getUpdatedAt(), null);
     }
 }

@@ -9,6 +9,7 @@ import static org.mockito.Mockito.verify;
 import com.urbanpulse.audit.AuditApplication;
 import com.urbanpulse.audit.AuditEventEnvelope;
 import com.urbanpulse.audit.AuditEventIngestion;
+import com.urbanpulse.audit.TestTokens;
 import com.urbanpulse.audit.TestcontainersConfiguration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -223,7 +224,8 @@ class RebuildSummariesIntegrationTest {
                 .profiles("rebuild")
                 .run("--spring.datasource.url=" + postgres.getJdbcUrl(),
                         "--spring.datasource.username=" + postgres.getUsername(),
-                        "--spring.datasource.password=" + postgres.getPassword());
+                        "--spring.datasource.password=" + postgres.getPassword(),
+                        "--audit.jwt-public-key=" + TestTokens.publicKey());
     }
 
     @Test

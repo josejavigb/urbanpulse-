@@ -4,6 +4,7 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.incidents.domain.Comment;
 import com.urbanpulse.backend.incidents.domain.CommentRepository;
+import com.urbanpulse.backend.incidents.domain.ReportRepository;
 import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,13 +26,16 @@ public class CommentService {
     private final CommentRepository commentRepository;
     private final CurrentUserService currentUserService;
     private final ApplicationEventPublisher eventPublisher;
+    private final ReportRepository reportRepository;
 
     public CommentService(IncidentService incidentService, CommentRepository commentRepository,
-                          CurrentUserService currentUserService, ApplicationEventPublisher eventPublisher) {
+                          CurrentUserService currentUserService, ApplicationEventPublisher eventPublisher,
+                          ReportRepository reportRepository) {
         this.incidentService = incidentService;
         this.commentRepository = commentRepository;
         this.currentUserService = currentUserService;
         this.eventPublisher = eventPublisher;
+        this.reportRepository = reportRepository;
     }
 
     /**
@@ -45,17 +49,19 @@ public class CommentService {
     @Transactional
     public CommentResponse add(Long incidentId, AddCommentCommand command) {
 
-        IncidentResponse incident = incidentService.findForContribution(incidentId);
-        if (incident.status().isFinal()) {
-            throw new IncidentNotAcceptingCommentsException(incidentId, incident.status());
+        IncidentService.Access access = incidentService.findForContribution(incidentId);
+        if (access.status().isFinal()) {
+            throw new IncidentNotAcceptingCommentsException(incidentId, access.status());
         }
 
         Long authorId = currentUserService.currentUserId();
+        Long targetId = access.reportId() == null
+                ? access.incidentId() : reportRepository.lockIncidentOf(access.reportId());
         Comment saved = commentRepository.save(Comment.post(
-                incidentId, authorId, command.body(), Instant.now(), IncidentService.reportOf(incident, authorId)));
+                targetId, authorId, command.body(), Instant.now(), access.reportId()));
         eventPublisher.publishEvent(
-                new CommentAdded(incidentId, saved.getId(), saved.getAuthorId(), saved.getCreatedAt()));
-        return toResponse(saved);
+                new CommentAdded(targetId, saved.getId(), saved.getAuthorId(), saved.getCreatedAt()));
+        return toResponse(saved, incidentId);
     }
 
     /**
@@ -67,20 +73,34 @@ public class CommentService {
     public CursorPage<CommentResponse> findForIncident(Long incidentId, int pageSize, String pageToken) {
 
         PageCursor cursor = pageToken == null ? null : PageCursor.decode(pageToken);
-        incidentService.findForCurrentUser(incidentId);
+        IncidentService.Access access = incidentService.findForReading(incidentId);
         Limit limit = Limit.of(pageSize + 1);
-        List<Comment> fetched = cursor == null
-                ? commentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
-                : commentRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        List<Comment> fetched = fetch(access, cursor, limit);
         return CursorPage.of(fetched, pageSize,
-                comment -> new PageCursor(comment.getCreatedAt(), comment.getId()), this::toResponse);
+                comment -> new PageCursor(comment.getCreatedAt(), comment.getId()),
+                comment -> toResponse(comment, incidentId));
     }
 
-    private CommentResponse toResponse(Comment comment) {
+    // El personal ve todos; el ciudadano, los de su reporte y los del personal (spec incidents/018)
+    private List<Comment> fetch(IncidentService.Access access, PageCursor cursor, Limit limit) {
+        Long incidentId = access.incidentId();
+        Long reportId = access.reportId();
+        if (reportId == null) {
+            return cursor == null
+                    ? commentRepository.findByIncidentIdOrderByCreatedAtDescIdDesc(incidentId, limit)
+                    : commentRepository.findByIncidentIdAfter(incidentId, cursor.createdAt(), cursor.id(), limit);
+        }
+        return cursor == null
+                ? commentRepository.findForReport(incidentId, reportId, limit)
+                : commentRepository.findForReportAfter(incidentId, reportId, cursor.createdAt(), cursor.id(), limit);
+    }
+
+    // incidentId es el de la petición: para el ciudadano, su reporte
+    private CommentResponse toResponse(Comment comment, Long incidentId) {
 
         return new CommentResponse(
                 comment.getId(),
-                comment.getIncidentId(),
+                incidentId,
                 comment.getAuthorId(),
                 comment.getBody(),
                 comment.getCreatedAt()

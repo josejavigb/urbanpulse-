@@ -2,6 +2,8 @@
 
 Spec: [spec.md](spec.md) · Issue: **#104** (una sola PR con plan, código, tests y documentación, `Closes #104`) · Depende de la #119 (spec `lifecycle/002`): se apila sobre ella
 
+> **Nota (2026-12-27):** la spec [`lifecycle/027`](../027-rechazar-devolver-y-cerrar/spec.md) quita los dos estados del texto de la auditoría. El del cierre por plazo lleva solo el motivo.
+
 ## Contexto
 
 RF12: una incidencia resuelta se cierra sola si nadie la reabre en N días, y el cierre queda en el historial como una acción del sistema. La spec 006 pasa a `aprobada` con este plan. No toca `incidents` ni `identity`, no añade endpoints y no añade dependencias a `pom.xml`.

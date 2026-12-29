@@ -1,6 +1,7 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import com.urbanpulse.backend.incidents.CommentAdded;
+import com.urbanpulse.backend.incidents.IncidentReportSplit;
 import com.urbanpulse.backend.lifecycle.IncidentAssigned;
 import com.urbanpulse.backend.lifecycle.IncidentStatusChanged;
 import com.urbanpulse.backend.lifecycle.InformationRequested;
@@ -37,6 +38,21 @@ final class EventKeys {
      */
     static String of(AssignmentWithdrawn event) {
         return "AssignmentWithdrawn:" + event.incidentId() + ":" + event.occurredAt();
+    }
+
+    /** Clave única de los avisos al personal de una asignada que se rechaza (spec lifecycle/027). */
+    static String of(AssignedIncidentRejected event) {
+        return "AssignedIncidentRejected:" + event.incidentId() + ":" + event.occurredAt();
+    }
+
+    /** Clave única del aviso al operador de una devolución (spec lifecycle/027). */
+    static String of(IncidentReturned event) {
+        return "IncidentReturned:" + event.incidentId() + ":" + event.occurredAt();
+    }
+
+    /** Clave única del aviso de una separación: cada una crea una incidencia nueva (spec lifecycle/029). */
+    static String of(IncidentReportSplit event) {
+        return "IncidentReportSplit:" + event.newIncidentId();
     }
 
     /** Clave única del aviso de un comentario. */

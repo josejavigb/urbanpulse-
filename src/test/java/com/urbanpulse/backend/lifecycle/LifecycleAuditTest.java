@@ -28,21 +28,23 @@ class LifecycleAuditTest {
         assertThat(audit.resourceId()).isEqualTo(42L);
         assertThat(audit.actorId()).isEqualTo(7L);
         assertThat(audit.occurredAt()).isEqualTo(NOW);
-        assertThat(audit.detail()).isEqualTo("REPORTED → VALIDATED. Motivo: Datos completos");
+        assertThat(audit.detail()).isEqualTo("Motivo: Datos completos");
         assertThat(audit.incidentUuid()).isEqualTo(UUID_42);
         assertThat(audit.fromStatus()).isEqualTo("REPORTED");
         assertThat(audit.toStatus()).isEqualTo("VALIDATED");
     }
 
     @Test
-    void of_withoutReason_leavesOnlyTheTransition() {
-        // when: :start y :close no llevan motivo
+    void of_withoutReason_hasNoDetailAndKeepsTheStatuses() {
+        // when: :start no lleva motivo
         AuditableAction audit = LifecycleAudit.of(LifecycleAction.START, UUID_42,
                 change(9L, IncidentStatus.ASSIGNED, IncidentStatus.IN_PROGRESS, null));
 
         // then
         assertThat(audit.action()).isEqualTo("INCIDENT_STARTED");
-        assertThat(audit.detail()).isEqualTo("ASSIGNED → IN_PROGRESS");
+        assertThat(audit.detail()).isNull();
+        assertThat(audit.fromStatus()).isEqualTo("ASSIGNED");
+        assertThat(audit.toStatus()).isEqualTo("IN_PROGRESS");
     }
 
     @Test
@@ -54,7 +56,7 @@ class LifecycleAuditTest {
 
         // then
         assertThat(audit.action()).isEqualTo("INCIDENT_ASSIGNED");
-        assertThat(audit.detail()).isEqualTo("ASSIGNED → ASSIGNED. Departamento: 3. Motivo: Es de parques");
+        assertThat(audit.detail()).isEqualTo("Departamento: 3. Motivo: Es de parques");
     }
 
     @Test
@@ -65,7 +67,7 @@ class LifecycleAuditTest {
                 assignment(9L, null), null);
 
         // then
-        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Técnico: 9. Motivo: Es de parques");
+        assertThat(audit.detail()).isEqualTo("Departamento: 3. Técnico: 9. Motivo: Es de parques");
     }
 
     @Test
@@ -76,7 +78,7 @@ class LifecycleAuditTest {
                 assignment(null, 5L), null);
 
         // then
-        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Equipo: 5. Motivo: Es de parques");
+        assertThat(audit.detail()).isEqualTo("Departamento: 3. Equipo: 5. Motivo: Es de parques");
     }
 
     @Test
@@ -87,7 +89,7 @@ class LifecycleAuditTest {
                 assignment(null, null), null);
 
         // then
-        assertThat(audit.detail()).isEqualTo("VALIDATED → ASSIGNED. Departamento: 3. Motivo: Es de parques");
+        assertThat(audit.detail()).isEqualTo("Departamento: 3. Motivo: Es de parques");
     }
 
     @Test
@@ -100,7 +102,9 @@ class LifecycleAuditTest {
         // then
         assertThat(audit.action()).isEqualTo("INCIDENT_ASSIGNED");
         assertThat(audit.detail()).isEqualTo(
-                "IN_PROGRESS → ASSIGNED. Departamento: 3. Técnico: 11. Técnico anterior: 9. Motivo: Está de baja");
+                "Departamento: 3. Técnico: 11. Técnico anterior: 9. Motivo: Está de baja");
+        assertThat(audit.fromStatus()).isEqualTo("IN_PROGRESS");
+        assertThat(audit.toStatus()).isEqualTo("ASSIGNED");
     }
 
     @Test
@@ -140,7 +144,7 @@ class LifecycleAuditTest {
 
         // then
         assertThat(audit.detail()).hasSize(2000)
-                .startsWith("VALIDATED → ASSIGNED. Departamento: 3. Motivo: xxx")
+                .startsWith("Departamento: 3. Motivo: xxx")
                 .endsWith("x…");
     }
 

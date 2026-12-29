@@ -121,7 +121,7 @@ Con el perfil `rebuild`, el servicio arranca sin web, rehace las tablas en una t
   - `AccessTokenVerifierTest`: válido, caducado, alterado, de otra clave, HS256 y sin firma;
   - `AuditReaderInterceptorWebTest`: cada rol, sin token, los dos cruces con la clave de servicio, y el arranque sin clave pública o con una no válida.
 - Verificar: `./mvnw -q -Dtest='AccessTokenVerifierTest,*WebTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 6. Listado de eventos
 
@@ -134,7 +134,7 @@ Con el perfil `rebuild`, el servicio arranca sin web, rehace las tablas en una t
   - `AuditEventQueryWebTest`: la respuesta entera, y los 400 y 422 de cada parámetro;
   - `AuditEventQueryIntegrationTest`: filtros (también `resourceType=INCIDENT`), orden, páginas con fechas repetidas, y texto presente, borrado e inexistente.
 - Verificar: `./mvnw -q -Dtest='AuditEventQuery*Test,OpenApiContractTest,ProblemDetailWebTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 El contrato se regenera, en este paso y en los dos siguientes, con `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
 
@@ -149,14 +149,14 @@ El contrato se regenera, en este paso y en los dos siguientes, con `./mvnw -Dtes
   - `AuditStatsWebTest`: la respuesta entera de cada ruta, 366 y 367 días, y fechas ausentes o al revés;
   - `AuditStatsIntegrationTest`: por día y por semana, semana cortada por el periodo, mediana y p90 con valores conocidos, y las mismas cifras calculadas directamente sobre el registro.
 - Verificar: `./mvnw -q -Dtest='AuditStats*Test,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 8. Actividad por persona
 
 - Ficheros: `query/StaffActivityQuery`, `query/StaffActivityResponse`, `query/StaffCursor`, los tres `query/AuditStats*` y `docs/openapi.json`.
 - Test que lo demuestra: `StaffActivityWebTest` (respuesta entera, `pageSize` y `pageToken`) y `StaffActivityIntegrationTest` (páginas completas, sin ciudadanos, y el último nombre y rol).
 - Verificar: `./mvnw -q -Dtest='StaffActivity*Test,OpenApiContractTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### Fase 3 · Operar
 
@@ -175,14 +175,14 @@ Se repite también la comparación entre calcular sobre el registro y leer las t
 - Ficheros: `medicion.sql` y `medicion.md`, que ya existen, y la migración `V<fecha>__audit_query_indexes.sql`, solo con los que aporten.
 - Test que lo demuestra: los planes de `EXPLAIN ANALYZE` en `medicion.md`, y los tests de integración de los pasos 3, 6, 7 y 8, que siguen en verde.
 - Verificar: `./mvnw -q -Dtest='*IntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 10. Métricas
 
 - Ficheros: `pom.xml` (`micrometer-registry-prometheus`), `application.yml` (el endpoint y los tramos, con uno en 500 ms) y `observability/prometheus/prometheus.yml`.
 - Test que lo demuestra: `MetricsIntegrationTest`: envía un evento nuevo, uno repetido y uno rechazado, hace una lectura con filtros y revisa las cuentas, los tramos y las etiquetas.
 - Verificar: `./mvnw -q -Dtest=MetricsIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 #### 11. Documentos
 
@@ -195,14 +195,14 @@ Se repite también la comparación entre calcular sobre el registro y leer las t
   - `docs/specs/lifecycle/README.md` y `CHANGELOG.md`.
 - Cómo se comprueba: se siguen los comandos del README con Docker Compose. Se valida una incidencia, se consulta su historia con el usuario `auditor@urbanpulse.dev`, se reconstruye y se repite la consulta: sale lo mismo.
 - Verificar: `docker compose --profile app config --quiet`, desde la raíz.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
 - [ ] `./mvnw -B verify` en verde en `services/audit/`, en el CI de la PR.
-- [ ] `services/audit/docs/openapi.json` regenerado. El de la aplicación no cambia.
-- [ ] `workspace.dsl` al día.
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] `services/audit/docs/openapi.json` regenerado. El de la aplicación no cambia.
+- [x] `workspace.dsl` al día.
+- [x] Cada criterio de aceptación tiene su test:
 
 | Criterio | Test |
 |---|---|

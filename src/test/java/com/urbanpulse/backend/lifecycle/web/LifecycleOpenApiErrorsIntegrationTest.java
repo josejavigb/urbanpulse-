@@ -71,7 +71,8 @@ class LifecycleOpenApiErrorsIntegrationTest {
                 Arguments.of("post", "/api/v1/incidents/{id}:request-info", statusAction),
                 Arguments.of("post", "/api/v1/incidents/{id}:start", statusActionWithoutBody),
                 Arguments.of("post", "/api/v1/incidents/{id}:resolve", statusAction),
-                Arguments.of("post", "/api/v1/incidents/{id}:close", statusActionWithoutBody),
+                Arguments.of("post", "/api/v1/incidents/{id}:return", statusAction),
+                Arguments.of("post", "/api/v1/incidents/{id}:close", statusAction),
                 Arguments.of("post", "/api/v1/incidents/{id}:reopen", statusAction),
                 // spec lifecycle/016
                 Arguments.of("post", "/api/v1/incidents/{id}:confirm", statusActionWithoutBody),
