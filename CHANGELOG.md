@@ -17,6 +17,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Refresco programado del servicio externo (#243, spec urbancontext/013): configuración por entorno, proveedores desactivados por defecto, aislamiento de fallos por fuente y métricas/logs sin claves; activación y comprobación real pendientes de revisión.
 - Componentes independientes del servicio externo (urbancontext/013, #243): persistencia atómica, normalización AEMET con muestras reales, transporte restringido y ciclo explícito de refresco con presupuesto, pausa, retención y recuperación de reservas. No activa proveedores ni resolución remota; núcleo geo/parser por proceso y Resilience4j aprobados; programación/activación y aceptación formal restante de ADR-0017 pendientes.
 - Pantallas para unir, ver y separar reportes, diseño en borrador (spec `frontend/023`, issue #390, F3): el personal verá de qué reportes viene una incidencia, y el operador podrá separar uno desde el detalle y unir dos desde los posibles duplicados. En dos entregas, cada una con su plan. Sin código todavía.
 - Ver los reportes de una incidencia y separar uno, primera entrega (spec `frontend/023`, issue #390, F3). El detalle del personal dice cuántos reportes tiene y, si son dos o más, los enseña en una tarjeta. El operador separa uno con un motivo, y la pantalla enlaza a la incidencia nueva. Si el envío falla, el motivo sigue escrito y el reintento no separa dos veces. `apiFetch` admite cabeceras. Unir llega en la segunda entrega.

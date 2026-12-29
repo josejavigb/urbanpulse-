@@ -157,8 +157,18 @@ de producción sin acuerdo, ni usar repositorios internos.
 
 ## Preguntas que impiden pasar a plan
 
+Actualización29/12: #417 publica `deliverAndRead`/`DeliveryReply<T>` genéricos,
+todavía en revisión. P5 confirma **256KiB** como límite defensivo inicial
+(sin geometrías completas ni binarios, candidatos≤20). No es un límite del
+catálogo municipal. Un2xx ilegible/excesivo va a failed_events sin reintento
+infinito; el consumidor deberá validar también campos obligatorios del DTO.
+El replay genérico usa deliver y descarta la respuesta: **no recupera la foto
+local**. La deuda D-SH1 del cliente no cierra el criterio de recuperación014;
+queda pendiente aceptar esa degradación o acordar una recuperación por la ruta
+tipada. P5 no añade transporte/callback ni escribe desde el reenviador común.
+
 1. **Nacho/P5:** la conformidad al método nuevo ya está confirmada; no se vuelve
-   a solicitar. Falta concretar DTO/tipo/versión, límite de respuesta y retención
+   a solicitar. Falta concretar DTO/tipo/versión y retención
    de recibos frente a reentregas. El contenido propuesto procede de la sección
    «Respuesta de resolución» de DD-002: UUID, versión, punto/instante originales,
    fechas/procedencia/calidad, territorios, candidatos acotados y weather opcional;

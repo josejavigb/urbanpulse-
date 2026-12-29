@@ -1,5 +1,40 @@
 # Servicio de datos externos · persistencia e ingesta explícita
 
+## Refresco programado (013, paso 7)
+
+El proceso registra un scheduler de un hilo: primer tick tras1s y después60s
+desde que termina el anterior. No descarga cada minuto: los coordinadores
+consultan cadencia, pausa y reserva duraderas antes de HTTP. MunicipioPT24H,
+AEMETPT1H; una fuente que falla no impide comprobar las restantes. No retiene
+JDBC durante HTTP. Otra instancia usa las mismas reservas con vencimiento5min.
+
+Ambos proveedores están **desactivados por defecto**, también en tests/CI:
+`EXTERNAL_DATA_URBAN_ENABLED=false`, `EXTERNAL_DATA_AEMET_ENABLED=false`.
+Activar en el entorno de etapa4 tras revisión/aceptación correspondiente;
+no introducir claves en argumentos, Git, logs ni capturas. La clave AEMET
+se inyecta por `AEMET_API_KEY`; el objeto de configuración redacta su valor.
+Compose solo añade variables a este servicio: no cambia monolito ni bases ajenas.
+El entorno congelado de Exp2 no usa este Compose.
+
+La tabla de variables y unidades está en la spec013. Configuración inicial:
+una estación verificada6175X,6llamadas/h globales y un retry transitorio;
+hay margen sobre las3llamadas ordinarias. Añadir una segunda estación con
+el mismo presupuesto deja sin margen el ciclo: revisarlo antes de hacerlo.
+La configuración rechaza clave ausente al activar, estaciones/budget inválidos,
+duraciones no positivas y retención inferior a edad máxima.
+
+`external_data.refresh` exporta duración y contador por `source`/`outcome`
+(cuatro fuentes y resultados cerrados); `external_data.weather.rejected_rows`
+cuenta filas rechazadas. Fallos inesperados quedan como FAILED y se conserva
+la copia anterior; logs ECS solo añaden fuente/resultado, sin causa/URL/cuerpo.
+Liveness/readiness siguen midiendo proceso/base, no hacen HTTP al proveedor.
+Estas métricas no certifican frescura: consultar procedencia/fechas persistidas;
+el indicador específico de frescura y la validación real siguen pendientes.
+
+No hay endpoints de resolución014 ni entregas activadas por este incremento.
+Las secciones siguientes describen la evolución de los componentes; donde
+indican «sin scheduler» corresponde al incremento explícito anterior.
+
 Spec/plan [urbancontext/012](../../docs/specs/urbancontext/012-base-servicio-datos-externos/spec.md),
 issue #243, ADR-0022 y ADR-0027. Java 17, Spring Boot 4.0.5 y PostgreSQL 16,
 con datasource y Flyway propios. No importa clases ni consulta bases del monolito

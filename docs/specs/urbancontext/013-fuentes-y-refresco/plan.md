@@ -175,6 +175,24 @@ Nacho ofreció formalizar ADR-0006/AGENTS.md; P5 no edita esos archivos comunes.
 
 ## 7. Operación, contrato y verificación final
 
+Incremento29/12: RefreshSettings/RefreshConfiguration/RefreshScheduler conectan
+los ciclos existentes. Tick de60s, un hilo, sin HTTP con ambos interruptores
+apagados; intervalo real/exclusión/pausa duraderos en PostgreSQL. Circuito
+AEMET compartido entre ciclos, reintento acotado y presupuesto global. Una
+estación6175X con tope6 deja margen de retry, como pide Fernando. Variables
+solo en el servicio propio de Compose y .env.example, sin clave versionada.
+Métricas de duración/resultados y filas rechazadas; logs redactados. Pruebas
+RefreshSchedulerTest/RefreshSettingsTest cubren desactivación, independencia
+de fuentes, tags acotados, binding/rechazo de configuración y no filtrar claves.
+Faltan indicador específico de frescura, recuperación con proceso desplegado
+y validación real antes de declarar CA7/8 completos. No activa014 ni proveedores.
+
+Verificación local29/12: suite completa propia **159tests,0fallos/errores/skips**,
+BUILD SUCCESS; tras ajustar el circuito a ADR-0025,7tests específicos de
+configuración/scheduler/TLS correctos. Cuatro comprobaciones Node de Compose
+y `docker compose --profile app config --quiet` correctos. OpenAPI propio
+sin cambios; suite general del monolito en ejecución tras sincronizar#418.
+
 - Ficheros: health/métricas propios, tests de logs/configuración,
   `services/external-data/README.md`, `.env.example`, Compose solo variables
   consumidas por el servicio, C4 y ADR-0017. `docs/api/openapi.json` del

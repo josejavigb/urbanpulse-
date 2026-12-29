@@ -55,6 +55,7 @@ AEMET. Activación meteorológica sujeta a aprobación de ese ADR.
 
 | Propiedad de entorno propuesta | Valor inicial | Semántica |
 |---|---:|---|
+| `EXTERNAL_DATA_URBAN_ENABLED` | false | Interruptor de despliegue; activar tras revisión sin llamadas en CI |
 | `EXTERNAL_DATA_URBAN_REFRESH_INTERVAL` | PT24H | Refresco municipal, también al primer arranque sin copia |
 | `EXTERNAL_DATA_URBAN_MAX_AGE` | PT48H | Edad desde última importación válida; no fecha observada municipal (D-UC4) |
 | `EXTERNAL_DATA_AEMET_ENABLED` | false | Activación explícita con clave privada |
