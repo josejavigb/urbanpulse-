@@ -39,9 +39,9 @@ Structurizr importa estos ficheros (`!adrs adrs madr`) y los muestra en la pesta
 | [0029](0029-separar-el-reporte-del-ciudadano-de-la-incidencia-operativa.md) | Reporte del ciudadano separado de la incidencia operativa: varios reportes por incidencia, unión del operador desde un candidato y separación reversible. Deriva del DD-004 | accepted (2026-12-20) | P2, P3, P4, P5 |
 | [0031](0031-guardar-los-adjuntos-en-un-almacen-de-objetos-privado.md) | Adjuntos en un almacén privado compatible con S3 (SeaweedFS en local, Amazon S3 en el despliegue), con subida y descarga por el backend; los anteriores se siguen leyendo del disco. Deriva del DD-005; **sustituye a 0010** | accepted (2026-12-28) | P2 (incidents) |
 
-0016 está aceptado e integrado. 0017 aceptado por Fernando y Nacho el 30/12/2026 en #402.
-
 | [0034](0034-compartir-geo-por-proceso.md) | Copias puras equivalentes por proceso; amplía 0006 sin reescribirlo | accepted (2026-12-30) | P5 |
+
+0016 está aceptado e integrado. 0017 aceptado por Fernando y Nacho el 30/12/2026 en #402.
 
 **Estado:** 0003 y 0005 están aceptados y sustituyen partes de 0001 (organización del código y esquema de base de datos). 0004, 0006, 0010 y 0013 se aceptaron el 2026-10-30 (issue #12), con lo que ya estaba implantado. 0007 está rechazado para la v1: manda el JWT manual de 0001, y se puede retomar con un ADR nuevo al desplegar en AWS. 0014 se aceptó el 2026-11-02 y lo sustituye 0019, aceptado el 2026-12-06. 0018, 0020, 0021 y 0028 (con al menos dos aprobaciones en sus PR, #292, #298 y #313) y de 0022 a 0027 (DD-001 y DD-007) se aceptaron el 2026-12-08: 0022 sustituye en parte a 0003, 0023 amplía 0004, 0024 cambia la firma del token de 0001 y 0026 complementa 0008 y 0028 amplía los formatos de 0010 (MOV), sin reescribirlos. Las decisiones de los servicios nuevos (0020, 0022 a 0025) se implantan en la etapa 4. 0031 se aceptó el 2026-12-28 y sustituye a 0010; implantado con la spec `incidents/019`.
 
