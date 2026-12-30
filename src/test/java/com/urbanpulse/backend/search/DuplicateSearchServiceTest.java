@@ -4,9 +4,12 @@ import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UnauthenticatedException;
+import com.urbanpulse.backend.incidents.IncidentMergeResult;
 import com.urbanpulse.backend.incidents.IncidentNotFoundException;
+import com.urbanpulse.backend.incidents.IncidentNotMergeableException;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.search.domain.CandidateNotFoundException;
+import com.urbanpulse.backend.search.domain.CandidateNotMergeableException;
 import com.urbanpulse.backend.search.domain.CandidateStatus;
 import com.urbanpulse.backend.search.domain.DuplicateCandidate;
 import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
@@ -25,7 +28,9 @@ import java.nio.charset.StandardCharsets;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -148,6 +153,106 @@ class DuplicateSearchServiceTest {
     }
 
     // Helper para crear candidatos con un id establecido
+    // --- Unir (spec search/016) ---
+
+    @Test
+    void merge_callsIncidentsAndMarksTheCandidateMerged() {
+        // criterio 1
+        DuplicateCandidate candidate = candidate(10L, 0.9);
+        UUID key = UUID.randomUUID();
+        when(repository.findById(id(10))).thenReturn(Optional.of(candidate));
+        when(incidentService.merge(100L, 200L, "Mismo aviso", key))
+                .thenReturn(new IncidentMergeResult(100L, UUID.randomUUID(), 200L, UUID.randomUUID(), 3));
+        when(repository.save(candidate)).thenReturn(candidate);
+
+        MergeCandidateResponse response = service.merge(id(10), 100L, "Mismo aviso", key);
+
+        assertThat(response.survivorIncidentId()).isEqualTo(100L);
+        assertThat(response.absorbedIncidentId()).isEqualTo(200L);
+        assertThat(response.reportCount()).isEqualTo(3);
+        assertThat(response.candidate().status()).isEqualTo(CandidateStatus.MERGED);
+        assertThat(candidate.getSurvivorIncidentId()).isEqualTo(100L);
+        verify(currentUserService).requireAnyRole(Role.OPERATOR);
+    }
+
+    @Test
+    void merge_withTheDuplicateAsSurvivor_absorbsTheOriginal() {
+        DuplicateCandidate candidate = candidate(10L, 0.9);
+        UUID key = UUID.randomUUID();
+        when(repository.findById(id(10))).thenReturn(Optional.of(candidate));
+        when(incidentService.merge(200L, 100L, null, key))
+                .thenReturn(new IncidentMergeResult(200L, UUID.randomUUID(), 100L, UUID.randomUUID(), 2));
+        when(repository.save(candidate)).thenReturn(candidate);
+
+        MergeCandidateResponse response = service.merge(id(10), 200L, null, key);
+
+        assertThat(response.absorbedIncidentId()).isEqualTo(100L);
+        assertThat(candidate.getSurvivorIncidentId()).isEqualTo(200L);
+    }
+
+    @Test
+    void merge_withASurvivorOutsideTheCandidate_isAValidationErrorAndMergesNothing() {
+        // criterio 2
+        when(repository.findById(id(10))).thenReturn(Optional.of(candidate(10L, 0.9)));
+
+        assertThatThrownBy(() -> service.merge(id(10), 999L, null, UUID.randomUUID()))
+                .isInstanceOf(InvalidMergeSurvivorException.class);
+        assertThatThrownBy(() -> service.merge(id(10), null, null, UUID.randomUUID()))
+                .isInstanceOf(InvalidMergeSurvivorException.class);
+        verifyNoInteractions(incidentService);
+    }
+
+    @Test
+    void merge_fromARejectedCandidate_isAConflictAndMergesNothing() {
+        // criterio 3
+        DuplicateCandidate candidate = candidate(10L, 0.9);
+        candidate.decide(CandidateStatus.REJECTED, null);
+        when(repository.findById(id(10))).thenReturn(Optional.of(candidate));
+
+        assertThatThrownBy(() -> service.merge(id(10), 100L, null, UUID.randomUUID()))
+                .isInstanceOf(CandidateNotMergeableException.class);
+        verifyNoInteractions(incidentService);
+    }
+
+    @Test
+    void merge_unknownCandidate_isNotFound() {
+        when(repository.findById(id(10))).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.merge(id(10), 100L, null, UUID.randomUUID()))
+                .isInstanceOf(CandidateNotFoundException.class);
+    }
+
+    @Test
+    void merge_whenIncidentsFails_leavesTheCandidateAsItWas() {
+        // criterio 4
+        DuplicateCandidate candidate = candidate(10L, 0.9);
+        UUID key = UUID.randomUUID();
+        when(repository.findById(id(10))).thenReturn(Optional.of(candidate));
+        when(incidentService.merge(100L, 200L, null, key)).thenThrow(new IncidentNotMergeableException(100L, 200L));
+
+        assertThatThrownBy(() -> service.merge(id(10), 100L, null, key))
+                .isInstanceOf(IncidentNotMergeableException.class);
+        assertThat(candidate.getStatus()).isEqualTo(CandidateStatus.PENDING);
+        verify(repository, never()).save(any());
+    }
+
+    @Test
+    void merge_repeatedWithTheSameKey_returnsTheSameResult() {
+        // criterio 5: incidents repite su resultado y el candidato ya está MERGED con esa superviviente
+        DuplicateCandidate candidate = candidate(10L, 0.9);
+        candidate.merge(100L, "Mismo aviso");
+        UUID key = UUID.randomUUID();
+        when(repository.findById(id(10))).thenReturn(Optional.of(candidate));
+        when(incidentService.merge(100L, 200L, "Mismo aviso", key))
+                .thenReturn(new IncidentMergeResult(100L, UUID.randomUUID(), 200L, UUID.randomUUID(), 2));
+        when(repository.save(candidate)).thenReturn(candidate);
+
+        MergeCandidateResponse response = service.merge(id(10), 100L, "Mismo aviso", key);
+
+        assertThat(response.candidate().status()).isEqualTo(CandidateStatus.MERGED);
+        assertThat(response.reportCount()).isEqualTo(2);
+    }
+
     private DuplicateCandidate candidate(long seed, double score) {
         DuplicateCandidate c = new DuplicateCandidate(100L, 200L, score);
         org.springframework.test.util.ReflectionTestUtils.setField(c, "id", id(seed));

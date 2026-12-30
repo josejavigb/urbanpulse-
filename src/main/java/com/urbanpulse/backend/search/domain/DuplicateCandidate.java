@@ -39,6 +39,9 @@ public class DuplicateCandidate {
     @Column(name = "decision_reason", length = 500)
     private String decisionReason;
 
+    @Column(name = "survivor_incident_id")
+    private Long survivorIncidentId;
+
     protected DuplicateCandidate() {}
 
     public DuplicateCandidate(Long originalIncidentId, Long duplicateIncidentId, double similarityScore) {
@@ -78,6 +81,61 @@ public class DuplicateCandidate {
 
     public String getDecisionReason() {
         return decisionReason;
+    }
+
+    public Long getSurvivorIncidentId() {
+        return survivorIncidentId;
+    }
+
+    /** Si la incidencia es una de las dos del candidato. */
+    public boolean involves(Long incidentId) {
+        return originalIncidentId.equals(incidentId) || duplicateIncidentId.equals(incidentId);
+    }
+
+    /** La otra incidencia del candidato. */
+    public Long otherThan(Long incidentId) {
+        if (!involves(incidentId)) {
+            throw new IllegalArgumentException("The incident is not part of the candidate");
+        }
+        return originalIncidentId.equals(incidentId) ? duplicateIncidentId : originalIncidentId;
+    }
+
+    /**
+     * Comprueba que se puede unir con esa superviviente: desde PENDING o CONFIRMED, o ya MERGED con la misma, para
+     * repetir con la misma clave (spec search/016, criterios 3 y 5).
+     */
+    public void requireMergeableInto(Long survivorId) {
+        boolean open = status == CandidateStatus.PENDING || status == CandidateStatus.CONFIRMED;
+        boolean sameMerge = status == CandidateStatus.MERGED && survivorIncidentId.equals(survivorId);
+        if (!open && !sameMerge) {
+            throw new CandidateNotMergeableException(id);
+        }
+    }
+
+    /** Marca el candidato como unido; repetirlo con la misma superviviente no cambia nada (spec search/016). */
+    public void merge(Long survivorId, String reason) {
+        if (!involves(survivorId)) {
+            throw new IllegalArgumentException("The survivor must be one of the candidate incidents");
+        }
+        requireMergeableInto(survivorId);
+        if (status == CandidateStatus.MERGED) {
+            return;
+        }
+        if (reason != null && reason.length() > 500) {
+            throw new IllegalArgumentException("decisionReason must not exceed 500 characters");
+        }
+        this.status = CandidateStatus.MERGED;
+        this.survivorIncidentId = survivorId;
+        this.decisionReason = reason;
+    }
+
+    /** Lo cierra porque una de sus incidencias se absorbió; solo afecta a los PENDING y CONFIRMED (spec search/016). */
+    public boolean obsolete() {
+        if (status != CandidateStatus.PENDING && status != CandidateStatus.CONFIRMED) {
+            return false;
+        }
+        this.status = CandidateStatus.OBSOLETE;
+        return true;
     }
 
     public void decide(CandidateStatus decision, String reason) {

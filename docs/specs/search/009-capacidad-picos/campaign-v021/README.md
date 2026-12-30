@@ -197,7 +197,6 @@ node scripts/performance/kit/report.mjs "$QUALIFY_RESULTS" --repetitions 1 > "$B
 Revisar p50/p95/p99,throughput,HTTP/checks,descartes y logs InsufficientVUs;
 enviar resumen,meta y CSV ya saneados, sin.env ni claves. Con una repetición
 solo se cualifica el adaptador/generador: no se acredita capacidad ni variabilidad.
-
 No pasar a oficiales hasta comprobar diez logins de operador, presupuesto50/100,
 cuotas efectivas y ausencia de Insufficient VUs/OOM/swap sostenido. Guardar
 meta/summary/samples y el intento incluso si falla. Si limita el generador,
@@ -243,7 +242,6 @@ run_exp2_batch official map-ramping
 No pegar las once llamadas de golpe: una tanda cada vez, comprobando archivo,
 privacidad, reposo y las evidencias de la sección siguiente antes de continuar.
 Cada llamada oficial ejecuta3repeticiones; no repetir una tanda para elegir la mejor.
-
 En otra Git Bash del worktree nuevo, conservar los mismos exports anteriores:
 
 ```bash

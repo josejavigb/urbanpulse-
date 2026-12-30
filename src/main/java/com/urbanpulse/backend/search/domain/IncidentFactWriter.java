@@ -99,4 +99,35 @@ public class IncidentFactWriter {
         repository.deleteDistricts(incidentId);
         districtIds.stream().distinct().forEach(districtId -> repository.insertDistrict(incidentId, districtId));
     }
+
+    /**
+     * Unión (spec search/016, criterio 9): los reportes de la absorbida pasan a la superviviente y la absorbida deja de
+     * contar. Repetir el evento no cambia nada. Si la absorbida no estaba en la tabla, cuenta con su reporte.
+     */
+    @Transactional
+    public void merged(long survivorId, long absorbedId, Instant occurredAt) {
+        Objects.requireNonNull(occurredAt, "occurredAt");
+        if (repository.markApplied("merged:" + absorbedId, occurredAt) == 0) {
+            return;
+        }
+        Integer absorbedReports = repository.reportCountOf(absorbedId);
+        repository.insertIfAbsent(survivorId);
+        repository.addReports(survivorId, absorbedReports == null ? 1 : absorbedReports);
+        repository.deleteFact(absorbedId);
+    }
+
+    /**
+     * Separación (spec search/016, criterio 10): la incidencia nueva cuenta con sus datos, leídos en {@code readAt}, y la
+     * de origen tiene un reporte menos. Repetir el evento no cambia nada.
+     */
+    @Transactional
+    public void split(long originId, long newIncidentId, Long categoryId, Instant createdAt, IncidentStatus status,
+                      IncidentPriority priority, Instant readAt) {
+        if (repository.markApplied("split:" + newIncidentId, readAt) == 0) {
+            return;
+        }
+        snapshot(newIncidentId, categoryId, createdAt, status, priority, readAt);
+        repository.insertIfAbsent(originId);
+        repository.addReports(originId, -1);
+    }
 }

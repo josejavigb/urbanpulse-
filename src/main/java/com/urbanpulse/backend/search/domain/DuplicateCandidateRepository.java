@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.Collection;
 import java.util.List;
 
 public interface DuplicateCandidateRepository extends JpaRepository<DuplicateCandidate, UUID> {
@@ -34,4 +35,12 @@ public interface DuplicateCandidateRepository extends JpaRepository<DuplicateCan
             @Param("score") double score,
             @Param("id") UUID id,
             Limit limit);
+
+    /** Candidatos en esos estados en los que está la incidencia, sea la original o el duplicado (spec search/016). */
+    @Query("""
+            select d from DuplicateCandidate d
+            where d.status in :statuses
+              and (d.originalIncidentId = :incidentId or d.duplicateIncidentId = :incidentId)""")
+    List<DuplicateCandidate> findInvolving(@Param("incidentId") Long incidentId,
+                                           @Param("statuses") Collection<CandidateStatus> statuses);
 }

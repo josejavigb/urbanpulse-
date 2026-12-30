@@ -39,27 +39,41 @@ Una operación por ejecución; al menos **tres repeticiones por configuración**
 
 | Parámetro | Regla y procedencia | Valor oficial |
 |---|---|---|
-| Código y entorno | v0.2.0, máquina de Juanjo (#369) y límites efectivos | SHA 0caed20e6d7322adeb5eec5608a46eb3f54c324b; i7-9700, 8 núcleos/hilos, 15,94 GiB; Docker/WSL2 ~10 GiB configurados para últimos pilotos; registrar MemTotal efectivo. Cuotas propuestas para oficiales: backend 2 CPU/2 GiB, PostgreSQL 2 CPU/2 GiB, k6 2 CPU/4 GiB y telemetría acotada; Nacho aprobó esas cuotas para pilotos, falta cerrar protocolo oficial |
-| Dataset | Script v2 del tag, semilla/fecha/huella y `verified_at` | Confirmado por José: 10.000, semilla 42, fecha 2026-11-01 y huella v2 conservada |
-| Carga | Secuencia creciente de VUs o tasas; cada rampa seguida de su meseta | Propuesta: altas 10/25/50 VUs, mapa 2/5/10; tasas 10/20/40/s. 100 VUs y mapa >10 no caben en las cuentas del kit congelado |
-| Duraciones y pacing | En JSON del perfil, idénticos entre repeticiones; ≤50 min con márgenes | Propuesta: mesetas 120 s, rampas 15 s, warmup 30 s, grace 5 s; pacing cerrado 1 s. Pendiente del ensayo |
-| Análisis de degradación | Baseline comparable, métrica, tolerancia y K ventanas consecutivas antes de ver resultados | Propuesta de Nacho en #370 adoptada para revisión: K=3×10 s, p95 >2× referencia local; confirmar en ≥2/3 repeticiones. Incumplimiento sostenido p95 >=800 ms o errores >=1 %, separado de degradación |
-| SLO | Versión del kit acordada tras exp1; no editar durante la campaña | Fijada: 2026-12-08 / kit 1.0.0 |
-| Muestras de altas | Archivo aprobado, origen, distribución, huella, particiones y capacidad total | Pool 43750 y prefijo 10000 entregados por José, hashes verificados; distribución sintética aceptada por Nacho como limitación, no geografía real |
+| Código y entorno | Tag/SHA limpio y máquina del responsable | Futuro tagv0.2.1; aplicación idéntica a0caed20e/v0.2.0; Windows/WSL2 i7-9700/16GB, cuotas en guía |
+| Dataset | Tamaño, semilla, fecha, versión, Flyway, huella y verified_at | v2/N10000/42/2026-11-01; conservar referencia existente y comprobar huella |
+| Carga | Una operación por configuración, tres repeticiones | Altas10/20/40 y cerrado10/25/50; mapa abierto40/80/160/320; presupuesto/cerrado final en revisión de Nacho |
+| Duraciones y pacing | JSON versionados, ≤50min | Mesetas120s, rampas15s, warmup30s, grace5s; cerrado pacing1s |
+| Análisis de degradación | Confirmado por Nacho28/12 | K=3ventanas completas10s,≥100muestras,p95>2×referencia local,confirmación2/3 |
+| SLO | No editar durante campaña |2026-12-08; kit previsto1.1.0, fijar SHA efectivo tras tag |
+| Muestras de altas | José; huellas/particiones originales |43750 para cerrado/creciente y10000 para fijas; distribución sintética aceptada como limitación |
 
 Generar `operations.json` desde el perfil: registra niveles, duraciones y huella de muestras. Dimensionar los VUs con la duración de iteración de exp1, incluido pacing, y la tasa prevista. Comprobar cuentas, muestras y recursos antes de fijar las tasas.
 
 ### Cuentas y datos de escritura
 
-El dataset **v2 de la campaña v0.2.0** habilita 50 ciudadanos y 10 operadores distintos. El adaptador rechaza presupuestos superiores y exige `preAllocatedVUs ≤ maxVUs`. Son límites del dataset, **no capacidad del servidor**. Si resultan insuficientes, informar censura y acordar con José/Nacho el presupuesto/versionado; no ampliar cuentas ni quitar límites en la etiqueta congelada.
+El datasetv2 habilita50ciudadanos y10operadores. La hotfix de v0.2.1 mantiene
+altas con cuentas distintas y permite compartir las diez de mapa entre másVUs.
+El manifiesto registra presupuestoVU/cuentas/compartición. El token es sin
+estado; no se crean operadores ni se modifica la referencia para conseguirlo.
+Los límites del generador no son capacidad del servidor.
 
 El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e identificadores únicos y hashes contrastados. José documentó categorías, proximidad y candidatos previstos; Nacho aceptó los círculos sintéticos como limitación de carga. No certifican cobertura municipal real ni distribución real de reportes. Títulos distintos no evitan candidatos; sus previsiones no son porcentajes medidos.
 
-`validateSamples` comprueba estructura/unicidad, **no representatividad**. Reutilizar `shared.geo` para geometría y registrar origen, validación, semilla/orden y SHA-256. Reservar particiones disjuntas por escenario, incluido calentamiento y margen de gracefulStop. Agotar muestras invalida la repetición. El pool definitivo está recibido y contrastado; no se vuelve a solicitar. Al reducir niveles y tasa máxima, sin acortar mesetas ni reciclar posiciones, la reserva cerrada baja de 91.000 a 43.750 y la creciente de 90.000 a 35.000. El crecimiento de la BD durante las altas es un factor de confusión: José confirmó N10000; no se cambia tras ver resultados.
+`validateSamples` comprueba estructura/unicidad, **no representatividad**. Conservar
+procedencia/orden/hashes del pool de José; no crear otro ni regenerarlo desde
+develop. Particiones disjuntas por escenario, incluido warmup/grace; agotarlas
+invalida la repetición. Distribución sintética/distritos circulares son límites
+aceptados; duplicados esperados no son resultados medidos.
 
 ### Versión de datos y reportes
 
-La campaña usa exclusivamente **v0.2.0, scriptVersion 2, HS256 y el kit de esa etiqueta**. #353/v3 y RS256 pertenecen a etapa 4. Según #358, generar la referencia con el script de la etiqueta medida y conservar su versión y huella en `meta.json`. Todas las condiciones y repeticiones se ejecutan en el ordenador de Juanjo (#369); no se comparan valores absolutos con otras máquinas ni se toma exp1 de otro ordenador como baseline de degradación.
+La campaña oficial se traslada a v0.2.1 por acuerdo Nacho/Juanjo, manteniendo
+scriptVersion2 y la referencia v0.2.0 existente, sin regeneración. Huella:
+`8ff0b4faa780df8c8d20f4352dfca22554bcc95ce55494033173d5ca2dee180f`.
+Los seis pilotos conservan tag0caed20e, kit1.0.0 y cuotas/metadatos originales;
+no son repeticiones oficialesv021. Solo cambian scripts/kit, no aplicación ni
+configuración medida. Verificar identidad Git, Compose efectivo y meta con
+reference.mjs; falta hacerlo en el PC sobre el tag final, no se presume probado.
 
 ### Fases y suficiencia de evidencia
 
@@ -69,20 +83,22 @@ Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ve
 
 ## 3. Cómo reproducirlo
 
-La [guía reproducible de campaña Windows](../specs/search/009-capacidad-picos/campaign-v020/CAMPANA-OFICIAL-WINDOWS.md)
-consolida matriz propuesta, cuotas, restauración, tres repeticiones, monitorización,
-análisis y archivo en E:. Los seis pilotos están terminados y documentados, sin
-resultados oficiales. No regenerar la referencia ni repetir los pilotos. Faltan
-confirmación de perfiles/versionado de cuentas con Nacho. José resolvió la
-evidencia de crecimiento sin modificar runner: finalesr1/r2 derivados de todas
-las altas201, r3 contrastada por SQL tras reposo, candidatos solo de r3; logs
-del runner para reposo previo. Juanjo contrastó1230/11129/9189 con SQL en los
-tres pilotos, sin nuevas cargas ni acceso adicional aquí a los samples HTTP. La guía estima 142 min de horizontes k6 para diez
-configuraciones × tres repeticiones y 4–6 h con sobrecostes; son estimaciones.
-La ralentización ligera de Windows en el cerrado se registra sin atribuirla
-al swap. La referencia congelada y los originales se conservan.
+Seguir la [guía Windows v0.2.1](../specs/search/009-capacidad-picos/campaign-v021/README.md)
+después de revisión/tag y una cualificación adicional del adaptador. No ejecutar
+los comandos de la propuesta anteriorv020 ni regenerar la referencia existente.
 
-Cada perfil ejecuta mapa **o** altas, con condición según la guía. N=10000 está fijado; condiciones/niveles oficiales aún requieren cierre con Nacho. Configurar servicios/JWT según la [guía del kit](../../scripts/performance/README.md), sin guardar credenciales en resultados.
+```bash
+node scripts/performance/block2/reference.mjs git v0.2.1
+node scripts/volume-data/volume.mjs verify urbanpulse_ref_10000
+# La guía fija exports, volumen aislado, huellas, perfil, condición y monitor.
+# No arrancar directamente el backend contra otra base ni otro volumen.
+# <grupo> contiene solo las tres repeticiones comparables del mismo perfil/nivel:
+node scripts/performance/kit/report.mjs <grupo> > docs/informe-calidad/resultados/exp2-<condicion>-<nivel>.md
+```
+
+Elegir mapa o altas, mantener tres repeticiones por invocación del runner y
+conservar configuración/credenciales existentes sin publicarlas. Las tablas
+oficiales no se rellenan con la cualificación ni los seis pilotos.
 
 En llegada fija, agrupar las tres repeticiones de **cada tasa** para `report.mjs`, sin editar runId ni meta. Solo varía `profile.rate`; cambiar duración, presupuesto, dataset o máquina exige otra campaña. En rampas, usar summaries de escenarios estables para comparar niveles.
 
@@ -91,7 +107,7 @@ El runner restaura la referencia y comprueba configuración, autenticación y re
 Para cada nivel estable se usan el escenario y duración declarados en su meta, nunca el summary global de varias cargas:
 
 ```bash
-node scripts/performance/block2/kit-samples-cli.mjs --samples <run>/<operacion>/samples.json.gz --config <run>/meta.json
+node scripts/performance/kit/windows.mjs <run>/<operacion>/samples.json.gz --window 10 --min-samples 100
 node scripts/performance/block2/kit-results-cli.mjs run --operation <operacion> --scenario <escenario> --meta <run>/meta.json --summary <run>/<operacion>/summary.json
 node scripts/performance/block2/kit-results-cli.mjs capacity --operation <operacion> --input niveles.json
 node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDICION"
