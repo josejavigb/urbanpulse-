@@ -12,27 +12,28 @@ import {
 } from './lib/explain.mjs'
 import { createPsql, PsqlError } from './lib/psql.mjs'
 import { CONTEXT_SQL, loadQuerySql, parseContext, QueryError, selectQueries } from './lib/queries.mjs'
+import { dropQueryIndexes, QUERY_INDEXES_MIGRATION, QueryIndexesError } from './lib/query-indexes.mjs'
 import { restore, RestoreError } from './lib/restore.mjs'
 import { ROOT } from './lib/template.mjs'
 
 export const SCRIPT_VERSION = 'explain-1'
 export const RESULTS_DIR = join(ROOT, 'docs', 'specs', 'incidents', '014-indices-de-consultas', 'resultados')
-export const MIGRATION = join(ROOT, 'src', 'main', 'resources', 'db', 'migration',
-  'V202612051820__incidents_add_query_indexes.sql')
-const PHASES = ['antes', 'despues']
+export const MIGRATION = QUERY_INDEXES_MIGRATION
+const PHASES = ['antes', 'despues', 'sin-indices']
 export const MIGRATED_SQL = "select exists (select 1 from information_schema.columns where table_name = 'incidents' and column_name = 'priority_rank');\n"
 
 export const HELP = `Planes de las consultas de incidents sobre los datos de volumen (spec incidents/014).
 
 Uso:
-  node scripts/volume-data/explain.mjs --size <N> --phase antes|despues [--writes] [--all]
+  node scripts/volume-data/explain.mjs --size <N> --phase antes|despues|sin-indices [--writes] [--all]
 
 Restaura la plantilla urbanpulse_ref_<N> en la base de trabajo (se niega si no está verificada), ejecuta C1 a C5 con
 EXPLAIN (ANALYZE, BUFFERS) y guarda <N>-<fase>.json y .md en docs/specs/incidents/014-indices-de-consultas/resultados.
 
 Opciones:
   --size <N>         Tamaño de la plantilla, de ${MIN_SIZE} a ${MAX_SIZE}
-  --phase <fase>     antes: el esquema de la plantilla; despues: aplica antes la migración de índices
+  --phase <fase>     antes: el esquema de la plantilla; despues: aplica antes la migración de índices;
+                     sin-indices: la plantilla ya migrada, con los índices de la migración borrados (experimento 4)
   --writes           Mide también insertar incidencias y el tamaño de cada índice
   --all              Mide las 16 formas de C4, no solo las habituales
   --help             Esta ayuda
@@ -77,6 +78,13 @@ export async function measure(args, {
   const migrated = (await psql.run(db, MIGRATED_SQL, { tuplesOnly: true })).trim() === 't'
   if (migrated && args.phase === 'antes') {
     throw new ExplainError(`La plantilla ya tiene la migración de índices: para el antes, genérala sin ella (README, ./mvnw clean)`)
+  }
+  let droppedIndexes
+  if (args.phase === 'sin-indices') {
+    // Las consultas usan priority_rank, que crea la migración: sin ella no hay nada que borrar y C1 y C2 no se ejecutan
+    if (!migrated) throw new ExplainError('La plantilla no tiene la migración de índices (priority_rank): sin-indices necesita una plantilla migrada')
+    droppedIndexes = await dropQueryIndexes(psql, db)
+    log(`Índices borrados: ${droppedIndexes.join(', ')}`)
   }
   let migrationMs
   if (args.phase === 'despues' && migrated) {
@@ -124,6 +132,7 @@ export async function measure(args, {
     machine: machine(),
     environment,
     migrationMs,
+    droppedIndexes,
     context: ctx,
     results,
     writes,
@@ -159,7 +168,8 @@ export async function main(argv, {
       error(`Error de PostgreSQL: ${failure.message}`)
       return 1
     }
-    if (failure instanceof RestoreError || failure instanceof QueryError || failure instanceof ExplainError) {
+    if (failure instanceof RestoreError || failure instanceof QueryError || failure instanceof ExplainError
+      || failure instanceof QueryIndexesError) {
       error(failure.message)
       return 1
     }

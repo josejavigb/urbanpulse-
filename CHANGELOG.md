@@ -45,6 +45,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Changed
 
 - **La bandeja del técnico solo enseña lo asignado a sus departamentos** (spec `search/017`), como el mapa y el panel: antes listaba las asignadas de toda la ciudad, con títulos que luego no podía abrir. Con un `departmentId` que no es suyo, `GET /api/v1/search/incidents` responde 403 `FORBIDDEN`, y la web solo le ofrece sus departamentos en el filtro.
+- Las IAs ya no pide confirmación en cada `git commit` y `git push` (`.agents/claude/settings.json`). `develop` y `main` siguen protegidas y el `.env`, bloqueado.
 - La puntuación de los candidatos a duplicado suma el parecido del texto (spec `search/014`, issue #334, RF16): título y descripción en minúsculas, sin tildes ni palabras vacías y reducidos a raíces de 5 letras, comparados con el coeficiente de Dice; `similarityScore = 0,7 · cercanía + 0,3 · texto`, y si a una le falta la descripción solo cuentan los títulos. El texto ordena, no filtra: siguen saliendo los mismos candidatos. Sin modelos ni librerías nuevas. Los candidatos ya guardados conservan su puntuación (D-S4).
 - Los historiales de estado y de prioridad solo se añaden (spec `lifecycle/023`, issue #394): la base de datos rechaza `UPDATE`, `DELETE` y `TRUNCATE` en `status_changes` y `priority_changes`, también por SQL. Corregir un dato exige una migración. Cada cambio de estado se guarda, se cuenta en la métrica y publica su evento desde un único sitio, `StatusChangeRecorder` (cierra la deuda D-L22). No cambia ninguna respuesta de la API. Qué ve y qué puede hacer cada rol llega en la segunda entrega.
 - Cada comentario dice si lo escribió quien reportó la incidencia: `CommentResponse` gana `fromReporter`, y la web lo usa para «Persona que reportó» (issue #390). Antes, tras separar el reporte con el que nació la incidencia, los comentarios del ciudadano que quedaba salían como «Personal» (cierra la deuda D-F7).
@@ -76,6 +77,20 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 ### Fixed
 
 - En la web (spec `lifecycle/023`, issue #394): durante un envío se desactivan los demás botones del panel de acciones; si otra persona cambia la incidencia, el aviso ofrece "Actualizar incidencia"; y si se rechaza el técnico, el equipo o el departamento al asignar, las listas se vuelven a pedir y el motivo escrito se conserva.
+
+## [0.2.1] - 2026-12-29
+
+Solo scripts y documentación de las mediciones: la aplicación es la misma que en la `v0.2.0` (`git diff v0.2.0 v0.2.1 -- src frontend` sale vacío).
+
+### Added
+
+- Script del experimento 3, pico de altas mientras se consulta el mapa (issue #239, spec `search/009`): `scripts/performance/exp3-spike/` con las condiciones `control` y `mixed`, que se lanzan con `run.sh`, y `block2/spike-execution.mjs`, `spike-analysis.mjs` y `spike-report.mjs` para los escenarios, el análisis por fases, la vuelta a los SLO y la recuperación HTTP. Solo scripts y documentación: no cambia la aplicación medida.
+- Kit del experimento 4, volumen de datos e índices (#195 y #229, spec `incidents/014`): `scripts/performance/exp4-volume/` mide con k6 las variantes de C1 (bandeja por defecto, filtrada, con cursor y por departamento, el peor caso de D-L8), C2 (mapa del centro y de toda la ciudad), C4 (mis incidencias con filtros, en los dos órdenes y en una página profunda) y C5 (adjuntos y comentarios), más el alta, en dos condiciones: `base` (las 14 operaciones) y `sin-indices` (solo las 7 que los índices pueden cambiar: C1, C2 y el alta; `explain.mjs` comprobó que C4 y C5 tienen el mismo plan sin ellos). `run.sh` entiende dos campos opcionales de la condición, `dropQueryIndexes` (borra los índices de la migración de la 014, cuyos nombres salen de la propia migración) y `seedC5` (siembra adjuntos y comentarios con la misma `seedSql` de `explain.mjs`); `meta.json` anota lo que cambió en la base (`databaseChanges`). `explain.mjs` tiene una fase nueva, `--phase sin-indices`. Sin esos campos, el experimento 1 y `run.sh` funcionan igual que antes. Versión del kit: 1.1.0. No cambia la aplicación.
+
+### Fixed
+
+- El adaptador de capacidad del experimento 2 separa el presupuesto de VUs del número de cuentas del mapa: comparte hasta diez operadores sin limitar los VUs y conserva cincuenta cuentas distintas para las altas (#414, kit 1.1.0).
+- `scripts/performance/run.sh` exporta `MSYS_NO_PATHCONV=1`: en Git Bash de Windows, Docker recibía una ruta de Windows en lugar de `/scripts/...` y k6 terminaba con 255 en la primera operación.
 
 ## [0.2.0] - 2026-12-15
 

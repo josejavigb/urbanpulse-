@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: search
 rf: [RF07]
 autor: Javi
