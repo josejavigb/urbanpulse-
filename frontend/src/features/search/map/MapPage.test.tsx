@@ -69,6 +69,7 @@ const POINT: MapPoint = {
   longitude: -4.4203,
   normalizedAddress: 'Calle Marqués de Larios, 1',
   createdAt: '2026-11-01T10:00:00Z',
+  reportCount: 1,
 }
 
 const OTHER: MapPoint = {
