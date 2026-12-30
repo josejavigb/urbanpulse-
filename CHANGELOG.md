@@ -77,6 +77,20 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 - En la web (spec `lifecycle/023`, issue #394): durante un envío se desactivan los demás botones del panel de acciones; si otra persona cambia la incidencia, el aviso ofrece "Actualizar incidencia"; y si se rechaza el técnico, el equipo o el departamento al asignar, las listas se vuelven a pedir y el motivo escrito se conserva.
 
+## [0.2.1] - 2026-12-29
+
+Solo scripts y documentación de las mediciones: la aplicación es la misma que en la `v0.2.0` (`git diff v0.2.0 v0.2.1 -- src frontend` sale vacío).
+
+### Added
+
+- Script del experimento 3, pico de altas mientras se consulta el mapa (issue #239, spec `search/009`): `scripts/performance/exp3-spike/` con las condiciones `control` y `mixed`, que se lanzan con `run.sh`, y `block2/spike-execution.mjs`, `spike-analysis.mjs` y `spike-report.mjs` para los escenarios, el análisis por fases, la vuelta a los SLO y la recuperación HTTP. Solo scripts y documentación: no cambia la aplicación medida.
+- Kit del experimento 4, volumen de datos e índices (#195 y #229, spec `incidents/014`): `scripts/performance/exp4-volume/` mide con k6 las variantes de C1 (bandeja por defecto, filtrada, con cursor y por departamento, el peor caso de D-L8), C2 (mapa del centro y de toda la ciudad), C4 (mis incidencias con filtros, en los dos órdenes y en una página profunda) y C5 (adjuntos y comentarios), más el alta, en dos condiciones: `base` (las 14 operaciones) y `sin-indices` (solo las 7 que los índices pueden cambiar: C1, C2 y el alta; `explain.mjs` comprobó que C4 y C5 tienen el mismo plan sin ellos). `run.sh` entiende dos campos opcionales de la condición, `dropQueryIndexes` (borra los índices de la migración de la 014, cuyos nombres salen de la propia migración) y `seedC5` (siembra adjuntos y comentarios con la misma `seedSql` de `explain.mjs`); `meta.json` anota lo que cambió en la base (`databaseChanges`). `explain.mjs` tiene una fase nueva, `--phase sin-indices`. Sin esos campos, el experimento 1 y `run.sh` funcionan igual que antes. Versión del kit: 1.1.0. No cambia la aplicación.
+
+### Fixed
+
+- El adaptador de capacidad del experimento 2 separa el presupuesto de VUs del número de cuentas del mapa: comparte hasta diez operadores sin limitar los VUs y conserva cincuenta cuentas distintas para las altas (#414, kit 1.1.0).
+- `scripts/performance/run.sh` exporta `MSYS_NO_PATHCONV=1`: en Git Bash de Windows, Docker recibía una ruta de Windows en lugar de `/scripts/...` y k6 terminaba con 255 en la primera operación.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

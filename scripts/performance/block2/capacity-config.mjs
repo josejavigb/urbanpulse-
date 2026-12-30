@@ -18,7 +18,9 @@ export function capacityConfig(profile, samples = null, condition = 'base') {
   }
   const operation = profile.operation === 'map' ? 'incident_map' : 'create_incident';
   return { script: '../block2/capacity.js', order: [operation], parameters: {
-    profile, capacity: { levels: binding.levels },
+    profile, capacity: { levels: binding.levels, vuBudget: binding.budget,
+      accounts: { role: profile.operation === 'map' ? 'operator' : 'citizen',
+        count: binding.accountCount, shared: binding.accountsShared } },
     samplesFingerprint: samples ? createHash('sha256').update(JSON.stringify(samples)).digest('hex') : null,
     box: { minLatitude: 36.4713, maxLatitude: 36.9713, minLongitude: -4.6714, maxLongitude: -4.1714 },
   }, conditions: { [condition]: { operations: [operation], springApplicationJson: '', histograms: true } } };
