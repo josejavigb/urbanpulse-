@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class CatalogStore {
     public record Entry(String externalId, String name, String geometryJson) { }
+    public record Snapshot(String version, Instant importedAt, Instant checkedAt, List<Entry> entries) { }
     private final JdbcTemplate jdbc;
 
     public CatalogStore(JdbcTemplate jdbc) { this.jdbc = jdbc; }
@@ -49,6 +50,20 @@ public class CatalogStore {
     public List<Entry> activeEntries(ExternalSource source) {
         return jdbc.query("select e.external_id,e.name,e.geometry::text from catalog_entries e join catalog_sources s on s.active_version_id=e.version_id where s.source=? order by e.external_id",
                 (r, n) -> new Entry(r.getString(1), r.getString(2), r.getString(3)), source.name());
+    }
+
+    /** Un solo SELECT: no mezcla versión/fechas y entradas de dos publicaciones concurrentes. */
+    @Transactional(readOnly = true)
+    public Snapshot snapshot(ExternalSource source) {
+        var rows = jdbc.query("""
+                select v.id,v.imported_at,s.verified_at,e.external_id,e.name,e.geometry::text
+                from catalog_sources s join catalog_versions v on v.id=s.active_version_id
+                join catalog_entries e on e.version_id=v.id where s.source=? order by e.external_id
+                """, (r, n) -> new Object[]{r.getString(1), r.getObject(2, OffsetDateTime.class).toInstant(),
+                        r.getObject(3, OffsetDateTime.class).toInstant(), new Entry(r.getString(4), r.getString(5), r.getString(6))}, source.name());
+        if (rows.isEmpty()) return new Snapshot(null, null, null, List.of());
+        var first = rows.get(0);
+        return new Snapshot((String) first[0], (Instant) first[1], (Instant) first[2], rows.stream().map(r -> (Entry) r[3]).toList());
     }
 
     @Transactional(readOnly = true)

@@ -47,6 +47,10 @@ logging:
       console: ${LOGGING_STRUCTURED_FORMAT_CONSOLE:ecs}
 
 external-data:
+  service-key: ${EXTERNAL_DATA_SERVICE_KEY:}
+  context:
+    radius-meters: ${EXTERNAL_DATA_CONTEXT_RADIUS_METERS:100}
+    weather-maximum-distance-meters: ${EXTERNAL_DATA_AEMET_MAX_DISTANCE_METERS:25000}
   refresh:
     urban-enabled: ${EXTERNAL_DATA_URBAN_ENABLED:false}
     aemet-enabled: ${EXTERNAL_DATA_AEMET_ENABLED:false}

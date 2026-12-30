@@ -1,11 +1,430 @@
 {
-  "components": { },
+  "components": {
+    "schemas": {
+      "Asset": {
+        "properties": {
+          "distanceMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "externalId": {
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ContextResolutionEnvelope": {
+        "properties": {
+          "actor": { },
+          "data": {
+            "additionalProperties": { },
+            "type": "object"
+          },
+          "eventId": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "incidentUuid": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "occurredAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "version": {
+            "format": "int32",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "ContextResolutionResponse": {
+        "properties": {
+          "contextSchemaVersion": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "districts": {
+            "items": {
+              "$ref": "#/components/schemas/Territory"
+            },
+            "type": "array"
+          },
+          "enrichedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "incidentUuid": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "nearbyAssets": {
+            "items": {
+              "$ref": "#/components/schemas/Asset"
+            },
+            "type": "array"
+          },
+          "neighborhoods": {
+            "items": {
+              "$ref": "#/components/schemas/Territory"
+            },
+            "type": "array"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "radiusMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "reportedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/Weather"
+          }
+        },
+        "type": "object"
+      },
+      "District": {
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "GeoPoint": {
+        "properties": {
+          "latitude": {
+            "format": "double",
+            "type": "number"
+          },
+          "longitude": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "required": [
+          "latitude",
+          "longitude"
+        ],
+        "type": "object"
+      },
+      "Page": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/District"
+            },
+            "type": "array"
+          },
+          "nextPageToken": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Source": {
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ingestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "quality": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Territory": {
+        "properties": {
+          "externalId": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Weather": {
+        "properties": {
+          "attribution": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "distanceMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "ingestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "metadataHash": {
+            "type": "string"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "precipitationMm": {
+            "format": "double",
+            "type": "number"
+          },
+          "precipitationStartAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "relativeHumidityPercent": {
+            "format": "double",
+            "type": "number"
+          },
+          "stationId": {
+            "type": "string"
+          },
+          "stationName": {
+            "type": "string"
+          },
+          "temperatureCelsius": {
+            "format": "double",
+            "type": "number"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "securitySchemes": {
+      "serviceKey": {
+        "in": "header",
+        "name": "X-Service-Key",
+        "type": "apiKey"
+      }
+    }
+  },
   "info": {
     "title": "OpenAPI definition",
     "version": "v0"
   },
   "openapi": "3.1.0",
-  "paths": { },
+  "paths": {
+    "/internal/v1/context-resolutions": {
+      "post": {
+        "operationId": "resolve",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContextResolutionEnvelope"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                }
+              }
+            },
+            "description": "Reentrega: misma respuesta; tipo desconocido ignorado sin foto"
+          },
+          "201": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                }
+              }
+            },
+            "description": "Recibo nuevo y respuesta persistidos"
+          },
+          "400": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                }
+              }
+            },
+            "description": "MALFORMED_REQUEST"
+          },
+          "401": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                }
+              }
+            },
+            "description": "INVALID_SERVICE_KEY"
+          },
+          "409": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                }
+              }
+            },
+            "description": "EVENT_ID_CONFLICT"
+          },
+          "413": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                }
+              }
+            },
+            "description": "PAYLOAD_TOO_LARGE"
+          },
+          "422": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR"
+          },
+          "503": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                }
+              }
+            },
+            "description": "SOURCE_UNAVAILABLE"
+          }
+        },
+        "security": [
+          {
+            "serviceKey": [ ]
+          }
+        ],
+        "summary": "Resolver y conservar una foto de contexto DD-002 v1",
+        "tags": [
+          "context-resolution-controller"
+        ]
+      }
+    },
+    "/internal/v1/districts": {
+      "get": {
+        "operationId": "districts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "pageSize",
+            "required": false,
+            "schema": {
+              "maximum": 100,
+              "minimum": 1,
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "pageToken",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "serviceKey": [ ]
+          }
+        ],
+        "tags": [
+          "district-catalog-controller"
+        ]
+      }
+    }
+  },
   "servers": [
     {
       "description": "Generated server url",
