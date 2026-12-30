@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: incidents
 rf: [RF07, RF08]
 autor: Fernando Pinilla Molina
