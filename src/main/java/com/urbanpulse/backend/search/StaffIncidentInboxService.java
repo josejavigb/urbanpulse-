@@ -2,7 +2,9 @@ package com.urbanpulse.backend.search;
 
 import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentSearchCandidate;
 import com.urbanpulse.backend.incidents.IncidentSearchCandidatePage;
 import com.urbanpulse.backend.incidents.IncidentSearchCriteria;
@@ -42,15 +44,17 @@ public class StaffIncidentInboxService {
     private final IncidentService incidentService;
     private final AssignmentService assignmentService;
     private final UrbanContextService urbanContextService;
+    private final UserDirectory userDirectory;
 
     public StaffIncidentInboxService(CurrentUserService currentUserService, CatalogService catalogService,
                                      IncidentService incidentService, AssignmentService assignmentService,
-                                     UrbanContextService urbanContextService) {
+                                     UrbanContextService urbanContextService, UserDirectory userDirectory) {
         this.currentUserService = currentUserService;
         this.catalogService = catalogService;
         this.incidentService = incidentService;
         this.assignmentService = assignmentService;
         this.urbanContextService = urbanContextService;
+        this.userDirectory = userDirectory;
     }
 
     @Transactional(readOnly = true)
@@ -86,9 +90,8 @@ public class StaffIncidentInboxService {
         StaffInboxOrder order = requestedOrder == null ? StaffInboxOrder.PRIORITY : requestedOrder;
         IncidentSearchCursor cursor = pageToken == null || pageToken.isBlank() ? null : decodeCursor(pageToken, order);
 
-        Set<Long> assignedIncidentIds = filters.departmentId() == null
-                ? null
-                : new HashSet<>(assignmentService.incidentIdsAssignedTo(filters.departmentId()));
+        Set<Long> scopeDepartments = scopeDepartments(filters.departmentId());
+        Set<Long> assignedIncidentIds = scopeDepartments == null ? null : assignedTo(scopeDepartments);
         if (assignedIncidentIds != null && assignedIncidentIds.isEmpty()) {
             return new CursorPage<>(List.of(), null);
         }
@@ -123,6 +126,36 @@ public class StaffIncidentInboxService {
         return new CursorPage<>(matched.stream()
                 .map(candidate -> toSummary(candidate, reportCounts.getOrDefault(candidate.id(), 0)))
                 .toList(), nextPageToken);
+    }
+
+    /**
+     * Los departamentos que limitan la bandeja, o nulo si no hay límite. El técnico solo ve lo asignado a los suyos
+     * (spec search/017); el operador y el administrador, todo, salvo que filtren por un departamento.
+     */
+    private Set<Long> scopeDepartments(Long departmentId) {
+        Set<Role> roles = currentUserService.currentUserRoles();
+        boolean onlyTechnician = roles.contains(Role.TECHNICIAN)
+                && !roles.contains(Role.OPERATOR) && !roles.contains(Role.ADMIN);
+        if (!onlyTechnician) {
+            return departmentId == null ? null : Set.of(departmentId);
+        }
+        Set<Long> own = userDirectory.departmentIdsOf(currentUserService.currentUserId());
+        if (departmentId == null) {
+            return own;
+        }
+        if (!own.contains(departmentId)) {
+            throw new ForbiddenException();
+        }
+        return Set.of(departmentId);
+    }
+
+    /** Lo asignado ahora a esos departamentos, según lifecycle (ADR-0019). */
+    private Set<Long> assignedTo(Set<Long> departments) {
+        Set<Long> ids = new HashSet<>();
+        for (Long department : departments) {
+            ids.addAll(assignmentService.incidentIdsAssignedTo(department));
+        }
+        return ids;
     }
 
     /** Los ids de un lote que pasan los filtros de departamento y distrito, que no aplica incidents. */

@@ -3,7 +3,9 @@ package com.urbanpulse.backend.search;
 import com.urbanpulse.backend.TestcontainersConfiguration;
 import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentStatus;
 import com.urbanpulse.backend.lifecycle.domain.Assignment;
@@ -13,6 +15,7 @@ import com.urbanpulse.backend.urbancontext.ContextQuality;
 import com.urbanpulse.backend.urbancontext.UrbanContextResponse;
 import com.urbanpulse.backend.urbancontext.UrbanSource;
 import com.urbanpulse.backend.urbancontext.domain.UrbanContextRepository;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -29,6 +32,7 @@ import java.util.Set;
 import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest
@@ -43,6 +47,9 @@ class StaffIncidentInboxIntegrationTest {
 
     @MockitoBean
     private CatalogService catalogService;
+
+    @MockitoBean
+    private UserDirectory userDirectory;
 
     @Autowired
     private StaffIncidentInboxService service;
@@ -96,6 +103,37 @@ class StaffIncidentInboxIntegrationTest {
 
         assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(assignedToDepartment);
         assertThat(page.nextPageToken()).isNull();
+    }
+
+    @Test
+    @Transactional
+    @Tag("regression")
+    void search_eachTechnicianOnlySeesWhatIsAssignedToTheirDepartments() {
+        // spec search/017, criterios 1 y 2: dos técnicos de departamentos distintos con los mismos filtros
+        long reporterId = NEXT_REPORTER.getAndIncrement();
+        long lighting = insert(reporterId, "lighting", IncidentPriority.HIGH);
+        long roads = insert(reporterId, "roads", IncidentPriority.HIGH);
+        assignmentRepository.saveAllAndFlush(List.of(
+                Assignment.start(lighting, 87L, 1L, CREATED_AT),
+                Assignment.start(roads, 88L, 1L, CREATED_AT)));
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(userDirectory.departmentIdsOf(501L)).thenReturn(Set.of(87L));
+        when(userDirectory.departmentIdsOf(502L)).thenReturn(Set.of(88L));
+        StaffIncidentInboxFilters reported = new StaffIncidentInboxFilters(
+                Set.of(IncidentStatus.REPORTED), null, null, null, null, null, null);
+
+        when(currentUserService.currentUserId()).thenReturn(501L);
+        var firstTechnician = service.search(reported, 20, null);
+        when(currentUserService.currentUserId()).thenReturn(502L);
+        var secondTechnician = service.search(reported, 20, null);
+
+        assertThat(firstTechnician.items()).extracting(StaffIncidentSummary::id).containsExactly(lighting);
+        assertThat(secondTechnician.items()).extracting(StaffIncidentSummary::id).containsExactly(roads);
+
+        when(catalogService.departmentExists(87L)).thenReturn(true);
+        StaffIncidentInboxFilters otherDepartment = new StaffIncidentInboxFilters(
+                Set.of(IncidentStatus.REPORTED), null, null, null, null, null, 87L);
+        assertThatThrownBy(() -> service.search(otherDepartment, 20, null)).isInstanceOf(ForbiddenException.class);
     }
 
     @Test

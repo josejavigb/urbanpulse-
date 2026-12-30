@@ -20,7 +20,7 @@ Permitir al personal consultar y filtrar las incidencias que debe gestionar desd
 
 ## Criterios de aceptación
 
-1. Dado personal autenticado, cuando consulta la bandeja sin indicar estados, entonces `OPERATOR` recibe incidencias `REPORTED` y `VALIDATED`, `TECHNICIAN` recibe `ASSIGNED` y `ADMIN` puede recibir cualquier estado.
+1. Dado personal autenticado, cuando consulta la bandeja sin indicar estados, entonces `OPERATOR` recibe incidencias `REPORTED` y `VALIDATED`, `TECHNICIAN` recibe `ASSIGNED` y `ADMIN` puede recibir cualquier estado. Desde la spec `search/017`, el `TECHNICIAN` solo recibe las asignadas ahora a sus departamentos.
 2. Dado un filtro explícito de uno o más estados, cuando se consulta la bandeja, entonces esos estados sustituyen el valor inicial por rol y se combinan con los demás filtros.
 3. Dadas incidencias que cumplen filtros de estado, categoría, fecha, prioridad, distrito y/o departamento, cuando se combinan filtros, entonces solo se devuelven incidencias que cumplen todos ellos; el departamento corresponde a la asignación vigente. P2 aplica estado, categoría, fecha y prioridad; P3 aplica el departamento mediante ADR-0014; P5 comprueba el distrito solo en el lote acotado de candidatos de P2.
 4. Dado un intervalo de fechas, cuando se filtra por fecha de creación, entonces los extremos de fecha son inclusivos y se interpretan en `Europe/Madrid`, incluidos los cambios de horario estacional.

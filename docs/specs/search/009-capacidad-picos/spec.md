@@ -8,6 +8,25 @@ fecha: 2026-11-15
 
 # 009 · Preparación de capacidad y pico
 
+## Actualización autorizada · hotfix Exp2 · 28/12/2026
+
+Juanjo autoriza expresamente corregir el presupuesto VUs/cuentas del mapa en
+una rama hotfix desde main, PR contra main y solo scripts/docs, tras la revisión
+de Nacho en #370. Es una corrección del adaptador: mapa puede compartir diez
+cuentas; altas conservan hasta cincuenta distintas. Los manifiestos deben
+registrar ambos presupuestos. KIT_VERSION1.1.0 identifica el cambio; la campaña
+oficial pasa a la futura v0.2.1, sin mover etiquetas ni cambiar aplicación,
+datasetv2/huella, HS256, SLO o configuración efectiva del backend/PG.
+
+Criterios de la corrección:100VUs de mapa autentican solo diez operadores y
+reparten sus tokens; los tres modelos mantienen VUs declarados; altas>50 se
+rechazan; src/frontend/configuración/generadorSQL son idénticos a v0.2.0 y
+la evidencia runtime se verifica sin exponer secretos. Mapa abierto40/80/160/320
+según Nacho; matriz y cualificación adicionales en
+[campaña v0.2.1](campaign-v021/README.md), pendientes de revisión final.
+No modifica Exp3/4 ni activa una campaña o un proveedor. El hito de preparación
+histórico descrito debajo no sustituye este estado vigente.
+
 Issue: [#182](https://github.com/josejavigb/urbanpulse-/issues/182).
 
 > **Nota (2026-12-10):** con el reparto vigente (`docs/reparto.md`, Q2), el kit común de k6 es de Nacho (spec [`shared/002`](../../../../docs/specs/shared/002-kit-k6-y-linea-base/spec.md), #338): donde aquí dice Fernando para el kit, sus cuentas, sus métricas o sus SLO, léase Nacho. La capacidad sigue siendo de Juanjo y el pico, de Javi. Lo autorizó Juanjo en la revisión de #338.
