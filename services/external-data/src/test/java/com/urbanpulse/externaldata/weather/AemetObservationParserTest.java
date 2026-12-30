@@ -8,6 +8,19 @@ import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
 class AemetObservationParserTest {
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
+    void parse_declaredLatin9_preservesNonAsciiAndHashOfOriginalBytes() throws Exception {
+        var charset = java.nio.charset.Charset.forName("ISO-8859-15");
+        byte[] raw = ("[" + row("2026-12-26T05:00:00Z", "").replace("RINCON", "Rincón €") + "]").getBytes(charset);
+        var result = parser.parse(raw, Files.readAllBytes(sample("aemet-metadatos.json")), INGESTED, charset);
+        var observation = result.observations().get(0);
+        assertThat(observation.stationName()).isEqualTo("Rincón €");
+        assertThat(observation.contentHash()).isEqualTo(java.util.HexFormat.of().formatHex(
+                java.security.MessageDigest.getInstance("SHA-256").digest(raw)));
+        assertThatThrownBy(() -> parser.parse(raw, Files.readAllBytes(sample("aemet-metadatos.json")), INGESTED))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
     private final AemetObservationParser parser = new AemetObservationParser();
     private static final Instant INGESTED = Instant.parse("2026-12-26T17:08:00Z");
 

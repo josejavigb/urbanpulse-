@@ -30,6 +30,10 @@ public final class AemetObservationParser {
     private static final int MAX_BYTES = 2 * 1024 * 1024;
 
     public Result parse(byte[] bytes, byte[] metadata, Instant ingestedAt) {
+        return parse(bytes, metadata, ingestedAt, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    public Result parse(byte[] bytes, byte[] metadata, Instant ingestedAt, java.nio.charset.Charset dataCharset) {
         if (metadata == null || metadata.length > 256 * 1024) throw invalid();
         JsonNode fields;
         try { fields = JSON.readTree(metadata).get("campos"); }
@@ -50,17 +54,25 @@ public final class AemetObservationParser {
             }
             if (matches != 1) throw invalid();
         }
-        return parse(bytes, ingestedAt, sha256(metadata));
+        return parse(bytes, ingestedAt, sha256(metadata), dataCharset);
     }
 
     Result parse(byte[] bytes, Instant ingestedAt, String metadataHash) {
+        return parse(bytes, ingestedAt, metadataHash, java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private Result parse(byte[] bytes, Instant ingestedAt, String metadataHash, java.nio.charset.Charset dataCharset) {
         Objects.requireNonNull(ingestedAt, "ingestedAt");
         if (metadataHash == null || metadataHash.isBlank() || bytes == null || bytes.length > MAX_BYTES) {
             throw invalid();
         }
         JsonNode rows;
-        try { rows = JSON.readTree(bytes); }
-        catch (RuntimeException e) { throw invalid(); }
+        try {
+            String decoded = dataCharset.newDecoder().decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+            if (java.nio.charset.StandardCharsets.UTF_8.equals(dataCharset) && decoded.startsWith("\ufeff")) decoded = decoded.substring(1);
+            rows = JSON.readTree(decoded);
+        }
+        catch (RuntimeException | java.nio.charset.CharacterCodingException e) { throw invalid(); }
         if (rows == null || !rows.isArray() || rows.isEmpty()) throw invalid();
         String contentHash = sha256(bytes);
         var observations = new ArrayList<WeatherStore.Observation>();

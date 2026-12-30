@@ -13,7 +13,11 @@ Nacho rechaza libs/urban-data en [su revisión](https://github.com/josejavigb/ur
 Fernando acepta expresamente copia por proceso y Resilience4j2.4.0 en
 [su respuesta](https://github.com/josejavigb/urbanpulse-/pull/402#issuecomment-8155710234).
 Se aplica esa autorización, no se crea biblioteca ni se cambia el build del equipo.
-Nacho ofreció formalizar ADR-0006/AGENTS.md; P5 no edita esos archivos comunes.
+Nacho pide formalizar ADR-0006/AGENTS.md en su aprobación de#402 y Juanjo
+autoriza atenderlo: modificación textual acotada a una implementación por
+proceso, con los mismos fixtures/casos/valores. No cambia el algoritmo ni otro
+módulo; se solicita revisión a Nacho. GeoDistanceTest/GeoTerritoryTest son
+idénticos tras adaptar solo paquete/imports, comprobado mecánicamente.
 
 - Ficheros propios: geo/GeoPoint,GeoDistance,GeoBoundingBox,GeoPolygon;
   catalog/GeoJsonCatalogParser y UrbanSource. Copia mecánica del monolito con
@@ -174,6 +178,18 @@ Nacho ofreció formalizar ADR-0006/AGENTS.md; P5 no edita esos archivos comunes.
 - [ ] Hecho.
 
 ## 7. Operación, contrato y verificación final
+
+30/12, evidencia real de Juanjo recibida: datos text/plain ISO-8859-15; operación
+y metadatos JSON UTF8. Corrección restringida por fase/charset, decoder estricto,
+bytes/huellas originales conservados hasta el normalizador; pruebas con «Rincón €»
+sintético, MIME/fases indebidas,UTF8malformado ynoJSON. Suite completa propia:
+**169tests,0fallos/errores/skips**, BUILD SUCCESS. No se repite consulta real.
+Logging de fallos inesperados añade solo clase de excepción, sin mensaje/causa;
+la prueba de redacción exige IllegalStateException y ausencia del secreto.
+ADR0006/AGENTS se alinean con el acuerdo ya revisado por Nacho/Fernando;
+GeoDistanceTest y GeoTerritoryTest idénticos tras adaptar paquete/imports.
+Docker sigue sin construir en este entorno por descarga de Maven; no se
+presenta como prueba desplegada ni se sustituyen imágenes para ocultarlo.
 
 Corrección de revisión de Fernando: plazo municipal tras fallo15min, manteniendo
 PT24H tras éxito. MunicipalImportIntegrationTest reproduce en rojo el intento

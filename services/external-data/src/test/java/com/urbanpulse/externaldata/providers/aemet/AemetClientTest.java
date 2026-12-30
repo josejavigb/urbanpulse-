@@ -15,6 +15,57 @@ import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
 class AemetClientTest {
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
+    void fetch_observedLatin9PlainData_preservesRawBytesAndDecodesNonAscii() {
+        byte[] raw = "[{\"ubi\":\"Rincón €\"}]".getBytes(java.nio.charset.Charset.forName("ISO-8859-15"));
+        server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/data")).andExpect(headerDoesNotExist("api_key"))
+                .andRespond(withSuccess(raw, MediaType.parseMediaType("text/plain;charset=ISO-8859-15")));
+        server.expect(requestTo(ROOT + "/metadata")).andRespond(withSuccess("{\"unidad\":\"precipitación\"}", MediaType.APPLICATION_JSON));
+        var result = client().fetch("6175X", "private-test-key");
+        assertThat(result.data()).containsExactly(raw);
+        assertThat(result.dataCharset()).isEqualTo(java.nio.charset.Charset.forName("ISO-8859-15"));
+        assertThat(new String(result.data(), result.dataCharset())).contains("Rincón €");
+        server.verify();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
+    void fetch_otherPlainTypesOrWrongPhase_remainRejected() {
+        for (String type : new String[]{"text/plain", "text/plain;charset=UTF-8", "text/html;charset=ISO-8859-15", "application/octet-stream"}) {
+            server.reset();
+            server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data"), MediaType.APPLICATION_JSON));
+            server.expect(requestTo(ROOT + "/data")).andRespond(withSuccess("[]", MediaType.parseMediaType(type)));
+            assertThatThrownBy(() -> client().fetch("6175X", "key")).isInstanceOf(AemetClient.ProviderException.class);
+            server.verify();
+        }
+        server.reset();
+        server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data"), MediaType.parseMediaType("text/plain;charset=ISO-8859-15")));
+        assertThatThrownBy(() -> client().fetch("6175X", "key")).isInstanceOf(AemetClient.ProviderException.class);
+        server.verify();
+    }
+
+    @Test
+    @org.junit.jupiter.api.Tag("regression")
+    void fetch_plainMetadataAndMalformedUtf8OrNonJsonData_remainRejectedWithoutRetry() {
+        server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data"), MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/data")).andRespond(withSuccess("[]", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(ROOT + "/metadata")).andRespond(withSuccess("{}", MediaType.parseMediaType("text/plain;charset=ISO-8859-15")));
+        assertThatThrownBy(() -> client().fetch("6175X", "private-test-key")).isInstanceOf(AemetClient.ProviderException.class)
+                .hasMessageNotContaining("private-test-key");
+        server.verify();
+        for (byte[] bytes : new byte[][]{new byte[]{91,34,(byte)0xc3,40,34,93}, "<html>bad</html>".getBytes(java.nio.charset.StandardCharsets.UTF_8)}) {
+            server.reset();
+            server.expect(requestTo(OPERATION)).andRespond(withSuccess(envelope(ROOT + "/data"), MediaType.APPLICATION_JSON));
+            server.expect(requestTo(ROOT + "/data")).andRespond(withSuccess(bytes, MediaType.APPLICATION_JSON));
+            server.expect(requestTo(ROOT + "/metadata")).andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+            var failure = catchThrowableOfType(() -> client().fetch("6175X", "key"), AemetClient.ProviderException.class);
+            assertThat(failure.transientFailure()).isFalse();
+            assertThat(failure.getCause()).isNull();
+            server.verify();
+        }
+    }
     private static final String ROOT = "https://opendata.aemet.es";
     private static final String OPERATION = ROOT + "/opendata/api/observacion/convencional/datos/estacion/6175X";
     private MockRestServiceServer server;

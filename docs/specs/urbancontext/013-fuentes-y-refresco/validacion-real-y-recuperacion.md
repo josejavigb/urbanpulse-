@@ -159,3 +159,23 @@ esperado, resultado y evidencia. Una prueba no ejecutada queda «pendiente».
 Al terminar: `dc stop external-data-service external-data-db`; conservar volumen
 y evidencias. No hay limpieza destructiva automática. Solo compartir extractos
 saneados, nunca el fichero de entorno, volcados completos ni claves.
+
+## Contribución P5 a arquitectura final (#389) y AWS
+
+Conservar SHA de cada proceso, imagen/JVM/PG y configuración saneada de modos,
+intervalos/cuota/radio/edad. Registrar explícitamente qué proveedores y entregas
+estaban activos: no acreditar la arquitectura final con todos apagados. Correlacionar
+HTTP/outbox del monolito con CPU/RAM/JDBC/HTTP/recibos/refresco/frescura del
+servicio externo; separar esperas del proveedor de resolución local y recoger
+caída/recuperación con tiempos reales. No copiar los resultados Exp2 a esta medición.
+
+Para el despliegue acordado por el equipo: servicio y PostgreSQL propios, puertos
+de negocio/gestión solo en la red autorizada, clave de servicio/AEMET mediante
+el mecanismo de secretos existente, egress HTTPS oficial con FNMT municipal y
+TLS intacto. Readiness de proceso/BD separada de disponibilidad de proveedores;
+backup/restauración de recibos/fotos independiente de la retención meteorológica.
+P5 entrega OpenAPI externo y actualización de sus nodos C4 cuando la función
+exista; la infraestructura AWS y los permisos comunes se coordinan con su dueño.
+No se introducen nuevos recursos, librerías ni cuotas de rendimiento sin el plan
+aprobado y evidencia. 014 sigue pendiente de aprobación/implementación, no se
+presenta como servicio de contexto integrado por existir únicamente013.

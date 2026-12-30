@@ -83,6 +83,12 @@ se afirma cobertura de toda Málaga ni meteorología exacta de cada calle.
 
 ## Descarga, persistencia y fiabilidad
 
+Contrato HTTP AEMET contrastado por Juanjo el30/12: ver
+[cabeceras/charset/hashes](samples/aemet-cabeceras-20261230.md). Solo datos
+acepta además text/plain;charset=ISO-8859-15. Operación/metadatos mantienen
+JSON UTF8; el resto de MIME/charsets no se amplía. Decodificación estricta
+según declaración; hashes de bytes originales y ninguna URL temporal persistida.
+
 Tras fallo municipal, siguiente intento a15min, como confirma Fernando en#402;
 tras éxito se conserva el intervalo municipal configurado (PT24H inicial).
 No se reinicia ni borra una copia válida para forzar descargas. La regresión

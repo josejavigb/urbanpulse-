@@ -2,6 +2,9 @@ package com.urbanpulse.externaldata.providers.aemet;
 
 import java.net.URI;
 import java.net.http.HttpClient;
+import java.nio.ByteBuffer;
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
@@ -31,11 +34,12 @@ public final class AemetClient {
     private final Retry retry;
     private final CircuitBreaker circuit;
 
-    public record Download(byte[] data, byte[] metadata, String metadataHash) {
+    public record Download(byte[] data, byte[] metadata, String metadataHash, Charset dataCharset) {
         public Download { data = data.clone(); metadata = metadata.clone(); }
         @Override public byte[] data() { return data.clone(); }
         @Override public byte[] metadata() { return metadata.clone(); }
     }
+    private record Body(byte[] bytes, Charset charset) { }
 
     /** Status 0: validación, transporte o presupuesto. Los estados de proveedor se conservan para la política de refresco. */
     public static final class ProviderException extends RuntimeException {
@@ -89,7 +93,7 @@ public final class AemetClient {
     public Download fetch(String station, String apiKey) {
         if (station == null || !station.matches("[A-Za-z0-9]{1,32}") || apiKey == null || apiKey.isBlank()
                 || apiKey.chars().anyMatch(c -> c < 33 || c > 126)) throw new IllegalArgumentException("Invalid AEMET configuration");
-        byte[] envelope = get(URI.create(ROOT + "/opendata/api/observacion/convencional/datos/estacion/" + station), apiKey, 65536);
+        Body envelope = get(URI.create(ROOT + "/opendata/api/observacion/convencional/datos/estacion/" + station), apiKey, 65536, false);
         JsonNode node = tree(envelope);
         JsonNode status = node.get("estado");
         if (status == null || !status.isIntegralNumber() || status.intValue() != 200) {
@@ -98,21 +102,21 @@ public final class AemetClient {
         // Validate both destinations before consuming download budget. Never cache or reuse expiring URLs.
         URI dataUri = destination(node.get("datos"));
         URI metadataUri = destination(node.get("metadatos"));
-        byte[] data = get(dataUri, null, 2 * 1024 * 1024);
-        byte[] metadata = get(metadataUri, null, 256 * 1024);
+        Body data = get(dataUri, null, 2 * 1024 * 1024, true);
+        Body metadata = get(metadataUri, null, 256 * 1024, false);
         if (!tree(data).isArray() || !tree(metadata).isObject()) throw new ProviderException(0, null);
-        return new Download(data, metadata, hash(metadata));
+        return new Download(data.bytes(), metadata.bytes(), hash(metadata.bytes()), data.charset());
     }
 
-    private byte[] get(URI uri, String key, int maximumBytes) {
-        Supplier<byte[]> call = () -> getOnce(uri, key, maximumBytes);
+    private Body get(URI uri, String key, int maximumBytes, boolean dataPhase) {
+        Supplier<Body> call = () -> getOnce(uri, key, maximumBytes, dataPhase);
         if (retry != null) call = Retry.decorateSupplier(retry, call);
         if (circuit != null) call = CircuitBreaker.decorateSupplier(circuit, call);
         try { return call.get(); }
         catch (CallNotPermittedException e) { throw new ProviderException(0, null); }
     }
 
-    private byte[] getOnce(URI uri, String key, int maximumBytes) {
+    private Body getOnce(URI uri, String key, int maximumBytes, boolean dataPhase) {
         if (!reserveCall.getAsBoolean()) throw new ProviderException(0, null);
         try {
             var request = rest.get().uri(uri);
@@ -121,12 +125,18 @@ public final class AemetClient {
                 int status = response.getStatusCode().value();
                 if (status != 200) throw new ProviderException(status, response.getHeaders().getFirst("Retry-After"));
                 var type = response.getHeaders().getContentType();
-                if (type == null || !(type.getSubtype().equals("json") || type.getSubtype().endsWith("+json"))) {
+                if (type == null) throw new ProviderException(0, null);
+                Charset charset = type.getCharset();
+                boolean json = type.getType().equals("application")
+                        && (type.getSubtype().equals("json") || type.getSubtype().endsWith("+json"));
+                boolean observedPlain = dataPhase && type.getType().equals("text") && type.getSubtype().equals("plain")
+                        && Charset.forName("ISO-8859-15").equals(charset);
+                if (!(json && (charset == null || StandardCharsets.UTF_8.equals(charset))) && !observedPlain) {
                     throw new ProviderException(0, null);
                 }
                 byte[] body = response.getBody().readNBytes(maximumBytes + 1);
                 if (body.length == 0 || body.length > maximumBytes) throw new ProviderException(0, null);
-                return body;
+                return new Body(body, charset == null ? StandardCharsets.UTF_8 : charset);
             });
         } catch (ProviderException e) {
             throw e;
@@ -143,12 +153,14 @@ public final class AemetClient {
         }
     }
 
-    private static JsonNode tree(byte[] bytes) {
+    private static JsonNode tree(Body body) {
         try {
-            JsonNode result = JSON.readTree(bytes);
+            String decoded = body.charset().newDecoder().decode(ByteBuffer.wrap(body.bytes())).toString();
+            if (StandardCharsets.UTF_8.equals(body.charset()) && decoded.startsWith("\ufeff")) decoded = decoded.substring(1);
+            JsonNode result = JSON.readTree(decoded);
             if (result == null || result.isNull()) throw new ProviderException(0, null);
             return result;
-        } catch (RuntimeException e) { throw new ProviderException(0, null); }
+        } catch (RuntimeException | java.nio.charset.CharacterCodingException e) { throw new ProviderException(0, null); }
     }
 
     private static URI destination(JsonNode node) {

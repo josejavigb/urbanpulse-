@@ -59,7 +59,7 @@ public final class AemetRefreshCoordinator {
             int rejected = 0;
             for (String station : stations) {
                 var download = client.fetch(station, apiKey);
-                var normalized = parser.parse(download.data(), download.metadata(), clock.instant());
+                var normalized = parser.parse(download.data(), download.metadata(), clock.instant(), download.dataCharset());
                 if (normalized.observations().stream().anyMatch(o -> !o.stationId().equals(station))) {
                     throw new IllegalArgumentException("Unexpected AEMET station");
                 }
