@@ -48,6 +48,7 @@ const initialStatusesHint: Record<string, string> = {
 const inboxErrors: Record<string, UserMessage> = {
   INVALID_PAGE_TOKEN: { title: 'La lista ha cambiado.', detail: 'Vuelve a cargarla desde el principio.' },
   VALIDATION_ERROR: { title: 'Revisa los filtros y vuelve a intentarlo.' },
+  FORBIDDEN: { title: 'No puedes ver las incidencias de ese departamento.', detail: 'Elige uno de los tuyos.' },
 }
 
 export function InboxPage() {
@@ -224,7 +225,10 @@ export function InboxPage() {
 
   const categoryOptions = categories.flatMap(({ id, name }) =>
     id == null || name == null ? [] : [{ value: String(id), label: name }])
-  const departmentOptions = departments.flatMap(({ id, name }) =>
+  // El técnico solo elige entre sus departamentos: la bandeja le limita a ellos (spec search/017)
+  const isTechnician = user?.role === 'TECHNICIAN'
+  const departmentSource: { id?: number; name?: string }[] = isTechnician ? user?.departments ?? [] : departments
+  const departmentOptions = departmentSource.flatMap(({ id, name }) =>
     id == null || name == null ? [] : [{ value: String(id), label: name }])
   const districtOptions = districts.flatMap(({ externalId, name }) =>
     externalId == null || name == null ? [] : [{ value: externalId, label: name }])
@@ -293,7 +297,7 @@ export function InboxPage() {
               placeholder="Todos los distritos"
               onChange={districtId => applyFilters({ ...filters, districtId })} />
             <SelectField label="Departamento" value={filters.departmentId} options={departmentOptions}
-              placeholder="Todos los departamentos"
+              placeholder={isTechnician ? 'Todos mis departamentos' : 'Todos los departamentos'}
               onChange={departmentId => applyFilters({ ...filters, departmentId })} />
             <div className="up-inbox__filter-actions">
               <Button type="button" variant="secondary"

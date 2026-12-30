@@ -104,4 +104,23 @@ public interface IncidentFactRepository extends JpaRepository<IncidentFact, Long
     @Query(value = "select district_id from incident_fact_districts where incident_id = :incidentId "
             + "order by district_id", nativeQuery = true)
     List<String> districtsOf(@Param("incidentId") long incidentId);
+
+    /** Marca un evento como aplicado: 1 la primera vez y 0 si ya lo estaba (spec search/016). */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "insert into search_applied_events (event_key, applied_at) values (:eventKey, :appliedAt) "
+            + "on conflict (event_key) do nothing", nativeQuery = true)
+    int markApplied(@Param("eventKey") String eventKey, @Param("appliedAt") Instant appliedAt);
+
+    @Query(value = "select report_count from incident_facts where incident_id = :incidentId", nativeQuery = true)
+    Integer reportCountOf(@Param("incidentId") long incidentId);
+
+    /** Suma (o resta) reportes, sin bajar nunca de uno: una incidencia vigente tiene al menos el suyo. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "update incident_facts set report_count = greatest(report_count + :delta, 1) "
+            + "where incident_id = :incidentId", nativeQuery = true)
+    void addReports(@Param("incidentId") long incidentId, @Param("delta") int delta);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query(value = "delete from incident_facts where incident_id = :incidentId", nativeQuery = true)
+    void deleteFact(@Param("incidentId") long incidentId);
 }

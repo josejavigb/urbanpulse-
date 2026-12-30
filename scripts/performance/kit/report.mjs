@@ -11,7 +11,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, basename } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { OPERATIONS, sloFor, submetric } from './slo.mjs';
+import { OPERATIONS, sloFor, submetric, VOLUME_OPERATIONS } from './slo.mjs';
 import { seconds } from './scenarios.mjs';
 
 /** Lo que interesa de un summary.json para una operación. Puro. */
@@ -118,7 +118,7 @@ function loadCondition(dir) {
     const metaFile = join(dir, name, 'meta.json');
     const meta = existsSync(metaFile) ? JSON.parse(readFileSync(metaFile, 'utf8')) : null;
     const summaries = {};
-    for (const op of Object.keys(OPERATIONS)) {
+    for (const op of [...Object.keys(OPERATIONS), ...Object.keys(VOLUME_OPERATIONS)]) {
       const file = join(dir, name, op, 'summary.json');
       if (existsSync(file)) summaries[op] = JSON.parse(readFileSync(file, 'utf8'));
     }

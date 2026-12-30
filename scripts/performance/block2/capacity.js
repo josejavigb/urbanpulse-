@@ -39,7 +39,7 @@ if (samples) {
 }
 export function setup() {
   const role = profile.operation === 'map' ? 'operator' : 'citizen';
-  return { tokens: loginAll(accountSet('volume', { [role]: binding.budget })) };
+  return { tokens: loginAll(accountSet('volume', { [role]: binding.accountCount })) };
 }
 export function run(data) {
   const action = () => {

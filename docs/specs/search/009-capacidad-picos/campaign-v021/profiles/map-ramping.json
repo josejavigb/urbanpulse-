@@ -1,0 +1,53 @@
+{
+  "experiment": 2,
+  "operation": "map",
+  "purpose": "official-candidate-v021",
+  "warmupSeconds": 30,
+  "gracefulStopSeconds": 5,
+  "model": "ramping-arrival-rate",
+  "startRate": 1,
+  "preAllocatedVUs": 50,
+  "maxVUs": 100,
+  "stages": [
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 40
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 40
+    },
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 80
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 80
+    },
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 160
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 160
+    },
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 320
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 320
+    }
+  ]
+}
