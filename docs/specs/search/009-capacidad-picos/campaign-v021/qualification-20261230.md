@@ -139,6 +139,8 @@ Hikari/CPU refuerzan la evidencia, sin establecer una causa raíz única.
 Primero conservar originales y recopilar diagnóstico de solo lectura (guía
 diagnostico-cualificacion.md): Prometheus histórico,Hikari,GC,CPU y estado del
 host/cgroup. Alinear con fases desde meta/summary; serie ausente=no medida.
-Nacho debe confirmar si procede repetir una cualificación con mismas condiciones
-tras revisar el host, o acordar un cambio documentado de VUs/protocolo. No se
-realiza ninguna de las dos acciones automáticamente ni se cambia el tag.
+Decisión posterior, 30/12: [Nacho](https://github.com/josejavigb/urbanpulse-/pull/370#issuecomment-8225540877)
+y Juanjo autorizan las oficiales sin repetir cualificación ni modificar cuotas,
+Hikari, maxVUs, perfiles o aplicación. Se informa la censura por concurrencia
+junto a latencias, tasa ofrecida/real y descartes. Este intento sigue fallido y
+preliminar: no se convierte en repetición oficial ni prueba capacidad máxima.

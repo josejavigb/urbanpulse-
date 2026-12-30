@@ -4,8 +4,10 @@
 320/s ofrecidas,222,3083/s realizadas,11724descartes(30,53%),100VUs agotados y
 latencias fuera de SLO. No oficial ni capacidad máxima. CSV contrastado y
 análisis en [evidencia preliminar](../specs/search/009-capacidad-picos/campaign-v021/qualification-20261230.md).
-Las tablas oficiales permanecen sin resultados; repetir/ajustar protocolo requiere
-acuerdo de Nacho, no una selección de intentos favorables.
+Las tablas oficiales permanecen sin resultados. Nacho (30/12) y Juanjo autorizan
+continuar sin repetir cualificación ni cambiar aplicación/cuotas/perfiles/VUs.
+Los niveles con descartes o VUs agotados se informarán como censurados, sin
+atribuir todos los descartes al servidor ni declarar capacidad máxima.
 
 Diagnóstico histórico añadido: CPU backend≈99,17–99,97%normalizado en7muestras,
 Hikari10/10 y61–83esperando en8muestras,adquisición media móvil hasta492,607ms;
@@ -13,7 +15,7 @@ cola0 a11:52:15UTC. Heap274,671MiB yrate deGCyoung≤0,023313s/s en la serie
 exportada. Cgroup/WSL/Windows posteriores no reconstruyen throttling/swap del
 ensayo. Son observaciones preliminares, sin causa raíz única ni capacidad máxima.
 
-**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** referencia v0.2.1 publicada, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414; pendiente de cualificación320, identidad efectiva y campaña en el ordenador del responsable. Seis pilotos v0.2.0 preliminares conservados.
+**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** referencia v0.2.1 publicada, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414; identidad Git/Compose acreditada en el PC; campaña autorizada con protocolo de censura documentado, aún sin resultados oficiales. Seis pilotos v0.2.0 preliminares conservados.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
 
@@ -23,7 +25,7 @@ Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), e
 
 Operaciones independientes: `incident_map` (`GET /api/v1/search/map-incidents`, OPERATOR) y `create_incident` (`POST /api/v1/incidents`, CITIZEN). No se mezclan las latencias de ambas ni se consulta el detalle por cada punto. El pico mixto corresponde al experimento 3 de Javier.
 
-Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. El kit conjunto1.1.0 incorpora #373/#380/#414; los SLO de ambas operaciones no cambian frente a kit1.0.0/v0.2.0. Aplicación, dataset y configuración versionada iguales, comprobadas sobre main95200f5e. Falta acreditar configuración efectiva del PC/tag. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
+Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. El kit conjunto1.1.0 incorpora #373/#380/#414; los SLO de ambas operaciones no cambian frente a kit1.0.0/v0.2.0. Aplicación, dataset y configuración versionada iguales, comprobadas sobre main95200f5e. Identidad efectiva acreditada por Juanjo en la cualificación; comprobarla antes de las tandas. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
 
 ## 2. Diseño
 
@@ -39,12 +41,12 @@ Una operación por ejecución; al menos **tres repeticiones por configuración**
 
 | Parámetro | Regla y procedencia | Valor oficial |
 |---|---|---|
-| Código y entorno | Tag/SHA limpio y máquina del responsable | Futuro tagv0.2.1; aplicación idéntica a0caed20e/v0.2.0; Windows/WSL2 i7-9700/16GB, cuotas en guía |
+| Código y entorno | Tag/SHA limpio y máquina del responsable | v0.2.1/9934ae72; aplicación idéntica a0caed20e/v0.2.0; Windows/WSL2 i7-9700/16GB, cuotas en guía |
 | Dataset | Tamaño, semilla, fecha, versión, Flyway, huella y verified_at | v2/N10000/42/2026-11-01; conservar referencia existente y comprobar huella |
-| Carga | Una operación por configuración, tres repeticiones | Altas10/20/40 y cerrado10/25/50; mapa abierto40/80/160/320; presupuesto/cerrado final en revisión de Nacho |
+| Carga | Una operación por configuración, tres repeticiones | Altas10/20/40 y cerrado10/25/50; mapa abierto40/80/160/320; cerrado10/25/50/100 y preasignados50/máximo100 con diez cuentas compartidas aprobados |
 | Duraciones y pacing | JSON versionados, ≤50min | Mesetas120s, rampas15s, warmup30s, grace5s; cerrado pacing1s |
 | Análisis de degradación | Confirmado por Nacho28/12 | K=3ventanas completas10s,≥100muestras,p95>2×referencia local,confirmación2/3 |
-| SLO | No editar durante campaña |2026-12-08; kit previsto1.1.0, fijar SHA efectivo tras tag |
+| SLO | No editar durante campaña |2026-12-08; kit1.1.0, SHA9934ae72 |
 | Muestras de altas | José; huellas/particiones originales |43750 para cerrado/creciente y10000 para fijas; distribución sintética aceptada como limitación |
 
 Generar `operations.json` desde el perfil: registra niveles, duraciones y huella de muestras. Dimensionar los VUs con la duración de iteración de exp1, incluido pacing, y la tasa prevista. Comprobar cuentas, muestras y recursos antes de fijar las tasas.
@@ -73,7 +75,7 @@ scriptVersion2 y la referencia v0.2.0 existente, sin regeneración. Huella:
 Los seis pilotos conservan tag0caed20e, kit1.0.0 y cuotas/metadatos originales;
 no son repeticiones oficialesv021. Solo cambian scripts/kit, no aplicación ni
 configuración medida. Verificar identidad Git, Compose efectivo y meta con
-reference.mjs; falta hacerlo en el PC sobre el tag final, no se presume probado.
+reference.mjs; ambas identidades acreditadas por Juanjo en el intento preliminar.
 
 ### Fases y suficiencia de evidencia
 
@@ -84,7 +86,7 @@ Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ve
 ## 3. Cómo reproducirlo
 
 Seguir la [guía Windows v0.2.1](../specs/search/009-capacidad-picos/campaign-v021/README.md)
-después de revisión/tag y una cualificación adicional del adaptador. No ejecutar
+con el protocolo autorizado por Nacho y Juanjo, sin repetir cualificación. No ejecutar
 los comandos de la propuesta anteriorv020 ni regenerar la referencia existente.
 
 ```bash
