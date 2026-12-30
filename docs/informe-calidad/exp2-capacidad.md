@@ -7,6 +7,12 @@ análisis en [evidencia preliminar](../specs/search/009-capacidad-picos/campaign
 Las tablas oficiales permanecen sin resultados; repetir/ajustar protocolo requiere
 acuerdo de Nacho, no una selección de intentos favorables.
 
+Diagnóstico histórico añadido: CPU backend≈99,17–99,97%normalizado en7muestras,
+Hikari10/10 y61–83esperando en8muestras,adquisición media móvil hasta492,607ms;
+cola0 a11:52:15UTC. Heap274,671MiB yrate deGCyoung≤0,023313s/s en la serie
+exportada. Cgroup/WSL/Windows posteriores no reconstruyen throttling/swap del
+ensayo. Son observaciones preliminares, sin causa raíz única ni capacidad máxima.
+
 **Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** referencia v0.2.1 publicada, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414; pendiente de cualificación320, identidad efectiva y campaña en el ordenador del responsable. Seis pilotos v0.2.0 preliminares conservados.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.

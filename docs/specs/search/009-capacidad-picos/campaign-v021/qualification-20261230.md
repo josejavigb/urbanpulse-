@@ -60,7 +60,45 @@ no hay serie de swap/throttling ni evidencia suficiente de swap sostenido.
 - No estimar VUs necesarios usando p50/p95 como si fueran latencia media. Hace
   falta la media y ventanas/ocupación, además del margen y condiciones del host.
 
-## Siguiente decisión
+## Diagnóstico histórico recibido y contrastado
+
+Doce originales conservados (9JSON Prometheus y3capturas de runtime/cgroup/WSL).
+Las9respuestas Prometheus tienen status=success; solo se resumen sus series,
+sin reinterpretar una serie ausente como cero. Windows procede del comunicado
+del responsable, no de un fichero adicional de estos12.
+
+- Backend process_cpu_usage: siete muestras consecutivas de0,9916667–0,9996667,
+  11:50:30–11:52:00UTC. Esta razón normalizada no se equipara directamente al
+  porcentaje Docker por núcleo. Cuota efectiva confirmada:cpu.max200000/100000,
+  NanoCpus2000000000,RAM2147483648bytes.
+- HikariPool-1:max10,activas hasta10; ocho muestras de61–83pendientes,
+  11:50:15–11:52:00. Pendientes0 a11:52:15. «Activas» son conexiones prestadas
+  a la aplicación, no necesariamente SQL ejecutándose en PostgreSQL.
+- Adquisición media móvil:max0,492606966s (492,607ms), frente a orden0,2ms
+  previo; es una razón de rates, no p95 de adquisición ni la media exacta de
+  toda la fase. CPU/cola coinciden temporalmente, sin establecer dirección causal.
+- Heap:max288013120bytes=274,671MiB. Única serie GC exportada:G1YoungGeneration,
+  endofminorGC; rate de pausas máx.0,02331318s/s. No es duración máxima de una
+  pausa individual, ni acredita todas las clases de GC. Uptime monotónico en
+  sus21muestras,21,983→321,956s; sin reinicio observado en esa ventana.
+- pg_stat_activity_count:urbanpulse_bench=0 en29muestras;urbanpulse tiene1–2
+  activas. No significa ausencia de SQL de la carga: muestreo/estado de sesión
+  y conexiones prestadas de Hikari son observaciones diferentes. No se afirma
+  que la aplicación apuntara a otra BD sin comprobar su meta/configuración.
+- Cgroup posterior:nr_periods5240,nr_throttled1346,throttled_usec450713501,
+  sin eventos OOM y memory.swap.current0. Contadores acumulados, sin baseline
+  alineado: no se calcula un porcentaje de throttling propio del ensayo.
+- WSL captura12:14:08UTC:9946MiBtotales,7629disponibles,swap0 de3072MiB.
+  No contiene vmstat. Windows comunicado:1020MBdisponibles,paginación1894MB,
+  pico4050MB,62PagesInputPersec. Son datos posteriores, no una serie durante carga.
+
+La evidencia refuerza presión CPU y saturación de conexiones prestadas/cola
+Hikari, junto a censura100VUs. El pool puede ser limitación o consecuencia de
+CPU/tiempo reteniendo conexiones/consultas; no hay causa raíz única demostrada.
+No se amplía Hikari ni se optimiza la aplicación congelada para hacer pasar
+la prueba. Latencia media/fases/VUs del summary/meta siguen sin adjuntarse.
+
+### Decisión de protocolo pendiente
 
 Primero conservar originales y recopilar diagnóstico de solo lectura (guía
 diagnostico-cualificacion.md): Prometheus histórico,Hikari,GC,CPU y estado del
