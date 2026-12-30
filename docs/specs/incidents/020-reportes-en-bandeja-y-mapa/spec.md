@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: incidents
 rf: [RF07, RF08]
 autor: Fernando Pinilla Molina

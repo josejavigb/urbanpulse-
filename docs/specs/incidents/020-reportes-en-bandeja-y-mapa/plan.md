@@ -22,10 +22,11 @@ Spec: [spec.md](spec.md) · Issues: #197 y #390
   - `IncidentService.java`: `reportCountsOf`, que con una lista vacía no consulta; y `findForMap`, que rellena el recuento en sus dos salidas (personal y técnico) después de aplicar el límite.
   - `IncidentMapCandidate.java`: `reportCount`. Conserva un constructor con los nueve campos de hoy, el que usa la consulta JPQL, así que su SQL no cambia.
 - Tests:
-  - `IncidentReportCountIntegrationTest` (nuevo, Testcontainers): recuento con un reporte, tras unir y tras separar; mapa del operador y del técnico; una sola consulta agrupada y solo con los ids devueltos; ninguna si no hay resultados; y `searchForStaff` sin consultas a `reports` (criterios 1 a 3 y 5 a 7).
+  - `IncidentReportCountIntegrationTest` (nuevo, Testcontainers): recuento con un reporte, tras unir y tras separar, también en el mapa; una sola consulta agrupada, y ninguna sin ids; y `searchForStaff` sin consultas a `reports` (criterios 1 a 3, 6 y 7).
+  - `IncidentMapFacadeTest`: en el mapa del operador y del técnico, un solo recuento y solo con los ids devueltos; ninguno si no hay puntos (criterios 5 y 6).
   - `IncidentMapQueryIntegrationTest`: hoy exige una sola sentencia en el mapa. Pasa a exigir dos, la de siempre y la agrupada. La comprobación sobre la primera no se relaja.
 - Verificar: `./mvnw -Dtest='IncidentReportCount*,IncidentMap*,IncidentInboxSearch*,IncidentQuerySqlCaptureTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Exponerlo en `search`
 
@@ -39,13 +40,13 @@ Spec: [spec.md](spec.md) · Issues: #197 y #390
 - Verificar:
   - `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`
   - `./mvnw -Dtest='StaffIncidentInbox*,IncidentMap*,IncidentFactsBackfill*,OpenApiContractTest,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Datos de prueba del frontend
 
 - Ficheros: `InboxPage.test.tsx` y `MapPage.test.tsx`, con `reportCount: 1` en sus datos tipados. Sin él no compila `tsc -b`. Ningún componente cambia.
 - Verificar: `cd frontend && npm run lint && npm run build && npm test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Cierre
 
@@ -57,14 +58,22 @@ Spec: [spec.md](spec.md) · Issues: #197 y #390
 
 - `spec.md` pasa a `implementada`.
 - En la descripción de la PR, avisar de que la entrada va en `changelog.d/` según la propuesta del equipo, y de que se pasa a `CHANGELOG.md` si no se acepta.
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `./mvnw -B verify` en verde, una vez, al final
-- [ ] Cada criterio de aceptación tiene su test
-- [ ] `docs/api/openapi.json` solo cambia en `StaffIncidentSummary` e `IncidentMapPoint`
-- [ ] `CHANGELOG.md`, `AGENTS.md`, `CONTRIBUTING.md` y la plantilla de PR, sin cambios
+- [x] Suite completa del backend en verde, en tres grupos de clases en paralelo: 3295 tests, 0 fallos, 0 errores, 0 omitidos. Después, `verify` con el último test retocado: BUILD SUCCESS
+- [x] Frontend: lint, build y 989 tests en verde
+- [x] Cada criterio de aceptación tiene su test:
+  - 1 y 3 → `IncidentReportCountIntegrationTest.reportCounts_followMergeAndSplit`
+  - 2 → el mismo y `StaffIncidentInboxIntegrationTest.search_mergedIncidents_returnsTheSurvivorWithAllItsReports`
+  - 4 → `StaffIncidentInboxServiceTest.search_acrossBatches_countsReportsOnceAndOnlyForThePage` y `IncidentReportCountIntegrationTest.reportCountsOf_severalIncidents_usesOneGroupedQueryAndNoneWithoutIds`
+  - 5 → `IncidentMapFacadeTest.findForMap_reportCounts_areAskedOnceAndOnlyForTheReturnedPoints` e `IncidentMapQueryIntegrationTest.findForMap_sql_isOneLimitedProjectionAndOneGroupedReportCount`
+  - 6 → `IncidentMapFacadeTest.findForMap_withoutPoints_doesNotCountReports` y, en la bandeja, `StaffIncidentInboxServiceTest.search_stopsAfterMaxBatchesAndContinuesFromTheLastReadIncident`
+  - 7 → `IncidentReportCountIntegrationTest.searchForStaff_doesNotReadReports`
+  - 8 → `OpenApiContractTest`, `IncidentMapOpenApiContractTest` y los tests web de los dos endpoints
+- [x] `docs/api/openapi.json` solo cambia en `StaffIncidentSummary` e `IncidentMapPoint`
+- [x] `CHANGELOG.md`, `AGENTS.md`, `CONTRIBUTING.md` y la plantilla de PR, sin cambios
 
 ## Qué puede chocar con otras PR
 

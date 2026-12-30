@@ -194,6 +194,8 @@ class StaffIncidentInboxServiceTest {
         assertThat(page.items()).isEmpty();
         verify(incidentService, times(StaffIncidentInboxService.MAX_BATCHES))
                 .searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), any(), eq(1));
+        // Sin incidencias en la página no se pide el recuento de ninguna de las leídas (spec incidents/020)
+        verify(incidentService).reportCountsOf(List.of());
         reset(incidentService);
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), any(), eq(1)))
                 .thenReturn(new IncidentSearchCandidatePage(List.of(), false));
