@@ -22,10 +22,13 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.within;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyDouble;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -53,6 +56,7 @@ class DuplicateDetectionServiceTest {
                 .thenReturn(List.of(nearby));
         when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(10L, 42L)).thenReturn(false);
         givenNewIncidentOfCategory(42L, 1L);
+        givenIncidentText(10L, "Farola apagada");
 
         // when
         service.processIncidentCreated(event);
@@ -77,7 +81,85 @@ class DuplicateDetectionServiceTest {
         when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
                 .thenReturn(List.of(samePoint));
         givenNewIncidentOfCategory(42L, 1L);
+        givenIncidentText(10L, "Farola apagada");
         when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(any(), any())).thenReturn(false);
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then: mismo punto y mismo título (spec search/014, criterio 2)
+        ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
+        verify(repository).save(captor.capture());
+        assertThat(captor.getValue().getSimilarityScore()).isEqualTo(1.0);
+    }
+
+    @Test
+    void processIncidentCreated_similarTextScoresHigherThanDifferentTextAtTheSameDistance() {
+        // given: dos candidatas a ~30 m, una cuenta lo mismo con otras palabras y la otra no (spec search/014, criterio 1)
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
+        IncidentProximityCandidate similar = new IncidentProximityCandidate(
+                10L, 36.71987, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
+        IncidentProximityCandidate different = new IncidentProximityCandidate(
+                11L, 36.71933, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(similar, different));
+        when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(any(), any())).thenReturn(false);
+        givenNewIncident(42L, 1L, "Farola apagada en la esquina");
+        givenIncidentText(10L, "La farola de la esquina no se enciende");
+        givenIncidentText(11L, "Contenedor lleno de basura");
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then: 0,7 · 0,85 + 0,3 · 2/3 frente a 0,7 · 0,85
+        ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
+        verify(repository, times(2)).save(captor.capture());
+        double similarScore = captor.getAllValues().get(0).getSimilarityScore();
+        double differentScore = captor.getAllValues().get(1).getSimilarityScore();
+        assertThat(similarScore).isGreaterThan(differentScore);
+        assertThat(similarScore).isCloseTo(0.795, within(0.01));
+        assertThat(differentScore).isCloseTo(0.595, within(0.01));
+    }
+
+    @Test
+    void processIncidentCreated_samePointWithOtherWordsScoresAboveSameTextFarAway() {
+        // given: en el mismo punto con otras palabras, y a 90 m con el mismo texto (spec search/014, decisión 3)
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
+        IncidentProximityCandidate samePoint = new IncidentProximityCandidate(
+                10L, 36.7196, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
+        IncidentProximityCandidate farAway = new IncidentProximityCandidate(
+                11L, 36.72041, -4.4214, NOW.minusSeconds(3600), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(samePoint, farAway));
+        when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(any(), any())).thenReturn(false);
+        givenNewIncident(42L, 1L, "Farola apagada");
+        givenIncidentText(10L, "No luce");
+        givenIncidentText(11L, "Farola apagada");
+
+        // when
+        service.processIncidentCreated(event);
+
+        // then: la cercanía pesa más que el texto (0,70 frente a 0,7 · 0,55 + 0,3 ≈ 0,69)
+        ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
+        verify(repository, times(2)).save(captor.capture());
+        double samePointScore = captor.getAllValues().get(0).getSimilarityScore();
+        double farAwayScore = captor.getAllValues().get(1).getSimilarityScore();
+        assertThat(samePointScore).isCloseTo(0.7, within(1e-9));
+        assertThat(farAwayScore).isCloseTo(0.685, within(0.01));
+        assertThat(samePointScore).isGreaterThan(farAwayScore);
+    }
+
+    @Test
+    void processIncidentCreated_noWordsInCommon_stillCreatesTheCandidateWithProximityOnly() {
+        // given: mismo punto, sin palabras en común (spec search/014, criterio 3)
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
+        IncidentProximityCandidate samePoint = new IncidentProximityCandidate(
+                10L, 36.7196, -4.4214, NOW.minusSeconds(60), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(samePoint));
+        when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(any(), any())).thenReturn(false);
+        givenNewIncidentOfCategory(42L, 1L);
+        givenIncidentText(10L, "Contenedor lleno de basura");
 
         // when
         service.processIncidentCreated(event);
@@ -85,7 +167,24 @@ class DuplicateDetectionServiceTest {
         // then
         ArgumentCaptor<DuplicateCandidate> captor = ArgumentCaptor.forClass(DuplicateCandidate.class);
         verify(repository).save(captor.capture());
-        assertThat(captor.getValue().getSimilarityScore()).isEqualTo(1.0);
+        assertThat(captor.getValue().getSimilarityScore()).isCloseTo(0.7, within(1e-9));
+    }
+
+    @Test
+    void processIncidentCreated_failureReadingTheText_failsWithoutSavingCandidates() {
+        // given: falla la lectura del texto de la candidata (spec search/014, criterio 7)
+        IncidentCreated event = new IncidentCreated(42L, 36.7196, -4.4214, NOW, UUID.randomUUID(), null);
+        IncidentProximityCandidate samePoint = new IncidentProximityCandidate(
+                10L, 36.7196, -4.4214, NOW.minusSeconds(60), IncidentStatus.REPORTED, 1L);
+        when(incidentService.findOpenWithinDistance(anyDouble(), anyDouble(), anyDouble(), any(), anyLong()))
+                .thenReturn(List.of(samePoint));
+        when(repository.existsByOriginalIncidentIdAndDuplicateIncidentId(any(), any())).thenReturn(false);
+        givenNewIncidentOfCategory(42L, 1L);
+        when(incidentService.findById(10L)).thenThrow(new IllegalStateException("database unavailable"));
+
+        // when / then: el listener falla entero y se reintenta
+        assertThatThrownBy(() -> service.processIncidentCreated(event)).isInstanceOf(IllegalStateException.class);
+        verify(repository, never()).save(any());
     }
 
     @Test
@@ -160,8 +259,19 @@ class DuplicateDetectionServiceTest {
 
     // La incidencia nueva del evento, con su categoría: el evento no la trae y el servicio la lee de incidents
     private void givenNewIncidentOfCategory(Long incidentId, Long categoryId) {
-        when(incidentService.findById(incidentId)).thenReturn(new IncidentResponse(incidentId, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), 1L, "Farola apagada",
+        givenNewIncident(incidentId, categoryId, "Farola apagada");
+    }
+
+    private void givenNewIncident(Long incidentId, Long categoryId, String title) {
+        when(incidentService.findById(incidentId)).thenReturn(new IncidentResponse(incidentId, UUID.fromString("5d0f3c1e-8a4b-4f6e-9c2d-1a7b3e5f9d42"), 1L, title,
                 null, categoryId, 36.7196, -4.4214, LocationSource.GPS, 10.0, null, IncidentStatus.REPORTED, null,
                 NOW, NOW));
+    }
+
+    // El texto de una candidata, que el servicio lee para compararlo (spec search/014, decisión 4)
+    private void givenIncidentText(Long incidentId, String title) {
+        when(incidentService.findById(incidentId)).thenReturn(new IncidentResponse(incidentId, UUID.randomUUID(), 1L, title,
+                null, 1L, 36.7196, -4.4214, LocationSource.GPS, 10.0, null, IncidentStatus.REPORTED, null,
+                NOW.minusSeconds(3600), NOW.minusSeconds(3600)));
     }
 }
