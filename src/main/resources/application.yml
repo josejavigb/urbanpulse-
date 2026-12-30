@@ -103,6 +103,8 @@ springdoc:
     path: /swagger-ui.html
 
 urbanpulse:
+  context:
+    mode: ${URBANPULSE_CONTEXT_MODE:local}
   audit:
     # local: la auditoria se guarda solo en audit_logs. remote: ademas se envia al servicio de auditoria (ADR-0022,
     # spec lifecycle/022)
