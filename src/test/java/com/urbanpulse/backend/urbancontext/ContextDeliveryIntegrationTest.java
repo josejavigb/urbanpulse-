@@ -28,6 +28,7 @@ class ContextDeliveryIntegrationTest {
     @Autowired UrbanContextService contexts;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager transactions;
+    @Autowired DistrictCatalogProjection districtCatalog;
     @MockitoBean CurrentUserService users;
     @MockitoBean ServiceDeliveryClient client;
     @BeforeEach void user(){when(users.currentUserId()).thenReturn(1L);}
@@ -75,5 +76,13 @@ class ContextDeliveryIntegrationTest {
         // El test no abandona trabajo pendiente que pueda entregarse con los mocks del método siguiente.
         jdbc.update("delete from event_publication where event_type=? and serialized_event::jsonb->>'incidentId'=?",
                 ContextResolutionRequested.class.getName(),incident.id().toString());
+    }
+    @Test void districtFacadeUsesTheCompleteCopyAndRejectsAnOlderPublication() {
+        Instant at=Instant.now();
+        var current=List.of(new DistrictOption("1","Centro"),new DistrictOption("2","Este"));
+        districtCatalog.publish("catalog-v2",current,at);
+        assertThat(contexts.listDistricts()).isEqualTo(current);
+        districtCatalog.publish("catalog-v1",List.of(new DistrictOption("3","Copia antigua")),at.minusSeconds(1));
+        assertThat(contexts.listDistricts()).isEqualTo(current);
     }
 }
