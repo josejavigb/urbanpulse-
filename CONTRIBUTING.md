@@ -67,7 +67,7 @@ Plantillas y procedimiento completo: [.agents/skills/feature-workflow/](.agents/
 - **Pequeña**, con la plantilla de PR rellena:
   - la spec enlazada;
   - `Closes #N` si termina el issue, o `Refs #N` si es una parte (por ejemplo, la PR de la spec).
-- **CHANGELOG:** cada PR no trivial añade su entrada en `[Unreleased]` de `CHANGELOG.md`.
+- **CHANGELOG:** la PR no edita `CHANGELOG.md`. Si no es trivial, añade su entrada en `changelog.d/<issue>-<slug>.md` ([formato](changelog.d/README.md)).
 - **Contrato:** si cambia la API, la PR trae `docs/api/openapi.json` regenerado (`./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`).
 - **Deuda técnica:** si la spec toma una decisión a conciencia que puede dar problemas, se apunta en `docs/specs/<módulo>/deuda-tecnica.md` en la misma PR.
 - **Para fusionar:** el CI en verde y la aprobación de al menos una persona. Si hay conflictos, trae `develop` a tu rama y resuélvelos tú.
