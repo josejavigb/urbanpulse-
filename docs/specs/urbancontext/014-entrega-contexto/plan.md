@@ -1,9 +1,16 @@
-# Plan propuesto · 014 · Entrega durable e historia del contexto
+# Plan aprobado · 014 · Entrega durable e historia del contexto
 
-Spec: [spec.md](spec.md), DD-002v1, #243. **Pendiente de aprobación formal de
-spec completa y plan; no autoriza build.** Los acuerdos de Fernando/Nacho/Javier
+Spec: [spec.md](spec.md), DD-002v1, #243. **Spec y plan aprobados el 30/12/2026
+por Fernando, Nacho y Javier en #402; autoriza build con las condiciones siguientes.** Los acuerdos de Fernando/Nacho/Javier
 ya registrados se mantienen; no se reabren. #417 está integrada, se consume
-deliverAndRead sin modificar shared.delivery. ADR-0017/activación separados.
+deliverAndRead sin modificar shared.delivery. ADR-0017 aceptado. Orden: pasos 1–3 y weather/panel; IncidentDistrictsChanged;
+unión/split; catálogo paginado al final. Puente solo publica, sin consultas.
+DTO entregado inválido: no disponible, log saneado y métrica, sin lanzar.
+Modo remote en Compose, local en aplicación; conectar las variables existentes
+URBANPULSE_DELIVERY_EXTERNAL_DATA_URL y EXTERNAL_DATA_SERVICE_KEY en Compose,
+.env.example y docs/deployment.md. Weather opcional/panel aprobados.
+Aprobaciones: Fernando issuecomment-8224365485, Nacho pullrequestreview-6562389116
+y Javier pullrequestreview-6564041465 de #402.
 
 ## 1. Contrato y recibos idempotentes en el servicio externo
 
@@ -48,8 +55,7 @@ deliverAndRead sin modificar shared.delivery. ADR-0017/activación separados.
   deliverAndRead. Validar DTO obligatorio; transacción corta inserta foto si no
   existe y retorna después del commit. Red/503/commit fallido quedan pendientes.
   Rechazado/ilegible usa failed_events común; replay manual puede dejar foto
-  ausente (D-UC7), sin callback ni transporte duplicado. Modo local conservado
-  hasta validar el corte; no cambiar el defecto operativo prematuramente.
+  ausente (D-UC7), sin callback ni transporte duplicado. Modo local por defecto en aplicación; remoto por defecto en Compose.
 - Migraciones nuevas solo de P5 para foto/origen/referencia; no alterar
   migraciones integradas ni tablas P2. DTO espejo y configuración de destino.
 - Tests: ContextDeliveryIntegrationTest/ContextRestartIntegrationTest:alta201
@@ -95,7 +101,7 @@ deliverAndRead sin modificar shared.delivery. ADR-0017/activación separados.
   Micrometer/Actuator/Resilience4j y observabilidad; ninguna dependencia nueva.
 - Integración de visualización meteorológica: proponer campo weather opcional
   en UrbanContextResponse, sin convertir UrbanSource municipal en un descargador
-  AEMET. Solo si se aprueba expresamente en esta revisión: modelo/panel propios
+  AEMET. Aprobado expresamente en esta revisión: modelo/panel propios
   frontend/src/features/urbancontext/model.ts,UrbanContextPanel.tsx y sus tests,
   tipos regenerados con el mecanismo vigente. Javier revisa esta integración;
   no tocar navegación/sesión ni pantallas de otros bloques. Si esa ampliación

@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: urbancontext
 rf: [RF21, RF22, RF23, RF24, RF26]
 autor: Juanjo
@@ -10,8 +10,8 @@ fecha: 2026-12-26
 
 Refs #243/#197, DD-002, ADR-0023/0024/0029 aceptados y spec incidents/018.
 Segunda y última spec nueva prevista tras 012: agrupa recepción idempotente,
-respuesta/foto, autenticación, integración del monolito y distritos. Borrador
-para revisión; no autoriza modificar contratos compartidos.
+respuesta/foto, autenticación, integración del monolito y distritos. Aprobada el
+30/12/2026 por Fernando, Nacho y Javier en #402, con las condiciones del plan.
 
 ## Objetivo y alcance
 
@@ -139,9 +139,8 @@ proveedor. Tests: 0/1/N, conjunto vacío, repetición y orden inverso.
 Search elimina la operativa absorbida con `IncidentsMerged` y da de alta la
 separada con `IncidentReportSplit`, sin distrito hasta ese evento. Su relleno
 sigue usando `filterIncidentIdsByDistrict`; no necesita leer tablas de P5.
-La paginación/copia mínima del catálogo externo aún requiere conformidad de
-Nacho; esta respuesta de Javier cierra el contrato de notificación, no inventa
-el transporte ni da por implementadas las fachadas remotas.
+La copia mínima paginada está aprobada por Fernando y Nacho; se implementa al
+final, conservando el catálogo local hasta acreditar su sustitución.
 
 ## Datos e impacto
 
@@ -180,9 +179,9 @@ el consumidor tipado y la entrega al menos una vez sí siguen siendo obligatoria
 2. **Confirmado por Fernando:** copia mínima paginada id/nombre/versión y sincronización de
    distritos antes de retirar datos locales, conservando ADR-0015 y 0/1/N.
    Javier ya confirmó el evento de conjunto completo descrito arriba.
-3. **Aprobación humana pendiente:** spec completa y plan adjunto antes de build.
-   No se vuelven a preguntar los acuerdos anteriores. El plan es propuesta
-   no ejecutable todavía, sin modificar shared.delivery ni módulos ajenos.
+3. **Spec y plan aprobados:** Fernando, Nacho y Javier en #402, 30/12/2026.
+   Se implementan las condiciones incorporadas en el plan, sin modificar
+   shared.delivery ni módulos ajenos.
 
 Relleno retrospectivo aplazado (D-UC5) y revisión de fotos degradadas aplazada
 (D-UC6), por decisión de Fernando compatible con P5. No son preguntas abiertas

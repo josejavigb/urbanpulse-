@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-02
 ---
 
@@ -9,7 +9,7 @@ date: 2026-12-02
 
 [DD-002](../../design-docs/DD-002-servicio-datos-externos.md) propone incorporar meteorología AEMET al contexto de las incidencias de Málaga (RF23), sin bloquear el alta (RF26). Una predicción, una observación pasada y el tiempo consultado hoy no significan lo mismo. La ausencia de información tampoco significa precipitación o temperatura cero.
 
-Este ADR desarrolla esa elección de fuente y semántica. Sigue **proposed**: no implementa ni sustituye ADR vigentes. La extracción del servicio, su BD en contenedor propio, UUID y comunicación durable pertenecen a los ADR comunes coordinados en [#233](https://github.com/josejavigb/urbanpulse-/issues/233) y la validación registrada en [#272](https://github.com/josejavigb/urbanpulse-/pull/272). Los detalles de ingesta se concretan en urbancontext/013; la base 012 ya está integrada. La integración durable de fotos sigue en 014.
+Este ADR desarrolla esa elección de fuente y semántica. Aceptado por Fernando y Nacho el 30/12/2026 en #402; no sustituye ADR vigentes. La extracción del servicio, su BD en contenedor propio, UUID y comunicación durable pertenecen a los ADR comunes coordinados en [#233](https://github.com/josejavigb/urbanpulse-/issues/233) y la validación registrada en [#272](https://github.com/josejavigb/urbanpulse-/pull/272). Los detalles de ingesta se concretan en urbancontext/013; la base 012 ya está integrada. La integración durable de fotos sigue en 014.
 
 Objetivos verificables: cero llamadas al proveedor en la petición de alta; cero observaciones futuras presentadas como contexto pasado; ausencia y procedencia preservadas al leer o repetir una resolución. No se afirma un SLO de producción ni cobertura meteorológica medida.
 
@@ -34,7 +34,7 @@ Proponer la opción 1, con estas reglas:
 ## Parámetros iniciales propuestos para aprobación
 
 Fernando delegó su elección configurable en #243 el 27/12/2026. Esto concreta
-la propuesta; **status continúa proposed** hasta aceptación humana. No confundir
+la propuesta; **aceptado el 30/12/2026** en #402. No confundir
 esa delegación con aprobación de la spec/plan de implementación.
 
 - **Edad máxima 6 h**, calculada entre observedAt y reportedAt original,
@@ -93,7 +93,7 @@ no se confunden con HTTP del sobre ni con URL temporal caducada.
 - (+) Contexto reproducible, ausencias interpretables y consultas independientes de una caída del proveedor.
 - (+) Las descargas dependen del refresco y las estaciones configuradas, no del número de incidencias.
 - (−) Una estación no garantiza el tiempo exacto en cada calle; puede no existir dato histórico elegible.
-- (−) Metadatos y muestra están contrastados; faltan aceptación de este ADR/013 y verificación de condiciones/destinos antes de activar el proveedor.
+- (−) Metadatos y muestra están contrastados; falta verificación de condiciones/destinos antes de activar el proveedor.
 - Revisar si aparece una observación posterior al reporte, una sustitución de ausencia por cero, cambio de foto por refresco o dependencia del alta respecto a AEMET. Son incumplimientos del diseño, no motivos para rebajar los checks.
 
 ## Verificación
