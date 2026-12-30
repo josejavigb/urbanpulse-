@@ -1605,6 +1605,13 @@
               "null"
             ]
           },
+          "lastCheckedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "observedAt": {
             "format": "date-time",
             "type": [
@@ -1630,6 +1637,12 @@
           },
           "sourceUrl": {
             "type": "string"
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2042,6 +2055,16 @@
               "$ref": "#/components/schemas/SourceObservation"
             },
             "type": "array"
+          },
+          "weather": {
+            "$ref": "#/components/schemas/UrbanWeather",
+            "type": "null"
+          },
+          "weatherCode": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -2055,6 +2078,80 @@
           "radiusMeters",
           "reportedAt",
           "sources"
+        ],
+        "type": "object"
+      },
+      "UrbanWeather": {
+        "properties": {
+          "attribution": {
+            "type": "string"
+          },
+          "contentHash": {
+            "type": "string"
+          },
+          "distanceMeters": {
+            "format": "double",
+            "type": "number"
+          },
+          "ingestedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "location": {
+            "$ref": "#/components/schemas/GeoPoint"
+          },
+          "metadataHash": {
+            "type": "string"
+          },
+          "observedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "precipitationMm": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "precipitationStartAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "relativeHumidityPercent": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "stationId": {
+            "type": "string"
+          },
+          "stationName": {
+            "type": "string"
+          },
+          "temperatureCelsius": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "attribution",
+          "contentHash",
+          "distanceMeters",
+          "ingestedAt",
+          "location",
+          "metadataHash",
+          "observedAt",
+          "stationId",
+          "stationName"
         ],
         "type": "object"
       },

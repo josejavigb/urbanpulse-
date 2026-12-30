@@ -50,4 +50,20 @@ class ContextResolverTest {
         assertThat(result.weather().relativeHumidityPercent()).isNull();
         assertThat(resolver.resolve(UUID.randomUUID(), 36.72, -4.42, AT.minusSeconds(7200)).weather()).isNull();
     }
+    @Test void assetsKeepCoordinateOrderAndStableLimitWhileExpiredCopiesRemainDegraded() {
+        String point="{\"type\":\"Point\",\"coordinates\":[-4.42,36.72]}";
+        var entries=java.util.stream.IntStream.range(0,30)
+                .mapToObj(i->new CatalogStore.Entry(String.format(java.util.Locale.ROOT,"%02d",i),"Parada de prueba",point)).toList();
+        Instant checked=AT.minusSeconds(48*3600);
+        when(catalogs.snapshot(ExternalSource.BUS_STOPS)).thenReturn(new CatalogStore.Snapshot("v-old",checked,checked,entries));
+        var result=resolver.resolve(UUID.randomUUID(),36.72,-4.42,AT);
+        assertThat(result.nearbyAssets()).hasSize(20);
+        assertThat(result.nearbyAssets().get(0).externalId()).isEqualTo("00");
+        assertThat(result.nearbyAssets().get(19).externalId()).isEqualTo("19");
+        assertThat(result.nearbyAssets().get(0).location().latitude()).isEqualTo(36.72);
+        assertThat(result.nearbyAssets().get(0).distanceMeters()).isZero();
+        var source=result.sources().stream().filter(s->s.source().equals("BUS_STOPS")).findFirst().orElseThrow();
+        assertThat(source.quality()).isEqualTo("DEGRADED");assertThat(source.code()).isEqualTo("SOURCE_EXPIRED");
+        assertThat(source.lastCheckedAt()).isEqualTo(checked);assertThat(source.observedAt()).isNull();
+    }
 }

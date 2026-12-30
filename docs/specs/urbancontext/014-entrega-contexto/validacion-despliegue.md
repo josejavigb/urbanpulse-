@@ -1,0 +1,81 @@
+# Validar entrega remota y recuperación
+
+Solo en el worktree de etapa4 y un proyecto de desarrollo dedicado, nunca en
+el worktree/tag/Compose de Exp2 ni durante las mediciones del mismo ordenador.
+No usar `down -v`, `prune` ni tocar las referencias/pool/volúmenes congelados.
+Los siguientes pasos son un protocolo, no resultados ya obtenidos.
+
+1. Identificar SHA de la PR014 y pasar tests; guardar el par RS256 de desarrollo
+   y una clave interna propia en `.env` ignorado. No copiar `.env` a evidencias.
+2. Comprobar `docker compose --profile app config --quiet`. Levantar el perfil
+   app/observability con el procedimiento de desarrollo habitual. Confirmar
+   `URBANPULSE_CONTEXT_MODE=remote` y clave interna coincidente sin imprimirlas.
+   Antes del corte, con el consumidor local todavía activo, comprobar que no
+   quedan publicaciones de `IncidentUrbanContextListener` pendientes. Si las hay,
+   detener el corte y resolverlas con el equipo: no borrarlas ni darlas por
+   completadas al cambiar de modo. Las nuevas altas remotas usarán el evento
+   durable `ContextResolutionRequested`; las fotos existentes se conservan.
+3. Seguir la validación real de fuentes de [013](../013-fuentes-y-refresco/validacion-real-y-recuperacion.md).
+   No repetir la comprobación de charset AEMET: ya está acreditada. Activar
+   proveedores conscientemente, conservar cuota y no publicar cuerpos/URLs firmadas.
+4. Crear una incidencia de prueba por la UI como ciudadano. Con operador, abrir
+   su contexto: sin primera copia puede verse ausencia404; después debe persistir
+   foto con barrio/distrito/candidatos y observación AEMET elegible o ausencia explícita.
+   Ver estación, fecha, unidades y atribución; no comparar con el tiempo actual.
+5. Detener **solo** `external-data-service` del proyecto dedicado. El contexto
+   anterior sigue200 y una nueva alta sigue201; su contexto queda ausente/pending.
+   Guardar cantidad/edad de publicaciones pendientes antes de recuperar.
+6. Volver a arrancar ese servicio; esperar el reenvío del registro. La foto nueva
+   aparece una vez, las publicaciones drenan y la selección anterior se conserva.
+   No borrar publicaciones ni cambiar cuotas/circuitos para lograrlo.
+7. Interrumpir/reanudar la BD externa con los pasos de013: readiness falla y
+   liveness vive. Después, una reentrega conserva recibo/foto sin recalcularla.
+8. Unir dos incidencias con fotos distintas y separar un reporte. La superviviente
+   mantiene su foto; la nueva operativa usa el origen del reporte separado, con
+   UUID operativo para auditoría y candidatos/selección históricos conservados.
+9. Guardar capturas saneadas de salud, métricas/colas y UI, SHA y horas UTC.
+   Comprobar consumo de `IncidentDistrictsChanged` con Javier cuando su listener
+   esté integrado. No certificar el panel de otro bloque por publicar el evento.
+
+Métricas propias: `urbancontext.delivery` (stored/rejected/invalid),
+`urbancontext.district_sync` (updated/failed), `external_data.*`, HTTP/Hikari y
+publicaciones JDBC comunes. Sin etiquetas de UUID/coordenadas/datos personales.
+El servicio externo solo expone API interna por clave; no se añade JWT público.
+El microservicio no tiene acceso a PostgreSQL del monolito ni a sus fotografías adjuntas.
+
+## Comandos de lectura para el proyecto aislado de 013
+
+Después de levantar ese proyecto desde su worktree de etapa4, abrir Git Bash.
+No ejecutarlos durante Exp2 en el mismo ordenador. Las claves ya deben estar en
+el fichero privado indicado por013; no se imprimen ni se incluyen en el archivo.
+
+```bash
+set -euo pipefail
+export MSYS_NO_PATHCONV=1
+P5_ENV=data/p5-validation/.env
+test -f "$P5_ENV"
+p5_compose() {
+  docker compose -p urbanpulse-p5-validation --env-file "$P5_ENV" --profile app \
+    -f docker-compose.yml -f services/external-data/compose.validation.yml "$@"
+}
+OUT="data/p5-validation/014-$(date -u +%Y%m%dT%H%M%SZ)"
+mkdir -p "$OUT"
+git rev-parse HEAD > "$OUT/sha.txt"
+p5_compose config --quiet
+p5_compose exec -T external-data-service curl -fsS http://localhost:8081/actuator/health/readiness > "$OUT/readiness.json"
+p5_compose exec -T external-data-service curl -fsS http://localhost:8081/actuator/prometheus \
+  | sed -n '/^external_data_/p' > "$OUT/metrics.txt"
+p5_compose exec -T external-data-db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "select source,verified_at from catalog_sources; select station_id,count(*),max(observed_at) from weather_observations group by station_id; select count(*) as receipts from resolution_receipts;"' > "$OUT/database.txt"
+```
+
+Conservar esos ficheros sin claves. Para verificar el catálogo por la API interna,
+la clave se expande **dentro del contenedor** y curl no usa salida verbose:
+
+```bash
+p5_compose exec -T external-data-service sh -c 'curl -fsS -H "X-Service-Key: $EXTERNAL_DATA_SERVICE_KEY" "http://localhost:8080/internal/v1/districts?pageSize=2"' > "$OUT/district-page.json"
+```
+
+Sin importación inicial se espera503, no se toma como resultado válido un catálogo
+inventado. La prueba de caída de servicio/BD del proyecto aislado solo acredita
+resiliencia del propio servicio; el recorrido del monolito/fotos se valida por
+los pasos4–8 en un despliegue integrado, con su configuración y cuentas reales.

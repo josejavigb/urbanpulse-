@@ -31,7 +31,7 @@ y Javier pullrequestreview-6564041465 de #402.
   ContextResolutionControllerTest (auth/ProblemDetail/versión/límite).
 - Verificar: ./mvnw -f services/external-data/pom.xml -B
   -Dtest=ResolutionReceiptIntegrationTest,ContextResolutionControllerTest test.
-- [ ] Hecho.
+- [x] Hecho: pruebas automatizadas propias correctas; evidencia en verificacion.md.
 
 ## 2. Resolución desde copias locales de013
 
@@ -43,7 +43,7 @@ y Javier pullrequestreview-6564041465 de #402.
 - Tests: ContextResolverTest/ContextResolutionIntegrationTest:0/1/Ndistritos,
   fronteras,6h/25km,datos futuros,opcionales,fuente caducada/ausente y repetición
   con catálogo nuevo devuelve respuesta antigua. Verificar ambos con -Dtest.
-- [ ] Hecho.
+- [x] Hecho: pruebas automatizadas propias correctas; evidencia en verificacion.md.
 
 ## 3. Entrega y commit de foto antes de completar publicación
 
@@ -63,7 +63,7 @@ y Javier pullrequestreview-6564041465 de #402.
   reinicio, failed_events/ausencia, una sola foto y selección intacta.
   Simular solo fronteras ServiceDeliveryClient/CurrentUserService.
 - Verificar esos tests, ModularityTests y OpenApiContractTest.
-- [ ] Hecho.
+- [x] Hecho: pruebas automatizadas propias correctas; evidencia en verificacion.md.
 
 ## 4. Unión/separación y selección históricas
 
@@ -71,11 +71,15 @@ y Javier pullrequestreview-6564041465 de #402.
   referencia operativa→origen de foto. Conservar F-A/F-B y su selección; split
   guarda referencia aunque llegue antes que foto. Ausencia no hereda foto del
   superviviente. No idOf(UUID absorbida), repositorios P2 ni cambios en eventos.
+  Origen inicialmente desconocido si merge precede a split: completar la referencia
+  tardía sin reactivar la operativa. Serializar foto/referencia por origen en una
+  transacción corta, usando el patrón advisory lock PostgreSQL ya presente. Los
+  instantes de proyección se hacen monótonos por incidencia, incluso con reloj atrasado.
 - URBAN_CONTEXT_ASSET_SELECTED conserva withIncident(uuid operativo), sin
   selección externa. Mantener permisos reales existentes al leer y seleccionar.
 - UrbanContextMergeSplitIntegrationTest y regresiones de acceso/selección:
   desorden, split antes de foto,0/1/Nterritorios y UUID de auditoría correcto.
-- [ ] Hecho.
+- [x] Hecho: pruebas automatizadas propias correctas; evidencia en verificacion.md.
 
 ## 5. Distritos paginados y transición de la fachada
 
@@ -104,8 +108,8 @@ y Javier pullrequestreview-6564041465 de #402.
   AEMET. Aprobado expresamente en esta revisión: modelo/panel propios
   frontend/src/features/urbancontext/model.ts,UrbanContextPanel.tsx y sus tests,
   tipos regenerados con el mecanismo vigente. Javier revisa esta integración;
-  no tocar navegación/sesión ni pantallas de otros bloques. Si esa ampliación
-  no se aprueba, mantener pendiente la visualización y no declararla completada.
+  no tocar navegación/sesión ni pantallas de otros bloques. La visualización
+  está aprobada; su validación desplegada se registra por separado.
 - Tests de caída/reinicio del despliegue aislado sin proveedores en CI; fuentes
   reales solo con aprobación/clave del responsable y fuera de Exp2. Métricas
   de entregas/recibos/calidad/distritos para #389, sin resultados inventados.

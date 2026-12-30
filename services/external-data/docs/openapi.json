@@ -20,6 +20,13 @@
             "type": "string"
           }
         },
+        "required": [
+          "distanceMeters",
+          "externalId",
+          "location",
+          "name",
+          "source"
+        ],
         "type": "object"
       },
       "ContextResolutionEnvelope": {
@@ -104,9 +111,23 @@
             "type": "array"
           },
           "weather": {
-            "$ref": "#/components/schemas/Weather"
+            "$ref": "#/components/schemas/Weather",
+            "type": "null"
           }
         },
+        "required": [
+          "contextSchemaVersion",
+          "districts",
+          "enrichedAt",
+          "incidentUuid",
+          "location",
+          "nearbyAssets",
+          "neighborhoods",
+          "quality",
+          "radiusMeters",
+          "reportedAt",
+          "sources"
+        ],
         "type": "object"
       },
       "District": {
@@ -121,6 +142,11 @@
             "type": "string"
           }
         },
+        "required": [
+          "externalId",
+          "name",
+          "version"
+        ],
         "type": "object"
       },
       "GeoPoint": {
@@ -149,9 +175,43 @@
             "type": "array"
           },
           "nextPageToken": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "version"
+        ],
+        "type": "object"
+      },
+      "ProblemDetail": {
+        "properties": {
+          "detail": {
+            "type": "string"
+          },
+          "instance": {
+            "format": "uri",
+            "type": "string"
+          },
+          "properties": {
+            "additionalProperties": { },
+            "type": "object"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "type": {
+            "format": "uri",
             "type": "string"
           }
         },
@@ -160,23 +220,38 @@
       "Source": {
         "properties": {
           "code": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "expiresAt": {
             "format": "date-time",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "ingestedAt": {
             "format": "date-time",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "lastCheckedAt": {
             "format": "date-time",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "observedAt": {
             "format": "date-time",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "quality": {
             "type": "string"
@@ -188,9 +263,17 @@
             "type": "string"
           },
           "version": {
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
+        "required": [
+          "quality",
+          "source",
+          "sourceUrl"
+        ],
         "type": "object"
       },
       "Territory": {
@@ -205,6 +288,11 @@
             "type": "string"
           }
         },
+        "required": [
+          "externalId",
+          "name",
+          "source"
+        ],
         "type": "object"
       },
       "Weather": {
@@ -235,15 +323,24 @@
           },
           "precipitationMm": {
             "format": "double",
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "precipitationStartAt": {
             "format": "date-time",
-            "type": "string"
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "relativeHumidityPercent": {
             "format": "double",
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           },
           "stationId": {
             "type": "string"
@@ -253,9 +350,23 @@
           },
           "temperatureCelsius": {
             "format": "double",
-            "type": "number"
+            "type": [
+              "number",
+              "null"
+            ]
           }
         },
+        "required": [
+          "attribution",
+          "contentHash",
+          "distanceMeters",
+          "ingestedAt",
+          "location",
+          "metadataHash",
+          "observedAt",
+          "stationId",
+          "stationName"
+        ],
         "type": "object"
       }
     },
@@ -289,7 +400,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContextResolutionResponse"
                 }
@@ -299,7 +410,7 @@
           },
           "201": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContextResolutionResponse"
                 }
@@ -309,9 +420,9 @@
           },
           "400": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -319,9 +430,9 @@
           },
           "401": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -329,9 +440,9 @@
           },
           "409": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -339,9 +450,9 @@
           },
           "413": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -349,9 +460,9 @@
           },
           "422": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -359,9 +470,9 @@
           },
           "503": {
             "content": {
-              "*/*": {
+              "application/problem+json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContextResolutionResponse"
+                  "$ref": "#/components/schemas/ProblemDetail"
                 }
               }
             },
@@ -388,9 +499,11 @@
             "name": "pageSize",
             "required": false,
             "schema": {
+              "default": 100,
+              "format": "int32",
               "maximum": 100,
               "minimum": 1,
-              "type": "string"
+              "type": "integer"
             }
           },
           {
@@ -405,7 +518,7 @@
         "responses": {
           "200": {
             "content": {
-              "*/*": {
+              "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Page"
                 }

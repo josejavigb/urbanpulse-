@@ -61,7 +61,7 @@ El complemento lifecycle/D-35 sigue siendo tarea de P3 antes del endpoint de
 unión de search. Los eventos ya están disponibles; eso no implementa por sí
 solo el consumidor014 ni cierra su aprobación/contratos pendientes.
 
-## Contrato definitivo propuesto para aprobación
+## Contrato aprobado
 
 | Método | Ruta | Acceso | Petición | Respuesta / errores |
 |---|---|---|---|---|

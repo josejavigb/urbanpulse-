@@ -8,8 +8,10 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class DistrictCatalogService {
+    @io.swagger.v3.oas.annotations.media.Schema(requiredProperties={"externalId","name","version"})
     public record District(String externalId,String name,String version) { }
-    public record Page(List<District> items,String nextPageToken,String version) { }
+    @io.swagger.v3.oas.annotations.media.Schema(requiredProperties={"items","version"})
+    public record Page(List<District> items,@io.swagger.v3.oas.annotations.media.Schema(nullable=true) String nextPageToken,String version) { }
     private final JdbcTemplate jdbc;
     public DistrictCatalogService(JdbcTemplate jdbc){this.jdbc=jdbc;}
     @Transactional(readOnly=true)

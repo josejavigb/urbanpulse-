@@ -6,15 +6,28 @@ import test from 'node:test';
 
 // Comprobar la configuración efectiva sin imprimir las credenciales interpoladas.
 const root = fileURLToPath(new URL('../../', import.meta.url));
+const env = { ...process.env, COMPOSE_DISABLE_ENV_FILE: '1', EXTERNAL_DATA_SERVICE_KEY: 'test-only-config-key' };
+delete env.URBANPULSE_CONTEXT_MODE;
+delete env.URBANPULSE_DELIVERY_EXTERNAL_DATA_URL;
 const result = spawnSync('docker', ['compose', '--profile', 'app', '--profile', 'observability',
-  'config', '--format', 'json'], { cwd: root, encoding: 'utf8' });
+  'config', '--format', 'json'], { cwd: root, encoding: 'utf8', env });
 assert.equal(result.status, 0, 'Docker Compose debe poder interpretar la configuración');
 const config = JSON.parse(result.stdout);
+
+test('014 conecta el modo remoto y el mismo destino sin compartir la clave AEMET', () => {
+  assert.equal(config.services.backend.environment.URBANPULSE_CONTEXT_MODE, 'remote');
+  assert.equal(config.services.backend.environment.URBANPULSE_DELIVERY_EXTERNAL_DATA_URL,
+    'http://external-data-service:8080/internal/v1/context-resolutions');
+  assert.ok(config.services.backend.environment.EXTERNAL_DATA_SERVICE_KEY ===
+    config.services['external-data-service'].environment.EXTERNAL_DATA_SERVICE_KEY,
+    'La clave interna debe coincidir; no se imprimen sus valores');
+  assert.ok(!Object.hasOwn(config.services.backend.environment, 'AEMET_API_KEY'));
+});
 
 test('la validación desplegada usa nombres y volumen aislados, sin puertos al host', () => {
   const validation = spawnSync('docker', ['compose', '-p', 'urbanpulse-p5-validation', '--profile', 'app',
     '-f', 'docker-compose.yml', '-f', 'services/external-data/compose.validation.yml',
-    'config', '--format', 'json'], { cwd: root, encoding: 'utf8' });
+    'config', '--format', 'json'], { cwd: root, encoding: 'utf8', env });
   assert.equal(validation.status, 0, 'El Compose de validación debe ser válido');
   const isolated = JSON.parse(validation.stdout);
   assert.equal(isolated.services['external-data-db'].container_name, 'urbanpulse-p5-validation-db');
@@ -49,7 +62,7 @@ test('PostgreSQL tiene base y volumen exclusivos sin puerto al host', () => {
 });
 
 test('el perfil normal no inicia datos externos ni su base', () => {
-  const normal = spawnSync('docker', ['compose', 'config', '--services'], { cwd: root, encoding: 'utf8' });
+  const normal = spawnSync('docker', ['compose', 'config', '--services'], { cwd: root, encoding: 'utf8', env });
   assert.equal(normal.status, 0);
   assert.ok(!normal.stdout.split(/\r?\n/).some(name => name.startsWith('external-data-')));
 });
