@@ -53,9 +53,9 @@ class DuplicateDetectionIntegrationTest {
                 "Farola rota", null, null, lat, lon, LocationSource.GPS, 10.0);
         var original = incidentService.create(first);
 
-        // when: segunda incidencia cerca (~30 m)
+        // when: segunda incidencia cerca (~30 m) que cuenta lo mismo (spec search/014)
         ReportIncidentCommand second = new ReportIncidentCommand(
-                "Luminaria apagada", null, null, lat + 0.00027, lon, LocationSource.GPS, 10.0);
+                "La farola está rota", null, null, lat + 0.00027, lon, LocationSource.GPS, 10.0);
         var duplicate = incidentService.create(second);
 
         // then: el listener asíncrono debe crear el candidato (max 10 s)
@@ -67,6 +67,35 @@ class DuplicateDetectionIntegrationTest {
                     assertThat(candidate.getStatus()).isEqualTo(CandidateStatus.PENDING);
                     assertThat(candidate.getSimilarityScore()).isGreaterThan(0.8);
                 }));
+    }
+
+    @Test
+    void similarTextScoresHigherThanDifferentTextAtTheSameDistance() {
+        // given: una incidencia y, a ~30 m por lados opuestos, una que cuenta lo mismo y otra que no (spec search/014, criterio 1)
+        double lat = 36.61, lon = -4.61;
+        var original = incidentService.create(new ReportIncidentCommand(
+                "Farola apagada en la esquina", null, null, lat, lon, LocationSource.GPS, 10.0));
+
+        // when
+        var similar = incidentService.create(new ReportIncidentCommand(
+                "La farola de la esquina no se enciende", null, null, lat + 0.00027, lon, LocationSource.GPS, 10.0));
+        var different = incidentService.create(new ReportIncidentCommand(
+                "Contenedor lleno de basura", null, null, lat - 0.00027, lon, LocationSource.GPS, 10.0));
+
+        // then
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
+            var fromOriginal = candidateRepository.findAll().stream()
+                    .filter(candidate -> candidate.getOriginalIncidentId().equals(original.id()))
+                    .toList();
+            assertThat(fromOriginal).hasSize(2);
+            double similarScore = fromOriginal.stream()
+                    .filter(candidate -> candidate.getDuplicateIncidentId().equals(similar.id()))
+                    .findFirst().orElseThrow().getSimilarityScore();
+            double differentScore = fromOriginal.stream()
+                    .filter(candidate -> candidate.getDuplicateIncidentId().equals(different.id()))
+                    .findFirst().orElseThrow().getSimilarityScore();
+            assertThat(similarScore).isGreaterThan(differentScore);
+        });
     }
 
     @Test
