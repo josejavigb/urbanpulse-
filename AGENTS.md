@@ -149,7 +149,7 @@ Reglas de módulos (ADR-0003):
   - P5 → P2 (solo sus eventos), P1
   - P3 implementa `incidents.TechnicianIncidentAccess` (spec `incidents/011`); es la única interfaz de un módulo que implementa otro
 - Lo que no debe bloquear una petición (RF26, RF14, RF16) se comunica con eventos (ADR-0004).
-- Distancias y geometría con **una sola implementación** compartida (ADR-0006, la mantiene P5). No reimplementes Haversine.
+- Distancias y geometría con **una implementación por proceso** (ADR-0006, la mantiene P5): shared.geo en el monolito y copia pura equivalente en datos externos, con los mismos fixtures/casos/valores de prueba. Los módulos de un mismo proceso comparten su implementación; no reimplementes Haversine en cada bloque.
 - Trabaja dentro de tu bloque. Si necesitas cambiar el de otro, decláralo en el plan para que su dueño lo revise.
 
 ## Convenciones

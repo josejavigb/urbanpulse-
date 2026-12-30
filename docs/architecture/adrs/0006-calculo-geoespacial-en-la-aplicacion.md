@@ -25,7 +25,13 @@ La propuesta v12 indica "distancia real (Haversine)". RF16 (P4) y RF22 (P5) nece
 
 ## Decisión
 
-Opción 2 en la v1. Habrá un único componente `shared.geo`, mantenido por P5, que usarán todos los módulos:
+Opción 2: una implementación por proceso, mantenida por P5. En el monolito,
+todos los módulos usan `shared.geo`; el servicio de datos externos conserva
+una copia de las clases puras y del parser, con los mismos fixtures, casos y
+valores de prueba. No se crea una biblioteca ni un install compartido. El acuerdo
+de Nacho y Fernando en #402 adapta esta regla a los procesos de ADR-0022,
+igual que la copia de verificación RS256 de ADR-0024. No permite variantes
+por módulo ni algoritmos divergentes. Contrato común:
 
 - `distanceMeters(a, b)`: Haversine.
 - `boundingBox(center, radiusMeters)`: prefiltro barato en SQL (`latitude BETWEEN … AND longitude BETWEEN …`) antes de aplicar Haversine en memoria.
