@@ -2,7 +2,9 @@ package com.urbanpulse.backend.search;
 
 import com.urbanpulse.backend.identity.CatalogService;
 import com.urbanpulse.backend.identity.CurrentUserService;
+import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.IncidentPriority;
 import com.urbanpulse.backend.incidents.IncidentSearchCandidate;
 import com.urbanpulse.backend.incidents.IncidentSearchCandidatePage;
@@ -16,6 +18,7 @@ import com.urbanpulse.backend.shared.CursorPage;
 import com.urbanpulse.backend.shared.PageCursor;
 import com.urbanpulse.backend.urbancontext.UrbanContextService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -28,11 +31,13 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -47,13 +52,15 @@ class StaffIncidentInboxServiceTest {
     @Mock private IncidentService incidentService;
     @Mock private AssignmentService assignmentService;
     @Mock private UrbanContextService urbanContextService;
+    @Mock private UserDirectory userDirectory;
 
     private StaffIncidentInboxService service;
 
     @BeforeEach
     void setUp() {
         service = new StaffIncidentInboxService(
-                currentUserService, catalogService, incidentService, assignmentService, urbanContextService);
+                currentUserService, catalogService, incidentService, assignmentService, urbanContextService,
+                userDirectory);
     }
 
     @Test
@@ -73,6 +80,7 @@ class StaffIncidentInboxServiceTest {
     @Test
     void search_withoutStatusesUsesTechnicianAndAdminDefaults() {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        givenTechnicianWith(Set.of(2L), Map.of(2L, List.of(7L)));
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
                 .thenReturn(new IncidentSearchCandidatePage(List.of(), false));
 
@@ -237,5 +245,88 @@ class StaffIncidentInboxServiceTest {
         Instant createdAt = Instant.parse("2026-11-02T10:00:00Z");
         return new IncidentSearchCandidate(
                 id, "Incidencia " + id, status, 15L, IncidentPriority.HIGH, createdAt, createdAt);
+    }
+
+    // --- Ámbito del técnico (spec search/017) ---
+
+    @Test
+    @Tag("regression")
+    void search_technicianOnlySeesWhatIsAssignedToTheirDepartments() {
+        // criterio 1: la 7 es de su departamento 2 y la 8 de otro
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        givenTechnicianWith(Set.of(2L, 3L), Map.of(2L, List.of(7L), 3L, List.of()));
+        when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
+                .thenReturn(new IncidentSearchCandidatePage(List.of(candidate(7L, IncidentStatus.ASSIGNED), candidate(8L, IncidentStatus.ASSIGNED)), false));
+
+        var page = service.search(filters(null, null, null, null, null, null, null), null, null);
+
+        assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(7L);
+        verify(assignmentService).incidentIdsAssignedTo(2L);
+        verify(assignmentService).incidentIdsAssignedTo(3L);
+    }
+
+    @Test
+    void search_technicianWithOneOfTheirDepartments_onlyThatDepartment() {
+        // criterio 2
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(catalogService.departmentExists(3L)).thenReturn(true);
+        when(currentUserService.currentUserId()).thenReturn(5L);
+        when(userDirectory.departmentIdsOf(5L)).thenReturn(Set.of(2L, 3L));
+        when(assignmentService.incidentIdsAssignedTo(3L)).thenReturn(List.of(8L));
+        when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
+                .thenReturn(new IncidentSearchCandidatePage(List.of(candidate(7L, IncidentStatus.ASSIGNED), candidate(8L, IncidentStatus.ASSIGNED)), false));
+
+        var page = service.search(filters(null, null, null, null, null, null, 3L), null, null);
+
+        assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(8L);
+        verify(assignmentService, never()).incidentIdsAssignedTo(2L);
+    }
+
+    @Test
+    @Tag("regression")
+    void search_technicianWithAnotherDepartment_isForbidden() {
+        // criterio 2
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(catalogService.departmentExists(9L)).thenReturn(true);
+        when(currentUserService.currentUserId()).thenReturn(5L);
+        when(userDirectory.departmentIdsOf(5L)).thenReturn(Set.of(2L));
+
+        assertThatThrownBy(() -> service.search(filters(null, null, null, null, null, null, 9L), null, null))
+                .isInstanceOf(ForbiddenException.class);
+        verify(incidentService, never()).searchForStaff(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void search_technicianWithoutDepartments_getsAnEmptyPage() {
+        // criterio 3
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
+        when(currentUserService.currentUserId()).thenReturn(5L);
+        when(userDirectory.departmentIdsOf(5L)).thenReturn(Set.of());
+
+        var page = service.search(filters(null, null, null, null, null, null, null), null, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.nextPageToken()).isNull();
+        verify(incidentService, never()).searchForStaff(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    void search_operatorIsNotLimitedToAnyDepartment() {
+        // criterio 4
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
+                .thenReturn(new IncidentSearchCandidatePage(List.of(candidate(7L, IncidentStatus.ASSIGNED), candidate(8L, IncidentStatus.ASSIGNED)), false));
+
+        var page = service.search(filters(null, null, null, null, null, null, null), null, null);
+
+        assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(7L, 8L);
+        verify(userDirectory, never()).departmentIdsOf(any());
+        verify(assignmentService, never()).incidentIdsAssignedTo(any());
+    }
+
+    private void givenTechnicianWith(Set<Long> departments, Map<Long, List<Long>> assigned) {
+        when(currentUserService.currentUserId()).thenReturn(5L);
+        when(userDirectory.departmentIdsOf(5L)).thenReturn(departments);
+        assigned.forEach((department, ids) -> when(assignmentService.incidentIdsAssignedTo(department)).thenReturn(ids));
     }
 }
