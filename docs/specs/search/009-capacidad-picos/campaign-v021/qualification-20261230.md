@@ -100,6 +100,42 @@ la prueba. Latencia media/fases/VUs del summary/meta siguen sin adjuntarse.
 
 ### Decisión de protocolo pendiente
 
+## Meta y summary originales recibidos
+
+Identidad contrastada en meta:SHA9934ae72f2fc80cbfef73350340662218c8049c3,
+tagv0.2.1,dirty=false,kit1.1.0,SLO2026-12-08,v2/N10000/semilla42/fecha2026-11-01,
+huella original. Backend/PG2CPU/2GiB,k62CPU/4GiB;10operadores compartidos,
+preAllocatedVUs50/maxVUs100. Se registra la caja geográfica del manifiesto;
+no se presupone que cualquier otro piloto con «mapa» use filtros/caja idénticos.
+
+- meta.startedAt11:48:48.332Z yendedAt11:52:00.040Z abarcan el runner, no la
+  meseta exacta. summary.state.testRunDurationMs=156240,201409. Sin muestras
+  crudas/log de inicio de k6 no se fija un segundo absoluto exacto de cada fase.
+- Plan del tag: warmup1VU con pacing1s,t0–30s; margen de gracia hasta35s;
+  capacity_0_measure a320/s,t35–155s,gracia final≤5s. No hay rampas en este perfil.
+- Contadores:26717HTTPtotales=10setup+30warmup+26677medida. Iteraciones26707
+  (no cuentan logins). Los11724descartes pertenecen a capacity_0_measure.
+  El rate170,7435/s de ese contador usa duración global de k6; para la meseta
+  declarada120s corresponde26677/120=222,3083/s. No mezclar denominadores.
+- Media HTTP **de medida**428,313639ms,min5,421373,max3903,478166;count26677.
+  p50/p95/p99 ylos3umbrales fallidos coinciden con lo comunicado. HTTPerrorrate0
+  ychecksrate1. En http_req_failed,values.fails cuenta observaciones booleanas
+  false, no solicitudes erróneas: usar rate0, no interpretar26677como errores.
+- vus:min0,max100,valorfinal97;vus_max:min50,max100. Son extremos de gauges,
+  no duración al máximo ni ocupación media. iteration_duration.avg432,982618ms
+  es global (incluye warmup), no la media exclusiva de medida.
+- Tendencias HTTPglobales:waiting.avg418,191342ms,blocked.avg0,022250ms,
+  receiving.avg9,470027ms. No son submétricas separadas por fase. Se observa
+  receiving.min=-6,882886ms, anomalía temporal a comunicar al dueño del kit;
+  no se corrige el original ni se inventa una explicación o se descarta el ensayo.
+
+Como comprobación orientativa,320×0,428314≈137,06solicitudes en vuelo si esa
+media se mantuviese;throughputreal×media≈95,22. Es coherente con censura100VUs,
+pero NO propone140VUs como presupuesto válido: falta overhead,distribución,
+estado estacionario yla latencia puede aumentar al subir concurrencia. No
+sustituye una cualificación ni autoriza cambiar el protocolo. Los datos de
+Hikari/CPU refuerzan la evidencia, sin establecer una causa raíz única.
+
 Primero conservar originales y recopilar diagnóstico de solo lectura (guía
 diagnostico-cualificacion.md): Prometheus histórico,Hikari,GC,CPU y estado del
 host/cgroup. Alinear con fases desde meta/summary; serie ausente=no medida.
