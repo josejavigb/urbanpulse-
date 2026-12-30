@@ -16,13 +16,18 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param totalTimeout   plazo de la llamada entera, con sus reintentos y esperas
  * @param retry          reintentos ante un fallo transitorio
  * @param circuitBreaker umbrales del Circuit Breaker de cada destino
+ * @param maxResponseBytes tamaño máximo de la respuesta que lee deliverAndRead (spec shared/006); por encima, la
+ *                       respuesta es ilegible
  */
 @ConfigurationProperties("urbanpulse.delivery")
 record DeliveryProperties(Map<String, Destination> destinations, Duration connectTimeout, Duration readTimeout,
-                          Duration totalTimeout, Retry retry, CircuitBreaker circuitBreaker) {
+                          Duration totalTimeout, Retry retry, CircuitBreaker circuitBreaker, int maxResponseBytes) {
 
     DeliveryProperties {
         destinations = destinations == null ? Map.of() : Map.copyOf(destinations);
+        if (maxResponseBytes <= 0) {
+            throw new IllegalArgumentException("urbanpulse.delivery.max-response-bytes tiene que ser mayor que 0");
+        }
     }
 
     record Destination(String url, String serviceKey) {
