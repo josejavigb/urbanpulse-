@@ -50,14 +50,15 @@ public final class RefreshScheduler {
     private void measure(ExternalSource source, Supplier<String> work) {
         var sample = Timer.start(meters);
         String outcome;
+        String exceptionClass = "none";
         try { outcome = work.get(); }
-        catch (RuntimeException e) { outcome = "FAILED"; } // Sin URL, cuerpo ni causa del proveedor en logs.
+        catch (RuntimeException e) { outcome = "FAILED"; exceptionClass = e.getClass().getName(); }
         sample.stop(meters.timer("external_data.refresh", "source", source.name(), "outcome", outcome));
         if (!"SKIPPED".equals(outcome)) {
             long now = clock.instant().toEpochMilli();
             checked.get(source).set(now);
             if ("UPDATED".equals(outcome)) succeeded.get(source).set(now);
-            LOG.info("External refresh source={} outcome={}", source.name(), outcome);
+            LOG.info("External refresh source={} outcome={} exceptionClass={}", source.name(), outcome, exceptionClass);
         }
     }
     private static void register(MeterRegistry meters, String name, ExternalSource source, EnumMap<ExternalSource, AtomicLong> values) {

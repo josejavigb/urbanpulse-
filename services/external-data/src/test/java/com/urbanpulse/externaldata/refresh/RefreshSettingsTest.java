@@ -43,6 +43,6 @@ class RefreshSettingsTest {
                 .thenThrow(new IllegalStateException("private-secret-provider-url"));
         new RefreshScheduler(municipal, org.mockito.Mockito.mock(AemetRefreshCoordinator.class),
                 RefreshSettings.defaults(true, false, "private-secret-key"), new io.micrometer.core.instrument.simple.SimpleMeterRegistry()).refresh();
-        assertThat(output).doesNotContain("private-secret").contains("outcome=FAILED");
+        assertThat(output).doesNotContain("private-secret").contains("outcome=FAILED", "exceptionClass=java.lang.IllegalStateException");
     }
 }
