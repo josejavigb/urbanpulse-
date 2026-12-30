@@ -718,7 +718,9 @@
             "enum": [
               "PENDING",
               "CONFIRMED",
-              "REJECTED"
+              "REJECTED",
+              "MERGED",
+              "OBSOLETE"
             ],
             "type": "string"
           }
@@ -1205,6 +1207,43 @@
           "email",
           "password"
         ],
+        "type": "object"
+      },
+      "MergeCandidateRequest": {
+        "properties": {
+          "reason": {
+            "maxLength": 500,
+            "minLength": 0,
+            "type": "string"
+          },
+          "survivorIncidentId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "survivorIncidentId"
+        ],
+        "type": "object"
+      },
+      "MergeCandidateResponse": {
+        "properties": {
+          "absorbedIncidentId": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "candidate": {
+            "$ref": "#/components/schemas/DuplicateCandidateResponse"
+          },
+          "reportCount": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "survivorIncidentId": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
         "type": "object"
       },
       "NotificationPreferenceRequest": {
@@ -5992,6 +6031,62 @@
               "*/*": {
                 "schema": {
                   "$ref": "#/components/schemas/DuplicateCandidateResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": [ ]
+          }
+        ],
+        "tags": [
+          "search-controller"
+        ]
+      }
+    },
+    "/api/v1/search/duplicates/{id}:merge": {
+      "post": {
+        "operationId": "mergeDuplicate",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "UUID que identifica esta unión: repetirla con los mismos datos devuelve el mismo resultado sin unir dos veces",
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MergeCandidateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/MergeCandidateResponse"
                 }
               }
             },
