@@ -53,6 +53,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Changed
 
+- Cualificación preliminar de Exp2 a320/s registrada como fallida, con CSV contrastado y diagnóstico de lectura; oficiales detenidas sin cambiar perfiles/cuotas ni descartar el intento (#238/#370).
 - Referencia definitiva y comandos Windows de Exp2: v0.2.1/9934ae72, cualificación320 previa y33ejecuciones oficiales condicionadas; reutilización segura de worktrees/pool/fotografías sin sobrescribirlos (#238/#370).
 - Protocolo Exp2 de crecimiento por repetición acordado con José: altas201 de todas las fases, contraste SQL y candidatos solo de r3, sin cambios al runner congelado (#238/#370).
 

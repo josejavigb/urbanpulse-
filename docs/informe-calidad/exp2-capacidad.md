@@ -1,5 +1,12 @@
 # Experimento 2 · Capacidad
 
+**30/12, cualificación previa fallida:** run20261230T114821Z-r1 sobrev0.2.1,
+320/s ofrecidas,222,3083/s realizadas,11724descartes(30,53%),100VUs agotados y
+latencias fuera de SLO. No oficial ni capacidad máxima. CSV contrastado y
+análisis en [evidencia preliminar](../specs/search/009-capacidad-picos/campaign-v021/qualification-20261230.md).
+Las tablas oficiales permanecen sin resultados; repetir/ajustar protocolo requiere
+acuerdo de Nacho, no una selección de intentos favorables.
+
 **Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** referencia v0.2.1 publicada, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414; pendiente de cualificación320, identidad efectiva y campaña en el ordenador del responsable. Seis pilotos v0.2.0 preliminares conservados.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.

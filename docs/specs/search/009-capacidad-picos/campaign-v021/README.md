@@ -1,5 +1,11 @@
 # Exp2 · referencia v0.2.1 · Windows / Git Bash
 
+**30/12: cualificación320 NO superada; oficiales bloqueadas.** Conservar el
+[intento fallido](qualification-20261230.md) y hacer solo
+[diagnóstico de lectura](diagnostico-cualificacion.md). No repetir los bloques
+de carga siguientes ni habilitar EXP2_QUALIFICATION_APPROVED sin acuerdo de Nacho.
+Los perfiles/cuotas/criterios se mantienen; no se ha iniciado campaña oficial.
+
 Refs #238/#370. Hotfix autorizada por Juanjo tras la
 [revisión de Nacho](https://github.com/josejavigb/urbanpulse-/pull/370#pullrequestreview-6532092180).
 **Referencia definitiva:** v0.2.1, SHA
