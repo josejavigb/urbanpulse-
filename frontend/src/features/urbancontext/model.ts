@@ -11,6 +11,12 @@ export interface Observation {
   expiresAt: string | null; quality: Quality; code: string | null
 }
 export interface ContextViewModel {
+  weather?: {
+    stationId?: string; stationName?: string; observedAt?: string; precipitationStartAt?: string | null
+    ingestedAt?: string; temperatureCelsius?: number | null; relativeHumidityPercent?: number | null
+    precipitationMm?: number | null; distanceMeters?: number; attribution?: string
+  } | null
+  weatherCode?: string | null
   incidentId: number; location: Point; reportedAt: string; enrichedAt: string; quality: Quality
   neighborhoods: { externalId: string; name: string; source: Source }[]
   districts: { externalId: string; name: string; source: Source }[]

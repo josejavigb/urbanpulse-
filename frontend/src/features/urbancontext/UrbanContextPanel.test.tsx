@@ -8,6 +8,16 @@ vi.mock('./ContextMap', () => ({ ContextMap: () => <div aria-label="Mapa del con
 afterEach(cleanup)
 
 describe('vista contextual P5', () => {
+  it('muestra la observación histórica sin convertir los opcionales ausentes en cero', () => {
+    render(<UrbanContextPanel snapshot={{ ...previewSnapshot, weather: {
+      stationId: '6175X', stationName: 'Rincón de la Victoria', observedAt: '2026-12-30T10:00:00Z',
+      temperatureCelsius: 18, relativeHumidityPercent: null, precipitationMm: null, distanceMeters: 1200,
+      attribution: 'AEMET',
+    } }} />)
+    expect(screen.getByLabelText('Meteorología observada')).toHaveTextContent('18 °C')
+    expect(screen.getByLabelText('Meteorología observada')).toHaveTextContent('Precipitación: No registrada')
+    expect(screen.getByLabelText('Meteorología observada')).toHaveTextContent('Observación histórica')
+  })
   it('muestra calculando sin presentarlo como un fallo', () => {
     render(<UrbanContextPanel snapshot={null} loading />)
     expect(screen.getByRole('status')).toHaveTextContent('Calculando')
