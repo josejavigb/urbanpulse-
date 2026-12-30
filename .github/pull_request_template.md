@@ -18,6 +18,6 @@
 - [ ] Tests nuevos o actualizados y `./mvnw -B verify` en verde
 - [ ] No toca entidades de otro bloque (o está declarado en el plan)
 - [ ] Sin secretos en el código ni en los logs
-- [ ] `CHANGELOG.md` actualizado si el cambio no es trivial
+- [ ] Entrada en `changelog.d/` si el cambio no es trivial (sin editar `CHANGELOG.md`)
 - [ ] Si toca `.agents/`, `.claude/` regenerado con `sync-claude`
 - [ ] Docs/ADR actualizados si procede
