@@ -328,7 +328,7 @@ class HttpServiceDeliveryClientTest {
                                                  Duration readTimeout, Duration totalTimeout, Duration initialWait) {
         return new DeliveryProperties(destinations, Duration.ofSeconds(2), readTimeout, totalTimeout,
                 new DeliveryProperties.Retry(3, initialWait, 2, 0.25),
-                new DeliveryProperties.CircuitBreaker(10, 5, 50, Duration.ofSeconds(10), 2));
+                new DeliveryProperties.CircuitBreaker(10, 5, 50, Duration.ofSeconds(10), 2), 262_144);
     }
 
     private static EventEnvelope envelope(UUID incident) {

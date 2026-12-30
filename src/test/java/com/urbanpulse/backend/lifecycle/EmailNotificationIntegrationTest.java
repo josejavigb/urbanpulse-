@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
@@ -202,6 +203,28 @@ class EmailNotificationIntegrationTest {
     }
 
     @Test
+    void spec029criterion13_onlyOneReporterWithEmail_sendsOneMailWithTheTitleOfThatReport() throws Exception {
+        // given: dos reportes unidos y solo la segunda persona con el correo activado
+        long first = NEXT_USER.incrementAndGet();
+        long second = NEXT_USER.incrementAndGet();
+        long incidentId = incidentOf(first);
+        long absorbed = incidentOf(second, "Farola sin luz");
+        enableEmail(second);
+        asUser(NEXT_USER.incrementAndGet(), Role.OPERATOR);
+        incidentService.merge(incidentId, absorbed, "Es la misma", UUID.randomUUID());
+
+        // when
+        action(incidentId, "validate", "Datos completos");
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> "SENT".equals(emailStatusOf(second)) && countFor(first) == 1);
+        assertThat(emailStatusOf(first)).isNull();
+        assertThat(attemptsTo(first)).isEmpty();
+        assertThat(attemptsTo(second)).singleElement().extracting(SimpleMailMessage::getText)
+                .isEqualTo("Tu incidencia «Farola sin luz» está validada.");
+    }
+
+    @Test
     void criterion5_preferenceGetPutGet_onlyForTheCurrentUser() throws Exception {
         // given
         long me = NEXT_USER.incrementAndGet();
@@ -293,9 +316,13 @@ class EmailNotificationIntegrationTest {
     }
 
     private long incidentOf(long reporterId) {
+        return incidentOf(reporterId, "Farola apagada");
+    }
+
+    private long incidentOf(long reporterId, String title) {
         when(currentUserService.currentUserId()).thenReturn(reporterId);
         return incidentService.create(new ReportIncidentCommand(
-                "Farola apagada", null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
+                title, null, null, 36.7196, -4.4214, LocationSource.MAP, null)).id();
     }
 
     // El ciudadano activa el correo con su PUT (criterio 5)

@@ -36,15 +36,15 @@ public class ActionRules {
 
     /** Sirve para pintar, no autoriza: cada acción vuelve a comprobarlo. 404 si no puede ver la incidencia. */
     @Transactional(readOnly = true)
-    public AvailableActionsResponse availableTo(Long incidentId) {
+    public AvailableActionsResponse availableTo(Long id) {
 
-        IncidentResponse incident = incidentService.findForCurrentUser(incidentId);
+        IncidentResponse incident = incidentService.findById(incidentService.currentIncidentIdOf(id));
         Long userId = currentUserService.currentUserId();
         Set<Role> roles = currentUserService.currentUserRoles();
         return new AvailableActionsResponse(
                 Arrays.stream(LifecycleAction.values())
                         .filter(action -> allows(action, incident))
-                        .filter(action -> mayDo(action, incidentId, userId, roles))
+                        .filter(action -> mayDo(action, incident.id(), userId, roles))
                         .toList(),
                 canContribute(incident, userId, roles));
     }

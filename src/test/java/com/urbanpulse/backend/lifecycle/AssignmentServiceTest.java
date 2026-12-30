@@ -509,7 +509,7 @@ class AssignmentServiceTest {
     void history_asStaff_returnsNewestFirst(Role role) {
         // given (criterio 15)
         givenRole(role);
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(assignmentRepository.findByIncidentIdOrderByStartedAtDescIdDesc(42L, Limit.of(3)))
                 .thenReturn(List.of(assignmentOf(2L), assignmentOf(1L)));
 
@@ -529,7 +529,7 @@ class AssignmentServiceTest {
         givenRole(Role.OPERATOR);
         Instant cursorTime = Instant.parse("2026-10-30T10:00:00Z");
         String token = new PageCursor(cursorTime, 10L).encode();
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(assignmentRepository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
                 .thenReturn(List.of(assignmentOf(9L), assignmentOf(8L), assignmentOf(7L)));
 
@@ -560,7 +560,7 @@ class AssignmentServiceTest {
     void history_onMissingIncident_propagates404() {
         // given (criterio 17)
         givenRole(Role.OPERATOR);
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.currentIncidentIdOf(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when
         IncidentNotFoundException exception = catchThrowableOfType(
@@ -590,7 +590,7 @@ class AssignmentServiceTest {
     void history_asTechnician_returnsOnlyTheActiveAssignmentAndIgnoresTheToken() {
         // given (spec lifecycle/023, criterio 6)
         givenRole(Role.TECHNICIAN);
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(assignmentRepository.findByIncidentIdAndEndedAtIsNull(42L)).thenReturn(Optional.of(assignmentOf(2L)));
 
         // when
@@ -607,7 +607,7 @@ class AssignmentServiceTest {
     void history_withRepeatedPeopleAndTeams_looksEachUpOnce() {
         // given (spec lifecycle/023, criterio 5)
         givenRole(Role.OPERATOR);
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentStatus.ASSIGNED));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         Instant start = Instant.parse("2026-10-30T10:00:00Z");
         Assignment first = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, start, null, 5L);
         Assignment second = Assignment.start(42L, DEPARTMENT_ID, OPERATOR_ID, start, null, 5L);

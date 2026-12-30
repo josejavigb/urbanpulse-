@@ -45,6 +45,7 @@ Fuera de alcance:
 5. **El campo del motivo no promete quién lo leerá.** La API lo exige, pero hoy no lo guarda (deuda D-38 de `incidents`). Decir «Solo lo ve el personal» sería falso. La ayuda del campo pide lo que debe contar: «Por qué es otra avería».
 6. **«Lo verá quien la reportó» pasa a ser «Lo verán todas las personas que la hayan reportado».** Vale para una y para varias, así que basta con cambiar una constante y ningún componente necesita saber cuántos reportes hay. El número ya se ve arriba.
 7. **Los comentarios de todos los reportantes dicen «Persona que reportó».** Hoy la web solo conoce a uno (`reporterId`) y a los demás los llamaría «Personal». La lista de reportes da los ids que faltan. Mientras no se conozcan todos, un autor desconocido sale como «Personal o persona que reportó».
+   - **Desde el 2026-12-29 lo dice el servidor**, con `CommentResponse.fromReporter` (deuda D-F7): la web ya no usa la lista de reportes para esto, y «Personal o persona que reportó» desaparece.
 8. **Al unir, el operador elige cuál se queda y no hay ninguna marcada.** Es una decisión con consecuencias: la otra desaparece de la bandeja y del mapa. Se muestran el título y el estado de las dos para poder elegir.
 9. **«Confirmar duplicado» se mantiene junto a «Unir».** Sirve cuando las dos ya están asignadas y no se pueden unir. Tiene un límite: la lista solo trae candidatos pendientes, así que uno confirmado ya no se puede unir desde la web después de recargar. Se arregla en `search` (ver «Impacto»).
 
@@ -117,7 +118,7 @@ Bandeja a 360 px, con un candidato abierto (entrega 2):
 3. Dado un `CITIZEN`, cuando abre su reporte, entonces no ve ni el número ni la tarjeta, y no se pide la lista.
 4. Dada una lista con más páginas, cuando el personal pulsa «Cargar más reportes», entonces se añaden los siguientes.
 5. Dado un error al pedir la lista, cuando se abre el detalle, entonces la tarjeta lo explica y permite reintentar, y el resto del detalle funciona.
-6. Dada una incidencia con reportes de Ana y de Luis, cuando el personal lee los comentarios, entonces los de los dos salen como «Persona que reportó». Si la lista de reportes no ha cargado entera, un autor que no se conoce sale como «Personal o persona que reportó», nunca como «Personal».
+6. Dada una incidencia con reportes de Ana y de Luis, cuando el personal lee los comentarios, entonces los de los dos salen como «Persona que reportó», aunque la lista de reportes no haya cargado y aunque después se separe el reporte con el que nació la incidencia.
 
 **Separar**
 

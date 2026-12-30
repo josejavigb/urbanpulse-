@@ -77,6 +77,13 @@ class NotificationMessagesTest {
     }
 
     @Test
+    void reportSplit_includesTheTitle() {
+        // when / then (spec lifecycle/029)
+        assertThat(NotificationMessages.reportSplit("Farola apagada")).isEqualTo("Tu incidencia «Farola apagada» se "
+                + "tramita ahora por separado y vuelve a estar registrada. La revisaremos de nuevo.");
+    }
+
+    @Test
     void assignedToTeam_includesTheTitle() {
         // when / then (spec lifecycle/015, parte B)
         assertThat(NotificationMessages.assignedToTeam("Farola apagada"))
