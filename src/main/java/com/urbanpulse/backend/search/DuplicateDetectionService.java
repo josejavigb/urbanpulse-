@@ -2,10 +2,12 @@ package com.urbanpulse.backend.search;
 
 import com.urbanpulse.backend.incidents.IncidentCreated;
 import com.urbanpulse.backend.incidents.IncidentProximityCandidate;
+import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.search.domain.CandidateStatus;
 import com.urbanpulse.backend.search.domain.DuplicateCandidate;
 import com.urbanpulse.backend.search.domain.DuplicateCandidateRepository;
+import com.urbanpulse.backend.search.domain.TextSimilarity;
 import com.urbanpulse.backend.shared.geo.GeoDistance;
 import com.urbanpulse.backend.shared.geo.GeoPoint;
 import org.slf4j.Logger;
@@ -20,7 +22,8 @@ import java.util.Objects;
 
 /**
  * Detecta automáticamente candidatos a duplicado cuando se crea una incidencia (spec search/006, RF16).
- * Radio: 100 m. Ventana temporal: 30 días. Solo estados abiertos y de la misma categoría.
+ * Radio: 100 m. Ventana temporal: 30 días. Solo estados abiertos y de la misma categoría. La puntuación suma la
+ * cercanía y el parecido del texto (spec search/014).
  * No requiere rol: lo invoca el listener de eventos, no una petición HTTP.
  */
 @Service
@@ -33,6 +36,10 @@ public class DuplicateDetectionService {
 
     /** Ventana temporal en días (spec search/006). */
     static final long WINDOW_DAYS = 30;
+
+    /** Peso de la cercanía y del texto en la puntuación (spec search/014, decisión 3). */
+    static final double PROXIMITY_WEIGHT = 0.7;
+    static final double TEXT_WEIGHT = 0.3;
 
     private final IncidentService incidentService;
     private final DuplicateCandidateRepository repository;
@@ -73,8 +80,9 @@ public class DuplicateDetectionService {
         if (candidates.isEmpty()) {
             return;
         }
-        // El evento no trae la categoría: se lee la de la incidencia nueva (spec 006, decisión 4)
-        Long categoryId = incidentService.findById(event.incidentId()).categoryId();
+        // El evento no trae la categoría: se lee la de la incidencia nueva (spec 006, decisión 4), y con ella su texto
+        IncidentResponse incident = incidentService.findById(event.incidentId());
+        Long categoryId = incident.categoryId();
 
         int created = 0;
         for (IncidentProximityCandidate candidate : candidates) {
@@ -92,8 +100,9 @@ public class DuplicateDetectionService {
             }
             double distanceMeters = GeoDistance.distanceMeters(
                     center, new GeoPoint(candidate.latitude(), candidate.longitude()));
-            // score: 1.0 en 0 m, 0.5 en 100 m (spec 006).
-            double score = Math.max(0.5, 1.0 - (distanceMeters / RADIUS_METERS) * 0.5);
+            // Cercanía: 1.0 en 0 m, 0.5 en 100 m (spec 006)
+            double proximity = Math.max(0.5, 1.0 - (distanceMeters / RADIUS_METERS) * 0.5);
+            double score = Math.min(1.0, PROXIMITY_WEIGHT * proximity + TEXT_WEIGHT * textSimilarity(incident, candidate.id()));
             repository.save(new DuplicateCandidate(candidate.id(), event.incidentId(), score));
             created++;
         }
@@ -102,6 +111,13 @@ public class DuplicateDetectionService {
             log.info("Detección de duplicados: {} candidatos creados para la incidencia {}",
                     created, event.incidentId());
         }
+    }
+
+    // Un fallo al leer el texto hace fallar la detección entera, sin candidatos a medias: el listener la reintenta y la
+    // incidencia ya está creada (spec 014, criterio 7)
+    private double textSimilarity(IncidentResponse incident, Long candidateId) {
+        IncidentResponse candidate = incidentService.findById(candidateId);
+        return TextSimilarity.of(incident.title(), incident.description(), candidate.title(), candidate.description());
     }
 
     /**

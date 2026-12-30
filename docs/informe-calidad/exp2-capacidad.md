@@ -1,6 +1,6 @@
 # Experimento 2 · Capacidad
 
-**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** metodología preparada; campaña oficial sin ejecutar.
+**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** metodología adaptada a v0.2.1; campaña oficial sin ejecutar, hotfix/tag pendientes de revisión/integración del equipo.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
 
@@ -26,27 +26,41 @@ Una operación por ejecución; al menos **tres repeticiones por configuración**
 
 | Parámetro | Regla y procedencia | Valor oficial |
 |---|---|---|
-| Código y entorno | Tag/SHA de #234, máquina común y límites efectivos | No disponible: v0.2.0 sin congelar |
-| Dataset | Tamaño, semilla, fecha, versión, Flyway, huella y `verified_at` de José | Pendiente de la referencia congelada |
-| Carga | Secuencia creciente de VUs o tasas; cada rampa seguida de su meseta | Pendiente del presupuesto y línea base congelados |
-| Duraciones y pacing | En JSON del perfil, idénticos entre repeticiones; ≤50 min con márgenes | Pendientes; no usar ejemplos sintéticos como valores oficiales |
-| Análisis de degradación | Baseline comparable, métrica, tolerancia y K ventanas consecutivas antes de ver resultados | No acordado; sin ello no se declara un punto de degradación |
-| SLO | Versión del kit acordada tras exp1; no editar durante la campaña | Registrar versión definitiva |
-| Muestras de altas | Archivo aprobado, origen, distribución, huella, particiones y capacidad total | Pendiente de validación con José |
+| Código y entorno | Tag/SHA limpio y máquina del responsable | Futuro tagv0.2.1; aplicación idéntica a0caed20e/v0.2.0; Windows/WSL2 i7-9700/16GB, cuotas en guía |
+| Dataset | Tamaño, semilla, fecha, versión, Flyway, huella y verified_at | v2/N10000/42/2026-11-01; conservar referencia existente y comprobar huella |
+| Carga | Una operación por configuración, tres repeticiones | Altas10/20/40 y cerrado10/25/50; mapa abierto40/80/160/320; presupuesto/cerrado final en revisión de Nacho |
+| Duraciones y pacing | JSON versionados, ≤50min | Mesetas120s, rampas15s, warmup30s, grace5s; cerrado pacing1s |
+| Análisis de degradación | Confirmado por Nacho28/12 | K=3ventanas completas10s,≥100muestras,p95>2×referencia local,confirmación2/3 |
+| SLO | No editar durante campaña |2026-12-08; kit previsto1.1.0, fijar SHA efectivo tras tag |
+| Muestras de altas | José; huellas/particiones originales |43750 para cerrado/creciente y10000 para fijas; distribución sintética aceptada como limitación |
 
 Generar `operations.json` desde el perfil: registra niveles, duraciones y huella de muestras. Dimensionar los VUs con la duración de iteración de exp1, incluido pacing, y la tasa prevista. Comprobar cuentas, muestras y recursos antes de fijar las tasas.
 
 ### Cuentas y datos de escritura
 
-El dataset **v2 de la campaña v0.2.0** habilita 50 ciudadanos y 10 operadores distintos. El adaptador rechaza presupuestos superiores y exige `preAllocatedVUs ≤ maxVUs`. Son límites del dataset, **no capacidad del servidor**. Si resultan insuficientes, acordar con José/Nacho el presupuesto antes de congelar el perfil.
+El datasetv2 habilita50ciudadanos y10operadores. La hotfix de v0.2.1 mantiene
+altas con cuentas distintas y permite compartir las diez de mapa entre másVUs.
+El manifiesto registra presupuestoVU/cuentas/compartición. El token es sin
+estado; no se crean operadores ni se modifica la referencia para conseguirlo.
+Los límites del generador no son capacidad del servidor.
 
 El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e identificadores únicos. José/Juanjo validarán cobertura de Málaga, categorías y proximidad entre altas y datos existentes. Títulos distintos o una cuadrícula no evitan duplicados artificiales. Documentar la proporción de duplicados prevista.
 
-`validateSamples` comprueba estructura/unicidad, **no representatividad**. Reutilizar `shared.geo` para geometría y registrar origen, validación, semilla/orden y SHA-256. Reservar particiones disjuntas por escenario, incluido calentamiento y margen de gracefulStop. Agotar muestras invalida la repetición. El pool definitivo sigue pendiente.
+`validateSamples` comprueba estructura/unicidad, **no representatividad**. Conservar
+procedencia/orden/hashes del pool de José; no crear otro ni regenerarlo desde
+develop. Particiones disjuntas por escenario, incluido warmup/grace; agotarlas
+invalida la repetición. Distribución sintética/distritos circulares son límites
+aceptados; duplicados esperados no son resultados medidos.
 
 ### Versión de datos y reportes
 
-La campaña **v0.2.0 utilizará scriptVersion 2**. #353 y v3 quedan para después de congelar. Según #358, generar la referencia con `scripts/volume-data` de la misma etiqueta medida y conservar su versión y huella en `meta.json`. Las comprobaciones técnicas de v3 no son datos oficiales ni se mezclan con esta campaña.
+La campaña oficial se traslada a v0.2.1 por acuerdo Nacho/Juanjo, manteniendo
+scriptVersion2 y la referencia v0.2.0 existente, sin regeneración. Huella:
+`8ff0b4faa780df8c8d20f4352dfca22554bcc95ce55494033173d5ca2dee180f`.
+Los seis pilotos conservan tag0caed20e, kit1.0.0 y cuotas/metadatos originales;
+no son repeticiones oficialesv021. Solo cambian scripts/kit, no aplicación ni
+configuración medida. Verificar identidad Git, Compose efectivo y meta con
+reference.mjs; falta hacerlo en el PC sobre el tag final, no se presume probado.
 
 ### Fases y suficiencia de evidencia
 
@@ -56,27 +70,22 @@ Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ve
 
 ## 3. Cómo reproducirlo
 
-Solo después de #234 y con el manifiesto acordado. Comandos desde la raíz; `perfil.json` y, para altas, `muestras.json` son entradas aprobadas con huella, no archivos ya publicados aquí:
+Seguir la [guía Windows v0.2.1](../specs/search/009-capacidad-picos/campaign-v021/README.md)
+después de revisión/tag y una cualificación adicional del adaptador. No ejecutar
+los comandos de la propuesta anteriorv020 ni regenerar la referencia existente.
 
 ```bash
-git switch --detach v0.2.0
-./mvnw clean
-node scripts/volume-data/volume.mjs generate --size <N>
-node scripts/volume-data/volume.mjs verify urbanpulse_ref_<N>
-mkdir -p scripts/performance/exp2-capacity
-# Una condición por operación/modelo; nombre de ejemplo, no tasa oficial:
-CONDICION=map-arrival-fixed
-# Mapa:
-node scripts/performance/block2/capacity-config.mjs perfil.json --condition "$CONDICION" > scripts/performance/exp2-capacity/operations.json
-# Altas, en su ejecución separada:
-node scripts/performance/block2/capacity-config.mjs perfil.json muestras.json --condition "$CONDICION" > scripts/performance/exp2-capacity/operations.json
-cp muestras.json scripts/performance/exp2-capacity/samples.json
-scripts/performance/run.sh exp2-capacity 3 --condition "$CONDICION" --size <N>
+node scripts/performance/block2/reference.mjs git v0.2.1
+node scripts/volume-data/volume.mjs verify urbanpulse_ref_10000
+# La guía fija exports, volumen aislado, huellas, perfil, condición y monitor.
+# No arrancar directamente el backend contra otra base ni otro volumen.
 # <grupo> contiene solo las tres repeticiones comparables del mismo perfil/nivel:
 node scripts/performance/kit/report.mjs <grupo> > docs/informe-calidad/resultados/exp2-<condicion>-<nivel>.md
 ```
 
-Elegir mapa **o** altas; para altas, cambiar la condición. `<N>`/`<condicion>`/`<nivel>` siguen pendientes. Configurar servicios/JWT según la [guía del kit](../../scripts/performance/README.md), sin guardar credenciales en resultados.
+Elegir mapa o altas, mantener tres repeticiones por invocación del runner y
+conservar configuración/credenciales existentes sin publicarlas. Las tablas
+oficiales no se rellenan con la cualificación ni los seis pilotos.
 
 En llegada fija, agrupar las tres repeticiones de **cada tasa** para `report.mjs`, sin editar runId ni meta. Solo varía `profile.rate`; cambiar duración, presupuesto, dataset o máquina exige otra campaña. En rampas, usar summaries de escenarios estables para comparar niveles.
 
@@ -85,7 +94,7 @@ El runner restaura la referencia y comprueba configuración, autenticación y re
 Para cada nivel estable se usan el escenario y duración declarados en su meta, nunca el summary global de varias cargas:
 
 ```bash
-node scripts/performance/block2/kit-samples-cli.mjs --samples <run>/<operacion>/samples.json.gz --config <run>/meta.json
+node scripts/performance/kit/windows.mjs <run>/<operacion>/samples.json.gz --window 10 --min-samples 100
 node scripts/performance/block2/kit-results-cli.mjs run --operation <operacion> --scenario <escenario> --meta <run>/meta.json --summary <run>/<operacion>/summary.json
 node scripts/performance/block2/kit-results-cli.mjs capacity --operation <operacion> --input niveles.json
 node scripts/performance/kit/privacy.mjs "scripts/performance/results/exp2-capacity/$CONDICION"

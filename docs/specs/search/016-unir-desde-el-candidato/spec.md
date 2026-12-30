@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: search
 rf: [RF16]
 autor: Javi
@@ -81,7 +81,9 @@ Idempotency-Key: <uuid>
 
 ## Deuda técnica
 
-Ninguna nueva. `reportCount` en la bandeja y el mapa queda pendiente de que `incidents` lo exponga (fuera de alcance).
+- **D-S5 (nueva):** si la separación se procesa antes que la unión del mismo reporte, la de origen cuenta un reporte de más en el panel.
+
+`reportCount` en la bandeja y el mapa lo expone `incidents` (spec `incidents/020`, #432).
 
 ## Preguntas abiertas
 

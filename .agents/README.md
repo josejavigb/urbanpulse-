@@ -20,7 +20,7 @@ CLAUDE.md / GEMINI.md    ← importan AGENTS.md y añaden 3-5 líneas propias de
 │   └── adr/               cómo escribir o sustituir un ADR
 ├── claude/              ← lo que solo usa Claude Code (fuente)
 │   ├── agents/spec-verifier.md   subagente revisor
-│   └── settings.json             permisos compartidos (tests sin preguntar; commit y push con confirmación; `.env` bloqueado solo en Claude Code)
+│   └── settings.json             permisos compartidos (tests sin preguntar;`.env` bloqueado solo en Claude Code)
 └── scripts/sync-claude.{ps1,sh}   ← genera .claude/ a partir de skills/ y claude/
 .claude/                 ← GENERADO por el script, no se edita a mano
 ```

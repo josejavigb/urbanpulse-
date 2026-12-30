@@ -222,3 +222,16 @@ class AuditDeliveryListener {
 - No metas en el sobre ni en el log datos que el receptor no necesite; el cliente nunca escribe el `incidentUuid` en el log.
 - En los tests, simula `ServiceDeliveryClient` con `@MockitoBean`, o usa un receptor simulado como `FakeReceiver` (`shared.delivery.internal`, en los tests).
 
+Si necesitas lo que responde el servicio, usa `deliverAndRead` con un record de respuesta (spec `shared/006`). Sigue las mismas reglas que `deliver`; además, un 2xx vacío, que no es JSON, que no encaja con el record o que pasa del tamaño máximo es un fallo definitivo: va a `failed_events` y devuelve `delivered() == false`, sin reintentar.
+
+```java
+record ContextResolution(String district, List<String> assets) {}
+
+DeliveryReply<ContextResolution> reply = client.deliverAndRead("external-data", envelope, ContextResolution.class);
+if (reply.delivered()) {
+    // reply.body() trae la respuesta leída; los campos que falten llegan vacíos (null, o 0 y false en los primitivos): compruébalos
+} else {
+    // rechazada o ilegible, ya guardada en failed_events: deja el dato como no disponible (RF26)
+}
+```
+

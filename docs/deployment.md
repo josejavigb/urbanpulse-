@@ -148,6 +148,7 @@ En Docker Compose, el modo es `remote` y la URL de la auditoría es `http://audi
 | `EXTERNAL_DATA_SERVICE_KEY` | (vacía) | Clave de servicio de datos externos. **Secreto** |
 | `URBANPULSE_DELIVERY_CONNECT_TIMEOUT` y `URBANPULSE_DELIVERY_READ_TIMEOUT` | `2s` y `5s` | Tiempo para conectar y para recibir la respuesta en cada intento |
 | `URBANPULSE_DELIVERY_TOTAL_TIMEOUT` | `15s` | Plazo de una entrega entera, con sus reintentos y esperas |
+| `URBANPULSE_DELIVERY_MAX_RESPONSE_BYTES` | `262144` (256 KiB) | Tamaño máximo de la respuesta que se lee cuando una entrega la necesita (`deliverAndRead`, spec `shared/006`); por encima, se guarda como evento fallido |
 | `URBANPULSE_DELIVERY_RETRY_MAX_ATTEMPTS` y `URBANPULSE_DELIVERY_RETRY_INITIAL_WAIT` | `3` y `500ms` | Intentos ante un fallo transitorio (red, 408, 429, 5xx) y primera espera; la segunda dobla la primera, con un ±25 % al azar |
 | `URBANPULSE_DELIVERY_CB_WINDOW`, `_CB_MIN_CALLS`, `_CB_FAILURE_RATE`, `_CB_OPEN_WAIT` y `_CB_HALF_OPEN_CALLS` | `10`, `5`, `50`, `10s` y `2` | *Circuit Breaker* de cada destino: se abre con un 50 % de fallos entre sus últimas 10 llamadas (a partir de 5), no llama durante 10 s y prueba con 2 |
 | `URBANPULSE_EVENTS_RESUBMIT_INTERVAL` y `URBANPULSE_EVENTS_RESUBMIT_OLDER_THAN` | `15s` y `30s` | Reenvío periódico de las publicaciones pendientes del registro de eventos: cada intervalo, las que llevan más del umbral desde que se publicaron o desde su último reenvío |
