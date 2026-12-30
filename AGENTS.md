@@ -184,7 +184,7 @@ Cuando una spec toma una decisión a conciencia que puede dar problemas más ade
 - Cero pushes directos a `develop` y a `main`. Para integrar hace falta el CI en verde y 1 revisión.
 - Mensajes con Conventional Commits, en inglés: `feat(incidents): create incident`. El tipo del commit (`feat`, `fix`, `docs`, `refactor`, `test`…) no tiene que coincidir con el prefijo de la rama.
 - PR pequeño, con la spec enlazada si la hay y con el Issue (`Closes`/`Refs`).
-- Cada PR no trivial añade una entrada en `[Unreleased]` de `CHANGELOG.md` (funcionalidad, arreglo, contrato o proceso del equipo).
+- Las PR no editan `CHANGELOG.md`. Cada PR no trivial (funcionalidad, arreglo, contrato o proceso del equipo) añade `changelog.d/<issue>-<slug>.md` con su categoría y su entrada. Quien prepara una versión los pasa a `CHANGELOG.md` y borra los ficheros (`changelog.d/README.md`).
 - No hagas commit ni push si la persona no lo pide.
 
 ## Issues y Project
