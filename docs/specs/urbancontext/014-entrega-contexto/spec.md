@@ -61,29 +61,30 @@ El complemento lifecycle/D-35 sigue siendo tarea de P3 antes del endpoint de
 unión de search. Los eventos ya están disponibles; eso no implementa por sí
 solo el consumidor014 ni cierra su aprobación/contratos pendientes.
 
-## Contrato propuesto, todavía no aprobado
+## Contrato definitivo propuesto para aprobación
 
 | Método | Ruta | Acceso | Petición | Respuesta / errores |
 |---|---|---|---|---|
 | POST | `/internal/v1/context-resolutions` | clave de servicio, red interna | EventEnvelope de contexto, sin actor personal ni Long | 201 nuevo / 200 repetido, resultado reproducible; 400 sintaxis, 401/403 clave, 409 reutilización incompatible, 422 validación, 5xx transitorio |
 | GET | `/internal/v1/districts` | clave de servicio, red interna | pageSize 1–100 y pageToken | página por id externo y versión; 400 cursor, 422 límites; sincronización fuera de una petición de usuario |
 
-Las rutas proceden de la propuesta del DD-002; los DTO/códigos de dominio y la
-política de versionado deben cerrarse antes del plan y del OpenAPI. Para POST
+Las rutas proceden de DD-002; DTO «Respuesta de resolución» versión1 y recibos
+sin purga, confirmados por Fernando. El plan traduce esos datos a records
+sin ampliar su contenido. Para POST
 se conserva 201/200 de ADR-0023, sin aceptar por accidente el 200/200 del ejemplo
 histórico de DD-002. El X-Request-ID no forma parte de la identidad de entrega.
 
 **Conforme por Fernando y Nacho (28/12, revisión de #402):** `ServiceDeliveryClient.deliver` solo
 devuelve el estado de entrega, no el cuerpo de resolución. El monolito necesita
 el resultado para guardar la foto en su transacción. Se propone ampliar el
-cliente común con un **método nuevo** (`deliverAndRead`, nombre propuesto)
+cliente común con un **método nuevo** (`deliverAndRead`, ya integrado en #417)
 para leer una respuesta tipada. `deliver` no cambia: auditoría y sus consumidores
 conservan firma/comportamiento. El nuevo método reutiliza clasificación de
 errores, circuito, reintentos y failed_events. Nacho implementa la ampliación
 en su módulo/spec; P5 no modifica shared.delivery. Condiciones confirmadas:
 2xx cuyo cuerpo no puede leerse se conserva en failed_events, sin reintento
 infinito, y límite máximo de respuesta. DTO/versión y valor del límite se
-cerrarán en la spec antes del plan; el cliente común debe ser genérico para
+quedan fijados en DD-002v1/256KiB; el cliente común es genérico para
 no depender de clases P5. Un callback requeriría su propio diseño
 de entrega durable y no se da por existente.
 
@@ -158,8 +159,8 @@ de producción sin acuerdo, ni usar repositorios internos.
 
 ## Acuerdos confirmados y aprobación previa al plan
 
-Actualización29/12: #417 publica `deliverAndRead`/`DeliveryReply<T>` genéricos,
-todavía en revisión. P5 confirma **256KiB** como límite defensivo inicial
+Actualización30/12: #417 está integrada; se utiliza `deliverAndRead`/`DeliveryReply<T>`
+sin otro transporte. P5 confirma **256KiB** como límite defensivo inicial
 (sin geometrías completas ni binarios, candidatos≤20). No es un límite del
 catálogo municipal. Un2xx ilegible/excesivo va a failed_events sin reintento
 infinito; el consumidor deberá validar también campos obligatorios del DTO.
@@ -179,9 +180,9 @@ el consumidor tipado y la entrega al menos una vez sí siguen siendo obligatoria
 2. **Confirmado por Fernando:** copia mínima paginada id/nombre/versión y sincronización de
    distritos antes de retirar datos locales, conservando ADR-0015 y 0/1/N.
    Javier ya confirmó el evento de conjunto completo descrito arriba.
-3. **Pendiente:** conformidad restante de Nacho y aprobación formal de esta
-   spec completa; después se redactará/revisará el plan con archivos y
-   pruebas del contrato; no se implementa todavía un DTO o transporte distinto.
+3. **Aprobación humana pendiente:** spec completa y plan adjunto antes de build.
+   No se vuelven a preguntar los acuerdos anteriores. El plan es propuesta
+   no ejecutable todavía, sin modificar shared.delivery ni módulos ajenos.
 
 Relleno retrospectivo aplazado (D-UC5) y revisión de fotos degradadas aplazada
 (D-UC6), por decisión de Fernando compatible con P5. No son preguntas abiertas
