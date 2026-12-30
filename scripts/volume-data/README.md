@@ -57,9 +57,10 @@ Todas son opcionales. No hay ninguna contraseña en el repositorio: `psql` se ej
 ```bash
 node scripts/volume-data/explain.mjs --size 100000 --phase antes --writes
 node scripts/volume-data/explain.mjs --size 100000 --phase despues --writes
+node scripts/volume-data/explain.mjs --size 100000 --phase sin-indices   # la plantilla migrada, sin los índices (experimento 4)
 ```
 
-Restaura `urbanpulse_ref_<N>` en la base de trabajo (con las mismas comprobaciones que `restore`, así que termina con 1 si la plantilla no está verificada) y ejecuta las consultas C1 a C5 con `EXPLAIN (ANALYZE, BUFFERS)`: una ejecución de calentamiento y la mediana de tres. El SQL es el que genera Hibernate, capturado en `sql/explain/` por `IncidentQuerySqlCaptureTest`. C1 y C2 se miden también con el plan genérico. Con `--phase despues` aplica antes la migración de índices; con `--writes` mide además insertar 10.000 incidencias (se deshace) y el tamaño de cada índice; con `--all`, las 16 formas de C4. Guarda `<N>-<fase>.json` y `.md` en `docs/specs/incidents/014-indices-de-consultas/resultados/`.
+Restaura `urbanpulse_ref_<N>` en la base de trabajo (con las mismas comprobaciones que `restore`, así que termina con 1 si la plantilla no está verificada) y ejecuta las consultas C1 a C5 con `EXPLAIN (ANALYZE, BUFFERS)`: una ejecución de calentamiento y la mediana de tres. El SQL es el que genera Hibernate, capturado en `sql/explain/` por `IncidentQuerySqlCaptureTest`. C1 y C2 se miden también con el plan genérico. Con `--phase despues` aplica antes la migración de índices; con `--phase sin-indices` parte de una plantilla que ya la tiene y borra sus índices (los nombres salen de la propia migración, `lib/query-indexes.mjs`), para el experimento 4; con `--writes` mide además insertar 10.000 incidencias (se deshace) y el tamaño de cada índice; con `--all`, las 16 formas de C4. Guarda `<N>-<fase>.json` y `.md` en `docs/specs/incidents/014-indices-de-consultas/resultados/`.
 
 ### Coste del mapa del técnico (spec `incidents/011`)
 

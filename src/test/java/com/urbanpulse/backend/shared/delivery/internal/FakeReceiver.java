@@ -18,23 +18,38 @@ import java.util.concurrent.Executors;
  */
 public final class FakeReceiver implements AutoCloseable {
 
-    /** Una respuesta del receptor: su código, cuánto tarda, sus cabeceras y si corta la conexión sin responder. */
-    public record Reply(int status, Duration delay, Map<String, String> headers, boolean dropConnection) {
+    /**
+     * Una respuesta del receptor: su código, cuánto tarda, sus cabeceras, si corta la conexión sin responder, su cuerpo
+     * (null, sin cuerpo) y si, después de enviar las cabeceras, se queda callado sin enviar el cuerpo (spec shared/006).
+     */
+    public record Reply(int status, Duration delay, Map<String, String> headers, boolean dropConnection, String body,
+                        boolean stallBody) {
 
         public static Reply status(int status) {
-            return new Reply(status, Duration.ZERO, Map.of(), false);
+            return new Reply(status, Duration.ZERO, Map.of(), false, null, false);
         }
 
         public static Reply slow(int status, Duration delay) {
-            return new Reply(status, delay, Map.of(), false);
+            return new Reply(status, delay, Map.of(), false, null, false);
         }
 
         public static Reply withHeader(int status, String name, String value) {
-            return new Reply(status, Duration.ZERO, Map.of(name, value), false);
+            return new Reply(status, Duration.ZERO, Map.of(name, value), false, null, false);
         }
 
         public static Reply drop() {
-            return new Reply(0, Duration.ZERO, Map.of(), true);
+            return new Reply(0, Duration.ZERO, Map.of(), true, null, false);
+        }
+
+        /** Un código con un cuerpo y su Content-Type (null, sin la cabecera). */
+        public static Reply body(int status, String contentType, String body) {
+            return new Reply(status, Duration.ZERO,
+                    contentType == null ? Map.of() : Map.of("Content-Type", contentType), false, body, false);
+        }
+
+        /** Envía las cabeceras de un JSON y se queda callado durante {@code silence} antes de enviar el cuerpo. */
+        public static Reply stalledBody(int status, Duration silence) {
+            return new Reply(status, silence, Map.of("Content-Type", "application/json"), false, "{}", true);
         }
     }
 
@@ -79,20 +94,41 @@ public final class FakeReceiver implements AutoCloseable {
         if (reply == null) {
             reply = fallback;
         }
-        try {
-            if (!reply.delay().isZero()) {
-                Thread.sleep(reply.delay().toMillis());
-            }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+        if (!reply.stallBody()) {
+            pause(reply.delay());
         }
         if (reply.dropConnection()) {
             exchange.close();
             return;
         }
         reply.headers().forEach((name, value) -> exchange.getResponseHeaders().add(name, value));
-        exchange.sendResponseHeaders(reply.status(), -1);
+        if (reply.body() == null) {
+            exchange.sendResponseHeaders(reply.status(), -1);
+            exchange.close();
+            return;
+        }
+        byte[] bytes = reply.body().getBytes(StandardCharsets.UTF_8);
+        // Sin cuerpo, -1; con cuerpo vacío, 0 sería "longitud desconocida" para el servidor del JDK
+        exchange.sendResponseHeaders(reply.status(), bytes.length == 0 ? -1 : bytes.length);
+        if (reply.stallBody()) {
+            exchange.getResponseBody().flush();
+            pause(reply.delay());
+        }
+        if (bytes.length > 0) {
+            exchange.getResponseBody().write(bytes);
+        }
         exchange.close();
+    }
+
+    private static void pause(Duration delay) {
+        if (delay.isZero()) {
+            return;
+        }
+        try {
+            Thread.sleep(delay.toMillis());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     @Override

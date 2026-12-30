@@ -14,10 +14,6 @@
       "Bash(git log *)",
       "Bash(docker compose ps *)"
     ],
-    "ask": [
-      "Bash(git commit *)",
-      "Bash(git push *)"
-    ],
     "deny": [
       "Read(./.env)",
       "Read(./.env.*)"
