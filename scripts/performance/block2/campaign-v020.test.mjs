@@ -34,14 +34,23 @@ test('regression: fixed-rate profiles differ only in offered rate for frozen cam
     assert.deepEqual(read(''), read('-40'));
   }
 });
-test('teacher VU levels are represented only within the frozen account budget', () => {
+test('historical teacher VU levels remain unchanged while the current adapter separates map accounts', () => {
   const read = name => JSON.parse(readFileSync(new URL(name, directory), 'utf8'));
   assert.deepEqual(capacityExecution(read('create-closed.json')).levels.map(x => x.load), [10, 25, 50]);
   assert.deepEqual(capacityExecution(read('map-closed.json')).levels.map(x => x.load), [2, 5, 10]);
   for (const operation of ['map', 'create']) {
     const profile = read(`${operation}-closed.json`);
     profile.stages = [{ kind: 'ramp', durationSeconds: 15, target: 100 }, { kind: 'hold', durationSeconds: 120, target: 100 }];
-    assert.throws(() => capacityExecution(profile), /Insufficient distinct volume accounts/);
+    if (operation === 'create') {
+      assert.throws(() => capacityExecution(profile), /Insufficient distinct volume accounts/);
+    } else {
+      // #414 permite compartir diez cuentas de mapa; los perfiles v0.2.0 no se editan.
+      const binding = capacityExecution(profile);
+      assert.equal(binding.budget, 100);
+      assert.equal(binding.accountCount, 10);
+      assert.equal(binding.accountsShared, true);
+      assert.deepEqual(binding.levels.map(level => level.load), [100]);
+    }
     assert.deepEqual([read(`${operation}-fixed.json`).rate, read(`${operation}-fixed-20.json`).rate,
       read(`${operation}-fixed-40.json`).rate], [10, 20, 40]);
   }
@@ -58,6 +67,9 @@ test('approved exploratory map rates use the same frozen account budget and obse
   assert.equal(Math.max(...Object.values(execution.scenarios).map(s =>
     Number.parseInt(s.startTime) + Number.parseInt(s.duration ?? s.stages[0].duration)
       + profile.gracefulStopSeconds)), 470);
-  const overBudget = { ...profile, maxVUs: 11 };
-  assert.throws(() => capacityExecution(overBudget), /Insufficient distinct volume accounts/);
+  const shared = capacityExecution({ ...profile, maxVUs: 11 });
+  assert.equal(shared.budget, 11);
+  assert.equal(shared.accountCount, 10);
+  assert.equal(shared.accountsShared, true);
+  assert.deepEqual(shared.levels, execution.levels);
 });
