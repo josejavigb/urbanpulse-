@@ -17,11 +17,9 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
-- Balance de los seis pilotos preliminares de Exp2 y guía reproducible de campaña Windows, con cuotas, tres repeticiones, análisis y límites del runner congelado; protocolo oficial aún por cerrar (#238/#370).
-
-- Evidencia preliminar del piloto cerrado de altas de Exp2, con CSV contrastado y continuación al creciente bajo las cuotas aprobadas; sin resultados oficiales ni cambios en la referencia congelada (#238/#370).
-
-- Preparación de capacidad sobre v0.2.0 en el ordenador del responsable (#238/#369): inventario, cuotas, perfiles y pilotos preliminares conservados; pool de José con hashes verificados y guía Windows para respaldar/aislar fotografías, comprobar la referencia v2 y preparar las altas. RAM ampliada pendiente de validación con Nacho; no se modifica la referencia congelada ni se ejecutan mediciones oficiales.
+- Protocolo aislado de validación y recuperación del servicio externo y métricas por fuente de última comprobación/éxito, sin activar proveedores ni alterar el entorno de mediciones (#243, urbancontext/013).
+- Refresco programado del servicio externo (#243, spec urbancontext/013): configuración por entorno, proveedores desactivados por defecto, aislamiento de fallos por fuente y métricas/logs sin claves; activación y comprobación real pendientes de revisión.
+- Componentes independientes del servicio externo (urbancontext/013, #243): persistencia atómica, normalización AEMET con muestras reales, transporte restringido y ciclo explícito de refresco con presupuesto, pausa, retención y recuperación de reservas. No activa proveedores ni resolución remota; núcleo geo/parser por proceso y Resilience4j aprobados; programación/activación y aceptación formal restante de ADR-0017 pendientes.
 - **Unir desde el candidato a duplicado** (spec `search/016`, issue #197, ADR-0029): `POST /api/v1/search/duplicates/{id}:merge` con `survivorIncidentId`, `reason` opcional e `Idempotency-Key`, desde `PENDING` o `CONFIRMED`. Llama a `IncidentService.merge` en la misma transacción y deja el candidato en `MERGED`, así que la superviviente nunca desaparece del mapa. Con `IncidentsMerged`, los candidatos abiertos de la absorbida pasan a `OBSOLETE` y el panel suma sus reportes a la superviviente; con `IncidentReportSplit`, el panel cuenta la incidencia nueva y se buscan sus duplicados, sin proponer la de origen.
 - `ServiceDeliveryClient.deliverAndRead` (spec `shared/006`, issue #412): entrega igual que `deliver` y devuelve la respuesta del 2xx leída como un record, ignorando los campos que no conoce. El cuerpo se lee dentro del tiempo del intento y hasta `URBANPULSE_DELIVERY_MAX_RESPONSE_BYTES` (256 KiB); un 2xx vacío, que no es JSON, mal formado o demasiado grande va a `failed_events` sin reintentar. `deliver` no cambia. Lo necesita la entrega del contexto al servicio de datos externos (#243).
 - Pantallas para unir, ver y separar reportes, diseño en borrador (spec `frontend/023`, issue #390, F3): el personal verá de qué reportes viene una incidencia, y el operador podrá separar uno desde el detalle y unir dos desde los posibles duplicados. En dos entregas, cada una con su plan. Sin código todavía.
@@ -48,18 +46,7 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 - Almacén externo de adjuntos, diseño aprobado (issue #198, F2 y Q7): ADR-0031 aceptado, que sustituye al 0010, con un almacén privado compatible con S3 y subida por el backend, comparado con Cloudinary y con el disco; y spec `incidents/019` aprobada, con su plan. Sin código todavía.
 - Adjuntos nuevos en un almacén de objetos privado (spec `incidents/019`, issue #198, ADR-0031; cierra las deudas D-12 y D-24). Adaptador S3 con el SDK de AWS, que distingue los fallos definitivos de los inciertos, y servicio `object-store` (SeaweedFS) en Docker Compose, perfil `app`. Los adjuntos anteriores se siguen leyendo del disco. Sin cambios en el contrato ni en la base de datos. Las variables `URBANPULSE_STORAGE_*` y los permisos en AWS, en `docs/deployment.md`. Las mediciones (`run.sh`) usan un volumen y un depósito propios, con la conciliación activa como hasta ahora.
 
-### Fixed
-
-- Composición de etiquetas de escenario en capacidad y su fixture sin `replace`, para expresar el sufijo controlado y resolver las advertencias de CodeQL de block2; no se modifica la etiqueta congelada (#238/#234).
-
 ### Changed
-
-- Diagnóstico de la cualificación fallida de Exp2 contrastado con Prometheus, Hikari y capturas posteriores; decisiones de repetición/censura pendientes de Nacho, sin modificar la aplicación o las condiciones (#238/#370).
-- Cualificación preliminar de Exp2 a320/s registrada como fallida, con CSV contrastado y diagnóstico de lectura; oficiales detenidas sin cambiar perfiles/cuotas ni descartar el intento (#238/#370).
-- Referencia definitiva y comandos Windows de Exp2: v0.2.1/9934ae72, cualificación320 previa y33ejecuciones oficiales condicionadas; reutilización segura de worktrees/pool/fotografías sin sobrescribirlos (#238/#370).
-- Protocolo Exp2 de crecimiento por repetición acordado con José: altas201 de todas las fases, contraste SQL y candidatos solo de r3, sin cambios al runner congelado (#238/#370).
-
-- Guía Exp2 actualizada con recursos aprobados para los pilotos de altas, comprobación efectiva de cuotas y limitación de cuentas del adaptador congelado; conserva referencia v2, fotos y evidencias previas (#238/#370).
 
 - **La bandeja del técnico solo enseña lo asignado a sus departamentos** (spec `search/017`), como el mapa y el panel: antes listaba las asignadas de toda la ciudad, con títulos que luego no podía abrir. Con un `departmentId` que no es suyo, `GET /api/v1/search/incidents` responde 403 `FORBIDDEN`, y la web solo le ofrece sus departamentos en el filtro.
 - Las IAs ya no pide confirmación en cada `git commit` y `git push` (`.agents/claude/settings.json`). `develop` y `main` siguen protegidas y el `.env`, bloqueado.
@@ -93,6 +80,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- Cliente AEMET compatible con datos text/plain ISO-8859-15 verificados, sin ampliar otros tipos/fases ni recodificar las huellas originales; regresiones noASCII y errores de codificación (#243/#402, urbancontext/013).
+- El refresco municipal vuelve a intentarlo a los15min tras un fallo, conservando la cadencia diaria después de un éxito (#243/#402, urbancontext/013).
 - En la web (spec `lifecycle/023`, issue #394): durante un envío se desactivan los demás botones del panel de acciones; si otra persona cambia la incidencia, el aviso ofrece "Actualizar incidencia"; y si se rechaza el técnico, el equipo o el departamento al asignar, las listas se vuelven a pedir y el motivo escrito se conserva.
 
 ## [0.2.1] - 2026-12-29

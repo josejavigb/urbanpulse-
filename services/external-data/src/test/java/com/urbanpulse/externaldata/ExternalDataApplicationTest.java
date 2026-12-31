@@ -31,6 +31,7 @@ class ExternalDataApplicationTest {
         try (var connection = flyway.getConfiguration().getDataSource().getConnection()) {
             assertThat(connection.getMetaData().getURL()).isEqualTo(postgres.getJdbcUrl());
         }
-        assertThat(flyway.info().all()).isEmpty();
+        assertThat(flyway.info().applied()).hasSize(1);
+        assertThat(flyway.info().current().getVersion().getVersion()).isEqualTo("202612281500");
     }
 }

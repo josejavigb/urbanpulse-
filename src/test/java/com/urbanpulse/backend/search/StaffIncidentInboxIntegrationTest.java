@@ -136,6 +136,38 @@ class StaffIncidentInboxIntegrationTest {
         assertThatThrownBy(() -> service.search(otherDepartment, 20, null)).isInstanceOf(ForbiddenException.class);
     }
 
+    @Test
+    @Transactional
+    void search_mergedIncidents_returnsTheSurvivorWithAllItsReports() {
+        // given: absorbed unida en survivor, con el reporte de cada una (spec incidents/020, criterio 2)
+        long reporterId = NEXT_REPORTER.getAndIncrement();
+        long survivor = insert(reporterId, "survivor", IncidentPriority.HIGH);
+        long absorbed = insert(reporterId, "absorbed", IncidentPriority.LOW);
+        insertReport(survivor, survivor);
+        insertReport(absorbed, survivor);
+        jdbc.update("update incidents set merged_into_id = ? where id = ?", survivor, absorbed);
+        assignmentRepository.saveAllAndFlush(List.of(
+                Assignment.start(survivor, 79L, 1L, CREATED_AT), Assignment.start(absorbed, 79L, 1L, CREATED_AT)));
+        when(catalogService.departmentExists(79L)).thenReturn(true);
+
+        // when
+        var page = service.search(new StaffIncidentInboxFilters(
+                Set.of(IncidentStatus.REPORTED), null, null, null, null, null, 79L), 20, null);
+
+        // then
+        assertThat(page.items()).singleElement().satisfies(item -> {
+            assertThat(item.id()).isEqualTo(survivor);
+            assertThat(item.reportCount()).isEqualTo(2);
+        });
+    }
+
+    private void insertReport(long reportId, long incidentId) {
+        jdbc.update("""
+                insert into reports (id, incident_id, reporter_id, title, latitude, longitude, location_source, created_at)
+                select id, ?, reporter_id, title, latitude, longitude, location_source, created_at
+                from incidents where id = ?""", incidentId, reportId);
+    }
+
     private long insert(long reporterId, String title, IncidentPriority priority) {
         return jdbc.queryForObject("""
                 insert into incidents (reporter_id, title, category_id, latitude, longitude, location_source,
