@@ -38,6 +38,53 @@ Conectar a corriente y desactivar temporalmente la suspensión automática desde
 la configuración de Windows. La herramienta no cambia el plan de energía.
 Mantener Git Bash abierto; se puede apagar la pantalla.
 
+### Arrancar los contenedores existentes antes del preflight
+
+El preflight requiere los seis servicios de la campaña en marcha. No los crea
+ni los arranca: con los contenedores detenidos puede terminar en `COMMAND_FAILED`.
+En Docker Desktop, confirmar que los seis pertenecen al proyecto
+`urbanpulse-exp2-v020` y usar sus contenedores existentes de la referencia
+v0.2.1, con las cuotas y las fotografías aisladas ya verificadas.
+
+Desde Git Bash se pueden identificar sin imprimir variables ni credenciales:
+
+```bash
+docker ps -a --filter label=com.docker.compose.project=urbanpulse-exp2-v020 \
+  --format '{{.Names}}\t{{.Status}}'
+```
+
+Deben existir `urbanpulse-db`, `urbanpulse-backend`, `urbanpulse-mailpit`,
+`urbanpulse-prometheus`, `urbanpulse-grafana` y `urbanpulse-postgres-exporter`.
+Si falta alguno o pertenece a otro proyecto, detenerse y revisar su preparación;
+no recrearlo desde develop ni tocar volúmenes o referencias para resolverlo.
+No arrancar k6 ni el frontend en esta preparación.
+
+Arrancar primero PostgreSQL. La segunda orden solo arranca los otros cinco si
+`pg_isready` confirma que la base está disponible; si aún no lo está, esperar
+y repetir esa segunda orden:
+
+```bash
+docker start urbanpulse-db
+docker exec urbanpulse-db sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' && \
+  docker start urbanpulse-mailpit urbanpulse-prometheus urbanpulse-grafana \
+    urbanpulse-postgres-exporter urbanpulse-backend
+```
+
+Esperar al menos60s tras el arranque para disponer de series recientes de
+Prometheus y ejecutar el preflight. Esa espera no sustituye sus comprobaciones
+de salud/identidad/recursos. El mismo requisito se aplica antes de reanudar si
+se habían detenido los servicios. `docker start` conserva la configuración de
+los contenedores existentes; no hay build, recreación, carga ni restauración.
+
+**Validación real comunicada por Juanjo:** Windows/Git Bash, Compose5.1.1,
+código `7ff6590e`; tras arrancar los seis servicios y esperar60s, resultado
+«Preflight correcto. No se han ejecutado cargas». El `COMMAND_FAILED` anterior
+correspondía a contenedores detenidos. Esto acredita el preflight, no las33
+mediciones ni su ejecución completa sin intervención. La revisión de Nacho
+sigue siendo necesaria. Esta aclaración documental no cambia los módulos del
+script: no exige actualizar el worktree de herramientas7ff6590e ni repetir ese
+preflight por sí sola; `run` volverá a comprobar las condiciones al iniciarse.
+
 Abrir Git Bash **en el worktree v0.2.0 existente**, con la v0.2.1 ya preparada
 y cualificada. No regenerar bases, volver a copiar muestras ni renombrar
 contenedores. Estos comandos solo obtienen las herramientas en otro worktree:

@@ -110,7 +110,11 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
 - [x] Sintaxis Bash de la guía, enlaces locales y git diff --check.
 - [x] Diff solo de archivos declarados; v0.2.0/v0.2.1 y sus worktrees intactos.
 - [ ] Revisión de Nacho y CI antes de presentar la herramienta como lista.
-- [ ] Comprobación preflight en el Windows real de Juanjo; no es otro piloto.
+- [x] Comprobación preflight en el Windows real de Juanjo (código7ff6590e,
+  Compose5.1.1): seis servicios existentes arrancados, espera60s y resultado
+  «Preflight correcto. No se han ejecutado cargas». No es otro piloto ni
+  acredita las33mediciones. El fallo previo COMMAND_FAILED correspondía a
+  contenedores detenidos. Revisión de Nacho pendiente.
 
 ## Riesgos y límites
 
@@ -122,7 +126,8 @@ consulta Compose real sobre fixture temporal confirma la omisión y la correcci�
 sin arrancar servicios. El comparador congelado ya incluye los tres perfiles;
 las consultas SQL no dependen de activar app. Guía de actualización/preflight
 sin `set -euo pipefail`, con bloqueo si existe una campaña iniciada. No modifica
-el runner ni los archivos de v0.2.1, y no acredita todavía el preflight del PC.
+el runner ni los archivos de v0.2.1. El preflight real posterior queda acreditado
+en el apartado de verificación, sin extender esa evidencia a la campaña completa.
 
 - El runner no ofrece hooks entre repeticiones: la vigilancia debe estar activa
   antes de arrancarlo y reconocer sus recreaciones previstas. No sustituirlo.
