@@ -63,7 +63,9 @@ Condiciones y perfiles son exactamente los de #370, no nuevas variantes.
 
 ## Contrato de la herramienta
 
-CLI propuesta, **todavía no implementada**:
+CLI implementada en #435; la guía de instalación y ejecución está en
+`scripts/performance/block2/campaign/README.md`. Revisión de código y preflight
+Windows se acreditan por separado antes de empezar las cargas:
 
 ```bash
 node scripts/performance/block2/campaign/cli.mjs preflight \
@@ -119,7 +121,7 @@ Desde antes de invocar el runner hasta después del reposo final:
   pues k6 se elimina con `--rm`. No depender de inspeccionarlo después de salir.
 - Capturar memoria Windows/WSL, swap y actividad de paginación. Memoria disponible
   baja, swap ocupado o un pico de CPU aislado no acreditan por sí solos causa raíz.
-- Propuesta inicial de guardas operativas, pendiente de aprobación con esta spec:
+- Guardas operativas aprobadas expresamente por Juanjo con esta spec:
   memoria disponible Windows o WSL inferior a 512 MiB durante 60 segundos, o el
   mismo contenedor usando al menos el 95 % de su límite de RAM durante 60 segundos.
   Exigir muestras válidas, consecutivas y sin huecos; medir segundos, no contar
