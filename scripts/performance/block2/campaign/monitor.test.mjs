@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Guard,watch } from './monitor.mjs';
 import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
-import { mkdtempSync,rmSync } from 'node:fs';
+import { mkdtempSync,rmSync,unlinkSync,mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const sample = (at, extra = {}) => ({ at, windowsAvailable: 2 ** 30, wslAvailable: 2 ** 30, containers: [], ...extra });
@@ -66,5 +66,17 @@ test('regresión: tres datos de contenedor inválidos detienen el monitor sin re
     m=await watch(rt,dir,{spawnEvents:()=>child,schedule:fn=>{queue.push(fn);return 1;},clearScheduled:()=>{},now:()=>at});
     for(at=5000;at<=15000;at+=5000){queue.shift()();await new Promise(setImmediate);}
     assert.throws(()=>m.check(),/MONITOR_FAILED/);
+  }finally{if(m)await m.stop();rmSync(dir,{recursive:true,force:true});}
+});
+test('regresión: un archivo de eventos que no se puede escribir no impide cancelar',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'events-io-'));
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>child.emit('close',0);
+  let m,cancelled=false;
+  const rt={env:{},sample:async()=>sample(Date.now()),cancel:async()=>{cancelled=true;}};
+  try{
+    m=await watch(rt,dir,{spawnEvents:()=>child});
+    unlinkSync(join(dir,'events.log'));mkdirSync(join(dir,'events.log'));
+    child.stdout.write(JSON.stringify({Action:'oom',timeNano:Date.now()*1e6,Actor:{ID:'nuestro',Attributes:{'com.docker.compose.project':'urbanpulse-exp2-v020','com.docker.compose.service':'k6'}}})+'\n');
+    assert.throws(()=>m.check(),/EVENTS_IO/);assert.equal(cancelled,true);
   }finally{if(m)await m.stop();rmSync(dir,{recursive:true,force:true});}
 });

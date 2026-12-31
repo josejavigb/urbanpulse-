@@ -44,12 +44,14 @@ export class Runtime {
       if(runner)this.runner=child;
       let output='',size=0,settled=false;
       const timer=timeout?setTimeout(()=>{child.kill();finish(new Error('COMMAND_TIMEOUT'));},timeout):null;
-      const finish=(error,result)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(runner)this.runner=null;error?reject(error):resolvePromise(result);};
+      const finish=(error,result)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);error?reject(error):resolvePromise(result);};
       for(const stream of [child.stdout,child.stderr])stream.on('data',data=>{
-        if(log)appendFileSync(log,data);else {size+=data.length;if(size>16*1024**2){child.kill();finish(new Error('COMMAND_OUTPUT_LIMIT'));return;}if(stream===child.stdout)output+=data.toString();}
+        if(settled)return;
+        try{if(log)appendFileSync(log,data);else {size+=data.length;if(size>16*1024**2){child.kill();finish(new Error('COMMAND_OUTPUT_LIMIT'));return;}if(stream===child.stdout)output+=data.toString();}}
+        catch{finish(new Error('LOG_IO'));}
       });
       child.on('error',()=>finish(new Error('COMMAND_START')));
-      child.on('close',code=>finish(null,{code,text:output}));
+      child.on('close',code=>{if(runner&&this.runner===child)this.runner=null;finish(null,{code,text:output});});
     });
   }
   async read(command,args,options){const r=await this.exec(command,args,options);if(r.code!==0)fail('COMMAND_FAILED');return r.text.trim();}

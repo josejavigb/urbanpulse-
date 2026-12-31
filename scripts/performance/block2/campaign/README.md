@@ -154,7 +154,7 @@ no se renumeran, eligen, borran ni repiten en silencio. Lo revisamos antes de se
   permitidos y un escaneo adicional. No se archivan .env, claves ni backups.
   Un fallo de privacidad conserva los originales localmente y no los publica.
 
-Estructura en E:: `state.json`, `preflight.json`, `work/` (evidencia de trabajo y
+Estructura en la unidad E: `state.json`, `preflight.json`, `work/` (evidencia de trabajo y
 parciales conservados), `batches/<perfil>/` (copia sellada con `SHA256SUMS`) y
 `report.json` al completar las once tandas. Los resultados del runner permanecen
 en el worktree v0.2.1. No subir toda esta carpeta a GitHub.
@@ -162,7 +162,7 @@ en el worktree v0.2.1. No subir toda esta carpeta a GitHub.
 Si se detiene, compartir solo el código mostrado y los informes saneados que
 solicitemos. No modificar `state.json` para forzar la siguiente tanda. Los códigos
 incluyen MEMORY_SUSTAINED, OOM, PROM_*, RESOURCE_*, DISK_SPACE, SQL_GROWTH_MISMATCH,
-CAMPAIGN_DRIFT y PARTIAL_REVIEW_REQUIRED. No cambiar cuotas/Hikari/perfiles para
+CAMPAIGN_DRIFT, LOG_IO/EVENTS_IO/EVIDENCE_IO/INFRA_* y PARTIAL_REVIEW_REQUIRED. No cambiar cuotas/Hikari/perfiles para
 resolverlos unilateralmente. La campaña completa conserva resultados malos válidos.
 
 ## Tests sin cargas reales

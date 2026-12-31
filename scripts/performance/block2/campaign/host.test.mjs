@@ -1,12 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bytes, parseWsl, parseStats, ownedEvent, Runtime } from './host.mjs';
+import { spawnSync } from 'node:child_process';
 test('Windows/WSL, CRLF y unidades Docker no pierden los límites', () => {
   assert.equal(bytes('2.934GiB'), 2.934 * 1024 ** 3);
   assert.equal(bytes('512MiB'),512*1024**2);
   assert.throws(()=>bytes('desconocido'));
   assert.equal(parseWsl('MemTotal: 10000 kB\r\nMemAvailable: 6000 kB\r\nSwapTotal: 0 kB\r\nSwapFree: 0 kB\r\npswpin 2\r\npswpout 3\r\n').available,6144000);
   assert.equal(parseStats({ID:'id',CPUPerc:'213.59%',MemUsage:'788.5MiB / 4GiB',PIDs:'9'}).cpu,213.59);
+});
+test('regresión: fallo al escribir runner.log se propaga sin excepción fuera de control',()=>{
+  const code=`import {Runtime} from ${JSON.stringify(new URL('./host.mjs',import.meta.url).href)};
+    const r=new Runtime({worktree:process.cwd(),baseline:process.cwd(),archive:process.cwd()});
+    try { await r.exec(process.execPath,['-e','console.log("dato sintético")'],{log:process.cwd(),runner:true});process.exitCode=3; }
+    catch(e){if(e.message==='LOG_IO')console.log('capturado');else process.exitCode=4;}`;
+  const result=spawnSync(process.execPath,['--input-type=module','-e',code],{encoding:'utf8',timeout:5000});
+  assert.equal(result.status,0);assert.match(result.stdout,/capturado/);
 });
 test('argumentos con espacios y caracteres de shell no se evalúan; timeout queda registrado',async()=>{
   const rt=new Runtime({worktree:process.cwd(),baseline:process.cwd(),archive:process.cwd()});

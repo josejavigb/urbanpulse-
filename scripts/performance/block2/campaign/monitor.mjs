@@ -46,7 +46,7 @@ export async function watch(runtime,dir,{spawnEvents=spawn,schedule=setTimeout,c
   const record=event=>appendFileSync(join(dir,'events.log'),JSON.stringify(event)+'\n');
   writeFileSync(join(dir,'resources.csv'),'timestamp,id,service,cpu_percent,memory_bytes,limit_bytes,pids\n');
   writeFileSync(join(dir,'host.log'),'');writeFileSync(join(dir,'events.log'),'');
-  const alarm=e=>{if(!error&&!stopping){error=e;record({error:e.message,at:Date.now()/1000});void runtime.cancel([...active.keys()]);}};
+  const alarm=e=>{if(!error&&!stopping){error=e;try{record({error:e.message,at:Date.now()/1000});}catch{}void runtime.cancel([...active.keys()]).catch(()=>{});}};
   const child=spawnEvents('docker',['events','--since',String(Math.floor(Date.now()/1000)),
     '--filter',`label=com.docker.compose.project=${POLICY.project}`,'--format','{{json .}}'],
     {env:runtime.env,windowsHide:true,stdio:['ignore','pipe','pipe']});
@@ -72,7 +72,7 @@ export async function watch(runtime,dir,{spawnEvents=spawn,schedule=setTimeout,c
             active.delete(id);
           }
         }
-      }catch{alarm(new Error('EVENTS_JSON'));}
+      }catch(e){alarm(new Error(e.code?'EVENTS_IO':'EVENTS_JSON'));}
     }
   });
   child.on('error',()=>alarm(new Error('EVENTS_START')));
@@ -85,7 +85,7 @@ export async function watch(runtime,dir,{spawnEvents=spawn,schedule=setTimeout,c
         `${new Date(sample.at).toISOString()},${c.id},${c.service},${c.cpu},${c.memory},${c.limit},${c.pids}\n`);
       appendFileSync(join(dir,'host.log'),JSON.stringify({at:sample.at,...sample.host})+'\n');
       if(sample.containers.some(c=>c.service==='k6'&&active.has(c.id))&&!sample.containers.some(c=>c.service==='backend'))alarm(new Error('BACKEND_MISSING'));
-    }catch(e){try{if(/QUOTAS|OOM|NO_CONTAINERS|MEMORY_SUSTAINED|MONITOR_GAP/.test(e.message))throw e;guard.failure(now());record({sampleFailure:e.message,at:now()/1000});}catch(fatal){alarm(fatal);}}
+    }catch(e){try{if(e.code)throw new Error('EVIDENCE_IO');if(/QUOTAS|OOM|NO_CONTAINERS|MEMORY_SUSTAINED|MONITOR_GAP/.test(e.message))throw e;guard.failure(now());record({sampleFailure:e.message,at:now()/1000});}catch(fatal){alarm(fatal);}}
     if(!stopping&&!error)timer=schedule(()=>{busy=tick();},POLICY.pollMs);
   };
   busy=tick();await busy;

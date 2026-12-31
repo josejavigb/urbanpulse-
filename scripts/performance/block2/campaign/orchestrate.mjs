@@ -6,12 +6,13 @@ import { lock, readState, saveState, atomicJSON } from './state.mjs';
 import { archive, verifyArchive, files, hashFile } from './archive.mjs';
 import { watch } from './monitor.mjs';
 import { collect } from './evidence.mjs';
-export const safeReason=e=>/^[A-Z][A-Z0-9_]*$/.test(e?.message??'')?e.message:'EVIDENCE_OR_COMMAND_FAILED';
+export const safeReason=e=>['ENOSPC','EIO','EROFS','EACCES','EPERM','ENOMEM'].includes(e?.code)?'INFRA_'+e.code
+  :/^[A-Z][A-Z0-9_]*$/.test(e?.message??'')?e.message:'EVIDENCE_OR_COMMAND_FAILED';
 const bundleHash=(dir,archived=false)=>fingerprint(files(dir).filter(f=>!archived||relative(dir,f)!=='SHA256SUMS').map(f=>[relative(dir,f),hashFile(f)]));
 export async function runCampaign(runtime,mode,hooks={}){
   if(runtime.env.EXP2_CENSORED_PROTOCOL_ACCEPTED!=='yes')fail('ACCEPT_CENSORED_PROTOCOL');
   const release=lock(runtime.destination);let state=null,current=null,monitor=null;
-  const save=()=>saveState(runtime.destination,state);
+  const save=()=>(hooks.saveState??saveState)(runtime.destination,state);
   try{
     const identity=await runtime.preflight();runtime.identity=identity;
     const id=fingerprint(identity);state=readState(runtime.destination);
@@ -32,8 +33,9 @@ export async function runCampaign(runtime,mode,hooks={}){
         const work=join(runtime.destination,'work',current+'-'+randomUUID());mkdirSync(work);
         record={phase:'preparing',work,startedAt:Date.now(),attempts:[...(record?.attempts??[]),...(record?[record.work]:[])]};
         state.batches[current]=record;save();
-        const prepared=await runtime.prepare(batch,work);Object.assign(record,prepared,{phase:'running'});save();
+        const prepared=await runtime.prepare(batch,work);Object.assign(record,prepared);save();
         monitor=await (hooks.watch??watch)(runtime,work);runtime.monitor=monitor;monitor.check();
+        record.phase='running';save();
         hooks.progress?.(`${current}: runner congelado, tres repeticiones`);
         try{await runtime.run(batch,work);}catch(error){monitor.check();throw error;}
         monitor.check();record.phase='validating';save();
@@ -64,8 +66,8 @@ export async function runCampaign(runtime,mode,hooks={}){
       note:'Originales conservados. Revisar resultados y censura; no certifica capacidad máxima.'};
     atomicJSON(join(runtime.destination,'report.json'),report);return report;
   }catch(error){
-    if(state?.batches[current]){state.batches[current].error=safeReason(error);state.batches[current].stoppedAt=new Date().toISOString();save();}
     if(monitor){await monitor.cancel().catch(()=>{});await monitor.stop().catch(()=>{});runtime.monitor=null;}
+    if(state?.batches[current]){state.batches[current].error=safeReason(error);state.batches[current].stoppedAt=new Date().toISOString();try{save();}catch{}}
     throw error;
   }finally{release();}
 }

@@ -103,7 +103,7 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
 | CA7 Windows/privacidad | host.test, evidence.test, archive.test |
 | CA8 cancelación propia | monitor.test, orchestrate.test |
 
-- [x] `node --test 'scripts/performance/block2/**/*.test.mjs'`: 146 correctos, incluidos 27 propios.
+- [x] `node --test 'scripts/performance/block2/**/*.test.mjs'`: 150 correctos, incluidos 31 propios.
 - [x] `node --test 'scripts/performance/kit/**/*.test.mjs'`: 85 correctos.
 - [x] `node --test 'scripts/volume-data/**/*.test.mjs'`: 130 correctos.
 - [x] Simulación sin procesos reales de infraestructura y sin cargas HTTP.
