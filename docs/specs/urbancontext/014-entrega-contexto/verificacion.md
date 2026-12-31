@@ -72,3 +72,25 @@ Las métricas de intentos de resolución no equivalen a recuentos SQL confirmado
 - [Cierre de entrega y contribución metodológica a #389](cierre-entrega.md):
   requisitos propios, responsabilidades y puertas todavía pendientes. No añade
   un runner, tecnología, escenario o SLO ni contiene resultados oficiales.
+
+## Regresión de aislamiento de la prueba de distritos
+
+La CI del head59c6b499 detectó que DistrictCatalogPaginationTest podía reutilizar
+un catálogo de otra clase con la misma huella sintética. La primera página solo
+tenía una entrada y su cursor era null; la llamada posterior empezaba la versión
+nueva en lugar de comprobar el cursor. No era una mutación de versiones en producción.
+
+Reproducido localmente ejecutando CatalogPersistenceIntegrationTest antes de
+DistrictCatalogPaginationTest:7tests,1fallo. La corrección limpia solo las tablas
+de catálogo del PostgreSQL de pruebas, dentro del rollback de @Transactional,
+y conserva todas las aserciones; además exige el id inicial y un cursor no vacío.
+Mismo orden después:7tests sin fallos/errores/omitidos. Test marcado regression.
+
+```bash
+./mvnw -f services/external-data/pom.xml -B -Dsurefire.runOrder=alphabetical \
+  -Dtest=CatalogPersistenceIntegrationTest,DistrictCatalogPaginationTest test
+```
+
+No cambian CatalogStore, el endpoint, las migraciones, el contrato ni el artefacto
+comprobado en Docker. Verificar el CI del head corregido; el fallo59c6b499 no se
+presenta como verde ni se resuelve relajando una aserción o relanzando sin cambios.
