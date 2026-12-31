@@ -1,4 +1,26 @@
-# Servicio de datos externos · persistencia e ingesta explícita
+# Servicio de datos externos · ingesta y contexto durable
+
+## Resolución remota (014)
+
+Spec/plan aprobados por Fernando, Nacho y Javier el30/12; ADR-0017 aceptado y
+ADR-0034 amplía0006 sin reescribirlo. El POST interno de resolución conserva
+eventId/huella/respuesta en la misma transacción;201nuevo/200repetido,409conflicto,
+422entrada/versión,503sin primera copia municipal. Clave X-Service-Key y cuerpos
+≤256KiB, sin descargas dentro de la resolución. `/internal/v1/districts` ofrece
+páginas1–100 ligadas a una versión, conservada entre páginas tras otro refresco.
+
+El monolito usa deliverAndRead y confirma la foto antes de completar la publicación.
+Una respuesta entregada pero inválida deja ausencia, log saneado y métrica, sin
+reintentar infinitamente. Las fotos y selecciones permanecen locales, con referencia
+al reporte original tras split. Weather es opcional, con estación/fecha/unidades/
+atribución AEMET; ausencia no significa cero. No hay relleno retrospectivo.
+
+Compose remoto por defecto; aplicación local por defecto. Conectar clave interna
+privada en ambos servicios, URL interna y activar proveedores conscientemente:
+[despliegue](../../docs/deployment.md) y [validación](../../docs/specs/urbancontext/014-entrega-contexto/validacion-despliegue.md).
+Edad6h/distancia25000m/refrescoPT1H son configurables; distancia en
+`EXTERNAL_DATA_AEMET_MAX_DISTANCE_METERS`, radio de candidatos en
+`EXTERNAL_DATA_CONTEXT_RADIUS_METERS` (100m por defecto).
 
 ## Refresco programado (013, paso 7)
 
@@ -49,7 +71,7 @@ UNKNOWN, sin causa sensible ni llamadas externas; readiness/liveness no incluyen
 este indicador. UP con ambos interruptores apagados solo acredita desactivación,
 no disponibilidad de contexto. La validación real sigue pendiente.
 
-No hay endpoints de resolución014 ni entregas activadas por este incremento.
+La programación013 no ejecuta HTTP en el alta;014 proporciona la resolución interna.
 Las secciones siguientes describen la evolución de los componentes; donde
 indican «sin scheduler» corresponde al incremento explícito anterior.
 
@@ -145,13 +167,13 @@ para arrancar, ni se cambian los destinos ya existentes.
 Para #389, esta base permite medir el coste del proceso y su base; **no** permite
 presentar como medida de F4 una ejecución sin ingesta ni entregas activas. La
 campaña Exp2 se mantiene en su referencia congelada (pilotosv0.2.0; oficial
-v0.2.1 pendiente de tag) y no usa este Compose de etapa4.
+v0.2.1/9934ae72 publicada) y no usa este Compose de etapa4.
 
 ## Siguientes incrementos
 
 013 está aprobada por Fernando. Nacho/Fernando aceptan copia geo/parser por
 proceso, verificada con los mismos fixtures/tests; no hay biblioteca ni cambio
-del build del equipo. 014 sigue borrador:
+del build del equipo. 014 aprobada y desarrollada en su rama propia:
 [013 · Fuentes/AEMET/refresco](../../docs/specs/urbancontext/013-fuentes-y-refresco/spec.md)
 y [014 · Entrega/identidad/distritos](../../docs/specs/urbancontext/014-entrega-contexto/spec.md).
 Las muestras AEMET se sanean antes de versionarlas; nunca incluir la clave.

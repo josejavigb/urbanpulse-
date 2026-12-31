@@ -9,7 +9,14 @@ import java.util.List;
 public record UrbanContextResponse(Long incidentId, GeoPoint location, Instant reportedAt, Instant enrichedAt,
         ContextQuality quality, List<TerritoryMatch> neighborhoods, List<TerritoryMatch> districts,
         List<AssetCandidate> nearbyAssets, List<SourceObservation> sources,
-        AssetSelection selectedAsset, double radiusMeters) {
+        AssetSelection selectedAsset, double radiusMeters,
+        @io.swagger.v3.oas.annotations.media.Schema(nullable=true) UrbanWeather weather,
+        @io.swagger.v3.oas.annotations.media.Schema(nullable=true) String weatherCode) {
+    public UrbanContextResponse(Long incidentId, GeoPoint location, Instant reportedAt, Instant enrichedAt,
+            ContextQuality quality, List<TerritoryMatch> neighborhoods,List<TerritoryMatch> districts,
+            List<AssetCandidate> nearbyAssets,List<SourceObservation> sources,AssetSelection selectedAsset,double radiusMeters) {
+        this(incidentId,location,reportedAt,enrichedAt,quality,neighborhoods,districts,nearbyAssets,sources,selectedAsset,radiusMeters,null,null);
+    }
     public UrbanContextResponse {
         neighborhoods = List.copyOf(neighborhoods); districts = List.copyOf(districts);
         nearbyAssets = List.copyOf(nearbyAssets); sources = List.copyOf(sources);
@@ -25,5 +32,11 @@ public record UrbanContextResponse(Long incidentId, GeoPoint location, Instant r
     public record SourceObservation(UrbanSource source, String sourceUrl, @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant observedAt,
                                     @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant ingestedAt,
                                     @io.swagger.v3.oas.annotations.media.Schema(nullable = true) Instant expiresAt, ContextQuality quality,
-                                    @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String code) {}
+                                    @io.swagger.v3.oas.annotations.media.Schema(nullable = true) String code,
+                                    @io.swagger.v3.oas.annotations.media.Schema(nullable=true) Instant lastCheckedAt,
+                                    @io.swagger.v3.oas.annotations.media.Schema(nullable=true) String version) {
+        public SourceObservation(UrbanSource source,String sourceUrl,Instant observedAt,Instant ingestedAt,Instant expiresAt,ContextQuality quality,String code) {
+            this(source,sourceUrl,observedAt,ingestedAt,expiresAt,quality,code,null,null);
+        }
+    }
 }
