@@ -2,6 +2,13 @@ import { POLICY, fail } from './policy.mjs';
 import { spawn } from 'node:child_process';
 import { appendFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+export function ownedEvent(e){
+  const a=e.Actor?.Attributes;
+  if(a?.['com.docker.compose.project']!==POLICY.project)return null;
+  const service=a['com.docker.compose.service'];if(!service)return null;
+  return {action:e.Action||e.status,id:e.Actor.ID,service,at:Number(e.timeNano)/1e9||e.time,
+    exit:a.exitCode===undefined?null:Number(a.exitCode)};
+}
 export class Guard {
   constructor() { this.last = null; this.bad = 0; this.since = new Map(); }
   failure(at) {
@@ -48,11 +55,8 @@ export async function watch(runtime,dir,{spawnEvents=spawn}={}){
     while((index=pending.indexOf('\n'))!==-1){
       const line=pending.slice(0,index);pending=pending.slice(index+1);if(!line.trim())continue;
       try{
-        const raw=JSON.parse(line),a=raw.Actor?.Attributes;
-        if(a?.['com.docker.compose.project']!==POLICY.project)continue;
-        const service=a['com.docker.compose.service'],id=raw.Actor.ID;
-        const event={action:raw.Action||raw.status,id,service,at:Number(raw.timeNano)/1e9||raw.time,
-          exit:a.exitCode===undefined?null:Number(a.exitCode)};
+        const event=ownedEvent(JSON.parse(line));if(!event)continue;
+        const {id,service}=event;
         record(event);
         if(event.action==='oom')alarm(new Error('OOM'));
         if(service!=='k6'&&event.action==='die'&&active.size)alarm(new Error('SERVICE_DURING_LOAD'));

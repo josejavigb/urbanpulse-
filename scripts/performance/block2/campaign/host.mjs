@@ -6,6 +6,7 @@ import { hostname } from 'node:os';
 import { POLICY, MATRIX, assertIdentity, fingerprint, fail } from './policy.mjs';
 import { hashFile, files } from './archive.mjs';
 import { Guard } from './monitor.mjs';
+export { ownedEvent } from './monitor.mjs';
 export const TOOL_ROOT=fileURLToPath(new URL('../../../../',import.meta.url));
 const INPUT='scripts/performance/exp2-capacity';
 export function bytes(value){
@@ -22,13 +23,6 @@ export function parseStats(s){
   const [used,limit]=s.MemUsage.split('/');const cpu=Number(s.CPUPerc.replace('%',''));
   if(!Number.isFinite(cpu))fail('DOCKER_STATS');
   return {id:s.ID,cpu,memory:bytes(used),limit:bytes(limit),pids:Number(s.PIDs)};
-}
-export function ownedEvent(e){
-  const a=e.Actor?.Attributes;
-  if(a?.['com.docker.compose.project']!==POLICY.project)return null;
-  const service=a['com.docker.compose.service'];if(!service)return null;
-  return {action:e.Action||e.status,id:e.Actor.ID,service,at:Number(e.timeNano)/1e9||e.time,
-    exit:a.exitCode===undefined?null:Number(a.exitCode)};
 }
 export class Runtime {
   constructor(options){
