@@ -9,6 +9,48 @@ las seis de mapa. Usa los perfiles del tag, no los de develop.
 en el Windows real. Las pruebas sintéticas no acreditan Docker Desktop ni
 PowerShell del ordenador de Juanjo. No hace falta repetir la cualificación.
 
+Nacho aprobó el código `910895c6` el31/12, con CI completa verde. Juanjo ya
+acreditó el preflight real con `7ff6590e`; los módulos ejecutables de ambos
+commits son idénticos. Conservar el commit del worktree de herramientas durante
+toda la campaña: esta actualización es solo documental y no exige actualizarlo.
+
+### Exportador PostgreSQL antes de empezar
+
+La revisión de Nacho detecta que el exportador del tag observa `urbanpulse`,
+en lugar de `urbanpulse_bench` (#439/#440). Antes del preflight y de las cargas,
+desde el worktree **v0.2.1**, con las variables de Compose ya preparadas para
+Exp2, recrear solo ese servicio:
+
+```bash
+MSYS_NO_PATHCONV=1 DB_NAME=urbanpulse_bench \
+docker compose -p urbanpulse-exp2-v020 --profile observability \
+  up -d --no-deps --force-recreate postgres-exporter
+```
+
+No copiar el runner ni Compose de develop. No recrear PostgreSQL ni el backend.
+Esperar60s para series recientes y pasar el preflight antes de `run`.
+Registrar esta corrección de observabilidad con las evidencias: no cambia
+aplicación, cuotas, Hikari, kit o perfiles; las estadísticas por tabla anteriores
+pueden estar vacías y no demuestran ausencia de SQL.
+
+### Bloqueo con PID reutilizado en Windows
+
+Si aparece `LOCK_ACTIVE`, no iniciar otra campaña ni borrar `state.json`.
+Cerrar la ejecución anterior y comprobar en el Administrador de tareas que
+no quedan el orquestador, su Git Bash ni k6 trabajando. Un PID existente puede
+pertenecer a otro proceso después de una interrupción de Windows.
+Solo una vez confirmada la ausencia de campaña activa, conservar el bloqueo
+original cambiándole el nombre (no borrar evidencias):
+
+```bash
+mv /e/UrbanPulse-exp2-v021-auto/campaign.lock \
+  "/e/UrbanPulse-exp2-v021-auto/campaign.lock.saved-$(date -u +%Y%m%dT%H%M%SZ)"
+```
+
+Usar después `resume` según esta guía. Una tanda interrumpida sigue requiriendo
+revisión: retirar un bloqueo obsoleto no la convierte en completa ni autoriza
+repetirla automáticamente. Si no puede confirmarse qué proceso trabaja, parar.
+
 ## Qué conserva y qué escribe
 
 - v0.2.1 `9934ae72f2fc80cbfef73350340662218c8049c3`, kit 1.1.0, HS256,
@@ -81,7 +123,7 @@ código `7ff6590e`; tras arrancar los seis servicios y esperar60s, resultado
 «Preflight correcto. No se han ejecutado cargas». El `COMMAND_FAILED` anterior
 correspondía a contenedores detenidos. Esto acredita el preflight, no las33
 mediciones ni su ejecución completa sin intervención. La revisión de Nacho
-sigue siendo necesaria. Esta aclaración documental no cambia los módulos del
+ya está registrada para910895c6. Esta aclaración documental no cambia los módulos del
 script: no exige actualizar el worktree de herramientas7ff6590e ni repetir ese
 preflight por sí sola; `run` volverá a comprobar las condiciones al iniciarse.
 
