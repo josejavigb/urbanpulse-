@@ -1,0 +1,43 @@
+{
+  "experiment": 2,
+  "operation": "map",
+  "purpose": "pilot-proposal-not-official",
+  "warmupSeconds": 30,
+  "gracefulStopSeconds": 5,
+  "model": "ramping-arrival-rate",
+  "startRate": 1,
+  "preAllocatedVUs": 10,
+  "maxVUs": 10,
+  "stages": [
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 10
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 10
+    },
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 20
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 20
+    },
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 40
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 40
+    }
+  ]
+}

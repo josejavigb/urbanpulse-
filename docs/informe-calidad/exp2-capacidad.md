@@ -1,6 +1,28 @@
 # Experimento 2 · Capacidad
 
-**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** metodología adaptada a v0.2.1; campaña oficial sin ejecutar, hotfix/tag pendientes de revisión/integración del equipo.
+**30/12, cualificación previa fallida:** run20261230T114821Z-r1 sobrev0.2.1,
+320/s ofrecidas,222,3083/s realizadas,11724descartes(30,53%),100VUs agotados y
+latencias fuera de SLO. No oficial ni capacidad máxima. CSV contrastado y
+análisis en [evidencia preliminar](../specs/search/009-capacidad-picos/campaign-v021/qualification-20261230.md).
+Las tablas oficiales permanecen sin resultados. Nacho (30/12) y Juanjo autorizan
+continuar sin repetir cualificación ni cambiar aplicación/cuotas/perfiles/VUs.
+Los niveles con descartes o VUs agotados se informarán como censurados, sin
+atribuir todos los descartes al servidor ni declarar capacidad máxima.
+
+Diagnóstico histórico añadido: CPU backend≈99,17–99,97%normalizado en7muestras,
+Hikari10/10 y61–83esperando en8muestras,adquisición media móvil hasta492,607ms;
+cola0 a11:52:15UTC. Heap274,671MiB yrate deGCyoung≤0,023313s/s en la serie
+exportada. Cgroup/WSL/Windows posteriores no reconstruyen throttling/swap del
+ensayo. Son observaciones preliminares, sin causa raíz única ni capacidad máxima.
+
+**Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** referencia v0.2.1 publicada, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414; identidad Git/Compose acreditada en el PC; campaña autorizada con protocolo de censura documentado, aún sin resultados oficiales. Seis pilotos v0.2.0 preliminares conservados.
+
+La automatización externa de las33ejecuciones está en [#435](https://github.com/josejavigb/urbanpulse-/pull/435).
+Juanjo confirma el preflight del código7ff6590e en su Windows/Git Bash y
+Compose5.1.1: seis servicios existentes arrancados, espera60s y resultado
+«Preflight correcto. No se han ejecutado cargas». No es una medición ni otra
+cualificación; la ejecución automática espera la revisión de Nacho. El código
+congelado, los perfiles y el tratamiento de la censura no cambian.
 
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
 
@@ -10,7 +32,7 @@ Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), e
 
 Operaciones independientes: `incident_map` (`GET /api/v1/search/map-incidents`, OPERATOR) y `create_incident` (`POST /api/v1/incidents`, CITIZEN). No se mezclan las latencias de ambas ni se consulta el detalle por cada punto. El pico mixto corresponde al experimento 3 de Javier.
 
-Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión actual `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. Antes de medir se registrará la versión efectiva acordada tras exp1. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
+Los umbrales proceden de `scripts/performance/kit/slo.mjs` (versión `2026-12-08`): para ambas operaciones p50 < 300 ms, p95 < 800 ms, p99 < 1500 ms; error HTTP < 1 % fuera de la línea base. El kit conjunto1.1.0 incorpora #373/#380/#414; los SLO de ambas operaciones no cambian frente a kit1.0.0/v0.2.0. Aplicación, dataset y configuración versionada iguales, comprobadas sobre main95200f5e. Identidad efectiva acreditada por Juanjo en la cualificación; comprobarla antes de las tandas. Los fallos de checks se informan aparte; un 4xx inesperado no es éxito funcional aunque no cuente como error HTTP. No se inventa un SLO de descartes.
 
 ## 2. Diseño
 
@@ -26,12 +48,12 @@ Una operación por ejecución; al menos **tres repeticiones por configuración**
 
 | Parámetro | Regla y procedencia | Valor oficial |
 |---|---|---|
-| Código y entorno | Tag/SHA limpio y máquina del responsable | Futuro tagv0.2.1; aplicación idéntica a0caed20e/v0.2.0; Windows/WSL2 i7-9700/16GB, cuotas en guía |
+| Código y entorno | Tag/SHA limpio y máquina del responsable | v0.2.1/9934ae72; aplicación idéntica a0caed20e/v0.2.0; Windows/WSL2 i7-9700/16GB, cuotas en guía |
 | Dataset | Tamaño, semilla, fecha, versión, Flyway, huella y verified_at | v2/N10000/42/2026-11-01; conservar referencia existente y comprobar huella |
-| Carga | Una operación por configuración, tres repeticiones | Altas10/20/40 y cerrado10/25/50; mapa abierto40/80/160/320; presupuesto/cerrado final en revisión de Nacho |
+| Carga | Una operación por configuración, tres repeticiones | Altas10/20/40 y cerrado10/25/50; mapa abierto40/80/160/320; cerrado10/25/50/100 y preasignados50/máximo100 con diez cuentas compartidas aprobados |
 | Duraciones y pacing | JSON versionados, ≤50min | Mesetas120s, rampas15s, warmup30s, grace5s; cerrado pacing1s |
 | Análisis de degradación | Confirmado por Nacho28/12 | K=3ventanas completas10s,≥100muestras,p95>2×referencia local,confirmación2/3 |
-| SLO | No editar durante campaña |2026-12-08; kit previsto1.1.0, fijar SHA efectivo tras tag |
+| SLO | No editar durante campaña |2026-12-08; kit1.1.0, SHA9934ae72 |
 | Muestras de altas | José; huellas/particiones originales |43750 para cerrado/creciente y10000 para fijas; distribución sintética aceptada como limitación |
 
 Generar `operations.json` desde el perfil: registra niveles, duraciones y huella de muestras. Dimensionar los VUs con la duración de iteración de exp1, incluido pacing, y la tasa prevista. Comprobar cuentas, muestras y recursos antes de fijar las tasas.
@@ -44,7 +66,7 @@ El manifiesto registra presupuestoVU/cuentas/compartición. El token es sin
 estado; no se crean operadores ni se modifica la referencia para conseguirlo.
 Los límites del generador no son capacidad del servidor.
 
-El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e identificadores únicos. José/Juanjo validarán cobertura de Málaga, categorías y proximidad entre altas y datos existentes. Títulos distintos o una cuadrícula no evitan duplicados artificiales. Documentar la proporción de duplicados prevista.
+El pool contiene `id`, `categoryId`, `latitude`, `longitude`, con puntos e identificadores únicos y hashes contrastados. José documentó categorías, proximidad y candidatos previstos; Nacho aceptó los círculos sintéticos como limitación de carga. No certifican cobertura municipal real ni distribución real de reportes. Títulos distintos no evitan candidatos; sus previsiones no son porcentajes medidos.
 
 `validateSamples` comprueba estructura/unicidad, **no representatividad**. Conservar
 procedencia/orden/hashes del pool de José; no crear otro ni regenerarlo desde
@@ -60,18 +82,18 @@ scriptVersion2 y la referencia v0.2.0 existente, sin regeneración. Huella:
 Los seis pilotos conservan tag0caed20e, kit1.0.0 y cuotas/metadatos originales;
 no son repeticiones oficialesv021. Solo cambian scripts/kit, no aplicación ni
 configuración medida. Verificar identidad Git, Compose efectivo y meta con
-reference.mjs; falta hacerlo en el PC sobre el tag final, no se presume probado.
+reference.mjs; ambas identidades acreditadas por Juanjo en el intento preliminar.
 
 ### Fases y suficiencia de evidencia
 
 Separar calentamiento (predeterminado: 30 s, 1 VU), rampas y mesetas, con pacing explícito y gracefulStop entre escenarios. Solo las mesetas (`stable=true`) cuentan como capacidad sostenida.
 
-Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ventanas consecutivas predeclaradas. Si faltan muestras, informar «no verificable»; alargar la meseta no aumenta muestras por ventana. No interpolar desde Prometheus ni sustituir evidencia temporal por un summary global.
+Exigir ventanas de **10 s**, **100 muestras** y `complete=true`, además de K ventanas consecutivas predeclaradas. El PDF original del profesor (experimento 2 y pautas finales) respalda los tres ejecutores y deja 10/25/50/100 VUs como orientación ajustable. No se afirma haber medido niveles que exceden cuentas. Si faltan muestras, informar «no verificable»; alargar la meseta no aumenta muestras por ventana. No interpolar desde Prometheus ni sustituir evidencia temporal por un summary global.
 
 ## 3. Cómo reproducirlo
 
 Seguir la [guía Windows v0.2.1](../specs/search/009-capacidad-picos/campaign-v021/README.md)
-después de revisión/tag y una cualificación adicional del adaptador. No ejecutar
+con el protocolo autorizado por Nacho y Juanjo, sin repetir cualificación. No ejecutar
 los comandos de la propuesta anteriorv020 ni regenerar la referencia existente.
 
 ```bash
@@ -89,7 +111,7 @@ oficiales no se rellenan con la cualificación ni los seis pilotos.
 
 En llegada fija, agrupar las tres repeticiones de **cada tasa** para `report.mjs`, sin editar runId ni meta. Solo varía `profile.rate`; cambiar duración, presupuesto, dataset o máquina exige otra campaña. En rampas, usar summaries de escenarios estables para comparar niveles.
 
-El runner restaura la referencia y comprueba configuración, autenticación y reposo. Si falla, invalidar el ensayo. Mantener constantes consumidores, fuentes y SMTP; registrar SHA limpio, versiones, huella, recursos, cuentas y repetición en meta.
+El runner restaura la referencia y comprueba configuración, autenticación y reposo ANTES de cada operación; no tiene espera posterior ni hook SQL entre repeticiones. La guía aplica el método acordado de altas201 para r1/r2 y SQL tras reposo solo de r3, sin afirmar SQL o drenaje posterior de las anteriores. Si falla, invalidar el ensayo. Mantener constantes consumidores, fuentes y SMTP; registrar SHA limpio, versiones, huella, recursos, cuentas y repetición en meta.
 
 Para cada nivel estable se usan el escenario y duración declarados en su meta, nunca el summary global de varias cargas:
 
@@ -106,7 +128,15 @@ Publicar la tabla común y el análisis por escenario/nivel como salidas distint
 
 ## 4. Resultados
 
-**Sin resultados oficiales.** Tag/SHA, tamaños, perfiles, tres repeticiones y sus tablas: pendientes. No se sustituyen por números de fixtures ni de los humos de integración. No hay un punto de capacidad ni un incumplimiento declarado.
+Seis pilotos preliminares ejecutados por el responsable: mapa fijo/creciente
+del 19/12 y altas fijo/cerrado/creciente y mapa exploratorio del 27/12.
+[Balance y procedencia de los seis](../specs/search/009-capacidad-picos/campaign-v020/pilot-20261227.md).
+Los CSV aportados se han contrastado; los resultados HTTP están comunicados,
+sin summary/meta/muestras HTTP adjuntos. No se incorporan a tablas oficiales
+ni sustituyen tres repeticiones comparables. Los picos del generador y la
+censura del mapa se conservan; no se declara capacidad máxima.
+
+**Sin resultados oficiales.** Tag/SHA, N10000 y pool ya están fijados; faltan cierre de perfiles/protocolo, tres repeticiones y sus tablas. No se sustituyen por números de fixtures ni de los humos de integración. No hay un punto de capacidad ni un incumplimiento declarado.
 
 ## 5. Variabilidad y `dropped_iterations`
 
@@ -122,7 +152,7 @@ Datos de k6: latencias oficiales, throughput, errores/checks y descartes. Datos 
 
 Capturas previstas en *Monolito* y *Base de datos del monolito*: latencia HTTP frente a k6, peticiones, CPU/memoria/GC, Hikari activo/pendiente/adquisición, conexiones/esperas PostgreSQL, bloqueos/consultas y colas/outbox por listener. Registrar trabajo de contexto urbano y duplicados donde haya métricas; si falta instrumentación específica, declararlo, no inventar una serie ni atribuir causalidad a un agregado.
 
-`incidents_creation_total{location_source="MAP"}` contrasta altas confirmadas durante el horizonte, separando calentamiento y SQL precargado; un incremento no es una latencia. Vigilar reinicios de contadores. El vaciado posterior del trabajo asíncrono se registra antes de la siguiente restauración, sin convertirlo en la métrica de recuperación del experimento 3.
+`incidents_creation_total{location_source="MAP"}` ayuda a contrastar altas durante el horizonte, separando calentamiento y SQL precargado; un incremento no es una latencia ni sustituye un recuento SQL si hay resultados inciertos. Vigilar reinicios de contadores. El vaciado posterior del trabajo asíncrono no es una métrica de recuperación del experimento 3; su captura antes de cada restauración requiere resolver la limitación del runner señalada en la guía.
 
 Las gráficas serán capturas de Grafana, sin código propio, de la repetición con p95 mediano de cada operación/condición. Pie obligatorio: tablero/panel, UTC exacto, operación/nivel, condición y repetición. Capturas y tablas permanecen pendientes.
 
