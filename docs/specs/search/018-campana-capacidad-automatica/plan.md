@@ -103,7 +103,7 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
 | CA7 Windows/privacidad | host.test, evidence.test, archive.test |
 | CA8 cancelación propia | monitor.test, orchestrate.test |
 
-- [x] `node --test 'scripts/performance/block2/**/*.test.mjs'`: 151 correctos, incluidos 32 propios.
+- [x] `node --test 'scripts/performance/block2/**/*.test.mjs'`: 152 correctos, incluidos 33 propios.
 - [x] `node --test 'scripts/performance/kit/**/*.test.mjs'`: 85 correctos.
 - [x] `node --test 'scripts/volume-data/**/*.test.mjs'`: 130 correctos.
 - [x] Simulación sin procesos reales de infraestructura y sin cargas HTTP.
@@ -113,6 +113,16 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
 - [ ] Comprobación preflight en el Windows real de Juanjo; no es otro piloto.
 
 ## Riesgos y límites
+
+Regresión Windows real de Juanjo (Compose5.1.1): `config` con solo loadtest y
+observability omite backend. Reproducida en rojo (`COMPOSE_QUOTAS`), corregida
+añadiendo `app` a esa consulta y verificada en verde con cuotas CPU numéricas y
+memoria como cadena numérica; los valores incorrectos siguen rechazados. Una
+consulta Compose real sobre fixture temporal confirma la omisión y la corrección,
+sin arrancar servicios. El comparador congelado ya incluye los tres perfiles;
+las consultas SQL no dependen de activar app. Guía de actualización/preflight
+sin `set -euo pipefail`, con bloqueo si existe una campaña iniciada. No modifica
+el runner ni los archivos de v0.2.1, y no acredita todavía el preflight del PC.
 
 - El runner no ofrece hooks entre repeticiones: la vigilancia debe estar activa
   antes de arrancarlo y reconocer sus recreaciones previstas. No sustituirlo.

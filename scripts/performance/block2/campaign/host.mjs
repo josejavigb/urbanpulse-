@@ -59,6 +59,15 @@ export class Runtime {
   node(args,options){return this.read(process.execPath,args,options);}
   compose(args,options){return this.read('docker',['compose',...args],options);}
   inspect(ids){return this.json('docker',['inspect',...ids]);}
+  async configuredServices(){
+    const compose=JSON.parse(await this.compose(['--profile','app','--profile','loadtest','--profile','observability','config','--format','json']));
+    const quotas={backend:[2,POLICY.appMemory],postgres:[2,POLICY.appMemory],k6:[2,POLICY.k6Memory],prometheus:[.5,512*1024**2],grafana:[.5,384*1024**2],'postgres-exporter':[.25,128*1024**2],mailpit:[.25,128*1024**2]};
+    for(const [name,[cpus,memory]]of Object.entries(quotas)){
+      const s=compose.services[name];if(!s||Number(s.cpus)!==cpus||Number(s.mem_limit)!==memory)fail('COMPOSE_QUOTAS');
+    }
+    this.quotas=quotas;
+    return compose;
+  }
   async host(){
     const ps='$o=Get-CimInstance Win32_OperatingSystem; $p=Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory; [pscustomobject]@{available=[double]$o.FreePhysicalMemory*1024;total=[double]$o.TotalVisibleMemorySize*1024;pagesInput=[double]$p.PagesInputPersec}|ConvertTo-Json -Compress';
     const [windows,wsl]=await Promise.all([
@@ -102,12 +111,8 @@ export class Runtime {
     if(volume.Labels?.['urbanpulse.purpose']!=='exp2-v020'||!backend.Mounts.some(m=>m.Destination==='/data/attachments'&&m.Name===POLICY.photoVolume))fail('PHOTOGRAPHS');
     await this.node(['scripts/performance/block2/reference.mjs','git','v0.2.1']);
     await this.node(['scripts/performance/block2/reference.mjs','compose-live',this.baseline,this.root]);
-    const compose=JSON.parse(await this.compose(['--profile','loadtest','--profile','observability','config','--format','json']));
-    const quotas={backend:[2,POLICY.appMemory],postgres:[2,POLICY.appMemory],k6:[2,POLICY.k6Memory],prometheus:[.5,512*1024**2],grafana:[.5,384*1024**2],'postgres-exporter':[.25,128*1024**2],mailpit:[.25,128*1024**2]};
-    for(const [name,[cpus,memory]]of Object.entries(quotas)){
-      const s=compose.services[name];if(!s||Number(s.cpus)!==cpus||Number(s.mem_limit)!==memory)fail('COMPOSE_QUOTAS');
-    }
-    this.quotas=quotas;
+    const compose=await this.configuredServices();
+    const quotas=this.quotas;
     const actualEnv=Object.fromEntries(backend.Config.Env.map(v=>{const i=v.indexOf('=');return [v.slice(0,i),v.slice(i+1)];}));
     for(const [key,value]of Object.entries(compose.services.backend.environment))
       if(value!==null&&actualEnv[key]!==String(value))fail('LIVE_BACKEND_ENV');

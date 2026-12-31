@@ -2,6 +2,32 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { bytes, parseWsl, parseStats, ownedEvent, Runtime } from './host.mjs';
 import { spawnSync } from 'node:child_process';
+test('regresión Compose 5.1.1: app incluye backend y cuotas numéricas/string se verifican',async()=>{
+  const rt=new Runtime({worktree:process.cwd(),baseline:process.cwd(),archive:process.cwd()});
+  const services={
+    backend:{cpus:2,mem_limit:'2147483648'},postgres:{cpus:2,mem_limit:'2147483648'},
+    k6:{cpus:2,mem_limit:'4294967296'},prometheus:{cpus:.5,mem_limit:'536870912'},
+    grafana:{cpus:.5,mem_limit:'402653184'},'postgres-exporter':{cpus:.25,mem_limit:'134217728'},
+    mailpit:{cpus:.25,mem_limit:'134217728'},
+  };
+  let command;
+  rt.read=async(name,args)=>{
+    command={name,args};
+    const selected={...services};
+    if(!args.some((arg,i)=>arg==='--profile'&&args[i+1]==='app'))delete selected.backend;
+    return JSON.stringify({services:selected});
+  };
+  assert.deepEqual((await rt.configuredServices()).services,services);
+  assert.equal(command.name,'docker');
+  for(const profile of ['app','loadtest','observability'])
+    assert.ok(command.args.some((arg,i)=>arg==='--profile'&&command.args[i+1]===profile));
+  assert.deepEqual(command.args.slice(-3),['config','--format','json']);
+  // No se convierte la regresión en una excepción que permita cuotas distintas.
+  services.backend.mem_limit='1073741824';
+  await assert.rejects(rt.configuredServices(),/COMPOSE_QUOTAS/);
+  services.backend.mem_limit='2147483648';services.k6.cpus=1;
+  await assert.rejects(rt.configuredServices(),/COMPOSE_QUOTAS/);
+});
 test('Windows/WSL, CRLF y unidades Docker no pierden los límites', () => {
   assert.equal(bytes('2.934GiB'), 2.934 * 1024 ** 3);
   assert.equal(bytes('512MiB'),512*1024**2);

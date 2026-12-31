@@ -43,7 +43,6 @@ y cualificada. No regenerar bases, volver a copiar muestras ni renombrar
 contenedores. Estos comandos solo obtienen las herramientas en otro worktree:
 
 ```bash
-set -euo pipefail
 export MSYS_NO_PATHCONV=1
 BASELINE="$(pwd -W)"
 test "$(git rev-parse HEAD)" = 0caed20e6d7322adeb5eec5608a46eb3f54c324b
@@ -76,6 +75,50 @@ El preflight recupera JWT_SECRET desde el backend **en memoria**, compara los
 entornos efectivos, cuotas reales/Compose, referencia y pools, comprueba salud
 de Prometheus y series, espacio, host y aislamiento de las fotos. No imprime
 secretos. Guarda `preflight.json` saneado en E: y no ejecuta cargas.
+
+La consulta de configuración incluye explícitamente los perfiles `app`,
+`loadtest` y `observability`. Compose5.1.1 omite el backend si falta `app`;
+incluirlo en `config` no arranca ningún servicio ni cambia perfiles de carga.
+Se admiten las cuotas en la representación numérica/string de Compose, pero se
+siguen exigiendo exactamente los límites acordados.
+
+### Actualizar las herramientas antes de iniciar la campaña
+
+Solo si aún no existe `E:/UrbanPulse-exp2-v021-auto/state.json`. Un preflight
+fallido no crea ese estado. Si ya hay campaña iniciada, conservar su commit y
+revisar la incidencia antes de cambiar herramientas; no borrar el estado.
+No se actualiza el worktree congelado ni se mueven etiquetas.
+
+Abrir Git Bash en el worktree existente de v0.2.0. Este bloque no activa
+`set -euo pipefail`; ante un error la función termina sin cerrar la terminal.
+Obtiene el último head de la rama para comprobarlo contra la revisión de Nacho:
+
+```bash
+actualizar_exp2_tools() {
+  export MSYS_NO_PATHCONV=1
+  BASELINE="$(pwd -W)" || return
+  test "$(git rev-parse HEAD)" = 0caed20e6d7322adeb5eec5608a46eb3f54c324b || return
+  FROZEN="$(cd ../urbanpulse-exp2-v021 && pwd -W)" || return
+  test "$(git -C "$FROZEN" rev-parse HEAD)" = 9934ae72f2fc80cbfef73350340662218c8049c3 || return
+  ARCHIVE='E:/UrbanPulse-exp2-v021-auto'
+  if test -f /e/UrbanPulse-exp2-v021-auto/state.json; then
+    echo 'Hay una campaña iniciada: conservar herramientas y estado.'
+    return 1
+  fi
+  test -z "$(git -C ../urbanpulse-exp2-tools status --porcelain)" || return
+  git -C ../urbanpulse-exp2-tools fetch origin refs/heads/feature/exp2-campaign-orchestrator:refs/remotes/origin/feature/exp2-campaign-orchestrator || return
+  TOOLS_COMMIT="$(git -C ../urbanpulse-exp2-tools rev-parse origin/feature/exp2-campaign-orchestrator)" || return
+  git -C ../urbanpulse-exp2-tools switch --detach "$TOOLS_COMMIT" || return
+  cd ../urbanpulse-exp2-tools || return
+  export EXP2_GIT_BASH="$(cygpath -am /usr/bin/bash.exe)"
+  node scripts/performance/block2/campaign/cli.mjs preflight \
+    --baseline "$BASELINE" --worktree "$FROZEN" --archive "$ARCHIVE"
+}
+actualizar_exp2_tools
+```
+
+Si falla, conservar el código de parada y detenerse; no ejecutar `run`.
+Aunque pase, las cargas requieren la revisión de Nacho sobre el código vigente.
 
 ## 2. Empezar las 33 mediciones
 
@@ -115,7 +158,6 @@ Si se cerró la terminal, volver a abrir Git Bash en el worktree v0.2.0 y cargar
 estas variables, **sin actualizar las herramientas a otro commit**:
 
 ```bash
-set -euo pipefail
 export MSYS_NO_PATHCONV=1
 BASELINE="$(pwd -W)"
 FROZEN="$(cd ../urbanpulse-exp2-v021 && pwd -W)"
