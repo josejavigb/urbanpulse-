@@ -48,6 +48,43 @@ test('el servicio solo depende de su base y no publica puertos', () => {
   assert.ok(Object.keys(service.environment).every(key => !key.startsWith('AUDIT_') && !key.startsWith('JWT_')));
 });
 
+test('la validación integrada conserva aislados los datos y puertos de Exp2', () => {
+  const validation = spawnSync('docker', ['compose', '-p', 'urbanpulse-p5-final',
+    '--profile', 'app', '--profile', 'observability', '-f', 'docker-compose.yml',
+    '-f', 'services/external-data/compose.integrated-validation.yml',
+    'config', '--format', 'json'], { cwd: root, encoding: 'utf8', env: {
+      ...env, BACKEND_ATTACHMENTS_VOLUME: 'urbanpulse_exp2_v020_photos',
+      BACKEND_DB_NAME: 'urbanpulse_bench', DB_NAME: 'urbanpulse_bench',
+    } });
+  assert.equal(validation.status, 0, 'El Compose integrado debe ser válido');
+  const isolated = JSON.parse(validation.stdout);
+  assert.ok(!isolated.services.k6);
+  for (const service of Object.values(isolated.services)) {
+    assert.ok(service.container_name.startsWith('urbanpulse-p5-final-'));
+    for (const port of service.ports ?? []) {
+      assert.equal(port.host_ip, '127.0.0.1');
+      assert.ok(Number(port.published) >= 13000);
+    }
+    for (const volume of service.volumes ?? []) {
+      if (volume.type === 'volume') {
+        assert.ok(!volume.source.includes('exp2'));
+        assert.ok(isolated.volumes[volume.source].name.startsWith('urbanpulse-p5-final_'));
+        assert.ok(!isolated.volumes[volume.source].external);
+      }
+    }
+  }
+  assert.equal(isolated.services.backend.environment.DB_URL,
+    'jdbc:postgresql://postgres:5432/urbanpulse');
+  assert.equal(isolated.services.postgres.environment.POSTGRES_DB, 'urbanpulse');
+  assert.equal(isolated.services['postgres-exporter'].environment.DATA_SOURCE_URI,
+    'postgres:5432/urbanpulse?sslmode=disable');
+  assert.equal(isolated.services.backend.environment.URBANPULSE_CONTEXT_MODE, 'remote');
+  assert.equal(isolated.services.backend.environment.SPRING_APPLICATION_JSON, '');
+  for (const name of ['postgres', 'audit-db', 'external-data-db', 'external-data-service']) {
+    assert.ok(!isolated.services[name].ports?.length);
+  }
+});
+
 test('PostgreSQL tiene base y volumen exclusivos sin puerto al host', () => {
   const database = config.services['external-data-db'];
   assert.ok(database);

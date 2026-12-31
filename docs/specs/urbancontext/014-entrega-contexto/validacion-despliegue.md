@@ -5,6 +5,10 @@ el worktree/tag/Compose de Exp2 ni durante las mediciones del mismo ordenador.
 No usar `down -v`, `prune` ni tocar las referencias/pool/volúmenes congelados.
 Los siguientes pasos son un protocolo, no resultados ya obtenidos.
 
+Para preparar el stack completo sin colisiones con los contenedores conservados
+de Exp2, usar los [comandos Windows integrados](comandos-validacion-integrada-windows.md).
+El overlay de esa guía aísla todos los servicios; el overlay013 de abajo solo dos.
+
 Reparto, pendientes y contribución a la medición final:
 [cierre de P5](cierre-entrega.md). Las pruebas de resiliencia son una sesión
 separada de #389; no se inyectan fallos durante una repetición de rendimiento.

@@ -8,14 +8,15 @@ está en [docs/reparto.md](../../../reparto.md) y los RF en [docs/rf.md](../../.
 
 | Requisito del profesor/reparto | Estado técnico y evidencia | Qué falta para acreditarlo en la entrega |
 |---|---|---|
-| F4: microservicio, PostgreSQL propio, ingesta municipal/AEMET y refresco | 012 y013/#402 integrados;014/#434 implementa resolución durable, recibos y copia de distritos. ADR-0017/0034 aceptados | Integrar014 con revisión/CI vigente; validar fuentes reales y configuración del despliegue |
+| F4: microservicio, PostgreSQL propio, ingesta municipal/AEMET y refresco | 012/013/#402 y014/#434 integrados; resolución durable, recibos y copia de distritos. ADR-0017/0034 aceptados | Validar fuentes reales y configuración del despliegue; integración434 acreditada en b0225713 |
 | RF21/RF22: territorio y activo próximo | Selección geográfica, candidatos acotados, selección local y fotos históricas; tests014 y cobertura geo equivalente por proceso | Casos V1/V3/V7/V8 del runbook, incluida procedencia y conservación de selección |
 | RF23/RF24: contexto externo y vista | Weather opcional con fecha/unidades/atribución en el panel P5, OpenAPI versionado; AEMET real y charset acreditados por Juanjo | Validar una observación elegible o ausencia correcta sobre el despliegue; no ampliar permisos del contexto |
 | RF26/R3/Q7: degradación y recuperación | Alta desacoplada, outbox común, última copia válida y recibos idempotentes; pruebas PostgreSQL/HTTP simuladas | V4–V6 y V9 reales, con cantidades/tiempos y sin borrar pendientes |
 | R1/R2: paginación y trazabilidad | Distritos internos paginados; UUID en el sobre, evento estable y auditoría con UUID operativo; excepción RF08 en ADR-0016 | Verificar navegación de páginas en despliegue y el recorrido de historia; no inventar UUID por reporte |
 | R4: observabilidad | Micrometer, salud, logs JSON, scrape interno y métricas de refresco/resolución/entrega | Destino Prometheus UP y series reales de todos los procesos; proveedores realmente activos para #389 |
 | V1-01/V1-06: endpointRF08 y detalle | Endpoint y detalle integrados; permisos/recorrido acreditados y #205/#231 cerradas | Regresión conjunta de equipo tras integrar las nuevas pantallas; no reabrir permisos ya resueltos sin un defecto nuevo |
-| Q4/Q8: Exp2 e informe propio | Matriz33 y automatización#435; preflight7ff6590e superado en Windows real, sin resultados oficiales | Revisión de Nacho, ejecución por Juanjo en v0.2.1 y análisis/tablas/capturas a partir de resultados originales |
+| Q4/Q8: Exp2 e informe propio | #370 integrada en0c859f8e; matriz33 y automatización#435 aprobada por Nacho sobre910895c6; preflight7ff6590e superado en Windows real | Corrección del exportador/preflight y ejecución por Juanjo en v0.2.1; análisis/tablas/capturas a partir de resultados originales. No se declaran oficiales ejecutadas |
+| Documentación de diseño y contratos | DD-002, ADR aceptados, OpenAPI monolito/servicio y C4 versionados con014 | Identificar SHA realmente desplegado y aportar evidencias del recorrido integrado; no reescribir ADR aceptados |
 | RF04/#335: dirección municipal | Spec011 en borrador, identidad por reportId acordada en DD-002 | Juanjo valida Q-1 (fuente/campos/CRS/licencia/huella); Fernando redacta ADR-0030; aprobar spec/plan antes de código |
 
 RF04 sigue en el alcance final del repositorio aunque se priorice después del
@@ -38,8 +39,9 @@ del consumidor tipado. RF25 no incorpora modelos ni correlación nueva.
 
 ## Puertas de integración
 
-1. #402 ya está integrada; no es bloqueo. 014 necesita el head vigente de #434,
-   revisión humana, CI verde y ausencia de conflictos. No se hace merge automático.
+1. #402 y #434 ya están integradas; no son bloqueos. #434 se fusionó con revisión,
+   CI verde y protecciones comprobadas. La entrega documental #370 también está
+   integrada. Las validaciones reales no se dan por hechas por haber integrado código.
 2. Verificar el entorno de entrega: Compose remoto, misma clave interna en ambos
    procesos, destino interno correcto y proveedores configurados. Clave AEMET solo
    en external-data; API/gestión/BD internas no se publican al navegador.
@@ -47,6 +49,8 @@ del consumidor tipado. RF25 no incorpora modelos ni correlación nueva.
    local con el equipo. No eliminarlas ni completar filas a mano.
 4. Ejecutar el [runbook](validacion-despliegue.md) y registrar casos no ejecutados,
    fallidos y correctos por separado. Los tests no certifican AWS ni egress real.
+   La [guía Windows](comandos-validacion-integrada-windows.md) prepara un proyecto
+   independiente después de Exp2, con puertos/volúmenes separados.
 5. C4, ADR, OpenAPI y variables deben corresponder al SHA desplegado. Conservar
    copia privada de las evidencias; no subir claves, datos personales o snapshots.
 
