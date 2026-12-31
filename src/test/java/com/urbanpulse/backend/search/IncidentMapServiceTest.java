@@ -126,14 +126,14 @@ class IncidentMapServiceTest {
     @Test void search_points_mapsAllFieldsAndCallsFacadeOnce() {
         when(catalogs.categoryExists(4L)).thenReturn(true);
         var point = new IncidentMapCandidate(123L, "Farola", IncidentStatus.VALIDATED, 4L,
-                IncidentPriority.HIGH, 36.7213, -4.4214, Instant.parse("2026-11-10T09:30:00Z"), "Calle Larios, 5");
+                IncidentPriority.HIGH, 36.7213, -4.4214, Instant.parse("2026-11-10T09:30:00Z"), "Calle Larios, 5", 3);
         when(incidents.findForMap(any())).thenReturn(new IncidentMapResult(List.of(point), true));
         var f = valid();
         var result = service.search(new IncidentMapFilters(f.minLatitude(), f.maxLatitude(), f.minLongitude(),
                 f.maxLongitude(), Set.of(IncidentStatus.VALIDATED), 4L, IncidentPriority.HIGH, null, null), 1000);
         assertThat(result.truncated()).isTrue();
         assertThat(result.items()).containsExactly(new IncidentMapPoint(123L, "Farola", IncidentStatus.VALIDATED,
-                4L, IncidentPriority.HIGH, 36.7213, -4.4214, point.createdAt(), point.normalizedAddress()));
+                4L, IncidentPriority.HIGH, 36.7213, -4.4214, point.createdAt(), point.normalizedAddress(), 3));
         verify(incidents).findForMap(any());
         verifyNoMoreInteractions(incidents);
     }

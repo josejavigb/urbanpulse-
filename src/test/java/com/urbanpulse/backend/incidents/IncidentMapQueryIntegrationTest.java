@@ -123,16 +123,19 @@ class IncidentMapQueryIntegrationTest {
     }
 
     @Test
-    void findForMap_sql_isOneLimitedProjectionWithoutCountOrDetails() {
+    void findForMap_sql_isOneLimitedProjectionAndOneGroupedReportCount() {
+        insert(36.7, -4.4, "HIGH", "REPORTED", TIME);
+        insert(36.7, -4.4, "HIGH", "REPORTED", TIME);
         insert(36.7, -4.4, "HIGH", "REPORTED", TIME);
         SqlCapture.QUERIES.set(new ArrayList<>());
         try {
-            var result = service.findForMap(criteria(1));
-            assertThat(result.items()).hasSize(1);
-            assertThat(SqlCapture.QUERIES.get()).singleElement().satisfies(sql -> {
-                assertThat(sql).contains("fetch first ? rows only", "normalized_address")
-                        .doesNotContain("count(", "reporter_id", "description");
-            });
+            var result = service.findForMap(criteria(2));
+            assertThat(result.items()).hasSize(2);
+            assertThat(SqlCapture.QUERIES.get()).satisfiesExactly(
+                    sql -> assertThat(sql).contains("fetch first ? rows only", "normalized_address")
+                            .doesNotContain("count(", "reporter_id", "description"),
+                    // Los reportes de los dos puntos devueltos, sin el tercero, que solo marca truncated (spec 020)
+                    sql -> assertThat(sql).contains("from reports", "in (?,?)", "group by"));
         } finally {
             SqlCapture.QUERIES.remove();
         }

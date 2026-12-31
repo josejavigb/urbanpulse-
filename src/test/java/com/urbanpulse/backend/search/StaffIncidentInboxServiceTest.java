@@ -161,6 +161,30 @@ class StaffIncidentInboxServiceTest {
     }
 
     @Test
+    void search_acrossBatches_countsReportsOnceAndOnlyForThePage() {
+        // given: dos lotes; el distrito descarta la 91 y la página se llena antes de la 94
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        IncidentSearchCandidate second = candidate(92L, IncidentStatus.REPORTED);
+        when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(2)))
+                .thenReturn(new IncidentSearchCandidatePage(
+                        List.of(candidate(91L, IncidentStatus.REPORTED), second), true));
+        when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), eq(second.cursor()), eq(2)))
+                .thenReturn(new IncidentSearchCandidatePage(
+                        List.of(candidate(93L, IncidentStatus.REPORTED), candidate(94L, IncidentStatus.REPORTED)), false));
+        when(urbanContextService.filterIncidentIdsByDistrict(List.of(91L, 92L), "district-a")).thenReturn(List.of(92L));
+        when(urbanContextService.filterIncidentIdsByDistrict(List.of(93L, 94L), "district-a"))
+                .thenReturn(List.of(93L, 94L));
+        when(incidentService.reportCountsOf(List.of(92L, 93L))).thenReturn(Map.of(92L, 3, 93L, 1));
+
+        // when
+        var page = service.search(filters(null, null, null, null, null, "district-a", null), 2, null);
+
+        // then
+        assertThat(page.items()).extracting(StaffIncidentSummary::reportCount).containsExactly(3, 1);
+        verify(incidentService, times(1)).reportCountsOf(any());
+    }
+
+    @Test
     void search_stopsAfterMaxBatchesAndContinuesFromTheLastReadIncident() {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), any(), eq(1)))
@@ -177,6 +201,8 @@ class StaffIncidentInboxServiceTest {
         assertThat(page.items()).isEmpty();
         verify(incidentService, times(StaffIncidentInboxService.MAX_BATCHES))
                 .searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), any(), eq(1));
+        // Sin incidencias en la página no se pide el recuento de ninguna de las leídas (spec incidents/020)
+        verify(incidentService).reportCountsOf(List.of());
         reset(incidentService);
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), any(), eq(1)))
                 .thenReturn(new IncidentSearchCandidatePage(List.of(), false));
