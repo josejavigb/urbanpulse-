@@ -53,6 +53,7 @@ class StaffIncidentInboxControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(21))
                 .andExpect(jsonPath("$.items[0].status").value("REPORTED"))
+                .andExpect(jsonPath("$.items[0].reportCount").value(2))
                 .andExpect(jsonPath("$.nextPageToken").doesNotExist());
 
         verify(service).search(new StaffIncidentInboxFilters(null, null, null, null, null, null, null), null, 20, null);
@@ -157,6 +158,6 @@ class StaffIncidentInboxControllerTest {
     private static StaffIncidentSummary summary(Long id) {
         Instant createdAt = Instant.parse("2026-11-02T10:00:00Z");
         return new StaffIncidentSummary(
-                id, "Farola fundida", IncidentStatus.REPORTED, 11L, null, createdAt, createdAt);
+                id, "Farola fundida", IncidentStatus.REPORTED, 11L, null, createdAt, createdAt, 2);
     }
 }

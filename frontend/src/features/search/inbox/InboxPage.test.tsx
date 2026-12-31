@@ -17,6 +17,7 @@ const INCIDENT: InboxIncident = {
   priority: 'HIGH',
   createdAt: '2026-11-01T10:00:00Z',
   updatedAt: '2026-11-02T10:00:00Z',
+  reportCount: 1,
 }
 
 const DUPLICATE_CANDIDATE = {

@@ -28,6 +28,7 @@ import java.util.Base64;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -119,7 +120,12 @@ public class StaffIncidentInboxService {
         }
 
         String nextPageToken = more && position != null ? encodeCursor(position, order) : null;
-        return new CursorPage<>(matched.stream().map(StaffIncidentInboxService::toSummary).toList(), nextPageToken);
+        // Los reportes se cuentan una vez y solo de la página, no de cada lote leído (spec incidents/020)
+        Map<Long, Integer> reportCounts = incidentService.reportCountsOf(
+                matched.stream().map(IncidentSearchCandidate::id).toList());
+        return new CursorPage<>(matched.stream()
+                .map(candidate -> toSummary(candidate, reportCounts.getOrDefault(candidate.id(), 0)))
+                .toList(), nextPageToken);
     }
 
     /**
@@ -220,9 +226,9 @@ public class StaffIncidentInboxService {
         }
     }
 
-    private static StaffIncidentSummary toSummary(IncidentSearchCandidate candidate) {
+    private static StaffIncidentSummary toSummary(IncidentSearchCandidate candidate, int reportCount) {
         return new StaffIncidentSummary(candidate.id(), candidate.title(), candidate.status(), candidate.categoryId(),
-                candidate.priority(), candidate.createdAt(), candidate.updatedAt());
+                candidate.priority(), candidate.createdAt(), candidate.updatedAt(), reportCount);
     }
 
     // El token lleva el orden; uno sin orden es de antes de la spec search/011 y vale como PRIORITY (decisión 2)

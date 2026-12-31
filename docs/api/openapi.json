@@ -870,6 +870,10 @@
               "null"
             ]
           },
+          "reportCount": {
+            "format": "int32",
+            "type": "integer"
+          },
           "status": {
             "enum": [
               "REPORTED",
@@ -895,6 +899,7 @@
           "longitude",
           "normalizedAddress",
           "priority",
+          "reportCount",
           "status",
           "title"
         ],
@@ -1692,6 +1697,10 @@
               "URGENT"
             ],
             "type": "string"
+          },
+          "reportCount": {
+            "format": "int32",
+            "type": "integer"
           },
           "status": {
             "enum": [
