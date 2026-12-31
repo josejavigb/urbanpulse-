@@ -13,6 +13,7 @@ test('argumentos con espacios y caracteres de shell no se evalúan; timeout qued
   const path='C:/ruta con espacios/$(literal).txt';
   const output=await rt.json(process.execPath,['-e','console.log(JSON.stringify(process.argv.slice(1)))',path]);
   assert.deepEqual(output,[path]);
+  assert.deepEqual(await rt.json(process.execPath,['-e','console.error("advertencia inocua");console.log(JSON.stringify({ok:true}))']),{ok:true});
   await assert.rejects(rt.read(process.execPath,['-e','setTimeout(()=>{},60000)'],{timeout:20}),/TIMEOUT/);
 });
 test('eventos se restringen al proyecto y no conservan atributos sensibles', () => {

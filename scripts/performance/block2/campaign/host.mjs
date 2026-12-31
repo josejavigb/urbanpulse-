@@ -52,7 +52,7 @@ export class Runtime {
       const timer=timeout?setTimeout(()=>{child.kill();finish(new Error('COMMAND_TIMEOUT'));},timeout):null;
       const finish=(error,result)=>{if(settled)return;settled=true;if(timer)clearTimeout(timer);if(runner)this.runner=null;error?reject(error):resolvePromise(result);};
       for(const stream of [child.stdout,child.stderr])stream.on('data',data=>{
-        if(log)appendFileSync(log,data);else {size+=data.length;if(size>16*1024**2){child.kill();finish(new Error('COMMAND_OUTPUT_LIMIT'));return;}output+=data.toString();}
+        if(log)appendFileSync(log,data);else {size+=data.length;if(size>16*1024**2){child.kill();finish(new Error('COMMAND_OUTPUT_LIMIT'));return;}if(stream===child.stdout)output+=data.toString();}
       });
       child.on('error',()=>finish(new Error('COMMAND_START')));
       child.on('close',code=>finish(null,{code,text:output}));
