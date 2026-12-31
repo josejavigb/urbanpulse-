@@ -117,7 +117,10 @@ y Javier pullrequestreview-6564041465 de #402.
 - Verificar servicios con verify completo, ./mvnw -B verify, contratos OpenAPI
   con mecanismos del repo, ModularityTests, Compose y Dockerfile habitual.
   Diff/status antes de commits pequeños en inglés y PR de código desde develop.
-- [ ] Hecho.
+- [x] Código, contratos, C4/configuración y verificación automatizada incorporados;
+  comprobación aislada de salud/recuperación sin proveedores ejecutada y documentada.
+- [ ] Validación integrada con fuentes reales, fotos/historia y consumidor del
+  panel; despliegue/medición final de #389. Ver cierre-entrega.md y el runbook.
 
 ## Criterios y reparto
 

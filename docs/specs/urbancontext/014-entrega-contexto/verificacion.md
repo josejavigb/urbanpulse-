@@ -50,7 +50,25 @@ Las métricas de intentos de resolución no equivalen a recuentos SQL confirmado
   rollback, la recuperación, el DTO inválido y los eventos desordenados.
 - Frontend: 77 archivos, 991 tests en verde; lint y build correctos.
 - Compose: seis tests en verde. OpenAPI de ambos procesos regenerado y verificado.
-- La suite general del monolito está en ejecución; su resultado y el CI de la PR
-  deben comprobarse antes de considerar la entrega preparada para integración.
+- La suite general posterior está acreditada en la actualización siguiente;
+  comprobar siempre el CI del head vigente antes de integrar.
 - Las validaciones desplegadas de la tabla siguen pendientes: los tests locales
   no acreditan el despliegue, las fuentes activadas ni las mediciones de #389.
+
+## Actualización del31de diciembre
+
+- Head7f33e2bd: CI completa verde, incluyendo `verify` del backend y servicio
+  externo, contratos, modularidad, frontend/P5UI, humo y CodeQL:
+  [ejecución52980295891](https://github.com/josejavigb/urbanpulse-/actions/runs/52980295891).
+- Verificación local posterior a #402/#432:16tests de entrega/historia/catálogo,
+  modularidad y OpenAPI correctos; `verify` externo182tests y Compose6 correctos.
+- Lint/build frontend correctos. La ejecución local general mostró un fallo en
+  InboxPage(OPERATOR); el caso pasó aislado sin cambios en pruebas ni código,
+  y la suite completa del frontend pasó en CI del mismo head. No se presenta
+  esa ejecución local general como completada en verde.
+- [Comprobación real Docker sin proveedores](validacion-sin-proveedores-20261231.md):
+  readiness503/liveness200 ante caída de BD y recuperación sin reiniciar la
+  aplicación; reinicio posterior correcto. No cierra el recorrido con datos reales.
+- [Cierre de entrega y contribución metodológica a #389](cierre-entrega.md):
+  requisitos propios, responsabilidades y puertas todavía pendientes. No añade
+  un runner, tecnología, escenario o SLO ni contiene resultados oficiales.

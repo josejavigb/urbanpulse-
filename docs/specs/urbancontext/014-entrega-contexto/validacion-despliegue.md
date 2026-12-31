@@ -5,6 +5,10 @@ el worktree/tag/Compose de Exp2 ni durante las mediciones del mismo ordenador.
 No usar `down -v`, `prune` ni tocar las referencias/pool/volúmenes congelados.
 Los siguientes pasos son un protocolo, no resultados ya obtenidos.
 
+Reparto, pendientes y contribución a la medición final:
+[cierre de P5](cierre-entrega.md). Las pruebas de resiliencia son una sesión
+separada de #389; no se inyectan fallos durante una repetición de rendimiento.
+
 1. Identificar SHA de la PR014 y pasar tests; guardar el par RS256 de desarrollo
    y una clave interna propia en `.env` ignorado. No copiar `.env` a evidencias.
 2. Comprobar `docker compose --profile app config --quiet`. Levantar el perfil
@@ -70,7 +74,6 @@ No ejecutarlos durante Exp2 en el mismo ordenador. Las claves ya deben estar en
 el fichero privado indicado por013; no se imprimen ni se incluyen en el archivo.
 
 ```bash
-set -euo pipefail
 export MSYS_NO_PATHCONV=1
 P5_ENV=data/p5-validation/.env
 test -f "$P5_ENV"
@@ -99,3 +102,66 @@ Sin importación inicial se espera503, no se toma como resultado válido un cat�
 inventado. La prueba de caída de servicio/BD del proyecto aislado solo acredita
 resiliencia del propio servicio; el recorrido del monolito/fotos se valida por
 los pasos4–8 en un despliegue integrado, con su configuración y cuentas reales.
+
+## Registro de casos reales
+
+Ejecutar después de integrar el incremento o identificar el head autorizado en
+un entorno de desarrollo dedicado. El overlay013 solo aísla los dos contenedores
+externos: **no aísla los nombres/puertos del monolito, frontend o auditoría**.
+No levantar todo el Compose con ese overlay suponiendo que es otro stack completo.
+El despliegue integrado debe estar preparado por su responsable y separado de
+Exp2; no se detienen ni se renombran contenedores de mediciones para hacerle sitio.
+
+| Caso | Acción y observación esperada | Evidencia y condición de cierre |
+|---|---|---|
+| V1 fuentes municipales | Activar013 conscientemente; cada catálogo publica una versión completa, con sus campos y CRS reales | Huellas, fechas y recuentos SQL. Sin fixtures como sustituto;419/11 son referencias históricas, no umbrales fijos |
+| V2 AEMET | Activar6175X con clave privada; mantenerPT1H/6llamadas por hora/P7D y6h/25km | Recuentos/fechas y campos opcionales, unidades y atribución. No repetir la comprobación de charset del30/12; no subir sobres/URLs temporales |
+| V3 alta y foto | Crear por la UI una incidencia propia después de la primera copia municipal válida | Alta201 sin esperar HTTP; una foto local y un recibo externo para su entrega. Weather elegible o ausencia explícita, nunca cero inventado |
+| V4 servicio caído | Detener solo el servicio externo; leer una foto anterior y crear otra incidencia de prueba | Foto anterior200, alta201 y publicación incompleta. Recuperar servicio: una sola foto nueva y drenaje; selección anterior intacta |
+| V5 base externa caída | Detener solo su PostgreSQL | Readiness503/liveness200; tras arrancar la BD, readiness200 sin reiniciar el proceso para ocultar el fallo. Volver a consultar foto/recibo ya existentes |
+| V6 reinicio del monolito | Con una entrega pendiente real y el servicio externo recuperado, reiniciar solo el monolito del entorno dedicado | Se conserva la publicación/eventId y se obtiene una foto. No borrar publicaciones ni cambiar reintentos, Hikari o circuitos |
+| V7 unión y separación | Con dos reportes de prueba y fotos/selecciones distintas, usar las acciones autorizadas de unión/split | Superviviente conserva su foto; separada usa el origen del reporte. Ausencia no hereda la otra foto. Comparar hashes privados antes/después, UUID operativo correcto en auditoría |
+| V8 distritos | Consultar la página interna y esperar la copia completa, sin acelerar el intervalo | Catálogo/versiones coherentes; validar con Javier el conjunto0/1/N en el panel. Publicar el evento no acredita por sí solo su consumidor |
+| V9 proveedor indisponible | En una caída real, conservar copia anterior y estados de refresco; para fallos deliberados usar las pruebas HTTP simuladas existentes | Edad/calidad y pausa/último éxito persistidos. No provocar429 ni editar URLs contra AEMET; no confundir SKIPPED con éxito |
+
+Guardar por caso: SHA/imagen, horasUTC, observado frente a esperado, resultado y
+rutas privadas de evidencia. Marcar «pendiente» lo no ejecutado y «fallido» lo
+contrario al contrato. Los UUID/ids de las incidencias de prueba, tokens, fotos y
+snapshots completos quedan fuera de Git. Solo compartir extractos saneados.
+
+Para verificar la cola del **monolito dedicado**, estas consultas son solo lectura;
+no se ejecutan contra la referencia de Exp2 ni se exporta serialized_event:
+
+```sql
+select event_type,listener_id,count(*) as pending,
+       min(publication_date) as oldest_publication
+from event_publication where completion_date is null
+group by event_type,listener_id order by event_type,listener_id;
+
+select count(*) as legacy_pending
+from event_publication
+where completion_date is null and listener_id like '%IncidentUrbanContextListener%';
+```
+
+El conteo es evidencia de pendientes, no de recibos confirmados ni de causas de
+fallo. La edad de publicación no es el tiempo de adquisición de Hikari ni la
+antigüedad meteorológica. Si quedan pendientes del listener local antes del corte,
+parar y coordinar su resolución; nunca borrarlos para obtener cero.
+
+En la **BD externa dedicada**, comparar agregados antes/después de la caída:
+
+```sql
+select count(*) as receipts,count(distinct event_id) as distinct_events,
+       count(*) filter(where response_json is not null) as with_response
+from resolution_receipts;
+select source,verified_at,active_version_id from catalog_sources order by source;
+select count(*) as observations,min(observed_at),max(observed_at)
+from weather_observations;
+```
+
+Con otros usuarios activos, el total puede crecer legítimamente: comprobar la
+entrega de la incidencia de prueba en privado, sin concluir duplicación por un
+cambio del total global. Para comparar la foto, usar una huella de su contenido
+y de la selección antes/después; no copiar snapshots con coordenadas al informe.
+La foto histórica no se actualiza al refrescar fuentes (D-UC6). El replay genérico
+no recupera la foto local (D-UC7), y no se usa como prueba positiva de V4/V6.
