@@ -1,6 +1,6 @@
 # Experimento 4 · Volumen de datos
 
-**Responsables:** José (carga por SQL y mediciones) y Fernando (índices) · **Issues:** #195 y #229 · **Estado:** sin ejecutar
+**Responsables:** Fernando (mediciones e índices) y José (carga por SQL y análisis de `inbox_department`, #229) · **Issues:** #195 y #229 · **Estado:** medido, 24 repeticiones sobre `v0.2.1` entre el 30 y el 31 de diciembre de 2026. Faltan las capturas de Grafana y el análisis de `inbox_department`
 
 Carga de datos: spec [`incidents/010`](../specs/incidents/010-carga-de-datos-por-sql/spec.md) · Plantilla: [plantilla común](plantilla-experimento.md)
 
@@ -12,7 +12,7 @@ Lo decide el SLO de cada operación del DD-007 (7.2), el de su grupo: lectura 20
 
 ## 2. Diseño
 
-- **Máquina:** el experimento se mide entero en una sola máquina, la de Fernando (#369; pendiente de que José lo confirme en #195). AMD Ryzen 7 5825U, 8 núcleos y 16 hilos, 31,4 GB de RAM, Windows 11 Pro 10.0.26300, Docker Desktop 28.5.2 con Docker Compose 2.40.3. Docker ve 16 CPU y unos 15,3 GiB de memoria (el límite de WSL2), sin límites por contenedor. k6 es `grafana/k6:1.2.2`, en contenedor y en la misma máquina que la aplicación. Es un portátil: se mide enchufado, en modo de máximo rendimiento y con lo demás cerrado. Las conclusiones valen para esta máquina.
+- **Máquina:** el experimento se mide entero en una sola máquina, la de Fernando (#369; acordado con José en #195). AMD Ryzen 7 5825U, 8 núcleos y 16 hilos, 31,4 GB de RAM, disco SSD NVMe de 1 TB, Windows 11 Pro 10.0.26300, Docker Desktop 28.5.2 con Docker Compose 2.40.3. Docker ve 16 CPU y unos 15,3 GiB de memoria (el límite de WSL2), sin límites por contenedor. k6 es `grafana/k6:1.2.2`, en contenedor y en la misma máquina que la aplicación. Es un portátil: se mide enchufado, en modo de máximo rendimiento y con lo demás cerrado. Las conclusiones valen para esta máquina.
 - **Modelo:** cerrado (`constant-vus`), 10 VUs con *pacing* de 1 s, como el experimento 1: poca concurrencia, para medir el coste de cada consulta y no la saturación (eso es el experimento 2). Cada operación va en su propia ejecución de k6, con reposo antes.
 - **Tamaños:** 1.000, 10.000, 100.000 y 1.000.000 de incidencias, cada uno con su plantilla `urbanpulse_ref_<N>` y su huella de `dataset_info`.
 - **Condiciones:**
@@ -38,6 +38,8 @@ Lo decide el SLO de cada operación del DD-007 (7.2), el de su grupo: lectura 20
   | C5 adjuntos y comentarios (cuatro formas) | 100.000 y 1.000.000 | Index Scan `attachments_incident_created_idx` y `comments_incident_created_idx`, de 0,05 a 0,87 ms | El mismo nodo e índice, de 0,05 a 0,57 ms |
 
   Las diferencias de C4 y C5 entre fases (menos de 1 ms) son ruido de la medida, no un cambio de plan. Dos casos con índices que no mejoran, ya conocidos de la 014: C2 del centro con filtros en 1.000.000 (Bitmap Heap Scan 216 ms frente a Seq Scan 156 ms, D-26) y los planes genéricos de C1 con filtro o cursor (hasta 455 ms con índices, D-27). Los planes genéricos no los usa la aplicación con la configuración por defecto.
+
+  **El mapa de esta tabla no es el que mide k6.** Los `EXPLAIN` de C2 piden solo los cinco estados abiertos. k6 no envía filtro de estado, y entonces `IncidentMapService` pide **todos** los estados. Por eso estas filas de C2 no dicen qué índice usan `map_center` y `map_city`. Lo que hay sobre el mapa con todos los estados está en la sección 4, "Planes de consulta". En C1 la diferencia es menor: el `EXPLAIN` pide `REPORTED`, `VALIDATED` y `ASSIGNED`, y el operador de k6, solo los dos primeros; todos son estados abiertos.
 - **Operaciones** (k6, etiqueta `operation`):
   - C1, bandeja del personal: `inbox_default`; `inbox_filtered` (categoría, prioridad y 30 días); `inbox_cursor` (segunda página); `inbox_department` (con `departmentId`, el departamento con más asignaciones activas: el peor caso de D-L8, **de José, #229**).
   - C2, mapa con límite de 500: `map_center` (caja del centro) y `map_city` (toda la ciudad).
@@ -95,16 +97,189 @@ Lo que se sale del procedimiento común:
 
 ## 4. Resultados
 
-Pendiente: una tabla de `report.mjs` por tamaño y condición de índices, en `resultados/`, y los planes de consulta.
+Tablas de `report.mjs`, una por tamaño y condición, con p50, p95, p99, peticiones por segundo, errores y SLO de cada repetición:
+
+| Incidencias | Con índices (`base`) | Sin índices (`sin-indices`) |
+|---:|---|---|
+| 1.000 | [exp4-1000-base](resultados/exp4-1000-base.md) | [exp4-1000-sin-indices](resultados/exp4-1000-sin-indices.md) |
+| 10.000 | [exp4-10000-base](resultados/exp4-10000-base.md) | [exp4-10000-sin-indices](resultados/exp4-10000-sin-indices.md) |
+| 100.000 | [exp4-100000-base](resultados/exp4-100000-base.md) | [exp4-100000-sin-indices](resultados/exp4-100000-sin-indices.md) |
+| 1.000.000 | [exp4-1000000-base](resultados/exp4-1000000-base.md) | [exp4-1000000-sin-indices](resultados/exp4-1000000-sin-indices.md) |
+
+No hubo errores HTTP ni fallos funcionales en ninguna operación.
+
+### Con y sin índices
+
+Cada valor es la mediana de las tres repeticiones, tal como sale en las tablas. La bajada es:
+
+> bajada (%) = (sin índices − con índices) / sin índices × 100
+
+Por ejemplo, el p50 de `inbox_default` con 1.000.000: (416,1 − 8,5) / 416,1 × 100 = 98,0 %. Un valor negativo significa que con índices tardó más.
+
+| Operación | Incidencias | p50 sin → con (ms) | Bajada p50 | p95 sin → con (ms) | Bajada p95 |
+|---|---:|---:|---:|---:|---:|
+| `inbox_default` | 1.000 | 6,2 → 6,3 | −1,6 % | 10,9 → 11,0 | −0,9 % |
+| `inbox_default` | 10.000 | 8,1 → 6,1 | 24,7 % | 14,3 → 11,6 | 18,9 % |
+| `inbox_default` | 100.000 | 31,8 → 7,0 | 78,0 % | 39,5 → 12,5 | 68,4 % |
+| `inbox_default` | 1.000.000 | 416,1 → 8,5 | 98,0 % | 502,1 → 14,2 | 97,2 % |
+| `inbox_filtered` | 1.000 | 5,6 → 5,7 | −1,8 % | 7,7 → 7,5 | 2,6 % |
+| `inbox_filtered` | 10.000 | 7,4 → 7,6 | −2,7 % | 10,0 → 13,7 | −37,0 % |
+| `inbox_filtered` | 100.000 | 32,8 → 6,4 | 80,5 % | 40,3 → 8,1 | 79,9 % |
+| `inbox_filtered` | 1.000.000 | 404,8 → 8,9 | 97,8 % | 475,1 → 11,0 | 97,7 % |
+| `inbox_cursor` | 1.000 | 5,0 → 5,0 | 0,0 % | 6,4 → 6,6 | −3,1 % |
+| `inbox_cursor` | 10.000 | 7,1 → 5,7 | 19,7 % | 9,0 → 7,3 | 18,9 % |
+| `inbox_cursor` | 100.000 | 36,5 → 5,5 | 84,9 % | 47,1 → 7,7 | 83,7 % |
+| `inbox_cursor` | 1.000.000 | 485,2 → 7,2 | 98,5 % | 581,1 → 10,2 | 98,2 % |
+| `map_center` | 1.000 | 6,5 → 6,5 | 0,0 % | 8,9 → 9,3 | −4,5 % |
+| `map_center` | 10.000 | 12,4 → 12,6 | −1,6 % | 16,4 → 15,7 | 4,3 % |
+| `map_center` | 100.000 | 48,6 → 16,7 | 65,6 % | 59,0 → 22,5 | 61,9 % |
+| `map_center` | 1.000.000 | 509,9 → 74,7 | 85,4 % | 602,7 → 108,4 | 82,0 % |
+| `map_city` | 1.000 | 9,8 → 10,0 | −2,0 % | 12,2 → 12,8 | −4,9 % |
+| `map_city` | 10.000 | 17,4 → 9,2 | 47,1 % | 21,9 → 11,4 | 47,9 % |
+| `map_city` | 100.000 | 111,2 → 13,5 | 87,9 % | 137,9 → 20,0 | 85,5 % |
+| `map_city` | 1.000.000 | 893,3 → 70,1 | 92,2 % | 1.731,5 → 106,5 | 93,8 % |
+| `create_incident` | 1.000 | 6,5 → 6,3 | 3,1 % | 9,6 → 9,2 | 4,2 % |
+| `create_incident` | 10.000 | 6,1 → 6,0 | 1,6 % | 9,1 → 9,3 | −2,2 % |
+| `create_incident` | 100.000 | 6,0 → 5,9 | 1,7 % | 8,6 → 9,1 | −5,8 % |
+| `create_incident` | 1.000.000 | 6,2 → 6,2 | 0,0 % | 9,2 → 9,9 | −7,6 % |
+
+- **Con 1.000** no hay diferencia: los rangos de las repeticiones se solapan en las seis operaciones (sección 5).
+- **Con 10.000** mejoran `inbox_default`, `inbox_cursor` y `map_city`. `map_center` no cambia. El p95 de `inbox_filtered` es peor con índices (10,0 → 13,7 ms, sin solape), con el p50 igual; los datos no dicen por qué.
+- **Con 100.000 y 1.000.000** las cinco lecturas bajan más de un 60 % en p50 y p95.
+- **El alta** no cambia en ningún tamaño.
+
+### Mis incidencias, adjuntos y comentarios (C4 y C5)
+
+Solo se miden con índices. No dependen del tamaño de la base, como se esperaba. Entre los cuatro tamaños, las medianas van:
+
+| Operaciones | p50 (ms) | p95 (ms) |
+|---|---:|---:|
+| C4: `mine_filtered_desc`, `mine_filtered_asc` y `mine_deep` | 2,1–3,1 | 2,9–4,3 |
+| C5: `attachments_*` y `comments_*` | 2,4–2,9 | 3,2–3,9 |
+
+### Bandeja por departamento (`inbox_department`)
+
+Solo los datos; el análisis es de José (#229).
+
+| Operación | Incidencias | p50 sin → con (ms) | Bajada p50 | p95 sin → con (ms) | Bajada p95 |
+|---|---:|---:|---:|---:|---:|
+| `inbox_department` | 1.000 | 8,6 → 9,7 | −12,8 % | 11,2 → 13,9 | −24,1 % |
+| `inbox_department` | 10.000 | 24,2 → 14,9 | 38,4 % | 30,2 → 20,0 | 33,8 % |
+| `inbox_department` | 100.000 | 256,5 → 36,2 | 85,9 % | 299,0 → 56,5 | 81,1 % |
+| `inbox_department` | 1.000.000 | 3.115,1 → 694,7 | 77,7 % | 4.824,7 → 798,6 | 83,4 % |
+
+Mínimo y máximo de las tres repeticiones:
+
+| Operación | Incidencias | p50 sin | p50 con | p95 sin | p95 con | ¿Se solapan? |
+|---|---:|---:|---:|---:|---:|---|
+| `inbox_department` | 1.000 | 8,6–9,5 | 9,6–11,0 | 11,1–13,3 | 11,8–15,4 | solo p95 |
+| `inbox_department` | 10.000 | 23,8–24,8 | 14,9–15,0 | 28,2–41,5 | 18,7–22,8 | no |
+| `inbox_department` | 100.000 | 255,6–269,7 | 36,0–37,4 | 298,3–344,2 | 48,2–57,1 | no |
+| `inbox_department` | 1.000.000 | 3.090,5–3.284,6 | 694,1–711,9 | 4.755,1–5.052,0 | 785,0–815,8 | no |
+
+- **SLO de lectura (200/500/1.000 ms).** Con índices, lo cumple hasta 100.000 y no con 1.000.000, en ninguna de las tres repeticiones: p50 de 694,7 ms, p95 de 798,6 ms y p99 de 872,0 ms. Sin índices, no lo cumple con 100.000 (por el p50) ni con 1.000.000.
+- **Ritmo.** Con 1.000.000 y sin índices baja a 3,08 pet./s (sección 5).
+
+### Planes de consulta
+
+Los de C1 a C5 están en la sección 2. Para el mapa con todos los estados, que es el que mide k6, la única evidencia es anterior: las [pruebas de candidatos de la spec 014](../specs/incidents/014-indices-de-consultas/resultados/pruebas-candidatos-1000000.md), del 2026-12-05.
+
+| Consulta | Tamaño | Antes de la migración | Con la migración |
+|---|---|---|---|
+| C2 mapa del centro, todos los estados | 1.000.000 | Parallel Seq Scan + Sort, 194,8 ms | Index Scan `incidents_priority_rank_created_idx`, 8,9 ms |
+
+Es una sola ejecución con la caché caliente, no una mediana, y con otra versión de los datos. Vale solo para el mapa del centro con 1.000.000: no hay un plan equivalente con 100.000 ni para el mapa de toda la ciudad.
 
 ## 5. Variabilidad y `dropped_iterations`
 
-Pendiente.
+Mínimo y máximo de las tres repeticiones, en ms. La última columna dice si los rangos de las dos condiciones se solapan; si se solapan, la diferencia no es concluyente.
+
+| Operación | Incidencias | p50 sin | p50 con | p95 sin | p95 con | ¿Se solapan? |
+|---|---:|---:|---:|---:|---:|---|
+| `inbox_default` | 1.000 | 5,7–6,3 | 6,3–6,9 | 10,8–11,2 | 10,6–12,1 | sí |
+| `inbox_default` | 10.000 | 7,9–8,1 | 5,9–6,1 | 14,0–14,3 | 10,8–12,2 | no |
+| `inbox_default` | 100.000 | 31,3–31,9 | 6,4–7,0 | 37,7–40,2 | 12,2–12,5 | no |
+| `inbox_default` | 1.000.000 | 409,9–424,9 | 7,8–8,6 | 483,3–522,6 | 14,1–14,9 | no |
+| `inbox_filtered` | 1.000 | 5,6–5,7 | 5,5–6,7 | 7,3–7,9 | 7,2–8,6 | sí |
+| `inbox_filtered` | 10.000 | 7,4–7,5 | 7,3–7,8 | 9,3–12,5 | 13,4–13,9 | solo p50 |
+| `inbox_filtered` | 100.000 | 32,5–33,1 | 6,3–6,5 | 38,9–47,6 | 8,1–8,5 | no |
+| `inbox_filtered` | 1.000.000 | 404,1–416,0 | 8,5–9,0 | 467,3–504,6 | 10,7–12,9 | no |
+| `inbox_cursor` | 1.000 | 4,8–5,1 | 4,9–5,6 | 6,3–6,4 | 6,4–7,2 | sí |
+| `inbox_cursor` | 10.000 | 6,9–7,1 | 5,4–5,9 | 8,8–9,8 | 7,0–7,9 | no |
+| `inbox_cursor` | 100.000 | 34,7–37,4 | 5,3–5,6 | 46,0–49,7 | 6,9–8,0 | no |
+| `inbox_cursor` | 1.000.000 | 483,9–500,8 | 7,1–7,6 | 561,5–594,6 | 8,7–10,6 | no |
+| `map_center` | 1.000 | 6,1–6,6 | 6,1–6,7 | 8,8–9,1 | 8,7–9,8 | sí |
+| `map_center` | 10.000 | 12,3–12,7 | 12,4–12,7 | 15,5–18,0 | 15,6–20,9 | sí |
+| `map_center` | 100.000 | 46,2–48,8 | 16,0–17,4 | 57,9–62,0 | 20,7–24,3 | no |
+| `map_center` | 1.000.000 | 313,0–511,6 | 74,3–74,9 | 594,7–681,1 | 107,7–110,5 | no |
+| `map_city` | 1.000 | 9,7–10,0 | 9,9–10,1 | 12,2–12,5 | 12,3–13,0 | sí |
+| `map_city` | 10.000 | 17,4–18,8 | 9,1–9,3 | 21,8–22,2 | 11,4–11,9 | no |
+| `map_city` | 100.000 | 110,6–112,8 | 13,0–13,6 | 135,4–148,4 | 16,5–23,1 | no |
+| `map_city` | 1.000.000 | 884,6–918,7 | 68,7–71,8 | 1.714,5–1.733,1 | 99,0–108,7 | no |
+| `create_incident` | 1.000 | 6,1–6,5 | 6,1–6,4 | 9,6–9,7 | 8,8–9,7 | sí |
+| `create_incident` | 10.000 | 6,0–6,2 | 6,0–6,5 | 8,7–9,3 | 9,0–10,0 | sí |
+| `create_incident` | 100.000 | 6,0–6,1 | 5,8–6,0 | 8,1–9,6 | 8,7–9,3 | sí |
+| `create_incident` | 1.000.000 | 6,1–6,3 | 6,0–6,3 | 9,0–9,8 | 9,2–11,2 | sí |
+
+- **`map_center` sin índices con 1.000.000** es la operación más irregular: en una repetición el p50 fue de 313,0 ms y en las otras dos, de 509,9 y 511,6 ms. Aun así, la más rápida queda lejos de los 74,9 ms de la más lenta con índices.
+- **`dropped_iterations`:** no hay. El modelo es cerrado (`constant-vus`): cada usuario virtual espera su respuesta antes de pedir otra vez, así que k6 no descarta iteraciones.
+- **Cómo se ve entonces la saturación:** en que baja el ritmo. Son 10 usuarios con una petición por segundo cada uno, es decir, 10 pet./s mientras las respuestas tarden menos de 1 s. Si tardan más, el usuario no llega a la siguiente petición a tiempo. Pasa en dos operaciones, las dos sin índices y con 1.000.000 (peticiones de la fase de medida / 120 s):
+
+  | Operación | Peticiones por repetición | Ritmo (mediana) | Ritmo esperado |
+  |---|---|---:|---:|
+  | `inbox_department` | 354, 370 y 373 | 370 / 120 = 3,08 pet./s | 10 pet./s |
+  | `map_city` | 951, 969 y 955 | 955 / 120 = 7,96 pet./s | 10 pet./s |
+
+  En todas las demás el ritmo es de 10,00 pet./s.
+- **Repeticiones descartadas:** ninguna de las 24. Los ensayos previos del 18 y el 29 de diciembre, con 1.000 incidencias, no cuentan como resultado.
 
 ## 6. Observabilidad
 
-Pendiente. Tablero *Base de datos del monolito*: "Recorridos secuenciales por tabla", "Recorridos por índice por tabla" y "Aciertos de la caché de PostgreSQL".
+**Sin datos de recorridos por tabla.** `postgres_exporter` se conecta a la base `urbanpulse` (`DB_NAME` en `docker-compose.yml`), y el experimento se mide en `urbanpulse_bench`. Las estadísticas por tabla de PostgreSQL solo se ven desde la propia base, así que los paneles "Recorridos secuenciales por tabla" y "Recorridos por índice por tabla" no recogen este experimento. Es un límite: que las consultas usan los índices se apoya en los `EXPLAIN`, no en Grafana.
+
+**Capturas pendientes.** Operación `map_city` con 1.000.000, repetición 3 de cada condición (la del p95 mediano). Fase de medida, en UTC:
+
+| Condición | Repetición | Rango |
+|---|---|---|
+| `base` | `20261231T093221Z-r3` | 2026-12-31, 09:50:38 a 09:52:36 |
+| `sin-indices` | `20261231T110538Z-r3` | 2026-12-31, 11:23:51 a 11:25:51 |
+
+- Tablero *Monolito*: "p95: cliente (k6) frente a servidor", "Peticiones por segundo: cliente (k6) frente a servidor" y "CPU del proceso y pausas del GC".
+- Tablero *Base de datos del monolito*: "Aciertos de la caché de PostgreSQL". Suma todas las bases del servidor, incluida `urbanpulse_bench`.
 
 ## 7. Conclusiones
 
-Pendiente.
+### Qué aportan los índices
+
+- **El conjunto de los tres índices hace que la bandeja y el mapa aguanten 1.000.000 de incidencias.** Con ellos, `inbox_default`, `inbox_filtered`, `inbox_cursor`, `map_center` y `map_city` cumplen su SLO en los cuatro tamaños y en todas las repeticiones. Sin ellos, ninguna lo cumple con 1.000.000.
+- **Hasta 100.000 no hacen falta para cumplir el SLO** en esas cinco operaciones: sin índices también lo cumplen, aunque tardan más. El punto en que dejan de cumplirlo está entre 100.000 y 1.000.000, y no se ha medido.
+- **La bandeja casi no crece con el volumen; el mapa, sí.** Con índices, de 1.000 a 1.000.000, el p50 de `inbox_default` pasa de 6,3 a 8,5 ms. El de `map_center` pasa de 6,5 a 74,7 ms y el de `map_city`, de 10,0 a 70,1 ms, casi todo entre 100.000 y 1.000.000. Sigue dentro del SLO. La causa no es verificable con estos datos: faltaría el `EXPLAIN` del mapa con todos los estados sobre estas bases.
+
+### Regla de la spec 014, índice por índice
+
+`sin-indices` borra los tres índices a la vez. Por eso k6 demuestra el efecto del conjunto, no el de cada uno; la justificación de cada índice sale de los `EXPLAIN`. La regla pide que, con 100.000 incidencias o más, el plan deje de recorrer la tabla o el tiempo mediano baje al menos un 50 %, y que el coste en las escrituras quede anotado.
+
+| Índice | Evidencia (`EXPLAIN`) | Sin → con | Bajada | ¿Cumple? |
+|---|---|---|---:|---|
+| `incidents_open_priority_rank_created_idx` | C1, primera página: de Seq Scan + Sort a Index Scan | 100.000: 35 → 0,26 ms<br>1.000.000: 234 → 1,9 ms | 99,3 %<br>99,2 % | Sí |
+| `incidents_priority_rank_created_idx` | C2, mapa del centro con todos los estados: de Parallel Seq Scan + Sort a Index Scan | 1.000.000: 194,8 → 8,9 ms | 95,4 % | Sí, con 1.000.000, por las pruebas del 2026-12-05. Con 100.000 no hay plan |
+| `incidents_open_location_idx` | C3, duplicados: de Seq Scan a Bitmap Heap Scan | 100.000: 24 → 0,22 ms<br>1.000.000: 131 → 0,83 ms | 99,1 %<br>99,4 % | Sí. k6 no mide C3, que se calcula después de responder al alta |
+
+### Coste en las escrituras
+
+- **En la petición no se nota.** El p50 de `create_incident` con 1.000.000 es de 6,2 ms con y sin índices. El p95 sube de 9,2 a 9,9 ms, dentro de la variación entre repeticiones, y cumple el SLO en todos los tamaños.
+- **En PostgreSQL sí hay coste, pequeño por alta.** Insertar 10.000 incidencias pasó de 454 a 1.074 ms con 1.000.000 ([decisión de la 014](../specs/incidents/014-indices-de-consultas/resultados/decision.md)): (1.074 − 454) / 10.000 = 0,06 ms más por alta, demasiado poco para verlo en k6. Esa medida incluye también la columna `priority_rank`, que `sin-indices` no quita.
+- **Espacio:** 38,7 + 10,5 + 8,1 = 57,3 MB con 1.000.000 (misma fuente).
+
+### Bandeja por departamento
+
+Pendiente de José (#229): el análisis de `inbox_department` y la decisión sobre D-L8.
+
+### Límites
+
+- **Una sola máquina, un portátil,** con k6, la aplicación y PostgreSQL juntos. Los tiempos absolutos no valen para otro entorno.
+- **Poca concurrencia:** 10 usuarios y una operación cada vez. No dice qué pasa con carga mezclada ni cuántos usuarios aguanta (experimento 2). Además, al saturarse, un modelo cerrado envía menos peticiones, así que en las dos operaciones que saturan el tiempo sería peor con un ritmo de llegada fijo.
+- **Orden fijo:** de menor a mayor tamaño, y siempre `base` antes que `sin-indices`. Un efecto del orden no se puede descartar, aunque la base se restauró en cada repetición.
+- **Consultas que k6 no cubre:** los duplicados (C3) y el mapa del centro con varios filtros, el caso que empeora con los índices (D-26).
+- **Sin recorridos por tabla** en Grafana (sección 6).
+- **Aplicación de `v0.2.0`:** los cambios posteriores no están medidos.
