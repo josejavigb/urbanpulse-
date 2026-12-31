@@ -10,7 +10,7 @@ ni en el código de la referencia congelada de Exp2. Sin dependencias nuevas.
 | CA2 recibo estable, conflicto, paralelismo y rollback | ResolutionReceiptIntegrationTest; ContextResolutionControllerTest | Reentrega tras perder conexión, mismo recibo/foto |
 | CA3 fotos/origen/selección y UUID operativo tras split | ContextHistoryIntegrationTest; regresiones de selección/auditoría P5 | Unión/split de dos incidencias distintas |
 | CA4 foto aceptada inmutable y orden de eventos | ContextHistoryIntegrationTest; ResolutionReceiptIntegrationTest | Comparar foto previa/posterior al refresco |
-| CA5 catálogo paginado/versionado y copia completa | DistrictCatalogPaginationTest; DistrictCatalogSyncTest; UrbanContextIntegrationTest | Coordinar consumo del evento con Javier; no modifica su listener |
+| CA5 catálogo paginado/versionado y copia completa | DistrictCatalogPaginationTest; DistrictCatalogSyncTest; DistrictCatalogSyncIntegrationTest (HTTP simulado y PostgreSQL real); UrbanContextIntegrationTest | Coordinar consumo del evento con Javier; no modifica su listener |
 | CA6 clave/rutas equivalentes/validación/límites | ContextResolutionControllerTest; ServiceKeyFilter | Claves distintas mantienen pendiente la entrega; no publicar claves |
 | CA7 salud/métricas/recuperación | ManagementEndpointTest; ProviderHealthTest; Compose y pruebas de recuperación de013 | Pendiente validar servicios reales y registrar evidencia de #389 |
 | CA8 ausencia de foto histórica/backfill | ContextHistoryIntegrationTest; endpoints existentes y prueba UI de ausencia | Incidencia antigua sigue404, sin relleno automático |

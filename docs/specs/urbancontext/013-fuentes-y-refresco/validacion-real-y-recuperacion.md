@@ -2,7 +2,8 @@
 
 Refs #243/#402. Ejecutar en un worktree de etapa4, **nunca** en el entorno
 Exp2 congelado, ni durante sus mediciones. Este protocolo no contiene resultados.
-No acredita014: aún no hay recepción remota, foto ni recuperación de entregas.
+No acredita por sí solo014: la recepción remota, la foto y la recuperación de
+entregas requieren su [validación integrada](../014-entrega-contexto/validacion-despliegue.md).
 
 ## Puertas de entrada
 

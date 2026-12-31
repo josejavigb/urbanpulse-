@@ -43,6 +43,26 @@ publicaciones JDBC comunes. Sin etiquetas de UUID/coordenadas/datos personales.
 El servicio externo solo expone API interna por clave; no se añade JWT público.
 El microservicio no tiene acceso a PostgreSQL del monolito ni a sus fotografías adjuntas.
 
+## Evidencia para el cierre de F4 y la entrega final
+
+La implementación y sus tests no sustituyen estas comprobaciones sobre el
+despliegue integrado, con SHA/configuración identificados y sin secretos:
+
+| Requisito | Evidencia que debe conservarse |
+|---|---|
+| Proceso y PostgreSQL independientes | Servicios/red y bases distintas; salud, migraciones y persistencia después de reiniciar solo el servicio |
+| Open Data y AEMET reales | Fechas de importación/observación, fuente, unidades y atribución; no guardar clave, sobre ni URLs temporales |
+| Extracción y refresco periódico | Estado persistido de intentos/éxitos, siguiente intervalo y copia utilizable tras fallo del proveedor; no reducir intervalos para acelerar la demo |
+| Contexto y degradación (RF21–RF24/RF26) | Alta201 con servicio caído, entrega pendiente y recuperación única; distrito/activos y weather elegible o ausencia explícita visibles en detalle |
+| Historia y distritos | Fotos/selecciones originales tras unión y split; copia completa del catálogo y prueba conjunta del consumidor del panel con Javier |
+| Observabilidad y medición final (#389) | Salud, métricas por proceso/BD, antigüedad y drenaje de publicaciones, CPU/pool y errores, con fuentes realmente activas |
+| Despliegue AWS | Variables privadas y destino interno correctos, sin puertos de BD/API interna públicos; recorrido externo y recuperación sobre la configuración desplegada, coordinados con el responsable de infraestructura |
+
+C4, los contratos OpenAPI y las variables de despliegue están versionados con
+014. Las evidencias de esta tabla siguen pendientes hasta ejecutarlas; no se
+cierran con un healthUP obtenido dejando apagados los proveedores. El protocolo
+de Exp2 es independiente y no se modifica para estas verificaciones.
+
 ## Comandos de lectura para el proyecto aislado de 013
 
 Después de levantar ese proyecto desde su worktree de etapa4, abrir Git Bash.

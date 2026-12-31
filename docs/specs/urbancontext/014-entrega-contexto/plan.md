@@ -95,7 +95,8 @@ y Javier pullrequestreview-6564041465 de #402.
   hasta acreditar copia/consumo y aprobar el cambio de modo.
 - DistrictCatalogPaginationTest/DistrictSyncIntegrationTest y regresiones de
   proyección: página/versión, fallo parcial, idempotencia,0/1/N y orden de eventos.
-- [ ] Hecho.
+- [x] Código de catálogo/sincronización y cobertura incorporados. Verificación
+  automatizada y comprobación desplegada se distinguen en verificacion.md.
 
 ## 6. Operación, contrato y entrega final
 
