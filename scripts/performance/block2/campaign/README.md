@@ -298,6 +298,36 @@ resolverlos unilateralmente. La campaña completa conserva resultados malos vál
 
 ## Tests sin cargas reales
 
+### Incidente de memoria durante una tanda oficial
+
+Si aparece `MEMORY_SUSTAINED`, conservar originales, checkpoint y worktree de
+herramientas. No lanzar `run` ni `resume`, limpiar resultados, restaurar la base
+o arrancar servicios automáticamente antes de recuperar las evidencias.
+La guarda vigente exige60s con menos de512MiB disponibles en Windows/WSL,
+o uso de al menos95% del límite de un contenedor. El código no distingue en
+el mensaje cuál de esas condiciones se activó; se contrasta con `host.log`,
+`resources.csv` y `events.log`. La muestra que dispara la guarda puede no llegar
+a escribirse en host/resources, porque la comprobación precede a su escritura.
+
+Recuperar primero, de forma privada: `state.json`, `preflight.json`, directorio
+`work/` de la tanda, `runner.log`, `monitor.json` si existe, resultados originales
+del runner y registros de Windows/Docker de la ventana. Si hubo apagado brusco,
+la ausencia de monitor.json/summary no se rellena con valores inventados.
+Antes de copiar, confirmar que no quedan orquestador/runner/k6 activos; no tomar
+una copia cambiante como evidencia final. No modificar ni borrar el checkpoint.
+
+Una tanda en running/validating necesita revisión aunque alguna repetición
+haya terminado. El runner congelado no continúa directamente desde r2/r3;
+por tanto no se edita state.json, renumera, repite o salta la tanda para forzar
+el avance. Acordar la disposición del intento con Nacho después de revisar las
+evidencias. Un fallo de infraestructura/memoria no se trata como un simple SLO
+incumplido o nivel censurado válido: se conserva y clasifica explícitamente.
+
+El relato «PC apagado o suspendido» no acredita ninguna de ambas causas. Separar
+horas UTC del monitor/runner y eventos de suspensión/reanudación/apagado del host.
+Cerrar aplicaciones ajenas y comprobar alimentación/suspensión del host no
+autoriza cambiar cuotas, WSL, Hikari, perfiles o umbrales experimentales.
+
 ```bash
 node --test 'scripts/performance/block2/campaign/*.test.mjs'
 node --test 'scripts/performance/block2/**/*.test.mjs'
