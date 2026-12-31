@@ -248,7 +248,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATA_SOURCE_URI: postgres:5432/${DB_NAME:-urbanpulse}?sslmode=disable
+      # Las estadísticas por tabla son de cada base: run.sh lo apunta a la que mide (POSTGRES_EXPORTER_DB_NAME)
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_EXPORTER_DB_NAME:-${DB_NAME:-urbanpulse}}?sslmode=disable
       DATA_SOURCE_USER: ${DB_USER:-urbanpulse}
       DATA_SOURCE_PASS: ${DB_PASSWORD:-urbanpulse}
 
