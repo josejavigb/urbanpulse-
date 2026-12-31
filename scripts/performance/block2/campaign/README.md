@@ -296,9 +296,7 @@ incluyen MEMORY_SUSTAINED, OOM, PROM_*, RESOURCE_*, DISK_SPACE, SQL_GROWTH_MISMA
 CAMPAIGN_DRIFT, LOG_IO/EVENTS_IO/EVIDENCE_IO/INFRA_* y PARTIAL_REVIEW_REQUIRED. No cambiar cuotas/Hikari/perfiles para
 resolverlos unilateralmente. La campaña completa conserva resultados malos válidos.
 
-## Tests sin cargas reales
-
-### Incidente de memoria durante una tanda oficial
+## Incidente de memoria durante una tanda oficial
 
 Si aparece `MEMORY_SUSTAINED`, conservar originales, checkpoint y worktree de
 herramientas. No lanzar `run` ni `resume`, limpiar resultados, restaurar la base
@@ -327,6 +325,8 @@ El relato «PC apagado o suspendido» no acredita ninguna de ambas causas. Separ
 horas UTC del monitor/runner y eventos de suspensión/reanudación/apagado del host.
 Cerrar aplicaciones ajenas y comprobar alimentación/suspensión del host no
 autoriza cambiar cuotas, WSL, Hikari, perfiles o umbrales experimentales.
+
+## Tests sin cargas reales
 
 ```bash
 node --test 'scripts/performance/block2/campaign/*.test.mjs'
