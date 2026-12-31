@@ -69,7 +69,8 @@ public class IncidentMapService {
         var result = incidentService.findForMap(criteria);
         return new IncidentMapResponse(result.items().stream().map(point -> new IncidentMapPoint(
                 point.id(), point.title(), point.status(), point.categoryId(), point.priority(),
-                point.latitude(), point.longitude(), point.createdAt(), point.normalizedAddress())).toList(),
+                point.latitude(), point.longitude(), point.createdAt(), point.normalizedAddress(),
+                point.reportCount())).toList(),
                 result.truncated());
     }
 

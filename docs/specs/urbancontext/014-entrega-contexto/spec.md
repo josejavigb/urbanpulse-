@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: urbancontext
 rf: [RF21, RF22, RF23, RF24, RF26]
 autor: Juanjo
@@ -10,8 +10,8 @@ fecha: 2026-12-26
 
 Refs #243/#197, DD-002, ADR-0023/0024/0029 aceptados y spec incidents/018.
 Segunda y última spec nueva prevista tras 012: agrupa recepción idempotente,
-respuesta/foto, autenticación, integración del monolito y distritos. Borrador
-para revisión; no autoriza modificar contratos compartidos.
+respuesta/foto, autenticación, integración del monolito y distritos. Aprobada el
+30/12/2026 por Fernando, Nacho y Javier en #402, con las condiciones del plan.
 
 ## Objetivo y alcance
 
@@ -25,14 +25,16 @@ reglas de unión, permisos, avisos o historial de otros bloques. No se eliminan
 contextos ya existentes al posponer el relleno; se conserva ausencia explícita
 en los que no tengan foto. La deuda se registra en D-UC5.
 
-## Identidad propuesta por Fernando en #391
+## Identidad confirmada por Fernando en #243 (27/12)
 
 - La foto permanece vinculada al id original de incidencia, que coincide con
   el id del reporte. No se mueve ni reescribe al unir.
 - El detalle operativo unido muestra la foto de la incidencia superviviente.
 - Al separar, la operativa nueva muestra la foto del reporte separado; el
   evento propuesto `IncidentReportSplit` lleva reportId/newIncidentId/newUuid.
-  P5 no consulta tablas ni repositorios de incidents para resolver esa referencia.
+  P5 guarda newIncidentId → reportId aunque aún no exista la foto; la resuelve
+  al leer. No consulta tablas ni repositorios de incidents para esa referencia.
+  Si no existe foto, representa ausencia: nunca hereda la del superviviente.
 - Los Long son referencias **internas del monolito**. No salen en el sobre
   externo ni se crea un UUID de reporte: la identidad entre servicios sigue
   siendo la UUID operativa y la identidad durable del evento (ADR-0023).
@@ -40,30 +42,50 @@ en los que no tengan foto. La deuda se registra en D-UC5.
   mediante idOf(uuid absorbida). La nueva operativa necesita su UUID para
   auditoría, separada del origen inmutable de la foto.
 
-[CONFIRMADO] Es la propuesta de Fernando y P5 la considera compatible como
-base de discusión. [PENDIENTE] Nacho/Javier deben confirmar el contrato de
-lectura/selección, ausencia y desorden antes de darla por acuerdo compartido.
-Los eventos de unión/separación aún corresponden a la siguiente entrega de P2;
-no se simula su disponibilidad por estar integrado el modelo inicial #353.
+[CONFIRMADO] Fernando ha resuelto referencia tras split, foto ausente, eventos
+desordenados y conservación de la foto degradada sin cambios esta entrega.
+Javier confirma que search no consume fotos y acepta esa decisión. No se vuelve
+a pedir ese acuerdo. Fotos F-A/F-B son las instantáneas de cada reporte original,
+con sus propios punto/instante/procedencia y selección histórica, no dos fuentes
+intercambiables. Actualizarlas retroactivamente queda aplazado como D-UC6.
+Los eventos de #407 están integrados en develop117c0dc9 (head revisado e5cd66ee):
+IncidentsMerged(survivorId/survivorUuid,absorbedId/absorbedUuid,actorId,occurredAt)
+y IncidentReportSplit(originId/originUuid,newIncidentId/newUuid,reportId,
+reporterId,actorId,occurredAt). Son eventos internos del monolito, no el sobre
+HTTP externo. Split NO publica IncidentCreated. P5 revisó el contrato y ejecutó
+41 tests de P2/modularidad, sin afirmar implementado el consumidor de 014.
+Se persistirá referencia aunque llegue antes que la foto. No usar idOf(UUID
+absorbida), que redirige, para reidentificar historia. La corrección de D-39
+fue verificada/aprobada desde P5 con29tests de unión/split y26 de auditoría UI.
+El complemento lifecycle/D-35 sigue siendo tarea de P3 antes del endpoint de
+unión de search. Los eventos ya están disponibles; eso no implementa por sí
+solo el consumidor014 ni cierra su aprobación/contratos pendientes.
 
-## Contrato propuesto, todavía no aprobado
+## Contrato definitivo propuesto para aprobación
 
 | Método | Ruta | Acceso | Petición | Respuesta / errores |
 |---|---|---|---|---|
 | POST | `/internal/v1/context-resolutions` | clave de servicio, red interna | EventEnvelope de contexto, sin actor personal ni Long | 201 nuevo / 200 repetido, resultado reproducible; 400 sintaxis, 401/403 clave, 409 reutilización incompatible, 422 validación, 5xx transitorio |
 | GET | `/internal/v1/districts` | clave de servicio, red interna | pageSize 1–100 y pageToken | página por id externo y versión; 400 cursor, 422 límites; sincronización fuera de una petición de usuario |
 
-Las rutas proceden de la propuesta del DD-002; los DTO/códigos de dominio y la
-política de versionado deben cerrarse antes del plan y del OpenAPI. Para POST
+Las rutas proceden de DD-002; DTO «Respuesta de resolución» versión1 y recibos
+sin purga, confirmados por Fernando. El plan traduce esos datos a records
+sin ampliar su contenido. Para POST
 se conserva 201/200 de ADR-0023, sin aceptar por accidente el 200/200 del ejemplo
 histórico de DD-002. El X-Request-ID no forma parte de la identidad de entrega.
 
-**Decisión concreta para Nacho/Fernando:** `ServiceDeliveryClient.deliver` solo
+**Conforme por Fernando y Nacho (28/12, revisión de #402):** `ServiceDeliveryClient.deliver` solo
 devuelve el estado de entrega, no el cuerpo de resolución. El monolito necesita
 el resultado para guardar la foto en su transacción. Se propone ampliar el
-cliente común para leer una respuesta tipada conservando clasificación de
-errores, circuito, reintentos y failed_events. No se implementa ni se copia un
-cliente alternativo sin su aprobación. Un callback requeriría su propio diseño
+cliente común con un **método nuevo** (`deliverAndRead`, ya integrado en #417)
+para leer una respuesta tipada. `deliver` no cambia: auditoría y sus consumidores
+conservan firma/comportamiento. El nuevo método reutiliza clasificación de
+errores, circuito, reintentos y failed_events. Nacho implementa la ampliación
+en su módulo/spec; P5 no modifica shared.delivery. Condiciones confirmadas:
+2xx cuyo cuerpo no puede leerse se conserva en failed_events, sin reintento
+infinito, y límite máximo de respuesta. DTO/versión y valor del límite se
+quedan fijados en DD-002v1/256KiB; el cliente común es genérico para
+no depender de clases P5. Un callback requeriría su propio diseño
 de entrega durable y no se da por existente.
 
 La instantánea externa declarará únicamente rutas implementadas. Las rutas
@@ -87,7 +109,9 @@ eventos internos con clave de servicio.
    ausente, eventos desordenados y reentrega; no leer bases ajenas.
 4. Dada una foto ya aceptada, cuando llegan nuevas fuentes o un resultado
    tardío, entonces no se sobrescribe silenciosamente ni se altera la selección.
-   Tests de orden y de la política de revisión que acuerde el equipo.
+   Tests de orden e inmutabilidad: actualizar fotos degradadas queda aplazado
+   como D-UC6. Una referencia cuyo origen aún no llegó puede resolverse después;
+   eso no autoriza reescribir una foto ya aceptada.
 5. Dado el catálogo de distritos versionado, cuando se sincroniza/reinicia o
    cae el servicio, entonces search conserva conjuntos 0/1/N y su fachada
    acotada; tests de paginación, sustitución coherente y última copia válida.
@@ -101,10 +125,28 @@ eventos internos con clave de servicio.
    entonces no se inicia un relleno no aprobado ni se inventa una foto histórica;
    el contrato de lectura representa la ausencia.
 
+## Distritos: respuesta confirmada de Javier
+
+P5 publicará en el monolito un evento público al cambiar el conjunto de distritos:
+`incidentId`, conjunto completo `districtIds` y `occurredAt`. Vacío significa sin
+distrito. Nombre propuesto `IncidentDistrictsChanged`; DTO/nombre exacto se
+cerrarán en el plan sin alterar esa semántica. El consumidor de Javier usa
+`IncidentFactWriter.districts`, reemplaza el conjunto solo por un evento más
+nuevo y tolera repetidos/desorden; P5 no modifica sus tablas ni cierra su D-S3.
+El instante representa el cambio de la proyección, no la fecha de ingesta del
+proveedor. Tests: 0/1/N, conjunto vacío, repetición y orden inverso.
+
+Search elimina la operativa absorbida con `IncidentsMerged` y da de alta la
+separada con `IncidentReportSplit`, sin distrito hasta ese evento. Su relleno
+sigue usando `filterIncidentIdsByDistrict`; no necesita leer tablas de P5.
+La copia mínima paginada está aprobada por Fernando y Nacho; se implementa al
+final, conservando el catálogo local hasta acreditar su sustitución.
+
 ## Datos e impacto
 
 Base externa: migraciones nuevas de recibos/resultados con eventId único y
-huella, identidad UUID, versión y contenido reproducible; retención por acordar.
+huella, identidad UUID, versión y contenido reproducible; sin purga automática
+de recibos, por confirmación de Fernando en #402.
 Monolito: referencia interna separada del origen de la foto si resulta necesaria,
 con migración **nueva** de P5, nunca alterando migraciones ya integradas.
 
@@ -114,19 +156,33 @@ Javier, detalle y consumo distritos; José, coexistencia con auditoría. Cualqui
 cambio compartido se declarará por fichero en el plan. No cambiar sus módulos
 de producción sin acuerdo, ni usar repositorios internos.
 
-## Preguntas que impiden pasar a plan
+## Acuerdos confirmados y aprobación previa al plan
 
-1. **Nacho/Javier/Fernando:** confirmar referencia tras split y qué selección
-   se muestra/edita; foto inexistente debe seguir ausente y no heredar la del
-   superviviente. Resolver eventos desordenados sin reescribir el origen.
-2. **Nacho/Fernando:** aprobar la adaptación mínima del cliente para respuesta,
-   identidad persistida al crear el trabajo y DTO/tipo/versión común; confirmar
-   retención de recibos frente al horizonte de reentrega.
-3. **Nacho/Javier:** copia mínima id/nombre/versión de distritos, paginación y
-   sincronización; confirmar extracción sin romper ADR-0015 ni 0/1/N.
-4. **Equipo:** foto inicial degradada inmutable o revisión explícita separada,
-   sin sobrescribir selección; acordar la semántica antes de implementar.
+Actualización30/12: #417 está integrada; se utiliza `deliverAndRead`/`DeliveryReply<T>`
+sin otro transporte. P5 confirma **256KiB** como límite defensivo inicial
+(sin geometrías completas ni binarios, candidatos≤20). No es un límite del
+catálogo municipal. Un2xx ilegible/excesivo va a failed_events sin reintento
+infinito; el consumidor deberá validar también campos obligatorios del DTO.
+El replay genérico usa deliver y descarta la respuesta: **no recupera la foto
+local**. Fernando acepta expresamente esa degradación para esta entrega en
+su último comentario de #402; se registra como D-UC7. No se afirma recuperación
+de foto mediante replay genérico. P5 no añade transporte/callback ni escribe
+desde el reenviador común. La recuperación de fallos transitorios/commit por
+el consumidor tipado y la entrega al menos una vez sí siguen siendo obligatorias.
 
-El aplazamiento del relleno es conformidad de P5 con la propuesta de Fernando
-para despliegue con datos nuevos; no cambia esa deuda en una funcionalidad
-completada ni permite borrar datos existentes. Se pide ratificación en revisión.
+1. **Confirmado por Fernando:** DTO de la sección «Respuesta de resolución» de
+   DD-002, `contextSchemaVersion=1`; recibos sin purga automática. El contenido procede de la sección
+   «Respuesta de resolución» de DD-002: UUID, versión, punto/instante originales,
+   fechas/procedencia/calidad, territorios, candidatos acotados y weather opcional;
+   sin Long internos. El plan detallará los records/tipos anidados sin ampliar
+   ese contenido ni cambiar el sobre común unilateralmente.
+2. **Confirmado por Fernando:** copia mínima paginada id/nombre/versión y sincronización de
+   distritos antes de retirar datos locales, conservando ADR-0015 y 0/1/N.
+   Javier ya confirmó el evento de conjunto completo descrito arriba.
+3. **Spec y plan aprobados:** Fernando, Nacho y Javier en #402, 30/12/2026.
+   Se implementan las condiciones incorporadas en el plan, sin modificar
+   shared.delivery ni módulos ajenos.
+
+Relleno retrospectivo aplazado (D-UC5) y revisión de fotos degradadas aplazada
+(D-UC6), por decisión de Fernando compatible con P5. No son preguntas abiertas
+ni funcionalidades completadas. Se conservan todos los datos existentes.
