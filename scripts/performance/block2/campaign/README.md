@@ -1,0 +1,178 @@
+# Exp2 · automatización externa para Windows/Git Bash
+
+Refs #238; spec/plan `search/018` aprobados por Juanjo. Esta herramienta no es
+otro kit ni otra referencia: llama al **run.sh original de v0.2.1** once veces,
+con tres repeticiones por tanda. Primero las cinco tandas de altas y después
+las seis de mapa. Usa los perfiles del tag, no los de develop.
+
+**Antes de las cargas:** CI y revisión de Nacho, más un preflight satisfactorio
+en el Windows real. Las pruebas sintéticas no acreditan Docker Desktop ni
+PowerShell del ordenador de Juanjo. No hace falta repetir la cualificación.
+
+## Qué conserva y qué escribe
+
+- v0.2.1 `9934ae72f2fc80cbfef73350340662218c8049c3`, kit 1.1.0, HS256,
+  dataset v2 de 10.000/semilla42/2026-11-01 y huella original.
+- Cuotas, Hikari, perfiles, .env, fotografías, referencia PostgreSQL y pool de
+  José intactos. Solo genera los `operations.json`/`samples.json` ignorados que
+  ya usa el runner, mediante el generador del tag.
+- Ejecuciones originales donde las deja el runner; una copia verificada por
+  tanda en E:, con perfil/configuración, recursos/host/eventos, Prometheus,
+  metadatos/summary/gzip originales, privacidad y SQL de r3 para las altas.
+- `state.json` y bloqueo exclusivos en E:. No borrar ni editar esos archivos.
+  `report.json` aparece cuando están completas las once tandas/33 runId.
+- Nunca genera/restaura plantillas nuevas, borra originales, modifica tags,
+  ajusta recursos o altera los servicios del microservicio de etapa4.
+
+Se mantienen los seis pilotos y la cualificación fallida como preliminares.
+Un SLO rojo o Insufficient VUs no se repite ni se oculta. El resultado debe
+seguir informando carga ofrecida/realizada, descartes y censura.
+
+## 1. Preparar una sola vez
+
+Reservar inicialmente 10 GiB libres en el volumen del worktree y 20 GiB en E:.
+La herramienta comprueba de nuevo el espacio antes de cada tanda/archivo.
+Prever aproximadamente 5–7 horas, más la exportación/verificación de evidencias;
+es estimación, no duración medida. No ejecutar otras cargas ni etapa4 a la vez.
+Conectar a corriente y desactivar temporalmente la suspensión automática desde
+la configuración de Windows. La herramienta no cambia el plan de energía.
+Mantener Git Bash abierto; se puede apagar la pantalla.
+
+Abrir Git Bash **en el worktree v0.2.0 existente**, con la v0.2.1 ya preparada
+y cualificada. No regenerar bases, volver a copiar muestras ni renombrar
+contenedores. Estos comandos solo obtienen las herramientas en otro worktree:
+
+```bash
+set -euo pipefail
+export MSYS_NO_PATHCONV=1
+BASELINE="$(pwd -W)"
+test "$(git rev-parse HEAD)" = 0caed20e6d7322adeb5eec5608a46eb3f54c324b
+FROZEN="$(cd ../urbanpulse-exp2-v021 && pwd -W)"
+test "$(git -C "$FROZEN" rev-parse HEAD)" = 9934ae72f2fc80cbfef73350340662218c8049c3
+git fetch origin refs/heads/feature/exp2-campaign-orchestrator:refs/remotes/origin/feature/exp2-campaign-orchestrator
+TOOLS_COMMIT="$(git rev-parse origin/feature/exp2-campaign-orchestrator)"
+if test -e ../urbanpulse-exp2-tools; then
+  test "$(git -C ../urbanpulse-exp2-tools rev-parse HEAD)" = "$TOOLS_COMMIT"
+  test -z "$(git -C ../urbanpulse-exp2-tools status --porcelain)"
+else
+  git worktree add --detach ../urbanpulse-exp2-tools "$TOOLS_COMMIT"
+fi
+cd ../urbanpulse-exp2-tools
+export EXP2_GIT_BASH="$(cygpath -am /usr/bin/bash.exe)"
+ARCHIVE='E:/UrbanPulse-exp2-v021-auto'
+mkdir -p /e/UrbanPulse-exp2-v021-auto
+node --version
+node scripts/performance/block2/campaign/cli.mjs preflight \
+  --baseline "$BASELINE" --worktree "$FROZEN" --archive "$ARCHIVE"
+```
+
+Revisar el commit obtenido contra el head revisado de la PR antes de ejecutar.
+Se registra en la campaña y no podrá cambiar al reanudar. Si ese worktree ya
+existe con otro commit, se detiene: no sobrescribirlo ni actualizarlo a mitad de
+campaña. Requiere Node 22 o posterior compatible, Git Bash, PowerShell 5.1,
+WSL2 y Docker Desktop. No instala nada.
+
+El preflight recupera JWT_SECRET desde el backend **en memoria**, compara los
+entornos efectivos, cuotas reales/Compose, referencia y pools, comprueba salud
+de Prometheus y series, espacio, host y aislamiento de las fotos. No imprime
+secretos. Guarda `preflight.json` saneado en E: y no ejecuta cargas.
+
+## 2. Empezar las 33 mediciones
+
+Tras revisión y preflight correcto, en la misma terminal:
+
+```bash
+export EXP2_CENSORED_PROTOCOL_ACCEPTED=yes
+node scripts/performance/block2/campaign/cli.mjs run \
+  --baseline "$BASELINE" --worktree "$FROZEN" --archive "$ARCHIVE"
+```
+
+No hace falta abrir otra terminal de monitorización ni pulsar entre tandas.
+La consola muestra comienzos y archivos completados, no secretos ni volcados
+de configuración. Los logs completos saneados quedan en la evidencia.
+No iniciar otra instancia ni las llamadas manuales de #370 simultáneamente.
+
+Orden: `create-closed`, `create-fixed`, `create-fixed-20`, `create-fixed-40`,
+`create-ramping`, `map-closed`, `map-fixed-40`, `map-fixed-80`,
+`map-fixed-160`, `map-fixed-320`, `map-ramping`. Cada una invoca el runner con
+**3**, nunca treinta y tres repeticiones de un único perfil.
+
+El runner restaura y espera reposo antes de cada repetición. La herramienta
+espera también reposo al acabar cada tanda. Cuenta todas las altas201 del gzip,
+incluido calentamiento/rampas/grace: r1/r2 son finales derivados; el SQL y el
+recuento de candidatos se guardan solo después de r3 y se contrasta su crecimiento.
+
+## 3. Parada y reanudación
+
+Para interrumpir voluntariamente, usar Ctrl-C una vez y esperar el cierre.
+No cerrar a la fuerza la terminal ni Docker. Se intentará detener solamente
+el k6 identificado como propio y el árbol del runner, conservando lo escrito.
+Una pérdida de alimentación o cierre forzoso puede dejar un k6 activo; el
+preflight lo detecta y bloquea otra campaña. No borrar el contenedor/evidencias
+sin identificar el intento. Nunca usar `down -v`, `prune` o borrar fotografías.
+
+Si se cerró la terminal, volver a abrir Git Bash en el worktree v0.2.0 y cargar
+estas variables, **sin actualizar las herramientas a otro commit**:
+
+```bash
+set -euo pipefail
+export MSYS_NO_PATHCONV=1
+BASELINE="$(pwd -W)"
+FROZEN="$(cd ../urbanpulse-exp2-v021 && pwd -W)"
+cd ../urbanpulse-exp2-tools
+export EXP2_GIT_BASH="$(cygpath -am /usr/bin/bash.exe)"
+export EXP2_CENSORED_PROTOCOL_ACCEPTED=yes
+ARCHIVE='E:/UrbanPulse-exp2-v021-auto'
+node scripts/performance/block2/campaign/cli.mjs resume \
+  --baseline "$BASELINE" --worktree "$FROZEN" --archive "$ARCHIVE"
+```
+
+Resume valida el manifiesto y los archivos SHA-256, omite tandas completas y
+puede terminar un archivo pendiente sin lanzar de nuevo la carga. Los destinos
+parciales se conservan; una nueva copia usa otro nombre temporal.
+
+**Si la carga se interrumpió en r1/r2/r3, sale PARTIAL_REVIEW_REQUIRED.** El
+runner congelado no tiene start-repetition: no hay recuperación automática
+segura de ese fragmento. Se conservan incluso repeticiones completas del intento;
+no se renumeran, eligen, borran ni repiten en silencio. Lo revisamos antes de seguir.
+
+## Guardas y evidencias
+
+- Menos de 512 MiB disponibles en Windows/WSL durante 60 s continuos o el mismo
+  contenedor al ≥95 % de su RAM durante 60 s detiene la campaña. Una lectura
+  ausente rompe continuidad; recrear el contenedor no hereda su contador.
+- OOM nuevo, tres lecturas fallidas o más de 30 s sin vigilancia, caída inesperada
+  durante carga, disco insuficiente o evidencia incompleta detienen. Las paradas
+  que hace el propio runner entre repeticiones están permitidas.
+- CPU alta, Hikari pendiente, SLO rojos y VUs agotados se registran; **no detienen**.
+  La herramienta no diagnostica una causa raíz ni demuestra capacidad máxima.
+- Recursos cada 5 s; host/WSL cada 10 s; eventos Docker desde antes del runner,
+  incluso para OOM tras `--rm`. Prometheus se exporta después del reposo con paso
+  de15 s. Se comprueba cobertura durante los contenedores de medida; `k6 version`
+  no se cuenta como carga. Una métrica opcional ausente no se presenta como cero.
+- La privacidad del kit verifica summary/gzip; los demás textos usan campos
+  permitidos y un escaneo adicional. No se archivan .env, claves ni backups.
+  Un fallo de privacidad conserva los originales localmente y no los publica.
+
+Estructura en E:: `state.json`, `preflight.json`, `work/` (evidencia de trabajo y
+parciales conservados), `batches/<perfil>/` (copia sellada con `SHA256SUMS`) y
+`report.json` al completar las once tandas. Los resultados del runner permanecen
+en el worktree v0.2.1. No subir toda esta carpeta a GitHub.
+
+Si se detiene, compartir solo el código mostrado y los informes saneados que
+solicitemos. No modificar `state.json` para forzar la siguiente tanda. Los códigos
+incluyen MEMORY_SUSTAINED, OOM, PROM_*, RESOURCE_*, DISK_SPACE, SQL_GROWTH_MISMATCH,
+CAMPAIGN_DRIFT y PARTIAL_REVIEW_REQUIRED. No cambiar cuotas/Hikari/perfiles para
+resolverlos unilateralmente. La campaña completa conserva resultados malos válidos.
+
+## Tests sin cargas reales
+
+```bash
+node --test 'scripts/performance/block2/campaign/*.test.mjs'
+node --test 'scripts/performance/block2/**/*.test.mjs'
+```
+
+Incluyen una campaña simulada de once invocaciones/33 runId, fallo y reanudación
+del archivo, interrupción parcial, corrupción, memoria, OOM y procesamiento de
+tres originales gzip sintéticos con los helpers reales de privacidad/resultados.
+No usan Docker real, fuentes externas ni cargas de la aplicación.

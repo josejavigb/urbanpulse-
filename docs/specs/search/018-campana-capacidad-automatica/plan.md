@@ -1,7 +1,7 @@
-# Plan propuesto · 018 · Campaña de capacidad desatendida
+# Plan aprobado · 018 · Campaña de capacidad desatendida
 
-Spec: [spec.md](spec.md), ampliación de #238/#370. **Borrador para revisión:
-no autoriza build hasta aprobar spec y plan.** Rama propia desde develop,
+Spec: [spec.md](spec.md), ampliación de #238/#370. **Aprobado por Juanjo,
+incluidas las guardas de memoria y la reanudación limitada.** Rama propia desde develop,
 herramientas fuera de los worktrees congelados. Sin PR adicional de preparación.
 
 ## 1. Contrato puro y estado de campaña
@@ -15,7 +15,7 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
   cambios de identidad/política, checkpoint truncado, hashes distintos,
   crash antes/después de guardar y concurrencia. Nada de red/Docker.
 - Verificar: `node --test 'scripts/performance/block2/campaign/*.test.mjs'`.
-- [ ] Hecho.
+- [x] Hecho: policy/state/monitor y tests sintéticos correctos.
 
 ## 2. Adaptadores de lectura para Windows y vigilancia
 
@@ -30,7 +30,7 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
   arranque/parada de backend previsto por el runner frente a caída inesperada.
 - Verificar la misma suite Node con procesos ficticios. El modo de pruebas
   no debe resolver ejecutables Docker reales ni consultar PowerShell del host.
-- [ ] Hecho.
+- [x] Hecho: adaptadores Windows, eventos y timeouts; lectura real del PC pendiente del preflight.
 
 ## 3. Evidencias, privacidad, reposo y archivo
 
@@ -50,7 +50,7 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
   SQL discrepante; condición compartida con runs de otra tasa; token en log;
   falta de disco; fallo a mitad de copia; corrupción; rutas Windows con espacios.
 - Verificar: suite Node. No ejecutar SQL contra el PC ni cargar servicios en CI.
-- [ ] Hecho.
+- [x] Hecho: originales gzip sintéticos con helpers reales, cobertura, SQL y archivo verificados.
 
 ## 4. Orquestación del runner congelado y reanudación
 
@@ -70,12 +70,13 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
   campaña completa de once invocaciones; SLO rojo/censura válidos; aborto antes de
   la siguiente tanda; reanudación sin carga duplicada; bloqueo de intento parcial.
 - Verificar: suite Node y `--help`; no mediciones, humo real ni nuevos pilotos.
-- [ ] Hecho.
+- [x] Hecho: once invocaciones/33 runId simulados, archivo reanudable y bloqueo de cargas parciales.
 
 ## 5. Guía exacta, revisión e integración
 
-- Archivos: `scripts/performance/block2/campaign/README.md`, enlace en la guía
-  vigente de #370 y `changelog.d/238-unattended-capacity-campaign.md`.
+- Archivos: `scripts/performance/block2/campaign/README.md` y
+  `changelog.d/238-unattended-capacity-campaign.md`. Enlace desde la descripción
+  de #370, conservando su guía en revisión sin producir otro conflicto documental.
 - Instrucciones Git Bash desde worktrees existentes: worktree de herramientas
   con commit revisado, rutas `pwd -W`/`cygpath`, preflight, run y resume; archivo
   en E:, manejo de suspensión/apagado y lectura del motivo de parada. No cambiar
@@ -87,7 +88,7 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
   herramientas/docs; la CI general aporta las regresiones habituales de la PR.
 - Commit/push y PR de implementación contra develop, Refs #238, revisión de
   Nacho. No hacer merge ni lanzar la campaña del usuario desde este entorno.
-- [ ] Hecho.
+- [x] Código, guía y fragmento preparados; revisión de Nacho y CI se registran en la PR.
 
 ## Verificación final
 
@@ -102,12 +103,12 @@ herramientas fuera de los worktrees congelados. Sin PR adicional de preparación
 | CA7 Windows/privacidad | host.test, evidence.test, archive.test |
 | CA8 cancelación propia | monitor.test, orchestrate.test |
 
-- [ ] `node --test 'scripts/performance/block2/**/*.test.mjs'`.
-- [ ] `node --test 'scripts/performance/kit/**/*.test.mjs'`.
-- [ ] `node --test 'scripts/volume-data/**/*.test.mjs'`.
-- [ ] Simulación sin procesos reales de infraestructura y sin cargas HTTP.
-- [ ] Sintaxis Bash de la guía, enlaces locales y git diff --check.
-- [ ] Diff solo de archivos declarados; v0.2.0/v0.2.1 y sus worktrees intactos.
+- [x] `node --test 'scripts/performance/block2/**/*.test.mjs'`: 143 correctos, incluidos 24 propios.
+- [x] `node --test 'scripts/performance/kit/**/*.test.mjs'`: 85 correctos.
+- [x] `node --test 'scripts/volume-data/**/*.test.mjs'`: 130 correctos.
+- [x] Simulación sin procesos reales de infraestructura y sin cargas HTTP.
+- [x] Sintaxis Bash de la guía, enlaces locales y git diff --check.
+- [x] Diff solo de archivos declarados; v0.2.0/v0.2.1 y sus worktrees intactos.
 - [ ] Revisión de Nacho y CI antes de presentar la herramienta como lista.
 - [ ] Comprobación preflight en el Windows real de Juanjo; no es otro piloto.
 

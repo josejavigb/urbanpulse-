@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: search
 rf: [RF03, RF08]
 autor: Juanjo
@@ -9,8 +9,9 @@ fecha: 2026-12-30
 # 018 · Campaña de capacidad desatendida en Windows
 
 Refs #238/#370. Es una ampliación de operación solicitada por Juanjo, no otro
-experimento ni un cambio del kit. **Pendiente de aprobación de esta spec y del
-plan antes de implementar**, según AGENTS.md. No se abre otra PR de preparación.
+experimento ni un cambio del kit. **Spec y plan aprobados por Juanjo en esta
+conversación, incluidas las guardas de memoria y los límites de reanudación.**
+No se abre otra PR de preparación.
 
 ## Objetivo
 
@@ -226,8 +227,8 @@ por Nacho; no se da por aceptada esta ampliación por aprobar #370 anteriormente
   censura como resultados, sin cambiar la referencia ni el runner.
 - `[CONFIRMADO]` Nacho autorizó las oficiales sin repetir cualificación en #370.
 - `[CONFIRMADO]` run.sh conserva r1/r2/r3 por tanda; no ofrece reanudación parcial.
-- `[PENDIENTE]` Aprobar las guardas operativas propuestas y el límite de recuperación
+- `[CONFIRMADO]` Juanjo aprueba las guardas operativas y el límite de recuperación
   parcial, junto con esta spec y el plan. No son decisiones arquitectónicas nuevas.
 
-No implementar ni ejecutar cargas antes de esa aprobación. El ensayo técnico
+No ejecutar cargas desde este entorno. El ensayo técnico
 posterior será solo de control/evidencias, con dobles de procesos, sin otro piloto.
