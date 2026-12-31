@@ -11,6 +11,20 @@ const result = spawnSync('docker', ['compose', '--profile', 'app', '--profile', 
 assert.equal(result.status, 0, 'Docker Compose debe poder interpretar la configuración');
 const config = JSON.parse(result.stdout);
 
+test('la validación desplegada usa nombres y volumen aislados, sin puertos al host', () => {
+  const validation = spawnSync('docker', ['compose', '-p', 'urbanpulse-p5-validation', '--profile', 'app',
+    '-f', 'docker-compose.yml', '-f', 'services/external-data/compose.validation.yml',
+    'config', '--format', 'json'], { cwd: root, encoding: 'utf8' });
+  assert.equal(validation.status, 0, 'El Compose de validación debe ser válido');
+  const isolated = JSON.parse(validation.stdout);
+  assert.equal(isolated.services['external-data-db'].container_name, 'urbanpulse-p5-validation-db');
+  assert.equal(isolated.services['external-data-service'].container_name, 'urbanpulse-p5-validation-service');
+  assert.equal(isolated.volumes.urbanpulse_external_data_pgdata.name, 'urbanpulse-p5-validation_urbanpulse_external_data_pgdata');
+  for (const name of ['external-data-db', 'external-data-service']) {
+    assert.ok(!isolated.services[name].ports?.length);
+  }
+});
+
 test('el servicio solo depende de su base y no publica puertos', () => {
   const service = config.services['external-data-service'];
   assert.ok(service);

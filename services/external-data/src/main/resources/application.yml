@@ -1,6 +1,16 @@
 spring:
+  ssl:
+    bundle:
+      pem:
+        municipal:
+          truststore:
+            certificate: classpath:certificates/municipal-fnmt.pem
   application:
     name: external-data-service
+  task:
+    scheduling:
+      pool:
+        size: 1
   datasource:
     url: ${EXTERNAL_DATA_DB_URL}
     username: ${EXTERNAL_DATA_DB_USER}
@@ -35,3 +45,20 @@ logging:
   structured:
     format:
       console: ${LOGGING_STRUCTURED_FORMAT_CONSOLE:ecs}
+
+external-data:
+  refresh:
+    urban-enabled: ${EXTERNAL_DATA_URBAN_ENABLED:false}
+    aemet-enabled: ${EXTERNAL_DATA_AEMET_ENABLED:false}
+    api-key: ${AEMET_API_KEY:}
+    stations: ${EXTERNAL_DATA_AEMET_STATIONS:6175X}
+    urban-interval: ${EXTERNAL_DATA_URBAN_REFRESH_INTERVAL:PT24H}
+    urban-maximum-age: ${EXTERNAL_DATA_URBAN_MAX_AGE:PT48H}
+    lease-lifetime: PT5M
+    weather-interval: ${EXTERNAL_DATA_AEMET_REFRESH_INTERVAL:PT1H}
+    retention: ${EXTERNAL_DATA_AEMET_RETENTION:P7D}
+    maximum-age: ${EXTERNAL_DATA_AEMET_MAX_AGE:PT6H}
+    maximum-calls-per-hour: ${EXTERNAL_DATA_AEMET_MAX_CALLS_PER_HOUR:6}
+    connect-timeout: ${EXTERNAL_DATA_AEMET_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${EXTERNAL_DATA_AEMET_READ_TIMEOUT:PT5S}
+    maximum-retries: ${EXTERNAL_DATA_AEMET_MAX_RETRIES:1}

@@ -17,6 +17,9 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Added
 
+- Protocolo aislado de validación y recuperación del servicio externo y métricas por fuente de última comprobación/éxito, sin activar proveedores ni alterar el entorno de mediciones (#243, urbancontext/013).
+- Refresco programado del servicio externo (#243, spec urbancontext/013): configuración por entorno, proveedores desactivados por defecto, aislamiento de fallos por fuente y métricas/logs sin claves; activación y comprobación real pendientes de revisión.
+- Componentes independientes del servicio externo (urbancontext/013, #243): persistencia atómica, normalización AEMET con muestras reales, transporte restringido y ciclo explícito de refresco con presupuesto, pausa, retención y recuperación de reservas. No activa proveedores ni resolución remota; núcleo geo/parser por proceso y Resilience4j aprobados; programación/activación y aceptación formal restante de ADR-0017 pendientes.
 - **Unir desde el candidato a duplicado** (spec `search/016`, issue #197, ADR-0029): `POST /api/v1/search/duplicates/{id}:merge` con `survivorIncidentId`, `reason` opcional e `Idempotency-Key`, desde `PENDING` o `CONFIRMED`. Llama a `IncidentService.merge` en la misma transacción y deja el candidato en `MERGED`, así que la superviviente nunca desaparece del mapa. Con `IncidentsMerged`, los candidatos abiertos de la absorbida pasan a `OBSOLETE` y el panel suma sus reportes a la superviviente; con `IncidentReportSplit`, el panel cuenta la incidencia nueva y se buscan sus duplicados, sin proponer la de origen.
 - `ServiceDeliveryClient.deliverAndRead` (spec `shared/006`, issue #412): entrega igual que `deliver` y devuelve la respuesta del 2xx leída como un record, ignorando los campos que no conoce. El cuerpo se lee dentro del tiempo del intento y hasta `URBANPULSE_DELIVERY_MAX_RESPONSE_BYTES` (256 KiB); un 2xx vacío, que no es JSON, mal formado o demasiado grande va a `failed_events` sin reintentar. `deliver` no cambia. Lo necesita la entrega del contexto al servicio de datos externos (#243).
 - Pantallas para unir, ver y separar reportes, diseño en borrador (spec `frontend/023`, issue #390, F3): el personal verá de qué reportes viene una incidencia, y el operador podrá separar uno desde el detalle y unir dos desde los posibles duplicados. En dos entregas, cada una con su plan. Sin código todavía.
@@ -77,6 +80,8 @@ Cada entrada va bajo la categoría que le corresponde, y una categoría solo apa
 
 ### Fixed
 
+- Cliente AEMET compatible con datos text/plain ISO-8859-15 verificados, sin ampliar otros tipos/fases ni recodificar las huellas originales; regresiones noASCII y errores de codificación (#243/#402, urbancontext/013).
+- El refresco municipal vuelve a intentarlo a los15min tras un fallo, conservando la cadencia diaria después de un éxito (#243/#402, urbancontext/013).
 - En la web (spec `lifecycle/023`, issue #394): durante un envío se desactivan los demás botones del panel de acciones; si otra persona cambia la incidencia, el aviso ofrece "Actualizar incidencia"; y si se rechaza el técnico, el equipo o el departamento al asignar, las listas se vuelven a pedir y el motivo escrito se conserva.
 
 ## [0.2.1] - 2026-12-29
