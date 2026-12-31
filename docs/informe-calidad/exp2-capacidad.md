@@ -17,6 +17,13 @@ ensayo. Son observaciones preliminares, sin causa raíz única ni capacidad máx
 
 **Responsable:** Juanjo · **Issues:** #238 (campaña), #182/#184 (preparación), #240 (informe) · **Estado:** referencia v0.2.1 publicada, SHA9934ae72f2fc80cbfef73350340662218c8049c3, kit1.1.0 y matriz aprobada por Nacho en #414; identidad Git/Compose acreditada en el PC; campaña autorizada con protocolo de censura documentado, aún sin resultados oficiales. Seis pilotos v0.2.0 preliminares conservados.
 
+La automatización externa de las33ejecuciones está en [#435](https://github.com/josejavigb/urbanpulse-/pull/435).
+Juanjo confirma el preflight del código7ff6590e en su Windows/Git Bash y
+Compose5.1.1: seis servicios existentes arrancados, espera60s y resultado
+«Preflight correcto. No se han ejecutado cargas». No es una medición ni otra
+cualificación; la ejecución automática espera la revisión de Nacho. El código
+congelado, los perfiles y el tratamiento de la censura no cambian.
+
 Sigue la [plantilla común](plantilla-experimento.md), el [README](README.md), el [DD-007](../design-docs/DD-007-observabilidad-sli-slo.md) y [search/010](../specs/search/010-adaptacion-analisis/informe-template.md). Las pruebas de integración previas de #340 no son resultados oficiales ni rellenan las tablas de este informe.
 
 ## 1. Pregunta
