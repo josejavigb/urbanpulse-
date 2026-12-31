@@ -30,3 +30,11 @@ test('eventos se restringen al proyecto y no conservan atributos sensibles', () 
   assert.deepEqual(ownedEvent(e),{action:'oom',id:'a',service:'k6',at:1,exit:null});
   e.Actor.Attributes['com.docker.compose.project']='otro'; assert.equal(ownedEvent(e),null);
 });
+test('regresión: las cuotas efectivas de observabilidad también se verifican',async()=>{
+  const rt=new Runtime({worktree:process.cwd(),baseline:process.cwd(),archive:process.cwd()});
+  rt.lastHost={at:Date.now(),windows:{available:1024**3},wsl:{available:1024**3}};
+  rt.quotas={prometheus:[.5,512*1024**2]};
+  rt.read=async(command,args)=>args[0]==='ps'?'prom':JSON.stringify({ID:'prom',CPUPerc:'10%',MemUsage:'10MiB / 512MiB',PIDs:'3'});
+  rt.inspect=async()=>[{Id:'prom',Config:{Labels:{'com.docker.compose.service':'prometheus'}},State:{OOMKilled:false},HostConfig:{NanoCpus:1e9,Memory:512*1024**2}}];
+  await assert.rejects(rt.sample(),/EFFECTIVE_QUOTAS/);
+});

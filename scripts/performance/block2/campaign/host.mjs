@@ -107,12 +107,16 @@ export class Runtime {
     for(const [name,[cpus,memory]]of Object.entries(quotas)){
       const s=compose.services[name];if(!s||Number(s.cpus)!==cpus||Number(s.mem_limit)!==memory)fail('COMPOSE_QUOTAS');
     }
+    this.quotas=quotas;
     const actualEnv=Object.fromEntries(backend.Config.Env.map(v=>{const i=v.indexOf('=');return [v.slice(0,i),v.slice(i+1)];}));
     for(const [key,value]of Object.entries(compose.services.backend.environment))
       if(value!==null&&actualEnv[key]!==String(value))fail('LIVE_BACKEND_ENV');
     await this.space();await this.verifyReference();
     const host=await this.host();new Guard().observe({at:Date.now(),windowsAvailable:host.windows.available,wslAvailable:host.wsl.available,containers:[]});
     if(host.windows.available<POLICY.availableMinimum||host.wsl.available<POLICY.availableMinimum)fail('MEMORY_PREFLIGHT');
+    this.lastHost={at:Date.now(),...host};
+    const live=await this.sample();
+    for(const name of Object.keys(quotas).filter(n=>n!=='k6'))if(!live.containers.some(c=>c.service===name))fail('SERVICE_MISSING_PREFLIGHT');
     const ready=await fetch(new URL('/-/ready',this.prometheus),{signal:AbortSignal.timeout(10000)});if(!ready.ok)fail('PROM_READY');
     const { QUERIES,REQUIRED,prometheus,assessCoverage }=await import('./evidence.mjs');const now=Date.now()/1000;
     for(const name of REQUIRED){
@@ -128,6 +132,7 @@ export class Runtime {
     const tools=Object.fromEntries(files(fileURLToPath(new URL('.',import.meta.url))).filter(f=>f.endsWith('.mjs')).map(f=>[f.split(/[\\/]/).at(-1),hashFile(f)]));
     return {policy:POLICY,baseline:this.baseline,worktree:this.root,archive:this.destination,profiles,tools,
       toolCommit:await this.read('git',['rev-parse','HEAD'],{cwd:TOOL_ROOT}),machine:fingerprint(hostname()),prometheus:this.prometheus,
+      runtime:{node:process.version,dockerCpus:info.NCPU,dockerMemoryBytes:info.MemTotal,windowsMemoryBytes:host.windows.total,wslMemoryBytes:host.wsl.total},
       overlays:Object.fromEntries(['resources.compose.yml','photos.compose.yml'].map(f=>[f,hashFile(join(this.root,INPUT,f))])),
       baselineMetaHash:hashFile(this.baselineMeta.file),
       configuration:fingerprint({backend:compose.services.backend,postgres:compose.services.postgres,k6:compose.services.k6,quotas})};
@@ -148,9 +153,9 @@ export class Runtime {
     for(const c of stats){
       const original=lookup.get(c.id);if(!original)fail('CONTAINER_RACE');
       c.service=original.Config.Labels['com.docker.compose.service'];c.oom=original.State.OOMKilled;
-      if(['backend','postgres','k6'].includes(c.service)){
-        const memory=c.service==='k6'?POLICY.k6Memory:POLICY.appMemory;
-        if(original.HostConfig.NanoCpus!==2e9||original.HostConfig.Memory!==memory)fail('EFFECTIVE_QUOTAS');
+      const expected=this.quotas?.[c.service]??(['backend','postgres','k6'].includes(c.service)?[2,c.service==='k6'?POLICY.k6Memory:POLICY.appMemory]:null);
+      if(expected){
+        if(original.HostConfig.NanoCpus!==expected[0]*1e9||original.HostConfig.Memory!==expected[1])fail('EFFECTIVE_QUOTAS');
       }
     }
     return {at:Date.now(),windowsAvailable:this.lastHost.windows.available,wslAvailable:this.lastHost.wsl.available,
