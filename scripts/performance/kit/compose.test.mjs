@@ -99,7 +99,7 @@ test('defaultExporter_readsTheDevelopmentDatabase', () => {
 })
 
 test('benchExporter_readsTheMeasuredDatabase', { tag: 'regression' }, () => {
-  // Las estadísticas por tabla de PostgreSQL son de cada base: el exportador tiene que leer la que mide run.sh (#NNN)
+  // Las estadísticas por tabla de PostgreSQL son de cada base: el exportador tiene que leer la que mide run.sh (#439)
   const database = runScript.match(/^DATABASE=(\S+)/m)?.[1]
   assert.equal(database, 'urbanpulse_bench')
   const recreate = runScript.match(/^\s*POSTGRES_EXPORTER_DB_NAME="\$DATABASE"[^\n]*postgres-exporter[^\n]*$/m)
