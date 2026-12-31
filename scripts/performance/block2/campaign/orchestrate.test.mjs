@@ -61,3 +61,12 @@ test('no se inicia con oficiales existentes ni sin aceptación; las herramientas
     await assert.rejects(runCampaign(f.runtime,'run',f.hooks),/OFFICIAL_RESULTS_EXIST/);assert.equal(f.calls.length,0);
   }finally{f.clean();}
 });
+test('regresión: la causa de la cancelación es memoria, no el exit secundario de k6',async()=>{
+  const f=fixture();let alarm=false;
+  try{
+    f.runtime.run=async()=>{alarm=true;throw new Error('RUNNER_EXIT_137');};
+    const watch=async()=>({check(){if(alarm)throw new Error('MEMORY_SUSTAINED');},async cancel(){},async stop(){}});
+    await assert.rejects(runCampaign(f.runtime,'run',{...f.hooks,watch}),/MEMORY_SUSTAINED/);
+    assert.equal(readState(f.runtime.destination).batches['create-closed'].error,'MEMORY_SUSTAINED');
+  }finally{f.clean();}
+});

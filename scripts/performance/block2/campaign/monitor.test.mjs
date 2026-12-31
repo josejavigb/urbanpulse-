@@ -46,3 +46,25 @@ test('la memoria se sigue por contenedor, no acumula entre recreaciones', () => 
     containers: [{ id: at < 40000 ? 'a' : 'b', memory: 99, limit: 100 }],
   }));
 });
+test('regresión: la guarda de memoria detiene el monitor real, no se confunde con un fallo de lectura',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'memory-watch-')),queue=[];
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>child.emit('close',0);
+  let at=0,cancelled=false,m;
+  const rt={env:{},sample:async()=>sample(at,{windowsAvailable:1}),cancel:async()=>{cancelled=true;}};
+  try{
+    m=await watch(rt,dir,{spawnEvents:()=>child,schedule:fn=>{queue.push(fn);return 1;},clearScheduled:()=>{},now:()=>at});
+    for(at=10000;at<=60000;at+=10000){queue.shift()();await new Promise(setImmediate);}
+    assert.throws(()=>m.check(),/MEMORY_SUSTAINED/);assert.equal(cancelled,true);
+  }finally{if(m)await m.stop();rmSync(dir,{recursive:true,force:true});}
+});
+test('regresión: tres datos de contenedor inválidos detienen el monitor sin reiniciar su contador',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'invalid-watch-')),queue=[];
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>child.emit('close',0);
+  let at=0,m;
+  const rt={env:{},sample:async()=>sample(at,{containers:at?[{id:'bad',memory:0,limit:0}]:[]}),cancel:async()=>{}};
+  try{
+    m=await watch(rt,dir,{spawnEvents:()=>child,schedule:fn=>{queue.push(fn);return 1;},clearScheduled:()=>{},now:()=>at});
+    for(at=5000;at<=15000;at+=5000){queue.shift()();await new Promise(setImmediate);}
+    assert.throws(()=>m.check(),/MONITOR_FAILED/);
+  }finally{if(m)await m.stop();rmSync(dir,{recursive:true,force:true});}
+});

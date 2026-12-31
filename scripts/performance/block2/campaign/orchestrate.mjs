@@ -35,7 +35,8 @@ export async function runCampaign(runtime,mode,hooks={}){
         const prepared=await runtime.prepare(batch,work);Object.assign(record,prepared,{phase:'running'});save();
         monitor=await (hooks.watch??watch)(runtime,work);runtime.monitor=monitor;monitor.check();
         hooks.progress?.(`${current}: runner congelado, tres repeticiones`);
-        await runtime.run(batch,work);monitor.check();record.phase='validating';save();
+        try{await runtime.run(batch,work);}catch(error){monitor.check();throw error;}
+        monitor.check();record.phase='validating';save();
         await runtime.idle();monitor.check();await monitor.stop();monitor.check();monitor=null;runtime.monitor=null;
         const result=await (hooks.collect??collect)(runtime,batch,record,work);
         if(result.runIds?.length!==3||new Set(result.runIds).size!==3)fail('VALIDATED_RUN_IDS');
