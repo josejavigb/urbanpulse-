@@ -80,7 +80,7 @@ describe('Unir desde la bandeja (spec frontend/023)', () => {
 
     const message = await screen.findByText('Incidencias unidas.')
     expect(screen.getByRole('link', { name: 'Abrir la incidencia 101' })).toHaveAttribute('href', '/incidents/101')
-    expect(message.closest('[aria-live="polite"]')).toHaveFocus()
+    await waitFor(() => expect(message.closest('[aria-live="polite"]')).toHaveFocus())
     expect(cardOf('No funciona la farola')).toBeNull()
     expect(cardOf('Farola apagada')).not.toBeNull()
     expect(inboxRequests).toHaveLength(1)

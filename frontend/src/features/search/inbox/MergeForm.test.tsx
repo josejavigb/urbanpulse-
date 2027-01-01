@@ -49,7 +49,7 @@ describe('MergeForm (spec frontend/023, entrega 2)', () => {
     expect(second).toHaveAccessibleName(/Reportada/)
     expect(first).not.toBeChecked()
     expect(second).not.toBeChecked()
-    expect(screen.getByRole('form', { name: 'Unir incidencias' })).toHaveFocus()
+    await waitFor(() => expect(screen.getByRole('form', { name: 'Unir incidencias' })).toHaveFocus())
 
     await userEvent.click(submit())
     expect(screen.getByRole('alert')).toHaveTextContent('Elige qué incidencia se queda.')
