@@ -21,7 +21,7 @@ export function privateConfig(file,base){
  mkdirSync(dirname(file),{recursive:true});writeFileSync(file,base.split(/\r?\n/).filter(l=>!Object.hasOwn(values,l.split('=')[0])).join('\n')+'\n'+Object.entries(values).map(([k,v])=>`${k}=${v}`).join('\n')+'\n',{flag:'wx',mode:0o600});
 }
 export function atomic(file,data){mkdirSync(dirname(file),{recursive:true});const tmp=file+'.'+randomUUID()+'.tmp';writeFileSync(tmp,JSON.stringify(data,null,2)+'\n',{flag:'wx',mode:0o600});renameSync(tmp,file);}
-export function scan(text){if(/eyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}|(?:JWT_SECRET|AEMET_API_KEY|EXTERNAL_DATA_SERVICE_KEY)\s*[=:]|-----BEGIN .*PRIVATE KEY-----|[?&](?:api_key|token|signature)=/i.test(text))fail('SECRET_EVIDENCE');}
+export function scan(text){if(/eyJ[\w-]{5,}\.[\w-]{5,}\.[\w-]{5,}|(?:JWT_SECRET|JWT_PRIVATE_KEY|AEMET_API_KEY|AUDIT_SERVICE_KEY|EXTERNAL_DATA_SERVICE_KEY)["']?\s*[=:]|-----BEGIN .*PRIVATE KEY-----|[?&](?:api_key|token|signature)=/i.test(text))fail('SECRET_EVIDENCE');}
 export function assertConfig(config){
  if(config.services?.k6)fail('ISOLATION_K6');
  for(const s of Object.values(config.services??{})){

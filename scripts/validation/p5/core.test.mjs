@@ -25,6 +25,9 @@ test('rechaza secretos en evidencias',()=>{
  for(const s of ['JWT_SECRET=abc','AEMET_API_KEY=x','https://x?signature=a','-----BEGIN PRIVATE KEY-----','eyJabcdef.abcdef.abcdef'])assert.throws(()=>scan(s),/SECRET/);
  scan('{"result":"pending"}');
 });
+test('regression: secretos con claves JSON tampoco se archivan',{tag:'regression'},()=>{
+ for(const key of ['AEMET_API_KEY','AUDIT_SERVICE_KEY','EXTERNAL_DATA_SERVICE_KEY','JWT_PRIVATE_KEY'])assert.throws(()=>scan(JSON.stringify({[key]:'private-value'})),/SECRET/);
+});
 test('checkpoint atómico conserva datos',()=>{
  const d=mkdtempSync(join(tmpdir(),'p5-state-'));atomic(join(d,'state.json'),{schema:1});assert.equal(JSON.parse(readFileSync(join(d,'state.json'))).schema,1);
 });
