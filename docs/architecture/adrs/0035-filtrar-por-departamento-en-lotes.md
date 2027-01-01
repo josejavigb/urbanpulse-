@@ -30,7 +30,7 @@ La bandeja deja de usar `incidentIdsAssignedTo`, que queda solo para el panel. E
 
 ## Consecuencias
 
-- (+) **Rendimiento:** el coste depende de la página y no del tamaño del departamento. Falta confirmarlo con la medición.
+- (+) **Rendimiento:** el coste depende de la página y no del tamaño del departamento. Con 1.000.000, el p50 baja de 1.704,9 a 24,3 ms y el p95, de 2.371,8 a 74,0 ([medición](../../specs/search/019-departamento-por-lotes/medicion.md)).
 - (+) **Seguridad:** el ámbito del técnico sale siempre de la asignación vigente.
 - (−) **Rendimiento:** hasta 6 consultas cortas a `lifecycle` por petición, en lugar de una larga por departamento.
 - (−) **Mantenibilidad:** dos métodos más entre los dos módulos.
@@ -40,4 +40,4 @@ La bandeja deja de usar `incidentIdsAssignedTo`, que queda solo para el panel. E
 
 - `ModularityTests`: sin ciclos ni uso de clases internas.
 - Tests de la [spec `search/019`](../../specs/search/019-departamento-por-lotes/spec.md): mismo resultado que antes.
-- Medición antes y después con 100.000 y 1.000.000, con su `EXPLAIN`.
+- [Medición](../../specs/search/019-departamento-por-lotes/medicion.md) antes y después con 100.000 y 1.000.000, con su `EXPLAIN`.

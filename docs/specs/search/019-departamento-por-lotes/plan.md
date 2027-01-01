@@ -32,7 +32,8 @@ Spec: [spec.md](spec.md) · Issue: #229
 - Ficheros: `scripts/performance/inbox-department/` (guion) y `medicion.md` junto a esta spec.
 - Cómo: en [La medición](#la-medición).
 - Si no se cumple el criterio 8, se para aquí: D-L8 sigue abierta y se decide con los datos.
-- [ ] Hecho
+- Resultado: se cumple ([medicion.md](medicion.md)).
+- [x] Hecho
 
 ### 4. Documentación
 
@@ -47,7 +48,7 @@ Spec: [spec.md](spec.md) · Issue: #229
 | `docs/specs/search/007-bandeja-personal/spec.md` | Nota con fecha: el departamento se filtra por lotes |
 | `docs/api/README.md` y `docs/informe-calidad/README.md` | La frase que deja D-L8 pendiente de medir |
 
-- [ ] Hecho
+- [x] Hecho
 
 ## La medición
 
@@ -56,7 +57,7 @@ Spec: [spec.md](spec.md) · Issue: #229
 **Aislada.** Contenedores, red y volumen propios, sin Docker Compose. No se conecta al PostgreSQL de desarrollo, así que no toca `urbanpulse`, `urbanpulse_bench` ni `urbanpulse_ref_*`.
 
 - **Datos:** 100.000 y 1.000.000 de incidencias, con los guiones de `scripts/volume-data/` (semilla 42). El departamento es el que tiene más asignaciones.
-- **Límites:** 2 CPU para la aplicación, 2 para PostgreSQL y 2 para k6.
+- **Límites:** 2 CPU para la aplicación, 2 para PostgreSQL y 2 para k6. PostgreSQL, además, 2,5 GB de memoria: sin límite, su caché de disco puede dejar sin memoria un equipo de 16 GB.
 - **Carga:** 10 usuarios, una petición por segundo cada uno, como en el experimento 4.
 - **Repeticiones:** tres, alternando qué versión va primero. Se dan la mediana y el rango de p50, p95 y p99, las peticiones y los errores.
 
@@ -88,8 +89,8 @@ Spec: [spec.md](spec.md) · Issue: #229
 ## Verificación final
 
 - [ ] CI en verde
-- [ ] `docs/api/openapi.json` sin cambios
-- [ ] Cada criterio tiene su prueba:
+- [x] `docs/api/openapi.json` sin cambios
+- [x] Cada criterio tiene su prueba:
 
 | Criterio | Prueba |
 |---|---|

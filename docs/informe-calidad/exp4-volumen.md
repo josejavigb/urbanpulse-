@@ -338,13 +338,14 @@ Con índices, el primer punto marca un 70 % y desde el segundo es del 100 %: Pos
 
 - **Causa probable: cada petición carga en memoria todas las incidencias asignadas al departamento.** `AssignmentService.incidentIdsAssignedTo` devuelve todos sus ids, también los de las cerradas, y `StaffIncidentInboxService` los usa para filtrar como mucho 100 incidencias (cinco lotes de 20). El coste crece con el departamento, no con la página.
 - **No parece que falte un índice.** Esa consulta ya tiene el suyo, `assignments_department_active_idx`, y estaba en las dos condiciones.
-- **La página que mide k6 sale vacía.** k6 entra como operador y no envía estados, así que pide solo `REPORTED` y `VALIDATED`, y una incidencia asignada ya no vuelve a ninguno de los dos. La petición lee los lotes sin encontrar nada. Con otros estados podría leer menos lotes, pero cargaría la misma lista.
+- **La página que midió k6 sale vacía.** k6 entra como operador y no envía estados, así que en la versión medida pide solo `REPORTED` y `VALIDATED`, y una incidencia asignada ya no vuelve a ninguno de los dos. La petición lee los lotes sin encontrar nada. Con otros estados podría leer menos lotes, pero cargaría la misma lista.
 
-#### Lo que falta para demostrarlo
+#### Nota (2027-01-01): causa demostrada y arreglada
 
-El `EXPLAIN` de la consulta de asignaciones: no está en este experimento ni en el repositorio. En la #229 hay [una medición anterior](https://github.com/josejavigb/urbanpulse-/issues/229#issuecomment-7440382110), sin el plan y en otras condiciones: 117 ms con 1.000.000 (687 en frío). Sin ese dato no se sabe qué parte del tiempo es de PostgreSQL y cuál de llevar la lista a la aplicación.
-
-La deuda [D-L8](../specs/lifecycle/deuda-tecnica.md) sigue abierta.
+- **Cargar la lista era lo lento.** La bandeja ya filtra por lotes (spec [`search/019`](../specs/search/019-departamento-por-lotes/spec.md)) y cumple el SLO con 1.000.000 de incidencias. En una misma máquina, distinta de la de este experimento, el p50 baja de 1.704,9 a 24,3 ms y el p95, de 2.371,8 a 74,0 ([medición](../specs/search/019-departamento-por-lotes/medicion.md)).
+- **No faltaba un índice.** El `EXPLAIN` da 88 ms para los 400.231 ids del departamento, leídos por índice. El resto del tiempo es llevarlos a la aplicación, montarlos y esperar turno de CPU.
+- **La página ya no sale vacía.** Desde la #445, si el operador filtra por departamento sin marcar estados, se buscan todos. Las cifras de este experimento son de antes.
+- **La deuda [D-L8](../specs/lifecycle/deuda-tecnica.md) queda abierta solo para el panel**, que sigue cargando la lista entera.
 
 ### Límites
 

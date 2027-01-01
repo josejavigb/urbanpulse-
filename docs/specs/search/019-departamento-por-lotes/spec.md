@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: search
 rf: [RF07]
 autor: José
@@ -77,7 +77,7 @@ Ninguno.
 
 ## Datos
 
-Sin migración. Las dos consultas tienen índice: `assignments_incident_active_idx` y `assignments_department_active_idx`. Qué usa PostgreSQL de verdad lo dirá el `EXPLAIN` de la medición.
+Sin migración. Las dos consultas tienen índice: `assignments_incident_active_idx` y `assignments_department_active_idx`. Cuándo los usa PostgreSQL está en el [`EXPLAIN` de la medición](medicion.md#explain).
 
 ## Impacto en otros módulos
 
@@ -88,14 +88,14 @@ Sin migración. Las dos consultas tienen índice: `assignments_incident_active_i
 
 - `[CONFIRMADO]` Una incidencia tiene como mucho una asignación activa: lo garantiza un índice único.
 - `[CONFIRMADO]` El lote nunca pasa de `pageSize`, que es 100 como máximo.
-- `[INFERIDO]` Lo lento es cargar la lista. Lo apunta el código; lo confirma o lo desmiente la medición.
+- `[CONFIRMADO]` Lo lento es cargar la lista: lo demuestra la [medición](medicion.md#era-cargar-la-lista).
 - `[INFERIDO]` Si alguien reasigna una incidencia durante la petición, un lote puede ver el cambio y el anterior no. Hoy se ve una sola foto de las asignaciones, pero las incidencias ya se leen por lotes.
 
 ## Deuda técnica
 
 | Parte de D-L8 | Queda |
 |---|---|
-| La bandeja carga todos los ids del departamento | **Cerrada**, si se cumple el criterio 8 |
+| La bandeja carga todos los ids del departamento | **Cerrada**: se cumple el [criterio 8](medicion.md) |
 | El panel carga todos los ids (`IndicatorsService`) | **Abierta**, junto a D-S6 |
 
 Ninguna deuda nueva.
