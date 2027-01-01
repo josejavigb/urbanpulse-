@@ -143,6 +143,16 @@
 			<artifactId>spring-security-crypto</artifactId>
 		</dependency>
 
+		<!-- Caché en memoria de los indicadores del panel (ADR-0033, spec search/015) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-cache</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>com.github.ben-manes.caffeine</groupId>
+			<artifactId>caffeine</artifactId>
+		</dependency>
+
 		<!-- JWT -->
 		<dependency>
 			<groupId>io.github.resilience4j</groupId>

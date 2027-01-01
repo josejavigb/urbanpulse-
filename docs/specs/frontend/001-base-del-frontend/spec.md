@@ -52,7 +52,7 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 1. Dado un usuario con credenciales correctas, cuando entra, entonces:
    - el token queda en `sessionStorage`;
    - se pide `GET /users/me`;
-   - va al inicio de su rol: `CITIZEN` a `/incidents`; `OPERATOR` y `TECHNICIAN` a `/inbox`; `ADMIN` a `/admin` (spec `frontend/008`); `AUDITOR` a `/audit-logs` (spec `frontend/019`).
+   - va al inicio de su rol: `CITIZEN` a `/incidents`; `OPERATOR` y `TECHNICIAN` a `/panel` (spec `frontend/021`; antes, `/inbox`); `ADMIN` a `/admin` (spec `frontend/008`); `AUDITOR` a `/audit-logs` (spec `frontend/019`).
 2. Dadas unas credenciales incorrectas (401 `INVALID_CREDENTIALS`), cuando entra, entonces aparece "No hemos podido entrar. Revisa el correo y la contraseña." en una región `aria-live` y no se guarda ningún token.
 3. Dado un registro correcto, cuando crea la cuenta, entonces entra con esas mismas credenciales y va a `/incidents`.
 4. Dado un registro con un correo ya usado (409 `EMAIL_ALREADY_REGISTERED`) o con campos no válidos (422 `VALIDATION_ERROR` con `errors[]`), entonces cada error sale debajo de su campo.
@@ -101,7 +101,8 @@ Cada criterio se convertirá en al menos un test (Vitest + Testing Library, con 
 | `/incidents/new` | Nueva incidencia | `CITIZEN` (spec `incidents/017`) | P2 |
 | `/incidents/:id` | Detalle, con el panel de acciones del personal | todos menos `AUDITOR` (el ciudadano, solo las suyas) | P5, y P3 el panel |
 | `/inbox` | Bandeja del personal | `OPERATOR`, `TECHNICIAN`, `ADMIN` | P4 |
-| `/map` | Mapa de incidencias | `OPERATOR`, `ADMIN` (el `TECHNICIAN`, con la deuda D-S2; spec `frontend/018`) | P4 |
+| `/panel` | Panel de operación (spec `frontend/021`) | `OPERATOR`, `TECHNICIAN`, `ADMIN` | P4 |
+| `/map` | Mapa de incidencias | `OPERATOR`, `TECHNICIAN`, `ADMIN` (el técnico, desde la spec `frontend/021`) | P4 |
 | `/notifications` | Avisos | todos | P3 |
 | `/admin`, `/admin/departments`, `/admin/categories` | Administración: catálogos (spec `frontend/008`) | `ADMIN` | P1 |
 | `/audit-logs` | Auditoría (spec `frontend/008`); el área de solo lectura del auditor (spec `frontend/019`) | `AUDITOR`, `ADMIN` | P1 |

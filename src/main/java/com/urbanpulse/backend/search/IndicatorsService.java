@@ -5,29 +5,17 @@ import com.urbanpulse.backend.identity.ForbiddenException;
 import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.lifecycle.AssignmentService;
-import com.urbanpulse.backend.search.domain.IndicatorsRepository;
-import com.urbanpulse.backend.shared.MalagaDays;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DateTimeException;
-import java.time.DayOfWeek;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
-import java.time.temporal.TemporalAdjusters;
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
- * Indicadores del panel de operación (spec search/012, criterios 1 a 14). Los agregados salen de la tabla de resumen de
- * search; el permiso del técnico, de las fuentes vigentes (RQ-07): sus departamentos en identity y lo asignado ahora a
- * cada uno en lifecycle, nunca del department_id de la tabla, que puede ir por detrás.
+ * Indicadores del panel de operación (spec search/012, criterios 1 a 14). Aquí se deciden el permiso y el ámbito, en
+ * cada petición; los agregados los calcula {@link IndicatorsCalculator} con la tabla de resumen de search. El ámbito
+ * del técnico sale de las fuentes vigentes (RQ-07): sus departamentos en identity y lo asignado ahora a cada uno en
+ * lifecycle, nunca del department_id de la tabla, que puede ir por detrás.
  */
 @Service
 public class IndicatorsService {
@@ -38,55 +26,26 @@ public class IndicatorsService {
     private final CurrentUserService currentUserService;
     private final UserDirectory userDirectory;
     private final AssignmentService assignmentService;
-    private final IndicatorsRepository repository;
+    private final IndicatorsCalculator calculator;
 
-    public IndicatorsService(CurrentUserService currentUserService, UserDirectory userDirectory,
-                             AssignmentService assignmentService, IndicatorsRepository repository) {
+    IndicatorsService(CurrentUserService currentUserService, UserDirectory userDirectory,
+                      AssignmentService assignmentService, IndicatorsCalculator calculator) {
         this.currentUserService = currentUserService;
         this.userDirectory = userDirectory;
         this.assignmentService = assignmentService;
-        this.repository = repository;
+        this.calculator = calculator;
     }
 
-    @Transactional(readOnly = true)
+    /** Sin transacción propia: la abre el cálculo, para que quien espera su resultado no ocupe una conexión. */
     public IndicatorsResponse indicators(IndicatorsFilters filters) {
         currentUserService.requireAnyRole(Role.OPERATOR, Role.TECHNICIAN, Role.ADMIN);
         validate(filters);
 
         Set<Long> scopeDepartments = scopeDepartments(filters.departmentId());
-        boolean departmentScoped = scopeDepartments != null && filters.departmentId() == null;
-        IndicatorsResponse.Scope scope = new IndicatorsResponse.Scope(filters.createdFrom(), filters.createdTo(),
-                filters.statuses(), filters.categoryId(), filters.priority(), filters.districtId(),
-                filters.departmentId(), departmentScoped);
-        Instant dataAsOf = repository.dataAsOf();
-
-        Set<Long> incidentIds = scopeDepartments == null ? null : assignedTo(scopeDepartments);
-        if (incidentIds != null && incidentIds.isEmpty()) {
-            // Sin departamentos o sin nada asignado: todo a cero, sin consultar la tabla (criterio 11)
-            return new IndicatorsResponse(scope, dataAsOf, IndicatorsResponse.Totals.ZERO, List.of(), List.of(),
-                    List.of(), List.of(), IndicatorsResponse.ResolutionTime.EMPTY,
-                    filters.series() == null ? null : weeks(filters, List.of()));
+        if (scopeDepartments == null) {
+            return calculator.everything(filters);
         }
-
-        IndicatorsRepository.Filter filter = new IndicatorsRepository.Filter(
-                MalagaDays.startOf(filters.createdFrom()), followingDay(filters.createdTo()), filters.statuses(),
-                filters.categoryId(), filters.priority(), filters.districtId(), incidentIds);
-        IndicatorsRepository.Totals totals = repository.totals(filter);
-        IndicatorsRepository.Resolution resolution = repository.resolution(filter);
-        return new IndicatorsResponse(scope, dataAsOf,
-                new IndicatorsResponse.Totals(totals.reports(), totals.incidents(), totals.open(),
-                        totals.inResolution(), totals.resolved(), totals.closed(), totals.rejected()),
-                repository.byStatus(filter).stream()
-                        .map(g -> new IndicatorsResponse.StatusCount(g.key(), g.count())).toList(),
-                repository.byCategory(filter).stream()
-                        .map(g -> new IndicatorsResponse.CategoryCount(g.key(), g.count())).toList(),
-                repository.byPriority(filter).stream()
-                        .map(g -> new IndicatorsResponse.PriorityCount(g.key(), g.count())).toList(),
-                repository.byDistrict(filter).stream()
-                        .map(g -> new IndicatorsResponse.DistrictCount(g.key(), g.count())).toList(),
-                new IndicatorsResponse.ResolutionTime(resolution.medianHours(), resolution.p90Hours(),
-                        resolution.sampleSize()),
-                filters.series() == null ? null : weeks(filters, repository.weekly(filter)));
+        return calculator.onlyAssigned(filters, assignedTo(scopeDepartments));
     }
 
     /**
@@ -147,29 +106,5 @@ public class IndicatorsService {
         if (filters.districtId() != null && filters.districtId().isBlank()) {
             throw new InvalidIndicatorsFilterException("districtId");
         }
-    }
-
-    private static Instant followingDay(LocalDate day) {
-        try {
-            return MalagaDays.startOfFollowingDay(day);
-        } catch (DateTimeException exception) {
-            throw new InvalidIndicatorsFilterException("createdTo");
-        }
-    }
-
-    /** Una entrada por semana del periodo (lunes), con ceros en las que no tienen nada (criterio 3). */
-    private static List<IndicatorsResponse.WeekPoint> weeks(IndicatorsFilters filters,
-                                                             List<IndicatorsRepository.WeekCount> counts) {
-        Map<LocalDate, IndicatorsRepository.WeekCount> byWeek = counts.stream()
-                .collect(Collectors.toMap(IndicatorsRepository.WeekCount::weekStart, Function.identity()));
-        List<IndicatorsResponse.WeekPoint> points = new ArrayList<>();
-        LocalDate last = filters.createdTo().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-        for (LocalDate week = filters.createdFrom().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
-             !week.isAfter(last); week = week.plusWeeks(1)) {
-            IndicatorsRepository.WeekCount count = byWeek.get(week);
-            points.add(new IndicatorsResponse.WeekPoint(week, count == null ? 0 : count.created(),
-                    count == null ? 0 : count.resolved()));
-        }
-        return points;
     }
 }

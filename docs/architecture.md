@@ -4,7 +4,7 @@ Cómo está construido UrbanPulse y por qué. El **qué** está en el modelo C4 
 
 ## Principio
 
-El proyecto busca **la solución más sencilla que cumpla los atributos de calidad medidos**. El núcleo es un **monolito modular** Spring Boot con su base PostgreSQL y fronteras verificadas. Auditoría y datos externos son procesos con bases independientes (ADR-0022); la comunicación HTTP sale del registro durable de eventos, sin broker. Una tecnología nueva necesita un ADR aprobado.
+El proyecto busca **la solución más sencilla que cumpla los atributos de calidad medidos**. El núcleo es un **monolito modular** Spring Boot con su base PostgreSQL y fronteras verificadas. Auditoría y datos externos son procesos con bases independientes (ADR-0022); la comunicación HTTP sale del registro durable de eventos, sin broker. Solo hay dos cachés, cada una en la memoria de su proceso: la del tiempo en cada estado, en el servicio de auditoría (60 s, ADR-0032), y la de los indicadores del panel, en el monolito (30 s, ADR-0033). Una tecnología nueva necesita un ADR aprobado.
 
 ## Visión general
 
@@ -230,4 +230,6 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0028 | Subida de adjuntos con reserva, idempotencia por fichero y conciliación |
 | 0029 | Reporte del ciudadano separado de la incidencia operativa |
 | 0031 | Adjuntos en un almacén de objetos privado compatible con S3 |
+| 0032 | Caché en memoria para el tiempo en cada estado, en el servicio de auditoría |
+| 0033 | Indicadores del panel guardados 30 s en la memoria de la aplicación |
 | 0034 | Implementación geo equivalente por proceso; amplía 0006 sin reescribirlo |

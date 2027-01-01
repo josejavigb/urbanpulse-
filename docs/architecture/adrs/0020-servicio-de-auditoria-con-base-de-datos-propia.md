@@ -69,6 +69,7 @@ Opciones 1, 1 y 1.
 - (−) Más código por cada indicador, y nombres del personal en una segunda base de datos.
 - (−) El panel va por detrás del monolito mientras haya eventos pendientes (consistencia eventual).
 - Criterio para revisar la decisión: si al medir el RQ-5 las tablas resumen no son claramente más rápidas que calcular sobre el registro (opción 3 de 6.2) con la misma carga, se simplifica a la opción 3 con un ADR nuevo que cite la medición. Si la mediana y el p90 al consultar no cumplen el p95 ≤ 500 ms, se pasa a tramos de duración sumables (R-5 del DD-003).
+  - *(27 de diciembre de 2026)* No cumplen con cuatro consultas a la vez. Antes que los tramos se prueba una caché de 60 s, que mantiene las cifras exactas ([ADR-0032](0032-guardar-en-cache-el-tiempo-en-cada-estado.md)). Los tramos quedan para si no basta.
 
 ## Verificación
 

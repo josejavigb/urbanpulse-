@@ -50,6 +50,8 @@ services:
       URBANPULSE_STORAGE_S3_ENDPOINT: ${URBANPULSE_STORAGE_S3_ENDPOINT-http://object-store:8333}
       URBANPULSE_STORAGE_S3_ACCESS_KEY: ${URBANPULSE_STORAGE_S3_ACCESS_KEY-urbanpulse}
       URBANPULSE_STORAGE_S3_SECRET_KEY: ${URBANPULSE_STORAGE_S3_SECRET_KEY-urbanpulse}
+      # none apaga la caché de los indicadores del panel (ADR-0033)
+      SPRING_CACHE_TYPE: ${SPRING_CACHE_TYPE:-caffeine}
       URBANPULSE_CONTEXT_IMPORT_ENABLED: ${URBANPULSE_CONTEXT_IMPORT_ENABLED:-false}
       # Logs en JSON en Docker (ADR-0027, spec shared/001)
       LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
@@ -248,7 +250,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATA_SOURCE_URI: postgres:5432/${DB_NAME:-urbanpulse}?sslmode=disable
+      # Las estadísticas por tabla son de cada base: run.sh lo apunta a la que mide (POSTGRES_EXPORTER_DB_NAME)
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_EXPORTER_DB_NAME:-${DB_NAME:-urbanpulse}}?sslmode=disable
       DATA_SOURCE_USER: ${DB_USER:-urbanpulse}
       DATA_SOURCE_PASS: ${DB_PASSWORD:-urbanpulse}
 

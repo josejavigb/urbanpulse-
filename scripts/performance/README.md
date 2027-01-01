@@ -17,6 +17,8 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 | `exp4-volume/` | Experimento 4: volumen de datos e índices (José y Fernando). Variantes de C1, C2, C4 y C5 y el alta, con y sin los índices de la 014 |
 | `block2/` | Preparación de los experimentos 2 y 3 (Juanjo): escenarios y análisis, sin HTTP |
 | `smoke/` | La prueba de humo del entorno de observabilidad (spec `shared/001`). No usa el kit |
+| `audit-cache/` | Tiempo en cada estado del servicio de auditoría, sin caché y con ella (spec [`lifecycle/025`](../../docs/specs/lifecycle/025-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
+| `panel-cache/` | Indicadores del panel, sin caché y con ella (spec [`search/015`](../../docs/specs/search/015-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
 | `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales, a `docs/informe-calidad/resultados/` |
 
 ## Medir
@@ -34,6 +36,8 @@ node scripts/performance/kit/report.mjs scripts/performance/results/exp1-baselin
 El perfil `app` también arranca `audit-service`, así que hace falta `AUDIT_SERVICE_KEY` en `.env` (spec `lifecycle/020`).
 
 Se mide con `URBANPULSE_AUDIT_MODE=remote`, el valor por defecto en Docker Compose, y con `audit-service` levantado, que es como funciona la aplicación. `local` solo sirve como condición extra para ver cuánto cuesta el envío: se pone `{"urbanpulse":{"audit":{"mode":"local"}}}` en el `springApplicationJson` de la condición, que el kit guarda en `meta.json`.
+
+**Estadísticas de PostgreSQL.** Las de cada tabla (lecturas secuenciales y por índice) son de cada base, así que `run.sh` apunta `postgres-exporter` a la que mide (`urbanpulse_bench`) antes de la primera repetición y lo deja así. Para volver a ver la de desarrollo: `docker compose --profile observability up -d postgres-exporter`. Con un `run.sh` anterior a este cambio, como el de la `v0.2.1`, hazlo a mano antes de medir: `DB_NAME=urbanpulse_bench docker compose --profile observability up -d --no-deps --force-recreate postgres-exporter`.
 
 **Git Bash en Windows.** `run.sh` exporta `MSYS_NO_PATHCONV=1` al empezar: sin ello, Git Bash convierte `/scripts/...` en `C:/Program Files/Git/scripts/...` al llamar a Docker y k6 termina con 255 en la primera operación. En Linux y macOS no hace nada. Si lanzas `docker compose run` a mano desde Git Bash, expórtala tú.
 
@@ -77,6 +81,25 @@ URBANPULSE_STORAGE_S3_BUCKET=urbanpulse-bench-attachments \
 El código de salida 99 de k6 (algún umbral no se cumple) no es un fallo: es un resultado y queda en `summary.json`.
 
 Mide en una sola máquina, con lo demás cerrado. `meta.json` anota la máquina y los límites de CPU de los contenedores (riesgo R-1 del DD-007).
+
+## Medir la caché de auditoría
+
+```bash
+bash scripts/performance/audit-cache/run.sh --quick   # unos 2 minutos: solo comprueba que funciona
+bash scripts/performance/audit-cache/run.sh           # la medición, alrededor de 1 h 40 min
+```
+
+Mide el último commit, no los cambios sin guardar. Conviene no tener nada más en marcha: competiría por la CPU.
+
+## Medir la caché del panel
+
+```bash
+bash scripts/performance/panel-cache/run.sh --quick    # unos 4 minutos: solo comprueba que funciona
+bash scripts/performance/panel-cache/run.sh            # la medición, alrededor de 1 h 35 min
+bash scripts/performance/panel-cache/run.sh --distinct # solo el operador con filtros distintos, unos 25 minutos
+```
+
+Mide el último commit, no los cambios sin guardar. Conviene no tener nada más en marcha: competiría por la CPU.
 
 ## Resultados
 

@@ -15,3 +15,4 @@ export const SunIcon = ({ size = 24 }: Props) => <svg {...base(size)}><circle cx
 export const MoonIcon = ({ size = 24 }: Props) => <svg {...base(size)}><path d="M20.9 13.4A9 9 0 0 1 10.6 3.1a9 9 0 1 0 10.3 10.3Z" /></svg>
 export const SettingsIcon = ({ size = 24 }: Props) => <svg {...base(size)}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
 export const MapIcon = ({ size = 24 }: Props) => <svg {...base(size)}><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14" /></svg>
+export const ChartIcon = ({ size = 24 }: Props) => <svg {...base(size)}><path d="M4 20h16M7 16v-5M12 16V6M17 16v-8" /></svg>
