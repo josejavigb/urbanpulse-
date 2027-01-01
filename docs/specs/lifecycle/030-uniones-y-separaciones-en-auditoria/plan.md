@@ -115,7 +115,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - El enlace se llama "Ver la otra incidencia" y usa `historyPath`.
 - **Test:** `AuditHistory.test.tsx` (las cuatro frases y el enlace) y `AuditLogPage.test.tsx` (con el dato y con una entrada anterior). Criterios 9 y 10.
 - **Verificar:** `cd frontend && npm test -- AuditHistory AuditLogPage`, `npm run lint` y `npm run build`
-- [ ] Hecho
+- [x] Hecho
 
 ### 9. Comparación y documentos
 

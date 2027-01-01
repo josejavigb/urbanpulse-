@@ -6,6 +6,7 @@ import { auditActions, resourceTypes } from '../../identity/admin/adminMessages'
 import { actorLabelOf } from './auditActor'
 import { historyPath } from './auditApi'
 import type { AuditEvent } from './auditApi'
+import { relatedIncidentOf } from './relatedIncident'
 
 const exactDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Europe/Madrid' })
 
@@ -25,18 +26,20 @@ function resourceOf({ resourceType, resourceId }: AuditEvent): string | undefine
 
 type Props = {
   event: AuditEvent
-  inHistory: boolean
+  /** La incidencia cuya historia se mira, o vacío en la lista general. */
+  viewedUuid: string
   filteredActorId: string
   onOnlyActor: (actorId: string) => void
 }
 
-export function AuditEventItem({ event, inHistory, filteredActorId, onOnlyActor }: Props) {
+export function AuditEventItem({ event, viewedUuid, filteredActorId, onOnlyActor }: Props) {
   const { actor, detail, incidentUuid, occurredAt } = event
   const who = actorLabelOf(actor)
   const resource = resourceOf(event)
   const statusChange = statusChangeOf(event)
   const text = detail?.deleted ? 'Texto eliminado' : detail?.text
-  const canSeeHistory = incidentUuid && !inHistory
+  const related = relatedIncidentOf(event.type, event, viewedUuid)
+  const canSeeHistory = incidentUuid && !viewedUuid
   const canFilterByActor = actor && String(actor.id) !== filteredActorId
   return (
     <li className="up-admin__item">
@@ -48,11 +51,15 @@ export function AuditEventItem({ event, inHistory, filteredActorId, onOnlyActor 
       </div>
       <p className="up-admin__entry">{resource ? `${resource} · ${who}` : who}</p>
       {statusChange && <p className="up-admin__entry">{statusChange}</p>}
+      {related && <p className="up-admin__entry up-admin__detail">{related.text}</p>}
       {text && <p className="up-admin__entry up-admin__detail">{text}</p>}
-      {(canSeeHistory || canFilterByActor) && (
+      {(canSeeHistory || related || canFilterByActor) && (
         <div className="up-admin__actions">
           {canSeeHistory && (
             <Link to={historyPath(incidentUuid)} className="up-button up-button--secondary up-admin__link">Ver su historia</Link>
+          )}
+          {related && (
+            <Link to={historyPath(related.uuid)} className="up-button up-button--secondary up-admin__link">Ver la otra incidencia</Link>
           )}
           {canFilterByActor && (
             <Button variant="secondary" aria-label={`Ver solo las acciones de ${who}`}

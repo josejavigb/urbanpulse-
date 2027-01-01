@@ -115,6 +115,23 @@ describe('Auditoría (spec frontend/008)', () => {
     expect(screen.queryByText('INCIDENT_SPLIT')).not.toBeInTheDocument()
   })
 
+  it.each([
+    ['INCIDENT_MERGED', 'Incidencia absorbida'],
+    ['INCIDENT_SPLIT', 'Incidencia nueva'],
+  ])('en %s dice cuál es la otra incidencia y enlaza a su historia (spec lifecycle/030, criterio 10)', async (action, label) => {
+    const other = '0f8fad5b-d9cb-469f-a165-70867728950e'
+    auditRespond(() => ({ items: [
+      entry(12, { action, resourceType: 'INCIDENT', resourceId: 120, incidentUuid: '3f6c2b9e-8a41-4d0e-9c57-1f2a6b7d8e90', relatedIncidentUuid: other }),
+      VALIDATED,
+    ] }))
+    await open('/audit-logs')
+
+    const [first, second] = entries()
+    expect(within(first).getByText(`${label}: ${other}`)).toBeInTheDocument()
+    expect(within(first).getByRole('link', { name: 'Ver la otra incidencia' })).toHaveAttribute('href', `/audit-panel?incidentUuid=${other}`)
+    expect(within(second).queryByRole('link', { name: 'Ver la otra incidencia' })).not.toBeInTheDocument()
+  })
+
   it('muestra en texto las acciones del plazo de cierre en /audit-logs (spec lifecycle/017, criterio 30)', async () => {
     const set = entry(7, { action: 'AUTO_CLOSE_DEADLINE_SET', actorId: 7, actorName: 'Ana Admin', detail: 'plazo general → 15 días' })
     const removed = entry(8, { action: 'AUTO_CLOSE_DEADLINE_REMOVED', actorId: 7, actorName: 'Ana Admin', detail: '15 días → plazo general' })
