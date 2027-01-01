@@ -106,7 +106,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - **Ficheros:** `IncidentService`, solo las dos publicaciones: detalle nulo y `.withRelatedIncident(...)`.
 - **Test:** `IncidentMergeIntegrationTest` e `IncidentSplitIntegrationTest`, que hoy comprueban el texto y pasan a comprobar el campo. En `DuplicateMergeIntegrationTest`, unir con `:merge` deja el dato en `audit_logs`. Criterio 1.
 - **Verificar:** `./mvnw -q -Dtest='IncidentMergeIntegrationTest,IncidentSplitIntegrationTest,DuplicateMergeIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 8. Las dos pantallas
 

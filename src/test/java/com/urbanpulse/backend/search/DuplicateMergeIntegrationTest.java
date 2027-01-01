@@ -103,6 +103,11 @@ class DuplicateMergeIntegrationTest {
             assertThat(reportCount(a)).isEmpty();
             assertThat(reportCount(b)).contains(2);
         });
+
+        // and: la auditoría dice qué incidencia se absorbió, una sola vez (spec lifecycle/030, criterio 1)
+        await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> assertThat(jdbc.queryForList("""
+                select related_incident_uuid from audit_logs where action = 'INCIDENT_MERGED' and incident_uuid = ?
+                """, UUID.class, incidentService.uuidOf(b))).containsExactly(incidentService.uuidOf(a)));
     }
 
     @Test
