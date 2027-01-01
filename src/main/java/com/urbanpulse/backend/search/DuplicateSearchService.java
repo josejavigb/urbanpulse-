@@ -2,6 +2,7 @@ package com.urbanpulse.backend.search;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
 import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentMergeResult;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.search.domain.CandidateNotFoundException;
 import com.urbanpulse.backend.search.domain.CandidateStatus;
@@ -75,6 +76,27 @@ public class DuplicateSearchService {
         DuplicateCandidate candidate = findOrThrow(id);
         candidate.decide(CandidateStatus.REJECTED, reason);
         return toResponse(repository.save(candidate));
+    }
+
+    /**
+     * Une las dos incidencias del candidato en la superviviente elegida (spec search/016). Todo va en una transacción:
+     * IncidentService.merge se une a ella, así que si falla el candidato no cambia. Con la misma clave, incidents repite
+     * su resultado y el candidato ya está MERGED con esa superviviente, así que la respuesta es la misma (criterio 5).
+     */
+    @Transactional
+    public MergeCandidateResponse merge(UUID id, Long survivorIncidentId, String reason, UUID idempotencyKey) {
+        currentUserService.requireAnyRole(Role.OPERATOR);
+        DuplicateCandidate candidate = findOrThrow(id);
+        if (survivorIncidentId == null || !candidate.involves(survivorIncidentId)) {
+            throw new InvalidMergeSurvivorException();
+        }
+        candidate.requireMergeableInto(survivorIncidentId);
+        IncidentMergeResult result = incidentService.merge(
+                survivorIncidentId, candidate.otherThan(survivorIncidentId), reason, idempotencyKey);
+        candidate.merge(survivorIncidentId, reason);
+        DuplicateCandidate saved = repository.save(candidate);
+        return new MergeCandidateResponse(toResponse(saved), result.survivorId(), result.absorbedId(),
+                result.reportCount());
     }
 
     // --- Helpers ---

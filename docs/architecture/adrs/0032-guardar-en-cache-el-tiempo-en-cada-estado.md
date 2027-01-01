@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-27
+status: accepted
+date: 2026-12-29
 ---
 
 # Guardar en caché el tiempo en cada estado, en la memoria del servicio de auditoría

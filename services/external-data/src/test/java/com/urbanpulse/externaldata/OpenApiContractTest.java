@@ -36,7 +36,8 @@ class OpenApiContractTest {
                 .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
 
         // when / then
-        assertThat(JsonMapper.builder().build().readTree(actual).path("paths").isEmpty()).isTrue();
+        assertThat(JsonMapper.builder().build().readTree(actual).path("paths").has("/internal/v1/context-resolutions")).isTrue();
+        assertThat(JsonMapper.builder().build().readTree(actual).path("paths").has("/internal/v1/districts")).isTrue();
         OpenApiSnapshot.verify(SNAPSHOT, actual, Boolean.getBoolean("updateSnapshot"));
     }
 }

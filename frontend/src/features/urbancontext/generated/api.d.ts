@@ -57,6 +57,8 @@ export interface components {
             reportedAt: string;
             selectedAsset?: components["schemas"]["AssetSelection"] | null;
             sources: components["schemas"]["SourceObservation"][];
+            weather?: components["schemas"]["UrbanWeather"];
+            weatherCode?: string | null;
         };
         TerritoryMatch: {
             externalId: string;
@@ -91,12 +93,37 @@ export interface components {
             /** Format: date-time */
             ingestedAt?: string | null;
             /** Format: date-time */
+            lastCheckedAt?: string | null;
+            /** Format: date-time */
             observedAt?: string | null;
             /** @enum {string} */
             quality: "AVAILABLE" | "DEGRADED" | "UNAVAILABLE";
             /** @enum {string} */
             source: "NEIGHBORHOODS" | "DISTRICTS" | "BUS_STOPS";
             sourceUrl: string;
+            version?: string | null;
+        };
+        UrbanWeather: {
+            attribution: string;
+            contentHash: string;
+            /** Format: double */
+            distanceMeters: number;
+            /** Format: date-time */
+            ingestedAt: string;
+            location: components["schemas"]["GeoPoint"];
+            metadataHash: string;
+            /** Format: date-time */
+            observedAt: string;
+            /** Format: double */
+            precipitationMm?: number | null;
+            /** Format: date-time */
+            precipitationStartAt?: string | null;
+            /** Format: double */
+            relativeHumidityPercent?: number | null;
+            stationId: string;
+            stationName: string;
+            /** Format: double */
+            temperatureCelsius?: number | null;
         };
         SelectUrbanAssetRequest: {
             externalId: string;

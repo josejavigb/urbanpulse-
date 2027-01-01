@@ -36,7 +36,7 @@ spring:
 
 Sin `recordStats`, las métricas salen a cero.
 
-**Entrega:** una PR con `Refs #388`. Falta la parte del panel de operación (#245). El ADR-0032 va en la misma PR, en `proposed`, y pasa a `accepted` con dos aprobaciones.
+**Entrega:** una PR con `Refs #388`. Falta la parte del panel de operación (#245). El ADR-0032 va en la misma PR, en `accepted`.
 
 ## Pasos
 

@@ -1,12 +1,16 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import com.urbanpulse.backend.incidents.IncidentReport;
+import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.lifecycle.domain.EmailStatus;
 import com.urbanpulse.backend.lifecycle.domain.Notification;
 import com.urbanpulse.backend.lifecycle.domain.NotificationPreference;
@@ -40,6 +44,9 @@ class AutoCloseWarningsTest {
     private static final Instant NOW = Instant.parse("2026-12-11T03:00:00Z");
 
     @Mock
+    private IncidentService incidentService;
+
+    @Mock
     private StatusChangeRepository statusChangeRepository;
 
     @Mock
@@ -55,7 +62,7 @@ class AutoCloseWarningsTest {
 
     @BeforeEach
     void setUp() {
-        warnings = new AutoCloseWarnings(statusChangeRepository, notificationRepository, preferenceRepository,
+        warnings = new AutoCloseWarnings(incidentService, statusChangeRepository, notificationRepository, preferenceRepository,
                 eventPublisher);
     }
 
@@ -63,10 +70,11 @@ class AutoCloseWarningsTest {
     void warn_withoutEmail_storesTheWarningInTheAppWithTheResolutionKey() {
         // given
         givenLastChange(RESOLVED_CHANGE);
+        givenReports(new IncidentReport(REPORTER, INCIDENT, "Farola apagada"));
         when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
 
         // when
-        boolean inserted = warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 2, NOW);
+        boolean inserted = warnings.warn(INCIDENT, RESOLVED_CHANGE, 2, NOW);
 
         // then (criterio 15)
         assertThat(inserted).isTrue();
@@ -84,6 +92,7 @@ class AutoCloseWarningsTest {
     void warn_withEmailEnabled_storesPendingAndPublishesNotificationCreated() {
         // given (criterio 20)
         givenLastChange(RESOLVED_CHANGE);
+        givenReports(new IncidentReport(REPORTER, INCIDENT, "Farola apagada"));
         NotificationPreference preference = mock(NotificationPreference.class);
         when(preference.isEmailEnabled()).thenReturn(true);
         when(preferenceRepository.findByUserId(REPORTER)).thenReturn(Optional.of(preference));
@@ -94,7 +103,7 @@ class AutoCloseWarningsTest {
                 .thenReturn(Optional.of(stored));
 
         // when
-        warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 1, NOW);
+        warnings.warn(INCIDENT, RESOLVED_CHANGE, 1, NOW);
 
         // then
         assertThat(inserted().getEmailStatus()).isEqualTo(EmailStatus.PENDING);
@@ -105,13 +114,14 @@ class AutoCloseWarningsTest {
     void warn_alreadyStored_publishesNothing() {
         // given (criterio 16): la segunda ejecución, u otra instancia, no inserta y no envía otro correo
         givenLastChange(RESOLVED_CHANGE);
+        givenReports(new IncidentReport(REPORTER, INCIDENT, "Farola apagada"));
         NotificationPreference preference = mock(NotificationPreference.class);
         when(preference.isEmailEnabled()).thenReturn(true);
         when(preferenceRepository.findByUserId(REPORTER)).thenReturn(Optional.of(preference));
         when(notificationRepository.insertIfAbsent(any())).thenReturn(0);
 
         // when
-        boolean inserted = warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 2, NOW);
+        boolean inserted = warnings.warn(INCIDENT, RESOLVED_CHANGE, 2, NOW);
 
         // then
         assertThat(inserted).isFalse();
@@ -125,11 +135,35 @@ class AutoCloseWarningsTest {
         givenLastChange(RESOLVED_CHANGE + 1);
 
         // when
-        boolean inserted = warnings.warn(REPORTER, INCIDENT, "Farola apagada", RESOLVED_CHANGE, 2, NOW);
+        boolean inserted = warnings.warn(INCIDENT, RESOLVED_CHANGE, 2, NOW);
 
         // then
         assertThat(inserted).isFalse();
         verifyNoInteractions(notificationRepository, eventPublisher);
+    }
+
+    @Test
+    void warn_withSeveralReporters_warnsEachWithTheirReportAndIsTrueIfAnyIsNew() {
+        // given (spec 029, criterio 10): el primero ya lo tenía; el segundo se unió después
+        givenLastChange(RESOLVED_CHANGE);
+        givenReports(new IncidentReport(REPORTER, INCIDENT, "Farola apagada"), new IncidentReport(9L, 101L, "Sin luz"));
+        when(notificationRepository.insertIfAbsent(any())).thenReturn(0, 1);
+
+        // when
+        boolean created = warnings.warn(INCIDENT, RESOLVED_CHANGE, 2, NOW);
+
+        // then
+        assertThat(created).isTrue();
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId, Notification::getIncidentId,
+                Notification::getMessage).containsExactly(
+                tuple(REPORTER, INCIDENT, NotificationMessages.autoCloseWarning("Farola apagada", 2)),
+                tuple(9L, 101L, NotificationMessages.autoCloseWarning("Sin luz", 2)));
+    }
+
+    private void givenReports(IncidentReport... reports) {
+        when(incidentService.reportsOf(INCIDENT)).thenReturn(List.of(reports));
     }
 
     private void givenLastChange(Long changeId) {

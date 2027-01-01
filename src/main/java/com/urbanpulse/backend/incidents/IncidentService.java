@@ -35,10 +35,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -168,8 +170,8 @@ public class IncidentService {
 
     /**
      * Los reportes vigentes de una incidencia: cada reportante con el id de su propio reporte, que es el que debe llevar
-     * un enlace hacia él (spec 018, criterio 17). No lee el usuario actual ni exige rol, así que sirve desde un
-     * listener. Una incidencia absorbida no tiene reportes: la lista sale vacía, y idOf(uuid) da la superviviente.
+     * un enlace hacia él (spec 018, criterio 17), y su título. No lee el usuario actual ni exige rol, así que sirve
+     * desde un listener. Una incidencia absorbida no tiene reportes: la lista sale vacía, y idOf(uuid) da la superviviente.
      * @throws IncidentNotFoundException si no existe la incidencia
      */
     @Transactional(readOnly = true)
@@ -178,19 +180,25 @@ public class IncidentService {
             throw new IncidentNotFoundException(incidentId);
         }
         return reportRepository.findByIncidentIdOrderById(incidentId).stream()
-                .map(report -> new IncidentReport(report.getReporterId(), report.getId()))
+                .map(report -> new IncidentReport(report.getReporterId(), report.getId(), report.getTitle()))
                 .toList();
     }
 
     /**
      * La incidencia operativa vigente de id para el usuario actual (spec 018, criterio 16): para un ciudadano, la de su
      * reporte; para el personal, el mismo id. No bloquea nada: quien vaya a cambiar la incidencia debe bloquearla con
-     * findByIdForUpdate y volver a resolverla, porque entre medias puede separarse o unirse.
+     * findByIdForUpdate y volver a resolverla, porque entre medias puede separarse o unirse. La segunda vez, en la misma
+     * transacción, ve la unión o la separación ya confirmada.
      * @throws IncidentNotFoundException si no la puede ver o, para el personal, está absorbida
      */
     @Transactional(readOnly = true)
     public Long currentIncidentIdOf(Long id) {
-        return checkAccess(id, false).incident().getId();
+        if (!Collections.disjoint(currentUserService.currentUserRoles(), STAFF)) {
+            return checkAccess(id, false).incident().getId();
+        }
+        Long userId = currentUserService.currentUserId();
+        // No con findById: en la misma transacción devolvería el reporte que ya está en memoria
+        return reportRepository.findIncidentIdOf(id, userId).orElseThrow(() -> denied(id, userId));
     }
 
     /**
@@ -379,6 +387,20 @@ public class IncidentService {
         return new IncidentSearchCandidatePage(items, hasMore);
     }
 
+    /**
+     * Reportes vigentes de cada incidencia, con una sola consulta (spec 020). Un id sin reportes no aparece. No mira el
+     * rol, igual que searchForStaff: quien la llama ya lo ha exigido y pide solo las incidencias que va a devolver.
+     */
+    @Transactional(readOnly = true)
+    public Map<Long, Integer> reportCountsOf(Collection<Long> incidentIds) {
+        if (incidentIds.isEmpty()) {
+            return Map.of();
+        }
+        return reportRepository.countByIncidentIds(incidentIds).stream().collect(Collectors.toMap(
+                ReportRepository.IncidentReportCount::getIncidentId,
+                row -> Math.toIntExact(row.getReportCount())));
+    }
+
     private List<Incident> priorityCandidates(IncidentSearchCriteria criteria, IncidentSearchCursor after,
                                               int candidateLimit) {
         return incidentRepository.findStaffCandidates(
@@ -409,7 +431,7 @@ public class IncidentService {
         int limit = criteria.limit();
         if (!currentUserService.currentUserRoles().contains(Role.TECHNICIAN)) {
             List<IncidentMapCandidate> fetched = mapCandidates(criteria, null);
-            return new IncidentMapResult(fetched.stream().limit(limit).toList(), fetched.size() > limit);
+            return mapResult(fetched, limit);
         }
         Long technicianId = currentUserService.currentUserId();
         List<IncidentMapCandidate> visible = new ArrayList<>();
@@ -434,7 +456,16 @@ public class IncidentService {
             IncidentMapCandidate last = batch.get(batch.size() - 1);
             after = new IncidentSearchCursor(last.priority(), last.createdAt(), last.id());
         } while (visible.size() <= limit && batch.size() == limit + 1);
-        return new IncidentMapResult(visible.stream().limit(limit).toList(), visible.size() > limit);
+        return mapResult(visible, limit);
+    }
+
+    // Los primeros limit puntos, con sus reportes contados de una vez (spec 020); el que sobra solo marca truncated
+    private IncidentMapResult mapResult(List<IncidentMapCandidate> found, int limit) {
+        List<IncidentMapCandidate> points = found.stream().limit(limit).toList();
+        Map<Long, Integer> reportCounts = reportCountsOf(points.stream().map(IncidentMapCandidate::id).toList());
+        return new IncidentMapResult(
+                points.stream().map(point -> point.withReportCount(reportCounts.getOrDefault(point.id(), 0))).toList(),
+                found.size() > limit);
     }
 
     // Un lote de limit + 1 candidatos (como mucho 1.001, MAX_IDS_PER_CALL) en el orden del mapa, tras el cursor

@@ -83,6 +83,7 @@ Que varios ciudadanos que comunican la misma avería conserven cada uno su repor
     - para un ciudadano, la de su reporte, y 404 si no es suyo;
     - para el personal, el mismo id, y 404 si está absorbida y no se pide la superviviente.
 17. `reportsOf(incidentId)` devuelve los pares `(reporterId, reportId)` de los reportes vigentes de la incidencia, uno por reporte, y lanza `IncidentNotFoundException` si no existe. Funciona sin usuario actual (se llama desde un listener) y no devuelve ningún dato de los reportes salvo esos dos ids.
+    > **Nota (2026-12-28):** desde la spec [`lifecycle/029`](../../lifecycle/029-avisar-a-todos-los-reportantes/spec.md) devuelve también el título de cada reporte, para que el aviso a su autor no lleve el de otro.
 
 **Reportes de una incidencia para el personal** (`GET /incidents/{id}/reports`)
 

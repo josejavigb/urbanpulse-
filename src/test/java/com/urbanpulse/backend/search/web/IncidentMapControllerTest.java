@@ -39,13 +39,14 @@ class IncidentMapControllerTest {
         when(incidents.findForMap(any())).thenReturn(new IncidentMapResult(List.of(), false));
     }
 
-    @Test void search_validRequest_returnsOnlyMapEnvelopeAndNineFields() throws Exception {
+    @Test void search_validRequest_returnsOnlyMapEnvelopeAndTenFields() throws Exception {
         when(incidents.findForMap(any())).thenReturn(new IncidentMapResult(List.of(new IncidentMapCandidate(
                 123L, "Farola", IncidentStatus.VALIDATED, 4L, null, 36.7213, -4.4214,
-                Instant.parse("2026-11-10T09:30:00Z"), null)), true));
+                Instant.parse("2026-11-10T09:30:00Z"), null, 2)), true));
         mvc.perform(request(null, null)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(2)).andExpect(jsonPath("$.truncated").value(true))
-                .andExpect(jsonPath("$.items[0].length()").value(9))
+                .andExpect(jsonPath("$.items[0].length()").value(10))
+                .andExpect(jsonPath("$.items[0].reportCount").value(2))
                 .andExpect(jsonPath("$.items[0].id").value(123))
                 .andExpect(jsonPath("$.items[0].title").value("Farola"))
                 .andExpect(jsonPath("$.items[0].status").value("VALIDATED"))

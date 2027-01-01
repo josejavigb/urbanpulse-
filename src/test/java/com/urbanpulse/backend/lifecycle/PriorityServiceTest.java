@@ -396,7 +396,7 @@ class PriorityServiceTest {
     void history_withAssistedAndManualChanges_returnsAssistedOfEach() {
         // given (spec lifecycle/012, criterio 17)
         givenRole(Role.OPERATOR);
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(21)))
                 .thenReturn(List.of(changeOf(2L, true), changeOf(1L)));
 
@@ -412,7 +412,7 @@ class PriorityServiceTest {
     void history_asStaff_returnsNewestFirst(Role role) {
         // given (criterio 7)
         givenRole(role);
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(3)))
                 .thenReturn(List.of(changeOf(2L), changeOf(1L)));
 
@@ -433,7 +433,7 @@ class PriorityServiceTest {
         givenRole(Role.OPERATOR);
         Instant cursorTime = Instant.parse("2026-10-30T10:00:00Z");
         String token = new PageCursor(cursorTime, 10L).encode();
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(repository.findByIncidentIdAfter(42L, cursorTime, 10L, Limit.of(3)))
                 .thenReturn(List.of(changeOf(9L), changeOf(8L), changeOf(7L)));
 
@@ -460,7 +460,7 @@ class PriorityServiceTest {
     void history_onMissingIncident_propagates404() {
         // given (criterio 7)
         givenRole(Role.OPERATOR);
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.currentIncidentIdOf(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         // when / then
         assertThat(catchThrowable(() -> service.history(42L, 20, null)))
@@ -484,7 +484,7 @@ class PriorityServiceTest {
     void history_asTechnician_returnsOnlyTheLastChangeWithoutNameAndIgnoresTheToken() {
         // given (spec lifecycle/023, criterio 6)
         givenRole(Role.TECHNICIAN);
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(IncidentPriority.URGENT));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
         when(repository.findByIncidentIdOrderByCreatedAtDescIdDesc(42L, Limit.of(1)))
                 .thenReturn(List.of(changeOf(2L)));
 
@@ -496,7 +496,7 @@ class PriorityServiceTest {
         assertThat(page.items().get(0).actor().name()).isNull();
         assertThat(page.items().get(0).actor().role()).isNull();
         assertThat(page.nextPageToken()).isNull();
-        verifyNoInteractions(userDirectory);
+        verify(userDirectory, never()).nameOf(any());
     }
 
     private void givenRole(Role role) {

@@ -143,9 +143,9 @@ describe('Ficha de intervención', () => {
   it('dice quién leerá el comentario y la nota (spec lifecycle/027, criterio 30)', async () => {
     mount()
     await waitFor(() => expect(screen.getByLabelText('Comentario de intervención')).toBeEnabled())
-    expect(screen.getByLabelText('Comentario de intervención')).toHaveAccessibleDescription(expect.stringContaining('Lo verá quien la reportó'))
+    expect(screen.getByLabelText('Comentario de intervención')).toHaveAccessibleDescription(expect.stringContaining('Lo verán todas las personas que la hayan reportado'))
     await userEvent.click(screen.getByRole('button', { name: 'Registrar resolución' }))
-    expect(screen.getByLabelText('Nota de resolución')).toHaveAccessibleDescription(expect.stringContaining('Lo verá quien la reportó'))
+    expect(screen.getByLabelText('Nota de resolución')).toHaveAccessibleDescription(expect.stringContaining('Lo verán todas las personas que la hayan reportado'))
   })
   it('sin RETURN no ofrece "Devolver"', async () => {
     mount()

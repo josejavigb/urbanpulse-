@@ -1,5 +1,37 @@
 # Despliegue
 
+## Contexto remoto y AEMET (urbancontext/013–014)
+
+Docker Compose usa `URBANPULSE_CONTEXT_MODE=remote`; el arranque sin Compose
+mantiene `local`. En remoto el alta solo publica y el cliente común entrega
+después del commit a `URBANPULSE_DELIVERY_EXTERNAL_DATA_URL` (por defecto
+`http://external-data-service:8080/internal/v1/context-resolutions`). La misma
+`EXTERNAL_DATA_SERVICE_KEY` privada se inyecta en ambos servicios. Generarla en
+el entorno, no subirla ni imprimir configuraciones completas. La clave AEMET
+solo llega al servicio externo y nunca al monolito o al navegador.
+
+Para activar fuentes reales, definir `EXTERNAL_DATA_URBAN_ENABLED=true` y,
+con la clave privada disponible y condiciones del proveedor verificadas,
+`EXTERNAL_DATA_AEMET_ENABLED=true`, `AEMET_API_KEY` y estación `6175X`.
+Los flags siguen desactivados por defecto para no lanzar descargas involuntarias.
+Sin primera copia municipal, la resolución responde503 y queda pendiente;
+weather ausente no elimina territorio válido ni inventa ceros.
+
+El detalle lee la foto local incluso con el servicio caído. El registro JDBC
+reintenta fallos transitorios/commit; un DTO entregado pero inválido deja contexto
+ausente y métrica `urbancontext.delivery{outcome="invalid"}`, sin reintento infinito.
+El replay administrativo genérico no devuelve la foto: limitación D-UC7.
+Los recibos externos no se purgan. La sincronización horaria de distritos publica
+la copia mínima solo al completar todas las páginas/versiones; ante fallo conserva
+la anterior y el catálogo municipal local no se elimina.
+
+Validación sin tocar Exp2: [runbook de recuperación014](specs/urbancontext/014-entrega-contexto/validacion-despliegue.md).
+Las mediciones de arquitectura final (#389) deben registrar ambos servicios/BD,
+colas/outbox, CPU, Hikari, edades y fallos de refresco, con proveedores realmente
+configurados. No se acredita outbox cero desactivando consumidores ni se presentan
+estos tests como mediciones de AWS. Bases y volúmenes del servicio se respaldan
+por separado; no hay acceso a tablas del monolito desde datos externos.
+
 Cómo se construye UrbanPulse, qué necesita para ejecutarse y cómo se configura. Para arrancarlo en tu máquina y desarrollar, mira [development.md](development.md).
 
 ## Estado actual
@@ -148,6 +180,7 @@ En Docker Compose, el modo es `remote` y la URL de la auditoría es `http://audi
 | `EXTERNAL_DATA_SERVICE_KEY` | (vacía) | Clave de servicio de datos externos. **Secreto** |
 | `URBANPULSE_DELIVERY_CONNECT_TIMEOUT` y `URBANPULSE_DELIVERY_READ_TIMEOUT` | `2s` y `5s` | Tiempo para conectar y para recibir la respuesta en cada intento |
 | `URBANPULSE_DELIVERY_TOTAL_TIMEOUT` | `15s` | Plazo de una entrega entera, con sus reintentos y esperas |
+| `URBANPULSE_DELIVERY_MAX_RESPONSE_BYTES` | `262144` (256 KiB) | Tamaño máximo de la respuesta que se lee cuando una entrega la necesita (`deliverAndRead`, spec `shared/006`); por encima, se guarda como evento fallido |
 | `URBANPULSE_DELIVERY_RETRY_MAX_ATTEMPTS` y `URBANPULSE_DELIVERY_RETRY_INITIAL_WAIT` | `3` y `500ms` | Intentos ante un fallo transitorio (red, 408, 429, 5xx) y primera espera; la segunda dobla la primera, con un ±25 % al azar |
 | `URBANPULSE_DELIVERY_CB_WINDOW`, `_CB_MIN_CALLS`, `_CB_FAILURE_RATE`, `_CB_OPEN_WAIT` y `_CB_HALF_OPEN_CALLS` | `10`, `5`, `50`, `10s` y `2` | *Circuit Breaker* de cada destino: se abre con un 50 % de fallos entre sus últimas 10 llamadas (a partir de 5), no llama durante 10 s y prueba con 2 |
 | `URBANPULSE_EVENTS_RESUBMIT_INTERVAL` y `URBANPULSE_EVENTS_RESUBMIT_OLDER_THAN` | `15s` y `30s` | Reenvío periódico de las publicaciones pendientes del registro de eventos: cada intervalo, las que llevan más del umbral desde que se publicaron o desde su último reenvío |
