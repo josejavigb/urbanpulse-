@@ -1,6 +1,6 @@
 # UrbanPulse · Segunda iteración: Design Docs
 
-Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Plantilla: `docs/design-docs/plantilla.md` (la que nos ha dado el profesor) · Última revisión: 2026-12-01
+Fecha: 2026-11-18 · Punto de partida: `v0.1.0` · Plantilla: `docs/design-docs/plantilla.md` (la que nos ha dado el profesor) · Última revisión: 2027-01-01
 
 ## Para qué sirve este documento
 
@@ -13,7 +13,7 @@ El profesor pide que **las propuestas de diseño de la segunda iteración se pla
 - **Separar hechos verificados, propuestas y preguntas abiertas.** Los umbrales (SLO) se proponen, no se dan como hechos, salvo que vengan del enunciado o de una medición.
 - **Siempre al menos dos alternativas** comparadas (sección 6), aunque la elección parezca obvia.
 - **Enlaces en los dos sentidos:** cada DD lista los ADR que salen de él (sección 8, "¿Requiere ADR?", y sección 12), y cada ADR nuevo enlaza al DD que lo originó.
-- **Estados:** Borrador → En revisión (revisión cruzada del equipo, y después la validación del profesor) → Aceptado (cuando, ya validado, se escriben sus ADR derivados). Nadie marca "Aceptado" sin esa validación. La validación se hizo el 1 de diciembre: los siete DD están "En revisión" a la espera de sus ADR.
+- **Estados:** Borrador → En revisión (revisión cruzada del equipo, y después la validación del profesor) → Aceptado (cuando, ya validado, se escriben sus ADR derivados). Nadie marca "Aceptado" sin esa validación. La validación se hizo el 1 de diciembre. El DD-004 y el DD-005 están "Aceptado", con sus ADR aceptados; los demás siguen "En revisión" a la espera de los suyos.
 - **Las preguntas que surjan en la revisión** van a la sección 11. Cuando se deciden, pasan a la sección 12 con la decisión tomada.
 - Cada DD va en **su propia PR, con su issue**, como siempre. La revisión de la PR es la revisión del equipo.
 
