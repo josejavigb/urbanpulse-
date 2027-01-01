@@ -1,6 +1,6 @@
 # Experimento 4 · Volumen de datos
 
-**Responsables:** Fernando (mediciones e índices) y José (carga por SQL y análisis de `inbox_department`, #229) · **Issues:** #195 y #229 · **Estado:** medido, 24 repeticiones sobre `v0.2.1` entre el 30 y el 31 de diciembre de 2026. Faltan las capturas de Grafana y el análisis de `inbox_department`
+**Responsables:** Fernando (mediciones e índices) y José (carga por SQL y análisis de `inbox_department`, #229) · **Issues:** #195 y #229 · **Estado:** medido, 24 repeticiones sobre `v0.2.1` entre el 30 y el 31 de diciembre de 2026. Falta el análisis de `inbox_department`
 
 Carga de datos: spec [`incidents/010`](../specs/incidents/010-carga-de-datos-por-sql/spec.md) · Plantilla: [plantilla común](plantilla-experimento.md)
 
@@ -237,15 +237,64 @@ Mínimo y máximo de las tres repeticiones, en ms. La última columna dice si lo
 
 **Sin datos de recorridos por tabla.** `postgres_exporter` se conecta a la base `urbanpulse` (`DB_NAME` en `docker-compose.yml`), y el experimento se mide en `urbanpulse_bench`. Las estadísticas por tabla de PostgreSQL solo se ven desde la propia base, así que los paneles "Recorridos secuenciales por tabla" y "Recorridos por índice por tabla" no recogen este experimento. Es un límite: que las consultas usan los índices se apoya en los `EXPLAIN`, no en Grafana.
 
-**Capturas pendientes.** Operación `map_city` con 1.000.000, repetición 3 de cada condición (la del p95 mediano). Fase de medida, en UTC:
+**Qué muestran las capturas.** La operación `map_city` con 1.000.000 de incidencias, en la repetición 3 de cada condición (la del p95 mediano) y solo en la fase de medida:
 
-| Condición | Repetición | Rango |
+| Condición | Repetición | Rango (UTC) |
 |---|---|---|
 | `base` | `20261231T093221Z-r3` | 2026-12-31, 09:50:38 a 09:52:36 |
 | `sin-indices` | `20261231T110538Z-r3` | 2026-12-31, 11:23:51 a 11:25:51 |
 
-- Tablero *Monolito*: "p95: cliente (k6) frente a servidor", "Peticiones por segundo: cliente (k6) frente a servidor" y "CPU del proceso y pausas del GC".
-- Tablero *Base de datos del monolito*: "Aciertos de la caché de PostgreSQL". Suma todas las bases del servidor, incluida `urbanpulse_bench`.
+Para leerlas:
+
+- Los ejes de tiempo están en hora local (UTC+1).
+- **Las escalas cambian entre las dos condiciones y no todos los ejes verticales empiezan en cero:** hay que comparar las cifras, no la altura de las líneas.
+- Las cifras del texto están leídas de la gráfica, así que son aproximadas. Las exactas son las de la sección 4.
+
+### p95: cliente (k6) frente a servidor
+
+Tablero *Monolito*.
+
+| Con índices (`base`) | Sin índices (`sin-indices`) |
+|---|---|
+| ![p95 de k6 y del servidor en map_city, con índices](capturas/exp4-1000000-base-p95.png) | ![p95 de k6 y del servidor en map_city, sin índices](capturas/exp4-1000000-sin-indices-p95.png) |
+
+Con índices, el p95 de `map_city` se mantiene entre unos 100 y 112 ms, tanto en k6 como en el servidor (`/api/v1/search/map-incidents`). Sin índices, es de unos 1,72 s en k6 y de 1,75 a 1,77 s en el servidor. Cliente y servidor casi coinciden: el tiempo se va en atender la petición, no entre k6 y la aplicación. El del servidor se estima con un histograma, y por eso puede salir algo por encima del de k6.
+
+La medida son solo esas dos líneas, `map_city` y `/search/map-incidents`. Las de `inbox_department` y `map_center` son restos de las operaciones anteriores, y las de `setup` y `/auth/login`, de la preparación (el inicio de sesión), que no se mide.
+
+### Peticiones por segundo: cliente (k6) frente a servidor
+
+Tablero *Monolito*.
+
+| Con índices (`base`) | Sin índices (`sin-indices`) |
+|---|---|
+| ![Peticiones por segundo de k6 y del servidor en map_city, con índices](capturas/exp4-1000000-base-peticiones.png) | ![Peticiones por segundo de k6 y del servidor en map_city, sin índices](capturas/exp4-1000000-sin-indices-peticiones.png) |
+
+Con índices, el ritmo llega a las 10 pet./s previstas y ahí se queda. Sin índices, se estabiliza en torno a 7,9 pet./s, en k6 y en el servidor: es la saturación de la sección 5 (7,96 pet./s).
+
+La subida inicial no es del sistema. Cada punto se calcula con una ventana de tiempo hacia atrás, y la de los primeros incluye el reposo y el calentamiento.
+
+### CPU del proceso y pausas del GC
+
+Tablero *Monolito*.
+
+| Con índices (`base`) | Sin índices (`sin-indices`) |
+|---|---|
+| ![CPU de la aplicación y tiempo en GC en map_city, con índices](capturas/exp4-1000000-base-cpu.png) | ![CPU de la aplicación y tiempo en GC en map_city, sin índices](capturas/exp4-1000000-sin-indices-cpu.png) |
+
+La CPU de la aplicación es baja en las dos condiciones: entre el 3,6 y el 4,8 % con índices, y entre el 3,1 y el 3,8 % sin ellos. El tiempo en GC no pasa del 0,9 % con índices ni del 1,5 % sin ellos. La aplicación no va justa de CPU cuando baja el ritmo.
+
+Es solo la CPU del proceso de la aplicación. La de PostgreSQL no se midió, así que estos datos no dicen si es la que limita.
+
+### Aciertos de la caché de PostgreSQL
+
+Tablero *Base de datos del monolito*. Suma todas las bases del servidor, incluida `urbanpulse_bench`.
+
+| Con índices (`base`) | Sin índices (`sin-indices`) |
+|---|---|
+| ![Aciertos de la caché de PostgreSQL en map_city, con índices](capturas/exp4-1000000-base-cache.png) | ![Aciertos de la caché de PostgreSQL en map_city, sin índices](capturas/exp4-1000000-sin-indices-cache.png) |
+
+Con índices, el primer punto marca un 70 % y desde el segundo es del 100 %: PostgreSQL encuentra en su caché casi todos los bloques que lee. Sin índices se queda entre el 47,5 y el 48,4 %: más de la mitad de los bloques no están en ella. Encaja con recorrer la tabla entera, pero no lo demuestra, porque faltan los recorridos por tabla. Tampoco dice cuánto se lee del disco: un bloque que no está en la caché de PostgreSQL puede estar en la del sistema operativo.
 
 ## 7. Conclusiones
 
