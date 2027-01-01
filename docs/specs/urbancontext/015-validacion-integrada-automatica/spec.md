@@ -1,5 +1,5 @@
 ---
-estado: borrador
+estado: aprobada
 modulo: urbancontext
 rf: [RF21, RF22, RF23, RF24, RF26]
 autor: Juanjo
@@ -87,7 +87,7 @@ prueba; no altera su identidad ni publica transportes paralelos.
 ## Impacto y supuestos
 
 - [CONFIRMADO] Usuario solicita automatización y pruebas locales; spec/plan015
-  requieren aprobación humana antes de implementar el nuevo orquestador.
+  aprobados expresamente por Juanjo en la conversación antes de implementar.
 - [CONFIRMADO] 014 y ADR0017 aceptados; #441 suministra overlay, su revisión
   de código sigue siendo independiente de aprobar este diseño.
 - [CONFIRMADO] Sin tecnologías nuevas ni cambios en módulos compartidos.
@@ -97,5 +97,5 @@ prueba; no altera su identidad ni publica transportes paralelos.
 
 ## Preguntas abiertas
 
-Ninguna de arquitectura/contrato; pendiente aprobación de esta spec. Las fuentes
+Ninguna de arquitectura/contrato; aprobación expresa de Juanjo registrada. Las fuentes
 inaccesibles y credenciales ausentes son estados operativos, no acuerdos implícitos.

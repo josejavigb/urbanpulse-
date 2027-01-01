@@ -1,7 +1,10 @@
 # Plan propuesto · 015 · Validación integrada automática
 
-Spec: [spec.md](spec.md), borrador pendiente de aprobación. Este plan se presenta
-para revisión conjunta; no autoriza build por sí solo ni modifica plan014 aprobado.
+Spec: [spec.md](spec.md), aprobada expresamente por Juanjo junto con este plan.
+La implementación agrupa preparación/Compose/API en core.mjs/runtime.mjs y
+orquestación/casos en workflow.mjs/cli.mjs; archivo en archive.mjs. Son los mismos
+pasos y responsabilidades, sin dependencias ni contratos adicionales. El workflow
+CI propio p5-validation.yml ejecuta solo tests de esta herramienta sin proveedores.
 
 ## 1. Preparación y aislamiento
 
@@ -12,7 +15,7 @@ para revisión conjunta; no autoriza build por sí solo ni modifica plan014 apro
   simulación de subprocess solo para pruebas unitarias, nunca evidencia real.
 - CA1/3/7: rechazo antes de mutar, worktree nuevo, check de drift y bloqueo propio.
 - Verificar node --test 'scripts/validation/p5/*.test.mjs'; pruebas Compose014.
-- [ ] Hecho.
+- [x] Código y tests de preparación/aislamiento en core/runtime; sin tocar Exp2.
 
 ## 2. Credenciales y bootstrap
 
@@ -25,7 +28,7 @@ para revisión conjunta; no autoriza build por sí solo ni modifica plan014 apro
 - CA2/3: tests de redacción de claves/JWT/URL/cuerpos, errores de procesos,
   configuración heredada Exp2, prompt cancelado y fichero privado ya existente.
 - Verificar tests Node y comando prepare sin proveedores en entorno autorizado.
-- [ ] Hecho.
+- [x] Configuración exclusiva y entrada PowerShell implementadas; Windows real pendiente.
 
 ## 3. Fuentes reales y API
 
@@ -37,7 +40,7 @@ para revisión conjunta; no autoriza build por sí solo ni modifica plan014 apro
   incompleta, timeout y alta incierta. Nunca repetir automáticamente un POST ambiguo.
 - Verificar tests; ejecutar fuentes reales solo con acceso/clave. Si no existen,
   registrar el bloqueo sin fixture que sustituya a la descarga.
-- [ ] Hecho.
+- [x] Casos/probes implementados y tests correctos. Fuentes reales pendientes por red/clave.
 
 ## 4. Fallos y recuperación
 
@@ -49,7 +52,7 @@ para revisión conjunta; no autoriza build por sí solo ni modifica plan014 apro
   interrumpido, identidad cambiada, error de permisos y recibo/foto duplicados.
 - Verificar tests y casos funcionales reales sin proveedores cuando no dependan
   de una copia; no declarar completo un caso cuya precondición falte.
-- [ ] Hecho.
+- [x] Recuperación y reconciliación implementadas/testeadas; pruebas integradas reales pendientes.
 
 ## 5. Informe, archivo y entrega
 
@@ -62,7 +65,7 @@ para revisión conjunta; no autoriza build por sí solo ni modifica plan014 apro
   real falla. Ninguna tarea programada ni publicación automática.
 - Verificación final Node/Compose y suites prescritas por AGENTS/CI; OpenAPI,
   C4 y ADR sin cambios porque no se altera aplicación/contrato/arquitectura.
-- [ ] Hecho.
+- [x] Informe, hash/copia/archivo y README implementados; verificacion.md distingue resultados reales y unitarios.
 
 ## Riesgos y límites
 
