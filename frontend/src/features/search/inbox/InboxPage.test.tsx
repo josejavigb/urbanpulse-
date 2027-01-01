@@ -76,7 +76,7 @@ describe('InboxPage (spec search/007)', () => {
   )
 
   it.each<[Role, string]>([
-    ['OPERATOR', 'Si no marcas ninguno, ves las reportadas y las validadas.'],
+    ['OPERATOR', 'Si no marcas ninguno, ves las reportadas y las validadas; con un departamento, todo lo que tiene asignado.'],
     ['TECHNICIAN', 'Si no marcas ninguno, ves las asignadas.'],
     ['ADMIN', 'Si no marcas ninguno, ves todos los estados.'],
   ])('explica qué estados ve %s si no marca ninguno', async (role, hint) => {

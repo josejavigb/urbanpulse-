@@ -80,7 +80,7 @@ public class StaffIncidentInboxService {
         }
 
         validateFilters(filters);
-        Set<IncidentStatus> statuses = statusesFor(filters.statuses());
+        Set<IncidentStatus> statuses = statusesFor(filters.statuses(), filters.departmentId());
         IncidentSearchCriteria incidentCriteria = new IncidentSearchCriteria(
                 statuses,
                 filters.categoryId(),
@@ -196,7 +196,7 @@ public class StaffIncidentInboxService {
         }
     }
 
-    private Set<IncidentStatus> statusesFor(Set<IncidentStatus> requested) {
+    private Set<IncidentStatus> statusesFor(Set<IncidentStatus> requested, Long departmentId) {
         if (requested != null) {
             if (requested.isEmpty()) {
                 throw new InvalidStaffInboxFilterException("statuses");
@@ -210,7 +210,11 @@ public class StaffIncidentInboxService {
         }
         EnumSet<IncidentStatus> defaults = EnumSet.noneOf(IncidentStatus.class);
         if (roles.contains(Role.OPERATOR)) {
-            defaults.addAll(EnumSet.of(IncidentStatus.REPORTED, IncidentStatus.VALIDATED));
+            // Con un departamento, lo que tiene asignado ahora, en cualquier estado: las reportadas y validadas de su
+            // bandeja de entrada todavía no tienen departamento y la dejarían siempre vacía (spec search/007, criterio 1)
+            defaults.addAll(departmentId == null
+                    ? EnumSet.of(IncidentStatus.REPORTED, IncidentStatus.VALIDATED)
+                    : EnumSet.allOf(IncidentStatus.class));
         }
         if (roles.contains(Role.TECHNICIAN)) {
             defaults.add(IncidentStatus.ASSIGNED);
