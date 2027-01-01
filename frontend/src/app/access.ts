@@ -15,8 +15,8 @@ export const protectedRoutes = [
   { path: '/incidents/new', screen: 'Nueva incidencia', roles: ['CITIZEN'], owner: 'P2' },
   { path: '/incidents/:id', screen: 'Detalle de la incidencia', roles: INCIDENT_ROLES, owner: 'P5, y P3 el panel de acciones' },
   { path: '/inbox', screen: 'Bandeja', roles: STAFF, owner: 'P4' },
-  // El técnico vuelve al mapa cuando search lo limite a sus departamentos (deuda D-S2, spec frontend/018)
-  { path: '/map', screen: 'Mapa', roles: ['OPERATOR', 'ADMIN'], owner: 'P4' },
+  { path: '/panel', screen: 'Panel', roles: STAFF, owner: 'P4' },
+  { path: '/map', screen: 'Mapa', roles: STAFF, owner: 'P4' },
   { path: '/notifications', screen: 'Avisos', roles: ALL_ROLES, owner: 'P3' },
   { path: '/profile', screen: 'Perfil', roles: ALL_ROLES, owner: 'P1' },
   { path: '/audit-logs', screen: 'Auditoría', roles: ['AUDITOR', 'ADMIN'], owner: 'P1' },
@@ -40,12 +40,13 @@ export function isNavigationAvailable(path: string): boolean {
 
 /**
  * El inicio de cada rol: el ciudadano, sus incidencias; el administrador, la administración (spec frontend/008); el
- * auditor, la auditoría (spec frontend/019); el resto del personal, la bandeja. Un rol nuevo sin inicio no compila.
+ * auditor, la auditoría (spec frontend/019); el operador y el técnico, el panel (DD-006, spec frontend/021). Un rol
+ * nuevo sin inicio no compila.
  */
 const homes: Record<Role, string> = {
   CITIZEN: '/incidents',
-  OPERATOR: '/inbox',
-  TECHNICIAN: '/inbox',
+  OPERATOR: '/panel',
+  TECHNICIAN: '/panel',
   ADMIN: '/admin',
   AUDITOR: '/audit-logs',
 }

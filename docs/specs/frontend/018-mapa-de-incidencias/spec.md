@@ -53,7 +53,7 @@ Cada criterio se convertirá en al menos un test.
 11. Dados una zona sin incidencias y la carga en curso, entonces se dice "No hay incidencias en esta zona con estos filtros" y "Cargando incidencias…".
 12. Dada la bandeja con filtros, cuando se pulsa "Ver en el mapa", entonces `/map` abre con los mismos filtros; y "Ver en la lista" lleva de vuelta a `/inbox` con ellos.
 13. Dados los filtros activos en el mapa, entonces se muestran como en la bandeja y cada uno se puede quitar sin perder los demás.
-14. Dada la navegación, entonces `OPERATOR` y `ADMIN` ven "Mapa" como enlace; `TECHNICIAN` no lo ve, y si abre `/map` vuelve a su inicio. Desde la spec `frontend/019`, ve el aviso "Acceso denegado" y vuelve a su inicio con "Ir a mi área".
+14. Dada la navegación, entonces `OPERATOR` y `ADMIN` ven "Mapa" como enlace; `TECHNICIAN` no lo ve, y si abre `/map` vuelve a su inicio. Desde la spec `frontend/019`, ve el aviso "Acceso denegado" y vuelve a su inicio con "Ir a mi área". Desde la spec `frontend/021`, con D-S2 cerrada, el `TECHNICIAN` también ve "Mapa" y abre `/map`.
 
 ## Contrato (ADR-0008)
 
@@ -68,7 +68,7 @@ Sin cambios. Usa `GET /api/v1/search/map-incidents` tal como está en `docs/api/
 5. **La lista de lo que se ve** va debajo del mapa, plegable, con un botón por incidencia. Es la vía de teclado y lector de pantalla, y la alternativa si el mapa base falla.
 6. **Base de ortofoto por defecto** (guía de vistas aprobadas, #232), con el callejero como alternativa. Las dos con su atribución.
 7. **Catálogos solo si hacen falta.** El mapa pide categorías, distritos o departamentos solo para nombrar un filtro activo de ese tipo.
-8. **El técnico no ve el mapa** mientras el endpoint le responda 403 (D-S2). Se le quita de la navegación y de las rutas permitidas, en vez de enseñarle un error.
+8. **El técnico no ve el mapa** mientras el endpoint le responda 403 (D-S2). Se le quita de la navegación y de las rutas permitidas, en vez de enseñarle un error. Sustituida por la spec `frontend/021`: `search` ya acota el mapa al ámbito del técnico.
 
 ## Eventos (ADR-0004)
 

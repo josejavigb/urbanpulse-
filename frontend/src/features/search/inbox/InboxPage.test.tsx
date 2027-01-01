@@ -498,13 +498,13 @@ describe('InboxPage (spec search/007)', () => {
       .toHaveAttribute('href', '/map?statuses=VALIDATED&priority=HIGH')
   })
 
-  it('el técnico no ve el enlace al mapa (spec frontend/018, criterio 14)', async () => {
+  it('el técnico también ve el enlace al mapa (spec frontend/021, criterio 18)', async () => {
     optionsRespond()
     inboxRespond(() => HttpResponse.json({ items: [INCIDENT], nextPageToken: null }))
     renderApp('/inbox', 'TECHNICIAN')
 
     expect(await screen.findByRole('link', { name: /Farola apagada en Larios/ })).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Ver en el mapa' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ver en el mapa' })).toHaveAttribute('href', '/map')
   })
 
   it('ordena por las más recientes, lo guarda en la URL y no lo cuenta como filtro (spec search/011, criterio 8)', async () => {
