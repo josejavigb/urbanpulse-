@@ -121,7 +121,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 
 - **Ficheros:** `scripts/audit-compare/lib/queries.mjs` y `diff.mjs`, con sus tests; `AGENTS.md` y la skill `backend-module` (`withRelatedIncident`); notas con fecha en `incidents/018` y `shared/005`; `changelog.d/`.
 - **Verificar:** `node --test 'scripts/audit-compare/**/*.test.mjs'`. Criterio 18.
-- [ ] Hecho
+- [x] Hecho
 
 ## Prueba de punta a punta
 

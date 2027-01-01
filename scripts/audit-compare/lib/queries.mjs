@@ -28,6 +28,7 @@ export const MONOLITH_SQL = `select json_build_object(
     'incidentUuid', incident_uuid,
     'fromStatus', from_status,
     'toStatus', to_status,
+    'relatedIncidentUuid', related_incident_uuid,
     'resourceType', resource_type,
     'resourceId', resource_id::text,
     'detailMd5', md5(detail))::text
@@ -55,6 +56,7 @@ export const SERVICE_SQL = `select json_build_object(
     'incidentUuid', e.incident_uuid,
     'fromStatus', e.from_status,
     'toStatus', e.to_status,
+    'relatedIncidentUuid', e.related_incident_uuid,
     'resourceType', e.resource_type,
     'resourceId', e.resource_id::text,
     'detailMd5', md5(t.detail),

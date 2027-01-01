@@ -9,7 +9,7 @@ const UNTIL = '2026-12-21T12:00:00.000000Z'
 
 const row = (changes = {}) => ({
   eventId: 'e1', type: 'CATEGORY_UPDATED', occurredAt: '2026-12-21T10:00:00.000000Z', actorId: '1', incidentUuid: null,
-  fromStatus: null, toStatus: null, resourceType: 'CATEGORY', resourceId: '2', detailMd5: 'abc', ...changes,
+  fromStatus: null, toStatus: null, relatedIncidentUuid: null, resourceType: 'CATEGORY', resourceId: '2', detailMd5: 'abc', ...changes,
 })
 const lines = rows => rows.map(item => JSON.stringify(item)).join('\n')
 

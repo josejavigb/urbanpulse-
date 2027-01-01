@@ -26,6 +26,7 @@ El servicio de auditoría (DD-003) identifica cada incidencia por su UUID, guard
   - El rol y el nombre del actor en el envío: los añade el emisor al construir el sobre (spec `shared/004`, por escribir), a partir de `actorId`.
   - Mostrar los campos nuevos en `GET /api/v1/audit-logs`: la API no cambia.
   - Los datos de unir y separar reportes (`absorbedUuid`, `newUuid`): llegan con el DD-004.
+    > **Nota (2027-01-01):** ya están, en un solo campo `relatedIncidentUuid` que enseña también `GET /api/v1/audit-logs` (spec [`lifecycle/030`](../../lifecycle/030-uniones-y-separaciones-en-auditoria/spec.md)).
 
 ## Criterios de aceptación
 
