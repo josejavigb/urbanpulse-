@@ -61,6 +61,11 @@ report.json/report.md indican superado/fallido/pendiente, historial, SHA y hashe
 de herramientas, UTC y alcance. Cada recogida produce un archivo nuevo con
 manifiesto verificado y hash del tar.gz; nunca publica automáticamente.
 
+La compresión usa nombres relativos desde el directorio de archivo: tar no recibe
+E:/... ni E:\\... como argumento. Evita la interpretación de unidad como host
+remoto de GNU tar en Git Bash, sin requerir cygpath ni opciones exclusivas de GNU.
+Las rutas absolutas se conservan para Node/cwd y el cálculo de hashes.
+
 Build/red/auth fallidos bloquean los casos dependientes. Espera de proveedores
 limitada inicialmente a180s por caso: si no llega una primera copia, queda
 pendiente y puede reanudarse después del intervalo normal; no se fuerza cron,

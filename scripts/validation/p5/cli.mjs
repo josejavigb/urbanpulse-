@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { APP_SHA, PROJECT, privateConfig, atomic, fail, hash, assertPaths } from './core.mjs';
 import { Runtime } from './runtime.mjs';
 import { Workflow } from './workflow.mjs';
-import { seal, tree } from './archive.mjs';
+import { seal, tree, compress } from './archive.mjs';
 const toolRoot=fileURLToPath(new URL('../../../',import.meta.url));
 const {values}=parseArgs({options:{worktree:{type:'string'},archive:{type:'string'},'without-providers':{type:'boolean'},'without-aemet':{type:'boolean'},help:{type:'boolean'}}});
 if(values.help){console.log('node scripts/validation/p5/cli.mjs [--worktree RUTA_NUEVA] [--archive E:/CARPETA] [--without-providers] [--without-aemet]');process.exit(0);}
@@ -87,7 +87,7 @@ try{
    workflow.evidence('report',{schema:1,applicationSha:APP_SHA,toolSha:await runtime.command('git',['rev-parse','HEAD'],{cwd:toolRoot,recovery:true}),toolDirty:!!await runtime.command('git',['status','--porcelain'],{cwd:toolRoot,recovery:true}),toolFiles:tree(join(toolRoot,'scripts/validation/p5')).map(p=>({name:p.slice(toolRoot.length),sha256:hash(p)})),id:state.id,cases:state.cases,fatal:state.fatal??null,note:'Validacion funcional, no medicion de rendimiento. Pendiente/fixtures no son fuente real.'});
    const report=JSON.parse(readFileSync(join(workflow.out,'report.json')));writeFileSync(join(workflow.out,'report.md'),'# Validacion P5\n\n'+Object.entries(report.cases).map(([k,v])=>`- ${k}: ${v.status} (${v.reason??v.scope??''})`).join('\n'));
    const archive=join(destination,'archives',state.id+'-'+Date.now());seal(workflow.out,archive);
-   await runtime.command('tar',['-czf',archive+'.tar.gz','-C',archive,'.'],{timeout:180000,recovery:true});
+   await compress(runtime,archive);
    atomic(archive+'.sha256.json',{sha256:hash(archive+'.tar.gz')});console.log('Evidencias privadas: '+archive+'.tar.gz');
   }catch{console.error('EVIDENCE_INCOMPLETE: originales conservados, no publicar.');process.exitCode=2;}
  }

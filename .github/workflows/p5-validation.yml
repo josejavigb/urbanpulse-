@@ -17,3 +17,18 @@ jobs:
           node-version: '22'
       - run: node --test 'scripts/validation/p5/*.test.mjs'
       - run: node scripts/validation/p5/cli.mjs --help
+  windows-archive:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compresión con GNU tar de Git Bash, sin Docker ni proveedores
+        shell: bash
+        run: |
+          export PATH="/usr/bin:$PATH"
+          export MSYS_NO_PATHCONV=1
+          node -e 'const {execFileSync}=require("node:child_process");const version=execFileSync("tar",["--version"],{encoding:"utf8"});console.log(version);if(!version.includes("GNU tar"))process.exit(1);'
+          node --test scripts/validation/p5/archive.test.mjs

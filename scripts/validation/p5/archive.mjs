@@ -1,6 +1,12 @@
 import { readdirSync, readFileSync, copyFileSync, mkdirSync, existsSync } from 'node:fs';
-import { join, relative, dirname } from 'node:path';
+import paths, { join, relative, dirname } from 'node:path';
 import { hash, atomic, scan, fail } from './core.mjs';
+export async function compress(runtime,directory,pathApi=paths){
+ // GNU tar interpreta E:/... como host remoto. Solo Node recibe el cwd nativo;
+ // tar recibe nombres relativos, también con Git Bash y sin depender de cygpath.
+ const name=pathApi.basename(directory);
+ return runtime.command('tar',['-czf',name+'.tar.gz','-C',name,'.'],{cwd:pathApi.dirname(directory),timeout:180000,recovery:true});
+}
 export function tree(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>{
  if(e.isSymbolicLink())fail('ARCHIVE_SYMLINK');const p=join(dir,e.name);if(e.isDirectory())return tree(p);if(!e.isFile())fail('ARCHIVE_TYPE');return [p];
 }).sort();}

@@ -6,7 +6,7 @@ tecnologías, referencia o evidencia de Exp2. No hay tareas programadas.
 
 ## Automatizadas, no evidencia de proveedores reales
 
-30tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
+33tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
 CA2→configuración exclusiva, secretos independientes y rechazo de secretos;
 CA3→timeout/probe/API/auth; CA4→weather obligatorio/opcional/antiguo/distancia;
 CA5→POST incierto/reconciliación y selección conservada por comparación;
@@ -17,6 +17,11 @@ Regresión de secretos: se rechazan también claves JSON entre comillas, incluid
 AUDIT_SERVICE_KEY y JWT_PRIVATE_KEY, sin depender de un formato dotenv/PEM.
 Revalidar arranque/salud conserva el estado anterior en historial, sin cambiarlo
 previamente a pendiente para forzar el nuevo probe.
+Regresión de compresión Windows: E:/... y E:\\... con espacios reproducen en rojo
+los argumentos absolutos anteriores. Ahora tar recibe solo nombres relativos y
+Node configura el cwd nativo. Compresión/extracción real en Linux comprueba el
+manifiesto, hash de contenido no ASCII y conservación del original. No acredita
+una ejecución real de Git Bash/Windows; esa comprobación queda para el PC.
 Regresión de reanudación: una foto previa alterada no puede acreditarse como
 conservada al reconciliar un caso interrumpido (rojo antes del arreglo, verde después).
 Regresión job audit: prueba fallida antes de corregir el nombre del scrape y
