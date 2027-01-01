@@ -9,3 +9,5 @@
 /docs/api/openapi.json text eol=lf
 # Se ejecuta dentro de un contenedor: con CRLF, bash no lo entiende.
 /docs/specs/lifecycle/024-consultas-de-auditoria/medicion-carga.sh text eol=lf
+# Lo ejecuta bash, también en Windows: con CRLF no lo entiende.
+/scripts/performance/inbox-department/run.sh text eol=lf
