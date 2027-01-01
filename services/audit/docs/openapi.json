@@ -184,6 +184,14 @@
             "format": "date-time",
             "type": "string"
           },
+          "relatedIncidentUuid": {
+            "description": "La absorbida en una unión, la nueva en una separación",
+            "format": "uuid",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "resourceId": {
             "format": "int64",
             "type": [
@@ -214,6 +222,7 @@
           "fromStatus",
           "incidentUuid",
           "occurredAt",
+          "relatedIncidentUuid",
           "resourceId",
           "resourceType",
           "toStatus",

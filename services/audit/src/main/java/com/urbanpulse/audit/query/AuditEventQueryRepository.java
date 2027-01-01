@@ -21,7 +21,7 @@ class AuditEventQueryRepository {
             "case when e.incident_uuid is not null then 'INCIDENT' else e.resource_type end";
 
     private static final String SELECT = """
-            select e.event_id, e.type, e.occurred_at, e.incident_uuid, %s as resource_type,
+            select e.event_id, e.type, e.occurred_at, e.incident_uuid, e.related_incident_uuid, %s as resource_type,
                 case when e.incident_uuid is null then e.resource_id end as resource_id,
                 e.actor_id, e.actor_role, e.actor_name, e.from_status, e.to_status, e.detail_hash, t.detail
             from audit_events e
@@ -39,7 +39,8 @@ class AuditEventQueryRepository {
         List<String> conditions = new ArrayList<>();
         Map<String, Object> params = new HashMap<>();
         if (query.incidentUuid() != null) {
-            conditions.add("e.incident_uuid = :incidentUuid");
+            // Una unión o una separación está en la historia de las dos
+            conditions.add("(e.incident_uuid = :incidentUuid or e.related_incident_uuid = :incidentUuid)");
             params.put("incidentUuid", query.incidentUuid());
         }
         if (query.resourceType() != null) {
@@ -90,7 +91,8 @@ class AuditEventQueryRepository {
                 : new AuditEventResponse.Detail(text, text == null);
         return new AuditEventResponse(row.getObject("event_id", UUID.class), row.getString("type"),
                 row.getObject("occurred_at", OffsetDateTime.class).toInstant(),
-                row.getObject("incident_uuid", UUID.class), row.getString("resource_type"),
+                row.getObject("incident_uuid", UUID.class), row.getObject("related_incident_uuid", UUID.class),
+                row.getString("resource_type"),
                 row.getObject("resource_id", Long.class), actor,
                 row.getString("from_status"), row.getString("to_status"), detail);
     }

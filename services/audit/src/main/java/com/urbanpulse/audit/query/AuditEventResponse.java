@@ -4,10 +4,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.UUID;
 
-@Schema(requiredProperties = {"eventId", "type", "occurredAt", "incidentUuid", "resourceType", "resourceId",
-        "actor", "fromStatus", "toStatus", "detail"})
+@Schema(requiredProperties = {"eventId", "type", "occurredAt", "incidentUuid",
+        "relatedIncidentUuid", "resourceType", "resourceId", "actor", "fromStatus", "toStatus", "detail"})
 record AuditEventResponse(UUID eventId, String type, Instant occurredAt,
                           @Schema(nullable = true) UUID incidentUuid,
+                          @Schema(nullable = true, description = "La absorbida en una unión, la nueva en una separación")
+                          UUID relatedIncidentUuid,
                           @Schema(nullable = true) String resourceType,
                           @Schema(nullable = true) Long resourceId,
                           Actor actor,

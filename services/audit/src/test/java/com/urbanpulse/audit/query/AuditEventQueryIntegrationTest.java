@@ -102,6 +102,56 @@ class AuditEventQueryIntegrationTest {
         assertThat(ids("incidentUuid", incident)).containsExactly(third, second, first);
     }
 
+    private UUID ingestRelated(String type, Instant at, UUID incident, UUID related) {
+        return ingest(type, at, incident, new AuditEventEnvelope.Actor(actor, "OPERATOR", "Ana"),
+                Map.of("relatedIncidentUuid", related.toString()));
+    }
+
+    @Test
+    void aMergeAndASplitAreInTheHistoryOfBothIncidents() throws Exception {
+        UUID survivor = UUID.randomUUID();
+        UUID absorbed = UUID.randomUUID();
+        UUID created = UUID.randomUUID();
+        UUID reported = ingest("INCIDENT_CREATED", NOON, absorbed);
+        UUID merged = ingestRelated("INCIDENT_MERGED", NOON.plusSeconds(1), survivor, absorbed);
+        UUID split = ingestRelated("INCIDENT_SPLIT", NOON.plusSeconds(2), survivor, created);
+
+        assertThat(ids("incidentUuid", survivor)).containsExactly(split, merged);
+        assertThat(ids("incidentUuid", absorbed)).containsExactly(merged, reported);
+        assertThat(ids("incidentUuid", created)).containsExactly(split);
+        assertThat(items("incidentUuid", absorbed).get(0)).containsEntry("incidentUuid", survivor.toString())
+                .containsEntry("relatedIncidentUuid", absorbed.toString());
+    }
+
+    @Test
+    void otherFiltersAndPagesAlsoApplyToTheRelatedIncident() throws Exception {
+        UUID absorbed = UUID.randomUUID();
+        UUID reported = ingest("INCIDENT_CREATED", NOON, absorbed);
+        UUID merged = ingestRelated("INCIDENT_MERGED", NOON.plusSeconds(1), UUID.randomUUID(), absorbed);
+
+        assertThat(ids("incidentUuid", absorbed, "type", "INCIDENT_MERGED")).containsExactly(merged);
+        assertThat(ids("incidentUuid", absorbed, "type", "INCIDENT_CREATED")).containsExactly(reported);
+        assertThat(ids("incidentUuid", absorbed, "actorId", actor + 1_000_000)).isEmpty();
+        assertThat(ids("incidentUuid", absorbed, "to", NOON.plusSeconds(1))).containsExactly(reported);
+        Object token = page("incidentUuid", absorbed, "pageSize", 1).get("nextPageToken");
+        assertThat(ids("incidentUuid", absorbed, "pageSize", 1)).containsExactly(merged);
+        assertThat(ids("incidentUuid", absorbed, "pageSize", 1, "pageToken", token)).containsExactly(reported);
+    }
+
+    /** El formato anterior llevaba el otro UUID en el detalle (spec lifecycle/030, decisión 2). */
+    @Test
+    void aMergeInThePreviousFormatIsOnlyInTheHistoryOfItsIncident() throws Exception {
+        UUID survivor = UUID.randomUUID();
+        UUID absorbed = UUID.randomUUID();
+        UUID merged = ingest("INCIDENT_MERGED", NOON, survivor, new AuditEventEnvelope.Actor(actor, "OPERATOR", "Ana"),
+                Map.of("detail", "absorbedUuid=" + absorbed));
+
+        assertThat(ids("incidentUuid", survivor)).containsExactly(merged);
+        assertThat(ids("incidentUuid", absorbed)).isEmpty();
+        assertThat(items("incidentUuid", survivor).get(0)).containsEntry("relatedIncidentUuid", null)
+                .containsEntry("detail", Map.of("text", "absorbedUuid=" + absorbed, "deleted", false));
+    }
+
     @Test
     void eachFilterAloneAndAllTogether() throws Exception {
         UUID incident = UUID.randomUUID();

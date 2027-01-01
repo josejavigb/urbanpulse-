@@ -43,7 +43,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - **Condición:** `(e.incident_uuid = :incidentUuid or e.related_incident_uuid = :incidentUuid)`. Los paréntesis son necesarios: las demás condiciones se unen con `and`.
 - **Test:** `AuditEventQueryIntegrationTest` (por cada UUID, una sola vez, con `type` y fechas, y con `pageSize=1`) y `AuditEventQueryWebTest` (respuesta entera). Criterios 2, 7 y 8.
 - **Verificar:** `./mvnw -q -Dtest='AuditEventQuery*Test' test`. Para regenerar el contrato, `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Calcular los periodos
 
