@@ -12,6 +12,7 @@ export type InboxDistrict = Schemas['DistrictOption']
 export type DuplicateCandidate = Schemas['DuplicateCandidateResponse']
 export type DuplicateCandidatePage = Schemas['CursorPageDuplicateCandidateResponse']
 export type DuplicateDecision = 'confirm' | 'reject'
+export type MergeResult = Required<Schemas['MergeCandidateResponse']>
 
 /** Orden de la bandeja (spec search/011). Vacío: por prioridad, el de la API por defecto. */
 export type InboxOrder = 'NEWEST' | 'OLDEST'
@@ -77,5 +78,14 @@ export function decideDuplicate(
   return apiFetch<DuplicateCandidate>(`/api/v1/search/duplicates/${candidateId}:${decision}`, {
     method: 'POST',
     body: {},
+  })
+}
+
+/** Une las dos incidencias del candidato en la que se queda (spec frontend/023). La clave se repite al reintentar. */
+export function mergeDuplicate(candidateId: string, survivorIncidentId: number, key: string): Promise<MergeResult> {
+  return apiFetch<MergeResult>(`/api/v1/search/duplicates/${candidateId}:merge`, {
+    method: 'POST',
+    body: { survivorIncidentId } satisfies Schemas['MergeCandidateRequest'],
+    headers: { 'Idempotency-Key': key },
   })
 }
