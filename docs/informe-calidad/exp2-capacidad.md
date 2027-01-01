@@ -1,5 +1,14 @@
 # Experimento 2 · Capacidad
 
+**Actualización oficial01/01/2027:** intento3 completo,33ejecuciones y63niveles
+contrastados. [Análisis, integridad, tablas y conclusiones](resultados/exp2-attempt3-analisis.md).
+Las referencias «pendiente/sin resultados» en la planificación histórica de abajo
+describen el estado anterior a recibir la campaña; no son el estado actual.
+Altas50/s cerrado y40/s abierto cumplen; mapa fijo160/s cumple sin pérdidas,
+fijo320/s queda censurado y creciente320/s cumple bajo su calentamiento.
+No se afirma capacidad máxima. Pendientes revisión, disposición de intentos
+interrumpidos y capturas de entrega; no nuevas cargas.
+
 **30/12, cualificación previa fallida:** run20261230T114821Z-r1 sobrev0.2.1,
 320/s ofrecidas,222,3083/s realizadas,11724descartes(30,53%),100VUs agotados y
 latencias fuera de SLO. No oficial ni capacidad máxima. CSV contrastado y
