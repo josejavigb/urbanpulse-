@@ -18,6 +18,7 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 | `block2/` | Preparación de los experimentos 2 y 3 (Juanjo): escenarios y análisis, sin HTTP |
 | `smoke/` | La prueba de humo del entorno de observabilidad (spec `shared/001`). No usa el kit |
 | `audit-cache/` | Tiempo en cada estado del servicio de auditoría, sin caché y con ella (spec [`lifecycle/025`](../../docs/specs/lifecycle/025-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
+| `panel-cache/` | Indicadores del panel, sin caché y con ella (spec [`search/015`](../../docs/specs/search/015-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
 | `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales, a `docs/informe-calidad/resultados/` |
 
 ## Medir
@@ -84,6 +85,16 @@ Mide en una sola máquina, con lo demás cerrado. `meta.json` anota la máquina 
 ```bash
 bash scripts/performance/audit-cache/run.sh --quick   # unos 2 minutos: solo comprueba que funciona
 bash scripts/performance/audit-cache/run.sh           # la medición, alrededor de 1 h 40 min
+```
+
+Mide el último commit, no los cambios sin guardar. Conviene no tener nada más en marcha: competiría por la CPU.
+
+## Medir la caché del panel
+
+```bash
+bash scripts/performance/panel-cache/run.sh --quick    # unos 4 minutos: solo comprueba que funciona
+bash scripts/performance/panel-cache/run.sh            # la medición, alrededor de 1 h 35 min
+bash scripts/performance/panel-cache/run.sh --distinct # solo el operador con filtros distintos, unos 25 minutos
 ```
 
 Mide el último commit, no los cambios sin guardar. Conviene no tener nada más en marcha: competiría por la CPU.

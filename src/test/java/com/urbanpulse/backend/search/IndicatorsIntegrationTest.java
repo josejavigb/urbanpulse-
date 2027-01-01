@@ -12,6 +12,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -51,12 +52,17 @@ class IndicatorsIntegrationTest {
     @Autowired
     private IndicatorsService service;
 
+    @Autowired
+    private CacheManager cacheManager;
+
     private static Instant days(Instant from, double days) {
         return from.plusSeconds(Math.round(days * 86_400));
     }
 
     @BeforeEach
     void setUp() {
+        // La caché no es de estos tests: ninguno puede ver el resultado de otro (spec search/015)
+        cacheManager.getCache("indicators").clear();
         // A: resuelta a las 10 h, en dos distritos; prioridad alta; departamento 4
         writer.created(A, 1L, MON);
         writer.status(A, IncidentStatus.ASSIGNED, days(MON, 0.1));
