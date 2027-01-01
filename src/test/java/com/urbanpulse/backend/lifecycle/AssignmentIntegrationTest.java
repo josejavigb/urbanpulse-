@@ -19,6 +19,7 @@ import com.urbanpulse.backend.incidents.ReportIncidentCommand;
 import com.urbanpulse.backend.lifecycle.domain.Assignment;
 import com.urbanpulse.backend.lifecycle.domain.AssignmentRepository;
 import com.urbanpulse.backend.shared.AuditableAction;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -532,6 +533,52 @@ class AssignmentIntegrationTest {
         // when / then
         assertThat(assignmentService.incidentIdsAssignedTo(otherDepartment)).contains(incidentId);
         assertThat(assignmentService.incidentIdsAssignedTo(department)).doesNotContain(incidentId);
+    }
+
+    @Test
+    void assignedAmong_returnsTheSameAsIncidentIdsAssignedTo_limitedToTheBatch() throws Exception {
+        // given (spec search/019): una de cada departamento, una reasignada, una cerrada, una sin asignar y otra fuera del lote
+        List<Long> batch = new ArrayList<>();
+        for (int i = 0; i < 5; i++) {
+            batch.add(incidentIn(IncidentStatus.VALIDATED));
+        }
+        long outside = incidentIn(IncidentStatus.VALIDATED);
+        asUser(Role.OPERATOR);
+        assign(batch.get(0), department, REASON);
+        assign(batch.get(1), otherDepartment, REASON);
+        assign(batch.get(2), department, REASON);
+        assign(batch.get(2), otherDepartment, "Es de parques");
+        assign(batch.get(3), department, REASON);
+        jdbc.update("update incidents set status = 'CLOSED' where id = ?", batch.get(3));
+        assign(outside, department, REASON);
+
+        // when / then
+        assertThat(assignmentService.assignedAmong(batch, Set.of(department)))
+                .containsExactlyInAnyOrder(batch.get(0), batch.get(3));
+        assertThat(assignmentService.assignedAmong(batch, Set.of(department, otherDepartment)))
+                .containsExactlyInAnyOrder(batch.get(0), batch.get(1), batch.get(2), batch.get(3));
+        for (long id : List.of(department, otherDepartment)) {
+            List<Long> expected = assignmentService.incidentIdsAssignedTo(id).stream().filter(batch::contains).toList();
+            assertThat(assignmentService.assignedAmong(batch, Set.of(id))).containsExactlyInAnyOrderElementsOf(expected);
+        }
+    }
+
+    @Test
+    void hasAssigned_onlyCountsActiveAssignments() {
+        // given (spec search/019): un departamento con una asignación terminada y otro con una activa
+        long ended = 990_001L;
+        long active = 990_002L;
+        long incidentId = incidentIn(IncidentStatus.VALIDATED);
+        Assignment previous = Assignment.start(incidentId, ended, 1L, Instant.parse("2026-11-02T10:00:00Z"));
+        previous.end(Instant.parse("2026-11-02T11:00:00Z"));
+        assignmentRepository.saveAndFlush(previous);
+        assignmentRepository.saveAndFlush(
+                Assignment.start(incidentId, active, 1L, Instant.parse("2026-11-02T11:00:00Z")));
+
+        // when / then
+        assertThat(assignmentService.hasAssigned(Set.of(ended))).isFalse();
+        assertThat(assignmentService.hasAssigned(Set.of(active))).isTrue();
+        assertThat(assignmentService.hasAssigned(Set.of(ended, active))).isTrue();
     }
 
     private long asUser(Role role) {

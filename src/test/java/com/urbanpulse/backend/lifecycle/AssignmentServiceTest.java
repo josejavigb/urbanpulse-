@@ -651,6 +651,27 @@ class AssignmentServiceTest {
         verifyNoInteractions(assignmentRepository);
     }
 
+    @Test
+    void assignedAmongAndHasAssigned_withNothingToAsk_doNotQuery() {
+        // when / then (spec search/019)
+        assertThat(service.assignedAmong(List.of(), Set.of(DEPARTMENT_ID))).isEmpty();
+        assertThat(service.assignedAmong(List.of(42L), Set.of())).isEmpty();
+        assertThat(service.hasAssigned(Set.of())).isFalse();
+        verifyNoInteractions(assignmentRepository);
+    }
+
+    @Test
+    void assignedAmongAndHasAssigned_whenTheQueryFails_throw() {
+        // given: un fallo no puede parecer "no hay nada asignado" (spec search/019)
+        IllegalStateException failure = new IllegalStateException("db caída");
+        when(assignmentRepository.findActiveIncidentIdsIn(any(), any())).thenThrow(failure);
+        when(assignmentRepository.existsByDepartmentIdInAndEndedAtIsNull(any())).thenThrow(failure);
+
+        // when / then
+        assertThatThrownBy(() -> service.assignedAmong(List.of(42L), Set.of(DEPARTMENT_ID))).isSameAs(failure);
+        assertThatThrownBy(() -> service.hasAssigned(Set.of(DEPARTMENT_ID))).isSameAs(failure);
+    }
+
     // --- Devolver (spec lifecycle/027) ---
 
     @Test

@@ -22,8 +22,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 /** Asignación de una incidencia a un departamento, a un técnico o a un equipo (specs lifecycle/002 y 015, RF11). */
 @Service
@@ -195,6 +198,26 @@ public class AssignmentService {
             return List.of();
         }
         return assignmentRepository.findActiveIncidentIdsByDepartmentId(departmentId);
+    }
+
+    /**
+     * De ese lote, las incidencias cuya asignación activa es de alguno de esos departamentos: la misma regla que
+     * incidentIdsAssignedTo. Es para la bandeja de search, con lotes de 100 como mucho: sin rol (spec search/019).
+     */
+    @Transactional(readOnly = true)
+    public Set<Long> assignedAmong(Collection<Long> incidentIds, Set<Long> departmentIds) {
+
+        if (incidentIds.isEmpty() || departmentIds.isEmpty()) {
+            return Set.of();
+        }
+        return new HashSet<>(assignmentRepository.findActiveIncidentIdsIn(incidentIds, departmentIds));
+    }
+
+    /** Si alguno de esos departamentos tiene algo asignado ahora. Es para search: sin rol (spec search/019). */
+    @Transactional(readOnly = true)
+    public boolean hasAssigned(Set<Long> departmentIds) {
+
+        return !departmentIds.isEmpty() && assignmentRepository.existsByDepartmentIdInAndEndedAtIsNull(departmentIds);
     }
 
     /** Cierra la activa antes de guardar la nueva, para respetar el índice único (decisión 4). */

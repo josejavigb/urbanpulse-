@@ -56,4 +56,9 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
             where a.incidentId in :incidentIds and a.departmentId in :departmentIds and a.endedAt is null""")
     List<Long> findActiveIncidentIdsIn(@Param("incidentIds") Collection<Long> incidentIds,
                                        @Param("departmentIds") Collection<Long> departmentIds);
+
+    /**
+     * Si alguno de esos departamentos tiene alguna asignación activa (spec search/019).
+     */
+    boolean existsByDepartmentIdInAndEndedAtIsNull(Collection<Long> departmentIds);
 }
