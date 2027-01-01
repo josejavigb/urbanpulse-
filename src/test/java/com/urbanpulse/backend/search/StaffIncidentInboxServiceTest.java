@@ -84,7 +84,7 @@ class StaffIncidentInboxServiceTest {
         // Las reportadas y validadas no tienen departamento todavía: con ellas por defecto, la bandeja salía vacía
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
         when(catalogService.departmentExists(6L)).thenReturn(true);
-        when(assignmentService.incidentIdsAssignedTo(6L)).thenReturn(List.of(7L));
+        givenAssigned(Set.of(6L), 7L);
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
                 .thenReturn(new IncidentSearchCandidatePage(List.of(candidate(7L, IncidentStatus.IN_PROGRESS)), false));
 
@@ -99,7 +99,7 @@ class StaffIncidentInboxServiceTest {
     @Test
     void search_operatorWithDepartmentAndStatuses_keepsTheStatuses() {
         when(catalogService.departmentExists(6L)).thenReturn(true);
-        when(assignmentService.incidentIdsAssignedTo(6L)).thenReturn(List.of(7L));
+        givenAssigned(Set.of(6L), 7L);
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
                 .thenReturn(new IncidentSearchCandidatePage(List.of(), false));
 
