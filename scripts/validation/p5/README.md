@@ -18,8 +18,8 @@ Usa proyecto/nombres/volúmenes urbanpulse-p5-final, puertos18173/18080/18082/
 18025/19090/13000 en loopback y claves distintas. Si ya hay otro stack441 con
 ese proyecto, se detiene: no lo renombra ni lo elimina. Mantener Exp2 intacto.
 
-Construye en serie y arranca los servicios; después pide la clave AEMET con
-PowerShell Read-Host -AsSecureString. La entrada es oculta. La guarda solo en
+Pide la clave AEMET antes del build largo con PowerShell Read-Host -AsSecureString;
+después construye en serie y arranca. La entrada es oculta. La guarda solo en
 data/p5-final/.env ignorado dentro del worktree de aplicación; nunca en argumentos,
 logs, manifiestos, Git o paquetes. Enter sin clave deja AEMET pendiente. No
 enviar ese fichero ni ejecutar con trazas de shell. JWT se conserva en memoria.

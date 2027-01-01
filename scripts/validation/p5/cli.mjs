@@ -49,6 +49,12 @@ try{
  else atomic(ownerFile,{id:state.id,target});
  const out=join(destination,'work',state.id+'-'+Date.now());workflow=new Workflow(runtime,state,file,out);
  await workflow.recover();
+ // Pedir la única entrada personal antes del build largo; proveedores siguen apagados.
+ const initialConfig=await runtime.config();
+ if(!values['without-providers']&&!values['without-aemet']&&!initialConfig.services['external-data-service'].environment.AEMET_API_KEY){
+  if(process.platform!=='win32')fail('AEMET_PROMPT_REQUIRES_WINDOWS');
+  await runtime.command('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',join(toolRoot,'scripts/validation/p5/read-secret.ps1'),'-EnvFile',runtime.envFile],{interactive:true,timeout:600000});
+ }
  if(!state.cases.build||state.cases.build.status!=='superado'){
   console.log('Construyendo Dockerfiles en serie; se conservara el resultado aunque falle la red.');
   if(!await workflow.check('build',async()=>{await runtime.mutate(['build'],{timeout:1800000});return {status:'superado',scope:'Dockerfiles estandar'};}))fail('BUILD_FAILED');
@@ -62,10 +68,6 @@ try{
  let config=await runtime.config();
  workflow.evidence('configuracion-publicable',{project:PROJECT,sha:APP_SHA,remote:config.services.backend.environment.URBANPULSE_CONTEXT_MODE==='remote',destination:config.services.backend.environment.URBANPULSE_DELIVERY_EXTERNAL_DATA_URL,independentDatabase:config.services['external-data-service'].environment.EXTERNAL_DATA_DB_URL,internalKeyMatches:true});
  if(!values['without-providers']){
-  if(!values['without-aemet']&&!config.services['external-data-service'].environment.AEMET_API_KEY){
-   if(process.platform!=='win32')fail('AEMET_PROMPT_REQUIRES_WINDOWS');
-   await runtime.command('powershell.exe',['-NoProfile','-ExecutionPolicy','Bypass','-File',join(toolRoot,'scripts/validation/p5/read-secret.ps1'),'-EnvFile',runtime.envFile],{interactive:true,timeout:600000});
-  }
   config=await runtime.config();const key=!!config.services['external-data-service'].environment.AEMET_API_KEY;
   let env=readFileSync(runtime.envFile,'utf8');env=env.replace(/^EXTERNAL_DATA_URBAN_ENABLED=.*$/m,'EXTERNAL_DATA_URBAN_ENABLED=true').replace(/^EXTERNAL_DATA_AEMET_ENABLED=.*$/m,'EXTERNAL_DATA_AEMET_ENABLED='+String(key&&!values['without-aemet']));writeFileSync(runtime.envFile,env,{mode:0o600});
   await runtime.mutate(['up','-d','--wait','external-data-service'],{timeout:180000});
