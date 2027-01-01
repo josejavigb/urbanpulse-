@@ -13,6 +13,8 @@ export type DuplicateCandidate = Schemas['DuplicateCandidateResponse']
 export type DuplicateCandidatePage = Schemas['CursorPageDuplicateCandidateResponse']
 export type DuplicateDecision = 'confirm' | 'reject'
 export type MergeResult = Required<Schemas['MergeCandidateResponse']>
+/** Lo que se enseña de cada una de las dos incidencias al elegir cuál se queda. */
+export type MergeOption = Required<Pick<Schemas['IncidentResponse'], 'id' | 'title' | 'status'>>
 
 /** Orden de la bandeja (spec search/011). Vacío: por prioridad, el de la API por defecto. */
 export type InboxOrder = 'NEWEST' | 'OLDEST'
@@ -88,4 +90,8 @@ export function mergeDuplicate(candidateId: string, survivorIncidentId: number, 
     body: { survivorIncidentId } satisfies Schemas['MergeCandidateRequest'],
     headers: { 'Idempotency-Key': key },
   })
+}
+
+export function loadMergeOption(incidentId: number, signal?: AbortSignal): Promise<MergeOption> {
+  return apiFetch<MergeOption>(`/api/v1/incidents/${incidentId}`, { signal })
 }
