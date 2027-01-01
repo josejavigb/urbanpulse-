@@ -7,6 +7,8 @@
 # "Después" es el último commit (HEAD), no el árbol de trabajo. "Antes" es el commit de develop del que sale la rama;
 # se puede elegir otro con BEFORE=<commit>.
 # --quick solo comprueba que el guion funciona, con 1.000 incidencias: sus cifras no valen.
+# SIZES=1000000 mide solo ese tamaño, por ejemplo para seguir tras un corte.
+# PostgreSQL usa como mucho 2,5 GB (DB_MEMORY): sin límite, su caché de disco puede dejar sin memoria un equipo de 16 GB.
 # --clean borra los contenedores, la red, el volumen y las imágenes de este guion, y nada más.
 # Los datos se conservan en el volumen para no cargarlos otra vez: con 1.000.000 tardan unos 20 minutos.
 set -euo pipefail
@@ -17,7 +19,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/../../.."
 
 fail() { echo "run.sh: $*" >&2; exit 1; }
 
-SIZES="100000 1000000" REPETITIONS=3 START=30 WARMUP=10 MEASURE=60 NOTE="" CLEAN=false
+SIZES="${SIZES:-100000 1000000}" REPETITIONS=3 START=30 WARMUP=10 MEASURE=60 NOTE="" CLEAN=false
 case "${1:-}" in
   "") ;;
   --quick) SIZES=1000 REPETITIONS=1 START=3 WARMUP=2 MEASURE=5
@@ -30,6 +32,7 @@ HERE=scripts/performance/inbox-department
 LABEL=urbanpulse.inbox-department-bench
 NAME=inbox-department-bench
 NETWORK=$NAME-net VOLUME=$NAME-pgdata DB=$NAME-db APP=$NAME-app K6=$NAME-k6 IMAGE=$NAME
+DB_MEMORY="${DB_MEMORY:-2500m}"
 
 # --- Solo se toca lo que lleva la etiqueta de este guion ---
 exists() { docker "$1" inspect "$2" >/dev/null 2>&1; }
@@ -84,9 +87,10 @@ psql_db() { docker exec -i "$DB" psql -X -q -v ON_ERROR_STOP=1 -U postgres -d "$
 value() { psql_db -At -c "$1"; }
 
 if exists container "$DB"; then
+  docker update --memory "$DB_MEMORY" --memory-swap "$DB_MEMORY" "$DB" >/dev/null
   docker start "$DB" >/dev/null
 else
-  docker run -d --name "$DB" --label "$LABEL=true" --network "$NETWORK" --cpus 2 --shm-size 256m \
+  docker run -d --name "$DB" --label "$LABEL=true" --network "$NETWORK" --cpus 2 --memory "$DB_MEMORY" --memory-swap "$DB_MEMORY" --shm-size 256m \
     -v "$VOLUME:/var/lib/postgresql/data" -e POSTGRES_PASSWORD=bench postgres:16 >/dev/null
 fi
 # Por TCP: el servidor temporal de la primera inicialización solo escucha en el socket
