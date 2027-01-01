@@ -1,6 +1,6 @@
 # Experimento 4 · Volumen de datos
 
-**Responsables:** Fernando (mediciones e índices) y José (carga por SQL y análisis de `inbox_department`, #229) · **Issues:** #195 y #229 · **Estado:** medido, 24 repeticiones sobre `v0.2.1` entre el 30 y el 31 de diciembre de 2026. Falta el análisis de `inbox_department`
+**Responsables:** Fernando (mediciones e índices) y José (carga por SQL y análisis de `inbox_department`, #229) · **Issues:** #195 y #229 · **Estado:** medido, 24 repeticiones sobre `v0.2.1` entre el 30 y el 31 de diciembre de 2026
 
 Carga de datos: spec [`incidents/010`](../specs/incidents/010-carga-de-datos-por-sql/spec.md) · Plantilla: [plantilla común](plantilla-experimento.md)
 
@@ -159,7 +159,7 @@ Solo se miden con índices. No dependen del tamaño de la base, como se esperaba
 
 ### Bandeja por departamento (`inbox_department`)
 
-Solo los datos; el análisis es de José (#229).
+Solo los datos; el análisis está en las [conclusiones](#bandeja-por-departamento).
 
 | Operación | Incidencias | p50 sin → con (ms) | Bajada p50 | p95 sin → con (ms) | Bajada p95 |
 |---|---:|---:|---:|---:|---:|
@@ -322,7 +322,29 @@ Con índices, el primer punto marca un 70 % y desde el segundo es del 100 %: Pos
 
 ### Bandeja por departamento
 
-Pendiente de José (#229): el análisis de `inbox_department` y la decisión sobre D-L8.
+#### Lo medido
+
+- **Cumple el SLO de lectura hasta 100.000 incidencias y no con 1.000.000.** Dónde deja de cumplirlo, entre esos dos tamaños, no se ha medido. Con índices:
+
+  | Incidencias | p50 (SLO 200 ms) | p95 (SLO 500 ms) | p99 (SLO 1.000 ms) |
+  |---:|---:|---:|---:|
+  | 100.000 | 36,2 | 56,5 | 62,4 |
+  | 1.000.000 | **694,7** | **798,6** | 872,0 |
+
+- **Lo lento es filtrar por departamento, no la bandeja.** Con 1.000.000, el p50 de `inbox_default` es de 8,5 ms.
+- **Los índices de la 014 ayudan, pero no bastan:** con 1.000.000, el p50 baja de 3.115,1 a 694,7 ms.
+
+#### Lo que apunta el código, sin demostrar
+
+- **Causa probable: cada petición carga en memoria todas las incidencias asignadas al departamento.** `AssignmentService.incidentIdsAssignedTo` devuelve todos sus ids, también los de las cerradas, y `StaffIncidentInboxService` los usa para filtrar como mucho 100 incidencias (cinco lotes de 20). El coste crece con el departamento, no con la página.
+- **No parece que falte un índice.** Esa consulta ya tiene el suyo, `assignments_department_active_idx`, y estaba en las dos condiciones.
+- **La página que mide k6 sale vacía.** k6 entra como operador y no envía estados, así que pide solo `REPORTED` y `VALIDATED`, y una incidencia asignada ya no vuelve a ninguno de los dos. La petición lee los lotes sin encontrar nada. Con otros estados podría leer menos lotes, pero cargaría la misma lista.
+
+#### Lo que falta para demostrarlo
+
+El `EXPLAIN` de la consulta de asignaciones: no está en este experimento ni en el repositorio. En la #229 hay [una medición anterior](https://github.com/josejavigb/urbanpulse-/issues/229#issuecomment-7440382110), sin el plan y en otras condiciones: 117 ms con 1.000.000 (687 en frío). Sin ese dato no se sabe qué parte del tiempo es de PostgreSQL y cuál de llevar la lista a la aplicación.
+
+La deuda [D-L8](../specs/lifecycle/deuda-tecnica.md) sigue abierta.
 
 ### Límites
 
