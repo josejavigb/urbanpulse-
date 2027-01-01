@@ -1,0 +1,2 @@
+# run.sh se ejecuta con bash: con CRLF no funciona en Linux
+*.sh text eol=lf

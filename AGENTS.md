@@ -64,6 +64,8 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0012: frontend web React + TypeScript + Vite con mapas Leaflet. Sustituye a 0009 y a la parte de cliente de 0011.
   - 0004: eventos de dominio en proceso, con el registro JDBC de Spring Modulith.
   - 0006: cálculo geoespacial en la aplicación (`shared.geo`), sin PostGIS.
+  - 0017: observaciones AEMET históricas elegibles, máximo inicial 6 h/25 km y refresco PT1H. Aceptado en #402.
+  - 0034: amplía 0006 con copias geo puras equivalentes por proceso, mismos fixtures/casos/valores.
   - 0013: correo como segundo canal de notificaciones, con Spring Mail por SMTP y Mailpit en local.
   - 0019: `search` solo puede usar de `lifecycle` `AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07 y ámbito del técnico en el panel), escuchar sus eventos de estado, prioridad y asignación para la tabla de resumen del panel (DD-006) y leer con el método paginado del relleno las fechas de resolución y cierre y el departamento activo. Sustituye a 0014.
   - 0015: `search` puede listar distritos y filtrar lotes acotados de incidencias mediante `urbancontext.UrbanContextService` (RF07).
@@ -73,6 +75,8 @@ Según el campo `status` de cada ADR. Índice completo en `docs/architecture/adr
   - 0027: observabilidad con Actuator y Micrometer en un puerto de gestión interno, logs JSON con `requestId`, Prometheus, Grafana y `postgres_exporter` (perfil `observability`) y k6 en contenedor (perfil `loadtest`).
   - 0029: el reporte del ciudadano se separa de la incidencia operativa: tabla `reports`, varios reportes por incidencia, unión decidida por un operador desde un candidato de `search` (`IncidentService.merge`) y separación reversible con `POST /incidents/{id}:split`. El id de `/incidents/{id}` es el del reporte para el ciudadano y el de la incidencia operativa para el personal (spec `incidents/018`, en dos PR).
   - 0031: adjuntos nuevos en un almacén de objetos privado compatible con S3 (SeaweedFS en local, Amazon S3 en el despliegue), con subida y descarga por el backend, detrás del puerto `AttachmentStorage`. Sustituye a 0010. Implantado (spec `incidents/019`): los adjuntos anteriores se siguen leyendo del disco.
+  - 0032: caché en la memoria del servicio de auditoría (Caffeine con Spring Cache, 60 s), solo para `state-durations`.
+  - 0033: caché en memoria (Caffeine y Spring Cache) de los indicadores del panel, 30 s, en el monolito y solo para la consulta sin límite de departamento. `IndicatorsCalculator.everything` es lo único que se guarda: no la llames para un técnico (spec `search/015`). Salvo estas dos cachés, lo demás sigue sin caché (0027).
   - Segunda iteración, que se implanta en la etapa 4 (`workspace.dsl` los dibuja como `Futuro` hasta que existan):
     - 0020: servicio de auditoría con su propia base de datos (`audit-db`), registro de solo añadir y tablas resumen, alimentado desde el registro de eventos del monolito.
     - 0021: rol `AUDITOR`, que solo lee la auditoría y no hereda permisos.
@@ -149,7 +153,7 @@ Reglas de módulos (ADR-0003):
   - P5 → P2 (solo sus eventos), P1
   - P3 implementa `incidents.TechnicianIncidentAccess` (spec `incidents/011`); es la única interfaz de un módulo que implementa otro
 - Lo que no debe bloquear una petición (RF26, RF14, RF16) se comunica con eventos (ADR-0004).
-- Distancias y geometría con **una sola implementación** compartida (ADR-0006, la mantiene P5). No reimplementes Haversine.
+- Distancias y geometría con **una implementación por proceso** (ADR-0034 amplía ADR-0006, la mantiene P5): shared.geo en el monolito y copia pura equivalente en datos externos, con los mismos fixtures/casos/valores de prueba. Los módulos de un mismo proceso comparten su implementación; no reimplementes Haversine en cada bloque.
 - Trabaja dentro de tu bloque. Si necesitas cambiar el de otro, decláralo en el plan para que su dueño lo revise.
 
 ## Convenciones
@@ -182,7 +186,7 @@ Cuando una spec toma una decisión a conciencia que puede dar problemas más ade
 - Cero pushes directos a `develop` y a `main`. Para integrar hace falta el CI en verde y 1 revisión.
 - Mensajes con Conventional Commits, en inglés: `feat(incidents): create incident`. El tipo del commit (`feat`, `fix`, `docs`, `refactor`, `test`…) no tiene que coincidir con el prefijo de la rama.
 - PR pequeño, con la spec enlazada si la hay y con el Issue (`Closes`/`Refs`).
-- Cada PR no trivial añade una entrada en `[Unreleased]` de `CHANGELOG.md` (funcionalidad, arreglo, contrato o proceso del equipo).
+- Las PR no editan `CHANGELOG.md`. Cada PR no trivial (funcionalidad, arreglo, contrato o proceso del equipo) añade `changelog.d/<issue>-<slug>.md` con su categoría y su entrada. Quien prepara una versión los pasa a `CHANGELOG.md` y borra los ficheros (`changelog.d/README.md`).
 - No hagas commit ni push si la persona no lo pide.
 
 ## Issues y Project

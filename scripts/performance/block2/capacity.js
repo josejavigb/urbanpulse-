@@ -21,7 +21,7 @@ export const options = buildOptions({ scenarios: binding.scenarios, operations: 
 for (const level of binding.levels) {
   for (const [key, value] of Object.entries(options.thresholds)) {
     if (key.includes('phase:measure}') && !key.includes('scenario:')) {
-      options.thresholds[key.replace('}', `,scenario:${level.scenario}}`)] = value;
+      options.thresholds[key.slice(0, -1) + `,scenario:${level.scenario}}`] = value;
     }
   }
   // Fuerza las submétricas oficiales de contadores, sin convertir ningún descarte en SLO inventado.

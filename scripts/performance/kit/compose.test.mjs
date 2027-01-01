@@ -12,7 +12,7 @@ const runScript = readFileSync(new URL('../run.sh', import.meta.url), 'utf8')
 function compose(args, variables = {}) {
   const env = { ...process.env, COMPOSE_DISABLE_ENV_FILE: '1', ...variables }
   for (const name of Object.keys(env)) {
-    const ours = /^(URBANPULSE_|BACKEND_|COMPOSE_(PROFILES|FILE|PROJECT_NAME)$)/.test(name)
+    const ours = /^(URBANPULSE_|BACKEND_|POSTGRES_EXPORTER_|DB_NAME$|COMPOSE_(PROFILES|FILE|PROJECT_NAME)$)/.test(name)
     if (ours && !(name in variables)) delete env[name]
   }
   const result = spawnSync('docker', ['compose', ...args], { cwd: root, encoding: 'utf8', env })
@@ -88,4 +88,22 @@ test('benchBackend_keepsReconciliationEnabled', () => {
   assert.doesNotMatch(runScript, /RECONCILE_CRON|reconcile-cron/i)
   const application = readFileSync(new URL('../../../src/main/resources/application.yml', import.meta.url), 'utf8')
   assert.match(application, /reconcile-cron: \$\{URBANPULSE_ATTACHMENTS_RECONCILE_CRON:0 \*\/10 \* \* \* \*\}/)
+})
+
+const exporterUri = variables =>
+  JSON.parse(compose(['--profile', 'observability', 'config', '--format', 'json'], variables))
+    .services['postgres-exporter'].environment.DATA_SOURCE_URI
+
+test('defaultExporter_readsTheDevelopmentDatabase', () => {
+  assert.equal(exporterUri(), 'postgres:5432/urbanpulse?sslmode=disable')
+})
+
+test('benchExporter_readsTheMeasuredDatabase', { tag: 'regression' }, () => {
+  // Las estadísticas por tabla de PostgreSQL son de cada base: el exportador tiene que leer la que mide run.sh (#439)
+  const database = runScript.match(/^DATABASE=(\S+)/m)?.[1]
+  assert.equal(database, 'urbanpulse_bench')
+  const recreate = runScript.match(/^\s*POSTGRES_EXPORTER_DB_NAME="\$DATABASE"[^\n]*postgres-exporter[^\n]*$/m)
+  assert.ok(recreate, 'run.sh debe recrear postgres-exporter apuntando a $DATABASE')
+  assert.match(recreate[0], /--no-deps/)
+  assert.equal(exporterUri({ POSTGRES_EXPORTER_DB_NAME: database }), 'postgres:5432/urbanpulse_bench?sslmode=disable')
 })

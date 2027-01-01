@@ -89,6 +89,8 @@ La razón principal: los indicadores necesitan datos de tres módulos (estado y 
 | RC-01 | Restricción | La solución más sencilla que cumpla los atributos de calidad (enunciado) | Sin librerías nuevas en el frontend ni piezas nuevas en el backend | Alta |
 | RC-02 | Restricción | Fronteras entre módulos (ADR-0003) | `search` no lee tablas de otros módulos. Consumir eventos de `lifecycle` y del contexto, y el método paginado de `lifecycle`, amplía lo que permiten ADR-0014 y ADR-0015: se declara en su ADR (sección 8), porque `ModularityTests` no lo detecta (`search` no tiene `allowedDependencies`) | Alta |
 
+**Nota (2026-12-28), sobre RC-01:** los indicadores del operador se guardan 30 s en la memoria de la aplicación, con Caffeine y Spring Cache ([ADR-0033](../architecture/adrs/0033-guardar-en-cache-los-indicadores-del-panel.md)).
+
 ## 5. Arquitectura actual y dependencias
 
 - **C4 Contexto/Contenedores:** [`workspace.dsl`](../architecture/workspace.dsl). El panel vive en la aplicación web y en el módulo `search` del monolito: no cambia ningún contenedor.
@@ -331,7 +333,7 @@ En local se puede validar todo salvo el comportamiento con la red y los recursos
 | R-2 | Riesgo | La carga por SQL del experimento 4 no rellena `incident_facts` | Indicadores vacíos o falsos al medir | Acordado con José: al terminar la carga se lanza el relleno de `search` (Javi y José) |
 | R-3 | Riesgo | El DD-004 cambia lo que es "una incidencia" después de implementar el panel | Recuentos que cambian de significado | Contrato con `reports` e `incidents` desde el principio (Javi y Fernando) |
 | Q-2 | Pregunta (equipo) | Con el DD-004, ¿los indicadores cuentan incidencias operativas, reportes o los dos? ¿Cómo se cuentan las separaciones? | Contrato de `totals` | Con Fernando (Q-3 del DD-004) |
-| R-4 | Riesgo | `incidentIdsAssignedTo` devuelve todos los ID de un departamento (deuda D-L8) | Con muchos casos asignados, la consulta del técnico se encarece | Medirlo en el experimento 4; si hace falta, paginarlo con José en `lifecycle` (Javi y José) |
+| R-4 | Riesgo | `incidentIdsAssignedTo` devuelve todos los ID de un departamento (deuda D-L8) | Con muchos casos asignados, la consulta del técnico se encarece | Medirlo en el experimento 4; si hace falta, paginarlo con José en `lifecycle` (Javi y José). **Nota (2026-12-28):** medido con 40.013 incidencias asignadas y un año. El p95 es de 436 ms con una petición a la vez y de 1.255 con 4, así que con 4 no cumple los 500 (deuda [D-S6](../specs/search/deuda-tecnica.md)) |
 | Q-4 | Pregunta (equipo) | ¿Se añade `districtId` al mapa cuando exista la tabla de resumen? | Cambio compatible del contrato de la PR #181 | Con Juanjo |
 
 ## 12. Revisión y resultado

@@ -1,5 +1,12 @@
 # Protocolo provisional · Experimentos 2 y 3
 
+**Exp2, acuerdo definitivo29/12:** [matriz y comandos Windows](campaign-v021/README.md).
+Nacho aprueba #414: mapa50/100VUs con10cuentas, cerrado10/25/50/100 y abierto
+40/80/160/320. Altas10/25/50VUs, fijo10/20/40 y creciente10/20/40. Once
+configuraciones ×3repeticiones; kit1.1.0, aplicación/datasetv2/HS256 iguales
+a v0.2.0. No medir hasta tagv0.2.1, igualdad efectiva del PC y cualificación320.
+Los ejemplos restantes son diseño histórico, no cambian esta matriz.
+
 Preparación de #182, no resultados. Ningún valor de carga de los ejemplos es definitivo.
 
 > **Nota (2026-12-10):** con el reparto vigente (`docs/reparto.md`, Q2), el kit común de k6 es de Nacho (spec [`shared/002`](../../../../docs/specs/shared/002-kit-k6-y-linea-base/spec.md), #338): donde aquí dice Fernando para el kit, sus cuentas, sus métricas o sus SLO, léase Nacho. La capacidad sigue siendo de Juanjo y el pico, de Javi. Lo autorizó Juanjo en la revisión de #338.
