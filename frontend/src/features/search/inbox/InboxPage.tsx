@@ -5,7 +5,7 @@ import { Page } from '../../../app/Page'
 import { ApiError } from '../../../api/client'
 import { statusLabels, priorityLabels, type IncidentStatus } from '../../../lib/labels'
 import { messageForError } from '../../../lib/errors'
-import { relativeTime } from '../../../lib/format'
+import { relativeTime, reportsLabel } from '../../../lib/format'
 import { Alert } from '../../../ui/Alert'
 import { Button } from '../../../ui/Button'
 import { Card } from '../../../ui/Card'
@@ -19,7 +19,7 @@ import {
   loadInboxCategories, loadInboxDepartments, loadInboxDistricts, searchInbox,
 } from './inboxApi'
 import type {
-  InboxCategory, InboxDepartment, InboxDistrict, InboxFilters, InboxIncident, InboxOrder,
+  InboxCategory, InboxDepartment, InboxDistrict, InboxFilters, InboxIncident, InboxOrder, MergeResult,
 } from './inboxApi'
 import {
   activeFilterCount, describeFilters, EMPTY_FILTERS, filtersFromParams, filtersToParams, INBOX_ORDERS,
@@ -71,6 +71,10 @@ export function InboxPage() {
   const [error, setError] = useState<unknown>()
   const [failedToken, setFailedToken] = useState<string>()
   const [revision, setRevision] = useState(0)
+  const [merged, setMerged] = useState<MergeResult>()
+  const mergedMessage = useRef<HTMLDivElement>(null)
+  // La tarjeta desde la que se unió puede haber desaparecido: el foco va al resultado, y con él la vista
+  useEffect(() => { if (merged) mergedMessage.current?.focus() }, [merged])
   // Si la URL cambia con la bandeja ya abierta (p. ej. "Bandeja" en la barra inferior), el formulario y la lista
   // pasan a sus filtros: se ajusta durante el render, sin efecto (spec frontend/011, criterio 9)
   const [syncedKey, setSyncedKey] = useState(queryKey)
@@ -83,6 +87,7 @@ export function InboxPage() {
     setFailedToken(undefined)
     setError(undefined)
     setLoading(true)
+    setMerged(undefined)
   }
   const activeSearch = useRef<AbortController | null>(null)
 
@@ -156,6 +161,14 @@ export function InboxPage() {
         ? [...filters.statuses, status]
         : filters.statuses.filter(selected => selected !== status),
     })
+  }
+
+  // La absorbida se quita sin pedir la lista otra vez, para no perder las páginas cargadas (spec frontend/023)
+  function handleMerged(result: MergeResult) {
+    setItems(current => current
+      .filter(item => item.id !== result.absorbedIncidentId)
+      .map(item => item.id === result.survivorIncidentId ? { ...item, reportCount: result.reportCount } : item))
+    setMerged(result)
   }
 
   async function loadMore() {
@@ -344,6 +357,14 @@ export function InboxPage() {
             onChange={order => applyFilters({ ...filters, order: INBOX_ORDERS.find(option => option === order) ?? '' })} />
         </div>
 
+        <div ref={mergedMessage} className="up-inbox__merged" tabIndex={-1} aria-live="polite">
+          {merged && (
+            <Alert tone="info" message={{ title: 'Incidencias unidas.' }}>
+              <Link to={`/incidents/${merged.survivorIncidentId}`}>Abrir la incidencia {merged.survivorIncidentId}</Link>
+            </Alert>
+          )}
+        </div>
+
         {items.length > 0 && (
           <ul className="up-inbox__list" aria-label="Incidencias">
             {items.map(incident => (
@@ -360,6 +381,8 @@ export function InboxPage() {
                         : categoryNames.get(incident.categoryId) ?? `Categoría ${incident.categoryId}`}
                       {' · Creada '}
                       {relativeTime(incident.createdAt)}
+                      {' · '}
+                      {reportsLabel(incident.reportCount)}
                     </p>
                     <div className="up-inbox__incident-footer">
                       {incident.priority
@@ -368,7 +391,7 @@ export function InboxPage() {
                       <span>Actualizada {relativeTime(incident.updatedAt)}</span>
                     </div>
                   </Link>
-                  {user?.role === 'OPERATOR' && <DuplicateCandidates incidentId={incident.id} />}
+                  {user?.role === 'OPERATOR' && <DuplicateCandidates incidentId={incident.id} onMerged={handleMerged} />}
                 </Card>
               </li>
             ))}
