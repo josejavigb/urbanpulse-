@@ -8,13 +8,14 @@ Spec: [spec.md](spec.md) (criterio 8) · Plan: [plan.md](plan.md#la-medición) �
 
 ## Cómo se midió
 
-El 1 de enero de 2027, con las dos versiones en el mismo PC y sobre los mismos datos.
+El 1 de enero de 2027, con las dos versiones en el mismo PC y sobre los mismos datos. Las dos son anteriores a la #446, que cambia los estados por defecto del operador ([límites](#límites)).
 
 - **Qué se mide:** `GET /api/v1/search/incidents` a través de la aplicación, con k6. Son 10 usuarios y una petición por segundo cada uno, durante 60 s.
 - **Repeticiones:** tres por caso, alternando qué versión va primero.
+- **Dos pasadas de las mismas versiones**, una por tamaño. La primera completó las tres repeticiones con 100.000 y se cortó por falta de memoria al cargar 1.000.000. La segunda midió las tres con 1.000.000.
 - **Departamento:** el que tiene más incidencias asignadas, 40.013 y 400.231 según el tamaño.
 - **Máquina:** un portátil (i7-12650H, 16 GB) con Docker Desktop. La aplicación, PostgreSQL 16 y k6 tienen 2 CPU cada uno.
-- **Memoria de PostgreSQL:** limitada a 2,5 GB con 1.000.000 y sin límite con 100.000. El límite es el mismo antes y después.
+- **Memoria de PostgreSQL:** sin límite en la pasada de 100.000 y limitada a 2,5 GB en la de 1.000.000. Dentro de cada pasada es igual antes y después.
 - **Respuestas:** las dos versiones devolvieron lo mismo en 10 páginas por rol y orden, con los dos tamaños.
 
 Cada cifra es la mediana, con el mínimo y el máximo entre paréntesis. Ninguna petición falló. El SLO se cumple si lo cumplen las tres repeticiones.
@@ -77,6 +78,6 @@ El lote tarda casi lo mismo con 100.000 incidencias (0,04 ms con 20 ids) que con
 
 ## Límites
 
-- **El caso «sin estados» del operador salía vacío al medir.** Pedía solo `REPORTED` y `VALIDATED`, que no tienen departamento. Desde la #445 busca en todos los estados y devuelve resultados. Esa combinación no está medida; la más parecida es la de asignadas y en curso.
+- **El caso «sin estados» del operador salía vacío al medir.** Pedía solo `REPORTED` y `VALIDATED`, que no tienen departamento. Desde la #446 busca en todos los estados y devuelve resultados. Esa combinación no está medida; la más parecida es la de asignadas y en curso.
 - **No se compara con los 694,7 ms del [experimento 4](../../../informe-calidad/exp4-volumen.md#bandeja-por-departamento)**, que son de otra máquina. Solo valen juntos el antes y el después de este documento.
-- **Todo corre en el mismo PC, con otros contenedores en marcha.** Sirve para comparar las dos versiones, no para predecir los tiempos en producción.
+- **Todo corre en el mismo PC, con Kubernetes de Docker Desktop en marcha.** Compite por la CPU con las dos versiones. Sirve para comparar las dos versiones, no para predecir los tiempos en producción.
