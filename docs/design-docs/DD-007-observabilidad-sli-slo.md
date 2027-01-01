@@ -71,7 +71,8 @@ La etapa 3 del reparto (métricas y atributos de calidad) depende de esto. El ki
 - N4. **No hay SLA:** no hay clientes externos ni penalizaciones, como explica el temario.
 - N5. **No hay observabilidad de AWS** (CloudWatch). Se decide al desplegar.
 - N6. **No hay cachés** (Redis, Caffeine ni cachés HTTP) en esta iteración. Como dice el temario, una caché solo se añade si una medición lo justifica. Si los experimentos señalan una lectura cara y repetida (por ejemplo, los indicadores del panel o los catálogos), se propone con su ADR y se mide antes y después: aciertos, p95 y p99, carga de la base de datos y evicciones.
-  **Nota (2026-12-28):** los indicadores del panel ya tienen caché para el operador y el administrador, porque sin ella no cumplen los 500 ms. La medición y la decisión, en el [ADR-0033](../architecture/adrs/0033-guardar-en-cache-los-indicadores-del-panel.md).
+  - *(27 de diciembre de 2026)* Primera caché: el tiempo en cada estado, en el servicio de auditoría, 60 s. La medición la justifica, porque con cuatro consultas a la vez su p95 pasa de 500 ms en la base de datos. La decisión, en el [ADR-0032](../architecture/adrs/0032-guardar-en-cache-el-tiempo-en-cada-estado.md), y las cifras de antes y después, en su [medición](../specs/lifecycle/025-cache-de-indicadores/medicion.md).
+  - *(28 de diciembre de 2026)* Segunda caché: los indicadores del panel, en el monolito, 30 s y solo para el operador y el administrador sin filtro de departamento, porque sin ella no cumplen los 500 ms. La medición y la decisión, en el [ADR-0033](../architecture/adrs/0033-guardar-en-cache-los-indicadores-del-panel.md). Lo demás sigue sin caché.
 
 **Dentro del alcance:** métricas, logs y alertas del monolito y de los dos servicios nuevos; el entorno de Prometheus y Grafana; los SLI y SLO; el kit común de k6; y el experimento 1.
 

@@ -153,7 +153,7 @@ class ActionRulesTest {
 
     @Test
     void availableTo_incidentThatCannotBeSeen_propagates404() {
-        when(incidentService.findForCurrentUser(42L)).thenThrow(new IncidentNotFoundException(42L));
+        when(incidentService.currentIncidentIdOf(42L)).thenThrow(new IncidentNotFoundException(42L));
 
         assertThatThrownBy(() -> rules.availableTo(42L)).isInstanceOf(IncidentNotFoundException.class);
     }
@@ -224,7 +224,8 @@ class ActionRulesTest {
 
     private void givenViewer(Role role, IncidentStatus status) {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(role));
-        when(incidentService.findForCurrentUser(42L)).thenReturn(incident(status));
+        when(incidentService.currentIncidentIdOf(42L)).thenReturn(42L);
+        when(incidentService.findById(42L)).thenReturn(incident(status));
     }
 
     private static IncidentResponse incident(IncidentStatus status) {

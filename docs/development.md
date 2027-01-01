@@ -127,6 +127,23 @@ Sin Node, escribe la línea a mano con un valor largo que te inventes.
 
 El servicio de auditoría comprueba los tokens con la misma `JWT_PUBLIC_KEY` de tu `.env`. Cómo consultarlo, en [su README](../services/audit/README.md#consultar).
 
+Para el contexto urbano, Compose usa el microservicio (`remote`). Antes de
+arrancar la demo, configura en el `.env` privado una `EXTERNAL_DATA_SERVICE_KEY`
+larga y aleatoria, compartida por backend y servicio externo, y
+`EXTERNAL_DATA_URBAN_ENABLED=true`. No imprimas ni subas ese fichero. Los valores
+por defecto (clave vacía y fuentes desactivadas) no acreditan contexto disponible:
+las nuevas altas pueden quedar con la entrega pendiente, sin contexto ni distrito.
+Espera a que termine la primera importación municipal antes de generar la demo.
+La importación local del monolito no sustituye este paso en modo remoto.
+
+Para mostrar meteorología real, configura además `EXTERNAL_DATA_AEMET_ENABLED=true`,
+`AEMET_API_KEY` y la estación autorizada, solo en el servicio externo. Sin clave
+o sin observación elegible se muestra ausencia; no se inventan datos. Configuración,
+salud y recuperación: [despliegue](deployment.md#contexto-remoto-y-aemet-urbancontext013014)
+y [validación de014](specs/urbancontext/014-entrega-contexto/validacion-despliegue.md).
+Estos pasos son para desarrollo/entrega final: nunca en el worktree de Exp2 ni
+durante sus mediciones en el mismo ordenador.
+
 ```bash
 docker compose --profile app up -d --build
 ```
@@ -270,7 +287,7 @@ A los 10 segundos de arrancar descarga barrios, distritos y paradas de la EMT (h
 Para ver la aplicación con contenido, `scripts/demo-data/generate.mjs` crea 300 ciudadanos y 2.000 incidencias en todos los estados, con fotos, comentarios, prioridades, asignaciones y algunas casi repetidas. Llama a la API como lo haría la gente, así que también salen los avisos, los correos, la auditoría, el contexto urbano y los candidatos a duplicado.
 
 1. Empieza con la base de datos vacía: `docker compose down -v` y `docker compose up -d`.
-2. Arranca el backend con el perfil `dev` y, si quieres barrio, distrito y activos cercanos, con la importación de los datos abiertos activada (apartado anterior). Espera a que termine, alrededor de un minuto después de arrancar: el contexto se calcula al crear cada incidencia.
+2. Arranca el backend con el perfil `dev`. Si usas Compose, configura y verifica el microservicio como indica «Toda la aplicación con Docker»; si arrancas la aplicación en modo `local`, activa la importación municipal del apartado anterior. Espera a la primera copia válida antes de generar incidencias: el contexto se calcula al crearlas. La entrega final debe probarse con el microservicio remoto realmente activo.
 3. Desde la raíz del repositorio, con Node 22:
 
    ```bash

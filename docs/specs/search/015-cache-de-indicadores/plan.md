@@ -80,7 +80,7 @@ spring:
 - Ficheros:
   - los de la [tabla de la spec](spec.md#documentos-que-dejan-de-ser-ciertos)
   - `docs/architecture/adrs/README.md` y la lista de ADR de `AGENTS.md`
-  - `docs/specs/search/deuda-tecnica.md`: D-S5, D-S6 y D-S7
+  - `docs/specs/search/deuda-tecnica.md`: D-S6, D-S7 y D-S8
   - `docs/specs/search/spec.md`, `scripts/performance/README.md` y `CHANGELOG.md`
 - Verificar: los enlaces relativos existen.
 - [x] Hecho

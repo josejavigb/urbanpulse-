@@ -1,4 +1,4 @@
-# Acuerdos y dependencias de F4 · corte del 26/12/2026
+# Acuerdos y dependencias de F4 · corte del 27/12/2026
 
 Refs #243, #197 y #389. Separa arquitectura aceptada, contratos de integración
 pendientes y validación externa. RF04/#335 se atiende después del servicio
@@ -27,7 +27,7 @@ obligatorio, sin cerrar D-05 ni declararlo implementado.
 [Spec y plan 012](spec.md): proceso Spring Boot, PostgreSQL propio, health,
 configuración, métricas/logs, Docker/CI y contrato vacío. Fernando y José
 aprobaron expresamente spec y plan en #391 el 26/12; se implementa sobre
-develop 0a393cb9. No invoca P2 ni cambia foto/distrito/UUID.
+develop 0a393cb9; código ya integrado en #391. No invoca P2 ni cambia foto/distrito/UUID.
 
 ## Qué pedir hoy a Fernando
 
@@ -36,14 +36,14 @@ develop 0a393cb9. No invoca P2 ni cambia foto/distrito/UUID.
    30; no se toma esa previsión como contrato/evento ya implementado.
 3. **Propuesta de Fernando compatible con P5:** conservar foto por id original
    de reporte; detalle unido usa superviviente; separado usa foto del reporte
-   separado con IncidentReportSplit. Falta conformidad de Nacho/Javier sobre
-   lectura/selección y desorden. Se desarrolla en [014](../014-entrega-contexto/spec.md).
+   separado con IncidentReportSplit. Fernando confirmó referencia persistida tras split aunque falte la foto,
+   ausencia sin herencia y conservación histórica; Javier está conforme. Se desarrolla en [014](../014-entrega-contexto/spec.md).
 4. **Retrospectiva aplazada:** P5 acepta la propuesta para despliegue con datos
    nuevos y registra D-UC5 abierta; no se eliminan fotos existentes ni se
    inventan fotos antiguas. No se pide una fachada de backfill para esta entrega.
 5. **Nuevo acuerdo concreto con Nacho/Fernando:** el cliente común no devuelve
-   el cuerpo de resolución. 014 propone su ampliación mínima, con sus mismas
-   garantías; no se implementa un cliente paralelo ni se anticipa su aprobación.
+   el cuerpo de resolución. Fernando aprueba un método nuevo sin cambiar deliver; falta conformidad de
+   Nacho. No se implementa un cliente paralelo ni se modifica auditoría.
 
 ## Dos specs siguientes, sin fragmentación adicional
 
@@ -52,8 +52,9 @@ develop 0a393cb9. No invoca P2 ni cambia foto/distrito/UUID.
 - [014 · Entrega e identidad](../014-entrega-contexto/spec.md): recibos/foto,
   integración durable, seguridad y distritos. Sin relleno retrospectivo.
 
-Ambas son borradores. Los planes se redactan cuando se resuelvan sus preguntas
-de contrato, siguiendo feature-workflow. Las muestras AEMET reales ya están
+Ambas siguen borradores. Se presenta un plan propuesto de 013 junto a su
+política concreta por petición expresa, pendiente de aprobación; no habilita
+build mientras falte revisión. 014 espera el contrato común restante. Las muestras AEMET reales ya están
 contrastadas en 013, con ruta pública y descarga 17:08 UTC confirmadas; no se
 vuelven a pedir esos datos. La clave permanece privada.
 
@@ -65,16 +66,16 @@ urbanas ya conocidas: se retoma después, con su fuente municipal verificada.
 | Decisión | Estado | Responsable | Bloquea |
 |---|---|---|---|
 | Una implementación geo para monolito y servicio | Q-3 de DD-002 abierta; módulo Java mínimo es propuesta | Nacho/Juanjo | Extraer resolver/compilar geometría, no base ni validación de fuentes |
-| Copia mínima de distritos, 0/1/N, versión y sincronización | Fachada actual conserva ADR-0015; #374/#375 no definen el despliegue externo | Nacho/Javi/Juanjo | Retirar catálogos locales/activar consumidores, no base |
+| Copia mínima de distritos, 0/1/N, versión y sincronización | Javier confirma evento incidentId/districtIds completo/occurredAt; copia externa aún por cerrar | Nacho/Javi/Juanjo | Retirar catálogos locales/activar consumidores, no base |
 | eventId persistido una vez, recibos/huella, reenvío y retención | Sobre/cliente existen; contrato de contexto específico no aprobado | Fernando/Nacho/Juanjo | Receptor/emisor de contexto y corte; no duplicar cliente común |
-| Fotos degradadas inmutables o revisión posterior separada | Q-7 sin cierre | Javi/Fernando/Juanjo | Completar una foto aceptada, no preservar las actuales |
+| Fotos degradadas | Resuelto: sin cambios esta entrega; D-UC6 | Fernando/Juanjo | Revisión posterior aplazada, no conservar fotos ni resolver referencias tardías |
 | AEMET observada, no predicción | ADR-0017 proposed, no aceptado | Juanjo y revisores | Implementar el producto meteorológico elegido |
-| Producto/estación, campos, fechas/unidades, cobertura/licencia/cuota reales | Muestras 6175X y metadatos contrastados en 013; ausencia 6172X comunicada. Cuota/límites aún pendientes | Juanjo y revisores | Parser/fixtures reales/elegibilidad/cadencia/retención |
-| Presupuesto total de refresco/429 y uso del patrón Resilience4j | Patrón aceptado; parámetros del proveedor pendientes | Nacho/Juanjo | Activación con proveedor, no base/operación |
+| Producto/estación, campos, fechas/unidades, cobertura/licencia/cuota reales | Muestras 6175X y metadatos contrastados en 013; ausencia 6172X comunicada. Límites configurables delegados por Fernando: propuesta 6 h/25 km/1 h/7 d en ADR-0017 y 013; cuota contractual no acreditada | Juanjo y revisores | Parser/fixtures reales/elegibilidad/cadencia/retención |
+| Presupuesto total de refresco/429 y uso del patrón Resilience4j | Patrón aceptado; presupuesto local propuesto 6 HTTP/h por clave, no cuota del proveedor | Nacho/Juanjo | Activación con proveedor, no base/operación |
 
 ## Orden de entrega y medición
 
-1. Implementar/verificar la base desplegable 012 ya aprobada.
+1. Base 012 implementada e integrada (#391); no es un bloqueo pendiente.
 2. Verificar muestra AEMET y resolver empaquetado geo; aprobar incremento de
    importación urbana, normalización, persistencia y refresco con fallos/rollback.
 3. Aprobar ADR-0017 y spec de producto meteorológico, con evidencia saneada y

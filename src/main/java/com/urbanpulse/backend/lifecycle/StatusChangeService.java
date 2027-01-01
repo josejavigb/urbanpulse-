@@ -1,7 +1,7 @@
 package com.urbanpulse.backend.lifecycle;
 
 import com.urbanpulse.backend.identity.CurrentUserService;
-import com.urbanpulse.backend.identity.Role;
+import com.urbanpulse.backend.incidents.IncidentLockedException;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -79,12 +79,12 @@ public class StatusChangeService {
         return rejected;
     }
 
-    /** Pide información sin cambiar el estado, así que no pasa por changeStatus (decisión 2). */
+    /** Pide información sin cambiar el estado, así que no pasa por changeStatus (decisión 2). 404 si está absorbida. */
     @Transactional
     public IncidentResponse requestInfo(Long incidentId, String reason) {
 
         currentUserService.requireAnyRole(LifecycleAction.REQUEST_INFO.allowedRoles());
-        IncidentResponse incident = incidentService.findByIdForUpdate(incidentId);
+        IncidentResponse incident = lockCurrent(incidentId);
         actionRules.require(LifecycleAction.REQUEST_INFO, incident);
         Long actorId = currentUserService.currentUserId();
         StatusChange saved = statusChangeRecorder.record(StatusChange.record(incidentId, actorId,
@@ -148,21 +148,16 @@ public class StatusChangeService {
         return true;
     }
 
-    /** Reabre una incidencia: el ciudadano, solo las suyas (404 si es ajena); el operador, cualquiera. */
+    /** Reabre una incidencia: el ciudadano, desde su reporte (404 si es ajeno); el operador, cualquiera. */
     @Transactional
-    public IncidentResponse reopen(Long incidentId, String reason) {
-
-        currentUserService.requireAnyRole(LifecycleAction.REOPEN.allowedRoles());
-        if (currentUserService.currentUserRoles().contains(Role.CITIZEN)) {
-            incidentService.findForCurrentUser(incidentId);
-        }
-        return lockAndApply(LifecycleAction.REOPEN, incidentId, reason);
+    public IncidentResponse reopen(Long id, String reason) {
+        return changeCurrent(LifecycleAction.REOPEN, id, reason);
     }
 
-    /** El ciudadano que la reportó confirma la resolución y se cierra (spec 016); 404 si es ajena. */
+    /** Un ciudadano que la reportó confirma la resolución y se cierra (spec 016); 404 si el reporte es ajeno. */
     @Transactional
-    public IncidentResponse confirm(Long incidentId) {
-        return changeVisible(LifecycleAction.CONFIRM, incidentId, CONFIRMATION_REASON);
+    public IncidentResponse confirm(Long reportId) {
+        return changeCurrent(LifecycleAction.CONFIRM, reportId, CONFIRMATION_REASON);
     }
 
     /**
@@ -204,6 +199,33 @@ public class StatusChangeService {
         currentUserService.requireAnyRole(action.allowedRoles());
         incidentService.findForCurrentUser(incidentId);
         return lockAndApply(action, incidentId, reason);
+    }
+
+    /** Para las acciones del ciudadano: cambia la incidencia vigente de su reporte (spec 029). */
+    private IncidentResponse changeCurrent(LifecycleAction action, Long id, String reason) {
+
+        currentUserService.requireAnyRole(action.allowedRoles());
+        IncidentResponse incident = lockCurrent(id);
+        actionRules.require(action, incident);
+        applyTransition(action, currentUserService.currentUserId(), incident.id(), reason);
+        // La incidencia lleva los datos de un reportante, que puede ser otro: se devuelve lo que ve quien lo pide
+        return incidentService.findForCurrentUser(id);
+    }
+
+    /**
+     * Bloquea la incidencia vigente de id y vuelve a resolverla, porque mientras esperaba se ha podido unir o separar
+     * (spec 029).
+     *
+     * @throws IncidentLockedException si el reporte ya es de otra incidencia
+     */
+    private IncidentResponse lockCurrent(Long id) {
+
+        Long incidentId = incidentService.currentIncidentIdOf(id);
+        IncidentResponse locked = incidentService.findByIdForUpdate(incidentId);
+        if (!incidentService.currentIncidentIdOf(id).equals(incidentId)) {
+            throw new IncidentLockedException(id);
+        }
+        return locked;
     }
 
     /** Comprueba la acción con la fila bloqueada y la aplica con el usuario actual como actor. */

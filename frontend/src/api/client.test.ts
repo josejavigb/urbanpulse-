@@ -42,6 +42,21 @@ describe('apiFetch', () => {
     expect(authorization).toBeNull()
   })
 
+  it('manda las cabeceras que se le pasan, sin dejar pisar las suyas', async () => {
+    let headers = new Headers()
+    server.use(http.post('*/api/v1/incidents/1\\:split', ({ request }) => {
+      headers = request.headers
+      return HttpResponse.json({})
+    }))
+    saveSession('token-de-prueba', 3600)
+
+    await apiFetch('/api/v1/incidents/1:split', { method: 'POST', body: {}, headers: { 'Idempotency-Key': 'clave', authorization: 'otro', 'content-type': 'text/plain' } })
+
+    expect(headers.get('Idempotency-Key')).toBe('clave')
+    expect(headers.get('Authorization')).toBe('Bearer token-de-prueba')
+    expect(headers.get('Content-Type')).toBe('application/json')
+  })
+
   it('convierte un ProblemDetail en ApiError con su code, errors[] y requestId', async () => {
     server.use(http.post('*/api/v1/auth/register', () => HttpResponse.json({
       status: 422, code: 'VALIDATION_ERROR', requestId: 'req-42',

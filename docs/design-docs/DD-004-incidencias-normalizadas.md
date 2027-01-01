@@ -186,7 +186,7 @@ Son verificaciones futuras, no resultados ejecutados. Tests unitarios, web, Test
 - **Resolución de Q-1.** José confirmó que la incidencia separada empieza en `REPORTED` y sin técnico. El 29/11 se incorporaron al contrato y a las pruebas la entrada inicial, la consulta del historial en el origen, el aviso al reportante separado y la confirmación o reapertura por cualquier reportante vinculado (§§7.2–7.4 y 10). José lo confirmó al aprobar la PR #212.
 - **Validación del profesor (1 de diciembre):** le vale HTTP con *outbox*, pide un contenedor para cada base de datos (DD-001) y la entrega final es a principios de enero. No revisa el detalle de cada DD; las demás preguntas las decide el equipo.
 - **Decisiones registradas:** ninguna todavía; los ADR de la sección 8 se escriben ahora, tras la validación del 1 de diciembre.
-- **Diferencias observadas tras implementar:** no aplica, implementación pendiente.
+- **Diferencias observadas tras implementar (2026-12-29):** la incidencia separada empieza sin historial, sin la entrada inicial que describen §§7.2 a 7.4 y 10. La auditoría une las dos por su UUID, y el motivo del operador no se guarda (deuda D-38 de [`incidents`](../specs/incidents/deuda-tecnica.md)). Los destinatarios de un aviso se leen al crearlo, no al producirse el cambio (spec [`lifecycle/029`](../specs/lifecycle/029-avisar-a-todos-los-reportantes/spec.md)).
 
 ## Checklist de aprobación
 

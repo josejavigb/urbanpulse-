@@ -13,8 +13,11 @@ El kit común de la etapa 3 (spec [`shared/002`](../../docs/specs/shared/002-kit
 | `kit/` | Lo común. Los `.mjs` son lógica pura (los importan k6 y Node, y tienen tests `node:test`); los `.js`, solo k6 |
 | `run.sh` | Ejecuta una condición de un experimento: restaura, arranca el backend, espera al reposo y mide |
 | `exp1-baseline/` | Experimento 1: línea base de las ocho operaciones (Nacho) |
+| `exp3-spike/` | Experimento 3: pico de altas mientras se consulta el mapa, y recuperación (Javi). Diseño y análisis en `block2/spike-*.mjs` y en `docs/informe-calidad/exp3-pico.md` |
+| `exp4-volume/` | Experimento 4: volumen de datos e índices (José y Fernando). Variantes de C1, C2, C4 y C5 y el alta, con y sin los índices de la 014 |
 | `block2/` | Preparación de los experimentos 2 y 3 (Juanjo): escenarios y análisis, sin HTTP |
 | `smoke/` | La prueba de humo del entorno de observabilidad (spec `shared/001`). No usa el kit |
+| `audit-cache/` | Tiempo en cada estado del servicio de auditoría, sin caché y con ella (spec [`lifecycle/025`](../../docs/specs/lifecycle/025-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
 | `panel-cache/` | Indicadores del panel, sin caché y con ella (spec [`search/015`](../../docs/specs/search/015-cache-de-indicadores/plan.md#la-medición)). No usa el kit ni Docker Compose: tiene sus propios contenedores |
 | `results/` | Resultados de cada repetición. Ignorada por git: solo se suben las tablas finales, a `docs/informe-calidad/resultados/` |
 
@@ -34,7 +37,18 @@ El perfil `app` también arranca `audit-service`, así que hace falta `AUDIT_SER
 
 Se mide con `URBANPULSE_AUDIT_MODE=remote`, el valor por defecto en Docker Compose, y con `audit-service` levantado, que es como funciona la aplicación. `local` solo sirve como condición extra para ver cuánto cuesta el envío: se pone `{"urbanpulse":{"audit":{"mode":"local"}}}` en el `springApplicationJson` de la condición, que el kit guarda en `meta.json`.
 
+**Git Bash en Windows.** `run.sh` exporta `MSYS_NO_PATHCONV=1` al empezar: sin ello, Git Bash convierte `/scripts/...` en `C:/Program Files/Git/scripts/...` al llamar a Docker y k6 termina con 255 en la primera operación. En Linux y macOS no hace nada. Si lanzas `docker compose run` a mano desde Git Bash, expórtala tú.
+
 `run.sh <experimento> [repeticiones=3] [--condition base] [--size 10000] [--only op1,op2] [--idle-timeout 300] [--no-build]`.
+
+**Cambios de la condición en la base** (experimento 4). Una condición de `operations.json` puede llevar dos campos opcionales; sin ellos, `run.sh` hace lo mismo que antes:
+
+| Campo | Qué hace, después del `restore` y antes de arrancar el backend |
+|---|---|
+| `dropQueryIndexes` | Borra los índices de `V202612051820__incidents_add_query_indexes.sql` (los nombres salen de la propia migración, `scripts/volume-data/lib/query-indexes.mjs`) y comprueba que ya no están. Antes de la primera operación lo vuelve a comprobar. El índice de `reporter_created` no se toca |
+| `seedC5` | Siembra `attachments` y `comments` con `seedSql` (la misma que usa `explain.mjs`): 2.000 de cada en la incidencia de C5 y 20 en cada una de las 5.000 primeras. Comprueba que el usuario 1 existe y que quedaron las filas |
+
+Los dos los hace `kit/prepare.mjs`, que solo acepta la base de mediciones (nunca una plantilla ni la de desarrollo). Escribe `prepared.json` en la carpeta de la repetición; `meta.json` lo recoge en `databaseChanges` y k6 recibe de él `C5_INCIDENT_ID`, `DEPARTMENT_ID` (el departamento con más asignaciones activas, el peor caso de D-L8), `CATEGORY_ID` y `REFERENCE_DATE`.
 
 **Cuentas.** Con `ACCOUNTS=volume` (por defecto), cada VU entra con su propia cuenta generada por la carga por SQL: los ciudadanos y operadores con contraseña. Para eso hace falta una plantilla generada con la versión de `scripts/volume-data` que les da la contraseña del perfil `dev` (spec `shared/002`, decisión 12). Si la plantilla es anterior, `setup()` falla con un mensaje que lo dice. `ACCOUNTS=dev` usa las cuentas del perfil `dev`, compartidas entre VUs: solo sirve para ensayar. Queda anotado en `meta.json`.
 
@@ -65,6 +79,15 @@ URBANPULSE_STORAGE_S3_BUCKET=urbanpulse-bench-attachments \
 El código de salida 99 de k6 (algún umbral no se cumple) no es un fallo: es un resultado y queda en `summary.json`.
 
 Mide en una sola máquina, con lo demás cerrado. `meta.json` anota la máquina y los límites de CPU de los contenedores (riesgo R-1 del DD-007).
+
+## Medir la caché de auditoría
+
+```bash
+bash scripts/performance/audit-cache/run.sh --quick   # unos 2 minutos: solo comprueba que funciona
+bash scripts/performance/audit-cache/run.sh           # la medición, alrededor de 1 h 40 min
+```
+
+Mide el último commit, no los cambios sin guardar. Conviene no tener nada más en marcha: competiría por la CPU.
 
 ## Medir la caché del panel
 

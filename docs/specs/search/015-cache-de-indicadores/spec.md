@@ -135,16 +135,16 @@ Se corrigen en el mismo PR que el código:
 
 | ID | Decisión | Riesgo | Se resuelve con |
 |---|---|---|---|
-| D-S5 | El técnico y el filtro por departamento no tienen caché | Con 4 peticiones a la vez o más no cumplen los 500 ms | Una sola pasada por la tabla en vez de ocho consultas, en su propia spec |
-| D-S6 | La caché vive en la memoria de una instancia | Con varias, cada una daría cifras de momentos distintos | Una caché compartida |
-| D-S7 | La espera por una conexión a la base de datos sigue en 30 s, los de por defecto | Con la base de datos caída, las peticiones que esperan el mismo resultado fallan de una en una, y cada una puede tardar 30 s | Bajar esa espera en toda la aplicación. Afecta a todos los módulos |
+| D-S6 | El técnico y el filtro por departamento no tienen caché | Con 4 peticiones a la vez o más no cumplen los 500 ms | Una sola pasada por la tabla en vez de ocho consultas, en su propia spec |
+| D-S7 | La caché vive en la memoria de una instancia | Con varias, cada una daría cifras de momentos distintos | Una caché compartida |
+| D-S8 | La espera por una conexión a la base de datos sigue en 30 s, los de por defecto | Con la base de datos caída, las peticiones que esperan el mismo resultado fallan de una en una, y cada una puede tardar 30 s | Bajar esa espera en toda la aplicación. Afecta a todos los módulos |
 
 ## Supuestos
 
 - `[CONFIRMADO]` Caffeine con Spring Cache, en memoria.
 - `[CONFIRMADO]` La aplicación tiene una sola instancia.
 - `[CONFIRMADO]` La pantalla ([#401](https://github.com/josejavigb/urbanpulse-/pull/401), abierta) pide siempre la serie semanal y abre con los últimos 30 días, así que quien la abre sin tocar nada comparte filtros con los demás.
-- `[CONFIRMADO]` El técnico queda fuera de este cambio (D-S5).
+- `[CONFIRMADO]` El técnico queda fuera de este cambio (D-S6).
 - `[CONFIRMADO]` El plazo de RQ-03 es "en condiciones normales", así que no incluye el reenvío de un evento que falla (de 30 a 45 s).
 - `[INFERIDO]` 100 resultados bastan. Se comprueba en uso real con `cache_size`.
 

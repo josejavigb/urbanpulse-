@@ -1,0 +1,43 @@
+{
+  "experiment": 2,
+  "operation": "create",
+  "purpose": "pilot-proposal-not-official",
+  "warmupSeconds": 30,
+  "gracefulStopSeconds": 5,
+  "model": "ramping-vus",
+  "startVUs": 1,
+  "pacingSeconds": 1,
+  "stages": [
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 10
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 10
+    },
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 25
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 25
+    },
+    {
+      "kind": "ramp",
+      "durationSeconds": 15,
+      "target": 50
+    },
+    {
+      "kind": "hold",
+      "durationSeconds": 120,
+      "target": 50
+    }
+  ],
+  "samplesPerScenario": 6250
+}

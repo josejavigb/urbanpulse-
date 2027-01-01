@@ -12,5 +12,6 @@ public record StaffIncidentSummary(
         Long categoryId,
         IncidentPriority priority,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        int reportCount
 ) {}

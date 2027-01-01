@@ -35,7 +35,7 @@ Medido el 28 de diciembre de 2026, con repeticiones de 10 s. Ninguna petición f
 | Técnico, un año | 10 | 5.562,8 (4.104,4–5.715,0) | 5.590,3 (4.163,5–5.861,5) | 27 (20–30) |
 
 - **El operador no cumple** los 500 ms con un año y 4 a la vez, ni con un mes y 10 a la vez.
-- **El técnico tampoco** con 4 a la vez. La caché no le ayuda (deuda [D-S5](../deuda-tecnica.md)).
+- **El técnico tampoco** con 4 a la vez. La caché no le ayuda (deuda [D-S6](../deuda-tecnica.md)).
 - Con 10 a la vez salen pocas peticiones por repetición. Basta para ver que no se cumple, pero la cifra exacta varía.
 
 ### Otras medidas de esa pasada

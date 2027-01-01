@@ -1,6 +1,6 @@
 ---
-status: proposed
-date: 2026-12-28
+status: accepted
+date: 2026-12-29
 ---
 
 # Guardar en caché los indicadores del panel, en la memoria de la aplicación
@@ -36,7 +36,7 @@ En negrita, lo que no cumple. Condiciones: aplicación y PostgreSQL 16 con 2 CPU
 
 ## Decisión
 
-La opción 1, con el patrón **Cache-Aside**: se mira la caché y, si el dato no está, se calcula y se guarda. Es la misma solución que propone el ADR-0032 para el servicio de auditoría, con otra duración.
+La opción 1, con el patrón **Cache-Aside**: se mira la caché y, si el dato no está, se calcula y se guarda. Es la misma solución que aplica el ADR-0032 en el servicio de auditoría, con otra duración.
 
 - **Qué se guarda:** la respuesta para `OPERATOR` y `ADMIN` cuando no filtran por departamento. Lo que lleva límite de departamento se calcula siempre: el técnico, y el operador que filtra por uno.
 - **Permiso:** el rol y el ámbito se resuelven en cada petición, antes de mirar la caché.

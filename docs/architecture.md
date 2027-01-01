@@ -4,7 +4,7 @@ Cómo está construido UrbanPulse y por qué. El **qué** está en el modelo C4 
 
 ## Principio
 
-El proyecto busca **la solución más sencilla que cumpla los atributos de calidad medidos**. Por eso el núcleo de UrbanPulse es un **monolito modular**: una aplicación Spring Boot con su base de datos y el código separado por dominios, con fronteras que se comprueban en cada build. Aparte solo está el servicio de auditoría, con su propia base de datos (ADR-0022). No hay colas, y la única caché es la de los indicadores del panel, en la memoria de la aplicación ([ADR-0033](architecture/adrs/0033-guardar-en-cache-los-indicadores-del-panel.md)). Una tecnología nueva necesita un ADR aprobado.
+El proyecto busca **la solución más sencilla que cumpla los atributos de calidad medidos**. El núcleo es un **monolito modular** Spring Boot con su base PostgreSQL y fronteras verificadas. Auditoría y datos externos son procesos con bases independientes (ADR-0022); la comunicación HTTP sale del registro durable de eventos, sin broker. Solo hay dos cachés, cada una en la memoria de su proceso: la del tiempo en cada estado, en el servicio de auditoría (60 s, ADR-0032), y la de los indicadores del panel, en el monolito (30 s, ADR-0033). Una tecnología nueva necesita un ADR aprobado.
 
 ## Visión general
 
@@ -35,8 +35,10 @@ flowchart LR
     api --> files
     api -- "eventos de auditoría (HTTP)" --> audit["Servicio de auditoría<br/>Spring Boot 4, Java 17"]
     audit --> auditdb[("PostgreSQL 16<br/>auditoría")]
-    external["Base del servicio de datos externos<br/>sin integración de negocio todavía"] --> externaldb[("PostgreSQL 16<br/>datos externos")]
-    api -- "descarga diaria (GeoJSON)" --> datos
+    api -- "resolución HTTP desde outbox" --> external["Servicio de datos externos<br/>ingesta y resolución idempotente"]
+    external --> externaldb[("PostgreSQL 16<br/>datos externos")]
+    external -- "refresco municipal programado" --> datos
+    external -- "observaciones horarias" --> aemet["AEMET OpenData"]
     api -- SMTP --> smtp
 ```
 
@@ -49,7 +51,7 @@ flowchart LR
 | Datos abiertos de Málaga | GeoJSON por HTTP | Barrios, distritos y paradas de la EMT | 0006 |
 | Correo | SMTP (Spring Mail); Mailpit en local | Segundo canal de las notificaciones | 0013 |
 | Servicio de auditoría | Spring Boot 4 (Java 17), con su propia base PostgreSQL 16 | Guarda una copia de cada acción auditada, en un registro que no se modifica. El auditor y el administrador la consultan con su token: la historia de cada incidencia y los indicadores | 0020, 0022 |
-| Base del servicio de datos externos | Spring Boot 4 (Java 17), PostgreSQL 16 propio | Arranque aislado, salud, métricas y logs; la ingesta/AEMET y el contexto remoto aún no están implementados (spec urbancontext/012) | 0022, 0027 |
+| Servicio de datos externos | Spring Boot 4 (Java 17), PostgreSQL 16 propio | Catálogos municipales versionados, ingesta AEMET, refresco, recibos idempotentes y resolución desde copias locales. El monolito conserva foto/selección y referencias históricas (specs urbancontext/013–014) | 0017, 0022, 0023, 0025, 0027, 0034 |
 
 La `v0.1.0` dejó fuera el servicio meteorológico, la dirección normalizada y cualquier predicción o modelo. En la entrega final (`v1.0.0`), la meteorología llega con el servicio de datos externos (DD-002) y la dirección normalizada sale del callejero municipal, sin geocodificador externo (RF04, #335); las predicciones, los modelos y el RAG quedan fuera de alcance (lo que el enunciado marca en rojo, decisión del profesor del 2026-12-15), y RF20 y RF25 se quedan en lo que ya hay, sin modelos. En el C4, lo que todavía no existe lleva el tag `Futuro`.
 
@@ -214,7 +216,7 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0014 | `search` consulta las asignaciones de `lifecycle` para filtrar por departamento: sustituido por 0019 |
 | 0015 | `search` consulta `UrbanContextService` para listar distritos y filtrar lotes acotados por distrito |
 | 0016 | RF08 devuelve puntos limitados y `truncated`, sin cursor ni COUNT; los demás listados conservan ADR-0008 |
-| 0017 | Observaciones de la AEMET en el contexto, con su procedencia temporal (propuesto) |
+| 0017 | Observaciones AEMET históricas elegibles, con procedencia temporal (aceptado) |
 | 0018 | UUID estable de la incidencia junto al id numérico |
 | 0019 | Lo que `search` puede usar de `lifecycle` para el panel de operación |
 | 0020 | Servicio de auditoría con su propia base de datos, alimentado desde el registro de eventos |
@@ -228,4 +230,6 @@ Aplicación web mobile-first en `frontend/` (ADR-0012), diseñada para 360 px y 
 | 0028 | Subida de adjuntos con reserva, idempotencia por fichero y conciliación |
 | 0029 | Reporte del ciudadano separado de la incidencia operativa |
 | 0031 | Adjuntos en un almacén de objetos privado compatible con S3 |
-| 0033 (propuesto) | Indicadores del panel guardados 30 s en la memoria de la aplicación |
+| 0032 | Caché en memoria para el tiempo en cada estado, en el servicio de auditoría |
+| 0033 | Indicadores del panel guardados 30 s en la memoria de la aplicación |
+| 0034 | Implementación geo equivalente por proceso; amplía 0006 sin reescribirlo |

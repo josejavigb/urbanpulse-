@@ -1,0 +1,7 @@
+# Usar siempre junto al Compose raíz y con proyecto urbanpulse-p5-validation.
+# No publicar puertos ni reutilizar nombres/volúmenes de mediciones o desarrollo.
+services:
+  external-data-db:
+    container_name: urbanpulse-p5-validation-db
+  external-data-service:
+    container_name: urbanpulse-p5-validation-service

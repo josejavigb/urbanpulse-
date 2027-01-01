@@ -1,8 +1,11 @@
 package com.urbanpulse.backend.lifecycle.notification;
 
+import com.urbanpulse.backend.identity.Role;
 import com.urbanpulse.backend.identity.UserDirectory;
 import com.urbanpulse.backend.incidents.CommentAdded;
 import com.urbanpulse.backend.incidents.IncidentLockedException;
+import com.urbanpulse.backend.incidents.IncidentReport;
+import com.urbanpulse.backend.incidents.IncidentReportSplit;
 import com.urbanpulse.backend.incidents.IncidentResponse;
 import com.urbanpulse.backend.incidents.IncidentService;
 import com.urbanpulse.backend.incidents.IncidentStatus;
@@ -35,6 +38,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
@@ -54,6 +58,7 @@ class NotificationListenerTest {
 
     private static final long CITIZEN = 8L;
     private static final long OPERATOR = 7L;
+    private static final IncidentReport REPORT = new IncidentReport(CITIZEN, 42L, "Farola apagada");
     private static final Instant OCCURRED_AT = Instant.parse("2026-10-29T10:00:00.123456Z");
 
     @Mock
@@ -85,7 +90,7 @@ class NotificationListenerTest {
     @Test
     void onStatusChanged_byStaff_notifiesTheReporterWithTitleAndNewStatus() {
         // given (criterio 1)
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
 
         // when
         listener.on(new IncidentStatusChanged(42L, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, OPERATOR,
@@ -104,7 +109,7 @@ class NotificationListenerTest {
     @Test
     void onStatusChanged_byTheReporterItself_notifiesNobody() {
         // given (criterio 2): el ciudadano reabre su propia incidencia
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
 
         // when
         listener.on(new IncidentStatusChanged(42L, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, CITIZEN,
@@ -117,7 +122,7 @@ class NotificationListenerTest {
     @Test
     void onStatusChanged_bySystem_notifiesTheReporter() {
         // given (spec 006, decisión 8): el cierre automático no tiene actor, que nunca es el ciudadano
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
 
         // when
         listener.on(new IncidentStatusChanged(42L, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, null,
@@ -130,9 +135,59 @@ class NotificationListenerTest {
     }
 
     @Test
+    void onStatusChanged_bySystemWithSeveralReports_notifiesAll() {
+        // given (spec 029, criterio 8): si se cierra por plazo, lo reciben los dos
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT, new IncidentReport(9L, 101L, "Sin luz")));
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.RESOLVED, IncidentStatus.CLOSED, null,
+                OCCURRED_AT));
+
+        // then
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(2)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId).containsExactly(CITIZEN, 9L);
+    }
+
+    @Test
+    void onStatusChanged_withSeveralReports_notifiesEachReporterWithTheirOwnReport() {
+        // given (spec 029, criterios 7 y 11): la persona 8 tiene dos reportes, y van por id
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT, new IncidentReport(9L, 101L, "Sin luz"),
+                new IncidentReport(CITIZEN, 102L, "Sigue apagada")));
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.REPORTED, IncidentStatus.VALIDATED, OPERATOR,
+                OCCURRED_AT));
+
+        // then: con la misma clave, el segundo de la persona 8 no se guarda
+        ArgumentCaptor<Notification> captor = ArgumentCaptor.forClass(Notification.class);
+        verify(notificationRepository, times(3)).insertIfAbsent(captor.capture());
+        assertThat(captor.getAllValues()).extracting(Notification::getRecipientId, Notification::getIncidentId,
+                Notification::getMessage).containsExactly(
+                tuple(CITIZEN, 42L, "Tu incidencia «Farola apagada» está validada."),
+                tuple(9L, 101L, "Tu incidencia «Sin luz» está validada."),
+                tuple(CITIZEN, 102L, "Tu incidencia «Sigue apagada» está validada."));
+        assertThat(captor.getAllValues()).extracting(Notification::getEventKey)
+                .containsOnly("IncidentStatusChanged:42:VALIDATED:2026-10-29T10:00:00.123456Z");
+    }
+
+    @Test
+    void onStatusChanged_byOneOfTheReporters_notifiesOnlyTheOthers() {
+        // given (spec 029, criterio 8)
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT, new IncidentReport(9L, 101L, "Sin luz")));
+
+        // when
+        listener.on(new IncidentStatusChanged(42L, IncidentStatus.RESOLVED, IncidentStatus.REOPENED, 9L,
+                OCCURRED_AT));
+
+        // then
+        assertThat(createdNotification().getRecipientId()).isEqualTo(CITIZEN);
+    }
+
+    @Test
     void onInformationRequested_notifiesTheReporterWithTheReason() {
         // given (criterio 3)
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
 
         // when
         listener.on(new InformationRequested(42L, OPERATOR, "Falta una foto de la farola", OCCURRED_AT));
@@ -148,7 +203,7 @@ class NotificationListenerTest {
     @Test
     void onInformationRequested_byTheReporterItself_notifiesNobody() {
         // given: decisión 2 de la spec, para cualquier evento
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
 
         // when
         listener.on(new InformationRequested(42L, CITIZEN, "Motivo", OCCURRED_AT));
@@ -161,6 +216,7 @@ class NotificationListenerTest {
     void onCommentAdded_byOwnerWithPendingRequest_notifiesTheOperatorWhoAsked() {
         // given (criterio 4): el último cambio anterior al comentario es una solicitud de información
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(userDirectory.roleOf(CITIZEN)).thenReturn(Optional.of(Role.CITIZEN));
         when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.of(change(IncidentStatus.REPORTED, IncidentStatus.REPORTED)));
 
@@ -180,6 +236,7 @@ class NotificationListenerTest {
     void onCommentAdded_whenLastChangeIsNotARequest_notifiesNobody() {
         // given
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(userDirectory.roleOf(CITIZEN)).thenReturn(Optional.of(Role.CITIZEN));
         when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.of(change(IncidentStatus.REPORTED, IncidentStatus.VALIDATED)));
 
@@ -194,6 +251,7 @@ class NotificationListenerTest {
     void onCommentAdded_withoutAnyPreviousChange_notifiesNobody() {
         // given
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(userDirectory.roleOf(CITIZEN)).thenReturn(Optional.of(Role.CITIZEN));
         when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.empty());
 
@@ -205,9 +263,10 @@ class NotificationListenerTest {
     }
 
     @Test
-    void onCommentAdded_byAnyoneButTheOwner_notifiesNobody() {
-        // given (decisión 3): solo avisan los comentarios del dueño
+    void onCommentAdded_byStaff_notifiesNobody() {
+        // given (decisión 3): solo avisan los comentarios de un ciudadano
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(userDirectory.roleOf(OPERATOR)).thenReturn(Optional.of(Role.OPERATOR));
 
         // when
         listener.on(new CommentAdded(42L, 9L, OPERATOR, OCCURRED_AT));
@@ -245,7 +304,7 @@ class NotificationListenerTest {
     @Test
     void sameEventTwice_insertsWithTheSameKeyAndRecipient() {
         // given (criterio 5): un evento repetido produce la misma clave; la clave única evita el duplicado
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
         IncidentStatusChanged event = new IncidentStatusChanged(42L, IncidentStatus.REPORTED,
                 IncidentStatus.VALIDATED, OPERATOR, OCCURRED_AT);
 
@@ -264,7 +323,7 @@ class NotificationListenerTest {
     @Test
     void onStatusChanged_withEmailEnabled_storesPendingAndPublishesNotificationCreated() {
         // given (spec lifecycle/005, decisiones 2 y 3): el ciudadano quiere también el correo
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
         givenEmailPreference(CITIZEN, true);
         when(notificationRepository.insertIfAbsent(any())).thenReturn(1);
         Notification stored = mock(Notification.class);
@@ -284,7 +343,7 @@ class NotificationListenerTest {
     @Test
     void onStatusChanged_withEmailEnabledButAlreadyStored_publishesNothing() {
         // given (criterio 4): el mismo evento otra vez; insertIfAbsent no inserta
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
         givenEmailPreference(CITIZEN, true);
         when(notificationRepository.insertIfAbsent(any())).thenReturn(0);
 
@@ -301,7 +360,7 @@ class NotificationListenerTest {
     @ValueSource(booleans = {true, false})
     void onStatusChanged_withEmailDisabledOrNoPreference_storesNoEmailAndPublishesNothing(boolean hasRow) {
         // given (criterio 2): desactivada, o sin fila guardada
-        when(incidentService.findById(42L)).thenReturn(incident());
+        when(incidentService.reportsOf(42L)).thenReturn(List.of(REPORT));
         if (hasRow) {
             givenEmailPreference(CITIZEN, false);
         } else {
@@ -323,6 +382,7 @@ class NotificationListenerTest {
     void onCommentAdded_withOperatorEmailEnabled_storesPendingAndPublishes() {
         // given: la preferencia vale para cualquier destinatario, también el operador que pidió información
         when(incidentService.findByIdForUpdate(42L)).thenReturn(incident());
+        when(userDirectory.roleOf(CITIZEN)).thenReturn(Optional.of(Role.CITIZEN));
         when(statusChangeRepository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(42L,
                 OCCURRED_AT)).thenReturn(Optional.of(change(IncidentStatus.REPORTED, IncidentStatus.REPORTED)));
         givenEmailPreference(OPERATOR, true);
@@ -605,6 +665,24 @@ class NotificationListenerTest {
         assertThat(notification.getMessage())
                 .isEqualTo("Se ha rechazado la incidencia «Farola apagada», que tenías asignada");
         assertThat(notification.getEventKey()).isEqualTo("AssignedIncidentRejected:42:2026-10-29T10:00:00.123456Z");
+        assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
+    }
+
+    @Test
+    void onIncidentReportSplit_notifiesWhoReportedItWithTheLinkToTheReport() {
+        // given (spec 029, criterio 14): el reporte 41 pasa a la incidencia 42
+        when(incidentService.findById(42L)).thenReturn(incident());
+
+        // when
+        listener.on(new IncidentReportSplit(41L, UUID.randomUUID(), 42L, UUID.randomUUID(), 41L, CITIZEN, OPERATOR,
+                OCCURRED_AT));
+
+        // then
+        Notification notification = createdNotification();
+        assertThat(notification.getRecipientId()).isEqualTo(CITIZEN);
+        assertThat(notification.getIncidentId()).isEqualTo(41L);
+        assertThat(notification.getMessage()).isEqualTo(NotificationMessages.reportSplit("Farola apagada"));
+        assertThat(notification.getEventKey()).isEqualTo("IncidentReportSplit:42");
         assertThat(notification.getCreatedAt()).isEqualTo(OCCURRED_AT);
     }
 

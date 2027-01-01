@@ -34,7 +34,8 @@ class IncidentMapOpenApiContractTest {
         assertThat(schemas.path("IncidentMapResponse").path("properties").propertyNames())
                 .containsExactlyInAnyOrder("items", "truncated");
         assertThat(schemas.path("IncidentMapPoint").path("properties").propertyNames()).containsExactlyInAnyOrder(
-                "id", "title", "status", "categoryId", "priority", "latitude", "longitude", "createdAt", "normalizedAddress");
+                "id", "title", "status", "categoryId", "priority", "latitude", "longitude", "createdAt", "normalizedAddress",
+                "reportCount");
         assertThat(operation.path("security").get(0).has("bearerAuth")).isTrue();
     }
 

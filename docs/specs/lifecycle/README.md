@@ -27,7 +27,9 @@ Este documento resume lo que ya está implementado. El detalle y las decisiones 
 | [021 · Máximo de cierres por ejecución](021-maximo-de-cierres-por-ejecucion/spec.md) | El cierre automático cierra como mucho 10.000 incidencias por ejecución y deja el resto para las siguientes | RF12 | #384 |
 | [023 · Qué ve y qué puede hacer cada rol](023-que-ve-y-que-puede-hacer-cada-rol/spec.md) | Los historiales según el rol y sin ids de personas, `available-actions` y los historiales que solo se añaden | RF02, RF09–RF12 | #394 |
 | [024 · Consultas de auditoría](024-consultas-de-auditoria/spec.md) | En el servicio de auditoría: la historia de cada incidencia, cuatro indicadores con sus tablas resumen, y sus métricas. Solo leen el auditor y el administrador | RF02, RF12, RF18 | #244 |
+| [025 · Caché de indicadores](025-cache-de-indicadores/spec.md) | En el servicio de auditoría: el tiempo en cada estado se guarda 60 s en memoria, con sus métricas (ADR-0032) | RF02, RF12, RF18 | #388 |
 | [027 · Rechazar una asignada, devolver y cerrar con motivo](027-rechazar-devolver-y-cerrar/spec.md) | Rechazar una asignada, `:return` del técnico, cerrar con motivo y los estados de la auditoría en sus campos | RF09, RF11, RF12, RF14, RF18 | #400 |
+| [029 · Avisar a todos los reportantes](029-avisar-a-todos-los-reportantes/spec.md) | Con varios reportes en una incidencia, cada ciudadano recibe sus avisos, la confirma o la reabre y ve su historial desde su propio reporte | RF02, RF06, RF12, RF14 | #385 |
 | [frontend/002 · Acciones del personal](../frontend/002-acciones-del-personal/spec.md) | Panel de acciones del personal y "Reabrir" del ciudadano | RF09–RF12 | #129 |
 | [frontend/003 · Pantalla de avisos](../frontend/003-pantalla-de-avisos/spec.md) | Pantalla de avisos y conmutador del correo | RF14 | #130 |
 
@@ -108,7 +110,8 @@ Las acciones son `POST /api/v1/incidents/{id}:<acción>` y responden 200 con la 
 | POST | `:resolve` | `TECHNICIAN` que la empezó | `reason` (nota de resolución) | `IN_PROGRESS → RESOLVED` | 001, 002 |
 | POST | `:return` | `TECHNICIAN` que la empezó | `reason` | `IN_PROGRESS → ASSIGNED`, en el mismo departamento y sin técnico | 027 |
 | POST | `:close` | `OPERATOR` | `reason` (qué ha comprobado) | `RESOLVED → CLOSED` | 001, 027 |
-| POST | `:reopen` | `CITIZEN` (solo las suyas) u `OPERATOR` | `reason` | `RESOLVED → REOPENED` | 001 |
+| POST | `:reopen` | `CITIZEN` (desde su reporte) u `OPERATOR` | `reason` | `RESOLVED → REOPENED` | 001, 029 |
+| POST | `:confirm` | `CITIZEN` (desde su reporte) | — | `RESOLVED → CLOSED` | 016, 029 |
 | GET | `/api/v1/incidents/{id}/status-changes` | `CITIZEN` (solo las suyas), `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Historial de estados, con los nombres y motivos que puede ver cada rol | 001, 023 |
 | GET | `/api/v1/incidents/{id}/assignments` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Asignaciones, con nombres y sin ids. El técnico recibe solo la activa | 002, 023 |
 | GET | `/api/v1/incidents/{id}/priority-changes` | `OPERATOR`, `TECHNICIAN` y `ADMIN` | — | Cambios de prioridad. El técnico recibe solo el último | 004, 023 |
@@ -172,7 +175,7 @@ sequenceDiagram
 5. Guarda el `StatusChange` `REPORTED → VALIDATED` con el motivo.
 6. Publica `IncidentStatusChanged` y `AuditableAction`. Hasta aquí es una sola transacción: si algo falla, no queda nada.
 7. Responde 200 con la incidencia y la petición termina.
-8. Después del commit, en otro hilo: `NotificationListener` crea el aviso del ciudadano (salvo que lo validara él); si quiere correo, `EmailNotificationListener` lo reserva y lo envía (`SENT` o `FAILED`, con reintentos solo si no puede conectar); `identity` guarda la auditoría y, en modo `remote`, la envía al servicio de auditoría ([spec 022](022-envio-a-auditoria/spec.md)).
+8. Después del commit, en otro hilo: `NotificationListener` crea el aviso de cada ciudadano que la reportó; si quiere correo, `EmailNotificationListener` lo reserva y lo envía (`SENT` o `FAILED`, con reintentos solo si no puede conectar); `identity` guarda la auditoría y, en modo `remote`, la envía al servicio de auditoría ([spec 022](022-envio-a-auditoria/spec.md)).
 
 Los avisos van después del commit para que un fallo al avisar o al enviar el correo no deshaga la acción, y para que no exista un aviso de algo que no llegó a ocurrir.
 
@@ -210,12 +213,16 @@ Hasta aquí cada acción empieza con una petición. Estas cosas ocurren por su c
 
 | Cuando | A quién avisa |
 |---|---|
-| Cambia el estado de una incidencia | Al ciudadano que la reportó, salvo si el cambio lo hizo él |
-| Un operador pide información | Al ciudadano que la reportó |
-| El ciudadano comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
+| Cambia el estado de una incidencia | A cada ciudadano que la reportó, salvo a quien hizo el cambio (spec 029) |
+| Un operador pide información | A cada ciudadano que la reportó (spec 029) |
+| Un ciudadano que la reportó comenta y el último cambio anterior es una petición de información | Al operador que la pidió, una vez por comentario |
+| Faltan pocos días para el cierre automático | A cada ciudadano que la reportó, una vez por resolución (specs 017 y 029) |
+| Un reporte se separa de su incidencia | Solo a quien lo presentó (spec 029) |
 | Se asigna o reasigna una incidencia | Al técnico designado; si no hay, a cada miembro actual del equipo designado; si no hay ninguno de los dos, a cada técnico del departamento (specs 010 y 015) |
 | Se rechaza una incidencia asignada | A quien le tocaba la asignación, con la misma regla (spec 027) |
 | El técnico devuelve una incidencia | Al operador que la asignó (spec 027) |
+
+El aviso a un ciudadano lleva el id y el título de su propio reporte. Quien tiene varios en la misma incidencia recibe uno solo, con el de menor id.
 
 Si el destinatario tiene activado el correo, el aviso nace en `PENDING` y se envía después del commit. Se reserva antes (`SENDING`), para que un reenvío del evento no lo duplique, y se reintenta hasta 3 veces solo si el servidor rechaza la conexión. Queda en `SENT` o en `FAILED` (spec 008). Si la aplicación cae durante el envío, una tarea periódica lo pasa a `FAILED` cuando lleva en `SENDING` más de `urbanpulse.mail.sending-timeout` (10 min), sin reenviarlo (#260).
 

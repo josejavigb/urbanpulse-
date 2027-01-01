@@ -60,6 +60,17 @@ export function UrbanContextPanel({ snapshot, loading = false, errorCode, onRetr
       <div><h3>Distrito</h3><p>{snapshot.districts.map(area => area.name).join(' · ') || 'Sin identificar'}</p>
         {snapshot.districts.length > 1 && <small>Coincidencias en un límite: revisar.</small>}</div>
     </section>
+    <section className="uc-location" aria-label="Meteorología observada">
+      <h3>Meteorología del reporte</h3>
+      {snapshot.weather ? <div>
+        <p>{snapshot.weather.stationName} · {snapshot.weather.stationId} · {date(snapshot.weather.observedAt ?? null)}</p>
+        <p>Temperatura: {snapshot.weather.temperatureCelsius == null ? 'No registrada' : `${snapshot.weather.temperatureCelsius} °C`}</p>
+        <p>Humedad: {snapshot.weather.relativeHumidityPercent == null ? 'No registrada' : `${snapshot.weather.relativeHumidityPercent} %`}</p>
+        <p>Precipitación: {snapshot.weather.precipitationMm == null ? 'No registrada' : `${snapshot.weather.precipitationMm} mm`}</p>
+        {snapshot.weather.precipitationStartAt && <p>Intervalo de precipitación: {date(snapshot.weather.precipitationStartAt)} — {date(snapshot.weather.observedAt ?? null)}</p>}
+        <small>{snapshot.weather.attribution} · Estación a {snapshot.weather.distanceMeters?.toFixed(0)} m. Observación histórica, no tiempo actual.</small>
+      </div> : <p>No hay observación meteorológica elegible registrada para este reporte. No significa precipitación cero.</p>}
+    </section>
     <div className="uc-grid">
       <ContextMap snapshot={snapshot} />
       <section className="uc-candidates" aria-label="Activos próximos">

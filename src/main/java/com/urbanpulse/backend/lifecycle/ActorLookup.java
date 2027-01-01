@@ -15,7 +15,6 @@ final class ActorLookup {
 
     private final UserDirectory userDirectory;
     private final Long viewerId;
-    private final Long reporterId;
     // Guardan también el vacío de un empleado que ya no existe, para no volver a preguntar
     private final Map<Long, Optional<String>> names = new HashMap<>();
     private final Map<Long, Optional<Role>> roles = new HashMap<>();
@@ -23,16 +22,18 @@ final class ActorLookup {
 
     /** Para nombrar personas y equipos cuando no hay un autor que comparar con quien mira. */
     ActorLookup(UserDirectory userDirectory) {
-        this(userDirectory, null, null);
+        this(userDirectory, null);
     }
 
-    ActorLookup(UserDirectory userDirectory, Long viewerId, Long reporterId) {
+    ActorLookup(UserDirectory userDirectory, Long viewerId) {
         this.userDirectory = userDirectory;
         this.viewerId = viewerId;
-        this.reporterId = reporterId;
     }
 
-    /** Un id nulo es el sistema; quien mira y quien reportó nunca llevan nombre. */
+    /**
+     * Un id nulo es el sistema; quien mira y quien reportó nunca llevan nombre. Un ciudadano solo actúa en lo que
+     * reportó, así que basta su rol: también vale si su reporte ya se separó (spec 029).
+     */
     ActorResponse resolve(Long actorId, ActorDetail detail) {
 
         if (actorId == null) {
@@ -41,11 +42,12 @@ final class ActorLookup {
         if (actorId.equals(viewerId)) {
             return anonymous(ActorType.SELF);
         }
-        if (actorId.equals(reporterId)) {
+        Role role = roles.computeIfAbsent(actorId, userDirectory::roleOf).orElse(null);
+        if (role == Role.CITIZEN) {
             return anonymous(ActorType.REPORTER);
         }
         String name = detail == ActorDetail.NONE ? null : nameOf(actorId);
-        return new ActorResponse(ActorType.STAFF, name, roleOf(actorId, detail));
+        return new ActorResponse(ActorType.STAFF, name, detail == ActorDetail.NAME_AND_ROLE ? role : null);
     }
 
     /** Nulo si no hay persona o ya no existe. */
@@ -66,12 +68,5 @@ final class ActorLookup {
 
     private static ActorResponse anonymous(ActorType type) {
         return new ActorResponse(type, null, null);
-    }
-
-    private Role roleOf(Long actorId, ActorDetail detail) {
-        if (detail != ActorDetail.NAME_AND_ROLE) {
-            return null;
-        }
-        return roles.computeIfAbsent(actorId, userDirectory::roleOf).orElse(null);
     }
 }

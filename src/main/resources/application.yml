@@ -112,6 +112,8 @@ springdoc:
     path: /swagger-ui.html
 
 urbanpulse:
+  context:
+    mode: ${URBANPULSE_CONTEXT_MODE:local}
   audit:
     # local: la auditoria se guarda solo en audit_logs. remote: ademas se envia al servicio de auditoria (ADR-0022,
     # spec lifecycle/022)
@@ -134,6 +136,8 @@ urbanpulse:
     connect-timeout: ${URBANPULSE_DELIVERY_CONNECT_TIMEOUT:2s}
     read-timeout: ${URBANPULSE_DELIVERY_READ_TIMEOUT:5s}
     total-timeout: ${URBANPULSE_DELIVERY_TOTAL_TIMEOUT:15s}
+    # Tamano maximo de la respuesta que se lee al entregar (spec shared/006): por encima, la respuesta es ilegible
+    max-response-bytes: ${URBANPULSE_DELIVERY_MAX_RESPONSE_BYTES:262144}
     # Limpieza diaria de los eventos fallidos de mas de 30 dias
     failed-events-cleanup-cron: ${URBANPULSE_DELIVERY_FAILED_EVENTS_CLEANUP_CRON:0 40 3 * * *}
     retry:

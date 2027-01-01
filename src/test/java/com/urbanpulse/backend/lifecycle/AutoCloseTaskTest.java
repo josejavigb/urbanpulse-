@@ -308,7 +308,7 @@ class AutoCloseTaskTest {
 
         // then
         assertThat(closed).isZero();
-        verify(warnings).warn(8L, 1L, "Farola apagada", 101L, 2, NOW);
+        verify(warnings).warn(1L, 101L, 2, NOW);
         verify(service, never()).closeResolvedByDeadline(anyLong(), any(), anyInt());
     }
 
@@ -322,7 +322,7 @@ class AutoCloseTaskTest {
         withWarnings(2).closeExpired();
 
         // then
-        verify(warnings).warn(8L, 1L, "Farola apagada", 101L, 1, NOW);
+        verify(warnings).warn(1L, 101L, 1, NOW);
     }
 
     @Test
@@ -335,7 +335,7 @@ class AutoCloseTaskTest {
         withWarnings(2).closeExpired();
 
         // then
-        verify(warnings).warn(8L, 1L, "Farola apagada", 101L, 2, NOW);
+        verify(warnings).warn(1L, 101L, 2, NOW);
     }
 
     @Test
@@ -344,7 +344,7 @@ class AutoCloseTaskTest {
         givenCategoryDeadlines();
         givenCandidate(1L, null, daysAgo(6));
         givenCandidate(2L, null, daysAgo(6));
-        when(warnings.warn(eq(8L), eq(2L), any(), any(), anyLong(), any())).thenReturn(false);
+        when(warnings.warn(eq(2L), any(), anyLong(), any())).thenReturn(false);
 
         // when
         withWarnings(2).closeExpired();
@@ -389,7 +389,7 @@ class AutoCloseTaskTest {
         givenCandidate(2L, null, daysAgo(6));
         givenCandidate(3L, null, daysAgo(8));
         doThrow(new IllegalStateException("fallo de prueba")).when(warnings)
-                .warn(eq(8L), eq(1L), any(), any(), anyLong(), any());
+                .warn(eq(1L), any(), anyLong(), any());
         when(service.closeResolvedByDeadline(3L, NOW.minus(Duration.ofDays(7)), 7)).thenReturn(true);
 
         // when
@@ -397,7 +397,7 @@ class AutoCloseTaskTest {
 
         // then
         assertThat(closed).isEqualTo(1);
-        verify(warnings).warn(8L, 2L, "Farola apagada", 102L, 1, NOW);
+        verify(warnings).warn(2L, 102L, 1, NOW);
         assertThat(output).contains("fallo al avisar de la incidencia 1")
                 .contains("1 de 3 candidatas cerradas, 1 avisadas");
     }
@@ -427,7 +427,7 @@ class AutoCloseTaskTest {
         withWarnings(4).closeExpired();
 
         // then
-        verify(warnings).warn(8L, 1L, "Farola apagada", 101L, 4, NOW);
+        verify(warnings).warn(1L, 101L, 4, NOW);
     }
 
     @Test
@@ -459,7 +459,7 @@ class AutoCloseTaskTest {
         when(repository.findFirstByIncidentIdAndCreatedAtLessThanEqualOrderByCreatedAtDescIdDesc(incidentId, NOW))
                 .thenReturn(Optional.of(resolved));
         // El aviso es nuevo salvo que el test diga otra cosa; no todas las candidatas llegan a avisarse
-        lenient().when(warnings.warn(eq(8L), eq(incidentId), any(), any(), anyLong(), any())).thenReturn(true);
+        lenient().when(warnings.warn(eq(incidentId), any(), anyLong(), any())).thenReturn(true);
     }
 
     // --- Spec 021: máximo de cierres por ejecución ---
@@ -525,7 +525,7 @@ class AutoCloseTaskTest {
 
         // then
         assertThat(closed).isEqualTo(1);
-        verify(warnings).warn(8L, 1L, "Farola apagada", 101L, 1, NOW);
+        verify(warnings).warn(1L, 101L, 1, NOW);
         verify(service).closeResolvedByDeadline(2L, NOW.minus(Duration.ofDays(7)), 7);
     }
 

@@ -57,8 +57,8 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
             // contenedor. La web la sirve nginx, que reparte /api al monolito y /audit/api a la auditoría.
             auditService = container "Servicio de auditoría" "Recibe los eventos del monolito, guarda el registro de solo añadir (spec lifecycle/020) y sirve sus consultas e indicadores al auditor y al administrador (spec lifecycle/024)." "Spring Boot (Java 17)"
             auditDb = container "Base de datos de la auditoría" "Registro de eventos de solo añadir y tablas resumen de los indicadores." "PostgreSQL 16" "Database"
-            externalDataService = container "Servicio de datos externos" "Base operativa independiente con salud y métricas (spec urbancontext/012). Ingesta y resolución aún futuras (DD-002)." "Spring Boot (Java 17)"
-            externalDataDb = container "Base de datos de datos externos" "Base propia del servicio, sin tablas de negocio todavía (spec urbancontext/012)." "PostgreSQL 16" "Database"
+            externalDataService = container "Servicio de datos externos" "Ingesta municipal/AEMET programada y resolución idempotente desde copias locales (specs urbancontext/013–014). Salud y métricas propias." "Spring Boot (Java 17)"
+            externalDataDb = container "Base de datos de datos externos" "Catálogos versionados, observaciones AEMET, estado de refresco y recibos de resolución; sin acceso a la BD del monolito." "PostgreSQL 16" "Database"
 
             // Operación (ADR-0027, spec shared/001): perfiles observability y loadtest de Docker Compose
             prometheus = container "Prometheus" "Lee y guarda las métricas del backend, del servicio de auditoría y de PostgreSQL, y evalúa las alertas." "Prometheus" "Operación"
@@ -72,7 +72,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         # ------------------------------------------------------------------
         datosAbiertos = softwareSystem "Datos Abiertos del Ayuntamiento de Málaga" "Distritos, barrios y capas de activos urbanos (paradas EMT, contenedores, semáforos...)." "Externo"
 
-        meteo = softwareSystem "AEMET OpenData" "Observaciones meteorológicas con estación, instante y unidades verificadas para el contexto (DD-002, ADR-0017 propuesto)." "Externo,Futuro"
+        meteo = softwareSystem "AEMET OpenData" "Observaciones meteorológicas con estación, instante y unidades verificadas para el contexto (DD-002, ADR-0017 aceptado)." "Externo"
 
 
         correo = softwareSystem "Servicio de correo" "Entrega notificaciones a los usuarios (RF14). En local, Mailpit (ADR-0013)." "Externo"
@@ -100,11 +100,11 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         auditor -> urbanPulse.app "Consulta el registro de auditoría y su panel (solo lectura)"
         urbanPulse.app -> urbanPulse.auditService "Consulta la auditoría (/audit/api, que reparte el proxy de la web: Vite en local, nginx en producción)" "HTTPS/JSON (REST)"
         urbanPulse.api -> urbanPulse.auditService "Envía los eventos de auditoría desde el registro de eventos (spec lifecycle/022)" "HTTP/JSON (outbox, clave de servicio)"
-        urbanPulse.api -> urbanPulse.externalDataService "Pide el contexto de cada incidencia nueva desde el registro de eventos" "HTTPS/JSON (outbox, clave de servicio)" "Futuro"
+        urbanPulse.api -> urbanPulse.externalDataService "Pide contexto y confirma su foto antes de completar la publicación" "HTTP/JSON (outbox, clave de servicio)"
         urbanPulse.auditService -> urbanPulse.auditDb "Guarda el registro y lee las tablas resumen" "JDBC"
-        urbanPulse.externalDataService -> urbanPulse.externalDataDb "Conecta con su base y verifica disponibilidad" "JDBC"
-        urbanPulse.externalDataService -> datosAbiertos "Refresca distritos, barrios y activos urbanos" "HTTPS (CSV/GeoJSON)" "Futuro"
-        urbanPulse.externalDataService -> meteo "Obtiene observaciones meteorológicas" "HTTPS/JSON" "Futuro"
+        urbanPulse.externalDataService -> urbanPulse.externalDataDb "Persiste catálogos, meteorología y recibos reproducibles" "JDBC"
+        urbanPulse.externalDataService -> datosAbiertos "Refresca distritos, barrios y activos urbanos" "HTTPS (GeoJSON/JSON EMT)"
+        urbanPulse.externalDataService -> meteo "Refresca observaciones horarias AEMET con cuota y cadencia" "HTTPS/JSON"
 
         # Operación (ADR-0027)
         urbanPulse.prometheus -> urbanPulse.api "Lee las métricas cada 15 s (/actuator/prometheus, puerto de gestión)" "HTTP"
@@ -146,7 +146,7 @@ workspace "UrbanPulse" "Plataforma de gestión inteligente de incidencias urbana
         urbanPulse.api.urbanContextModule -> datosAbiertos "Importa límites territoriales y activos urbanos" "HTTPS (CSV/GeoJSON)"
         urbanPulse.api.lifecycleModule -> correo "Solicita el envío de notificaciones" "SMTP"
         urbanPulse.api.identityModule -> urbanPulse.auditService "Envía las AuditableAction con el sobre común (ADR-0023, spec lifecycle/022)" "HTTP/JSON (outbox)"
-        urbanPulse.api.urbanContextModule -> urbanPulse.externalDataService "Pide el contexto y guarda su foto (ADR-0023)" "HTTPS/JSON (outbox)" "Futuro"
+        urbanPulse.api.urbanContextModule -> urbanPulse.externalDataService "Resuelve por outbox y conserva fotos históricas locales (ADR-0023)" "HTTP/JSON"
     }
 
     views {
