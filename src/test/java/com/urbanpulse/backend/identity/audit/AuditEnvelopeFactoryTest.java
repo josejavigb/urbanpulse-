@@ -58,12 +58,17 @@ class AuditEnvelopeFactoryTest {
         when(userDirectory.nameOf(8L)).thenReturn(Optional.of("Ana"));
         AuditableAction onIncident = new AuditableAction(UUID.fromString("11111111-1111-1111-1111-111111111111"), 8L,
                 "INCIDENT_VALIDATED", "INCIDENT", 5L, "Validada", OCCURRED_AT,
-                UUID.fromString("22222222-2222-2222-2222-222222222222"), "REPORTED", "VALIDATED");
+                UUID.fromString("22222222-2222-2222-2222-222222222222"), "REPORTED", "VALIDATED", null);
         AuditableAction onCategory = new AuditableAction(UUID.fromString("33333333-3333-3333-3333-333333333333"), null,
-                "CATEGORY_UPDATED", "CATEGORY", 3L, null, OCCURRED_AT, null, null, null);
+                "CATEGORY_UPDATED", "CATEGORY", 3L, null, OCCURRED_AT, null, null, null, null);
+        AuditableAction merged = new AuditableAction(UUID.fromString("44444444-4444-4444-4444-444444444444"), 8L,
+                "INCIDENT_MERGED", "INCIDENT", 5L, null, OCCURRED_AT,
+                UUID.fromString("22222222-2222-2222-2222-222222222222"), null, null,
+                UUID.fromString("55555555-5555-5555-5555-555555555555"));
 
         String sent = JsonMapper.builder().build().writeValueAsString(
-                List.of(factory.toEnvelope(onIncident), factory.toEnvelope(onCategory)));
+                List.of(factory.toEnvelope(onIncident), factory.toEnvelope(onCategory),
+                        factory.toEnvelope(merged)));
 
         String accepted = Files.readString(Path.of("services/audit/src/test/resources/envelopes-from-application.json"));
         JSONAssert.assertEquals(accepted, sent, JSONCompareMode.STRICT);

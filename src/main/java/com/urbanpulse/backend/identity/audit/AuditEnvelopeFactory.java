@@ -50,6 +50,7 @@ class AuditEnvelopeFactory {
         Map<String, Object> data = new LinkedHashMap<>();
         putIfPresent(data, "fromStatus", event.fromStatus());
         putIfPresent(data, "toStatus", event.toStatus());
+        putIfPresent(data, "relatedIncidentUuid", event.relatedIncidentUuid());
         putIfPresent(data, "detail", event.detail());
         if (event.incidentUuid() == null) {
             data.put("resourceType", event.resourceType());

@@ -92,7 +92,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - `withIncident` y `withStatusChange` tienen que conservar el campo nuevo.
 - **Test:** `AuditableActionTest` (copias en cualquier orden) y `AuditEnvelopeFactoryTest`. El fichero de ejemplos gana una unión; lo comprueban los tests de los dos proyectos. Criterio 2.
 - **Verificar:** `./mvnw -q -Dtest='AuditableActionTest,AuditEnvelopeFactoryTest' test` y, en el servicio, `./mvnw -q -Dtest=AuditEventIngestionIntegrationTest test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. `audit_logs` y su respuesta
 
