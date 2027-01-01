@@ -1,0 +1,19 @@
+name: P5 validation tooling
+on:
+  pull_request:
+    paths:
+      - 'scripts/validation/p5/**'
+      - '.github/workflows/p5-validation.yml'
+permissions:
+  contents: read
+jobs:
+  validation-tool:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test 'scripts/validation/p5/*.test.mjs'
+      - run: node scripts/validation/p5/cli.mjs --help

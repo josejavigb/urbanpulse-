@@ -1,3 +1,3 @@
 ### Added
 
-- Propuesta de spec y plan para automatizar la validación funcional aislada de P5 en Windows, con credenciales privadas, recuperación y evidencias; pendiente de aprobación antes de implementar.
+- Automatización funcional aislada de P5 con configuración privada, entrada AEMET oculta, casos API/recuperación, reanudación conservadora e informe/archivo verificado; fuentes reales y revisión visual se acreditan por separado.
