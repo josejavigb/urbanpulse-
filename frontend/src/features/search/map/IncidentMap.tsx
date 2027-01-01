@@ -70,6 +70,18 @@ function FocusOnRequest({ focus }: { focus?: FocusRequest }) {
   return null
 }
 
+// Si el mapa cambia de tamaño (una pestaña que se abre en el panel), Leaflet recoloca la zona y avisa con "moveend"
+function InvalidateOnResize() {
+  const map = useMap()
+  useEffect(() => {
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => map.invalidateSize())
+    observer.observe(map.getContainer())
+    return () => observer.disconnect()
+  }, [map])
+  return null
+}
+
 export function IncidentMap({ initialView, points, selectedId, focus, onMove, onSelect, onTilesFailed }: Props) {
   const tileEvents = { tileerror: onTilesFailed }
   return (
@@ -100,6 +112,7 @@ export function IncidentMap({ initialView, points, selectedId, focus, onMove, on
       })}
       <MoveReporter onMove={onMove} />
       <FocusOnRequest focus={focus} />
+      <InvalidateOnResize />
     </MapContainer>
   )
 }
