@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CREATE_POSITIONS, incidentPayload, spikeExecution } from './spike-execution.mjs';
+import { incidentPayload, requireCreatePositions, spikeExecution } from './spike-execution.mjs';
 import { buildOptions } from '../kit/scenarios.mjs';
 
 const profile = () => ({
@@ -63,37 +63,47 @@ test('rechaza una condición desconocida y un perfil sin pico', () => {
 test('rechaza un perfil con más altas que posiciones distintas', () => {
   const long = profile();
   long.phases.recoverySeconds = 900;
-  assert.throws(() => spikeExecution(long, 'mixed'), /posiciones/);
+  assert.throws(() => requireCreatePositions(spikeExecution(long, 'mixed'), 10000), /posiciones/);
+  assert.ok(requireCreatePositions(spikeExecution(profile(), 'mixed'), 10000));
+  assert.throws(() => requireCreatePositions(spikeExecution(profile(), 'mixed'), undefined), /posiciones/);
+});
+
+test('con el pool de 43.750 posiciones, el pico de altas puede llegar a 260/s', () => {
+  const high = profile();
+  high.create.spikeRate = 260;
+  assert.ok(requireCreatePositions(spikeExecution(high, 'mixed'), 43750));
+  high.create.spikeRate = 270;
+  assert.throws(() => requireCreatePositions(spikeExecution(high, 'mixed'), 43750), /posiciones/);
 });
 
 test('las altas del calentamiento y las de las fases no comparten posiciones', () => {
-  const { createOffsets, createUpperBound } = spikeExecution(profile(), 'mixed');
+  const { createOffsets } = spikeExecution(profile(), 'mixed');
   assert.equal(createOffsets.creates_warmup, 0);
   assert.equal(createOffsets.creates, 31);
-  assert.ok(createUpperBound <= CREATE_POSITIONS);
 });
 
-test('el cuerpo del alta es repetible y no repite posición dentro de las 10.000', () => {
-  const categories = [3, 5];
-  assert.deepEqual(incidentPayload(categories, 7), incidentPayload(categories, 7));
-  const seen = new Set();
-  for (let n = 0; n < CREATE_POSITIONS; n++) {
-    const body = incidentPayload(categories, n);
-    seen.add(`${body.latitude},${body.longitude}`);
-  }
-  assert.equal(seen.size, CREATE_POSITIONS);
-  assert.equal(incidentPayload(categories, 1).categoryId, 5);
-  assert.equal(incidentPayload(categories, 1).locationSource, 'MAP');
-  assert.throws(() => incidentPayload(categories, CREATE_POSITIONS), /posiciones/);
-  assert.throws(() => incidentPayload([], 0), /categorías/);
+test('el cuerpo del alta toma la posición y la categoría de su muestra', () => {
+  const sample = { id: 'p-7', categoryId: 5, latitude: 36.72, longitude: -4.42 };
+  assert.deepEqual(incidentPayload(sample, 7, 'r1'), incidentPayload(sample, 7, 'r1'));
+  const body = incidentPayload(sample, 7, 'r1');
+  assert.equal(body.categoryId, 5);
+  assert.equal(body.latitude, 36.72);
+  assert.equal(body.longitude, -4.42);
+  assert.equal(body.locationSource, 'MAP');
+  assert.match(body.title, /r1\/7$/);
+  assert.match(body.description, /p-7/);
+  assert.throws(() => incidentPayload(undefined, 0, 'r1'), /Muestra/);
 });
 
 test('el manifiesto de exp3-spike es válido en las dos condiciones y cabe en ventanas enteras', async () => {
   const { readFileSync } = await import('node:fs');
   const manifest = JSON.parse(readFileSync(new URL('../exp3-spike/operations.json', import.meta.url), 'utf8'));
   assert.deepEqual(Object.keys(manifest.conditions), ['control', 'mixed']);
+  assert.match(manifest.parameters.samplesSha256, /^[0-9a-f]{64}$/);
   for (const condition of Object.keys(manifest.conditions)) {
-    const { scenarios, timeline } = spikeExecution(manifest.parameters.profile, condition);
+    const execution = spikeExecution(manifest.parameters.profile, condition);
+    const { scenarios, timeline } = execution;
+    assert.ok(requireCreatePositions(execution, 43750));
     assert.doesNotThrow(() => buildOptions({ scenarios, operations: ['create_incident', 'incident_map'], baseline: false }));
     for (const phase of timeline.phases) {
       assert.equal((phase.endSeconds - phase.startSeconds) % manifest.parameters.analysis.windowSeconds, 0);
@@ -104,4 +114,13 @@ test('el manifiesto de exp3-spike es válido en las dos condiciones y cabe en ve
         >= manifest.parameters.analysis.minSamples);
     }
   }
+});
+
+test('la rampa de calibración de altas cabe en el pool de 43.750 posiciones', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { capacityConfig } = await import('./capacity-config.mjs');
+  const calibration = JSON.parse(readFileSync(new URL('../exp3-spike/calibration-create.json', import.meta.url), 'utf8'));
+  const pool = Array.from({ length: 43750 }, (_, i) => ({ id: `p-${i}`, categoryId: 1, latitude: 36.6 + i * 1e-6, longitude: -4.4 }));
+  const config = capacityConfig(calibration, pool, 'exp3-calibration');
+  assert.deepEqual(config.parameters.capacity.levels.map(l => l.load), [60, 120, 180, 240]);
 });

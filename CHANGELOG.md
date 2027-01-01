@@ -95,6 +95,7 @@ Solo scripts y documentación de las mediciones: la aplicación es la misma que 
 
 ### Fixed
 
+- Las altas del experimento 3 usan el pool de 43.750 posiciones del experimento 2 en vez de la rejilla de 10.000, que limitaba el pico a unas 44 altas/s; con el pool llega a unas 260/s. Añade `exp3-spike/calibration-create.json`, una rampa corta de altas para fijar las tasas antes de medir.
 - El adaptador de capacidad del experimento 2 separa el presupuesto de VUs del número de cuentas del mapa: comparte hasta diez operadores sin limitar los VUs y conserva cincuenta cuentas distintas para las altas (#414, kit 1.1.0).
 - `scripts/performance/run.sh` exporta `MSYS_NO_PATHCONV=1`: en Git Bash de Windows, Docker recibía una ruta de Windows en lugar de `/scripts/...` y k6 terminaba con 255 en la primera operación.
 
