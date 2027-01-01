@@ -83,6 +83,10 @@ curl -fsS "$PROMETHEUS_URL/-/ready" >/dev/null 2>&1 \
   || fail "Prometheus no responde en $PROMETHEUS_URL: levanta el perfil observability (docker compose --profile observability up -d)"
 docker compose ps --status running --services 2>/dev/null | grep -qx postgres \
   || fail "PostgreSQL no está arrancado (docker compose up -d)"
+# Las estadísticas por tabla de PostgreSQL son de cada base: el exportador lee la que se mide, no la de desarrollo.
+# Se queda así al terminar; docker compose --profile observability up -d postgres-exporter lo devuelve a la de siempre
+POSTGRES_EXPORTER_DB_NAME="$DATABASE" docker compose --profile observability up -d --no-deps postgres-exporter >/dev/null \
+  || fail "no se pudo apuntar postgres-exporter a $DATABASE"
 
 if [[ $BUILD -eq 1 ]]; then
   echo "Construyendo la imagen del backend con el código actual…"
