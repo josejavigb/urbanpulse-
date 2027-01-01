@@ -1,0 +1,22 @@
+{
+  "experiment": 2,
+  "operation": "create",
+  "purpose": "exp3-calibration",
+  "warmupSeconds": 30,
+  "gracefulStopSeconds": 5,
+  "model": "ramping-arrival-rate",
+  "startRate": 1,
+  "preAllocatedVUs": 50,
+  "maxVUs": 50,
+  "stages": [
+    { "kind": "ramp", "durationSeconds": 10, "target": 60 },
+    { "kind": "hold", "durationSeconds": 20, "target": 60 },
+    { "kind": "ramp", "durationSeconds": 10, "target": 120 },
+    { "kind": "hold", "durationSeconds": 20, "target": 120 },
+    { "kind": "ramp", "durationSeconds": 10, "target": 180 },
+    { "kind": "hold", "durationSeconds": 20, "target": 180 },
+    { "kind": "ramp", "durationSeconds": 10, "target": 240 },
+    { "kind": "hold", "durationSeconds": 20, "target": 240 }
+  ],
+  "samplesPerScenario": 4860
+}
