@@ -93,6 +93,8 @@ class RebuildSummariesIntegrationTest {
     private void ingestMixedEvents() {
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
+        UUID absorbed = UUID.randomUUID();
+        UUID separated = UUID.randomUUID();
         AuditEventEnvelope repeated = event("INCIDENT_STATUS_CHANGED", "2033-01-11T09:00:00Z", first,
                 "OPERATOR", change("REPORTED", "VALIDATED"));
         List.of(
@@ -106,6 +108,14 @@ class RebuildSummariesIntegrationTest {
                 event("INCIDENT_STATUS_CHANGED", "2033-02-12T09:00:00Z", second, "TECHNICIAN",
                         change("ASSIGNED", "IN_PROGRESS")),
                 event("INCIDENT_STATUS_CHANGED", "2033-02-11T09:00:00Z", second, "AUDITOR",
+                        change("REPORTED", "VALIDATED")),
+                // La unión llega antes que el alta de la absorbida
+                event("INCIDENT_MERGED", "2033-02-15T09:00:00Z", first, "OPERATOR",
+                        Map.of("relatedIncidentUuid", absorbed.toString())),
+                event("INCIDENT_CREATED", "2033-02-14T09:00:00Z", absorbed, "CITIZEN", Map.of()),
+                event("INCIDENT_SPLIT", "2033-02-16T09:00:00Z", first, "OPERATOR",
+                        Map.of("relatedIncidentUuid", separated.toString())),
+                event("INCIDENT_VALIDATED", "2033-02-17T09:00:00Z", separated, "OPERATOR",
                         change("REPORTED", "VALIDATED")),
                 event("USER_CREATED", "2033-02-12T10:00:00Z", null, "ADMIN", Map.of("detail", "texto")),
                 event("INCIDENT_PRIORITY_CHANGED", "2033-03-01T10:00:00Z", second, null, Map.of()))
@@ -132,7 +142,7 @@ class RebuildSummariesIntegrationTest {
         Tables expected = tables();
         assertThat(expected.activity()).isNotEmpty();
         assertThat(expected.staff()).isNotEmpty();
-        assertThat(expected.periods()).isNotEmpty();
+        assertThat(expected.periods()).extracting(period -> period.get("ended_by_merge")).contains(true, false);
 
         spoilTables();
         summaries.rebuild();

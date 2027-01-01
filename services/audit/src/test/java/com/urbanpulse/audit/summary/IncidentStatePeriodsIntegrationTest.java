@@ -41,7 +41,7 @@ class IncidentStatePeriodsIntegrationTest {
     @Autowired
     TransactionTemplate transaction;
 
-    record Period(String status, Instant enteredAt, Instant leftAt) {
+    record Period(String status, Instant enteredAt, Instant leftAt, boolean endedByMerge) {
     }
 
     private static Instant at(int hour) {
@@ -49,7 +49,11 @@ class IncidentStatePeriodsIntegrationTest {
     }
 
     private static Period period(String status, int from, int to) {
-        return new Period(status, at(from), at(to));
+        return new Period(status, at(from), at(to), false);
+    }
+
+    private static Period periodEndedByMerge(String status, int from, int to) {
+        return new Period(status, at(from), at(to), true);
     }
 
     private static AuditEventEnvelope event(
@@ -71,19 +75,24 @@ class IncidentStatePeriodsIntegrationTest {
                 Map.of("fromStatus", from, "toStatus", to));
     }
 
+    private static AuditEventEnvelope related(UUID incident, String type, Instant occurredAt, UUID related) {
+        return event(UUID.randomUUID(), incident, type, occurredAt, Map.of("relatedIncidentUuid", related.toString()));
+    }
+
     private void ingestAll(List<AuditEventEnvelope> events) {
         events.forEach(ingestion::ingest);
     }
 
     private List<Period> periods(UUID incident) {
         return jdbc.sql("""
-                select status, entered_at, left_at from incident_state_periods
+                select status, entered_at, left_at, ended_by_merge from incident_state_periods
                 where incident_uuid = :incident order by entered_at
                 """)
                 .param("incident", incident)
                 .query((rs, row) -> new Period(rs.getString("status"),
                         rs.getObject("entered_at", OffsetDateTime.class).toInstant(),
-                        rs.getObject("left_at", OffsetDateTime.class).toInstant()))
+                        rs.getObject("left_at", OffsetDateTime.class).toInstant(),
+                        rs.getBoolean("ended_by_merge")))
                 .list();
     }
 
@@ -258,6 +267,14 @@ class IncidentStatePeriodsIntegrationTest {
         // Otro tipo y sin actor: no comparte contadores, solo puede esperar por la incidencia
         AuditEventEnvelope second = event(UUID.randomUUID(), incident, "INCIDENT_ASSIGNED", at(2),
                 Map.of("fromStatus", "VALIDATED", "toStatus", "ASSIGNED"));
+
+        ingestAtTheSameTime(first, second);
+
+        assertThat(periods(incident)).containsExactly(period("REPORTED", 0, 1), period("VALIDATED", 1, 2));
+    }
+
+    // El segundo llega mientras el primero no ha terminado, y tiene que esperar por la incidencia
+    private void ingestAtTheSameTime(AuditEventEnvelope first, AuditEventEnvelope second) throws Exception {
         AtomicReference<Future<Boolean>> other = new AtomicReference<>();
 
         ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -271,8 +288,6 @@ class IncidentStatePeriodsIntegrationTest {
         } finally {
             executor.shutdownNow();
         }
-
-        assertThat(periods(incident)).containsExactly(period("REPORTED", 0, 1), period("VALIDATED", 1, 2));
     }
 
     private void awaitWaitingAdvisoryLock() {
@@ -302,5 +317,87 @@ class IncidentStatePeriodsIntegrationTest {
         assertThat(ingestion.ingest(validated)).isFalse();
 
         assertThat(periods(incident)).containsExactly(period("REPORTED", 0, 1));
+    }
+
+    @Test
+    @DisplayName("Unir corta el periodo de la absorbida y separar abre el de la nueva, lleguen como lleguen y repetidos")
+    void mergeAndSplitInAnyOrder() {
+        for (List<Integer> order : permutations(List.of(0, 1, 2, 3, 4))) {
+            UUID survivor = UUID.randomUUID();
+            UUID absorbed = UUID.randomUUID();
+            UUID separated = UUID.randomUUID();
+            List<AuditEventEnvelope> events = List.of(
+                    created(absorbed, at(1)),
+                    change(absorbed, at(2), "REPORTED", "VALIDATED"),
+                    related(survivor, "INCIDENT_MERGED", at(5), absorbed),
+                    related(survivor, "INCIDENT_SPLIT", at(6), separated),
+                    change(separated, at(9), "REPORTED", "VALIDATED"));
+
+            order.forEach(i -> ingestion.ingest(events.get(i)));
+            order.forEach(i -> ingestion.ingest(events.get(i)));
+
+            assertThat(periods(absorbed)).as("orden %s", order)
+                    .containsExactly(period("REPORTED", 1, 2), periodEndedByMerge("VALIDATED", 2, 5));
+            assertThat(periods(separated)).as("orden %s", order).containsExactly(period("REPORTED", 6, 9));
+            assertThat(periods(survivor)).as("orden %s", order).isEmpty();
+        }
+    }
+
+    @Test
+    @DisplayName("Una incidencia absorbida sin validar termina su periodo en REPORTED")
+    void mergeOfReportedIncident() {
+        UUID absorbed = UUID.randomUUID();
+
+        ingestAll(List.of(created(absorbed, at(0)), related(UUID.randomUUID(), "INCIDENT_MERGED", at(3), absorbed)));
+
+        assertThat(periods(absorbed)).containsExactly(periodEndedByMerge("REPORTED", 0, 3));
+    }
+
+    @Test
+    @DisplayName("Unir y separar no cortan los periodos de la que sigue ni los de la de origen")
+    void mergeAndSplitDoNotCutTheOtherIncident() {
+        UUID survivor = UUID.randomUUID();
+
+        ingestAll(List.of(
+                created(survivor, at(0)),
+                related(survivor, "INCIDENT_MERGED", at(1), UUID.randomUUID()),
+                related(survivor, "INCIDENT_SPLIT", at(2), UUID.randomUUID()),
+                change(survivor, at(3), "REPORTED", "VALIDATED")));
+
+        assertThat(periods(survivor)).containsExactly(period("REPORTED", 0, 3));
+    }
+
+    @Test
+    @DisplayName("Una unión y una separación del formato anterior no crean ni cortan periodos")
+    void mergeAndSplitInThePreviousFormat() {
+        UUID survivor = UUID.randomUUID();
+        UUID absorbed = UUID.randomUUID();
+        UUID separated = UUID.randomUUID();
+
+        ingestAll(List.of(
+                created(survivor, at(0)),
+                created(absorbed, at(0)),
+                event(UUID.randomUUID(), survivor, "INCIDENT_MERGED", at(1),
+                        Map.of("detail", "absorbedUuid=" + absorbed)),
+                event(UUID.randomUUID(), survivor, "INCIDENT_SPLIT", at(2), Map.of("detail", "newUuid=" + separated)),
+                change(separated, at(3), "REPORTED", "VALIDATED"),
+                change(survivor, at(4), "REPORTED", "VALIDATED")));
+
+        assertThat(periods(survivor)).containsExactly(period("REPORTED", 0, 4));
+        assertThat(periods(absorbed)).isEmpty();
+        assertThat(periods(separated)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("La unión y un cambio de la absorbida a la vez no se pisan los periodos")
+    void concurrentMergeAndChangeOfAbsorbedIncident() throws Exception {
+        UUID absorbed = UUID.randomUUID();
+        ingestion.ingest(created(absorbed, at(0)));
+
+        ingestAtTheSameTime(change(absorbed, at(1), "REPORTED", "VALIDATED"),
+                related(UUID.randomUUID(), "INCIDENT_MERGED", at(2), absorbed));
+
+        assertThat(periods(absorbed))
+                .containsExactly(period("REPORTED", 0, 1), periodEndedByMerge("VALIDATED", 1, 2));
     }
 }

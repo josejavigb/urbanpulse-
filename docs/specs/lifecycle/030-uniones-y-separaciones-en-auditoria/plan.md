@@ -75,7 +75,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
   - `AuditStatsIntegrationTest`: mediana, p90 y número con y sin la unión, y las dos acciones en `activity` y `staff-activity`. Criterios 11, 12 y 15.
   - `RebuildSummariesIntegrationTest`: una unión y una separación entre los eventos mezclados. Criterio 17.
 - **Verificar:** `./mvnw -q -Dtest='IncidentStatePeriodsIntegrationTest,AuditStatsIntegrationTest,RebuildSummariesIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. Medir y documentar
 

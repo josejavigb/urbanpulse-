@@ -28,7 +28,8 @@ class AuditStatsRepository {
             order by 1
             """;
 
-    // El rango va sobre left_at sin convertirla, para que un índice sirva. Las horas son de tiempo real
+    // El rango va sobre left_at sin convertirla, para que un índice sirva. Las horas son de tiempo real.
+    // El periodo que corta una unión no es un tiempo de trámite y acortaría la mediana
     private static final String STATE_DURATIONS = """
             select status,
                 percentile_cont(0.5) within group (order by seconds) / 3600 as median_hours,
@@ -36,7 +37,7 @@ class AuditStatsRepository {
                 count(*) as sample_size
             from (select status, cast(extract(epoch from left_at - entered_at) as double precision) as seconds
                   from incident_state_periods
-                  where left_at >= :start and left_at < :end) periods
+                  where left_at >= :start and left_at < :end and not ended_by_merge) periods
             group by status
             -- Orden del ciclo de vida. Un estado desconocido da NULL, que va al final
             order by array_position(array['REPORTED', 'VALIDATED', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED',
