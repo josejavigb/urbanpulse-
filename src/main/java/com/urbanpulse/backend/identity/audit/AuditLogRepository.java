@@ -18,12 +18,12 @@ interface AuditLogRepository extends JpaRepository<AuditLog, Long>, JpaSpecifica
     @Modifying
     @Query(value = """
             insert into audit_logs (event_id, actor_id, action, resource_type, resource_id, detail, occurred_at,
-                                    incident_uuid, from_status, to_status)
+                                    incident_uuid, from_status, to_status, related_incident_uuid)
             values (:#{#entry.eventId}, cast(:#{#entry.actorId} as bigint), :#{#entry.action},
                     :#{#entry.resourceType}, cast(:#{#entry.resourceId} as bigint),
                     cast(:#{#entry.detail} as varchar), :#{#entry.occurredAt},
                     cast(:#{#entry.incidentUuid} as uuid), cast(:#{#entry.fromStatus} as varchar),
-                    cast(:#{#entry.toStatus} as varchar))
+                    cast(:#{#entry.toStatus} as varchar), cast(:#{#entry.relatedIncidentUuid} as uuid))
             on conflict (event_id) do nothing""", nativeQuery = true)
     int insertIfAbsent(@Param("entry") AuditLog entry);
 }

@@ -62,6 +62,22 @@ class AuditLogListenerIntegrationTest {
         assertThat(entry.getIncidentUuid()).isNull();
         assertThat(entry.getFromStatus()).isNull();
         assertThat(entry.getToStatus()).isNull();
+        assertThat(entry.getRelatedIncidentUuid()).isNull();
+    }
+
+    @Test
+    void publish_withRelatedIncident_storesIt() {
+        // given: spec lifecycle/030, criterio 2
+        UUID absorbed = UUID.randomUUID();
+        AuditableAction event = AuditableAction.of(7L, "INCIDENT_MERGED", "INCIDENT", 12L, null,
+                Instant.parse("2027-01-04T15:00:00Z")).withIncident(UUID.randomUUID()).withRelatedIncident(absorbed);
+
+        // when
+        new TransactionTemplate(transactionManager).executeWithoutResult(status -> events.publishEvent(event));
+
+        // then
+        await().atMost(MAX_WAIT).until(() -> findByEventId(event.eventId()).isPresent());
+        assertThat(findByEventId(event.eventId()).orElseThrow().getRelatedIncidentUuid()).isEqualTo(absorbed);
     }
 
     @Test

@@ -80,7 +80,7 @@ class AuditLogControllerTest {
                                     "actorName": "Ana Admin", "action": "CATEGORY_UPDATED",
                                     "resourceType": "CATEGORY", "resourceId": 3, "detail": "Nombre: 'A' → 'B'",
                                     "incidentUuid": "5f0c2b9e-3a4d-4c1b-9e7a-2d6f8b1a0c3e",
-                                    "fromStatus": null, "toStatus": null}],
+                                    "fromStatus": null, "toStatus": null, "relatedIncidentUuid": null}],
                          "nextPageToken": null}
                         """, JsonCompareMode.STRICT));
     }
@@ -99,9 +99,25 @@ class AuditLogControllerTest {
                         {"items": [{"id": 9, "occurredAt": "2026-10-28T10:00:00Z", "actorId": 7,
                                     "actorName": "Ana Admin", "action": "CATEGORY_UPDATED",
                                     "resourceType": "CATEGORY", "resourceId": 3, "detail": "Nombre: 'A' → 'B'",
-                                    "incidentUuid": null, "fromStatus": null, "toStatus": null}],
+                                    "incidentUuid": null, "fromStatus": null, "toStatus": null,
+                                    "relatedIncidentUuid": null}],
                          "nextPageToken": null}
                         """, JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void find_returnsTheOtherIncidentOfAMerge() throws Exception {
+        // given: spec lifecycle/030, criterio 2
+        AuditLog merged = entry(9L);
+        ReflectionTestUtils.setField(merged, "relatedIncidentUuid",
+                UUID.fromString("0f8fad5b-d9cb-469f-a165-70867728950e"));
+        when(auditLog.find(null, null, null, null, null, 20, null))
+                .thenReturn(new CursorPage<>(List.of(merged), null));
+
+        // when / then
+        mvc.perform(get(PATH))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].relatedIncidentUuid").value("0f8fad5b-d9cb-469f-a165-70867728950e"));
     }
 
     @Test

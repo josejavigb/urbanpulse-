@@ -99,7 +99,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - **Ficheros:** `V<fecha>__identity_add_related_incident_to_audit_logs.sql`, `AuditLog`, `AuditLogRepository`, `AuditLogEntryResponse` y `docs/api/openapi.json`.
 - **Test:** `AuditLogListenerIntegrationTest`, el test web de `/audit-logs` y `AuditableActionLegacyEventIntegrationTest`, con una unión en el formato anterior. Criterios 2 y 3.
 - **Verificar:** `./mvnw -q -Dtest='AuditLog*Test,AuditableActionLegacyEventIntegrationTest' test`. Para regenerar el contrato, `./mvnw -Dtest=OpenApiContractTest -DupdateSnapshot=true test`.
-- [ ] Hecho
+- [x] Hecho
 
 ### 7. Publicar el dato al unir y al separar
 
