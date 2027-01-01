@@ -56,6 +56,12 @@ test('foto previa alterada falla y recupera servicio en finally',async()=>{
  const real=w.check.bind(w);w.check=async(name,fn)=>name==='servicio_recuperacion'?real(name,fn):true;
  await w.business();assert.equal(w.s.cases.servicio_recuperacion.status,'fallido');assert.equal(w.s.cases.servicio_recuperacion.reason,'OLD_PHOTO_CHANGED');assert.deepEqual(calls,[['stop','external-data-service'],['start','external-data-service']]);
 });
+test('regression: reanudar también comprueba la foto previa',{tag:'regression'},async()=>{
+ const first={incidentId:1},w=fixture({login:async()=> 'secret',sql:async()=> '1',request:async(path)=>({status:200,data:path.includes('/2/')?{incidentId:2}:{incidentId:1,changed:true}})});
+ w.s.cases.fuentes_municipales={status:'superado'};w.s.incidents={first:{id:1},outage:{id:2}};w.s.firstContext=first;w.s.proofs.servicePending=true;
+ const real=w.check.bind(w);w.check=async(name,fn)=>name==='servicio_recuperacion'?real(name,fn):true;
+ await w.business();assert.equal(w.s.cases.servicio_recuperacion.status,'fallido');
+});
 test('archivo verificado rechaza sobrescritura y secretos',()=>{
  const dir=mkdtempSync(join(tmpdir(),'p5-archive-')),source=join(dir,'source'),w=fixture();
  writeFileSync(join(w.out,'safe.json'),'{}');assert.equal(seal(w.out,source),1);

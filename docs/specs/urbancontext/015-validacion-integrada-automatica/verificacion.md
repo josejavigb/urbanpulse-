@@ -6,13 +6,15 @@ tecnologías, referencia o evidencia de Exp2. No hay tareas programadas.
 
 ## Automatizadas, no evidencia de proveedores reales
 
-27tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
+28tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
 CA2→configuración exclusiva, secretos independientes y rechazo de secretos;
 CA3→timeout/probe/API/auth; CA4→weather obligatorio/opcional/antiguo/distancia;
 CA5→POST incierto/reconciliación y selección conservada por comparación;
 CA6→caída/recuperación simulada, foto alterada y finally;
 CA7→checkpoint/historial/servicio pendiente e interrupción sin casos posteriores;
 CA8→archivo/secretos/symlink/overwrite.
+Regresión de reanudación: una foto previa alterada no puede acreditarse como
+conservada al reconciliar un caso interrumpido (rojo antes del arreglo, verde después).
 Regresión job audit: prueba fallida antes de corregir el nombre del scrape y
 verde después. No se modifica la configuración de observabilidad compartida.
 

@@ -113,6 +113,7 @@ export class Workflow {
   await this.check('servicio_recuperacion',async()=>{
    if(this.s.incidents.outage?.id){const c=await this.context(this.s.incidents.outage.id,token);if(c){
     if(!this.s.proofs.servicePending)fail('RECOVERY_UNCERTAIN_REVIEW_REQUIRED');
+    if(digest(await this.context(this.s.incidents.first.id,token))!==digest(this.s.firstContext))fail('OLD_PHOTO_CHANGED');
     if(await this.r.sql('postgres','select count(*) from urban_contexts where incident_id='+this.s.incidents.outage.id)!=='1')fail('PHOTO_NOT_UNIQUE');
     return {status:'superado',scope:'recuperacion reconciliada con pendiente previamente acreditado'};
    }}
