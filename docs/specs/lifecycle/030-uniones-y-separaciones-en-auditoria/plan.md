@@ -137,7 +137,7 @@ Con `docker compose --profile app up -d --build` y los usuarios del perfil `dev`
 ## Verificación final
 
 - [ ] La suite de los dos proyectos y la web, en verde en el CI
-- [ ] Cada criterio de aceptación tiene su test:
+- [x] Cada criterio de aceptación tiene su test:
   - 1 → paso 7
   - 2 → pasos 2, 5 y 6
   - 3 → paso 6
@@ -147,8 +147,8 @@ Con `docker compose --profile app up -d --build` y los usuarios del perfil `dev`
   - 9 y 10 → paso 8
   - 11 a 17 → paso 3
   - 18 → paso 9
-- [ ] Los dos `openapi.json` regenerados
-- [ ] `workspace.dsl` y los ADR no cambian: la estructura es la misma
+- [x] Los dos `openapi.json` regenerados
+- [x] `workspace.dsl` y los ADR no cambian: la estructura es la misma
 
 ## ¿Qué haría fallar esto?
 
