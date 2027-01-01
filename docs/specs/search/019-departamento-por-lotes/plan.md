@@ -13,7 +13,7 @@ Spec: [spec.md](spec.md) · Issue: #229
   - `AssignmentServiceTest`: con listas vacías no consulta; si la consulta falla, lanza la excepción.
   - `AssignmentIntegrationTest`: con varios departamentos, una reasignada, una cerrada y una sin asignar, `assignedAmong` da lo mismo que `incidentIdsAssignedTo` limitado al lote. `hasAssigned` es falso si el departamento solo tiene asignaciones terminadas.
 - Verificar: `./mvnw -q -Dtest='AssignmentServiceTest,AssignmentIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. La bandeja pregunta por cada lote
 
@@ -25,7 +25,7 @@ Spec: [spec.md](spec.md) · Issue: #229
   - `StaffIncidentInboxServiceTest`: criterios 5, 6 y 7. Los tests que simulan `incidentIdsAssignedTo` pasan a simular los métodos nuevos, con las mismas comprobaciones sobre el resultado.
   - `StaffIncidentInboxIntegrationTest`: criterios 1 a 5, con páginas pequeñas para que el cursor cruce varios lotes.
 - Verificar: `./mvnw -q -Dtest='StaffIncidentInbox*,ModularityTests' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. La medición
 

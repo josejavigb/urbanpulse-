@@ -148,7 +148,7 @@ Reglas de módulos (ADR-0003):
 - Sin ciclos entre bloques. Dependencias permitidas:
   - P2 → P1
   - P3 → P2, P1
-  - P4 → P2, P1, y P3 solo según ADR-0019: `lifecycle.AssignmentService.incidentIdsAssignedTo` (filtro por departamento de RF07, spec `lifecycle/002`), los eventos de estado, prioridad y asignación, y el método paginado del relleno con las fechas de resolución y cierre y el departamento activo (DD-006).
+  - P4 → P2, P1, y P3 solo según ADR-0019 y ADR-0035 (propuesto): `lifecycle.AssignmentService.assignedAmong` y `hasAssigned` (filtro por departamento de RF07 por lotes, spec `search/019`), `incidentIdsAssignedTo` (ámbito por departamento del panel), los eventos de estado, prioridad y asignación, y el método paginado del relleno con las fechas de resolución y cierre y el departamento activo (DD-006).
   - P4 → P5 solo mediante `urbancontext.UrbanContextService` para listar el catálogo de distritos y filtrar lotes acotados de IDs candidatos, según ADR-0015. No devolver listas completas de incidencias por distrito.
   - P5 → P2 (solo sus eventos), P1
   - P3 implementa `incidents.TechnicianIncidentAccess` (spec `incidents/011`); es la única interfaz de un módulo que implementa otro

@@ -50,6 +50,8 @@ record DistrictOption(String externalId, String name) {}
 
 > **Nota (2026-12-30):** con la spec [`incidents/020`](../../incidents/020-reportes-en-bandeja-y-mapa/spec.md), `StaffIncidentSummary` lleva también `reportCount`, los reportes vigentes de la incidencia.
 
+> **Nota (2027-01-01):** con la spec [`search/019`](../019-departamento-por-lotes/spec.md), el departamento se comprueba en cada lote de candidatos, como el distrito. La bandeja ya no usa `incidentIdsAssignedTo`.
+
 La pantalla reutiliza `GET /api/v1/categories` y `GET /api/v1/departments` para las opciones existentes del catálogo.
 
 ## Eventos (ADR-0004)
