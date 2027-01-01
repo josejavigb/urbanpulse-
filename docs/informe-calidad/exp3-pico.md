@@ -18,8 +18,8 @@ Usa la plantilla detallada de [`search/010`](../specs/search/010-adaptacion-anal
 
   La carga de altas es idéntica en las dos: la diferencia en el mapa (y en las altas) se debe a que el mapa también sube.
 - **Fases**, sin huecos, después de 30 s de calentamiento (1 VU, una iteración por segundo): base 90 s → subida 30 s → pico 90 s → bajada 30 s → recuperación 240 s. Unos 9 min por repetición.
-- **Tasas (provisionales):** altas 12/s de base y 40/s en el pico; mapa 15/s de base y 40/s en el pico (solo en `mixed`). Se fijan con un ensayo y con lo que diga el experimento 2 antes de medir: el pico tiene que superar lo que el sistema aguanta sostenido. La base da al menos 100 muestras por ventana de 10 s, el mínimo del kit. Están en [`operations.json`](../../scripts/performance/exp3-spike/operations.json) y quedan en el `meta.json` de cada repetición.
-- **Altas sin repetir posición:** la misma rejilla de 10.000 posiciones del experimento 1, a unos 90 m entre sí, para que la detección de duplicados no crezca de forma artificial. El perfil se rechaza si puede programar más altas que posiciones.
+- **Tasas (provisionales):** altas 12/s de base y 40/s en el pico; mapa 15/s de base y 40/s en el pico (solo en `mixed`). Se fijan con el ensayo de calibración (abajo) antes de medir: la base por debajo de la capacidad sostenida de altas en esta máquina y el pico por encima. La base da al menos 100 muestras por ventana de 10 s, el mínimo del kit. Están en [`operations.json`](../../scripts/performance/exp3-spike/operations.json) y quedan en el `meta.json` de cada repetición.
+- **Altas sin repetir posición:** el conjunto de 43.750 posiciones del experimento 2 (`pool-43750.json`, el de José), copiado en `scripts/performance/exp3-spike/samples.json`, que no se sube; `spike.js` comprueba su huella (`samplesSha256`). Cada alta usa una posición y su categoría, sin repetir en la repetición. La rejilla de 10.000 del experimento 1 limitaba el pico a unas 44 altas/s; con el pool, y la base a 12/s, llega a unas 260/s. El perfil se rechaza si puede programar más altas que posiciones.
 - **Cuentas:** las 50 de ciudadano y las 10 de operador de la base de referencia (`ACCOUNTS=volume`).
 - **Repeticiones:** tres por condición, alternando el orden (control, mixto, mixto, control, control, mixto).
 - **Máquina:** la de Javi (#369). Se describe al medir: CPU con núcleos e hilos, RAM, disco, sistema operativo y recursos de Docker o WSL2.
@@ -37,15 +37,34 @@ La fase de cada muestra se saca del calendario: los escenarios empiezan al acaba
 
 Condiciones del ensayo, que se comprueban y se anotan aquí antes de dar resultados (revisión de #373):
 
-- **Las altas crecen la base durante la repetición.** Con las tasas actuales son unas 9.000 incidencias nuevas sobre las 10.000 de la referencia, así que el mapa de la recuperación consulta más datos que el de la fase base. La recuperación se mide frente a la base de la misma repetición: una parte de la diferencia puede ser este crecimiento y no el pico. Se anota el número de incidencias al principio y al final de cada repetición y, si el mapa de `control` no vuelve a su base sin pico en el mapa, se bajan las altas del pico en el ensayo. `run.sh` restaura la base al empezar cada repetición, así que el crecimiento no se acumula entre repeticiones.
-- **La rejilla de las altas no es un reparto municipal representativo.** Las posiciones están separadas unos 90 m, pero eso no garantiza que no salgan candidatos a duplicado (radio de 100 m) frente a las incidencias de la referencia. Antes de medir se revisa con José su reparto, categorías y cercanía a la referencia, y en cada repetición se anotan los candidatos creados (`select count(*) from duplicate_candidates` antes y después).
+- **Las altas crecen la base durante la repetición.** Con las tasas provisionales son unas 9.000 incidencias nuevas (con un pico de 200/s, unas 28.000) sobre las 10.000 de la referencia, así que el mapa de la recuperación consulta más datos que el de la fase base. La recuperación se mide frente a la base de la misma repetición: una parte de la diferencia puede ser este crecimiento y no el pico. Se anota el número de incidencias al principio y al final de cada repetición y, si el mapa de `control` no vuelve a su base sin pico en el mapa, se bajan las altas del pico en el ensayo. `run.sh` restaura la base al empezar cada repetición, así que el crecimiento no se acumula entre repeticiones.
+- **Posiciones de las altas.** Son las del experimento 2, ya revisadas por José. Aun así, en cada repetición se anotan los candidatos a duplicado creados (`select count(*) from duplicate_candidates` antes y después).
 - **Metadatos completos.** `spike-report.mjs` no da tabla si a alguna repetición le falta el SHA limpio, la huella de los datos verificados, la máquina, las versiones o `endedAt` (sin terminar), ni si se repite un `runId` o un número de repetición.
+
+## Calibración
+
+Un ensayo corto solo de altas, con el adaptador del experimento 2, para saber cuántas altas por segundo aguanta esta máquina: rampa de 60 a 240 altas/s en cuatro mesetas de 20 s ([`calibration-create.json`](../../scripts/performance/exp3-spike/calibration-create.json)), unos 4 min. No es una medida oficial del experimento 2. Se hace con el mismo entorno que las repeticiones del 3, sin los límites de CPU de la campaña del 2: con el entorno de medida arrancado y `pool-43750.json` en `scripts/performance/exp2-capacity/`:
+
+```bash
+cp scripts/performance/exp2-capacity/pool-43750.json scripts/performance/exp2-capacity/samples.json
+node scripts/performance/block2/capacity-config.mjs scripts/performance/exp3-spike/calibration-create.json \
+  scripts/performance/exp2-capacity/samples.json --condition exp3-calibration > scripts/performance/exp2-capacity/operations.json
+scripts/performance/run.sh exp2-capacity 1 --condition exp3-calibration --size 10000
+DIR="$(ls -d scripts/performance/results/exp2-capacity/exp3-calibration/*-r1 | tail -1)"
+for level in 1 3 5 7; do
+  node scripts/performance/block2/kit-results-cli.mjs run --operation create_incident --scenario "capacity_${level}_measure" \
+    --meta "$DIR/meta.json" --summary "$DIR/create_incident/summary.json"
+done
+```
+
+La capacidad sostenida es la meseta más alta que cumple el p95 y los errores del SLO sin `dropped_iterations`. La base de altas se queda muy por debajo y el pico se pone por encima, hasta el límite del pool (unas 260/s). Si las cuatro mesetas cumplen, el pico va al límite del pool y se anota que no supera la capacidad. Las tasas elegidas y la tabla del ensayo se anotan aquí.
 
 ## Cómo reproducirlo
 
-Con la `v0.2.1`, la plantilla `urbanpulse_ref_10000` verificada y el entorno de medida arrancado (README del kit):
+Con la `v0.2.2`, la plantilla `urbanpulse_ref_10000` verificada y el entorno de medida arrancado (README del kit):
 
 ```bash
+cp scripts/performance/exp2-capacity/pool-43750.json scripts/performance/exp3-spike/samples.json
 scripts/performance/run.sh exp3-spike 1 --condition control
 scripts/performance/run.sh exp3-spike 1 --condition mixed
 # … hasta tres de cada una, alternando el orden

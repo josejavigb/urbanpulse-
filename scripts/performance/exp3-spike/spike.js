@@ -5,17 +5,22 @@
 //
 // Una sola ejecución de k6 con las dos operaciones a la vez: un calentamiento corto y después, por operación, un
 // ramping-arrival-rate con cinco fases (base, subida, pico, bajada y recuperación). Las tasas y las duraciones están en
-// operations.json; la fase de cada muestra se saca del calendario al analizar (block2/spike-report.mjs).
+// operations.json; la fase de cada muestra se saca del calendario al analizar (block2/spike-report.mjs). Las posiciones
+// de las altas, en samples.json: la copia local de pool-43750.json del experimento 2 (docs/informe-calidad/exp3-pico.md).
 import exec from 'k6/execution';
+import { sha256 } from 'k6/crypto';
+import { SharedArray } from 'k6/data';
 import { accountSet } from '../kit/accounts.mjs';
 import { loginAll, tokenFor } from '../kit/auth.js';
 import { config } from '../kit/config.js';
-import { activeCategoryIds, createIncident, incidentMap } from '../kit/operations.js';
+import { createIncident, incidentMap } from '../kit/operations.js';
 import { paced } from '../kit/pacing.js';
 import { buildOptions } from '../kit/scenarios.mjs';
 import { handleSummaryTo } from '../kit/summary.js';
-import { MALAGA_BOX, MAP_LIMIT, SPIKE_OPERATIONS, VOLUME_ACCOUNTS, incidentPayload, spikeExecution }
-  from '../block2/spike-execution.mjs';
+import {
+  MALAGA_BOX, MAP_LIMIT, SPIKE_OPERATIONS, VOLUME_ACCOUNTS, incidentPayload, requireCreatePositions, spikeExecution,
+} from '../block2/spike-execution.mjs';
+import { validateSamples } from '../block2/payloads.mjs';
 
 const manifest = JSON.parse(open(`/scripts/${config.experiment}/operations.json`));
 if (__ENV.OPERATION !== 'spike') throw new Error(`OPERATION no válida: "${__ENV.OPERATION}" (este script solo mide spike)`);
@@ -25,6 +30,18 @@ if (config.accounts !== 'volume') throw new Error('El experimento 3 se mide con 
 const execution = spikeExecution(manifest.parameters.profile, config.condition,
   { experiment: config.experiment, condition: config.condition, repetition: config.repetition });
 const operations = Object.values(SPIKE_OPERATIONS);
+
+// Una sola copia para todos los VUs: el pool pesa varios MB
+const samples = new SharedArray('samples', () => {
+  const raw = open(`/scripts/${config.experiment}/samples.json`);
+  if (sha256(raw, 'hex') !== manifest.parameters.samplesSha256) {
+    throw new Error('samples.json no es el pool-43750.json del experimento 2');
+  }
+  const parsed = JSON.parse(raw);
+  validateSamples(parsed);
+  return parsed;
+});
+requireCreatePositions(execution, samples.length);
 
 export const options = buildOptions({ scenarios: execution.scenarios, operations, baseline: false });
 // El pico se evalúa por fases y ventanas al analizar, no con un umbral sobre toda la ejecución (DD-007, 7.2). Estos
@@ -42,7 +59,7 @@ for (const scenario of Object.keys(execution.scenarios)) {
 
 export function setup() {
   const tokens = loginAll(accountSet('volume', { citizen: VOLUME_ACCOUNTS.create, operator: VOLUME_ACCOUNTS.map }));
-  return { tokens, categories: activeCategoryIds() };
+  return { tokens };
 }
 
 function createOne(data) {
@@ -51,7 +68,7 @@ function createOne(data) {
   if (n >= execution.createUpperBound) {
     exec.test.abort(`Se han programado más altas (${n}) de las previstas (${execution.createUpperBound}): no vale como medida`);
   }
-  createIncident(tokenFor(data.tokens, 'citizen'), incidentPayload(data.categories, n));
+  createIncident(tokenFor(data.tokens, 'citizen'), incidentPayload(samples[n], n, `r${config.repetition}`));
 }
 
 function readMap(data) {

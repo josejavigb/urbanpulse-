@@ -6,8 +6,6 @@ export const SPIKE_OPERATIONS = Object.freeze({ create: 'create_incident', map: 
 export const SPIKE_PHASES = Object.freeze(['baseline', 'ramp-up', 'spike', 'ramp-down', 'recovery']);
 export const SPIKE_VARIANTS = Object.freeze({ control: 'create-control', mixed: 'mixed' });
 
-/** Posiciones distintas de las altas, como en el experimento 1: ninguna se repite dentro de una repetición. */
-export const CREATE_POSITIONS = 10000;
 /** Cuentas que deja entrar la base de referencia (scripts/volume-data, versión 2). */
 export const VOLUME_ACCOUNTS = Object.freeze({ create: 50, map: 10 });
 
@@ -75,11 +73,6 @@ export function spikeExecution(profile, variantName, tags = {}) {
     createUpperBound += maxIterations(rate, stage.target, seconds);
     rate = stage.target;
   }
-  if (createUpperBound > CREATE_POSITIONS) {
-    throw new TypeError(`El perfil puede programar ${createUpperBound} altas y solo hay ${CREATE_POSITIONS} posiciones ` +
-      'distintas: acorta las fases o baja las tasas');
-  }
-
   return {
     variant,
     scenarios,
@@ -98,23 +91,28 @@ export function spikeExecution(profile, variantName, tags = {}) {
 }
 
 /**
- * Cuerpo del alta número n, con la misma rejilla del experimento 1 (exp1-baseline/baseline.js): 10.000 posiciones a unos
- * 90 m entre sí sobre Málaga, sin aleatoriedad, para que la detección de duplicados (radio de 100 m) no crezca de forma
- * artificial durante el pico. La celda (n · 7919) mod 10000 es una biyección de n mod 10000.
+ * Las altas usan el conjunto de posiciones del experimento 2 (pool-43750.json de José), una por alta y sin repetir en
+ * la repetición. Se rechaza si el perfil puede programar más altas que posiciones.
  */
-export function incidentPayload(categories, n) {
-  if (!Array.isArray(categories) || categories.length === 0) throw new TypeError('Sin categorías activas');
+export function requireCreatePositions(execution, positions) {
+  integer(positions, 'Número de posiciones');
+  if (execution.createUpperBound > positions) {
+    throw new TypeError(`El perfil puede programar ${execution.createUpperBound} altas y solo hay ${positions} ` +
+      'posiciones distintas: acorta las fases o baja las tasas');
+  }
+  return true;
+}
+
+/** Cuerpo del alta número n con la posición y la categoría de su muestra del pool. */
+export function incidentPayload(sample, n, runId) {
   integer(n, 'n');
-  if (n >= CREATE_POSITIONS) throw new TypeError('Se han acabado las posiciones distintas de las altas');
-  const cell = (n * 7919) % CREATE_POSITIONS;
-  const lat = 36.68 + Math.floor(cell / 100) * 0.0008;
-  const lon = -4.47 + (cell % 100) * 0.001;
+  if (!sample || typeof sample.id !== 'string') throw new TypeError('Muestra no válida');
   return {
-    title: `Incidencia del pico de altas ${n}`,
-    description: 'Farola apagada en la acera; creada por el experimento 3 (k6)',
-    categoryId: categories[n % categories.length],
-    latitude: Number(lat.toFixed(6)),
-    longitude: Number(lon.toFixed(6)),
+    title: `Incidencia del pico de altas ${runId}/${n}`,
+    description: `Farola apagada en la acera; creada por el experimento 3 (k6), muestra ${sample.id}`,
+    categoryId: sample.categoryId,
+    latitude: sample.latitude,
+    longitude: sample.longitude,
     locationSource: 'MAP',
   };
 }

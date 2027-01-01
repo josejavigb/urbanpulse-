@@ -17,6 +17,7 @@ target/
 ### Entorno ###
 # Configuración local del experimento 2; se genera desde el perfil registrado en meta.json.
 /scripts/performance/exp2-capacity/
+/scripts/performance/exp3-spike/samples.json
 .env
 *.log
 
