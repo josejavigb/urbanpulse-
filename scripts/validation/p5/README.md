@@ -89,3 +89,24 @@ node --test 'scripts/validation/p5/*.test.mjs'
 La prueba local del orquestador sin proveedores llegó al build Docker estándar,
 falló y archivó el informe por la descarga de Maven; no se declara un arranque
 completo, validación Windows o fuente real como realizada aquí.
+
+## Evidencia Windows y reanudación tras01/01
+
+La ejecución real de Juanjo con herramientas c0f06d98 está analizada en
+docs/specs/urbancontext/015-validacion-integrada-automatica/evidencia-windows-20270101.md.
+Conservar su paquete: las correcciones no transforman el fallo original en éxito.
+Readiness espera hasta45s para observar el DOWN503 que puede tardar30s de JDBC;
+liveness conserva10s. No se cambia el timeout ni el pool del producto.
+Los probes guardan código HTTP y estado/error saneados en report.json.
+
+La paginación de distritos y su sincronización local son casos distintos. Si la
+primera copia llegó después del primer ciclo del backend, no se fuerza el ciclo
+horario: queda WAITING_SCHEDULED_SYNC hasta observar la versión local correcta.
+El diagnóstico posterior al refresco recoge solo agregados/fechas/cuota/métricas,
+presencia de clave como booleano y una parada pública real. Nunca copia la clave,
+URLs firmadas, logs completos ni filas privadas de incidencias.
+
+Reanudar con la misma orden/rutas conserva historial y las tres altas existentes.
+No vuelve a ejecutar los casos de alta/recuperación ya superados. Si el primer
+contexto no tenía candidato o weather, no se rellena retrospectivamente: ese caso
+visual puede necesitar una incidencia funcional posterior con un candidato real.

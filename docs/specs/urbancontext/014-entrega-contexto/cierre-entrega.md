@@ -8,14 +8,14 @@ está en [docs/reparto.md](../../../reparto.md) y los RF en [docs/rf.md](../../.
 
 | Requisito del profesor/reparto | Estado técnico y evidencia | Qué falta para acreditarlo en la entrega |
 |---|---|---|
-| F4: microservicio, PostgreSQL propio, ingesta municipal/AEMET y refresco | 012 y013/#402 integrados;014/#434 implementa resolución durable, recibos y copia de distritos. ADR-0017/0034 aceptados | Integrar014 con revisión/CI vigente; validar fuentes reales y configuración del despliegue |
-| RF21/RF22: territorio y activo próximo | Selección geográfica, candidatos acotados, selección local y fotos históricas; tests014 y cobertura geo equivalente por proceso | Casos V1/V3/V7/V8 del runbook, incluida procedencia y conservación de selección |
-| RF23/RF24: contexto externo y vista | Weather opcional con fecha/unidades/atribución en el panel P5, OpenAPI versionado; AEMET real y charset acreditados por Juanjo | Validar una observación elegible o ausencia correcta sobre el despliegue; no ampliar permisos del contexto |
-| RF26/R3/Q7: degradación y recuperación | Alta desacoplada, outbox común, última copia válida y recibos idempotentes; pruebas PostgreSQL/HTTP simuladas | V4–V6 y V9 reales, con cantidades/tiempos y sin borrar pendientes |
-| R1/R2: paginación y trazabilidad | Distritos internos paginados; UUID en el sobre, evento estable y auditoría con UUID operativo; excepción RF08 en ADR-0016 | Verificar navegación de páginas en despliegue y el recorrido de historia; no inventar UUID por reporte |
-| R4: observabilidad | Micrometer, salud, logs JSON, scrape interno y métricas de refresco/resolución/entrega | Destino Prometheus UP y series reales de todos los procesos; proveedores realmente activos para #389 |
+| F4: microservicio, PostgreSQL propio, ingesta municipal/AEMET y refresco | 012/013/#402 y014/#434 integrados. Windows01/01 acredita tres catálogos municipales y entrega remota con BD independiente; ADR-0017/0034 aceptados | Acreditar ingesta AEMET elegible y configuración del despliegue final |
+| RF21/RF22: territorio y activo próximo | Contexto real CENTRO HISTORICO/CENTRO, fuentes y vigencia; conservación de foto comprobada sin selección | Sin candidato en100m en el punto probado: falta selección con un activo real e historia al unir/separar |
+| RF23/RF24: contexto externo y vista | API devuelve weather ausente con código explícito; charset AEMET real acreditado el30/12; OpenAPI versionado | Observación integrada poblada y revisión visual; no ampliar permisos del contexto |
+| RF26/R3/Q7: degradación y recuperación | Windows acredita alta201 con servicio caído, recuperación/foto única y reinicio del backend con pendiente/drenaje | Revalidar readiness/liveness al caer BD tras corregir el timeout del probe; preservar fallo original |
+| R1/R2: paginación y trazabilidad | Once distritos en seis páginas de versión coherente acreditados; UUID estable y excepción RF08 en ADR-0016 | Sincronización local de esa versión y recorrido de historia; no inventar UUID por reporte |
+| R4: observabilidad | Windows acredita tres destinos Prometheus UP y series de procesos | Métricas posteriores al refresco AEMET y proveedores activos/configuración final para #389 |
 | V1-01/V1-06: endpointRF08 y detalle | Endpoint y detalle integrados; permisos/recorrido acreditados y #205/#231 cerradas | Regresión conjunta de equipo tras integrar las nuevas pantallas; no reabrir permisos ya resueltos sin un defecto nuevo |
-| Q4/Q8: Exp2 e informe propio | Matriz33 y automatización#435; preflight7ff6590e superado en Windows real, sin resultados oficiales | Revisión de Nacho, ejecución por Juanjo en v0.2.1 y análisis/tablas/capturas a partir de resultados originales |
+| Q4/Q8: Exp2 e informe propio | Treinta y tres ejecuciones oficiales del intento3 completadas y analizadas en #449; referencia v0.2.1 conservada | Revisión de Nacho/disposición de intentos1/2 y capturas Grafana; no repetir cargas |
 | RF04/#335: dirección municipal | Spec011 en borrador, identidad por reportId acordada en DD-002 | Juanjo valida Q-1 (fuente/campos/CRS/licencia/huella); Fernando redacta ADR-0030; aprobar spec/plan antes de código |
 
 RF04 sigue en el alcance final del repositorio aunque se priorice después del
@@ -24,6 +24,10 @@ inventadas. El relleno de contextos antiguos (D-UC5) y la revisión de fotos
 degradadas (D-UC6) están aplazados por acuerdo; no se convierten en trabajo nuevo.
 D-UC7 sigue limitando el replay genérico, sin impedir la recuperación transitoria
 del consumidor tipado. RF25 no incorpora modelos ni correlación nueva.
+
+Detalle de las acreditaciones, integridad, límites y correcciones del validador:
+[evidencia Windows01/01](../015-validacion-integrada-automatica/evidencia-windows-20270101.md).
+El paquete original permanece privado e intacto; un éxito parcial no cierra F4.
 
 ## Responsabilidades que no se trasladan a P5
 
@@ -38,8 +42,8 @@ del consumidor tipado. RF25 no incorpora modelos ni correlación nueva.
 
 ## Puertas de integración
 
-1. #402 ya está integrada; no es bloqueo. 014 necesita el head vigente de #434,
-   revisión humana, CI verde y ausencia de conflictos. No se hace merge automático.
+1. #402 y #434 ya están integradas; no son bloqueos. Las herramientas/runbooks
+   #441/#450 conservan sus propias puertas de revisión/CI. No se hace merge automático.
 2. Verificar el entorno de entrega: Compose remoto, misma clave interna en ambos
    procesos, destino interno correcto y proveedores configurados. Clave AEMET solo
    en external-data; API/gestión/BD internas no se publican al navegador.

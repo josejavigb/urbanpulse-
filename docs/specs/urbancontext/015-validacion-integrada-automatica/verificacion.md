@@ -6,7 +6,7 @@ tecnologías, referencia o evidencia de Exp2. No hay tareas programadas.
 
 ## Automatizadas, no evidencia de proveedores reales
 
-33tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
+40tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
 CA2→configuración exclusiva, secretos independientes y rechazo de secretos;
 CA3→timeout/probe/API/auth; CA4→weather obligatorio/opcional/antiguo/distancia;
 CA5→POST incierto/reconciliación y selección conservada por comparación;
@@ -44,6 +44,15 @@ Corresponde al desarrollo local anterior al commit (no código integrado); la
 versión final añade identidad/hash de herramientas y casos no ejecutados explícitos.
 La copia sellada demuestra conservación del error y pendientes, no saludUP.
 
+## Evidencia real posterior de Windows
+
+[Análisis del paquete01/01](evidencia-windows-20270101.md): once archivos/hashes
+verificados, ejecución de aplicación960f96cc y herramientasc0f06d98. Acredita los
+éxitos expresamente descritos, no ingesta AEMET poblada, selección ni copia local
+de distritos. Regresiones nuevas: readiness45s/HTTP503 y liveness10s, errores del
+probe diferenciados, paginación separada del ciclo horario y diagnóstico sin clave.
+Reproducción real aislada de la espera JDBC descrita en ese análisis, sin fuentes.
+
 El build directo previo acredita fallo al descargar Maven3.9.11. Consulta oficial
 municipal bloqueada por CONNECT403 de pasarela, HTTPproveedor000. Sin bypass.
 ./mvnw -B verify también intentado: falla antes de tests por resolución de
@@ -53,7 +62,8 @@ suite verde. CI general deberá verificar el head vigente en su entorno.
 
 ## Pendiente en Windows/despliegue
 
-Entrada real PowerShell5.1, build completo, proveedores con acceso y clave,
-casos API, recuperación y evidencias pobladas. No se puede afirmar entrega F4
-cerrada hasta esos casos y la revisión visual014 (historia/panel/móvil/AWS).
+La entrada privada/build/municipales/API y recuperación del servicio/backend ya
+cuentan con evidencia Windows. Falta completar el diagnóstico AEMET, repetir el
+probe de BD corregido, comprobar copia local/selección y revisión visual014
+(historia/panel/móvil/AWS). No se puede afirmar entrega F4 cerrada antes de ello.
 Las esperas normales de refresco/cuota producen pendiente, no falso éxito.

@@ -5,3 +5,4 @@
 ### Fixed
 
 - Compresión con nombres relativos para evitar que GNU tar de Git Bash interprete la unidad E: como destino remoto; regresiones y comprobación de archivo en Windows.
+- Probe readiness compatible con la espera JDBC, evidencias saneadas de salud/fuentes y separación de paginación y sincronización de distritos; acreditaciones Windows documentadas sin alterar el paquete original.
