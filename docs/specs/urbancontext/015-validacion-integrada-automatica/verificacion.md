@@ -6,7 +6,7 @@ tecnologías, referencia o evidencia de Exp2. No hay tareas programadas.
 
 ## Automatizadas, no evidencia de proveedores reales
 
-29tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
+30tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
 CA2→configuración exclusiva, secretos independientes y rechazo de secretos;
 CA3→timeout/probe/API/auth; CA4→weather obligatorio/opcional/antiguo/distancia;
 CA5→POST incierto/reconciliación y selección conservada por comparación;
@@ -15,6 +15,8 @@ CA7→checkpoint/historial/servicio pendiente e interrupción sin casos posterio
 CA8→archivo/secretos/symlink/overwrite.
 Regresión de secretos: se rechazan también claves JSON entre comillas, incluidos
 AUDIT_SERVICE_KEY y JWT_PRIVATE_KEY, sin depender de un formato dotenv/PEM.
+Revalidar arranque/salud conserva el estado anterior en historial, sin cambiarlo
+previamente a pendiente para forzar el nuevo probe.
 Regresión de reanudación: una foto previa alterada no puede acreditarse como
 conservada al reconciliar un caso interrumpido (rojo antes del arreglo, verde después).
 Regresión job audit: prueba fallida antes de corregir el nombre del scrape y

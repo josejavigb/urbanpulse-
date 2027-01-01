@@ -24,6 +24,11 @@ test('fallo y posterior éxito conservan historial',async()=>{
  assert.equal(await w.check('x',async()=>{throw Error('SHOULD_NOT_RUN');}),true);
 });
 test('precondición ausente queda pendiente, nunca superada',async()=>{const w=fixture();await w.check('x',async()=>null);assert.equal(w.s.cases.x.status,'pendiente');});
+test('regression: revalidar salud conserva el estado anterior en historial',{tag:'regression'},async()=>{
+ const w=fixture();await w.check('salud',async()=>({status:'superado'}));
+ assert.equal(await w.check('salud',async()=>({status:'fallido',reason:'HEALTH_FAILED'}),{force:true}),false);
+ assert.equal(w.s.cases.salud.history[0].status,'superado');
+});
 test('interrupción guarda resultado y detiene los casos siguientes',async()=>{
  const controller=new AbortController();const w=fixture({signal:controller.signal});controller.abort();
  await assert.rejects(w.check('x',async()=>null),/INTERRUPTED/);assert.equal(w.s.cases.x.status,'pendiente');

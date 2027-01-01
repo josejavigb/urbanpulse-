@@ -59,10 +59,8 @@ try{
   console.log('Construyendo Dockerfiles en serie; se conservara el resultado aunque falle la red.');
   if(!await workflow.check('build',async()=>{await runtime.mutate(['build'],{timeout:1800000});return {status:'superado',scope:'Dockerfiles estandar'};}))fail('BUILD_FAILED');
  }
- if(state.cases.arranque)state.cases.arranque.status='pendiente';
- if(!await workflow.check('arranque',async()=>{await runtime.mutate(['up','-d','--wait'],{timeout:600000});return {status:'superado'};}))fail('START_FAILED');
+ if(!await workflow.check('arranque',async()=>{await runtime.mutate(['up','-d','--wait'],{timeout:600000});return {status:'superado'};},{force:true}))fail('START_FAILED');
  // No reutilizar un healthUP de una ejecución anterior como salud actual.
- if(state.cases.salud)state.cases.salud.status='pendiente';
  if(!await workflow.health())fail('HEALTH_FAILED');
  await workflow.observability();
  let config=await runtime.config();

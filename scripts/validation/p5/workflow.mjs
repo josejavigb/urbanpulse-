@@ -15,8 +15,8 @@ export class Workflow {
  constructor(runtime,state,file,out,{timeout=180000}={}){this.r=runtime;this.s=state;this.file=file;this.out=out;this.timeout=timeout;mkdirSync(out,{recursive:true});}
  save(){atomic(this.file,this.s);}
  evidence(name,value){const text=JSON.stringify(value,null,2);scan(text);writeFileSync(join(this.out,name+'.json'),text,{flag:'wx',mode:0o600});}
- async check(name,fn){
-  if(this.s.cases[name]?.status==='superado')return true;
+ async check(name,fn,{force=false}={}){
+  if(this.s.cases[name]?.status==='superado'&&!force)return true;
   let result;try{result=await fn();if(!result)result={status:'pendiente',reason:'PRECONDITION_OR_TIMEOUT'};}catch(e){result={status:'fallido',reason:/^[A-Z0-9_]+$/.test(e.message)?e.message:'COMMAND_OR_CONTRACT_FAILED'};}
   const previous=this.s.cases[name];this.s.cases[name]={...result,at:new Date().toISOString(),history:[...(previous?.history??[]),...(previous?[{status:previous.status,at:previous.at,reason:previous.reason}]:[])]};
   this.save();console.log(name+': '+result.status);if(this.r.signal?.aborted)fail('INTERRUPTED');return result.status==='superado';
@@ -47,7 +47,7 @@ export class Workflow {
    if(!await poll(async()=>((await this.r.health(name))?.status==='UP'),{timeout:this.timeout}))fail('HEALTH_TIMEOUT');
   }
   return {status:'superado',scope:'tres procesos, proveedores aun no acreditados'};
- });}
+ },{force:true});}
  async providers(enabled,aemet){
   if(!enabled)return;
   await this.check('fuentes_municipales',async()=>{
