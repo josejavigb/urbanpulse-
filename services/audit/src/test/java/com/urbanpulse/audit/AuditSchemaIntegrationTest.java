@@ -4,6 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.UUID;
+import javax.sql.DataSource;
+import org.flywaydb.core.Flyway;
+import org.flywaydb.core.api.configuration.FluentConfiguration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +21,9 @@ class AuditSchemaIntegrationTest {
 
     @Autowired
     JdbcClient jdbc;
+
+    @Autowired
+    DataSource dataSource;
 
     private UUID insertEvent(String fromStatus, String toStatus) {
         UUID id = UUID.randomUUID();
@@ -91,5 +97,28 @@ class AuditSchemaIntegrationTest {
         assertThatThrownBy(() -> insertEvent("NEW", null)).isInstanceOf(DataAccessException.class);
         assertThatThrownBy(() -> insertEvent(null, "VALIDATED")).isInstanceOf(DataAccessException.class);
         assertThat(insertEvent("NEW", "VALIDATED")).isNotNull();
+    }
+
+    @Test
+    @DisplayName("Al migrar, un evento que ya traía la otra incidencia la tiene en su columna")
+    void migrationFillsTheRelatedIncidentOfStoredEvents() {
+        // Un esquema aparte, para migrarlo en dos tiempos
+        FluentConfiguration flyway = Flyway.configure().dataSource(dataSource).schemas("before_related_incident");
+        flyway.target("202612262130").load().migrate();
+        UUID related = UUID.randomUUID();
+        jdbc.sql("""
+                insert into before_related_incident.audit_events
+                    (event_id, type, version, occurred_at, received_at, payload)
+                values (:with, 'INCIDENT_MERGED', 1, now(), now(),
+                        jsonb_build_object('relatedIncidentUuid', cast(:related as text))),
+                       (:without, 'INCIDENT_MERGED', 1, now(), now(), '{}')
+                """)
+                .param("with", UUID.randomUUID()).param("without", UUID.randomUUID())
+                .param("related", related.toString()).update();
+
+        flyway.target("latest").load().migrate();
+
+        assertThat(jdbc.sql("select related_incident_uuid from before_related_incident.audit_events order by id")
+                .query(UUID.class).list()).containsExactly(related, null);
     }
 }

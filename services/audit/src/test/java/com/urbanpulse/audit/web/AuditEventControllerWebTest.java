@@ -106,7 +106,13 @@ class AuditEventControllerWebTest {
                 Arguments.of("estado de 33", "{" + id + "," + ok + ",\"data\":{\"fromStatus\":\"" + "A".repeat(33)
                         + "\",\"toStatus\":\"B\"}}"),
                 Arguments.of("resourceType de 65", "{" + id + "," + ok + ",\"data\":{\"resourceType\":\""
-                        + "A".repeat(65) + "\"}}"));
+                        + "A".repeat(65) + "\"}}"),
+                Arguments.of("relatedIncidentUuid que no es un UUID",
+                        "{" + id + "," + ok + ",\"data\":{\"relatedIncidentUuid\":\"otra\"}}"),
+                Arguments.of("relatedIncidentUuid incompleto",
+                        "{" + id + "," + ok + ",\"data\":{\"relatedIncidentUuid\":\"1-1-1-1-1\"}}"),
+                Arguments.of("relatedIncidentUuid numérico",
+                        "{" + id + "," + ok + ",\"data\":{\"relatedIncidentUuid\":5}}"));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -122,7 +128,8 @@ class AuditEventControllerWebTest {
     void validDataKeysAreAccepted() throws Exception {
         when(ingestion.ingest(any())).thenReturn(true);
         send("{" + BASE + ",\"data\":{\"fromStatus\":\"NEW\",\"toStatus\":\"VALIDATED\","
-                + "\"detail\":\"texto\",\"resourceType\":\"USER\",\"resourceId\":7}}")
+                + "\"detail\":\"texto\",\"resourceType\":\"USER\",\"resourceId\":7,"
+                + "\"relatedIncidentUuid\":\"AAAAAAAA-0000-4000-8000-000000000001\"}}")
                 .andExpect(status().isCreated());
     }
 

@@ -35,7 +35,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - `AuditEventRepository` no cambia: la columna se calcula sola.
 - **Test:** `AuditEventIngestionIntegrationTest` (con el dato, sin él y con el formato anterior) y `AuditEventControllerWebTest` (422 con `1-1-1-1-1`, un número y un texto). En `AuditSchemaIntegrationTest`, migrar hasta la versión anterior, insertar un evento con el dato en `payload`, terminar de migrar y comprobar la columna. Criterios 4, 5 y 6.
 - **Verificar:** `./mvnw -q -Dtest='AuditEventIngestionIntegrationTest,AuditEventControllerWebTest,AuditSchemaIntegrationTest' test`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. Buscar la historia por los dos UUID
 
