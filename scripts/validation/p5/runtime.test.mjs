@@ -11,6 +11,24 @@ test('API usa token solo en memoria y rechaza redirecciones',async()=>{
 });
 test('error de preparación nunca se toma como login válido',async()=>{const r=new Runtime('/tmp',{fetcher:async()=>new Response('{}',{status:401})});await assert.rejects(r.login('operador'),/AUTH_FAILED/);});
 test('API rechaza cuerpo no JSON',async()=>{const r=new Runtime('/tmp',{fetcher:async()=>new Response('html')});await assert.rejects(r.request('/x'),/API_NOT_JSON/);});
+test('regression: readiness permite observar un 503 tras el timeout JDBC sin alterar Hikari',{tag:'regression'},async()=>{
+ let args;
+ const r=new Runtime('/tmp',{command:async(bin,a)=>{args=a;return '{"status":"DOWN"}\n503';}});
+ assert.deepEqual(await r.health('external-data-service'),{status:'DOWN'});
+ assert.equal(args[args.indexOf('--max-time')+1],'45');
+ const curlArgs=args.slice(args.indexOf('curl')+1);
+ assert.ok(!curlArgs.includes('-f')&&!curlArgs.includes('-fsS'));
+ assert.equal(r.healthObservations.at(-1).httpStatus,503);
+ assert.equal(r.healthObservations.at(-1).status,'DOWN');
+});
+test('regression: liveness acotado y error de probe quedan distinguidos de DOWN',{tag:'regression'},async()=>{
+ let args;
+ const r=new Runtime('/tmp',{command:async(bin,a)=>{args=a;throw Error('COMMAND_EXIT_28');}});
+ assert.equal(await r.health('external-data-service','liveness'),null);
+ assert.equal(args[args.indexOf('--max-time')+1],'10');
+ assert.equal(r.healthObservations.at(-1).reason,'COMMAND_EXIT_28');
+ assert.equal(r.healthObservations.at(-1).status,undefined);
+});
 test('mutación rechaza propiedad ajena antes de stop',async()=>{
  let stopped=false;const config={services:{backend:{container_name:'urbanpulse-p5-final-backend',environment:{URBANPULSE_CONTEXT_MODE:'remote',DB_URL:'jdbc:postgresql://postgres:5432/urbanpulse',SPRING_PROFILES_ACTIVE:'dev',EXTERNAL_DATA_SERVICE_KEY:'test'}},'external-data-service':{container_name:'urbanpulse-p5-final-external-data-service',environment:{EXTERNAL_DATA_SERVICE_KEY:'test'}}}};
  const r=new Runtime('/tmp',{command:async(bin,args)=>{

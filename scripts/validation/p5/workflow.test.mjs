@@ -38,6 +38,27 @@ test('recuperación solo arranca servicios registrados propios',async()=>{
 });
 test('fallo recuperando no borra el servicio pendiente',async()=>{const w=fixture({mutate:async()=>{throw Error('DOCKER');}});w.s.stopped=['external-data-db'];await assert.rejects(w.recover());assert.equal(w.s.stopped.length,1);});
 test('weather ausente necesita código explícito',()=>{assert.equal(weatherValid({weather:null}),false);assert.equal(weatherValid({weather:null,weatherCode:'NO_DATA'}),true);});
+test('regression: paginación completa se acredita aunque espere el sincronizador horario',{tag:'regression'},async()=>{
+ const w=fixture({compose:async args=>JSON.stringify({version:'v1',items:[{externalId:'110',name:'CENTRO',version:'v1'}],nextPageToken:null}),sql:async()=>''});
+ await w.districts();
+ assert.equal(w.s.cases.distritos_paginados.status,'superado');
+ assert.equal(w.s.cases.distritos_sincronizados.status,'pendiente');
+ assert.equal(w.s.cases.distritos_sincronizados.reason,'WAITING_SCHEDULED_SYNC');
+ assert.equal(w.s.districtCatalog.entries,1);
+});
+test('regression: reanudar sincronización no repite páginas acreditadas ni inventa éxito',{tag:'regression'},async()=>{
+ let calls=0;const w=fixture({compose:async()=>{calls++;throw Error('SHOULD_NOT_RUN');},sql:async()=> 'v1'});
+ w.s.cases.distritos_paginados={status:'superado'};w.s.districtCatalog={version:'v1',entries:11,pages:6};
+ await w.districts();assert.equal(calls,0);assert.equal(w.s.cases.distritos_sincronizados.status,'superado');
+});
+test('diagnóstico de fuentes es solo lectura y no archiva configuración privada',async()=>{
+ const sql=[],w=fixture({sql:async(service,query)=>{sql.push(query);return query.includes('weather_observations')?'{"observations":10,"recent_observations":0}':'[]';},config:async()=>({services:{'external-data-service':{environment:{AEMET_API_KEY:'sensitive-value',EXTERNAL_DATA_AEMET_ENABLED:'true',EXTERNAL_DATA_AEMET_STATIONS:'6175X'}}}}),compose:async()=> 'external_data_weather_rejected_rows_total 0\nother_metric 1'});
+ await w.sourceDiagnostics();
+ const files=(await import('node:fs')).readdirSync(w.out);const text=readFileSync(join(w.out,files[0]),'utf8'),result=JSON.parse(text);
+ assert.equal(result.queries.weather.observations,10);assert.equal(result.queries.weather.recent_observations,0);
+ assert.equal(result.settings.aemetKeyPresent,true);assert.ok(!text.includes('sensitive-value'));assert.ok(!text.includes('AEMET_API_KEY'));
+ assert.ok(sql.every(query=>query.startsWith('select ')));assert.deepEqual(result.metrics,['external_data_weather_rejected_rows_total 0']);
+});
 test('regression: observabilidad usa job audit del scrape existente',{tag:'regression'},async()=>{
  const w=fixture({fetcher:async()=>new Response(JSON.stringify({status:'success',data:{result:['backend','audit','external-data-service'].map(job=>({metric:{job},value:[1,'1']}))}})),compose:async()=> 'process_cpu_usage 0.1'});
  await w.observability();assert.equal(w.s.cases.observabilidad.status,'superado');
@@ -66,6 +87,22 @@ test('regression: reanudar también comprueba la foto previa',{tag:'regression'}
  w.s.cases.fuentes_municipales={status:'superado'};w.s.incidents={first:{id:1},outage:{id:2}};w.s.firstContext=first;w.s.proofs.servicePending=true;
  const real=w.check.bind(w);w.check=async(name,fn)=>name==='servicio_recuperacion'?real(name,fn):true;
  await w.business();assert.equal(w.s.cases.servicio_recuperacion.status,'fallido');
+});
+test('regression: caída de BD exige DOWN/UP, recupera y conserva recibos/foto',{tag:'regression'},async()=>{
+ let down=false;const calls=[],first={incidentId:1};
+ const w=fixture({login:async()=> 'secret',sql:async()=> '2|2',request:async()=>({status:200,data:first}),mutate:async args=>{calls.push(args);down=args[0]==='stop';},health:async(service,path='readiness')=>({status:down&&path==='readiness'?'DOWN':'UP'})});
+ w.s.cases.fuentes_municipales={status:'superado'};w.s.incidents.first={id:1};w.s.firstContext=first;
+ const real=w.check.bind(w);w.check=async(name,fn)=>name==='base_externa_recuperacion'?real(name,fn):true;
+ await w.business();assert.equal(w.s.cases.base_externa_recuperacion.status,'superado');
+ assert.deepEqual(calls,[['stop','external-data-db'],['start','external-data-db']]);
+});
+test('regression: no observar readiness DOWN sigue fallando y recupera la BD',{tag:'regression'},async()=>{
+ const calls=[],w=fixture({login:async()=> 'secret',sql:async()=> '2|2',mutate:async args=>calls.push(args),health:async()=>({status:'UP'})});
+ w.s.cases.fuentes_municipales={status:'superado'};
+ const real=w.check.bind(w);w.check=async(name,fn)=>name==='base_externa_recuperacion'?real(name,fn):true;
+ await w.business();assert.equal(w.s.cases.base_externa_recuperacion.status,'fallido');
+ assert.equal(w.s.cases.base_externa_recuperacion.reason,'READINESS_LIVENESS_NOT_OBSERVED');
+ assert.deepEqual(calls,[['stop','external-data-db'],['start','external-data-db']]);
 });
 test('archivo verificado rechaza sobrescritura y secretos',()=>{
  const dir=mkdtempSync(join(tmpdir(),'p5-archive-')),source=join(dir,'source'),w=fixture();

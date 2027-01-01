@@ -7,7 +7,7 @@ export async function poll(probe,{timeout=180000,interval=5000,now=Date.now,wait
  const end=now()+timeout;do{const value=await probe();if(value)return value;if(now()>=end)return null;await wait(interval);}while(true);
 }
 export class Runtime {
- constructor(root,{command,fetcher=fetch,signal}={}){this.root=resolve(root);this.envFile=join(this.root,'data/p5-final/.env');this.inject=command;this.fetcher=fetcher;this.signal=signal;}
+ constructor(root,{command,fetcher=fetch,signal}={}){this.root=resolve(root);this.envFile=join(this.root,'data/p5-final/.env');this.inject=command;this.fetcher=fetcher;this.signal=signal;this.healthObservations=[];}
  async command(bin,args,{cwd=this.root,timeout=60000,interactive=false,recovery=false}={}){
   if(this.inject)return this.inject(bin,args,{cwd,timeout,interactive});
   return new Promise((ok,no)=>{
@@ -38,7 +38,20 @@ export class Runtime {
  async mutate(args,options){await this.ownership({recovery:options?.recovery});return this.compose(args,options);}
  async health(service,path='readiness'){
   if(this.signal?.aborted)fail('INTERRUPTED');
-  try{return JSON.parse(await this.compose(['exec','-T',service,'curl','-sS','--max-time','10','http://localhost:8081/actuator/health/'+path]));}catch{return null;}
+  // Readiness puede esperar los 30 s de adquisición JDBC por defecto. Un corte
+  // a 10 s oculta el 503 y confunde el error del probe con el estado del servicio.
+  const seconds=path==='readiness'?45:10;
+  const observation={service,path,at:new Date().toISOString(),timeoutSeconds:seconds};
+  try{
+   const text=await this.compose(['exec','-T',service,'curl','-sS','--max-time',String(seconds),'-w','\n%{http_code}','http://localhost:8081/actuator/health/'+path]);
+   const split=text.lastIndexOf('\n');
+   if(split<0||!/^\d{3}$/.test(text.slice(split+1)))fail('HEALTH_RESPONSE');
+   observation.httpStatus=Number(text.slice(split+1));
+   const value=JSON.parse(text.slice(0,split));
+   if(!['UP','DOWN','UNKNOWN','OUT_OF_SERVICE'].includes(value?.status))fail('HEALTH_RESPONSE');
+   observation.status=value.status;return value;
+  }catch(e){observation.reason=/^(COMMAND_[A-Z0-9_]+|HEALTH_RESPONSE)$/.test(e.message)?e.message:'HEALTH_PROBE_FAILED';return null;}
+  finally{this.healthObservations.push(observation);if(this.healthObservations.length>80)this.healthObservations.shift();}
  }
  async sql(service,query){return this.compose(['exec','-T',service,'sh','-c','exec psql -X -v ON_ERROR_STOP=1 -At -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "$1"','--',query]);}
  async request(path,{method='GET',token,body}={}){

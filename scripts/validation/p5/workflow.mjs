@@ -75,15 +75,8 @@ export class Workflow {
    return {status:'superado',scope:'tres destinos UP y metricas saneadas; no es una medicion k6'};
   });
  }
- async business(){
-  if(this.s.cases.fuentes_municipales?.status!=='superado')return;
-  const token=await this.r.login('operador');
-  const ok=await this.check('alta_contexto',async()=>{
-   const id=await this.create('first'),c=await this.awaitContext(id,token);if(!c)return null;
-   if(!Array.isArray(c.districts)||!Array.isArray(c.sources)||!Array.isArray(c.nearbyAssets))fail('CONTEXT_CONTRACT');
-   this.evidence('contexto-'+Date.now(),c);this.s.firstContext=c;this.save();return {status:'superado'};
-  });if(!ok)return;
-  await this.check('distritos_paginados',async()=>{
+ async districts(){
+  const ok=await this.check('distritos_paginados',async()=>{
    let pageToken=null,version=null;const ids=new Set(),tokens=new Set();
    for(let page=0;page<100;page++){
     const url='http://localhost:8080/internal/v1/districts?pageSize=2'+(pageToken?'&pageToken='+encodeURIComponent(pageToken):'');
@@ -92,12 +85,53 @@ export class Workflow {
     for(const item of p.items){if(!item.externalId||!item.name||item.version!==version||ids.has(item.externalId))fail('DISTRICT_ITEM');ids.add(item.externalId);}
     pageToken=p.nextPageToken;if(!pageToken){
      if(!ids.size)fail('EMPTY_DISTRICTS');
-     const synced=await poll(async()=>(await this.r.sql('postgres','select version from urban_district_catalog where singleton=true'))===version,{timeout:this.timeout});
-     this.evidence('distritos-'+Date.now(),{version,entries:ids.size,pages:page+1,synced:!!synced});return synced?{status:'superado',scope:'paginas coherentes y copia local; panel visual pendiente'}:null;
+     this.s.districtCatalog={version,entries:ids.size,pages:page+1};this.save();
+     this.evidence('distritos-paginas-'+Date.now(),this.s.districtCatalog);
+     return {status:'superado',scope:'paginas completas y coherentes; sincronizacion y panel se comprueban aparte'};
     }
     if(tokens.has(pageToken))fail('DISTRICT_CURSOR_LOOP');tokens.add(pageToken);
    }fail('DISTRICT_PAGE_LIMIT');
+  },{force:!this.s.districtCatalog});
+  if(!ok||!this.s.districtCatalog)return;
+  await this.check('distritos_sincronizados',async()=>{
+   const {version}=this.s.districtCatalog;let observed=null;
+   const synced=await poll(async()=>{observed=await this.r.sql('postgres','select version from urban_district_catalog where singleton=true');return observed===version;},{timeout:this.timeout});
+   this.evidence('distritos-sincronizacion-'+Date.now(),{expectedVersion:version,observedVersion:observed,synced:!!synced});
+   return synced?{status:'superado',scope:'copia local de la misma version; panel visual pendiente'}:{status:'pendiente',reason:'WAITING_SCHEDULED_SYNC'};
   });
+ }
+ async sourceDiagnostics(){
+  const evidence={at:new Date().toISOString(),queries:{}};
+  const queries={
+   catalogs:`select coalesce(json_agg(t),'[]'::json) from (select s.source,s.verified_at,v.content_hash,(select count(*) from catalog_entries e where e.version_id=s.active_version_id) entries from catalog_sources s left join catalog_versions v on v.id=s.active_version_id order by s.source) t`,
+   weather:`select row_to_json(t) from (select count(*) observations,max(observed_at) latest_observed_at,max(ingested_at) latest_ingested_at,count(*) filter(where observed_at>now()-interval '6 hours' and observed_at<=now()) recent_observations from weather_observations) t`,
+   refresh:`select coalesce(json_agg(t),'[]'::json) from (select source,next_allowed_at,lease_until from refresh_states order by source) t`,
+   calls:`select row_to_json(t) from (select count(*) calls_last_hour from provider_call_reservations where source='AEMET' and reserved_at>now()-interval '1 hour') t`,
+   publicStop:`select row_to_json(t) from (select e.external_id,e.name,e.geometry->'coordinates'->>1 latitude,e.geometry->'coordinates'->>0 longitude from catalog_entries e join catalog_sources s on s.active_version_id=e.version_id where s.source='BUS_STOPS' and e.geometry->>'type'='Point' order by e.external_id limit 1) t`
+  };
+  for(const [name,query] of Object.entries(queries)){
+   try{const text=await this.r.sql('external-data-db',query);evidence.queries[name]=text?JSON.parse(text):null;}
+   catch{evidence.queries[name]={unavailable:true};}
+  }
+  try{
+   const config=await this.r.config(),env=config.services['external-data-service'].environment;
+   evidence.settings={urbanEnabled:env.EXTERNAL_DATA_URBAN_ENABLED,aemetEnabled:env.EXTERNAL_DATA_AEMET_ENABLED,aemetKeyPresent:!!env.AEMET_API_KEY,stations:env.EXTERNAL_DATA_AEMET_STATIONS,interval:env.EXTERNAL_DATA_AEMET_REFRESH_INTERVAL,maximumCalls:env.EXTERNAL_DATA_AEMET_MAX_CALLS_PER_HOUR};
+  }catch{evidence.settings={unavailable:true};}
+  try{
+   const text=await this.r.compose(['exec','-T','external-data-service','curl','-fsS','--max-time','10','http://localhost:8081/actuator/prometheus']);
+   evidence.metrics=text.split('\n').filter(l=>/^(external_data_|urbancontext_)/.test(l));
+  }catch{evidence.metricsUnavailable=true;}
+  this.evidence('diagnostico-fuentes-'+Date.now(),evidence);
+ }
+ async business(){
+  if(this.s.cases.fuentes_municipales?.status!=='superado')return;
+  const token=await this.r.login('operador');
+  const ok=await this.check('alta_contexto',async()=>{
+   const id=await this.create('first'),c=await this.awaitContext(id,token);if(!c)return null;
+   if(!Array.isArray(c.districts)||!Array.isArray(c.sources)||!Array.isArray(c.nearbyAssets))fail('CONTEXT_CONTRACT');
+   this.evidence('contexto-'+Date.now(),c);this.s.firstContext=c;this.save();return {status:'superado'};
+  });if(!ok)return;
+  await this.districts();
   await this.check('seleccion_conservada',async()=>{
    const id=this.s.incidents.first.id;let c=await this.context(id,token);if(!c.nearbyAssets?.length)return {status:'pendiente',reason:'NO_REAL_CANDIDATE'};
    const a=c.nearbyAssets[0];

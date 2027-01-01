@@ -72,6 +72,7 @@ try{
   await workflow.providers(true,key&&!values['without-aemet']);
  }else state.cases.fuentes_municipales??={status:'pendiente',reason:'PROVIDERS_NOT_ENABLED'};
  state.cases.aemet_ingesta??={status:'pendiente',reason:'KEY_OR_PROVIDER_NOT_AVAILABLE'};
+ await workflow.sourceDiagnostics();
  await workflow.business();
  for(const name of ['historia_visual','panel_distritos_0_1_N','ui_movil','aws'])state.cases[name]??={status:'pendiente',reason:'HUMAN_OR_DEPLOYMENT_CHECK'};
  state.cases.proveedor_caido??={status:'pendiente',reason:'NO_PROVOKED_PROVIDER_OUTAGE_USE_EXISTING_HTTP_TESTS'};
@@ -82,9 +83,9 @@ try{
  if(workflow){
   try{await workflow.recover();}catch{state.cases.limpieza={status:'fallido',reason:'OWNED_SERVICE_RECOVERY_FAILED'};process.exitCode=2;}
   try{
-   for(const name of ['build','arranque','salud','observabilidad','fuentes_municipales','aemet_ingesta','alta_contexto','weather_visible_api','servicio_recuperacion','base_externa_recuperacion','reinicio_backend_pendiente','distritos_paginados','seleccion_conservada','historia_visual','panel_distritos_0_1_N','ui_movil','aws'])state.cases[name]??={status:'pendiente',reason:'DEPENDENCY_OR_HUMAN_CHECK'};
+   for(const name of ['build','arranque','salud','observabilidad','fuentes_municipales','aemet_ingesta','alta_contexto','weather_visible_api','servicio_recuperacion','base_externa_recuperacion','reinicio_backend_pendiente','distritos_paginados','distritos_sincronizados','seleccion_conservada','historia_visual','panel_distritos_0_1_N','ui_movil','aws'])state.cases[name]??={status:'pendiente',reason:'DEPENDENCY_OR_HUMAN_CHECK'};
    state.updatedAt=new Date().toISOString();atomic(file,state);
-   workflow.evidence('report',{schema:1,applicationSha:APP_SHA,toolSha:await runtime.command('git',['rev-parse','HEAD'],{cwd:toolRoot,recovery:true}),toolDirty:!!await runtime.command('git',['status','--porcelain'],{cwd:toolRoot,recovery:true}),toolFiles:tree(join(toolRoot,'scripts/validation/p5')).map(p=>({name:p.slice(toolRoot.length),sha256:hash(p)})),id:state.id,cases:state.cases,fatal:state.fatal??null,note:'Validacion funcional, no medicion de rendimiento. Pendiente/fixtures no son fuente real.'});
+   workflow.evidence('report',{schema:1,applicationSha:APP_SHA,toolSha:await runtime.command('git',['rev-parse','HEAD'],{cwd:toolRoot,recovery:true}),toolDirty:!!await runtime.command('git',['status','--porcelain'],{cwd:toolRoot,recovery:true}),toolFiles:tree(join(toolRoot,'scripts/validation/p5')).map(p=>({name:p.slice(toolRoot.length),sha256:hash(p)})),id:state.id,cases:state.cases,healthProbes:runtime.healthObservations,fatal:state.fatal??null,note:'Validacion funcional, no medicion de rendimiento. Pendiente/fixtures no son fuente real.'});
    const report=JSON.parse(readFileSync(join(workflow.out,'report.json')));writeFileSync(join(workflow.out,'report.md'),'# Validacion P5\n\n'+Object.entries(report.cases).map(([k,v])=>`- ${k}: ${v.status} (${v.reason??v.scope??''})`).join('\n'));
    const archive=join(destination,'archives',state.id+'-'+Date.now());seal(workflow.out,archive);
    await compress(runtime,archive);
