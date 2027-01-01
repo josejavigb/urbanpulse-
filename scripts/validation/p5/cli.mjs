@@ -2,9 +2,9 @@
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { resolve, join, dirname } from 'node:path';
-import { existsSync, readFileSync, writeFileSync, mkdirSync, openSync, closeSync, unlinkSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdirSync, openSync, closeSync, unlinkSync, readdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
-import { APP_SHA, PROJECT, privateConfig, atomic, fail, hash } from './core.mjs';
+import { APP_SHA, PROJECT, privateConfig, atomic, fail, hash, assertPaths } from './core.mjs';
 import { Runtime } from './runtime.mjs';
 import { Workflow } from './workflow.mjs';
 import { seal, tree } from './archive.mjs';
@@ -16,9 +16,16 @@ const target=resolve(values.worktree??join(toolRoot,'..','urbanpulse-p5-final-au
 const destination=resolve(values.archive??(process.platform==='win32'?'E:/UrbanPulse-p5-validacion-auto':join(toolRoot,'data/p5-validation-evidence')));
 const runtime=new Runtime(target,{signal:controller.signal});let state,file,workflow,release;
 try{
- if(target===resolve(toolRoot)||target.includes('urbanpulse-exp2'))fail('WORKTREE_ISOLATION');
- if(destination===target||destination.startsWith(target+'/'))fail('ARCHIVE_ISOLATION');
+ assertPaths(target,destination,toolRoot);
+ const ownerFile=join(destination,'p5-owner.json');
+ if(existsSync(destination)&&readdirSync(destination).length&&!existsSync(ownerFile))fail('ARCHIVE_NOT_OWNED');
  if(process.platform==='win32'&&!/^[Ee]:[\\/]/.test(destination))fail('ARCHIVE_E_REQUIRED');
+ if(Number(process.versions.node.split('.')[0])<22)fail('NODE_22_REQUIRED');
+ await runtime.command('docker',['info','--format','{{.ServerVersion}}'],{cwd:toolRoot});
+ await runtime.command('tar',['--version'],{cwd:toolRoot});
+ const composeVersion=await runtime.command('docker',['compose','version','--short'],{cwd:toolRoot});
+ const version=composeVersion.replace(/^v/,'').split('.').map(Number);
+ if(version[0]<2||version[0]===2&&(version[1]<24||version[1]===24&&version[2]<4))fail('COMPOSE_VERSION');
  if(!existsSync(target)){
   await runtime.command('git',['fetch','origin','docs/p5-integrated-validation'],{cwd:toolRoot,timeout:120000});
   await runtime.command('git',['worktree','add','--detach',target,APP_SHA],{cwd:toolRoot});
@@ -37,7 +44,10 @@ try{
   state=JSON.parse(readFileSync(file,'utf8'));if(state.sha!==APP_SHA||state.target!==target||state.destination!==destination)fail('STATE_DRIFT');await runtime.ownership();
   if(state.fatal){state.pastFailures=[...(state.pastFailures??[]),state.fatal];delete state.fatal;}
  }
- mkdirSync(destination,{recursive:true});const out=join(destination,'work',state.id+'-'+Date.now());workflow=new Workflow(runtime,state,file,out);
+ mkdirSync(destination,{recursive:true});
+ if(existsSync(ownerFile)){const owner=JSON.parse(readFileSync(ownerFile));if(owner.id!==state.id||owner.target!==target)fail('ARCHIVE_OWNER_DRIFT');}
+ else atomic(ownerFile,{id:state.id,target});
+ const out=join(destination,'work',state.id+'-'+Date.now());workflow=new Workflow(runtime,state,file,out);
  await workflow.recover();
  if(!state.cases.build||state.cases.build.status!=='superado'){
   console.log('Construyendo Dockerfiles en serie; se conservara el resultado aunque falle la red.');

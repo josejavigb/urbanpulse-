@@ -1,10 +1,15 @@
 import { existsSync, writeFileSync, renameSync, mkdirSync, openSync, readSync, closeSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { dirname, resolve, relative, isAbsolute, sep } from 'node:path';
 import { randomBytes, randomUUID, createHash } from 'node:crypto';
 import { generateJwtKeys } from '../../jwt-keys.mjs';
 export const APP_SHA='960f96cc2a275d55594d46bbb4273867a56d8da9';
 export const PROJECT='urbanpulse-p5-final';
 export function fail(code){throw new Error(code);}
+export function assertPaths(target,destination,tools){
+ const inside=(root,p)=>{const r=relative(root,p);return r===''||r!=='..'&&!r.startsWith('..'+sep)&&!isAbsolute(r);};
+ const t=resolve(target),d=resolve(destination),s=resolve(tools);
+ if(inside(s,t)||inside(t,d)||dirname(d)===d||[t,d].some(p=>/(^|[\\/])(urbanpulse-exp2[^\\/]*|frozen-v020)([\\/]|$)/i.test(p)))fail('PATH_ISOLATION');
+}
 export function cleanEnv(input=process.env){
  const env={...input};for(const key of Object.keys(env))if(/^(URBANPULSE_|EXTERNAL_DATA_|JWT_|AEMET_|DB_|AUDIT_|GRAFANA_|BACKEND_|SPRING_|COMPOSE_)/.test(key)||['BASH_ENV','ENV'].includes(key))delete env[key];
  return {...env,MSYS_NO_PATHCONV:'1',COMPOSE_PARALLEL_LIMIT:'1'};

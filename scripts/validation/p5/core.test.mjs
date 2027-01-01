@@ -3,7 +3,13 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { cleanEnv, privateConfig, assertConfig, scan, atomic, reconcile } from './core.mjs';
+import { cleanEnv, privateConfig, assertConfig, scan, atomic, reconcile, assertPaths } from './core.mjs';
+test('regression: rutas de evidencias Exp2 nunca son destino',{tag:'regression'},()=>{
+ assert.throws(()=>assertPaths('/tmp/own','E:/UrbanPulse-exp2-v021-auto-attempt3','/tmp/tools'),/ISOLATION/);
+ assert.throws(()=>assertPaths('/tmp/own','/tmp/own/data','/tmp/tools'),/ISOLATION/);
+ assert.throws(()=>assertPaths('/tmp/tools/sub','/tmp/evidence','/tmp/tools'),/ISOLATION/);
+ assertPaths('/tmp/own','/tmp/evidence','/tmp/tools');
+});
 test('no hereda configuración de Exp2',()=>{
  const e=cleanEnv({PATH:'x',DB_NAME:'urbanpulse_bench',COMPOSE_FILE:'old',JWT_SECRET:'old',BACKEND_ATTACHMENTS_VOLUME:'photos',SPRING_PROFILES_ACTIVE:'perf'});
  assert.deepEqual(e,{PATH:'x',MSYS_NO_PATHCONV:'1',COMPOSE_PARALLEL_LIMIT:'1'});

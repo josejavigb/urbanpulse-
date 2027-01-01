@@ -6,7 +6,7 @@ tecnologías, referencia o evidencia de Exp2. No hay tareas programadas.
 
 ## Automatizadas, no evidencia de proveedores reales
 
-26tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop;
+27tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
 CA2→configuración exclusiva, secretos independientes y rechazo de secretos;
 CA3→timeout/probe/API/auth; CA4→weather obligatorio/opcional/antiguo/distancia;
 CA5→POST incierto/reconciliación y selección conservada por comparación;
