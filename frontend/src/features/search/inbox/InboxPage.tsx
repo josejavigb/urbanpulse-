@@ -40,7 +40,7 @@ function startsOpen(): boolean {
 
 // Lo que ve cada rol sin marcar estados: la bandeja inicial del backend (spec search/007, criterio 1)
 const initialStatusesHint: Record<string, string> = {
-  OPERATOR: 'Si no marcas ninguno, ves las reportadas y las validadas.',
+  OPERATOR: 'Si no marcas ninguno, ves las reportadas y las validadas; con un departamento, todo lo que tiene asignado.',
   TECHNICIAN: 'Si no marcas ninguno, ves las asignadas.',
   ADMIN: 'Si no marcas ninguno, ves todos los estados.',
 }

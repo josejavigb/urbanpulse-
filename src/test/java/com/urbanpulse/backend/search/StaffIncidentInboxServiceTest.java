@@ -78,6 +78,38 @@ class StaffIncidentInboxServiceTest {
     }
 
     @Test
+    @Tag("regression")
+    void search_operatorWithDepartmentAndWithoutStatuses_looksInEveryStatus() {
+        // Las reportadas y validadas no tienen departamento todavía: con ellas por defecto, la bandeja salía vacía
+        when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.OPERATOR));
+        when(catalogService.departmentExists(6L)).thenReturn(true);
+        when(assignmentService.incidentIdsAssignedTo(6L)).thenReturn(List.of(7L));
+        when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
+                .thenReturn(new IncidentSearchCandidatePage(List.of(candidate(7L, IncidentStatus.IN_PROGRESS)), false));
+
+        var page = service.search(filters(null, null, null, null, null, null, 6L), null, null);
+
+        ArgumentCaptor<IncidentSearchCriteria> criteria = ArgumentCaptor.forClass(IncidentSearchCriteria.class);
+        verify(incidentService).searchForStaff(criteria.capture(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20));
+        assertThat(criteria.getValue().statuses()).containsExactlyInAnyOrder(IncidentStatus.values());
+        assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(7L);
+    }
+
+    @Test
+    void search_operatorWithDepartmentAndStatuses_keepsTheStatuses() {
+        when(catalogService.departmentExists(6L)).thenReturn(true);
+        when(assignmentService.incidentIdsAssignedTo(6L)).thenReturn(List.of(7L));
+        when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
+                .thenReturn(new IncidentSearchCandidatePage(List.of(), false));
+
+        service.search(filters(Set.of(IncidentStatus.RESOLVED), null, null, null, null, null, 6L), null, null);
+
+        ArgumentCaptor<IncidentSearchCriteria> criteria = ArgumentCaptor.forClass(IncidentSearchCriteria.class);
+        verify(incidentService).searchForStaff(criteria.capture(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20));
+        assertThat(criteria.getValue().statuses()).containsExactly(IncidentStatus.RESOLVED);
+    }
+
+    @Test
     void search_withoutStatusesUsesTechnicianAndAdminDefaults() {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
         givenTechnicianWith(Set.of(2L), Map.of(2L, List.of(7L)));
