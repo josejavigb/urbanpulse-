@@ -82,7 +82,7 @@ Los tests del servicio se lanzan desde `services/audit`, y los de la aplicación
 - **Medir:** con el volumen de la spec 024, `EXPLAIN ANALYZE` de la historia con y sin el índice nuevo, guardar un evento, `state-durations` y la reconstrucción, antes y después. Resultado en `medicion.md`. Si el índice no aporta, se quita.
 - **Ficheros:** `medicion.md`, README del servicio (formato, búsqueda y orden de despliegue), notas con fecha en DD-003 (7.2 y 7.3), DD-004 y spec 024, y la entrada en `changelog.d/`.
 - **Verificar:** la suite del servicio, en el CI.
-- [ ] Hecho
+- [x] Hecho
 
 ## PR 2 · Aplicación y web
 

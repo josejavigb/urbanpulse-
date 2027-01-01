@@ -106,6 +106,8 @@ Las dos acciones reciben `Idempotency-Key` (UUID generado por el cliente, DD-001
 
 P2 registra el cambio y el evento en la misma transacción. Usa el sobre de DD-001/DD-003 con `eventId`, `type`, `version`, `occurredAt`, `incidentUuid`, `actor` y `data`. En `INCIDENT_MERGED`, `incidentUuid` identifica a la superviviente y `data.absorbedUuid` a la absorbida. En `INCIDENT_SPLIT`, identifica al origen y `data.newUuid` a la nueva. El motivo queda en la auditoría autorizada. Auditoría indexa ambos UUID para recuperar la relación desde cualquiera de ellos. P4 procesa cada evento una vez por `eventId` aunque se entregue varias veces.
 
+> **Nota (2027-01-01):** el UUID de la otra incidencia va en `data.relatedIncidentUuid` en los dos eventos, en lugar de `absorbedUuid` y `newUuid`. El motivo no llega a la auditoría (spec [`lifecycle/030`](../specs/lifecycle/030-uniones-y-separaciones-en-auditoria/spec.md)).
+
 ### 7.3. Modelo y gestión de datos
 
 | Dato | Propiedad y regla |
