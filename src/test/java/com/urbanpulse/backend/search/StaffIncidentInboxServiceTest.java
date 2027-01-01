@@ -41,6 +41,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
@@ -80,7 +81,7 @@ class StaffIncidentInboxServiceTest {
     @Test
     void search_withoutStatusesUsesTechnicianAndAdminDefaults() {
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
-        givenTechnicianWith(Set.of(2L), Map.of(2L, List.of(7L)));
+        givenTechnicianWith(Set.of(2L));
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
                 .thenReturn(new IncidentSearchCandidatePage(List.of(), false));
 
@@ -102,7 +103,7 @@ class StaffIncidentInboxServiceTest {
     void search_combinesFiltersAndUsesInclusiveMalagaDayBoundaries() {
         when(catalogService.categoryExists(15L)).thenReturn(true);
         when(catalogService.departmentExists(6L)).thenReturn(true);
-        when(assignmentService.incidentIdsAssignedTo(6L)).thenReturn(List.of(81L));
+        givenAssigned(Set.of(6L), 81L);
         when(urbanContextService.filterIncidentIdsByDistrict(List.of(81L), "district-a"))
                 .thenReturn(List.of(81L));
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(10)))
@@ -122,7 +123,7 @@ class StaffIncidentInboxServiceTest {
         assertThat(criteria.getValue().createdToExclusive())
                 .isEqualTo(LocalDate.of(2026, 3, 30).atStartOfDay(ZoneId.of("Europe/Madrid")).toInstant());
         assertThat(result.items()).extracting(StaffIncidentSummary::id).containsExactly(81L);
-        verify(assignmentService).incidentIdsAssignedTo(6L);
+        verify(assignmentService).assignedAmong(List.of(81L), Set.of(6L));
         verify(urbanContextService).filterIncidentIdsByDistrict(List.of(81L), "district-a");
     }
 
@@ -280,15 +281,14 @@ class StaffIncidentInboxServiceTest {
     void search_technicianOnlySeesWhatIsAssignedToTheirDepartments() {
         // criterio 1: la 7 es de su departamento 2 y la 8 de otro
         when(currentUserService.currentUserRoles()).thenReturn(Set.of(Role.TECHNICIAN));
-        givenTechnicianWith(Set.of(2L, 3L), Map.of(2L, List.of(7L), 3L, List.of()));
+        givenTechnicianWith(Set.of(2L, 3L), 7L);
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
                 .thenReturn(new IncidentSearchCandidatePage(List.of(candidate(7L, IncidentStatus.ASSIGNED), candidate(8L, IncidentStatus.ASSIGNED)), false));
 
         var page = service.search(filters(null, null, null, null, null, null, null), null, null);
 
         assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(7L);
-        verify(assignmentService).incidentIdsAssignedTo(2L);
-        verify(assignmentService).incidentIdsAssignedTo(3L);
+        verify(assignmentService).assignedAmong(List.of(7L, 8L), Set.of(2L, 3L));
     }
 
     @Test
@@ -298,14 +298,14 @@ class StaffIncidentInboxServiceTest {
         when(catalogService.departmentExists(3L)).thenReturn(true);
         when(currentUserService.currentUserId()).thenReturn(5L);
         when(userDirectory.departmentIdsOf(5L)).thenReturn(Set.of(2L, 3L));
-        when(assignmentService.incidentIdsAssignedTo(3L)).thenReturn(List.of(8L));
+        givenAssigned(Set.of(3L), 8L);
         when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), isNull(), eq(20)))
                 .thenReturn(new IncidentSearchCandidatePage(List.of(candidate(7L, IncidentStatus.ASSIGNED), candidate(8L, IncidentStatus.ASSIGNED)), false));
 
         var page = service.search(filters(null, null, null, null, null, null, 3L), null, null);
 
         assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(8L);
-        verify(assignmentService, never()).incidentIdsAssignedTo(2L);
+        verify(assignmentService).assignedAmong(List.of(7L, 8L), Set.of(3L));
     }
 
     @Test
@@ -347,12 +347,55 @@ class StaffIncidentInboxServiceTest {
 
         assertThat(page.items()).extracting(StaffIncidentSummary::id).containsExactly(7L, 8L);
         verify(userDirectory, never()).departmentIdsOf(any());
-        verify(assignmentService, never()).incidentIdsAssignedTo(any());
+        verifyNoInteractions(assignmentService);
     }
 
-    private void givenTechnicianWith(Set<Long> departments, Map<Long, List<Long>> assigned) {
+    // --- Filtro por departamento, por lotes (spec search/019) ---
+
+    @Test
+    void search_departmentWithNothingAssigned_getsAnEmptyPageWithoutReadingIncidents() {
+        // criterio 5
+        when(catalogService.departmentExists(6L)).thenReturn(true);
+        when(assignmentService.hasAssigned(Set.of(6L))).thenReturn(false);
+
+        var page = service.search(filters(Set.of(IncidentStatus.REPORTED), null, null, null, null, null, 6L), 20, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.nextPageToken()).isNull();
+        verifyNoInteractions(incidentService);
+    }
+
+    @Test
+    void search_byDepartment_onlyAsksLifecycleAboutTheIdsOfEachBatch() {
+        // criterio 6: siempre quedan incidencias y ninguna es del departamento
+        when(catalogService.departmentExists(6L)).thenReturn(true);
+        givenAssigned(Set.of(6L));
+        when(incidentService.searchForStaff(any(), eq(IncidentSearchOrder.PRIORITY), any(), eq(1)))
+                .thenAnswer(invocation -> {
+                    IncidentSearchCursor after = invocation.getArgument(2);
+                    long id = after == null ? 100L : after.id() + 1;
+                    return new IncidentSearchCandidatePage(List.of(candidate(id, IncidentStatus.REPORTED)), true);
+                });
+
+        var page = service.search(filters(Set.of(IncidentStatus.REPORTED), null, null, null, null, null, 6L), 1, null);
+
+        assertThat(page.items()).isEmpty();
+        assertThat(page.nextPageToken()).isNotBlank();
+        verify(assignmentService).hasAssigned(Set.of(6L));
+        for (long id = 100; id < 100 + StaffIncidentInboxService.MAX_BATCHES; id++) {
+            verify(assignmentService).assignedAmong(List.of(id), Set.of(6L));
+        }
+        verifyNoMoreInteractions(assignmentService);
+    }
+
+    private void givenTechnicianWith(Set<Long> departments, Long... assigned) {
         when(currentUserService.currentUserId()).thenReturn(5L);
         when(userDirectory.departmentIdsOf(5L)).thenReturn(departments);
-        assigned.forEach((department, ids) -> when(assignmentService.incidentIdsAssignedTo(department)).thenReturn(ids));
+        givenAssigned(departments, assigned);
+    }
+
+    private void givenAssigned(Set<Long> departments, Long... assigned) {
+        when(assignmentService.hasAssigned(departments)).thenReturn(true);
+        when(assignmentService.assignedAmong(any(), eq(departments))).thenReturn(Set.of(assigned));
     }
 }
