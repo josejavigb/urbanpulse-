@@ -68,6 +68,7 @@ No se empieza hasta que estas tres cosas estén en `develop`:
   - se queda la de la tarjeta: sigue en la lista y sus candidatos se vuelven a pedir;
   - los filtros de la URL y la segunda página cargada se conservan;
   - confirmado, todavía ofrece «Unir»; rechazado, no;
+  - mientras se envía, no se puede ocultar el panel, que cerraría el formulario (criterio 24);
   - tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE`, «Volver a cargar los candidatos» los pide otra vez y cierra el formulario;
   - `TECHNICIAN` y `ADMIN` no ven «Unir».
   - `inbox/InboxPage.test.tsx` (Javi) sigue en verde sin cambios.
@@ -114,7 +115,7 @@ Con #401 ya en `develop`, el mapa y su lista están en `MapExplorer`, que usan `
 
 ## Verificación final
 
-- [x] `npm run lint && npm run build && npm test` en verde (2027-01-01): lint sin errores, build correcto y `Test Files 82 passed (82)`, `Tests 1049 passed (1049)`
+- [x] `npm run lint && npm run build && npm test` en verde (2027-01-01): lint sin errores, build correcto y `Test Files 82 passed (82)`, `Tests 1049 passed (1049)`. Después, un arreglo en `inbox/` para el criterio 24, repetidos solo sus tests (62 en verde) y `tsc -b`
 - [x] Cada criterio tiene su test:
   - 17, 20 y 21 → `MergeForm.test.tsx`
   - 18 → `inboxApi.test.ts` y `MergeDuplicate.test.tsx`

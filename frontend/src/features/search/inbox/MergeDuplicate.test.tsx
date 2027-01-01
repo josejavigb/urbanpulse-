@@ -165,6 +165,23 @@ describe('Unir desde la bandeja (spec frontend/023)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it('criterio 24: mientras se envía no se puede ocultar el panel y así volver a enviar', async () => {
+    let release: () => void = () => {}
+    const pending = new Promise<void>(resolve => { release = resolve })
+    server.use(http.post('*/api/v1/search/duplicates/candidate-1\\:merge', async () => {
+      await pending
+      return problem(409, 'INCIDENT_LOCKED')
+    }))
+    await openCandidates()
+    await merge(101)
+
+    const toggle = screen.getByRole('button', { name: 'Ocultar posibles duplicados de la incidencia 102' })
+    await waitFor(() => expect(toggle).toBeDisabled())
+    release()
+    await waitFor(() => expect(toggle).toBeEnabled())
+    expect(screen.getByRole('alert')).toHaveTextContent('Otra persona ha cambiado la incidencia')
+  })
+
   it.each<Role>(['TECHNICIAN', 'ADMIN'])('criterio 23: %s no ve los candidatos ni «Unir»', async role => {
     renderApp('/inbox', role)
 

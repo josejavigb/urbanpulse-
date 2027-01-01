@@ -25,10 +25,12 @@ type Props = {
   onCancel: () => void
   /** El candidato de la pantalla ya no vale: se piden otra vez */
   onReload: () => void
+  /** true mientras la unión está en vuelo, para que quien lo contiene no deje cerrarlo */
+  onSending?: (sending: boolean) => void
 }
 
 /** Elegir cuál de las dos incidencias se queda y unirlas (spec frontend/023, criterios 17 a 21). */
-export function MergeForm({ candidateId, incidentId, relatedIncidentId, onMerged, onCancel, onReload }: Props) {
+export function MergeForm({ candidateId, incidentId, relatedIncidentId, onMerged, onCancel, onReload, onSending }: Props) {
   // Una clave por cada vez que se abre: todos los reintentos llevan la misma (ADR-0026)
   const [key] = useState(newIdempotencyKey)
   const [options, setOptions] = useState<MergeOption[]>()
@@ -61,6 +63,7 @@ export function MergeForm({ candidateId, incidentId, relatedIncidentId, onMerged
       return
     }
     setSending(true)
+    onSending?.(true)
     setError(undefined)
     try {
       onMerged(await mergeDuplicate(candidateId, choice, key))
@@ -68,6 +71,7 @@ export function MergeForm({ candidateId, incidentId, relatedIncidentId, onMerged
       setError(failure)
     } finally {
       setSending(false)
+      onSending?.(false)
     }
   }
 

@@ -23,6 +23,7 @@ export function DuplicateCandidates({ incidentId, onMerged }: Props) {
   const [error, setError] = useState<unknown>()
   const [savingId, setSavingId] = useState<string>()
   const [mergingId, setMergingId] = useState<string>()
+  const [mergeSending, setMergeSending] = useState(false)
   const request = useRef<AbortController | null>(null)
   const panel = useRef<HTMLDivElement>(null)
   const panelId = `duplicate-candidates-${incidentId}`
@@ -133,6 +134,7 @@ export function DuplicateCandidates({ incidentId, onMerged }: Props) {
         variant="secondary"
         aria-expanded={expanded}
         aria-controls={panelId}
+        disabled={mergeSending}
         onClick={toggleExpanded}
       >
         {expanded ? 'Ocultar' : 'Ver'} posibles duplicados de la incidencia {incidentId}
@@ -206,6 +208,7 @@ export function DuplicateCandidates({ incidentId, onMerged }: Props) {
                       onMerged={handleMerged}
                       onCancel={() => { panel.current?.focus(); setMergingId(undefined) }}
                       onReload={reload}
+                      onSending={setMergeSending}
                     />
                   )}
                 </li>
