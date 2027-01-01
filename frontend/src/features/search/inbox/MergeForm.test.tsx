@@ -68,11 +68,15 @@ describe('MergeForm (spec frontend/023, entrega 2)', () => {
     expect(sent).toEqual([{ key: expect.stringMatching(/^[0-9a-f-]{36}$/), body: { survivorIncidentId: 101 } }])
   })
 
-  it('criterio 21: si falla la lectura de una, no deja unir y permite reintentar', async () => {
-    server.use(http.get('*/api/v1/incidents/101', () => problem(500, 'INTERNAL_ERROR'), { once: true }))
+  it.each<[string, () => Response, string]>([
+    ['un 500', () => problem(500, 'INTERNAL_ERROR'), 'Ha fallado algo en el servidor.'],
+    ['un fallo de conexión', () => HttpResponse.error(), 'No hay conexión con el servidor.'],
+  ])('criterio 21: con %s al leer una, no deja unir y permite reintentar', async (_name, reply, text) => {
+    server.use(http.get('*/api/v1/incidents/101', reply, { once: true }))
     show()
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ha fallado algo en el servidor.')
+    expect(await screen.findByRole('alert')).toHaveTextContent(text)
+    expect(screen.queryByRole('button', { name: 'Volver a cargar los candidatos' })).not.toBeInTheDocument()
     expect(submit()).toBeDisabled()
     expect(screen.queryByRole('radio')).not.toBeInTheDocument()
 
@@ -80,6 +84,19 @@ describe('MergeForm (spec frontend/023, entrega 2)', () => {
     expect(await keep101()).toBeInTheDocument()
     expect(submit()).toBeEnabled()
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('criterio 21: si una de las dos ya no existe al abrir, ofrece volver a cargar en lugar de reintentar', async () => {
+    server.use(http.get('*/api/v1/incidents/101', () => problem(404, 'INCIDENT_NOT_FOUND')))
+    show()
+
+    expect(await screen.findByRole('alert'))
+      .toHaveTextContent('No encontramos la incidencia. Puede que se haya unido a otra.')
+    expect(screen.queryByRole('button', { name: 'Reintentar' })).not.toBeInTheDocument()
+    expect(submit()).toBeDisabled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Volver a cargar los candidatos' }))
+    expect(onReload).toHaveBeenCalledOnce()
   })
 
   it.each<[string, () => Response, string]>([
@@ -103,7 +120,7 @@ describe('MergeForm (spec frontend/023, entrega 2)', () => {
     expect(submit()).toBeEnabled()
     expect(onMerged).not.toHaveBeenCalled()
     expect(screen.queryAllByRole('button', { name: 'Volver a cargar los candidatos' }))
-      .toHaveLength(name === 'DUPLICATE_CANDIDATE_NOT_MERGEABLE' ? 1 : 0)
+      .toHaveLength(['DUPLICATE_CANDIDATE_NOT_MERGEABLE', 'INCIDENT_NOT_FOUND'].includes(name) ? 1 : 0)
   })
 
   it('criterio 20: «Volver a cargar los candidatos» pide recargar', async () => {

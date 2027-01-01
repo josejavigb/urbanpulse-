@@ -67,3 +67,4 @@ La web se abrió por HTTP con la dirección de red del ordenador, no por `localh
 - **En un móvil de verdad.** El ancho, el tacto y la página por HTTP se simularon en Chrome de escritorio.
 - **Con un lector de pantalla.**
 - **El mapa del panel**, que usa el mismo componente que `/map`.
+- **Una incidencia que ya no existe al abrir o enviar el formulario** (`INCIDENT_NOT_FOUND`): solo con tests.

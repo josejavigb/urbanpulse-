@@ -43,15 +43,15 @@ No se empieza hasta que estas tres cosas estén en `develop`:
     - lee las dos incidencias con `GET /incidents/{id}` y muestra su número, su título y su `StatusBadge`;
     - la elección es un `fieldset` con dos `radio` nativos y ninguno marcado;
     - la clave se crea al abrirlo; el foco va al formulario;
-    - los textos de error son los de la spec, y tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE`, «Volver a cargar los candidatos».
+    - los textos de error son los de la spec, y tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE` o `INCIDENT_NOT_FOUND`, «Volver a cargar los candidatos».
   - `../../../lib/idempotencyKey.ts` y `../../incidents/detail/IncidentReports.tsx`: los textos que comparten separar y unir pasan junto a la clave, para no repetirlos.
   - `inbox/inbox.css` (Javi): la elección, con 48 px de alto y una columna a 360 px.
 - Test que lo demuestra: `inbox/MergeForm.test.tsx`, nuevo:
   - las dos opciones con su estado y ninguna marcada; sin elegir, lo pide y no llama;
-  - si falla la lectura de una, reintentar, y «Unir» no está disponible;
+  - si falla la lectura de una, reintentar (con `INCIDENT_NOT_FOUND`, volver a cargar), y «Unir» no está disponible;
   - `it.each` con los cinco 409, los 404 y el fallo de conexión: su texto y la elección conservada;
   - reintentar usa la misma clave, y cerrar y abrir usa otra;
-  - tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE`, «Volver a cargar los candidatos» llama a recargar;
+  - tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE` o `INCIDENT_NOT_FOUND`, «Volver a cargar los candidatos» llama a recargar;
   - al enviar, los dos botones están desactivados.
 - Verificar: `npx vitest run src/features/search/inbox/MergeForm.test.tsx`
 - [x] Hecho
@@ -69,6 +69,7 @@ No se empieza hasta que estas tres cosas estén en `develop`:
   - los filtros de la URL y la segunda página cargada se conservan;
   - confirmado, todavía ofrece «Unir»; rechazado, no;
   - mientras se envía, no se puede ocultar el panel, que cerraría el formulario (criterio 24);
+  - con una incidencia que ya no existe, al abrir y al enviar, recargar deja «No hay candidatos pendientes para esta incidencia.»;
   - tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE`, «Volver a cargar los candidatos» los pide otra vez y cierra el formulario;
   - `TECHNICIAN` y `ADMIN` no ven «Unir».
   - `inbox/InboxPage.test.tsx` (Javi) sigue en verde sin cambios.

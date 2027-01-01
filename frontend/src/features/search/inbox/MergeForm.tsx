@@ -16,6 +16,10 @@ const mergeMessages: Record<string, UserMessage> = {
   DUPLICATE_CANDIDATE_NOT_MERGEABLE: { title: 'Este candidato ya no se puede unir:', detail: 'se rechazó, o una de las dos incidencias ya se ha unido. Vuelve a cargar los candidatos.' },
 }
 
+// Lo que hay en pantalla ya no vale: el candidato está decidido o una de las dos incidencias ya no existe
+const RELOAD_CODES = new Set(['DUPLICATE_CANDIDATE_NOT_MERGEABLE', 'INCIDENT_NOT_FOUND'])
+const needsReload = (cause: unknown) => cause instanceof ApiError && RELOAD_CODES.has(cause.code)
+
 type Props = {
   candidateId: string
   /** La de la tarjeta de la bandeja y la que propone el candidato */
@@ -23,7 +27,7 @@ type Props = {
   relatedIncidentId: number
   onMerged: (result: MergeResult) => void
   onCancel: () => void
-  /** El candidato de la pantalla ya no vale: se piden otra vez */
+  /** Los candidatos de la pantalla ya no valen: se piden otra vez */
   onReload: () => void
   /** true mientras la unión está en vuelo, para que quien lo contiene no deje cerrarlo */
   onSending?: (sending: boolean) => void
@@ -55,6 +59,8 @@ export function MergeForm({ candidateId, incidentId, relatedIncidentId, onMerged
 
   // Con el contenido ya pintado, para que el móvil desplace el formulario entero a la vista
   useEffect(() => { if (options || loadError) form.current?.focus() }, [options, loadError])
+
+  const reloadButton = <Button variant="secondary" onClick={onReload}>Volver a cargar los candidatos</Button>
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -93,17 +99,17 @@ export function MergeForm({ candidateId, incidentId, relatedIncidentId, onMerged
       {!options && loadError === undefined && <p className="up-inbox__status" role="status">Cargando las dos incidencias…</p>}
       {loadError !== undefined && (
         <Alert message={messageForError(loadError, mergeMessages)}>
-          <Button variant="secondary" onClick={() => { setLoadError(undefined); setRevision(value => value + 1) }}>
-            Reintentar
-          </Button>
+          {needsReload(loadError) ? reloadButton : (
+            <Button variant="secondary" onClick={() => { setLoadError(undefined); setRevision(value => value + 1) }}>
+              Reintentar
+            </Button>
+          )}
         </Alert>
       )}
       {missing && <p className="up-inbox__date-error" role="alert">Elige qué incidencia se queda.</p>}
       {error !== undefined && (
         <Alert message={messageForError(error, mergeMessages)}>
-          {error instanceof ApiError && error.code === 'DUPLICATE_CANDIDATE_NOT_MERGEABLE' && (
-            <Button variant="secondary" onClick={onReload}>Volver a cargar los candidatos</Button>
-          )}
+          {needsReload(error) && reloadButton}
         </Alert>
       )}
       <p id={noticeId} className="up-inbox__status">La otra desaparece de la bandeja y sus reportes pasan a esta.</p>

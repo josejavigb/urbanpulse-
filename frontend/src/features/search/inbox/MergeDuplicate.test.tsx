@@ -165,6 +165,29 @@ describe('Unir desde la bandeja (spec frontend/023)', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
+  it.each(['al abrir', 'al enviar'])('criterios 20 y 21: si una ya no existe %s, al recargar no queda candidato', async when => {
+    // La otra unión ya la cerró: la segunda vez la lista viene vacía
+    server.use(
+      http.get('*/api/v1/search/duplicate-candidates/102', () => {
+        candidateRequests += 1
+        return HttpResponse.json({ items: candidateRequests === 1 ? [candidate] : [] })
+      }),
+      when === 'al abrir'
+        ? http.get('*/api/v1/incidents/101', () => problem(404, 'INCIDENT_NOT_FOUND'))
+        : http.post('*/api/v1/search/duplicates/candidate-1\\:merge', () => problem(404, 'INCIDENT_NOT_FOUND')),
+    )
+    await openCandidates()
+    if (when === 'al abrir') await userEvent.click(await screen.findByRole('button', { name: 'Unir con la incidencia 101' }))
+    else await merge(101)
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Volver a cargar los candidatos' }))
+
+    expect(await screen.findByText('No hay candidatos pendientes para esta incidencia.')).toBeInTheDocument()
+    expect(candidateRequests).toBe(2)
+    expect(screen.queryByRole('form', { name: 'Unir incidencias' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
   it('criterio 24: mientras se envía no se puede ocultar el panel y así volver a enviar', async () => {
     let release: () => void = () => {}
     const pending = new Promise<void>(resolve => { release = resolve })

@@ -150,8 +150,8 @@ Bandeja a 360 px, con un candidato abierto (entrega 2):
     - la absorbida desaparece de la bandeja sin perder los filtros ni las páginas cargadas;
     - se lee «Incidencias unidas.», con un enlace a la que se queda. El mensaje se ve aunque la tarjeta desde la que se unió sea la que desaparece.
 19. Dada la unión, cuando se abre la incidencia que se queda, entonces su detalle muestra los reportes de los dos ciudadanos (criterio 1).
-20. Dado un 409, un 404 o un fallo de conexión al unir, entonces la pantalla explica el motivo y conserva la elección. Las reglas de la clave son las del criterio 11. Tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE`, el aviso lleva «Volver a cargar los candidatos», que cierra el formulario y los pide otra vez.
-21. Dado un error al leer una de las dos incidencias, entonces se puede reintentar y no se puede unir hasta tener las dos.
+20. Dado un 409, un 404 o un fallo de conexión al unir, entonces la pantalla explica el motivo y conserva la elección. Las reglas de la clave son las del criterio 11. Tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE` o `INCIDENT_NOT_FOUND`, el aviso lleva «Volver a cargar los candidatos», que cierra el formulario y los pide otra vez.
+21. Dado un error al leer una de las dos incidencias, entonces se puede reintentar y no se puede unir hasta tener las dos. Si es `INCIDENT_NOT_FOUND`, reintentar no serviría: en lugar de «Reintentar» está «Volver a cargar los candidatos».
 22. Dado un candidato que se acaba de confirmar, cuando sigue en pantalla, entonces todavía ofrece «Unir». Uno rechazado, no.
 23. Dado un `TECHNICIAN`, un `ADMIN` o un `CITIZEN`, entonces no ve los candidatos ni «Unir», como hasta ahora (spec [`frontend/009`](../009-gestion-de-duplicados-en-bandeja/spec.md)).
 24. Los criterios 13, 15 y 16 valen también para unir.
@@ -185,12 +185,12 @@ Se eligen por `code`, nunca por el texto del servidor. «Actualizar» indica si 
 | 1 y 2 | 409 `INCIDENT_LOCKED` | El común: otra persona la ha cambiado mientras tanto | Sí, en el detalle |
 | 1 y 2 | 409 `IDEMPOTENCY_KEY_REUSED` | «Ya se había hecho. El primer envío sí llegó, con otros datos. Actualiza para ver el resultado.» | Sí, en el detalle |
 | 1 y 2 | 409 `IDEMPOTENCY_KEY_IN_PROGRESS` | «El envío anterior sigue en curso. Espera unos segundos y vuelve a intentarlo.» | No |
-| 1 y 2 | 404 `INCIDENT_NOT_FOUND` | «No encontramos la incidencia. Puede que se haya unido a otra.» | No |
+| 1 y 2 | 404 `INCIDENT_NOT_FOUND` | «No encontramos la incidencia. Puede que se haya unido a otra.» | No. En la bandeja, «Volver a cargar los candidatos» |
 | 2 | 409 `INCIDENT_NOT_MERGEABLE` | «No se pueden unir así. La que desaparece tiene que estar reportada o validada, y la que se queda no puede estar cerrada ni rechazada. Prueba a quedarte con la otra.» | No |
 | 2 | 409 `DUPLICATE_CANDIDATE_NOT_MERGEABLE` | «Este candidato ya no se puede unir: se rechazó, o una de las dos incidencias ya se ha unido. Vuelve a cargar los candidatos.» | No: lleva «Volver a cargar los candidatos» |
 | 1 y 2 | 403, 422, 500, 404 `DUPLICATE_CANDIDATE_NOT_FOUND` y sin conexión | Los comunes de `messageFor` | No |
 
-En la bandeja no hay «Actualizar incidencia»: el único aviso con botón es el de `DUPLICATE_CANDIDATE_NOT_MERGEABLE`, con «Volver a cargar los candidatos».
+En la bandeja no hay «Actualizar incidencia»: los avisos de `DUPLICATE_CANDIDATE_NOT_MERGEABLE` y de `INCIDENT_NOT_FOUND` llevan «Volver a cargar los candidatos», también cuando el segundo sale al abrir el formulario.
 
 ## Límites conocidos
 
