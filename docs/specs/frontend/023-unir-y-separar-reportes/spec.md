@@ -1,5 +1,5 @@
 ---
-estado: aprobada
+estado: implementada
 modulo: frontend
 rf: [RF06, RF16]
 autor: Fernando Pinilla Molina
@@ -233,7 +233,7 @@ Cada fila la revisa su dueño. No se cambia nada suyo que no esté aquí.
 | | 1 | En la misma carpeta, `IncidentActions.test.tsx` e `IncidentIntervention.test.tsx` | El texto que esperan |
 | **Nacho** (P1) | 1 | `api/client.ts` y `client.test.ts` | `apiFetch` admite cabeceras |
 
-Los ficheros nuevos son de Fernando: `features/incidents/detail/IncidentReports.tsx`, `lib/idempotencyKey.ts` y, en la carpeta de Javi, `features/search/inbox/MergeForm.tsx`.
+Los ficheros nuevos son de Fernando: `features/incidents/detail/IncidentReports.tsx`, `lib/idempotencyKey.ts` y, en la carpeta de Javi, `features/search/inbox/MergeForm.tsx` con sus tests, `inboxApi.test.ts` y `MergeDuplicate.test.tsx`. La entrega 2 añade además el texto «N reportes» en `lib/format.ts` y, en `lib/idempotencyKey.ts`, los avisos que comparten separar y unir.
 
 Lo que sigue se pidió antes de la entrega 2. El 2027-01-01 está en `develop` (#427, #423 y #385), salvo los confirmados en la lista (deuda de `frontend`).
 

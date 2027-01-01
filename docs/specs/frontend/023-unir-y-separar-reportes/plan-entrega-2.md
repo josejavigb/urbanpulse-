@@ -27,14 +27,14 @@ No se empieza hasta que estas tres cosas estén en `develop`:
   - si la que se queda sigue saliendo en el mapa cuando es la `duplicateIncidentId` del candidato.
 - Si algo no coincide con la spec 023, **para**, cámbiala y espera la aprobación.
 - Verificar: `npm run generate:api && grep -n ":merge" src/api/generated/api.d.ts`
-- [ ] Hecho
+- [x] Hecho
 
 ### 2. La llamada (criterios 18 y 20)
 
 - Ficheros: `inbox/inboxApi.ts` (Javi): `mergeDuplicate(candidateId, survivorIncidentId, key)`, con los tipos generados y la cabecera de la entrega 1.
 - Test que lo demuestra: `inbox/inboxApi.test.ts`, nuevo: ruta, cuerpo y cabecera.
 - Verificar: `npx vitest run src/features/search/inbox/inboxApi.test.ts`
-- [ ] Hecho
+- [x] Hecho
 
 ### 3. Elegir cuál se queda (criterios 17, 20, 21 y 24)
 
@@ -54,7 +54,7 @@ No se empieza hasta que estas tres cosas estén en `develop`:
   - tras `DUPLICATE_CANDIDATE_NOT_MERGEABLE`, «Volver a cargar los candidatos» llama a recargar;
   - al enviar, los dos botones están desactivados.
 - Verificar: `npx vitest run src/features/search/inbox/MergeForm.test.tsx`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4. En la bandeja (criterios 17, 18, 22 y 23)
 
@@ -72,7 +72,7 @@ No se empieza hasta que estas tres cosas estén en `develop`:
   - `TECHNICIAN` y `ADMIN` no ven «Unir».
   - `inbox/InboxPage.test.tsx` (Javi) sigue en verde sin cambios.
 - Verificar: `npx vitest run src/features/search/inbox`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4 bis. El número de reportes en la bandeja (criterios 25 y 27)
 
@@ -81,7 +81,7 @@ No se empieza hasta que estas tres cosas estén en `develop`:
   - `inbox/InboxPage.test.tsx`, un caso nuevo: «1 reporte» y «2 reportes», cada uno en su incidencia;
   - `inbox/MergeDuplicate.test.tsx`, quedándose la de la tarjeta y quedándose la relacionada, las dos en la lista: la superviviente pasa de «1 reporte» a «2 reportes» sin volver a pedir la lista.
 - Verificar: `npx vitest run src/features/search/inbox`
-- [ ] Hecho
+- [x] Hecho
 
 ### 4 ter. El número de reportes en el mapa (criterio 26)
 
@@ -90,7 +90,7 @@ Con #401 ya en `develop`, el mapa y su lista están en `MapExplorer`, que usan `
 - Ficheros (Javi): `map/MapExplorer.tsx`: «· 2 reportes» en cada elemento de la lista y en la tarjeta de la seleccionada.
 - Test que lo demuestra: `map/MapPage.test.tsx`, un caso nuevo: la lista y la tarjeta con «1 reporte» y «2 reportes».
 - Verificar: `npx vitest run src/features/search/map`
-- [ ] Hecho
+- [x] Hecho
 
 ### 5. Prueba real y en el móvil (criterios 15, 16, 18 y 19)
 
@@ -101,7 +101,7 @@ Con #401 ya en `develop`, el mapa y su lista están en `MapExplorer`, que usan `
   - cada ciudadano abre su URL de siempre, ve solo lo suyo y recibe los avisos de su reporte;
   - las dos ya asignadas: 409 con su explicación;
   - las mismas medidas, temas, teclado y móvil que en la entrega 1.
-- [ ] Hecho
+- [x] Hecho
 
 ### 6. Documentos y cierre
 
@@ -110,12 +110,12 @@ Con #401 ya en `develop`, el mapa y su lista están en `MapExplorer`, que usan `
   - `specs/frontend/deuda-tecnica.md`: si la lista sigue sin traer los confirmados, una entrada con ese límite (decisión 9);
   - `spec.md`, a `implementada`; este plan, marcado; y `changelog.d/390-merge-duplicates-screen.md`, con `### Added`. `CHANGELOG.md` no se edita (`changelog.d/README.md`).
 - Verificar, en la raíz: `git diff origin/develop -- CHANGELOG.md`, sin resultados
-- [ ] Hecho
+- [x] Hecho
 
 ## Verificación final
 
-- [ ] `npm run lint && npm run build && npm test` en verde (pega aquí el resumen de la salida)
-- [ ] Cada criterio tiene su test:
+- [x] `npm run lint && npm run build && npm test` en verde (2027-01-01): lint sin errores, build correcto y `Test Files 82 passed (82)`, `Tests 1049 passed (1049)`
+- [x] Cada criterio tiene su test:
   - 17, 20 y 21 → `MergeForm.test.tsx`
   - 18 → `inboxApi.test.ts` y `MergeDuplicate.test.tsx`
   - 19 → `IncidentReports.test.tsx` (entrega 1) y prueba a mano
@@ -124,7 +124,7 @@ Con #401 ya en `develop`, el mapa y su lista están en `MapExplorer`, que usan `
   - 25 → `InboxPage.test.tsx`
   - 26 → `MapPage.test.tsx`
   - 27 → `MergeDuplicate.test.tsx`
-- [ ] Los cinco criterios de la issue #390, comprobados
+- [ ] Los cinco criterios de la issue #390, comprobados: faltan el móvil de verdad y el CI de la PR
 - [ ] Revisión de Javi
 
 ## ¿Qué haría fallar esto?

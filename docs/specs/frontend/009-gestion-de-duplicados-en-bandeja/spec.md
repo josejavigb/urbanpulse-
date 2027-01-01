@@ -18,6 +18,7 @@ Permitir al operador revisar desde la bandeja las incidencias que el backend ha 
 
 - Incluye: consulta bajo demanda de candidatos automáticos para una incidencia de la bandeja; presentación de la incidencia relacionada y la similitud; acciones para confirmar o rechazar candidatos pendientes; estados de carga, error y resultado.
 - Fuera de alcance: detección o persistencia de candidatos, cambios en el backend o en el contrato de la API, fusión de incidencias y borrado físico de candidatos.
+- La fusión llegó después, con la [spec `frontend/023`](../023-unir-y-separar-reportes/spec.md): la bandeja une las dos incidencias de un candidato.
 - Rechazar conserva el candidato en el backend con estado `REJECTED`; no lo elimina físicamente.
 
 ## Criterios de aceptación
