@@ -1,5 +1,5 @@
 {
-  "comment": "Experimento 3 (#239; search/009 y DD-007, 7.2). run.sh ejecuta spike.js una vez por repetición, con las dos operaciones a la vez. control: solo las altas tienen pico; mixed: también el mapa. Tasas provisionales: se ajustan con el ensayo de calibration-create.json antes de medir, y quedan en meta.json. Las altas usan samples.json, copia de pool-43750.json del experimento 2 (samplesSha256).",
+  "comment": "Experimento 3 (#239; search/009 y DD-007, 7.2). run.sh ejecuta spike.js una vez por repetición, con las dos operaciones a la vez. control: solo las altas tienen pico; mixed: también el mapa. Tasas fijadas con el ensayo de calibration-create.json (docs/informe-calidad/exp3-pico.md): el pico de altas, en el límite del pool. Quedan en meta.json. Las altas usan samples.json, copia de pool-43750.json del experimento 2 (samplesSha256).",
   "script": "spike.js",
   "order": ["spike"],
   "parameters": {
@@ -14,7 +14,7 @@
         "rampDownSeconds": 30,
         "recoverySeconds": 240
       },
-      "create": { "baseRate": 12, "spikeRate": 40, "preAllocatedVUs": 20, "maxVUs": 100 },
+      "create": { "baseRate": 12, "spikeRate": 260, "preAllocatedVUs": 20, "maxVUs": 200 },
       "map": { "baseRate": 15, "spikeRate": 40, "preAllocatedVUs": 20, "maxVUs": 100 }
     },
     "analysis": {

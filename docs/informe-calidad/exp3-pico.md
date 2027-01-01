@@ -18,7 +18,7 @@ Usa la plantilla detallada de [`search/010`](../specs/search/010-adaptacion-anal
 
   La carga de altas es idéntica en las dos: la diferencia en el mapa (y en las altas) se debe a que el mapa también sube.
 - **Fases**, sin huecos, después de 30 s de calentamiento (1 VU, una iteración por segundo): base 90 s → subida 30 s → pico 90 s → bajada 30 s → recuperación 240 s. Unos 9 min por repetición.
-- **Tasas (provisionales):** altas 12/s de base y 40/s en el pico; mapa 15/s de base y 40/s en el pico (solo en `mixed`). Se fijan con el ensayo de calibración (abajo) antes de medir: la base por debajo de la capacidad sostenida de altas en esta máquina y el pico por encima. La base da al menos 100 muestras por ventana de 10 s, el mínimo del kit. Están en [`operations.json`](../../scripts/performance/exp3-spike/operations.json) y quedan en el `meta.json` de cada repetición.
+- **Tasas:** altas 12/s de base y 260/s en el pico; mapa 15/s de base y 40/s en el pico (solo en `mixed`). Salen del ensayo de calibración (abajo): en esta máquina las altas aguantan al menos 240/s, así que el pico va al límite del pool y no supera la capacidad sostenida de altas (ver "Calibración"). La base da al menos 100 muestras por ventana de 10 s, el mínimo del kit. Están en [`operations.json`](../../scripts/performance/exp3-spike/operations.json) y quedan en el `meta.json` de cada repetición.
 - **Altas sin repetir posición:** el conjunto de 43.750 posiciones del experimento 2 (`pool-43750.json`, el de José), copiado en `scripts/performance/exp3-spike/samples.json`, que no se sube; `spike.js` comprueba su huella (`samplesSha256`). Cada alta usa una posición y su categoría, sin repetir en la repetición. La rejilla de 10.000 del experimento 1 limitaba el pico a unas 44 altas/s; con el pool, y la base a 12/s, llega a unas 260/s. El perfil se rechaza si puede programar más altas que posiciones.
 - **Cuentas:** las 50 de ciudadano y las 10 de operador de la base de referencia (`ACCOUNTS=volume`).
 - **Repeticiones:** tres por condición, alternando el orden (control, mixto, mixto, control, control, mixto).
@@ -37,7 +37,7 @@ La fase de cada muestra se saca del calendario: los escenarios empiezan al acaba
 
 Condiciones del ensayo, que se comprueban y se anotan aquí antes de dar resultados (revisión de #373):
 
-- **Las altas crecen la base durante la repetición.** Con las tasas provisionales son unas 9.000 incidencias nuevas (con un pico de 200/s, unas 28.000) sobre las 10.000 de la referencia, así que el mapa de la recuperación consulta más datos que el de la fase base. La recuperación se mide frente a la base de la misma repetición: una parte de la diferencia puede ser este crecimiento y no el pico. Se anota el número de incidencias al principio y al final de cada repetición y, si el mapa de `control` no vuelve a su base sin pico en el mapa, se bajan las altas del pico en el ensayo. `run.sh` restaura la base al empezar cada repetición, así que el crecimiento no se acumula entre repeticiones.
+- **Las altas crecen la base durante la repetición.** Con estas tasas son unas 36.000 incidencias nuevas sobre las 10.000 de la referencia, así que el mapa de la recuperación consulta más datos que el de la fase base. La recuperación se mide frente a la base de la misma repetición: una parte de la diferencia puede ser este crecimiento y no el pico. Se anota el número de incidencias al principio y al final de cada repetición y, si el mapa de `control` no vuelve a su base sin pico en el mapa, se bajan las altas del pico en el ensayo. `run.sh` restaura la base al empezar cada repetición, así que el crecimiento no se acumula entre repeticiones.
 - **Posiciones de las altas.** Son las del experimento 2, ya revisadas por José. Aun así, en cada repetición se anotan los candidatos a duplicado creados (`select count(*) from duplicate_candidates` antes y después).
 - **Metadatos completos.** `spike-report.mjs` no da tabla si a alguna repetición le falta el SHA limpio, la huella de los datos verificados, la máquina, las versiones o `endedAt` (sin terminar), ni si se repite un `runId` o un número de repetición.
 
@@ -57,7 +57,18 @@ for level in 1 3 5 7; do
 done
 ```
 
-La capacidad sostenida es la meseta más alta que cumple el p95 y los errores del SLO sin `dropped_iterations`. La base de altas se queda muy por debajo y el pico se pone por encima, hasta el límite del pool (unas 260/s). Si las cuatro mesetas cumplen, el pico va al límite del pool y se anota que no supera la capacidad. Las tasas elegidas y la tabla del ensayo se anotan aquí.
+La capacidad sostenida es la meseta más alta que cumple el p95 y los errores del SLO sin `dropped_iterations`. La base de altas se queda muy por debajo y el pico se pone por encima, hasta el límite del pool (unas 260/s). Si las cuatro mesetas cumplen, el pico va al límite del pool y se anota que no supera la capacidad.
+
+Resultado (2027-01-01, PC de Javi, `cb2331e9`, una repetición, no oficial):
+
+| Meseta | Altas/s servidas | p50 (ms) | p95 (ms) | p99 (ms) | Errores | `dropped_iterations` | SLO |
+|---|---|---|---|---|---|---|---|
+| 60/s | 60,05 | 9,1 | 16,5 | 21,7 | 0 % | 0 | cumple |
+| 120/s | 120,05 | 7,8 | 11,7 | 16,1 | 0 % | 0 | cumple |
+| 180/s | 180,05 | 7,7 | 22,9 | 42,0 | 0 % | 0 | cumple |
+| 240/s | 240,05 | 7,1 | 16,9 | 92,4 | 0 % | 0 | cumple |
+
+Las cuatro mesetas cumplen: la capacidad sostenida de altas en esta máquina es de al menos 240/s, por encima de lo que permite el pool. El pico se queda en el límite, 260/s, unas 22 veces la base; la p99 ya sube en la última meseta (92 ms). Así, el experimento mide si el sistema absorbe un pico de altas muy grande (y, en `mixed`, con el mapa también en pico) y cuánto tarda en volver, no qué pasa al pasar de la capacidad. Se anota como limitación en el informe; la comparación con la capacidad del experimento 2 se hace después.
 
 ## Cómo reproducirlo
 
