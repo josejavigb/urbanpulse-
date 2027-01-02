@@ -110,3 +110,31 @@ Reanudar con la misma orden/rutas conserva historial y las tres altas existentes
 No vuelve a ejecutar los casos de alta/recuperación ya superados. Si el primer
 contexto no tenía candidato o weather, no se rellena retrospectivamente: ese caso
 visual puede necesitar una incidencia funcional posterior con un candidato real.
+
+## Solo lo que sigue pendiente
+
+Tras acreditar BD y distritos en Windows, no repetir la batería completa.
+Los modos siguientes exigen estado/worktree previos reconocidos, mismas rutas y
+ningún servicio pendiente de recuperación; conservan informes/paquetes anteriores.
+
+```bash
+node scripts/validation/p5/cli.mjs --diagnostics-only
+```
+
+Solo lectura sobre servicios/BD: agregados y HEAD público sin autenticación desde
+external-data. No build/up, activación de proveedores, POST, caída, cambio de cuota
+ni relleno de fotos. Sí escribe su nuevo informe/archivo privado y metadatos de
+recogida. No borra un fallo fatal anterior del checkpoint ni lo da por superado.
+El HEAD no llama a la operación AEMET ni acredita TLS de Java o contrato con clave.
+
+Después de asociar visualmente una parada real en una incidencia funcional nueva:
+
+```bash
+node scripts/validation/p5/cli.mjs --check-selection 4
+```
+
+El4 es solo ejemplo: usar el id real de la URL. Solo para ese caso pendiente,
+parada/recuperación del servicio propio y hashes/foto única; no crea una incidencia
+ni selecciona un activo automáticamente. Un cambio de foto base exige revisión.
+Guía visual, punto real Puerto y estado restante en
+docs/specs/urbancontext/015-validacion-integrada-automatica/evidencia-windows-reanudacion-20270101.md.

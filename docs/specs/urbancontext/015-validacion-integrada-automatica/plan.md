@@ -67,6 +67,13 @@ CI propio p5-validation.yml ejecuta solo tests de esta herramienta sin proveedor
   C4 y ADR sin cambios porque no se altera aplicación/contrato/arquitectura.
 - [x] Informe, hash/copia/archivo y README implementados; verificacion.md distingue resultados reales y unitarios.
 
+Tras los paquetes reales, la misma CLI admite recogida dirigida sin repetir casos
+acreditados: --diagnostics-only (lectura + HEAD raíz público sin clave/API) y
+--check-selection ID (selección manual previa, comparación de foto durante caída
+del servicio propio). Sin nuevas altas automáticas, contratos, aplicación, cuotas
+o tecnología. Tests de exclusión de modos, ids, ausencia/cambio de selección y
+recuperación; las comprobaciones visuales y del proveedor siguen explícitas.
+
 ## Riesgos y límites
 
 - Proveedor403/cuota/estación sin datos: pendiente explicada, no bypass/relajación.

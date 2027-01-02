@@ -6,7 +6,7 @@ tecnologías, referencia o evidencia de Exp2. No hay tareas programadas.
 
 ## Automatizadas, no evidencia de proveedores reales
 
-40tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
+46tests Node correctos: CA1→entorno heredado/propiedad ajena antes de stop/rutas Exp2;
 CA2→configuración exclusiva, secretos independientes y rechazo de secretos;
 CA3→timeout/probe/API/auth; CA4→weather obligatorio/opcional/antiguo/distancia;
 CA5→POST incierto/reconciliación y selección conservada por comparación;
@@ -53,6 +53,15 @@ de distritos. Regresiones nuevas: readiness45s/HTTP503 y liveness10s, errores de
 probe diferenciados, paginación separada del ciclo horario y diagnóstico sin clave.
 Reproducción real aislada de la espera JDBC descrita en ese análisis, sin fuentes.
 
+La [segunda recogida](evidencia-windows-reanudacion-20270101.md) acredita BD y
+sincronización/paginación, sin repetirlas aquí. Nuevos tests: modos excluyentes,
+ids válidos, HEAD público sin autenticación y selección previa conservada/alterada/
+ausente con recuperación y base inmutable. Son tests de implementación con dobles,
+no evidencia del proveedor ni selección real de Windows. Ejecución real local de
+--diagnostics-only sobre el worktree de laboratorio sin contenedores: produce
+diagnóstico no disponible y archivo, sin build/arranque ni fuente/alta. No se
+presenta como un diagnóstico AEMET válido ni como resolución del fallo Windows.
+
 El build directo previo acredita fallo al descargar Maven3.9.11. Consulta oficial
 municipal bloqueada por CONNECT403 de pasarela, HTTPproveedor000. Sin bypass.
 ./mvnw -B verify también intentado: falla antes de tests por resolución de
@@ -62,8 +71,8 @@ suite verde. CI general deberá verificar el head vigente en su entorno.
 
 ## Pendiente en Windows/despliegue
 
-La entrada privada/build/municipales/API y recuperación del servicio/backend ya
-cuentan con evidencia Windows. Falta completar el diagnóstico AEMET, repetir el
-probe de BD corregido, comprobar copia local/selección y revisión visual014
+La entrada privada/build/municipales/API, recuperación del servicio/backend/BD y
+copia local de distritos cuentan con evidencia Windows. Falta completar el
+diagnóstico AEMET, comprobar selección real y revisión visual014
 (historia/panel/móvil/AWS). No se puede afirmar entrega F4 cerrada antes de ello.
 Las esperas normales de refresco/cuota producen pendiente, no falso éxito.

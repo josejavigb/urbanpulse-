@@ -1,5 +1,8 @@
 # Validación real P5 · Windows · 1 de enero de 2027
 
+Estado posterior: [reanudación real verificada](evidencia-windows-reanudacion-20270101.md).
+Las observaciones y pendientes de este primer paquete se conservan como historial.
+
 Refs #243/#441/#450. Evidencia funcional, independiente de Exp2 y de la medición
 de arquitectura final #389. No se repiten cargas ni se cambian datos congelados.
 
