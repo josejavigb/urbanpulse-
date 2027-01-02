@@ -64,6 +64,8 @@ La fuente municipal sigue sin validar (Q-1): hacen falta el recurso original, su
 
 La distinción entre dirección por reporte y contexto operativo, la conservación de F-A/F-B y las dependencias de ADR-0029/ADR-0030 se detallan en [DD-002, §7.3](../../../design-docs/DD-002-servicio-datos-externos.md#reportes-dirección-e-identidad-histórica).
 
-#337 aclara el reparto de RF04 para la entrega final; no añade el contrato ni el parser. #243 sigue condicionado a las decisiones de F4. #324 ya está integrada, pero ADR-0017 sigue proposed y las preguntas compartidas de DD-002 no quedan resueltas por esa aceptación. Este borrador no cierra ninguna de ellas ni autoriza implementar el servicio.
+#337 aclara el reparto de RF04 para la entrega final; no añade el contrato ni el parser. ADR-0017 y ADR-0029 ya están accepted, y 013/#402 y014/#434 integrados: no se consideran bloqueos de RF04. Siguen pendientes su fuente propia Q-1, la resolución Q-2 y el contrato ADR-0030/Q-3. Este borrador no autoriza implementar esos contratos.
+
+La validación Windows del01/01 acredita extracción de barrios/distritos/paradas y contexto territorial, no un callejero de direcciones. El [informe de evidencia](../015-validacion-integrada-automatica/evidencia-windows-20270101.md) distingue ambas cosas. No se infiere una dirección postal de un barrio/parada ni se cierra Q-1 sin ficha, licencia, campos, geometrías y hash del recurso correspondiente.
 
 No se ha descargado/verificado la nueva capa, elegido umbral, añadido código, dependencia, esquema, migración ni optimización. Tampoco se cambia un ADR aceptado. El plan condicionado no autoriza comenzar código hasta aprobar esta spec, el plan y los contratos/ADR pendientes.
